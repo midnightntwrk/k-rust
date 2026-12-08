@@ -206,7 +206,7 @@ fn check(
         return Err(ManifestError::new(name_key, detail));
     }
     let projection = projection(entry, prefix, projections)?;
-    let subjects = subjects(entry, prefix, implementations)?;
+    let subjects = subjects(entry, prefix, projection, implementations)?;
     for (position, subject) in subjects.iter().enumerate() {
         let Some(implementation) = implementations
             .iter()
@@ -370,10 +370,12 @@ fn projection<'p>(
 }
 
 /// `subjects`: `"all"`, or an array of `specification` and implementations of the flow, each
-/// once, at least two.
+/// once, at least two. On a `relation = "peers"` projection, `specification` is refused and
+/// `"all"` expands to the implementations that declare a view of the projection.
 fn subjects(
     entry: &Table,
     prefix: &str,
+    projection: &ProjectionSection,
     implementations: &[ImplementationSection],
 ) -> Result<Vec<String>, ManifestError> {
     let key = join(prefix, "subjects");
@@ -387,6 +389,30 @@ fn subjects(
     let subjects = match entry.get("subjects") {
         None => return Err(missing(&key)),
         Some(Value::String(all)) if all == "all" => {
+            if projection.is_peers() {
+                let peers = implementations
+                    .iter()
+                    .filter(|implementation| {
+                        implementation.views.iter().any(|view| {
+                            view.projection.as_deref() == Some(projection.name.as_str())
+                        })
+                    })
+                    .map(|implementation| implementation.name.clone())
+                    .collect::<Vec<_>>();
+                if peers.len() < 2 {
+                    return Err(ManifestError::new(
+                        key,
+                        format!(
+                            "\"all\" on peer projection `{}` selects {} implementation{}: a \
+                             check compares at least two implementations declaring a view of it",
+                            projection.name,
+                            peers.len(),
+                            if peers.len() == 1 { "" } else { "s" }
+                        ),
+                    ));
+                }
+                return Ok(peers);
+            }
             let subjects = std::iter::once(SPECIFICATION.to_owned())
                 .chain(
                     implementations
@@ -418,6 +444,16 @@ fn subjects(
         let Some(subject) = item.as_str() else {
             return Err(ManifestError::new(at, "expected a string"));
         };
+        if subject == SPECIFICATION && projection.is_peers() {
+            return Err(ManifestError::new(
+                at,
+                format!(
+                    "the projection `{}` has `relation = \"peers\"`, which compares \
+                     implementations with each other and has no `specification` subject",
+                    projection.name
+                ),
+            ));
+        }
         if subject != SPECIFICATION
             && !implementations
                 .iter()

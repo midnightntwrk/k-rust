@@ -245,12 +245,15 @@
 //!
 //! A *case document* is a TOML or a JSON document, by its file's extension,
 //! that states one case or several named cases ([`CaseDocument`]).
-//! A *case* is a table of seven keys, each of which may be absent:
+//! A *case* is a table of eight keys, each of which may be absent:
 //!
 //! - `inputs`: a value for each input, by name
 //!   (a parameter's Rust name, or its configuration variable's K name with or without `$`),
 //!   each a document of the encoding, read at the parameter's declared type;
 //!   a front end may bind the inputs a case does not name in its own ways.
+//! - `auxiliary`: an optional table of external-oracle inputs by non-empty name
+//!   (validated for table shape and ignored by `krs-exec`; resolved by `kink-flow` for
+//!   implementations opting in via `auxiliary = [...]`).
 //! - `run`: how the case is run:
 //!   `depth`, at most this many rewrite steps;
 //!   `stop_before` and `stop_after`, the rules at whose step the run ends,
@@ -826,8 +829,9 @@ pub struct Expectation {
 }
 
 /// The keys of a case, besides a named case's `name`.
-const CASE_KEYS: [&str; 7] = [
+const CASE_KEYS: [&str; 8] = [
     "inputs",
+    "auxiliary",
     "run",
     "observe",
     "instances",
@@ -905,7 +909,7 @@ impl Case {
         }
         let Json::Object(top) = document else {
             return Err(InputError::document(
-                "a case document is a table: one case's `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`, or named cases under `case`".to_owned(),
+                "a case document is a table: one case's `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`, or named cases under `case`".to_owned(),
             ));
         };
         case_table(top, "", None, Shared::default(), None)
@@ -1098,11 +1102,11 @@ fn case_table(
             "a document of one case names none; named cases are listed under `case`".to_owned()
         } else if named {
             format!(
-                "unknown key `{key}` in a case; a named case has the keys `name`, `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+                "unknown key `{key}` in a case; a named case has the keys `name`, `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
             )
         } else {
             format!(
-                "unknown key `{key}` in a case; a case has the keys `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+                "unknown key `{key}` in a case; a case has the keys `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
             )
         };
         return Err(at(position, message));
@@ -1117,6 +1121,7 @@ fn case_table(
         }
         None => Vec::new(),
     };
+    check_auxiliary(top.remove("auxiliary"), position)?;
     let own = top
         .remove("run")
         .map(|document| {
@@ -1176,6 +1181,27 @@ fn case_table(
         provenance,
         file: file.map(str::to_owned),
     })
+}
+
+/// Validate the optional `[auxiliary]` table on a case document (external-oracle inputs ignored
+/// by `krs-exec`, requiring an object with non-empty keys to match `kink-flow`).
+fn check_auxiliary(value: Option<Json>, position: &str) -> Result<(), InputError> {
+    match value {
+        Some(Json::Object(auxiliary)) => {
+            if auxiliary.contains_key("") {
+                return Err(at(
+                    &key_position(position, "auxiliary"),
+                    "empty auxiliary input name".to_owned(),
+                ));
+            }
+            Ok(())
+        }
+        None => Ok(()),
+        Some(_) => Err(at(
+            position,
+            "`auxiliary` is a table of external-oracle inputs by name".to_owned(),
+        )),
+    }
 }
 
 /// The `expect_for` table `document` at `position` (module documentation): a non-empty table of
@@ -2211,7 +2237,7 @@ impl CaseReader<'_> {
             let Json::Object(table) = item else {
                 return Err(at(
                     &here,
-                    "a named case is a table of `name`, `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+                    "a named case is a table of `name`, `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
                         .to_owned(),
                 ));
             };
@@ -2634,7 +2660,9 @@ pub(crate) fn decode(
                 decoder.refuse(&format!("`$kast` cannot be serialized as JSON: {error}"))
             })?;
             let term = k_rust::kast::json::from_str(&json).map_err(|error| {
-                decoder.refuse(&format!("`$kast` is not a valid KAST JSON v4 document: {error}"))
+                decoder.refuse(&format!(
+                    "`$kast` is not a valid KAST JSON v4 document: {error}"
+                ))
             })?;
             crate::configuration::validate_ground_kast_term(&term)
                 .map_err(|message| decoder.refuse(&format!("`$kast`: {message}")))?;
@@ -4068,7 +4096,7 @@ mod tests {
         let refusal = |text: &str| Case::from_toml(text).unwrap_err().to_string();
         assert_eq!(
             refusal("[inputs]\n[other]\n"),
-            "unknown key `other` in a case; a case has the keys `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+            "unknown key `other` in a case; a case has the keys `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
         );
         assert_eq!(
             refusal("name = \"boot\"\n"),
@@ -4246,7 +4274,7 @@ mod tests {
         );
         assert_eq!(
             refusal(r#"[{"name": "x", "other": 1}]"#),
-            "at `[0]`: unknown key `other` in a case; a named case has the keys `name`, `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+            "at `[0]`: unknown key `other` in a case; a named case has the keys `name`, `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
         );
         assert_eq!(
             refusal(r#"[{"name": "x"}, {"$data-file": "a.json"}]"#),
@@ -4274,7 +4302,7 @@ mod tests {
         );
         assert_eq!(
             refusal(r"[1]"),
-            "at `[0]`: a named case is a table of `name`, `inputs`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
+            "at `[0]`: a named case is a table of `name`, `inputs`, `auxiliary`, `run`, `observe`, `instances`, `expect`, `expect_for` and `provenance`"
         );
         assert_eq!(
             refusal("true"),
@@ -4791,5 +4819,34 @@ mod tests {
             "`instances` is a table of the starting instances of optional and repeated cells, by Rust field path"
         );
         assert_eq!(Case::from_toml("[inputs]\n").unwrap().instances, None);
+    }
+
+    /// A case's `[auxiliary]` table is accepted and ignored by `krs-exec` (it carries
+    /// external-oracle inputs for `kink-flow` and is never passed to the KRS definition);
+    /// non-table values are refused.
+    #[test]
+    fn a_case_accepts_and_ignores_auxiliary_table() {
+        let one = Case::from_toml(
+            "[inputs]\nx = 1\n[auxiliary]\nsource = { \"$text-file\" = \"a.src\" }\n",
+        )
+        .unwrap();
+        assert_eq!(one.inputs.len(), 1);
+        let named = CaseDocument::from_toml(
+            "[[case]]\nname = \"a\"\n[case.inputs]\nx = 1\n[case.auxiliary]\nnote = \"ok\"\n",
+            None,
+            &mut super::NoFiles,
+        )
+        .unwrap();
+        assert_eq!(named.names().collect::<Vec<_>>(), ["a"]);
+        assert_eq!(
+            Case::from_toml("auxiliary = 1\n").unwrap_err().to_string(),
+            "`auxiliary` is a table of external-oracle inputs by name"
+        );
+        assert_eq!(
+            Case::from_toml("[auxiliary]\n\"\" = 1\n")
+                .unwrap_err()
+                .to_string(),
+            "at `auxiliary`: empty auxiliary input name"
+        );
     }
 }

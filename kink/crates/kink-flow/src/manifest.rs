@@ -81,8 +81,8 @@ pub use check::{CheckRelation, CheckSection, CheckWaiver, SPECIFICATION};
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{
-    CallsSection, DifferenceSection, Given, IdentityFiles, IdentitySection, ImplementationSection,
-    ViewSection,
+    AnswerSpace, CallsSection, DifferenceSection, Given, IdentityFiles, IdentitySection,
+    ImplementationSection, ViewSection,
 };
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
@@ -1041,6 +1041,10 @@ pub struct Program {
     /// case of a case document of a flow with a K declaration, whose inputs admission reads as K
     /// texts by configuration variable (`crate::admit`, "Case documents at the K level").
     pub inputs: Table,
+    /// `auxiliary`: external-oracle inputs by nonempty name, kept as written; never passed to
+    /// the definition or included in `program_digest`, only resolved for implementations that
+    /// opt in via `auxiliary = [...]`.
+    pub auxiliary: Table,
     /// The case document a `cases` pattern matched, which gave `inputs`: its path relative to the
     /// manifest's directory as matched (the program's id, or the id up to its `#` for a named
     /// case). The paths its inputs name are relative to the directory of that path as written,
@@ -1692,6 +1696,7 @@ impl ManifestFile {
             waiver::distribute(
                 waivers,
                 coverage.citations,
+                &projections,
                 &mut programs,
                 &mut implementations,
                 &mut checks,
@@ -1866,6 +1871,19 @@ fn run_section(
                 ),
             ));
         }
+        if projections
+            .iter()
+            .any(|projection| &projection.name == name && projection.is_peers())
+        {
+            return Err(ManifestError::new(
+                format!("run.projections[{index}]"),
+                format!(
+                    "`{name}` is a peer projection (`relation = \"peers\"`): it compares \
+                     implementations with each other (`[[check]]`), with no specification side; \
+                     `run` judges mutants of the definition under none"
+                ),
+            ));
+        }
         if !projections
             .iter()
             .any(|projection| &projection.name == name)
@@ -1981,7 +1999,9 @@ impl FlowManifest {
                 .into_iter()
                 .filter(|projection| {
                     projection.is_definition_metric()
-                        || (!projection.is_snapshot() && projection.kind != ProjectionKind::Metric)
+                        || (!projection.is_snapshot()
+                            && !projection.is_peers()
+                            && projection.kind != ProjectionKind::Metric)
                 })
                 .collect(),
             Some(names) => names
@@ -3669,6 +3689,7 @@ fn files_entry(
                 start_sort: start_sort.clone(),
                 variables: variables.clone(),
                 inputs: inputs.clone(),
+                auxiliary: Table::new(),
                 case: None,
                 case_file: None,
                 expect: None,
@@ -3844,6 +3865,9 @@ fn case_table(case: &case_document::DocumentCase) -> Table {
     if !case.inputs.is_empty() {
         table.insert("inputs".into(), Value::Table(case.inputs.clone()));
     }
+    if !case.auxiliary.is_empty() {
+        table.insert("auxiliary".into(), Value::Table(case.auxiliary.clone()));
+    }
     if let Some(start_sort) = &case.start_sort {
         table.insert("start_sort".into(), Value::String(start_sort.clone()));
     }
@@ -3902,6 +3926,7 @@ fn document_program(
         start_sort: case.start_sort,
         variables: Vec::new(),
         inputs: case.inputs,
+        auxiliary: case.auxiliary,
         stop_count,
     }
 }
@@ -3920,6 +3945,7 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
             "start_sort",
             "variables",
             "inputs",
+            "auxiliary",
             "stop_count",
             "expect",
         ],
@@ -3952,6 +3978,7 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
         ));
     }
     let inputs = inputs(entry, &key)?;
+    let auxiliary = auxiliary(entry, &key)?;
     let variables = variables(entry, &key)?;
     let stop_count = stop_count(entry, &key)?;
     let rejected = rejected(entry, &key)?;
@@ -3961,6 +3988,7 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
         start_sort,
         variables,
         inputs,
+        auxiliary,
         case: None,
         case_file: None,
         expect: None,
@@ -3988,6 +4016,27 @@ fn inputs(entry: &Table, key: &str) -> Result<Table, ManifestError> {
         Some(_) => Err(ManifestError::new(
             join(key, "inputs"),
             "expected a table of typed inputs by name",
+        )),
+    }
+}
+
+/// `auxiliary` of `entry` (a program's or a case document's, named `key`): a table of
+/// external-oracle inputs by nonempty name, kept as written.
+fn auxiliary(entry: &Table, key: &str) -> Result<Table, ManifestError> {
+    match entry.get("auxiliary") {
+        None => Ok(Table::new()),
+        Some(Value::Table(auxiliary)) => {
+            if let Some(name) = auxiliary.keys().find(|name| name.is_empty()) {
+                return Err(ManifestError::new(
+                    join(&join(key, "auxiliary"), name),
+                    "empty auxiliary input name",
+                ));
+            }
+            Ok(auxiliary.clone())
+        }
+        Some(_) => Err(ManifestError::new(
+            join(key, "auxiliary"),
+            "expected a table of auxiliary inputs by name",
         )),
     }
 }
@@ -4102,7 +4151,10 @@ mod tests {
             "label:t407-*".to_owned()
         );
         assert_eq!(off.depth_of(DeepKind::EquationWindows, None).get(), 3);
-        assert_eq!(off.computed_depth_of(DeepKind::EquationWindows, None).get(), 2);
+        assert_eq!(
+            off.computed_depth_of(DeepKind::EquationWindows, None).get(),
+            2
+        );
         assert_eq!(
             CoverageSection::default()
                 .computed_depth_of(DeepKind::EquationWindows, None)

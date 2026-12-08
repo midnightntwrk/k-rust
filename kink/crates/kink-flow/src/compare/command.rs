@@ -372,9 +372,10 @@ fn domain_clock(domains: &[Option<ProjectionSection>], program: &Program) -> Opt
 }
 
 /// `row`, an (implementation, program) row judged under the views that apply to the program,
-/// with every declared view of `implementation` in the declaration's order: its
+/// with every declared non-peer view of `implementation` in the declaration's order: its
 /// `outside-domain` row where `outside` has one, else its judged row where it has one.
 fn with_outside_rows(
+    manifest: &FlowManifest,
     row: &mut Value,
     implementation: &ImplementationSection,
     outside: &[Option<Value>],
@@ -386,6 +387,9 @@ fn with_outside_rows(
         .iter()
         .zip(outside)
         .filter_map(|(view, outside)| {
+            if is_peer_view(manifest, view) {
+                return None;
+            }
             outside.clone().or_else(|| {
                 judged
                     .iter()
@@ -625,32 +629,79 @@ fn compared_selected(
         };
         return super::fill::filled(&filling, records);
     }
-    let runner = match BaselineRunner::new(&spec, manifest) {
-        Ok(runner) => runner,
-        Err(error) => {
-            record.refusal = Some(runner_refusal(error));
-            return head(&record, None);
-        }
+    // Whether any selected implementation view, check, start input or `--explain` requires running
+    // the specification's baselines. Pure peer-to-peer flows (`relation = "peers"`) given `inputs`
+    // skip `BaselineRunner` and `update_results_with` completely.
+    let needs_definition = options.explain
+        || selected.iter().any(|implementation| {
+            implementation.given == Given::Start
+                || implementation
+                    .views
+                    .iter()
+                    .any(|view| !is_peer_view(manifest, view))
+        })
+        || checks.iter().any(|check| {
+            check
+                .subjects
+                .iter()
+                .any(|subject| subject == crate::manifest::SPECIFICATION)
+        });
+    let (runner, update) = if needs_definition {
+        let runner = match BaselineRunner::new(&spec, manifest) {
+            Ok(runner) => runner,
+            Err(error) => {
+                record.refusal = Some(runner_refusal(error));
+                return head(&record, None);
+            }
+        };
+        // The definition's baselines, with `--jobs` above one made on worker threads under the
+        // declared peak of one baseline run (`[budget] memory_mb`), as `run --jobs` makes them
+        // ([`crate::results::update_results_with`]): every row and record is the serial update's.
+        let baseline_jobs = crate::jobs::Jobs::of(
+            options.jobs,
+            options.memory_reserve_kib,
+            manifest.budget.memory_mb,
+        );
+        let update = crate::results::update_results_with(
+            &spec,
+            manifest,
+            &mut inputs,
+            &runner,
+            &cache,
+            false,
+            None,
+            baseline_jobs.as_ref(),
+            crate::results::StoredRuns::Kept,
+        );
+        (Some(runner), update)
+    } else {
+        let update = crate::results::ResultsUpdate {
+            spec_digest: crate::digest::spec_digest(manifest, &spec.loaded.files),
+            execution: crate::digest::execution_digest(manifest, &spec),
+            rows: manifest
+                .programs
+                .iter()
+                .map(|program| ProgramRow {
+                    row: json!({
+                        "id": program.id,
+                        "class": "not-run",
+                        "cause": null,
+                        "cached": false,
+                        "ends": [],
+                    }),
+                    record: None,
+                    live: None,
+                    failed: false,
+                    digest: None,
+                    inputs: None,
+                    test: None,
+                    clock_stopped: false,
+                })
+                .collect(),
+            mismatches: Vec::new(),
+        };
+        (None, update)
     };
-    // The definition's baselines, with `--jobs` above one made on worker threads under the
-    // declared peak of one baseline run (`[budget] memory_mb`), as `run --jobs` makes them
-    // ([`crate::results::update_results_with`]): every row and record is the serial update's.
-    let baseline_jobs = crate::jobs::Jobs::of(
-        options.jobs,
-        options.memory_reserve_kib,
-        manifest.budget.memory_mb,
-    );
-    let update = crate::results::update_results_with(
-        &spec,
-        manifest,
-        &mut inputs,
-        &runner,
-        &cache,
-        false,
-        None,
-        baseline_jobs.as_ref(),
-        crate::results::StoredRuns::Kept,
-    );
     let not_compared = spec.result.not_compared.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
     let mut explainer = if options.explain {
@@ -753,8 +804,14 @@ fn compared_selected(
             }));
             // The clock stopped the program's baseline run: it has no end on this host.
             let baseline_stopped = crate::clock::baseline_stopped(&row.row);
-            let definition = definitions[index].take().unwrap_or_else(|| {
-                definition_side(manifest, &runner, update.execution, program, row, &cache)
+            let definition = definitions[index].take().unwrap_or_else(|| match &runner {
+                Some(runner) => {
+                    definition_side(manifest, runner, update.execution, program, row, &cache)
+                }
+                None => Definition::None {
+                    class: "not-run".to_owned(),
+                    cause: None,
+                },
             });
             // Whether the definition accepts the program, which its acceptance views (and, where it
             // refuses the program at every end, its end views) compare.
@@ -795,6 +852,8 @@ fn compared_selected(
             let mut outside = Vec::new();
             // Each selected implementation's answer on the program, where a check reads it.
             let mut sides: Vec<claims::Side> = vec![None; selected.len()];
+            // Each selected implementation's request-building refusal, where a check reads it.
+            let mut unasked_reasons: Vec<Option<NotCompared>> = vec![None; selected.len()];
             // Each selected implementation's answer on the program, where `--explain` reads it.
             let mut explained: Vec<claims::Side> = vec![None; selected.len()];
             let checked_first = checked.len();
@@ -835,21 +894,24 @@ fn compared_selected(
                 // definition has no end (`claims`, "Who is asked").
                 let position = rows.len() - first;
                 let asked_for_checks = asked_without_end[position];
-                // Where the definition has no end, the rows of the implementation's views: they say
-                // why, and nothing is asked but for a check, whose answer leaves these rows as they
-                // are (`held`).
-                let no_end_rows = match &definition {
-                    Definition::None { class, cause } => Some(json!(definition_rows(
-                        implementation,
-                        class,
-                        cause.as_deref()
-                    ))),
-                    // No trace view: nothing of the program is compared.
-                    Definition::Prefix if shapes.is_none() => Some(json!(not_compared_rows(
-                        implementation,
-                        &no_end(implementation)
-                    ))),
-                    _ => None,
+                // Where the definition has no end, the rows of the implementation's non-peer
+                // views: they say why, and nothing is asked but for a check, whose answer leaves
+                // these rows as they are (`held`). Pure-peer implementations have no non-peer
+                // views and are always asked.
+                let non_peer = non_peer_views(manifest, implementation);
+                let no_end_rows = if non_peer.views.is_empty() {
+                    None
+                } else {
+                    match &definition {
+                        Definition::None { class, cause } => {
+                            Some(json!(definition_rows(&non_peer, class, cause.as_deref())))
+                        }
+                        // No trace view: nothing of the program is compared against the definition.
+                        Definition::Prefix if shapes.is_none() => {
+                            Some(json!(not_compared_rows(&non_peer, &no_end(&non_peer))))
+                        }
+                        _ => None,
+                    }
                 };
                 let mut held = None;
                 if let Some(views) = no_end_rows {
@@ -882,7 +944,16 @@ fn compared_selected(
                     )));
                 }
                 let observed = observed.get_or_insert_with(|| {
-                    observed_record(manifest, &runner, update.execution, program, row, &cache)
+                    observed_record(
+                        manifest,
+                        runner
+                            .as_ref()
+                            .expect("trace views require the baseline runner"),
+                        update.execution,
+                        program,
+                        row,
+                        &cache,
+                    )
                 });
                 match observed {
                     Observed::Record(record) => {
@@ -895,28 +966,36 @@ fn compared_selected(
                 let asked = trace.as_ref().and_then(|trace| trace.as_ref().ok());
                 let unasked = trace.as_ref().and_then(|trace| trace.as_ref().err());
                 let end_views = front.has_end_view();
-                // Some view asks for an answer whatever its trace: an end view or an acceptance
-                // view.
-                let answered_views = implementation.views.iter().any(|view| !view.is_trace());
+                // Some non-peer view asks for an answer whatever its trace: an end view or an
+                // acceptance view.
+                let answered_views = non_peer.views.iter().any(|view| !view.is_trace());
                 // A program rejected before it runs has no end, and its end views are judged by
                 // acceptance.
                 if let Some(reason) = unasked
                     && ((ends.is_none() && rejected_before_run.is_none()) || !answered_views)
                 {
-                    // No view can be compared, so nothing is asked: the trace views for their
-                    // reason, an end view because the definition has no end.
-                    let views = implementation.views.iter().map(|view| {
-                        let mut row = view_row(view);
-                        if view.is_trace() {
-                            not_compared_row(&mut row, reason);
-                        } else {
-                            not_compared_row(&mut row, &no_end(implementation));
-                        }
-                        row
-                    });
-                    out["views"] = json!(views.collect::<Vec<_>>());
-                    rows.push(out);
-                    continue;
+                    // No non-peer view can be compared: the trace views for their reason, an end
+                    // view because the definition has no end. Skip asking unless a check needs the
+                    // implementation's answer (`held`).
+                    let views = non_peer
+                        .views
+                        .iter()
+                        .map(|view| {
+                            let mut row = view_row(view);
+                            if view.is_trace() {
+                                not_compared_row(&mut row, reason);
+                            } else {
+                                not_compared_row(&mut row, &no_end(&non_peer));
+                            }
+                            row
+                        })
+                        .collect::<Vec<_>>();
+                    if !asked_for_checks {
+                        out["views"] = json!(views);
+                        rows.push(out);
+                        continue;
+                    }
+                    held = Some(json!(views));
                 }
                 let parts = shared.get_or_insert_with(|| {
                     request_parts(
@@ -925,7 +1004,8 @@ fn compared_selected(
                         &cases,
                         program,
                         row,
-                        rejected_before_run,
+                        rejected_before_run
+                            .or_else(|| runner.is_none().then_some(program.rejected).flatten()),
                         selected.iter().any(|i| i.given == Given::Start),
                     )
                 });
@@ -934,14 +1014,18 @@ fn compared_selected(
                     .map(|(asked, (_, shapes))| observe_value(shapes, asked));
                 let request = match parts {
                     Err(reason) => Err(reason.clone()),
-                    Ok((typed, start)) => request(
-                        manifest,
-                        program,
-                        implementation,
-                        typed,
-                        start.as_ref(),
-                        observe,
-                    ),
+                    Ok((typed, start)) => resolve_auxiliary(&cases, program, implementation)
+                        .and_then(|auxiliary| {
+                            request(
+                                manifest,
+                                program,
+                                implementation,
+                                typed,
+                                start.as_ref(),
+                                observe,
+                                auxiliary,
+                            )
+                        }),
                 };
                 let request = match request {
                     Ok(request) => request,
@@ -949,9 +1033,10 @@ fn compared_selected(
                         if matches!(reason, NotCompared::ClockStopped(_)) {
                             out["clock_stopped"] = json!("start");
                         }
+                        unasked_reasons[position] = Some(reason.clone());
                         out["views"] = held
                             .take()
-                            .unwrap_or_else(|| json!(not_compared_rows(implementation, &reason)));
+                            .unwrap_or_else(|| json!(not_compared_rows(&non_peer, &reason)));
                         rows.push(out);
                         continue;
                     }
@@ -1130,6 +1215,9 @@ fn compared_selected(
                                 .iter()
                                 .zip(snapshots)
                                 .filter_map(|(view, snapshot)| {
+                                    if is_peer_view(manifest, view) {
+                                        return None;
+                                    }
                                     snapshot.or_else(|| {
                                         if view.accepts && snapshot_kind(manifest, view).is_none() {
                                             crashed_row(view, &acceptance)
@@ -1175,7 +1263,9 @@ fn compared_selected(
                                         &observed_channels,
                                     );
                                     value_run(
-                                        &runner,
+                                        runner
+                                            .as_ref()
+                                            .expect("trace views require the baseline runner"),
                                         &mut inputs,
                                         program,
                                         row,
@@ -1296,8 +1386,9 @@ fn compared_selected(
                                     // answer's `refused` is compared with nothing (README D2).
                                     _ => Ok(None),
                                 };
-                                // Snapshot views judge the answer alone; the other views are judged
-                                // against the definition's side.
+                                // Snapshot views judge the answer alone; peer views are judged by
+                                // `[[check]]` only; the other views are judged against the
+                                // definition's side.
                                 let snapshots = snapshot_rows(
                                     manifest,
                                     implementation,
@@ -1305,7 +1396,11 @@ fn compared_selected(
                                     &Observation::Answer(&observed_answer),
                                     observed_values,
                                 );
-                                let judged = without_snapshot_views(implementation, &snapshots);
+                                let judged = without_snapshot_or_peer_views(
+                                    manifest,
+                                    implementation,
+                                    &snapshots,
+                                );
                                 let rows = refusal.and_then(|refusal| {
                                     answered_rows(
                                         vocabulary,
@@ -1333,7 +1428,12 @@ fn compared_selected(
                                         // Nor a value the definition names, so no pick of the
                                         // answer bears on them either.
                                         with_registry(&mut views, &stated);
-                                        with_snapshot_rows(snapshots, views)
+                                        with_snapshot_rows(
+                                            manifest,
+                                            implementation,
+                                            snapshots,
+                                            views,
+                                        )
                                     })
                                 });
                                 match rows {
@@ -1383,7 +1483,7 @@ fn compared_selected(
                 .zip(&domains)
             {
                 if let Some(outside) = outside {
-                    with_outside_rows(row, implementation, &outside);
+                    with_outside_rows(manifest, row, implementation, &outside);
                 }
                 // A view whose domain membership the clock left undecided rests on a run the clock
                 // stopped: the row is not decided on this host (`keep`).
@@ -1464,6 +1564,7 @@ fn compared_selected(
                     program,
                     &rows[first..],
                     &sides,
+                    &unasked_reasons,
                     &specification,
                     &not_compared,
                     corpus,
@@ -1779,10 +1880,203 @@ pub(super) fn no_start(stage: RejectedStage) -> NotCompared {
     ))
 }
 
-/// The request to `implementation` for `program`: `{protocol, inputs, stop, start, observe}`,
-/// `protocol` [`PROTOCOL`], `stop` the corpus's count for the program where it has a `[stop]`,
-/// `start` where the implementation is given it, and `observe` ([`observe_value`]) where a trace
-/// is asked of it. It names no program.
+/// Maximum `$data-file` include depth when resolving `[auxiliary]` values.
+const MAX_AUXILIARY_DEPTH: usize = 64;
+
+/// Resolve the case-level `[auxiliary]` entries requested by `implementation.auxiliary` into a
+/// JSON object suitable for `request["auxiliary"]`; returns `Ok(None)` when the implementation
+/// requests no auxiliary inputs.
+pub(super) fn resolve_auxiliary(
+    cases: &crate::manifest::CaseRoot,
+    program: &Program,
+    implementation: &ImplementationSection,
+) -> Result<Option<Value>, NotCompared> {
+    if implementation.auxiliary.is_empty() {
+        return Ok(None);
+    }
+    let mut files = cases.case_files(program);
+    let mut resolved = Map::new();
+    let initial = program
+        .case_file
+        .as_deref()
+        .or(program.case.as_deref())
+        .map(|file| {
+            std::fs::canonicalize(cases.directory.join(file))
+                .ok()
+                .and_then(|resolved| {
+                    resolved
+                        .strip_prefix(&cases.directory)
+                        .ok()
+                        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                })
+                .unwrap_or_else(|| file.replace('\\', "/"))
+        });
+    for name in &implementation.auxiliary {
+        let Some(raw) = program.auxiliary.get(name) else {
+            return Err(NotCompared::MissingAuxiliary(format!(
+                "implementation `{}` requests auxiliary input `{name}`, which program `{}` does \
+                 not declare in `[auxiliary]`",
+                implementation.name, program.id
+            )));
+        };
+        let at = format!("auxiliary.{name}");
+        let json = toml_auxiliary_to_json(raw, &at).map_err(NotCompared::MissingAuxiliary)?;
+        let mut reading = initial.clone().into_iter().collect::<Vec<_>>();
+        let value = resolve_auxiliary_value(json, &at, &mut files, None, &mut reading)
+            .map_err(NotCompared::MissingAuxiliary)?;
+        resolved.insert(name.clone(), value);
+    }
+    Ok(Some(Value::Object(resolved)))
+}
+
+/// Convert a TOML value from `[auxiliary]` into JSON, refusing datetimes and non-finite floats.
+fn toml_auxiliary_to_json(value: &toml::Value, path: &str) -> Result<Value, String> {
+    match value {
+        toml::Value::String(s) => Ok(Value::String(s.clone())),
+        toml::Value::Integer(n) => Ok(Value::Number((*n).into())),
+        toml::Value::Float(f) => serde_json::Number::from_f64(*f)
+            .map(Value::Number)
+            .ok_or_else(|| format!("`{path}`: non-finite float cannot be represented in JSON")),
+        toml::Value::Boolean(b) => Ok(Value::Bool(*b)),
+        toml::Value::Datetime(_) => Err(format!(
+            "`{path}`: TOML datetime cannot be represented in a JSON request"
+        )),
+        toml::Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| toml_auxiliary_to_json(item, &format!("{path}[{i}]")))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Array),
+        toml::Value::Table(table) => table
+            .iter()
+            .map(|(k, v)| {
+                Ok((
+                    k.clone(),
+                    toml_auxiliary_to_json(v, &format!("{path}.{k}"))?,
+                ))
+            })
+            .collect::<Result<Map<_, _>, String>>()
+            .map(Value::Object),
+    }
+}
+
+/// Recursively resolve `{ "$text-file" = path }`, `{ "$file" = path }`, and
+/// `{ "$data-file" = path }` references inside an `[auxiliary]` JSON value against `files`.
+fn resolve_auxiliary_value(
+    value: Value,
+    path: &str,
+    files: &mut dyn crate::admit::InputFiles,
+    from: Option<&str>,
+    reading: &mut Vec<String>,
+) -> Result<Value, String> {
+    match value {
+        Value::Object(mut map) => {
+            let directive = ["$text-file", "$file", "$data-file"]
+                .into_iter()
+                .find(|key| map.contains_key(*key));
+            if let Some(directive) = directive {
+                if map.len() != 1 {
+                    return Err(format!(
+                        "`{path}`: a `{directive}` reference table must hold only `{directive}`"
+                    ));
+                }
+                let Some(Value::String(target)) = map.remove(directive) else {
+                    return Err(format!("`{path}.{directive}`: expected a file path string"));
+                };
+                if target.is_empty() {
+                    return Err(format!("`{path}.{directive}`: empty file path"));
+                }
+                let (name, bytes) = files
+                    .read(from, &target)
+                    .map_err(|detail| format!("`{path}.{directive}` `{target}`: {detail}"))?;
+                return match directive {
+                    "$text-file" => String::from_utf8(bytes)
+                        .map(Value::String)
+                        .map_err(|error| {
+                            format!("`{path}.$text-file` `{target}` is not UTF-8: {error}")
+                        }),
+                    "$file" => {
+                        let mut hex = String::with_capacity(bytes.len() * 2);
+                        for byte in bytes {
+                            use std::fmt::Write;
+                            let _ = write!(&mut hex, "{byte:02x}");
+                        }
+                        Ok(json!({ "$hex": hex }))
+                    }
+                    "$data-file" => {
+                        if let Some(first) = reading.iter().position(|file| file == &name) {
+                            let cycle = reading[first..]
+                                .iter()
+                                .chain([&name])
+                                .map(|file| format!("`{file}`"))
+                                .collect::<Vec<_>>()
+                                .join(" includes ");
+                            return Err(format!(
+                                "`{path}.$data-file` `{target}` includes a file already being \
+                                 read: {cycle}"
+                            ));
+                        }
+                        if reading.len() >= MAX_AUXILIARY_DEPTH {
+                            return Err(format!(
+                                "`{path}.$data-file` `{target}` exceeds maximum include depth \
+                                 ({MAX_AUXILIARY_DEPTH})"
+                            ));
+                        }
+                        let extension = Path::new(&name).extension().and_then(|ext| ext.to_str());
+                        let parsed = if extension
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+                        {
+                            serde_json::from_slice::<Value>(&bytes).map_err(|error| {
+                                format!("`{path}.$data-file` `{target}` is not valid JSON: {error}")
+                            })?
+                        } else if extension.is_some_and(|ext| ext.eq_ignore_ascii_case("toml")) {
+                            let text = String::from_utf8(bytes).map_err(|error| {
+                                format!("`{path}.$data-file` `{target}` is not UTF-8: {error}")
+                            })?;
+                            let table: toml::Table = toml::from_str(&text).map_err(|error| {
+                                format!("`{path}.$data-file` `{target}` is not valid TOML: {error}")
+                            })?;
+                            toml_auxiliary_to_json(&toml::Value::Table(table), path)?
+                        } else {
+                            return Err(format!(
+                                "`{path}.$data-file` `{target}`: expected a `.json` or `.toml` \
+                                 file"
+                            ));
+                        };
+                        reading.push(name.clone());
+                        let out =
+                            resolve_auxiliary_value(parsed, path, files, Some(&name), reading);
+                        reading.pop();
+                        out
+                    }
+                    _ => unreachable!(),
+                };
+            }
+            let mut out = Map::with_capacity(map.len());
+            for (k, v) in map {
+                let child =
+                    resolve_auxiliary_value(v, &format!("{path}.{k}"), files, from, reading)?;
+                out.insert(k, child);
+            }
+            Ok(Value::Object(out))
+        }
+        Value::Array(items) => items
+            .into_iter()
+            .enumerate()
+            .map(|(i, item)| {
+                resolve_auxiliary_value(item, &format!("{path}[{i}]"), files, from, reading)
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Array),
+        other => Ok(other),
+    }
+}
+
+/// The request to `implementation` for `program`: `{protocol, inputs, stop, start, observe,
+/// auxiliary, answer_space}`, `protocol` [`PROTOCOL`], `stop` the corpus's count for the program
+/// where it has a `[stop]`, `start` where the implementation is given it, `observe`
+/// ([`observe_value`]) where a trace is asked of it, `auxiliary` where the implementation declares
+/// `auxiliary = [...]`, and `answer_space = "projected"` when declared. It names no program.
 pub(super) fn request(
     manifest: &FlowManifest,
     program: &Program,
@@ -1790,6 +2084,7 @@ pub(super) fn request(
     typed: &Value,
     start: Option<&Result<Value, NotCompared>>,
     observe: Option<Value>,
+    auxiliary: Option<Value>,
 ) -> Result<Value, NotCompared> {
     let mut request = Map::new();
     request.insert("protocol".into(), json!(PROTOCOL));
@@ -1817,6 +2112,15 @@ pub(super) fn request(
     }
     if let Some(observe) = observe {
         request.insert("observe".into(), observe);
+    }
+    if let Some(auxiliary) = auxiliary {
+        request.insert("auxiliary".into(), auxiliary);
+    }
+    if implementation.answer_space == crate::manifest::AnswerSpace::Projected {
+        request.insert(
+            "answer_space".into(),
+            json!(implementation.answer_space.as_str()),
+        );
     }
     Ok(Value::Object(request))
 }

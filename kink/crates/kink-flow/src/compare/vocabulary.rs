@@ -119,6 +119,9 @@ pub enum NotCompared {
     /// without a `finished` end is not told from an end the run completed at
     /// ([`ends_acceptance_of`]). The definition must declare its finished ends (2).
     NoFinishedEnd(String),
+    /// An implementation declared `auxiliary = [...]`, and the case does not declare one of
+    /// those keys in `[auxiliary]` or its file reference cannot be read (2).
+    MissingAuxiliary(String),
 }
 
 /// The reason of a view a program rejected before it runs leaves without what it compares
@@ -156,6 +159,7 @@ impl NotCompared {
             Self::RejectedBeforeRun(_) => REJECTED_BEFORE_RUN_REASON,
             Self::MetricUnstated(_) => "metric-unstated",
             Self::NoFinishedEnd(_) => NO_FINISHED_END_REASON,
+            Self::MissingAuxiliary(_) => "missing-auxiliary",
         }
     }
 
@@ -185,7 +189,8 @@ impl NotCompared {
             | Self::SnapshotUnreadable(detail)
             | Self::RejectedBeforeRun(detail)
             | Self::MetricUnstated(detail)
-            | Self::NoFinishedEnd(detail) => detail.clone(),
+            | Self::NoFinishedEnd(detail)
+            | Self::MissingAuxiliary(detail) => detail.clone(),
             Self::OutsideDomain { projection, domain } => format!(
                 "the program is outside the domain of the projection `{projection}` ({domain}): \
                  the projection does not apply to it"
@@ -220,7 +225,8 @@ impl NotCompared {
             | Self::Unreadable(_)
             | Self::SnapshotUnreadable(_)
             | Self::MetricUnstated(_)
-            | Self::NoFinishedEnd(_) => EXIT_UNASKED,
+            | Self::NoFinishedEnd(_)
+            | Self::MissingAuxiliary(_) => EXIT_UNASKED,
             Self::NoEnd { carried: true, .. }
             | Self::OutsideDomain { .. }
             | Self::RejectedBeforeRun(_) => EXIT_YES,

@@ -153,7 +153,7 @@ pub use report::{
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
-pub use views::{CellViews, EvaluationError};
+pub use views::{CellViews, EvaluationError, ProjectedCells};
 
 /// The Z3 library this build links (`Z3_get_full_version`), or `None` in a build without one.
 #[must_use]

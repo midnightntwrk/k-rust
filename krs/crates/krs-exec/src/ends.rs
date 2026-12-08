@@ -241,7 +241,7 @@ use crate::inputs::{InputFiles, InputType, NoFiles, decode_value_in, input_type}
 use crate::report::{Halt, RunReport, SearchReport};
 use crate::values::{CellNode, SortRef, Value, ValueError, ValueIndex};
 use crate::view::{self, View, cell_symbols, cells_below};
-use crate::views::CellViews;
+use crate::views::{CellViews, ProjectedCells};
 use crate::{SearchMode, SearchOptions, Semantics};
 use krs_ir::BuiltinSort;
 
@@ -1052,11 +1052,13 @@ fn window(text: &[char], start: usize) -> (String, bool, usize) {
     )
 }
 
-/// The compared definition seen through a comparison's views: a viewed leaf cell holds the
-/// view's value, written at the view's result type by the observer's value index.
+/// The compared definition seen through a comparison's views (or a [`ProjectedCells`] codomain
+/// schema when reading/checking a projected end): a viewed leaf cell holds the view's value,
+/// written at the view's result type by the observer's value index.
 struct Lens<'s> {
     semantics: &'s Semantics,
     views: &'s CellViews,
+    projected: Option<&'s ProjectedCells>,
 }
 
 impl Deref for Lens<'_> {
@@ -1072,6 +1074,19 @@ impl Semantics {
         Lens {
             semantics: self,
             views,
+            projected: None,
+        }
+    }
+
+    const fn lens_with<'s>(
+        &'s self,
+        views: &'s CellViews,
+        projected: Option<&'s ProjectedCells>,
+    ) -> Lens<'s> {
+        Lens {
+            semantics: self,
+            views,
+            projected,
         }
     }
 }
@@ -1502,6 +1517,22 @@ impl Semantics {
         self.read_end_in(document, None, &mut NoFiles)
     }
 
+    /// Read an end document whose viewed cells are written directly at their view functions'
+    /// codomain sorts ([`ProjectedCells`]), while unviewed cells are decoded at their declared
+    /// configuration sorts.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::read_end`] does, decoding each viewed cell in its observer's value
+    /// index at the view function's result type.
+    pub fn read_projected_end(
+        &self,
+        projected: &ProjectedCells,
+        document: &Json,
+    ) -> Result<End, EndError> {
+        self.read_end_with(document, None, &mut NoFiles, Some(projected))
+    }
+
     /// Read an end document as [`Self::read_end`] does, where its values may name files
     /// (`$file`, `$data-file`): `files` reads each, its path relative to the document that holds
     /// the end, the file `from` (the resolved name an earlier read of `files` returned), or the top
@@ -1516,6 +1547,16 @@ impl Semantics {
         document: &Json,
         from: Option<&str>,
         files: &mut dyn InputFiles,
+    ) -> Result<End, EndError> {
+        self.read_end_with(document, from, files, None)
+    }
+
+    fn read_end_with(
+        &self,
+        document: &Json,
+        from: Option<&str>,
+        files: &mut dyn InputFiles,
+        projected: Option<&ProjectedCells>,
     ) -> Result<End, EndError> {
         let refuse = |position: &str, message: String| EndError::Document {
             position: position.to_owned(),
@@ -1601,7 +1642,7 @@ impl Semantics {
                 ));
             }
             Some(Json::Object(cells)) => {
-                self.read_document_cells(self.values.cells(), cells, "", from, files)?
+                self.read_document_cells(self.values.cells(), cells, "", from, files, projected)?
             }
             Some(_) => {
                 return Err(refuse(
@@ -1956,6 +1997,7 @@ impl Semantics {
         prefix: &str,
         from: Option<&str>,
         files: &mut dyn InputFiles,
+        projected: Option<&ProjectedCells>,
     ) -> Result<EndCells, EndError> {
         if let Some(field) = object
             .keys()
@@ -1981,7 +2023,9 @@ impl Semantics {
                 message: message.to_owned(),
             };
             let cell = match node.multiplicity {
-                None => self.read_document_content(node, document, &path, from, files)?,
+                None => {
+                    self.read_document_content(node, document, &path, from, files, projected)?
+                }
                 Some(CellMultiplicity::Optional) => match document {
                     Json::Array(items) if items.is_empty() => EndCell::Optional(None),
                     Json::Array(items) if items.len() == 1 => {
@@ -1991,6 +2035,7 @@ impl Semantics {
                             &format!("{path}[0]"),
                             from,
                             files,
+                            projected,
                         )?)))
                     }
                     _ => {
@@ -2013,11 +2058,12 @@ impl Semantics {
                                 &format!("{path}[{position}]"),
                                 from,
                                 files,
+                                projected,
                             )
                         })
                         .collect::<Result<Vec<_>, _>>()?;
                     let no_views = CellViews::default();
-                    let lens = self.lens(&no_views);
+                    let lens = self.lens_with(&no_views, projected);
                     for (position, instance) in instances.iter().enumerate() {
                         let Some(key) = instance_key(node, instance) else {
                             continue;
@@ -2044,8 +2090,8 @@ impl Semantics {
         Ok(EndCells(cells))
     }
 
-    /// One cell's (or instance's) content in a document: a leaf's value at its declared type, or
-    /// a group's table.
+    /// One cell's (or instance's) content in a document: a leaf's value at its declared type (or
+    /// its view's codomain type when `projected` maps it), or a group's table.
     fn read_document_content(
         &self,
         node: &CellNode,
@@ -2053,7 +2099,28 @@ impl Semantics {
         path: &str,
         from: Option<&str>,
         files: &mut dyn InputFiles,
+        projected: Option<&ProjectedCells>,
     ) -> Result<EndCell, EndError> {
+        if node.children.is_empty()
+            && let Some((index, ty)) = projected.and_then(|projected| projected.get(&node.symbol))
+        {
+            let value = decode_value_in(index, files, from, document, ty).map_err(|error| {
+                EndError::Document {
+                    position: format!("cells.{path}"),
+                    message: error.to_string(),
+                }
+            })?;
+            if let Some(function) = applied_function(index, &value) {
+                return Err(EndError::Document {
+                    position: format!("cells.{path}"),
+                    message: format!(
+                        "a projected cell must hold a value, not a `$call` application of \
+                         `{function}`"
+                    ),
+                });
+            }
+            return Ok(EndCell::Leaf(value));
+        }
         match leaf_type(&self.values, node) {
             Some(ty) => decode_value_in(&self.values, files, from, document, &ty)
                 .map(EndCell::Leaf)
@@ -2068,6 +2135,7 @@ impl Semantics {
                     &format!("{path}."),
                     from,
                     files,
+                    projected,
                 )?)),
                 _ => Err(EndError::Document {
                     position: format!("cells.{path}"),
@@ -2093,16 +2161,36 @@ impl Semantics {
 
 impl<'s> Lens<'s> {
     /// The value index that writes the values of the leaf cell `node`, and the type they are
-    /// written at: the observer's and the view's result type for a viewed cell, else this
-    /// definition's and the cell's declared type.
+    /// written at: the observer's and the view's result type for a viewed cell (via `self.views`
+    /// or `self.projected`), else this definition's and the cell's declared type.
     fn leaf(&self, node: &CellNode) -> (&'s ValueIndex, InputType) {
-        match self.views.lens(node) {
-            Some((index, ty)) => (index, ty.clone()),
-            None => (
-                self.semantics.values.as_ref(),
-                leaf_type(&self.semantics.values, node).unwrap_or_else(InputType::untyped),
-            ),
+        if let Some((index, ty)) = self.views.lens(node) {
+            return (index, ty.clone());
         }
+        if let Some((index, ty)) = self
+            .projected
+            .and_then(|projected| projected.get(&node.symbol))
+        {
+            return (index, ty.clone());
+        }
+        (
+            self.semantics.values.as_ref(),
+            leaf_type(&self.semantics.values, node).unwrap_or_else(InputType::untyped),
+        )
+    }
+
+    /// What a cell is, for a [`EndError::MissingCell`] refusal: uses the codomain type when the
+    /// cell is viewed through `self.views` or `self.projected`.
+    fn describe_cell(&self, node: &CellNode) -> String {
+        if node.children.is_empty() {
+            let (_, ty) = self.leaf(node);
+            return match node.multiplicity {
+                Some(CellMultiplicity::Star) => "a repeated cell".to_owned(),
+                Some(CellMultiplicity::Optional) => format!("an optional cell of {ty}"),
+                None => ty.to_string(),
+            };
+        }
+        describe(&self.values, node)
     }
 
     fn end_json(&self, end: &End, strict: bool) -> Result<Json, EndError> {
@@ -2457,10 +2545,29 @@ impl Lens<'_> {
     /// `end` projected onto the selected cells
     /// ([module documentation](crate::ends#compared-cells)).
     fn project(&self, selection: &[Selection], end: &End, side: &str) -> Result<End, EndError> {
+        self.project_side(selection, end, side, true)
+    }
+
+    /// [`Self::project`], applying `self.views` to viewed leaf cells only when `apply_views` is
+    /// `true`; when `false`, viewed leaf cells already hold codomain values.
+    fn project_side(
+        &self,
+        selection: &[Selection],
+        end: &End,
+        side: &str,
+        apply_views: bool,
+    ) -> Result<End, EndError> {
         let cells = if end.class.halt == Halt::Undefined {
             EndCells::default()
         } else {
-            self.project_cells(self.values.cells(), selection, &end.cells, side, "")?
+            self.project_cells(
+                self.values.cells(),
+                selection,
+                &end.cells,
+                side,
+                "",
+                apply_views,
+            )?
         };
         Ok(End {
             class: end.class.clone(),
@@ -2475,6 +2582,7 @@ impl Lens<'_> {
         cells: &EndCells,
         side: &str,
         prefix: &str,
+        apply_views: bool,
     ) -> Result<EndCells, EndError> {
         let mut projected = Vec::new();
         for (node, selected) in nodes.iter().zip(selection) {
@@ -2487,14 +2595,23 @@ impl Lens<'_> {
                 .ok_or_else(|| EndError::MissingCell {
                     side: side.to_owned(),
                     path: path.clone(),
-                    what: describe(&self.values, node),
+                    what: if apply_views {
+                        describe(&self.values, node)
+                    } else {
+                        self.describe_cell(node)
+                    },
                 })?;
             let cell = match (node.multiplicity, cell) {
                 (Some(CellMultiplicity::Optional), EndCell::Optional(content)) => {
                     EndCell::Optional(match content {
-                        Some(content) => Some(Box::new(
-                            self.project_content(node, selected, content, side, &path)?,
-                        )),
+                        Some(content) => Some(Box::new(self.project_content(
+                            node,
+                            selected,
+                            content,
+                            side,
+                            &path,
+                            apply_views,
+                        )?)),
                         None => None,
                     })
                 }
@@ -2503,15 +2620,24 @@ impl Lens<'_> {
                         .iter()
                         .enumerate()
                         .map(|(position, instance)| {
-                            let at = self
-                                .semantics
-                                .instance_path(node, &path, position, instance);
-                            self.project_content(node, selected, instance, side, &at)
+                            let at = if apply_views {
+                                self.semantics
+                                    .instance_path(node, &path, position, instance)
+                            } else if is_list(node) {
+                                format!("{path}[{position}]")
+                            } else if let Some(key) = instance_key(node, instance) {
+                                format!("{path}[{}]", self.key_text(node, key))
+                            } else {
+                                format!("{path}{{{}}}", self.order_text(node, instance))
+                            };
+                            self.project_content(node, selected, instance, side, &at, apply_views)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
                     EndCell::Repeated(self.instances(node, instances))
                 }
-                (None, content) => self.project_content(node, selected, content, side, &path)?,
+                (None, content) => {
+                    self.project_content(node, selected, content, side, &path, apply_views)?
+                }
                 _ => return Err(Self::shape(side, &path)),
             };
             projected.push((node.field.clone(), cell));
@@ -2526,11 +2652,14 @@ impl Lens<'_> {
         content: &EndCell,
         side: &str,
         path: &str,
+        apply_views: bool,
     ) -> Result<EndCell, EndError> {
         match content {
-            EndCell::Leaf(value) if node.children.is_empty() => {
-                Ok(EndCell::Leaf(self.views.apply(node, value)?))
-            }
+            EndCell::Leaf(value) if node.children.is_empty() => Ok(EndCell::Leaf(if apply_views {
+                self.views.apply(node, value)?
+            } else {
+                value.clone()
+            })),
             EndCell::Group(cells) if !node.children.is_empty() => {
                 Ok(EndCell::Group(self.project_cells(
                     &node.children,
@@ -2538,6 +2667,7 @@ impl Lens<'_> {
                     cells,
                     side,
                     &format!("{path}."),
+                    apply_views,
                 )?))
             }
             _ => Err(Self::shape(side, path)),
@@ -3107,12 +3237,23 @@ impl Lens<'_> {
         compared: ClassParts,
         stated: Option<&DeclaredEnd>,
     ) -> Result<Vec<(String, End)>, EndError> {
+        self.projected_side(selection, side, compared, stated, true)
+    }
+
+    fn projected_side(
+        &self,
+        selection: &[Selection],
+        side: Side<'_>,
+        compared: ClassParts,
+        stated: Option<&DeclaredEnd>,
+        apply_views: bool,
+    ) -> Result<Vec<(String, End)>, EndError> {
         let mut ends = side
             .ends
             .ends
             .iter()
             .map(|end| {
-                let mut end = self.project(selection, end, side.name)?;
+                let mut end = self.project_side(selection, end, side.name, apply_views)?;
                 end.class.declared =
                     DeclaredEnd::narrowed_against(end.class.declared.as_ref(), compared, stated);
                 Ok((canonical_text(&self.end_json(&end, false)?), end))
@@ -3187,6 +3328,26 @@ impl Semantics {
         let selection = self.viewed_selection(comparison)?;
         self.lens(&CellViews::default())
             .project(&selection, end, side)
+            .map(|_| ())
+    }
+
+    /// [`Self::check_stated`] for an end whose viewed cells already hold codomain values
+    /// ([`ProjectedCells`]), so `Set`/`Map` instance paths and missing-cell types are rendered in
+    /// the viewed cells' codomain vocabularies without re-applying views.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::check_stated`] does.
+    pub fn check_stated_projected(
+        &self,
+        comparison: &Comparison,
+        projected: &ProjectedCells,
+        end: &End,
+        side: &str,
+    ) -> Result<(), EndError> {
+        let selection = self.viewed_selection(comparison)?;
+        self.lens_with(&CellViews::default(), Some(projected))
+            .project_side(&selection, end, side, false)
             .map(|_| ())
     }
 
@@ -3276,6 +3437,23 @@ impl Semantics {
         left: Side<'_>,
         right: Side<'_>,
     ) -> Result<Compared, EndError> {
+        self.compare_ends_projected(comparison, left, right, [false, false])
+    }
+
+    /// Compare two sets of ends as [`Self::compare_ends`] does, where `projected[0]` /
+    /// `projected[1]` mark whether the left / right side's viewed cells already hold codomain
+    /// values (`answer_space = "projected"`) so views are applied only to non-projected sides.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::compare_ends`] does.
+    pub fn compare_ends_projected(
+        &self,
+        comparison: &Comparison,
+        left: Side<'_>,
+        right: Side<'_>,
+        projected: [bool; 2],
+    ) -> Result<Compared, EndError> {
         let selection = self.viewed_selection(comparison)?;
         let lens = self.lens(&comparison.views);
         // Two sides are compared on what both state of the declared class: each part every end
@@ -3292,8 +3470,8 @@ impl Semantics {
             .fold(ClassParts::ALL, |compared, end| {
                 compared.and(self.class_parts(end))
             });
-        let left_ends = lens.projected(&selection, left, compared, None)?;
-        let right_ends = lens.projected(&selection, right, compared, None)?;
+        let left_ends = lens.projected_side(&selection, left, compared, None, !projected[0])?;
+        let right_ends = lens.projected_side(&selection, right, compared, None, !projected[1])?;
         for (side, ends) in [(left, &left_ends), (right, &right_ends)] {
             if ends.is_empty() {
                 return Ok(Compared::Inconclusive(match &side.ends.incomplete {
@@ -3345,6 +3523,35 @@ impl Semantics {
                 right.name
             )),
         })
+    }
+}
+
+/// The first function application (`$call`) inside `value`, if any: projected cells must hold
+/// data values rather than unevaluated function calls.
+fn applied_function(index: &ValueIndex, value: &Value) -> Option<String> {
+    match value {
+        Value::Ctor(ctor) => {
+            if index.info(ctor.decl()).is_some_and(|info| info.function) {
+                return Some(ctor.decl().path().to_owned());
+            }
+            ctor.fields()
+                .iter()
+                .find_map(|(_, field)| applied_function(index, field))
+        }
+        Value::Seq(items) | Value::List(items) => {
+            items.iter().find_map(|item| applied_function(index, item))
+        }
+        Value::Set(items) => items.iter().find_map(|item| applied_function(index, item)),
+        Value::Map(entries) => entries.iter().find_map(|(key, value)| {
+            applied_function(index, key).or_else(|| applied_function(index, value))
+        }),
+        Value::Opaque(_)
+        | Value::Int(_)
+        | Value::Bool(_)
+        | Value::String(_)
+        | Value::Bytes(_)
+        | Value::Float(_)
+        | Value::Token { .. } => None,
     }
 }
 

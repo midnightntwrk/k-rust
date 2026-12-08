@@ -111,6 +111,7 @@ text = "2"
             start_sort: Some("Exp".into()),
             variables: vec![("N".into(), "1".into())],
             inputs: toml::Table::new(),
+            auxiliary: toml::Table::new(),
             case: None,
             case_file: None,
             expect: None,
@@ -602,6 +603,7 @@ fn a_case_document_is_the_whole_case() {
                 start_sort: None,
                 variables: Vec::new(),
                 inputs,
+                auxiliary: toml::Table::new(),
                 case: Some("cases/boot/case.toml".into()),
                 case_file: None,
                 expect: None,
@@ -616,6 +618,7 @@ fn a_case_document_is_the_whole_case() {
                 start_sort: None,
                 variables: Vec::new(),
                 inputs: toml::Table::new(),
+                auxiliary: toml::Table::new(),
                 case: Some("cases/empty/case.toml".into()),
                 case_file: None,
                 expect: None,
@@ -642,7 +645,7 @@ fn a_case_document_is_the_whole_case() {
     refused(
         "program = 1",
         &format!("{id}.program"),
-        "a case has the keys `inputs`, `start_sort`, `expect`, `expect_for` and `provenance`",
+        "a case has the keys `inputs`, `auxiliary`, `start_sort`, `expect`, `expect_for` and `provenance`",
     );
     refused("[inputs", id, "no TOML document");
 
@@ -1307,7 +1310,7 @@ fn named_cases_are_programs_named_by_their_document_and_name() {
     refused(
         "[[case]]\nname = \"a\"\nfile = \"x\"\n",
         &format!("{id}.case[0].file"),
-        "it has the keys `name`, `inputs`, `start_sort`, `expect`, `expect_for` and `provenance`",
+        "it has the keys `name`, `inputs`, `auxiliary`, `start_sort`, `expect`, `expect_for` and `provenance`",
     );
     refused(
         "[[case]]\nname = \"a\"\nexpect = 1\n",

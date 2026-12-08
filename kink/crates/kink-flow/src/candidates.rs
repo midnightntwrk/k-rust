@@ -1785,6 +1785,7 @@ mod tests {
                 start_sort: None,
                 variables: Vec::new(),
                 inputs: Table::new(),
+                auxiliary: Table::new(),
                 case: None,
                 case_file: None,
                 expect: None,

@@ -350,6 +350,7 @@ fn a_program_digest_changes_with_its_text_start_sort_and_variables_only() {
         start_sort: None,
         variables: vec![("A".into(), "1".into()), ("B".into(), "2".into())],
         inputs: toml::Table::new(),
+        auxiliary: toml::Table::new(),
         case: None,
         case_file: None,
         expect: None,

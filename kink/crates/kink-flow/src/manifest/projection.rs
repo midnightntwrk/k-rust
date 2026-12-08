@@ -416,6 +416,11 @@ pub enum Relation {
     /// `crashed`), under an `end` projection the end as the answer states it, under a `metric`
     /// projection the metric's value against its baseline.
     Snapshot,
+    /// `relation = "peers"`: peer-to-peer comparison between implementations (`[[check]]`) with
+    /// no specification side: reads nothing from the definition's baseline record, emits no
+    /// spec-vs-impl verdict rows, and allows `compare`, `views`, and `observer` on `end`
+    /// projections.
+    Peers,
     /// A host-dependent metric ([`MetricSection::host_dependent`]): the value is judged against
     /// nothing, only reported. Never written: it follows from `host_dependent = true`.
     Reported,
@@ -467,11 +472,11 @@ impl ProjectionSection {
     }
 
     /// Whether every observable cell must be in the result record for this projection to be
-    /// read from it (module documentation): never for a snapshot projection, which no command
-    /// reads from the record.
+    /// read from it (module documentation): never for a snapshot or peer projection, which no
+    /// command reads from the definition's result record.
     #[must_use]
     pub const fn keeps_every_cell(&self) -> bool {
-        if matches!(self.relation, Relation::Snapshot) {
+        if matches!(self.relation, Relation::Snapshot | Relation::Peers) {
             return false;
         }
         match self.kind {
@@ -519,6 +524,13 @@ impl ProjectionSection {
         self.relation == Relation::Snapshot
     }
 
+    /// Whether the projection's relation compares peers only ([`Relation::Peers`]), with no
+    /// specification side.
+    #[must_use]
+    pub fn is_peers(&self) -> bool {
+        self.relation == Relation::Peers
+    }
+
     /// What a definition-sourced metric projection counts of the definition's run; `None` for
     /// every other projection.
     #[must_use]
@@ -564,6 +576,8 @@ impl ProjectionSection {
         }
         if self.is_snapshot() {
             value.insert("relation".into(), serde_json::json!("snapshot"));
+        } else if self.is_peers() {
+            value.insert("relation".into(), serde_json::json!("peers"));
         }
         if let Some(metric) = &self.metric {
             match &metric.source {
@@ -620,6 +634,9 @@ pub fn record_cells(declared: &[ProjectionSection]) -> Option<Vec<RecordCell>> {
     }
     let mut cells = Vec::<RecordCell>::new();
     for projection in declared {
+        if matches!(projection.relation, Relation::Snapshot | Relation::Peers) {
+            continue;
+        }
         for cell in projection.compare.iter().flatten() {
             if !cells.iter().any(|kept| &kept.cell == cell) {
                 cells.push(RecordCell {
@@ -645,6 +662,7 @@ fn pattern_holds(pattern: &str, program: &Program) -> bool {
 pub fn compare_cells(declared: &[ProjectionSection]) -> Vec<Vec<RecordCell>> {
     declared
         .iter()
+        .filter(|projection| !matches!(projection.relation, Relation::Snapshot | Relation::Peers))
         .filter_map(|projection| {
             projection.compare.as_ref().map(|cells| {
                 cells
@@ -1169,31 +1187,50 @@ fn metric_relation(
     }
 }
 
-/// `relation`: absent, or `"snapshot"` on an `accepts` projection or on an `end` projection
+/// `relation`: absent, `"snapshot"` on an `accepts` projection or on an `end` projection
 /// that observes the end as the answer states it (no `compare`, `views`, `observer` or
-/// `channels`): kink-flow holds an implementation's observed value only as its answer states it,
-/// and narrowing its cells or applying functions of their values is the front end's comparison,
-/// which states no value to store; a trace's elements are compared by the front end alone.
+/// `channels`), or `"peers"` on an `accepts` or `end` projection (no `channels`, allowing
+/// `compare`, `views`, `observer` and `domain`) for pure peer-to-peer `[[check]]` comparisons
+/// with no specification side.
 fn relation(
     entry: &toml::Table,
     prefix: &str,
     kind: ProjectionKind,
 ) -> Result<Relation, ManifestError> {
     let key = join(prefix, "relation");
-    match entry.get("relation") {
+    let parsed = match entry.get("relation") {
         None => return Ok(Relation::Definition),
-        Some(Value::String(relation)) if relation == "snapshot" => {}
+        Some(Value::String(relation)) if relation == "snapshot" => Relation::Snapshot,
+        Some(Value::String(relation)) if relation == "peers" => Relation::Peers,
         Some(Value::String(relation)) => {
             return Err(ManifestError::new(
                 key,
                 format!(
                     "`{relation}` is no relation: `snapshot` (an implementation's value against \
-                     the one accepted for the case); leave `relation` out to compare each side \
-                     with the definition"
+                     the one accepted for the case) or `peers` (implementations compared with \
+                     each other by `[[check]]` with no specification side); leave `relation` out \
+                     to compare each side with the definition"
                 ),
             ));
         }
         Some(_) => return Err(ManifestError::new(key, "expected a string")),
+    };
+    if parsed == Relation::Peers {
+        if kind == ProjectionKind::Trace {
+            return Err(ManifestError::new(
+                key,
+                "a `trace` projection has no `peers` relation: `[[check]]` compares `end` and \
+                 `accepts` projections",
+            ));
+        }
+        if entry.contains_key("channels") {
+            return Err(ManifestError::new(
+                join(prefix, "channels"),
+                "a `peers` projection compares no trace channels: `[[check]]` compares `end` and \
+                 `accepts` projections",
+            ));
+        }
+        return Ok(Relation::Peers);
     }
     if kind == ProjectionKind::Trace {
         return Err(ManifestError::new(
@@ -1279,6 +1316,7 @@ mod tests {
             start_sort: None,
             variables: Vec::new(),
             inputs: toml::Table::new(),
+            auxiliary: toml::Table::new(),
             case: case.map(str::to_owned),
             case_file: None,
             expect: None,

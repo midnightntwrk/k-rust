@@ -226,12 +226,35 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     let mut stopped = Vec::new();
     let mut failed = Vec::new();
     let mut undecided = BTreeSet::new();
-    // A host-dependent metric's view has no row in the section ([`verdict_rows`]).
+    // A host-dependent metric's view and a `relation = "peers"` view have no verdict row in the
+    // section ([`verdict_rows`]).
     let metrics = metric_views(document);
     let host = |implementation: &str, view: &str| {
         metrics.iter().any(|metric| {
             metric.host_dependent && metric.implementation == implementation && metric.view == view
         })
+    };
+    let peer_projections: BTreeSet<&str> = document["projections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|projection| projection["relation"] == "peers")
+        .filter_map(|projection| projection["name"].as_str())
+        .collect();
+    let has_peer_view = |implementation: &str| {
+        document["implementations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|declared| declared["name"] == implementation)
+            .and_then(|declared| declared["views"].as_array())
+            .is_some_and(|views| {
+                views.iter().any(|view| {
+                    view["projection"]
+                        .as_str()
+                        .is_some_and(|name| peer_projections.contains(name))
+                })
+            })
     };
     // The views of each implementation that the section holds rows of, in the declaration's
     // order.
@@ -245,6 +268,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
             .map(|views| {
                 views
                     .iter()
+                    .filter(|view| {
+                        !view["projection"]
+                            .as_str()
+                            .is_some_and(|name| peer_projections.contains(name))
+                    })
                     .filter_map(|view| view["name"].as_str())
                     .filter(|view| !host(implementation, view))
                     .map(str::to_owned)
@@ -277,6 +305,7 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
             // no answer.
             None if row["failure"].is_object()
                 && row["failure"].get("decided").is_some()
+                && !has_peer_view(&pair.0)
                 && row["views"].as_array().is_some_and(|views| {
                     !views.is_empty() && views.len() >= declared(&pair.0).len()
                 }) =>

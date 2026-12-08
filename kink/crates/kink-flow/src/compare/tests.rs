@@ -907,6 +907,7 @@ fn a_request_and_its_cache_record_name_the_protocol() {
             &typed,
             Some(&start),
             observe,
+            None,
         )
         .map(|request| canonical_json(&request))
     };
@@ -1417,6 +1418,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         &manifest.implementations[0],
         &json!({}),
         Some(&start),
+        None,
         None,
     )
     .unwrap_err();
@@ -4424,4 +4426,596 @@ fn a_fill_admits_its_record_conversations_at_their_declared_peak() {
         assert_eq!(document, serial);
         assert_eq!(records, serial_records);
     }
+}
+
+fn aux_scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "kink-flow-test-{name}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// `[auxiliary]` case inputs: parsed on case documents and inline `[[program]]`, excluded from
+/// `program_digest`, forwarded only to implementations declaring `auxiliary = [...]` with
+/// recursive `$text-file` / `$file` / `$data-file` resolution inside `CaseRoot`, refused on
+/// missing keys / path escapes / cycles, and invalidating `request_sha256` when changed.
+#[test]
+fn auxiliary_case_inputs_resolve_and_stay_out_of_program_digest() {
+    let dir = aux_scratch("auxiliary-inputs");
+    std::fs::write(
+        dir.join("calc.k"),
+        "module CALC\n  imports INT\n  configuration <k> $PGM:Int </k>\nendmodule\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.join("cases/sub")).unwrap();
+    std::fs::write(dir.join("cases/prog.src"), "fn main() { 42 }\n").unwrap();
+    std::fs::write(dir.join("cases/raw.bin"), [0xde, 0xad, 0xbe, 0xef]).unwrap();
+    std::fs::write(dir.join("cases/sub/nested.txt"), "nested-value").unwrap();
+    std::fs::write(
+        dir.join("cases/sub/meta.toml"),
+        "tag = \"v1\"\nbody = { \"$text-file\" = \"nested.txt\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("cases/c1.toml"),
+        r#"
+[inputs]
+PGM = "1"
+
+[auxiliary]
+source = { "$text-file" = "prog.src" }
+blob = { "$file" = "raw.bin" }
+meta = { "$data-file" = "sub/meta.toml" }
+flag = true
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("cases/named.toml"),
+        r#"
+[[case]]
+name = "one"
+[case.inputs]
+PGM = "2"
+[case.auxiliary]
+source = { "$text-file" = "prog.src" }
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("FLOW.toml"),
+        r#"
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+
+[[program]]
+cases = "cases/c1.toml"
+
+[[program]]
+cases = "cases/named.toml"
+
+[[implementation]]
+name = "plain"
+command = ["echo"]
+given = "inputs"
+views = [{ name = "end", required = true }]
+
+[[implementation]]
+name = "opting"
+command = ["echo"]
+given = "inputs"
+auxiliary = ["source", "blob", "meta", "flag"]
+views = [{ name = "end", required = true }]
+"#,
+    )
+    .unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let cases = case_root(&manifest).unwrap();
+    let p1 = &manifest.programs[0];
+    let p2 = &manifest.programs[1];
+    assert_eq!(p1.id, "cases/c1.toml");
+    assert_eq!(p2.id, "cases/named.toml#one");
+
+    // `program_digest` is completely independent of `[auxiliary]`.
+    let mut p1_without_aux = p1.clone();
+    p1_without_aux.auxiliary.clear();
+    let ci = crate::admit::CaseInputs::text("1");
+    assert_eq!(
+        crate::digest::program_digest(p1, &ci),
+        crate::digest::program_digest(&p1_without_aux, &ci),
+    );
+
+    // Non-opting implementation receives no `auxiliary` key and keeps exact `request_sha256`.
+    let plain = &manifest.implementations[0];
+    let opting = &manifest.implementations[1];
+    let plain_aux = resolve_auxiliary(&cases, p1, plain).unwrap();
+    assert_eq!(plain_aux, None);
+    let plain_req = request(
+        &manifest,
+        p1,
+        plain,
+        &json!({"PGM": "1"}),
+        None,
+        None,
+        plain_aux,
+    )
+    .unwrap();
+    assert!(plain_req.get("auxiliary").is_none());
+
+    // Opting implementation receives all declared auxiliary keys resolved recursively.
+    let opting_aux = resolve_auxiliary(&cases, p1, opting).unwrap().unwrap();
+    assert_eq!(
+        opting_aux,
+        json!({
+            "source": "fn main() { 42 }\n",
+            "blob": { "$hex": "deadbeef" },
+            "meta": { "tag": "v1", "body": "nested-value" },
+            "flag": true,
+        })
+    );
+    let req_before = request(
+        &manifest,
+        p1,
+        opting,
+        &json!({"PGM": "1"}),
+        None,
+        None,
+        Some(opting_aux),
+    )
+    .unwrap();
+    let sha_before = digest(canonical_json(&req_before).as_bytes());
+
+    // Editing a referenced auxiliary file changes `request_sha256` (cache/lock invalidation).
+    std::fs::write(dir.join("cases/prog.src"), "fn main() { 99 }\n").unwrap();
+    let opting_aux_after = resolve_auxiliary(&cases, p1, opting).unwrap();
+    let req_after = request(
+        &manifest,
+        p1,
+        opting,
+        &json!({"PGM": "1"}),
+        None,
+        None,
+        opting_aux_after,
+    )
+    .unwrap();
+    let sha_after = digest(canonical_json(&req_after).as_bytes());
+    assert_ne!(sha_before, sha_after);
+
+    // Missing auxiliary key on `p2` (only declares `source`, not `blob`) -> `missing-auxiliary`.
+    let missing = resolve_auxiliary(&cases, p2, opting).unwrap_err();
+    assert_eq!(
+        (missing.reason(), missing.status()),
+        ("missing-auxiliary", EXIT_UNASKED)
+    );
+    assert!(missing.detail().contains("blob"), "{}", missing.detail());
+
+    // Cycle in `$data-file` is refused cleanly.
+    std::fs::write(
+        dir.join("cases/a.toml"),
+        "next = { \"$data-file\" = \"b.toml\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("cases/b.toml"),
+        "next = { \"$data-file\" = \"a.toml\" }\n",
+    )
+    .unwrap();
+    let mut cyclic = p1.clone();
+    cyclic.auxiliary = toml::from_str("source = { \"$data-file\" = \"a.toml\" }\n").unwrap();
+    let mut only_source = opting.clone();
+    only_source.auxiliary = vec!["source".to_owned()];
+    let err = resolve_auxiliary(&cases, &cyclic, &only_source).unwrap_err();
+    assert_eq!(err.reason(), "missing-auxiliary");
+    assert!(
+        err.detail().contains("already being read"),
+        "{}",
+        err.detail()
+    );
+
+    // Path escape outside CaseRoot is refused cleanly.
+    let mut escape = p1.clone();
+    escape.auxiliary =
+        toml::from_str("source = { \"$text-file\" = \"../../../../etc/passwd\" }\n").unwrap();
+    let err = resolve_auxiliary(&cases, &escape, &only_source).unwrap_err();
+    assert_eq!(err.reason(), "missing-auxiliary");
+
+    // Sibling keys beside `$text-file` are refused cleanly.
+    let mut sibling = p1.clone();
+    sibling.auxiliary =
+        toml::from_str("source = { \"$text-file\" = \"prog.src\", extra = 1 }\n").unwrap();
+    let err = resolve_auxiliary(&cases, &sibling, &only_source).unwrap_err();
+    assert_eq!(err.reason(), "missing-auxiliary");
+    assert!(err.detail().contains("must hold only"), "{}", err.detail());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// `relation = "peers"` on `[[projection]]`: validation rules, pure peer-to-peer execution
+/// skipping spec baselines and emitting zero spec-vs-impl verdict rows/locks, catching peer
+/// disagreements and missing/failed peers on required peer checks, and `answer_space = "projected"`
+/// manifest + request serialization and K-flow refusal.
+#[test]
+fn peer_relation_and_answer_space_validation_and_execution() {
+    // 1. Validation rules for `relation = "peers"` and `answer_space`.
+    let spec = "[spec]\nentry = \"stub.k\"\nmain_module = \"STUB\"\n\n[[program]]\nid = \"p1\"\ntext = \"1\"\n";
+    let err = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\nkind = \"trace\"\nchannels = [\"c\"]\nrelation = \"peers\"\n[observe]\n[[observe.point]]\nname = \"c\"\nbefore = [\"r\"]\nstutter = \"count\"\ncells = [\"out\"]\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(err.message.contains("trace"), "{err}");
+
+    let err = FlowManifest::decode(
+        &format!(
+            "{spec}[run]\nprojections = [\"p\"]\n[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(err.message.contains("peer projection"), "{err}");
+
+    let err = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n[[implementation]]\nname = \"a\"\ncommand = [\"x\"]\ngiven = \"inputs\"\nviews = [{{ projection = \"p\", required = true }}]\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(err.message.contains("relation = \"peers\""), "{err}");
+
+    let err = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n[[implementation]]\nname = \"a\"\ncommand = [\"x\"]\ngiven = \"inputs\"\nviews = [{{ projection = \"p\" }}]\n[[check]]\nname = \"c\"\nprojection = \"p\"\nsubjects = [\"specification\", \"a\"]\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(err.message.contains("no `specification` subject"), "{err}");
+
+    let err = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n[[implementation]]\nname = \"a\"\ncommand = [\"x\"]\ngiven = \"inputs\"\nviews = [{{ projection = \"p\" }}]\n[[check]]\nname = \"c\"\nprojection = \"p\"\nsubjects = \"all\"\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(err.message.contains("at least two"), "{err}");
+
+    // `subjects = "all"` on a peer projection expands to only implementations viewing it,
+    // excluding `"specification"`. `run_projections` and `record_cells` ignore peer projections.
+    let manifest = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n[[implementation]]\nname = \"a\"\ncommand = [\"x\"]\ngiven = \"inputs\"\nanswer_space = \"projected\"\nviews = [{{ projection = \"p\" }}]\n[[implementation]]\nname = \"b\"\ncommand = [\"y\"]\ngiven = \"inputs\"\nviews = [{{ projection = \"p\" }}]\n[[check]]\nname = \"eq\"\nprojection = \"p\"\nsubjects = \"all\"\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap();
+    assert_eq!(manifest.checks[0].subjects, ["a", "b"]);
+    assert!(manifest.run_projections().is_empty());
+    assert_eq!(manifest.record_cells, Some(Vec::new()));
+    assert_eq!(
+        manifest.implementations[0].answer_space,
+        crate::manifest::AnswerSpace::Projected
+    );
+    assert_eq!(
+        manifest.implementations[1].answer_space,
+        crate::manifest::AnswerSpace::Cells
+    );
+    // `request()` includes `answer_space` only when `projected`.
+    let req_proj = request(
+        &manifest,
+        &manifest.programs[0],
+        &manifest.implementations[0],
+        &json!({}),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(req_proj["answer_space"], "projected");
+    let req_cells = request(
+        &manifest,
+        &manifest.programs[0],
+        &manifest.implementations[1],
+        &json!({}),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert!(req_cells.get("answer_space").is_none());
+    // OwnVocabulary refuses `answer_space = "projected"` on a K flow.
+    let k_refusal = crate::own_vocabulary::refusal(&manifest, &manifest.implementations);
+    assert!(
+        k_refusal
+            .as_deref()
+            .is_some_and(|msg| msg.contains("answer_space")),
+        "{k_refusal:?}"
+    );
+
+    // 2. End-to-end pure peer-to-peer compare against a stub 0-rule K spec.
+    let dir = aux_scratch("peers-e2e");
+    std::fs::write(
+        dir.join("stub.k"),
+        "module STUB\n  imports INT\n  configuration <k> $PGM:Int </k> <out> 0 </out>\nendmodule\n",
+    )
+    .unwrap();
+    let script = |name: &str, body: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    };
+    script(
+        "peer_a.sh",
+        r#"printf '{"end":"final","cells":{"out":"42"},"readings":[]}\n'"#,
+    );
+    script(
+        "peer_b.sh",
+        r#"printf '{"end":"final","cells":{"out":"42"},"readings":[]}\n'"#,
+    );
+    std::fs::write(
+        dir.join("FLOW.toml"),
+        r#"
+[spec]
+entry = "stub.k"
+main_module = "STUB"
+
+[[program]]
+id = "p1"
+text = "1"
+
+[[projection]]
+name = "peer_out"
+compare = ["out"]
+relation = "peers"
+
+[[implementation]]
+name = "peer_a"
+command = ["./peer_a.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[implementation]]
+name = "peer_b"
+command = ["./peer_b.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[check]]
+name = "peers_agree"
+projection = "peer_out"
+subjects = "all"
+"#,
+    )
+    .unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let lock = dir.join("kink.lock");
+    let options = CompareOptions {
+        lock: Some(lock.clone()),
+        ..CompareOptions::default()
+    };
+    let document = command(&manifest, &options, None);
+    assert_eq!(compare_status(&document), EXIT_YES, "{document:#}");
+    // Baselines were skipped completely!
+    assert_eq!(document["programs"][0]["class"], "not-run", "{document:#}");
+    // Zero bogus spec-vs-impl view rows on either peer!
+    for row in document["rows"].as_array().unwrap() {
+        assert_eq!(row["views"], json!([]), "{row:#}");
+    }
+    // Check holds with both peers in one class!
+    let check_row = &document["checks"][0];
+    assert_eq!(check_row["verdict"], "holds", "{check_row:#}");
+    assert_eq!(
+        check_row["classes"][0]["subjects"],
+        json!(["peer_a", "peer_b"])
+    );
+    // Lock file has [[compare.check]] and zero [[compare.verdict]] rows, and --locked passes!
+    let lock_text = std::fs::read_to_string(&lock).unwrap();
+    assert!(lock_text.contains("[[compare.check]]"), "{lock_text}");
+    assert!(!lock_text.contains("[[compare.verdict]]"), "{lock_text}");
+    let locked_doc = command(
+        &manifest,
+        &CompareOptions {
+            lock: Some(lock.clone()),
+            locked: true,
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&locked_doc), EXIT_YES, "{locked_doc:#}");
+
+    // Disagreement -> does-not-hold, exit 1.
+    script(
+        "peer_b.sh",
+        r#"printf '{"end":"final","cells":{"out":"99"},"readings":[]}\n'"#,
+    );
+    let diff_doc = command(&manifest, &CompareOptions::default(), None);
+    assert_eq!(compare_status(&diff_doc), EXIT_NO, "{diff_doc:#}");
+    assert_eq!(diff_doc["checks"][0]["verdict"], "does-not-hold");
+
+    // Crashed peer on a required peer check -> inconclusive (`too-few-answers`), exit 2 (not 0!).
+    script("peer_b.sh", "exit 7");
+    let crash_doc = command(&manifest, &CompareOptions::default(), None);
+    assert_eq!(compare_status(&crash_doc), EXIT_UNASKED, "{crash_doc:#}");
+    assert_eq!(crash_doc["checks"][0]["verdict"], "inconclusive");
+    assert_eq!(crash_doc["checks"][0]["reason"], "too-few-answers");
+
+    // `could-not-apply` peer on a required peer check -> exit 1 (not 0!).
+    script(
+        "peer_b.sh",
+        r#"printf '{"end":"could-not-apply","reason":"unsupported","readings":[]}\n'"#,
+    );
+    let cna_doc = command(&manifest, &CompareOptions::default(), None);
+    assert_eq!(compare_status(&cna_doc), EXIT_NO, "{cna_doc:#}");
+
+    // `[[waiver]] check = "view"` on a `relation = "peers"` view is refused.
+    let waiver_err = FlowManifest::decode(
+        &format!(
+            "{spec}[[projection]]\nname = \"p\"\ncompare = [\"out\"]\nrelation = \"peers\"\n\
+             [[implementation]]\nname = \"a\"\ncommand = [\"x\"]\ngiven = \"inputs\"\n\
+             views = [{{ projection = \"p\" }}]\n\
+             [[waiver]]\ncheck = \"view\"\nimplementation = \"a\"\nprogram = \"p1\"\n\
+             view = \"p\"\ncites = \"note\"\nreason = \"why\"\n"
+        ),
+        Path::new("."),
+    )
+    .unwrap_err();
+    assert!(
+        waiver_err.message.contains("relation = \"peers\""),
+        "{waiver_err}"
+    );
+
+    // `--lock --locked --only` over a subset of peer checks must not report false header drift.
+    script(
+        "peer_b.sh",
+        r#"printf '{"end":"final","cells":{"out":"42"},"readings":[]}\n'"#,
+    );
+    script(
+        "peer_c.sh",
+        r#"printf '{"end":"final","cells":{"out":"42"},"readings":[]}\n'"#,
+    );
+    script(
+        "peer_d.sh",
+        r#"printf '{"end":"final","cells":{"out":"42"},"readings":[]}\n'"#,
+    );
+    std::fs::write(
+        dir.join("FLOW_MULTI.toml"),
+        r#"
+[spec]
+entry = "stub.k"
+main_module = "STUB"
+
+[[program]]
+id = "p1"
+text = "1"
+
+[[projection]]
+name = "peer_out"
+compare = ["out"]
+relation = "peers"
+
+[[implementation]]
+name = "peer_a"
+command = ["./peer_a.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[implementation]]
+name = "peer_b"
+command = ["./peer_b.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[implementation]]
+name = "peer_c"
+command = ["./peer_c.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[implementation]]
+name = "peer_d"
+command = ["./peer_d.sh"]
+given = "inputs"
+views = [{ projection = "peer_out" }]
+
+[[check]]
+name = "ab"
+projection = "peer_out"
+subjects = ["peer_a", "peer_b"]
+
+[[check]]
+name = "cd"
+projection = "peer_out"
+subjects = ["peer_c", "peer_d"]
+"#,
+    )
+    .unwrap();
+    let multi = FlowManifest::read(&dir.join("FLOW_MULTI.toml")).unwrap();
+    let multi_lock = dir.join("multi.lock");
+    let full = command(
+        &multi,
+        &CompareOptions {
+            lock: Some(multi_lock.clone()),
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&full), EXIT_YES, "{full:#}");
+    let only_ab = command(
+        &multi,
+        &CompareOptions {
+            only: vec!["peer_a".to_owned(), "peer_b".to_owned()],
+            lock: Some(multi_lock.clone()),
+            locked: true,
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&only_ab), EXIT_YES, "{only_ab:#}");
+    // `--locked --only peer_a` renders zero rows (no verdicts, no complete check) and must still
+    // match the recorded `[compare]` header without false `stale` drift!
+    let only_a = command(
+        &multi,
+        &CompareOptions {
+            only: vec!["peer_a".to_owned()],
+            lock: Some(multi_lock.clone()),
+            locked: true,
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&only_a), EXIT_YES, "{only_a:#}");
+
+    // `compare --fill` with missing auxiliary input exits non-zero (`EXIT_UNASKED`).
+    std::fs::write(
+        dir.join("FLOW_FILL.toml"),
+        r#"
+[spec]
+entry = "stub.k"
+main_module = "STUB"
+
+[[program]]
+id = "p1"
+text = "1"
+
+[[projection]]
+name = "peer_out"
+compare = ["out"]
+relation = "peers"
+
+[[implementation]]
+name = "peer_a"
+command = ["./peer_a.sh"]
+given = "inputs"
+auxiliary = ["missing_key"]
+identity = { file = "peer_a.sh" }
+answers = "answers-a"
+views = [{ projection = "peer_out" }]
+"#,
+    )
+    .unwrap();
+    let fill_manifest = FlowManifest::read(&dir.join("FLOW_FILL.toml")).unwrap();
+    let (fill_doc, fill_code) = fill::command(&fill_manifest, &CompareOptions::default(), None);
+    assert!(fill_doc["refusal"].is_null(), "{fill_doc:#}");
+    assert_eq!(
+        fill_doc["implementations"][0]["refused"][0]["reason"], "missing-auxiliary",
+        "{fill_doc:#}"
+    );
+    assert_eq!(fill_code, EXIT_UNASKED, "{fill_doc:#}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -169,6 +169,175 @@ struct CellView {
     result: InputType,
 }
 
+/// One cell's codomain schema for decoding an end whose viewed cells are answered directly at
+/// their view functions' codomain sorts (`answer_space = "projected"`).
+#[derive(Clone, Debug)]
+struct ProjectedCell {
+    /// The cell's declared path.
+    cell: String,
+    /// The view function's canonical path.
+    function: String,
+    /// The observer name (`None` for the definition itself), used to detect conflicting views
+    /// across multiple end views of one implementation.
+    observer_name: Option<String>,
+    /// The observer's value index, which decodes values of the view's result type.
+    index: Arc<ValueIndex>,
+    /// The view function's declared result type.
+    result: InputType,
+}
+
+/// How one compared leaf cell is represented in an `answer_space = "projected"` implementation's
+/// answer: either viewed through a specific `(observer, function)` at its codomain sort, or
+/// compared unviewed at its raw configuration sort.
+#[derive(Clone, Debug)]
+enum ProjectedEntry {
+    Projected(ProjectedCell),
+    Raw { cell: String },
+}
+
+/// Per-cell codomain schema for reading an end whose viewed cells are answered directly at
+/// their view functions' codomain sorts ([`Semantics::read_projected_end`]).
+#[derive(Clone, Default)]
+pub struct ProjectedCells {
+    by_symbol: BTreeMap<String, ProjectedEntry>,
+}
+
+impl ProjectedCells {
+    /// Build a [`ProjectedCells`] from one view's [`CellViews`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EndError::State`] if a viewed cell has no observer index.
+    pub fn from_views(views: &CellViews, observer_name: Option<&str>) -> Result<Self, EndError> {
+        let mut projected = Self::default();
+        projected.insert_views(views, observer_name)?;
+        Ok(projected)
+    }
+
+    /// Add every viewed cell of `views` (resolved in `observer_name`, or `None` for the
+    /// compared definition), refusing a cell already mapped to another `(observer, function)` or
+    /// compared unviewed by another end view.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EndError::View`] when two end views of the same implementation map one cell
+    /// inconsistently (different view functions/observers, or viewed vs unviewed), and
+    /// [`EndError::State`] when `views` holds a view without an observer index.
+    pub fn insert_views(
+        &mut self,
+        views: &CellViews,
+        observer_name: Option<&str>,
+    ) -> Result<(), EndError> {
+        if views.by_symbol.is_empty() {
+            return Ok(());
+        }
+        let Some(index) = &views.observer else {
+            return Err(EndError::State(
+                "viewed cells have no observer index".to_owned(),
+            ));
+        };
+        for (symbol, view) in &views.by_symbol {
+            let fn_path = view.decl.path().to_owned();
+            let obs_name = observer_name.map(str::to_owned);
+            match self.by_symbol.get(symbol) {
+                Some(ProjectedEntry::Raw { cell }) => {
+                    return Err(EndError::View {
+                        cell: view.cell.clone(),
+                        function: view.function.clone(),
+                        message: format!(
+                            "conflicting views on cell `{cell}` for `answer_space = \
+                             \"projected\"`: another end view compares it unviewed (raw), while \
+                             this view projects it through `{fn_path}`"
+                        ),
+                    });
+                }
+                Some(ProjectedEntry::Projected(existing)) => {
+                    if existing.function != fn_path || existing.observer_name != obs_name {
+                        return Err(EndError::View {
+                            cell: view.cell.clone(),
+                            function: view.function.clone(),
+                            message: format!(
+                                "conflicting views on cell `{}` for `answer_space = \
+                                 \"projected\"`: already viewed by `{}`{}",
+                                existing.cell,
+                                existing.function,
+                                existing
+                                    .observer_name
+                                    .as_deref()
+                                    .map_or_else(String::new, |obs| format!(" (observer `{obs}`)")),
+                            ),
+                        });
+                    }
+                    continue;
+                }
+                None => {}
+            }
+            self.by_symbol.insert(
+                symbol.clone(),
+                ProjectedEntry::Projected(ProjectedCell {
+                    cell: view.cell.clone(),
+                    function: fn_path,
+                    observer_name: obs_name,
+                    index: Arc::clone(index),
+                    result: view.result.clone(),
+                }),
+            );
+        }
+        Ok(())
+    }
+
+    /// Record that the leaf cell `symbol` (at declared path `cell`) is compared unviewed (raw)
+    /// by an end view, refusing if another end view maps it through a view function.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EndError::View`] when `symbol` is already projected through a view function.
+    pub fn insert_raw(&mut self, symbol: &str, cell: &str) -> Result<(), EndError> {
+        match self.by_symbol.get(symbol) {
+            Some(ProjectedEntry::Projected(existing)) => Err(EndError::View {
+                cell: cell.to_owned(),
+                function: existing.function.clone(),
+                message: format!(
+                    "conflicting views on cell `{cell}` for `answer_space = \"projected\"`: \
+                     compared unviewed (raw) here, but viewed by `{}`{} in another end view",
+                    existing.function,
+                    existing
+                        .observer_name
+                        .as_deref()
+                        .map_or_else(String::new, |obs| format!(" (observer `{obs}`)")),
+                ),
+            }),
+            Some(ProjectedEntry::Raw { .. }) => Ok(()),
+            None => {
+                self.by_symbol.insert(
+                    symbol.to_owned(),
+                    ProjectedEntry::Raw {
+                        cell: cell.to_owned(),
+                    },
+                );
+                Ok(())
+            }
+        }
+    }
+
+    /// Whether no cell has a projected codomain mapping.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        !self
+            .by_symbol
+            .values()
+            .any(|entry| matches!(entry, ProjectedEntry::Projected(_)))
+    }
+
+    /// The observer value index and codomain type for the cell `symbol`, when viewed.
+    pub(crate) fn get(&self, symbol: &str) -> Option<(&ValueIndex, &InputType)> {
+        let ProjectedEntry::Projected(cell) = self.by_symbol.get(symbol)? else {
+            return None;
+        };
+        Some((cell.index.as_ref(), &cell.result))
+    }
+}
+
 /// The views a comparison applies, resolved in their observer ([`Semantics::cell_views`]) and
 /// evaluated at the ends compared ([`Self::evaluate`]).
 #[derive(Clone, Default)]
@@ -305,6 +474,32 @@ impl CellViews {
         sides: &[Side<'_>],
         budget: Option<u64>,
     ) -> Result<(), EndError> {
+        let all = vec![true; sides.len()];
+        self.evaluate_within_sides(observer, subject, sides, &all, budget)
+    }
+
+    /// [`Self::evaluate_within`], evaluating views only on sides where `evaluate_side[i]` is
+    /// `true`: sides with `false` already hold codomain values (`answer_space = "projected"`).
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Self::evaluate_within`] does, and returns [`EndError::State`] if
+    /// `evaluate_side.len() != sides.len()`.
+    pub fn evaluate_within_sides(
+        &mut self,
+        observer: &mut Semantics,
+        subject: Option<&Semantics>,
+        sides: &[Side<'_>],
+        evaluate_side: &[bool],
+        budget: Option<u64>,
+    ) -> Result<(), EndError> {
+        if evaluate_side.len() != sides.len() {
+            return Err(EndError::State(format!(
+                "expected {} side flags for view evaluation, got {}",
+                sides.len(),
+                evaluate_side.len()
+            )));
+        }
         let (Some(index), Some(compared)) = (&self.observer, &self.subject) else {
             return Ok(());
         };
@@ -321,7 +516,10 @@ impl CellViews {
         }
         let subject = Arc::clone(compared);
         let mut pending = Vec::new();
-        for side in sides {
+        for (side, &evaluate) in sides.iter().zip(evaluate_side) {
+            if !evaluate {
+                continue;
+            }
             for end in &side.ends.ends {
                 if end.class.halt != Halt::Undefined {
                     self.collect(

@@ -121,7 +121,23 @@ pub fn fill_status(document: &Value) -> u8 {
             }
         })
         .fold(EXIT_YES, exit_join);
-    exit_join(failed, crate::answer_records::status(document))
+    let refused = document["implementations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|entry| entry["refused"].as_array().into_iter().flatten())
+        .filter(|entry| {
+            !matches!(
+                entry["reason"].as_str(),
+                Some("outside-domain" | "rejected-before-run")
+            )
+        })
+        .map(|_| EXIT_UNASKED)
+        .fold(EXIT_YES, exit_join);
+    exit_join(
+        exit_join(failed, refused),
+        crate::answer_records::status(document),
+    )
 }
 
 /// Why a fill cannot make `implementation`'s requests as a compare of the whole flow makes them
@@ -171,9 +187,13 @@ fn refusal_of(
             ),
         ));
     }
-    let asked_everywhere = checks
+    let asked_everywhere = implementation
+        .views
         .iter()
-        .any(|check| check.implementations().count() >= 2 && check.subjects.contains(name));
+        .all(|view| is_peer_view(manifest, view))
+        || checks
+            .iter()
+            .any(|check| check.implementations().count() >= 2 && check.subjects.contains(name));
     if !asked_everywhere {
         return Some((
             "rests-on-definition",
@@ -309,11 +329,23 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                 let typed = typed_of[index].get_or_insert_with(|| {
                     vocabulary
                         .inputs(program, &mut cases.case_files(program))
-                        .map_err(|detail| no_inputs(None, &detail))
+                        .map_err(|detail| no_inputs(program.rejected, &detail))
                 });
                 let request = match typed {
                     Err(reason) => Err(reason.clone()),
-                    Ok(typed) => request(manifest, program, implementation, typed, None, None),
+                    Ok(typed) => {
+                        resolve_auxiliary(cases, program, implementation).and_then(|auxiliary| {
+                            request(
+                                manifest,
+                                program,
+                                implementation,
+                                typed,
+                                None,
+                                None,
+                                auxiliary,
+                            )
+                        })
+                    }
                 };
                 let request = match request {
                     Ok(request) => request,

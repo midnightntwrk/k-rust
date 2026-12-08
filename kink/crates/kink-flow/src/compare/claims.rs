@@ -414,14 +414,15 @@ fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
     })
 }
 
-/// An implementation's standing on a program, from its answer (`side`) and its row's failure,
-/// never from its view's verdict: a run that failed gives no value, whatever an acceptance view
-/// says of a crash. `cells`: the cells its value reports, `None` under a projection that compares
-/// no cell.
+/// An implementation's standing on a program, from its answer (`side`), its row's failure, and
+/// any reason its request was not built (`unasked`), never from its view's verdict: a run that
+/// failed gives no value, whatever an acceptance view says of a crash. `cells`: the cells its
+/// value reports, `None` under a projection that compares no cell.
 fn implementation_standing(
     implementation: &ImplementationSection,
     row: &Value,
     side: &Side,
+    unasked: Option<&NotCompared>,
     incomplete: &[&str],
     cells: Option<&dyn Fn(&Value) -> Value>,
 ) -> Standing {
@@ -430,7 +431,15 @@ fn implementation_standing(
         return Standing::Beside(NO_ANSWER, format!("`{name}`'s run failed ({kind})"));
     }
     let Some((stated, canonical)) = side else {
-        return Standing::Beside(NO_ANSWER, format!("`{name}` was not asked"));
+        let detail = match unasked {
+            Some(reason) => format!(
+                "`{name}` was not asked ({}): {}",
+                reason.reason(),
+                reason.detail()
+            ),
+            None => format!("`{name}` was not asked"),
+        };
+        return Standing::Beside(NO_ANSWER, detail);
     };
     match &stated.end {
         StatedEnd::Horizon => Standing::Beside(
@@ -745,6 +754,7 @@ pub(super) fn program_checks(
     program: &Program,
     rows: &[Value],
     sides: &[Side],
+    unasked: &[Option<NotCompared>],
     specification: &Specification<'_>,
     not_compared: &[String],
     corpus: bool,
@@ -859,6 +869,7 @@ pub(super) fn program_checks(
                     implementation,
                     &rows[*position],
                     &sides[*position],
+                    unasked.get(*position).and_then(Option::as_ref),
                     &incomplete,
                     end_projection.then_some(&reported as &dyn Fn(&Value) -> Value),
                 ),
@@ -999,13 +1010,21 @@ pub(super) fn program_checks(
                             common.declaration(second_implementation, view),
                         ];
                         let cut = [common.cut(one), common.cut(other)];
+                        // A `relation = "peers"` projection compares two implementations' answers
+                        // directly and never reads the definition's baseline record, so cells left
+                        // out of the definition's record (`not_compared`) do not restrict it.
+                        let peer_not_compared: &[String] = if projection.is_peers() {
+                            &[]
+                        } else {
+                            not_compared
+                        };
                         answers_compared(
                             judge(
                                 vocabulary,
                                 view,
                                 [&declarations[0], &declarations[1]],
                                 [&cut[0], &cut[1]],
-                                not_compared,
+                                peer_not_compared,
                             )?,
                             [&one.0.readings, &other.0.readings],
                         )
@@ -1188,7 +1207,45 @@ pub(super) fn program_checks(
                 &check.subjects,
             )
         });
-        row["status"] = json!(check_status(verdict, reason, outcome, check.required));
+        let mut status = check_status(verdict, reason, outcome, check.required);
+        // On a `relation = "peers"` projection there is no required spec-vs-impl view row to
+        // carry a missing/failed peer's exit status, so a required peer check itself surfaces
+        // non-incomplete missing peer answers (`could-not-apply` => 1, crash/malformed/missing-
+        // auxiliary => 2, timeout/exhausted/horizon => 3).
+        if projection.is_peers() && check.required {
+            for (subject, standing) in subjects.iter().zip(&standings) {
+                let (Subject::Implementation(position, _, _), Standing::Beside(beside_reason, _)) =
+                    (subject, standing)
+                else {
+                    continue;
+                };
+                let peer_status = match *beside_reason {
+                    INCOMPLETE => EXIT_YES,
+                    COULD_NOT_APPLY => EXIT_NO,
+                    NO_ANSWER => {
+                        if let Some(kind) = rows[*position]["failure"]["kind"].as_str() {
+                            if kind == "timeout" || kind == super::EXHAUSTED {
+                                EXIT_UNANSWERED
+                            } else {
+                                EXIT_UNASKED
+                            }
+                        } else if matches!(
+                            sides[*position].as_ref().map(|(stated, _)| &stated.end),
+                            Some(StatedEnd::Horizon)
+                        ) {
+                            EXIT_UNANSWERED
+                        } else if let Some(why) = unasked.get(*position).and_then(Option::as_ref) {
+                            why.status()
+                        } else {
+                            EXIT_UNASKED
+                        }
+                    }
+                    _ => EXIT_UNANSWERED,
+                };
+                status = crate::cli::exit_join(status, peer_status);
+            }
+        }
+        row["status"] = json!(status);
         if let (Some(waiver), Some(outcome)) = (waiver, outcome) {
             if outcome == WaiverOutcome::Waived {
                 row["verdict"] = json!(WaiverOutcome::Waived.as_str());
@@ -2041,6 +2098,8 @@ mod tests {
             name: name.to_owned(),
             command: vec!["x".to_owned()],
             given: Given::Inputs,
+            auxiliary: Vec::new(),
+            answer_space: crate::manifest::AnswerSpace::Cells,
             omits: Vec::new(),
             identity: None,
             answers: None,
@@ -2532,6 +2591,7 @@ mod tests {
             &manifest.programs[0],
             &rows,
             &sides,
+            &vec![None; selected.len()],
             &specification,
             &[],
             true,
@@ -2798,6 +2858,7 @@ mod tests {
             &manifest.programs[0],
             &rows,
             &sides,
+            &vec![None; selected.len()],
             &specification,
             &[],
             true,
@@ -2872,6 +2933,7 @@ mod tests {
             &manifest.programs[0],
             &rows,
             &sides,
+            &vec![None; selected.len()],
             &specification,
             &[],
             true,

@@ -50,6 +50,13 @@ pub struct ImplementationSection {
     pub command: Vec<String>,
     /// `given`: what each request gives the implementation besides the program's inputs.
     pub given: Given,
+    /// `auxiliary`: names of case-level `[auxiliary]` entries to resolve and forward in
+    /// `request["auxiliary"]`; empty: no auxiliary inputs are resolved or sent.
+    pub auxiliary: Vec<String>,
+    /// `answer_space`: what vocabulary the implementation's answer `cells` are written in
+    /// ([`AnswerSpace::Cells`] by default; [`AnswerSpace::Projected`] to answer directly at
+    /// each viewed cell's codomain sort without stating uncompared internal cells).
+    pub answer_space: AnswerSpace,
     /// `omits`: the cells the implementation does not state, by the front end's cell names;
     /// every other cell a view compares must be in its answer.
     pub omits: Vec<String>,
@@ -177,6 +184,31 @@ impl Given {
     }
 }
 
+/// `answer_space`: what vocabulary an implementation's answer `cells` are written in.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AnswerSpace {
+    /// `"cells"` (the default): raw configuration cells at their declared sorts; any `views`
+    /// function is applied to both sides before comparison.
+    #[default]
+    Cells,
+    /// `"projected"`: each viewed cell is answered directly at its view function's codomain
+    /// sort (and only cells compared by the implementation's end views need to be stated); the
+    /// view function is applied only to raw-cell sides (the specification, or peers in
+    /// `"cells"`), never double-applied to this implementation's answer.
+    Projected,
+}
+
+impl AnswerSpace {
+    /// The value as written.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Cells => "cells",
+            Self::Projected => "projected",
+        }
+    }
+}
+
 /// `identity`: what names the implementation's build: files relative to the manifest's
 /// directory ([`IdentityFiles`]) and, with `env`, files outside the flow that the environment
 /// names. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
@@ -268,6 +300,14 @@ impl ImplementationSection {
         // Absent where undeclared, so a declaration without records has the value it had.
         if let Some(answers) = &self.answers {
             value["answers"] = serde_json::json!(answers);
+        }
+        // Absent where undeclared, so a declaration without auxiliary inputs has the value it had.
+        if !self.auxiliary.is_empty() {
+            value["auxiliary"] = serde_json::json!(self.auxiliary);
+        }
+        // Absent for the default `"cells"`, so existing declarations keep their value.
+        if self.answer_space != AnswerSpace::Cells {
+            value["answer_space"] = serde_json::json!(self.answer_space.as_str());
         }
         // Absent where undeclared, so a declaration without it has the value it had.
         if let Some(memory_mb) = self.memory_mb {
@@ -450,6 +490,8 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             "name",
             "command",
             "given",
+            "auxiliary",
+            "answer_space",
             "omits",
             "identity",
             "answers",
@@ -487,6 +529,21 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
                 format!(
                     "`{other}` is no given: `start` (the definition's start configuration, \
                      besides the inputs) or `inputs` (the program's inputs alone)"
+                ),
+            ));
+        }
+    };
+    let auxiliary = names(entry, prefix, "auxiliary", "auxiliary input names")?;
+    let answer_space = match optional_string(entry, prefix, "answer_space")?.as_deref() {
+        None | Some("cells") => AnswerSpace::Cells,
+        Some("projected") => AnswerSpace::Projected,
+        Some(other) => {
+            return Err(ManifestError::new(
+                join(prefix, "answer_space"),
+                format!(
+                    "`{other}` is no answer space: `cells` (the default: raw configuration \
+                     cells) or `projected` (viewed cells answered directly at their view \
+                     codomain sorts)"
                 ),
             ));
         }
@@ -594,6 +651,8 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         name,
         command,
         given,
+        auxiliary,
+        answer_space,
         omits,
         identity,
         answers,
@@ -885,6 +944,17 @@ pub(super) fn resolve_views(
             }
             if projection.is_snapshot() {
                 snapshot_producers.insert(name.clone(), index);
+            }
+            if projection.is_peers() && view.required {
+                return Err(ManifestError::new(
+                    format!("implementation[{index}].views[{position}].required"),
+                    format!(
+                        "the projection `{name}` has `relation = \"peers\"`, which is compared \
+                         between implementations by `[[check]]` rather than against the \
+                         definition: gate it on the `[[check]]` with `required = true` and leave \
+                         `required` out of the implementation's view"
+                    ),
+                ));
             }
             // A host-dependent value is each run's alone, so no answer of such an implementation
             // is ever recorded: its records would be missing on every `--locked`.

@@ -439,6 +439,15 @@ impl<'a> Explainer<'a> {
                 .as_str()
                 .unwrap_or_default()
                 .to_owned();
+            // A `relation = "peers"` projection has no specification side and keeps no cells in
+            // mutant end records, so leave it unexplained (`without-explain`).
+            if self
+                .manifest
+                .projection(&projection)
+                .is_some_and(|projection| projection.is_peers())
+            {
+                continue;
+            }
             let classes = check_row["classes"].as_array().cloned().unwrap_or_default();
             let mut explained = Vec::new();
             for class in &classes {

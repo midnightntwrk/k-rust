@@ -2094,9 +2094,10 @@ fn in_assumed_totals(text: &str, at: usize) -> bool {
 /// (the profile and build lines and `[run.spec]`, with the comments before the rows), a coverage
 /// section's before its first family table or `[[coverage.flip]]` (the profile, build and
 /// `krs_annotation` lines, `[coverage.spec]` and `[coverage.settings]`), a compare section's
-/// before its first `[[compare.verdict]]` (the profile, build and `evidence` lines and
-/// `[compare.spec]`), a query section's before its first `[[query.pattern]]` (the profile and
-/// build lines and `[query.spec]`).
+/// before its first `[[compare.verdict]]`, `[[compare.check]]`, `[[compare.snapshot]]` or
+/// `[[compare.metric]]` (the profile, build and `evidence` lines and `[compare.spec]`, without
+/// any trailing table legend), a query section's before its first `[[query.pattern]]` (the profile
+/// and build lines and `[query.spec]`).
 fn head(kind: LockKind, text: &str) -> &str {
     let end = match kind {
         // The expectation rows follow the mutation rows; a section with none of those starts its
@@ -2105,7 +2106,31 @@ fn head(kind: LockKind, text: &str) -> &str {
             .find("\n[[run.mutation]]")
             .or_else(|| text.find("\n[[run.program]]")),
         LockKind::Query => text.find("\n[[query.pattern]]"),
-        LockKind::Compare => text.find("\n[[compare.verdict]]"),
+        LockKind::Compare => {
+            let end = text
+                .find("\n[[compare.verdict]]")
+                .or_else(|| text.find("\n[[compare.check]]"))
+                .or_else(|| text.find("\n[[compare.snapshot]]"))
+                .or_else(|| text.find("\n[[compare.metric]]"));
+            let mut slice = end.map_or(text, |end| &text[..end]);
+            // Strip only the contiguous legend comment block immediately preceding the first row
+            // table (stopping at the blank separator line so any header comments stay part of
+            // `head`), and normalize trailing newlines whether or not rows follow.
+            if end.is_some() {
+                slice = slice.trim_end_matches('\n');
+                while slice
+                    .rsplit_once('\n')
+                    .map_or(slice, |(_, line)| line)
+                    .starts_with('#')
+                {
+                    match slice.rsplit_once('\n') {
+                        Some((prefix, _)) => slice = prefix,
+                        None => break,
+                    }
+                }
+            }
+            return slice.trim_end_matches('\n');
+        }
         LockKind::Coverage => text.match_indices("\n[").map(|(at, _)| at).find(|&at| {
             let line = text[at + 1..].lines().next().unwrap_or_default();
             line == "[[coverage.flip]]"
@@ -2554,7 +2579,11 @@ fn claim_changes(recorded: &Value, now: &Value) -> Vec<String> {
         let line = match find(&recorded, &entry["program"]) {
             None => format!("claim {program}: added, {}", verdict(entry)),
             Some(before) if before["verdict"] != entry["verdict"] => {
-                format!("claim {program}: {} -> {}", verdict(&before), verdict(entry))
+                format!(
+                    "claim {program}: {} -> {}",
+                    verdict(&before),
+                    verdict(entry)
+                )
             }
             Some(_) => continue,
         };

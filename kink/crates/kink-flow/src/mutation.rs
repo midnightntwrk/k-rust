@@ -550,6 +550,17 @@ impl MutationList {
                             ),
                         ));
                     }
+                    Some(projection) if projection.is_peers() => {
+                        return Err(ManifestError::new(
+                            key(),
+                            format!(
+                                "`{name}` is a peer projection (`relation = \"peers\"`): it \
+                                 compares implementations with each other (`[[check]]`), with no \
+                                 specification side; `run` judges mutants of the definition under \
+                                 none"
+                            ),
+                        ));
+                    }
                     // A host-dependent metric (no relation: its value is reported only): `run`
                     // never judges a metric projection, so the claim could never be checked.
                     Some(projection) if projection.is_host_dependent() => {

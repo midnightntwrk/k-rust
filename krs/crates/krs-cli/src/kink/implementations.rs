@@ -51,12 +51,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 use k_rust::kore::ast::Pattern;
 use kink_flow::compare::{ANSWERS_DIFFERENCE_FORMAT, AnswerRefusals, AnswersQuestion};
 use kink_flow::{
-    Distance, EndsJudged, EndsQuestion, ImplementationSection, Judged, NotCompared, Program,
-    Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion, ViewSection, Vocabulary,
+    AnswerSpace, Distance, EndsJudged, EndsQuestion, ImplementationSection, Judged, NotCompared,
+    Program, Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion, ViewSection,
+    Vocabulary,
 };
 use krs_exec::{
-    Compared, Comparison, ConfigValue, End, EndClass, EndError, Ends, Halt, Semantics, Side,
-    ValueIndex,
+    Compared, Comparison, ConfigValue, End, EndClass, EndError, Ends, Halt, ProjectedCells,
+    Semantics, Side, ValueIndex,
 };
 use serde_json::{Value, json};
 
@@ -77,6 +78,10 @@ pub(crate) struct KrsImplementations {
     projections: Arc<KrsProjections>,
     /// Each end view resolved so far, by implementation and view name ([`Self::view`]).
     views: Mutex<BTreeMap<(String, String), Arc<ResolvedView>>>,
+    /// Per-implementation codomain cell schemas for `answer_space = "projected"` implementations,
+    /// populated during [`Vocabulary::check`] from the full implementation declaration so every
+    /// cell viewed by any of its end views decodes in its codomain sort.
+    projected_schemas: Mutex<BTreeMap<String, Arc<ProjectedCells>>>,
     /// How many end views were resolved, and how many decisions of what one compares were made
     /// ([`Self::decided`]).
     counts: [AtomicUsize; 2],
@@ -114,6 +119,7 @@ impl KrsImplementations {
             observations,
             projections,
             views: Mutex::new(BTreeMap::new()),
+            projected_schemas: Mutex::new(BTreeMap::new()),
             counts: [AtomicUsize::new(0), AtomicUsize::new(0)],
         }
     }
@@ -244,6 +250,90 @@ impl KrsImplementations {
                 None => body(semantics, None),
             })
     }
+
+    /// Build the combined [`ProjectedCells`] schema across all non-omitted end views of
+    /// `implementation`, refusing conflicting views (including viewed vs unviewed) on the same
+    /// leaf cell.
+    fn build_projected_schema(
+        &self,
+        implementation: &ImplementationSection,
+    ) -> Result<Arc<ProjectedCells>, String> {
+        let mut projected = ProjectedCells::default();
+        for view in implementation.views.iter().filter(|view| view.is_end()) {
+            let resolved = self.view(implementation, view)?;
+            // Normalize the observer name: an explicit `observer = "<subject>"` resolves to
+            // `resolved.observer == None` (the compared definition itself), matching an omitted
+            // `observer`.
+            let observer_name = resolved
+                .observer
+                .as_ref()
+                .and(resolved.observation.observer.as_deref());
+            self.with_observer(
+                "resolving projected answer views",
+                &resolved,
+                |semantics, observer| {
+                    let Ok((compare, _)) = self.decided(
+                        &resolved,
+                        semantics,
+                        observer.as_deref(),
+                        (&implementation.omits, view),
+                        &[],
+                    )?
+                    else {
+                        // A view that is `NotCompared::Omitted` or `ComparedNothing` compares no
+                        // cell and imposes no schema requirement.
+                        return Ok(());
+                    };
+                    let bound = self
+                        .observers
+                        .bound_views(semantics, observer.as_deref(), &resolved.observation.views)
+                        .map_err(|error| format!("view `{}`: {error}", view.name))?;
+                    projected
+                        .insert_views(&bound, observer_name)
+                        .map_err(|error| format!("view `{}`: {error}", view.name))?;
+                    let viewed = bound.named();
+                    let all = semantics.cells();
+                    let compared_leaves = semantics
+                        .compared_leaves(&Comparison {
+                            compare: Some(compare),
+                            ..Comparison::default()
+                        })
+                        .map_err(|error| format!("view `{}`: {error}", view.name))?;
+                    for path in compared_leaves {
+                        if viewed.contains_key(&path) {
+                            continue;
+                        }
+                        if let Some(cell) = all.iter().find(|cell| cell.path == path) {
+                            projected
+                                .insert_raw(&cell.symbol, &cell.path)
+                                .map_err(|error| format!("view `{}`: {error}", view.name))?;
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+        }
+        Ok(Arc::new(projected))
+    }
+
+    /// Return the cached [`ProjectedCells`] schema for `implementation` (populated from the full
+    /// declaration during [`Vocabulary::check`]), falling back to building it on demand without
+    /// caching a potentially view-filtered declaration.
+    fn projected_schema(
+        &self,
+        implementation: &ImplementationSection,
+    ) -> Result<Arc<ProjectedCells>, String> {
+        if let Some(schema) = self
+            .projected_schemas
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&implementation.name)
+            .cloned()
+        {
+            return Ok(schema);
+        }
+        self.build_projected_schema(implementation)
+    }
 }
 
 /// The class both sides' ends are read with: kink-flow compares the words itself.
@@ -347,6 +437,21 @@ fn answer_end(semantics: &Semantics, cells: &Value) -> Result<End, String> {
         .map_err(|error| error.to_string())
 }
 
+/// An `answer_space = "projected"` answer's `cells` read as an end whose viewed cells are
+/// decoded directly at their view functions' codomain sorts.
+fn projected_answer_end(
+    semantics: &Semantics,
+    projected: &ProjectedCells,
+    cells: &Value,
+) -> Result<End, String> {
+    semantics
+        .read_projected_end(
+            projected,
+            &json!({"halt": Halt::Stuck.as_str(), "cells": cells}),
+        )
+        .map_err(|error| error.to_string())
+}
+
 /// A `rejected` answer's `refused` (`{end, reason}`) read as an end document's declared class
 /// (`class = "refused"`, its `end` and its `reason`), with no cell: the refusal the
 /// implementation names, in the definition's vocabulary. The reader refuses an `end` that is no
@@ -417,6 +522,13 @@ impl Vocabulary for KrsImplementations {
                     .map(|_| ())
                 },
             )?;
+        }
+        if implementation.answer_space == AnswerSpace::Projected {
+            let schema = self.build_projected_schema(implementation)?;
+            self.projected_schemas
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(implementation.name.clone(), schema);
         }
         Ok(())
     }
@@ -510,6 +622,70 @@ impl Vocabulary for KrsImplementations {
         implementation: &ImplementationSection,
         cells: &Value,
     ) -> Result<(), String> {
+        if implementation.answer_space == AnswerSpace::Projected {
+            let projected = self.projected_schema(implementation)?;
+            let omitted = implementation
+                .omits
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            let mut required_cells = BTreeSet::<String>::new();
+            for view in implementation.views.iter().filter(|view| view.is_end()) {
+                let resolved = self.view(implementation, view)?;
+                self.inputs
+                    .with_semantics("collecting projected answer cells", |semantics| {
+                        let all = semantics.cells();
+                        let named = resolved.observation.named(&all, &[]);
+                        // Match `comparison()`: any view (including inline `Cells::Stated` views
+                        // with viewed cells) whose named cells overlap `omits` is
+                        // `NotCompared::Omitted` and compares nothing, so it must not demand
+                        // partial cells (which could also drop a `Map` key and trigger
+                        // `UncomparedKey`).
+                        if named
+                            .iter()
+                            .any(|path| omitted.iter().any(|cell| overlap(path, cell)))
+                        {
+                            return Ok(());
+                        }
+                        let compared =
+                            if resolved.observation.cells == super::projections::Cells::Stated {
+                                leaves(&all, &omitted)
+                                    .into_iter()
+                                    .map(str::to_owned)
+                                    .collect::<Vec<_>>()
+                            } else {
+                                named
+                            };
+                        for cell in compared {
+                            required_cells.insert(cell);
+                        }
+                        Ok(())
+                    })?;
+            }
+            return self.inputs.with_semantics(
+                "reading a projected implementation's end",
+                |semantics| {
+                    let end = projected_answer_end(semantics, &projected, cells)?;
+                    if !implementation.has_end_view() || required_cells.is_empty() {
+                        return Ok(());
+                    }
+                    let stated = Comparison {
+                        compare: Some(required_cells.into_iter().collect()),
+                        ..Comparison::default()
+                    };
+                    semantics
+                        .check_stated_projected(&stated, &projected, &end, "implementation")
+                        .map_err(|error| match error {
+                            EndError::MissingCell { .. } => format!(
+                                "{error}; an implementation with `answer_space = \"projected\"` \
+                                 states every cell compared by its end views that it does not \
+                                 declare in `omits`"
+                            ),
+                            other => other.to_string(),
+                        })
+                },
+            );
+        }
         self.inputs
             .with_semantics("reading an implementation's end", |semantics| {
                 let end = answer_end(semantics, cells)?;
@@ -554,6 +730,12 @@ impl Vocabulary for KrsImplementations {
             not_compared,
         } = *question;
         let resolved = self.view(implementation, view)?;
+        let impl_projected = implementation.answer_space == AnswerSpace::Projected;
+        let projected_schema = if impl_projected {
+            Some(self.projected_schema(implementation)?)
+        } else {
+            None
+        };
         self.with_observer(
             "comparing an implementation's end",
             &resolved,
@@ -588,12 +770,27 @@ impl Vocabulary for KrsImplementations {
                     },
                     Err(detail) => return Ok(Judged::NotCompared(NotCompared::Unreadable(detail))),
                 };
-                let answered = Ends::one(answer_end(semantics, cells)?);
+                let answered = Ends::one(match &projected_schema {
+                    Some(schema) => projected_answer_end(semantics, schema, cells)?,
+                    None => answer_end(semantics, cells)?,
+                });
                 let sides = sides(&definition, &answered);
-                if let Some(reason) = evaluate_views(semantics, observer, &mut comparison, &sides) {
+                if let Some(reason) = evaluate_views_for_sides(
+                    semantics,
+                    observer,
+                    &mut comparison,
+                    &sides,
+                    [true, !impl_projected],
+                ) {
                     return Ok(Judged::NotCompared(reason));
                 }
-                judge(semantics, &comparison, sides, omitted)
+                judge_projected(
+                    semantics,
+                    &comparison,
+                    sides,
+                    omitted,
+                    [false, impl_projected],
+                )
             },
         )
     }
@@ -623,6 +820,15 @@ impl Vocabulary for KrsImplementations {
             not_compared,
         } = *question;
         let resolved = self.view(implementations[0], view)?;
+        let projected = implementations.map(|imp| imp.answer_space == AnswerSpace::Projected);
+        let schema_of = |i: usize| -> Result<Option<Arc<ProjectedCells>>, String> {
+            Ok(if projected[i] {
+                Some(self.projected_schema(implementations[i])?)
+            } else {
+                None
+            })
+        };
+        let schemas = [schema_of(0)?, schema_of(1)?];
         let omits = implementations
             .iter()
             .flat_map(|implementation| implementation.omits.iter().cloned())
@@ -656,10 +862,13 @@ impl Vocabulary for KrsImplementations {
                         .bound_views(semantics, observer.as_deref(), &resolved.observation.views)
                         .map_err(|error| format!("view `{}`: {error}", view.name))?,
                 };
-                let answered = [
-                    Ends::one(answer_end(semantics, cells[0])?),
-                    Ends::one(answer_end(semantics, cells[1])?),
-                ];
+                let decode_side = |i: usize| -> Result<Ends, String> {
+                    Ok(Ends::one(match &schemas[i] {
+                        Some(schema) => projected_answer_end(semantics, schema, cells[i])?,
+                        None => answer_end(semantics, cells[i])?,
+                    }))
+                };
+                let answered = [decode_side(0)?, decode_side(1)?];
                 let sides = [
                     Side {
                         name: &implementations[0].name,
@@ -670,21 +879,29 @@ impl Vocabulary for KrsImplementations {
                         ends: &answered[1],
                     },
                 ];
-                if let Some(reason) = evaluate_views(semantics, observer, &mut comparison, &sides) {
+                if let Some(reason) = evaluate_views_for_sides(
+                    semantics,
+                    observer,
+                    &mut comparison,
+                    &sides,
+                    [!projected[0], !projected[1]],
+                ) {
                     return Ok(Judged::NotCompared(reason));
                 }
-                Ok(match judge(semantics, &comparison, sides, omitted)? {
-                    Judged::Different {
-                        difference,
-                        omitted,
-                        distance,
-                    } => Judged::Different {
-                        difference: pair_difference(&difference)?,
-                        omitted,
-                        distance,
+                Ok(
+                    match judge_projected(semantics, &comparison, sides, omitted, projected)? {
+                        Judged::Different {
+                            difference,
+                            omitted,
+                            distance,
+                        } => Judged::Different {
+                            difference: pair_difference(&difference)?,
+                            omitted,
+                            distance,
+                        },
+                        judged => judged,
                     },
-                    judged => judged,
-                })
+                )
             },
         )
     }
@@ -1174,17 +1391,31 @@ fn evaluate_views(
     comparison: &mut Comparison,
     sides: &[Side<'_>; 2],
 ) -> Option<NotCompared> {
-    if comparison.views.is_empty() {
+    evaluate_views_for_sides(semantics, observer, comparison, sides, [true, true])
+}
+
+/// [`evaluate_views`], evaluating views only on sides where `evaluate_side[i]` is `true`.
+fn evaluate_views_for_sides(
+    semantics: &mut Semantics,
+    observer: Option<&mut Semantics>,
+    comparison: &mut Comparison,
+    sides: &[Side<'_>; 2],
+    evaluate_side: [bool; 2],
+) -> Option<NotCompared> {
+    if comparison.views.is_empty() || !evaluate_side.iter().any(|&eval| eval) {
         return None;
     }
     let (observer, subject) = match observer {
         Some(observer) => (observer, Some(&*semantics)),
         None => (&mut *semantics, None),
     };
-    match comparison
-        .views
-        .evaluate_within(observer, subject, sides, Some(DEFAULT_VIEW_BUDGET))
-    {
+    match comparison.views.evaluate_within_sides(
+        observer,
+        subject,
+        sides,
+        &evaluate_side,
+        Some(DEFAULT_VIEW_BUDGET),
+    ) {
         Ok(()) => None,
         Err(error @ EndError::ViewStopped { .. }) => {
             Some(NotCompared::Undecided(error.to_string()))
@@ -1193,15 +1424,17 @@ fn evaluate_views(
     }
 }
 
-/// The verdict of `comparison` of the left side's ends (the definition's) with the right side's
-/// one answered end; `omitted` the cells it left out because the implementation omits them.
-fn judge(
+/// The verdict of `comparison` of the left side's ends with the right side's one answered end,
+/// where `projected[0]` / `projected[1]` mark whether each side already holds codomain values;
+/// `omitted` are the cells left out because an implementation omits them.
+fn judge_projected(
     semantics: &Semantics,
     comparison: &Comparison,
     [left, right]: [Side<'_>; 2],
     omitted: Vec<String>,
+    projected: [bool; 2],
 ) -> Result<Judged, String> {
-    let compared = match semantics.compare_ends(comparison, left, right) {
+    let compared = match semantics.compare_ends_projected(comparison, left, right, projected) {
         Ok(compared) => compared,
         Err(error @ EndError::MissingCell { .. }) => {
             return Ok(Judged::NotCompared(NotCompared::LeftOut(error.to_string())));
@@ -1230,7 +1463,7 @@ fn judge(
                     ends: &first,
                 };
                 if semantics
-                    .compare_ends(comparison, left, one)
+                    .compare_ends_projected(comparison, left, one, [projected[0], projected[0]])
                     .map_err(|error| error.to_string())?
                     != Compared::Equal
                 {

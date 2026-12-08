@@ -215,9 +215,11 @@ fn cites(
 /// Decode `[[waiver]]` and give each waiver to what its check reads: `programs`' gaps,
 /// `coverage`'s argued items, `implementations`' differences, `checks`' expected partitions,
 /// `mutations`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn distribute(
     value: &Value,
     form: CitationForm,
+    projections: &[super::ProjectionSection],
     programs: &mut [Program],
     implementations: &mut [ImplementationSection],
     checks: &mut [CheckSection],
@@ -325,6 +327,7 @@ pub(super) fn distribute(
                 cites,
                 reason,
                 ticket,
+                projections,
                 programs,
                 implementations,
             )?,
@@ -570,12 +573,14 @@ fn obligation(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn view(
     entry: &Table,
     prefix: &str,
     cites: Vec<String>,
     reason: String,
     ticket: Option<String>,
+    projections: &[super::ProjectionSection],
     programs: &[Program],
     implementations: &mut [ImplementationSection],
 ) -> Result<(), ManifestError> {
@@ -602,10 +607,25 @@ fn view(
             format!("`{program}` is no program of the flow"),
         ));
     }
-    if implementation.view(&view).is_none() {
+    let Some(declared_view) = implementation.view(&view) else {
         return Err(ManifestError::new(
             join(prefix, "view"),
             format!("`{view}` is no view of the implementation `{name}`"),
+        ));
+    };
+    if declared_view
+        .projection
+        .as_deref()
+        .and_then(|proj| projections.iter().find(|p| p.name == proj))
+        .is_some_and(super::ProjectionSection::is_peers)
+    {
+        return Err(ManifestError::new(
+            join(prefix, "view"),
+            format!(
+                "`{view}` names a `relation = \"peers\"` projection, which emits no \
+                 specification-vs-implementation view verdict: waive a split between peers on its \
+                 `[[check]]` with `check = \"<check-name>\"`"
+            ),
         ));
     }
     if implementation

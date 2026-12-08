@@ -607,6 +607,15 @@ pub(super) fn answered_rows(
     Ok(rows)
 }
 
+/// Whether `view` of `manifest` names a `relation = "peers"` projection (compared between
+/// implementations by `[[check]]`, with no specification side).
+pub(super) fn is_peer_view(manifest: &FlowManifest, view: &ViewSection) -> bool {
+    view.projection
+        .as_deref()
+        .and_then(|name| manifest.projection(name))
+        .is_some_and(|projection| projection.is_peers())
+}
+
 /// The kind of value the snapshot projection `view` names observes ([`crate::snapshot`]): `None`
 /// for a view that names no projection or one whose relation is not a snapshot.
 pub(super) fn snapshot_kind(manifest: &FlowManifest, view: &ViewSection) -> Option<SnapshotKind> {
@@ -848,34 +857,69 @@ pub(super) fn snapshot_rows(
         .collect()
 }
 
-/// `implementation` without its snapshot views (those `snapshots` has a row of), which the
-/// definition's side judges; `None` where it has none.
-pub(super) fn without_snapshot_views(
+/// `implementation` without its snapshot views (those `snapshots` has a row of) or its
+/// `relation = "peers"` views, leaving only the views the definition's side judges; `None` where
+/// it has neither.
+pub(super) fn without_snapshot_or_peer_views(
+    manifest: &FlowManifest,
     implementation: &ImplementationSection,
     snapshots: &[Option<Value>],
 ) -> Option<ImplementationSection> {
-    snapshots
+    implementation
+        .views
         .iter()
-        .any(Option::is_some)
+        .zip(snapshots)
+        .any(|(view, row)| row.is_some() || is_peer_view(manifest, view))
         .then(|| ImplementationSection {
             views: implementation
                 .views
                 .iter()
                 .zip(snapshots)
-                .filter(|(_, row)| row.is_none())
+                .filter(|(view, row)| row.is_none() && !is_peer_view(manifest, view))
                 .map(|(view, _)| view.clone())
                 .collect(),
             ..implementation.clone()
         })
 }
 
-/// The rows of every view in the declaration's order: each snapshot view's of `snapshots`, and
-/// each other view's of `judged`, in their order.
-pub(super) fn with_snapshot_rows(snapshots: Vec<Option<Value>>, judged: Vec<Value>) -> Vec<Value> {
+/// `implementation` without its `relation = "peers"` views, keeping every view that can emit a
+/// row in `rows[*]["views"]` (definition, snapshot, and metric views).
+pub(super) fn non_peer_views(
+    manifest: &FlowManifest,
+    implementation: &ImplementationSection,
+) -> ImplementationSection {
+    ImplementationSection {
+        views: implementation
+            .views
+            .iter()
+            .filter(|view| !is_peer_view(manifest, view))
+            .cloned()
+            .collect(),
+        ..implementation.clone()
+    }
+}
+
+/// The rows of every non-peer view in the declaration's order: each snapshot view's of
+/// `snapshots`, and each other non-peer view's of `judged`, in their order; `relation = "peers"`
+/// views emit no spec-vs-impl verdict rows.
+pub(super) fn with_snapshot_rows(
+    manifest: &FlowManifest,
+    implementation: &ImplementationSection,
+    snapshots: Vec<Option<Value>>,
+    judged: Vec<Value>,
+) -> Vec<Value> {
     let mut judged = judged.into_iter();
-    snapshots
-        .into_iter()
-        .filter_map(|row| row.or_else(|| judged.next()))
+    implementation
+        .views
+        .iter()
+        .zip(snapshots)
+        .filter_map(|(view, row)| {
+            if is_peer_view(manifest, view) {
+                None
+            } else {
+                row.or_else(|| judged.next())
+            }
+        })
         .collect()
 }
 

@@ -2900,6 +2900,7 @@ endmodule
                     start_sort: None,
                     variables: Vec::new(),
                     inputs: toml::Table::new(),
+                    auxiliary: toml::Table::new(),
                     case: None,
                     case_file: None,
                     expect: None,

@@ -133,12 +133,12 @@ pub use kink_campaign::{
 pub use kink_campaign::{StopOracle, StopWhen};
 pub use kink_native::data::SentenceNames;
 pub use manifest::{
-    Budget, CaseRoot, CorpusSection, Count, Decoder, Direction, ExpectFor, FlowManifest, Given,
-    HookModule, IdentityFiles, IdentitySection, ImplementationSection, KrsSpec, LogSection,
-    ManifestError, ManifestFile, MaxRegression, Membership, MetricSection, MetricSource,
-    ObserveFunctionsSlot, ObserveSection, PatternsEntry, PointSection, Program, ProjectionKind,
-    ProjectionSection, RecordCell, RejectedStage, Relation, SpecDecl, SpecSection, StopSection,
-    StopWhenSection, StopWhenSlot, ViewSection,
+    AnswerSpace, Budget, CaseRoot, CorpusSection, Count, Decoder, Direction, ExpectFor,
+    FlowManifest, Given, HookModule, IdentityFiles, IdentitySection, ImplementationSection,
+    KrsSpec, LogSection, ManifestError, ManifestFile, MaxRegression, Membership, MetricSection,
+    MetricSource, ObserveFunctionsSlot, ObserveSection, PatternsEntry, PointSection, Program,
+    ProjectionKind, ProjectionSection, RecordCell, RejectedStage, Relation, SpecDecl, SpecSection,
+    StopSection, StopWhenSection, StopWhenSlot, ViewSection,
 };
 pub use mutation::{
     EditAction, EditSpec, EditedKind, EditedRule, Expect, Expected, GrammarSet, GrammarSetName,

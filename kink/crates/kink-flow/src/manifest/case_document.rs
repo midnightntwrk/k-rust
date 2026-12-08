@@ -110,6 +110,10 @@ pub(super) struct DocumentCase {
     /// `inputs`: inputs by nonempty input name, kept as written (typed values for a front end's
     /// decoder, or K texts by configuration variable at the K level).
     pub(super) inputs: Table,
+    /// `auxiliary`: external-oracle inputs by nonempty name, kept as written; never passed to
+    /// the definition or included in `program_digest`, only resolved for implementations that
+    /// opt in via `auxiliary = [...]`.
+    pub(super) auxiliary: Table,
     /// `start_sort`: the sort the program text (`PGM` in `inputs`) is read at, in a flow with a
     /// K declaration only.
     pub(super) start_sort: Option<String>,
@@ -184,10 +188,17 @@ pub(super) fn case_document(
 }
 
 /// The keys of a krs case, besides a named case's `name`.
-const CASE_KEYS: [&str; 4] = ["inputs", "expect", "expect_for", "provenance"];
+const CASE_KEYS: [&str; 5] = ["inputs", "auxiliary", "expect", "expect_for", "provenance"];
 
 /// The keys of a case of a flow with a K declaration, besides a named case's `name`.
-const K_CASE_KEYS: [&str; 5] = ["inputs", "start_sort", "expect", "expect_for", "provenance"];
+const K_CASE_KEYS: [&str; 6] = [
+    "inputs",
+    "auxiliary",
+    "start_sort",
+    "expect",
+    "expect_for",
+    "provenance",
+];
 
 /// The one case of a document whose top is `document`, named `key`.
 fn one_case(
@@ -212,11 +223,13 @@ fn one_case(
         return Err(ManifestError::new(join(key, other), message));
     }
     let inputs = super::inputs(&document, key)?;
+    let auxiliary = super::auxiliary(&document, key)?;
     let (expect, rejected) = expect(&mut document, key, level)?;
     Ok(DocumentCase {
         name: None,
         start_sort: start_sort(&document, &inputs, key)?,
         inputs,
+        auxiliary,
         expect,
         rejected,
         expect_for: expect_for(&mut document, key, level)?,
@@ -465,10 +478,12 @@ impl CaseList<'_> {
             }
             self.names.insert(name.clone(), here.clone());
             let inputs = super::inputs(&case, &here)?;
+            let auxiliary = super::auxiliary(&case, &here)?;
             let (expect, rejected) = expect(&mut case, &here, self.level)?;
             self.cases.push(DocumentCase {
                 start_sort: start_sort(&case, &inputs, &here)?,
                 inputs,
+                auxiliary,
                 expect,
                 rejected,
                 expect_for: expect_for(&mut case, &here, self.level)?,
@@ -1074,14 +1089,14 @@ mod tests {
             (
                 "[[case]]\nname = \"a\"\nsort = \"Exp\"\n",
                 "case[0].sort",
-                "it has the keys `name`, `inputs`, `start_sort`, `expect`, `expect_for` and \
-                 `provenance`",
+                "it has the keys `name`, `inputs`, `auxiliary`, `start_sort`, `expect`, \
+                 `expect_for` and `provenance`",
             ),
             (
                 "sort = \"Exp\"\n",
                 "sort",
-                "a case has the keys `inputs`, `start_sort`, `expect`, `expect_for` and \
-                 `provenance`",
+                "a case has the keys `inputs`, `auxiliary`, `start_sort`, `expect`, `expect_for` \
+                 and `provenance`",
             ),
         ] {
             let error = read("k-case-refused", &[("case.toml", document)]).expect_err(document);
@@ -1092,14 +1107,14 @@ mod tests {
             (
                 "start_sort = \"Exp\"\n[inputs]\nPGM = \"1\"\n",
                 "start_sort",
-                "unknown key in a case document; a case has the keys `inputs`, `expect`, \
-                 `expect_for` and `provenance`",
+                "unknown key in a case document; a case has the keys `inputs`, `auxiliary`, \
+                 `expect`, `expect_for` and `provenance`",
             ),
             (
                 "[[case]]\nname = \"a\"\nstart_sort = \"Exp\"\n",
                 "case[0].start_sort",
-                "unknown key in a named case; it has the keys `name`, `inputs`, `expect`, \
-                 `expect_for` and `provenance`",
+                "unknown key in a named case; it has the keys `name`, `inputs`, `auxiliary`, \
+                 `expect`, `expect_for` and `provenance`",
             ),
             (
                 "expect = { rejected = \"parse\" }\n",
