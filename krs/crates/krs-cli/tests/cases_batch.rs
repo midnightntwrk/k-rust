@@ -1364,3 +1364,236 @@ fn a_renamed_dependency_is_named_by_its_package_name() {
         stderr(&stopped)
     );
 }
+
+/// Cases whose execution records decided `KCore` registry readings (such as
+/// `hookless-token-literal`, `constructor-term-value-count`, and `functional-attribute-meaning`)
+/// succeed under `krs cases` with identical outcomes, readings, and `reading_mode` identity as
+/// single-shot `krs run --case`, instead of being refused.
+#[test]
+fn cases_with_decided_registry_readings_match_single_shot_krs_run() {
+    let dir = temp_dir();
+    let root = dir.path();
+    let target = shared_fixture_target();
+    let krs = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../krs")
+        .canonicalize()
+        .unwrap();
+    let krs = serde_json::to_string(krs.to_str().unwrap()).unwrap();
+
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(
+        root.join("Cargo.toml"),
+        format!(
+            r#"[package]
+name = "readings_batch_fixture"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+k = {{ package = "krs", path = {krs} }}
+
+[package.metadata.krs]
+k-namespace = "ORG-KRS-READINGS-BATCH"
+
+[package.metadata.krs.definitions.main]
+"#
+        ),
+    )
+    .unwrap();
+    fs::write(
+        root.join("src/lib.rs"),
+        r#"use k::KResult;
+use k::Term;
+use k::builtin::{Id, Int, KSequence};
+
+k::sorts! {
+    Prog: k::KItem;
+    Tag: KResult;
+}
+
+#[k::constructors(sort = Tag, result = KResult)]
+pub enum TagSyntax {
+    #[k::syntax("none")]
+    None(),
+    #[k::syntax("tag ( {name} )")]
+    Tag { name: Id },
+}
+
+#[k::constructors(sort = Prog, result = KResult)]
+pub enum ProgSyntax {
+    #[k::syntax("check ( {a} , {b} )")]
+    Check { a: Id, b: Id },
+    #[k::syntax("done")]
+    Done(),
+}
+
+#[k::function(total, internal)]
+pub fn Classify(a: Term<Id>, b: Term<Id>) -> Term<Int> {
+    if a.eq::<K>(b) { 1 } else { 2 }
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell(name = "k")]
+    pub k: KSequence,
+    #[k::cell(name = "tag")]
+    pub tag: Tag,
+    #[k::cell(name = "out")]
+    pub out: Int,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(#[k::config_var(name = "PGM", main)] pgm: Prog) -> Self {
+        Self {
+            k: k::k![pgm],
+            tag: TagSyntax::None(),
+            out: 0,
+        }
+    }
+}
+
+k::rules! {
+    for Machine;
+    use ProgSyntax::*;
+
+    step: { k: [Check { a, b }, ..], tag: _, out: _ } => {
+        k: [Done(), ..],
+        tag: TagSyntax::Tag { name: a },
+        out: Classify(a, b),
+    };
+}
+"#,
+    )
+    .unwrap();
+
+    let cases_path = root.join("readings.json");
+    fs::write(
+        &cases_path,
+        json!({
+            "case": [
+                {
+                    "name": "met_with_readings",
+                    "inputs": {
+                        "PGM": { "Check": { "a": "alpha", "b": "beta" } }
+                    },
+                    "expect": {
+                        "halt": "stuck",
+                        "cells": {
+                            "k": { "$seq": [{ "Done": [] }] },
+                            "tag": { "Tag": { "name": "alpha" } },
+                            "out": 2
+                        }
+                    }
+                },
+                {
+                    "name": "ran_with_readings",
+                    "inputs": {
+                        "PGM": { "Check": { "a": "alpha", "b": "beta" } }
+                    }
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let run_cmd = |subcommand: &str, args: &[&str]| {
+        let mut command = krs_command(env!("CARGO_BIN_EXE_krs"));
+        fixture_build_env(&mut command, target.path());
+        command
+            .current_dir(root)
+            .arg(subcommand)
+            .args([
+                "--manifest-path",
+                root.join("Cargo.toml").to_str().unwrap(),
+                "--package",
+                "readings_batch_fixture",
+                "--definition",
+                "main",
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+
+    // 1. Single-shot `krs run --case` succeeds (exit 0) and records registry readings.
+    let single = run_cmd(
+        "run",
+        &[
+            "--case",
+            cases_path.to_str().unwrap(),
+            "--case-name",
+            "met_with_readings",
+            "--output",
+            "json",
+        ],
+    );
+    assert_eq!(
+        single.status.code(),
+        Some(0),
+        "single-shot krs run failed:\nstdout: {}\nstderr: {}",
+        stdout(&single),
+        stderr(&single)
+    );
+    let single_doc: Value = serde_json::from_slice(&single.stdout).unwrap();
+    let single_readings = &single_doc["run"]["readings"];
+    assert!(
+        single_readings
+            .as_array()
+            .is_some_and(|items| !items.is_empty()),
+        "expected non-empty registry readings in single-shot run: {single_doc:#}"
+    );
+    let single_reading_mode = &single_doc["run"]["reading_mode"];
+    assert!(
+        single_reading_mode.is_object(),
+        "expected reading_mode in single-shot run: {single_doc:#}"
+    );
+
+    // 2. Batch `krs cases --output json` succeeds (exit 0), matching verdicts, readings, and
+    // reading_mode identity for both expected (`met`) and expectation-less (`ran`) cases.
+    let batch = run_cmd("cases", &[cases_path.to_str().unwrap(), "--output", "json"]);
+    assert_eq!(
+        batch.status.code(),
+        Some(0),
+        "batch krs cases failed:\nstdout: {}\nstderr: {}",
+        stdout(&batch),
+        stderr(&batch)
+    );
+    let batch_lines = records(&batch);
+    assert_eq!(batch_lines.len(), 3, "{batch_lines:#?}");
+    assert_eq!(batch_lines[0]["schema"], "krs-cases/7", "{}", batch_lines[0]);
+    assert_eq!(batch_lines[0]["verdict"], "met", "{}", batch_lines[0]);
+    assert_eq!(
+        &batch_lines[0]["readings"], single_readings,
+        "batch readings must match single-shot krs run"
+    );
+    assert_eq!(
+        &batch_lines[0]["reading_mode"], single_reading_mode,
+        "batch reading_mode must match single-shot krs run"
+    );
+    assert_eq!(batch_lines[1]["schema"], "krs-cases/7", "{}", batch_lines[1]);
+    assert_eq!(batch_lines[1]["verdict"], "ran", "{}", batch_lines[1]);
+    assert_eq!(&batch_lines[1]["readings"], single_readings);
+    assert_eq!(&batch_lines[1]["reading_mode"], single_reading_mode);
+    assert_eq!(batch_lines[2]["status"], 0, "{}", batch_lines[2]);
+    assert_eq!(batch_lines[2]["summary"]["met"], 1);
+    assert_eq!(batch_lines[2]["summary"]["ran"], 1);
+    assert_eq!(batch_lines[2]["summary"]["refused"], 0);
+
+    // 3. Human output also succeeds (exit 0) and mentions the registry readings.
+    let human = run_cmd("cases", &[cases_path.to_str().unwrap()]);
+    assert_eq!(
+        human.status.code(),
+        Some(0),
+        "human krs cases failed:\nstdout: {}\nstderr: {}",
+        stdout(&human),
+        stderr(&human)
+    );
+    let text = stdout(&human);
+    assert!(
+        text.contains("hookless-token-literal = distinct-elements"),
+        "expected reading in human output:\n{text}"
+    );
+}

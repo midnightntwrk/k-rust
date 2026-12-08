@@ -362,7 +362,68 @@ pub(super) fn read_set_matches(read_set: &CollectorReadSet) -> bool {
             return false;
         }
     }
+    if !read_set.workspace_dependencies.is_empty() {
+        let mut manifests = std::collections::BTreeMap::<&Path, toml_edit::Document<String>>::new();
+        for check in &read_set.workspace_dependencies {
+            let document = match manifests.entry(&check.manifest) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let Ok(text) = fs::read_to_string(&check.manifest) else {
+                        return false;
+                    };
+                    let Ok(parsed) = text.parse::<toml_edit::Document<String>>() else {
+                        return false;
+                    };
+                    entry.insert(parsed)
+                }
+            };
+            let Some(workspace) = document
+                .get("workspace")
+                .and_then(toml_edit::Item::as_table_like)
+            else {
+                return false;
+            };
+            if let Some(member) = &check.member_manifest {
+                let root_dir = check.manifest.parent().unwrap_or(Path::new(""));
+                if workspace_excludes(workspace, root_dir, member) {
+                    return false;
+                }
+            }
+            let current = workspace
+                .get("dependencies")
+                .and_then(toml_edit::Item::as_table_like)
+                .and_then(|deps| deps.get(&check.key))
+                .map(|dependency| {
+                    dependency
+                        .get("package")
+                        .and_then(toml_edit::Item::as_str)
+                        .unwrap_or(&check.key)
+                });
+            if current != check.package.as_deref() {
+                return false;
+            }
+        }
+    }
     true
+}
+
+fn workspace_excludes(
+    workspace: &dyn toml_edit::TableLike,
+    root: &Path,
+    manifest: &Path,
+) -> bool {
+    let lists_package = |key: &str| {
+        workspace
+            .get(key)
+            .and_then(toml_edit::Item::as_array)
+            .is_some_and(|entries| {
+                entries
+                    .iter()
+                    .filter_map(toml_edit::Value::as_str)
+                    .any(|entry| manifest.starts_with(root.join(entry)))
+            })
+    };
+    lists_package("exclude") && !lists_package("members")
 }
 
 pub(super) fn sha256(bytes: &[u8]) -> String {

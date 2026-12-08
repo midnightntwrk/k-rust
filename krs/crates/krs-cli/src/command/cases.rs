@@ -86,6 +86,21 @@ pub const CASES_SCHEMA_DECLARED_ENDS: &str = "krs-cases/5";
 /// the summary, keeps [`CASES_SCHEMA_DECLARED_ENDS`] and its bytes.
 pub const CASES_SCHEMA_DECLARED_ENDS_REFUSALS: &str = "krs-cases/6";
 
+/// The schema a record names whose run took readings of parameters of `KCore`'s registry
+/// (`readings`, [`krs_exec::RunReport::readings`]) or stopped at a step depending on such
+/// parameters (`open_point`, `open_together`), carrying `reading_mode` (`mode` and
+/// `registry_sha256`, [`krs_exec::ReadingModeReport`]), in a definition that declares no ends.
+///
+/// A version 4 reader does not know `readings`, `reading_mode`, `open_point`, or `open_together`
+/// and would read a reading-dependent result as unconditional; every record whose run took no
+/// reading and did not stop at an open point keeps [`CASES_SCHEMA`] and its bytes.
+pub const CASES_SCHEMA_READINGS: &str = "krs-cases/7";
+
+/// The schema a record names whose run took readings or stopped at an open point (as
+/// [`CASES_SCHEMA_READINGS`]), in a definition that declares ends (carrying `end`, `refusals`,
+/// and `end_undecided` alongside `readings`, `reading_mode`, `open_point`, and `open_together`).
+pub const CASES_SCHEMA_DECLARED_ENDS_READINGS: &str = "krs-cases/8";
+
 /// The schema of the records of a definition that declares ends (`declares_ends`) or none:
 /// [`CASES_SCHEMA_DECLARED_ENDS`] or [`CASES_SCHEMA`].
 #[must_use]
@@ -253,6 +268,18 @@ struct Record {
     /// where no rule applies and no declared end holds, or `undefined`, at no state
     /// ([`exec::DeclaredOutcome::Undeclared`]).
     undeclared: bool,
+    /// Every reading of a parameter of `KCore`'s registry that the run took
+    /// ([`krs_exec::RunReport::readings`]); empty otherwise.
+    readings: Vec<krs_exec::ReadingOutput>,
+    /// The single parameter where the run stopped taking no reading
+    /// ([`krs_exec::RunReport::open_point`]).
+    open_point: Option<String>,
+    /// Two or more parameters where the run stopped together taking no reading
+    /// ([`krs_exec::RunReport::open_together`]).
+    open_together: Option<Vec<String>>,
+    /// The reading mode and registry identity when the run took readings or stopped at an open
+    /// point ([`krs_exec::RunReport::reading_mode`]).
+    reading_mode: Option<krs_exec::ReadingModeReport>,
 }
 
 impl Record {
@@ -270,6 +297,10 @@ impl Record {
             refusals: Vec::new(),
             end_undecided: None,
             undeclared: false,
+            readings: Vec::new(),
+            open_point: None,
+            open_together: None,
+            reading_mode: None,
         }
     }
 
@@ -321,11 +352,24 @@ impl Record {
         }
     }
 
-    fn json(&self, schema: &str) -> serde_json::Value {
-        let schema = if self.refusals.is_empty() {
-            schema
-        } else {
+    fn has_reading_provenance(&self) -> bool {
+        self.reading_mode.is_some()
+            || !self.readings.is_empty()
+            || self.open_point.is_some()
+            || self.open_together.is_some()
+    }
+
+    fn json(&self, declares_ends: bool) -> serde_json::Value {
+        let schema = if self.has_reading_provenance() {
+            if declares_ends {
+                CASES_SCHEMA_DECLARED_ENDS_READINGS
+            } else {
+                CASES_SCHEMA_READINGS
+            }
+        } else if !self.refusals.is_empty() {
             CASES_SCHEMA_DECLARED_ENDS_REFUSALS
+        } else {
+            cases_schema(declares_ends)
         };
         let mut document = json!({
             "schema": schema,
@@ -364,6 +408,21 @@ impl Record {
                 document["observer"] = json!(observer);
             }
         }
+        // Preserve full structured `ReadingOutput` entries and reading-mode identity from the run
+        // (matching `krs-exec`'s run report) after `checked.extend` so neither undecided readings
+        // nor the registry digest are lost.
+        if !self.readings.is_empty() {
+            document["readings"] = json!(self.readings);
+        }
+        if let Some(open_point) = &self.open_point {
+            document["open_point"] = json!(open_point);
+        }
+        if let Some(open_together) = &self.open_together {
+            document["open_together"] = json!(open_together);
+        }
+        if let Some(reading_mode) = &self.reading_mode {
+            document["reading_mode"] = json!(reading_mode);
+        }
         document
     }
 
@@ -379,10 +438,41 @@ impl Record {
             .filter(|refusal| refusal.ends_with(krs_exec::DEPTH_BOUND_REFUSAL))
     }
 
+    fn write_open_stop(&self, text: &mut String) {
+        if let Some(open_point) = &self.open_point {
+            let _ = writeln!(
+                text,
+                "  stopped at a step depending on {open_point}, taking no reading of it"
+            );
+        } else if let Some(open_together) = &self.open_together {
+            let _ = writeln!(
+                text,
+                "  stopped at a step depending on {}, taking no reading of them together",
+                open_together.join(", ")
+            );
+        }
+    }
+
     fn human(&self) -> String {
         let mut text = String::new();
         match (&self.checked, self.run, &self.reason) {
-            (Some(checked), _, _) => checked.write(&mut text, &self.id),
+            (Some(checked), _, _) => {
+                checked.write(&mut text, &self.id);
+                self.write_open_stop(&mut text);
+                let undecided = self
+                    .readings
+                    .iter()
+                    .filter(|reading| !krs_exec::decided_reading(reading))
+                    .map(|reading| format!("{} = {}", reading.parameter, reading.reading))
+                    .collect::<Vec<_>>();
+                if !undecided.is_empty() {
+                    let _ = writeln!(
+                        text,
+                        "  undecided readings of `KCore`'s registry: {}",
+                        undecided.join(", ")
+                    );
+                }
+            }
             (None, None, Some(reason)) if self.verdict == Verdict::Ran => {
                 let _ = writeln!(text, "{}: ran: {reason}", self.id);
             }
@@ -406,6 +496,16 @@ impl Record {
                         .as_ref()
                         .map_or("", |(clause, _)| clause.as_str()),
                 );
+                self.write_open_stop(&mut text);
+                if !self.readings.is_empty() {
+                    let readings = self
+                        .readings
+                        .iter()
+                        .map(|reading| format!("{} = {}", reading.parameter, reading.reading))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let _ = writeln!(text, "  readings of `KCore`'s registry: {readings}");
+                }
             }
             (None, None, None) => {
                 let _ = writeln!(text, "{}: {}", self.id, self.verdict.as_str());
@@ -512,7 +612,7 @@ impl Printer {
             self.tally.count(&record);
             let text = match self.output {
                 CasesOutput::Json => {
-                    format!("{}\n", record.json(cases_schema(self.tally.declares_ends)))
+                    format!("{}\n", record.json(self.tally.declares_ends))
                 }
                 CasesOutput::Human => match record.depth_bound_refusal() {
                     Some(refusal) => {
@@ -1048,7 +1148,6 @@ fn run_case(
         }
         (Err(error), _) => return Err(error.into()),
     };
-    record_carries(&report.stopped_open_at(), &report.readings).map_err(Failure::Usage)?;
     let run = Some((report.halt, report.steps));
     let stops = stops_of(semantics, &report, &options.stop);
     let undeclared =
@@ -1061,6 +1160,10 @@ fn run_case(
             refusals: report.refusals,
             end_undecided: report.end_undecided,
             undeclared,
+            readings: report.readings,
+            open_point: report.open_point,
+            open_together: report.open_together,
+            reading_mode: report.reading_mode,
             ..Record::of(job.id.clone(), Verdict::Ran)
         });
     }
@@ -1090,41 +1193,12 @@ fn run_case(
         refusals: report.refusals,
         end_undecided: report.end_undecided,
         undeclared,
+        readings: report.readings,
+        open_point: report.open_point,
+        open_together: report.open_together,
+        reading_mode: report.reading_mode,
         ..Record::of(job.id.clone(), verdict)
     })
-}
-
-/// Whether a case record can state what a run reached: not where the run stopped at a step
-/// depending on parameters of `KCore`'s registry, taking no reading of them (`stopped_open_at`,
-/// [`krs_exec::RunReport::stopped_open_at`]: one, or several together, in the registry's row
-/// order), or took readings of such parameters (`readings`, [`krs_exec::RunReport::readings`]).
-/// A record carries neither yet, so it would state a halt at such a step, or an end reached under
-/// one reading, as the definition's; the case is refused instead, naming them.
-fn record_carries(
-    stopped_open_at: &[&str],
-    readings: &[krs_exec::ReadingOutput],
-) -> Result<(), String> {
-    let refused = |depending: String, of: &str| {
-        format!(
-            "the run stopped at a step depending on {depending}, taking no reading of {of}; a case record does not carry that yet"
-        )
-    };
-    match stopped_open_at {
-        [] => {}
-        [parameter] => return Err(refused((*parameter).to_owned(), "it")),
-        several => return Err(refused(several.join(", "), "them together")),
-    }
-    if !readings.is_empty() {
-        let readings = readings
-            .iter()
-            .map(|reading| format!("{} = {}", reading.parameter, reading.reading))
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(format!(
-            "the run took readings of parameters of `KCore`'s registry ({readings}); a case record does not carry them yet"
-        ));
-    }
-    Ok(())
 }
 
 /// A record's stops ([`Record::stops`]): `None` for a run without stop rules.
@@ -1187,46 +1261,95 @@ fn glob_matches(pattern: &str, name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Record, Tally, Verdict, glob_matches, record_carries};
+    use super::{
+        CASES_SCHEMA, CASES_SCHEMA_DECLARED_ENDS_READINGS, CASES_SCHEMA_READINGS, Record, Tally,
+        Verdict, glob_matches,
+    };
 
-    /// A run that stopped at a step depending on a parameter, or took readings, writes no case
-    /// record: the refusal names the parameter, or each reading, and says records do not carry
-    /// them yet; a run that did neither is recorded.
+    /// A record whose run took registry readings or stopped at an open point preserves them with
+    /// its reading-mode identity and upgrades its schema to `krs-cases/7` (or `krs-cases/8` for a
+    /// declaring definition), while a record without readings keeps `krs-cases/4` / `krs-cases/5`.
     #[test]
-    fn a_record_is_refused_for_a_run_resting_on_a_parameter() {
-        assert_eq!(record_carries(&[], &[]), Ok(()));
-        let stopped = record_carries(&["rule-with-two-priorities"], &[]).unwrap_err();
-        assert!(
-            stopped.contains("depending on rule-with-two-priorities, taking no reading of it")
-                && stopped.contains("does not carry that yet"),
-            "{stopped}"
-        );
-        // A run stopped at several parameters together (built: no run stops so yet) is refused
-        // naming every one, in the order given (the registry's), as a stop at them together.
-        let together =
-            record_carries(&["overload-uncovered-arguments", "int-pow-negative"], &[]).unwrap_err();
-        assert!(
-            together.contains(
-                "depending on overload-uncovered-arguments, int-pow-negative, taking no reading of them together"
-            ) && together.contains("does not carry that yet"),
-            "{together}"
-        );
-        let read = record_carries(
-            &[],
-            &[krs_exec::ReadingOutput {
-                parameter: "mint-literal-out-of-range".to_owned(),
-                reading: "residue".to_owned(),
+    fn a_record_carries_readings_open_stops_and_reading_mode() {
+        let plain = Record {
+            run: Some((Halt::Stuck, 1)),
+            ..Record::of("plain".to_owned(), Verdict::Ran)
+        };
+        let plain_json = plain.json(false);
+        assert_eq!(plain_json["schema"], CASES_SCHEMA);
+        assert!(plain_json.get("readings").is_none());
+        assert!(plain_json.get("reading_mode").is_none());
+
+        let mode = krs_exec::ReadingModeReport {
+            mode: "default",
+            registry_sha256: "0".repeat(64),
+        };
+        let with_readings = Record {
+            run: Some((Halt::Stuck, 2)),
+            readings: vec![krs_exec::ReadingOutput {
+                parameter: "hookless-token-literal".to_owned(),
+                reading: "distinct-elements".to_owned(),
             }],
-        )
-        .unwrap_err();
-        assert!(
-            read.contains("(mint-literal-out-of-range = residue)")
-                && read.contains("does not carry them yet"),
-            "{read}"
+            reading_mode: Some(mode.clone()),
+            ..Record::of("reads".to_owned(), Verdict::Ran)
+        };
+        let reads_json = with_readings.json(false);
+        assert_eq!(reads_json["schema"], CASES_SCHEMA_READINGS);
+        assert_eq!(
+            reads_json["readings"],
+            serde_json::json!([{
+                "parameter": "hookless-token-literal",
+                "reading": "distinct-elements",
+            }])
         );
+        assert_eq!(reads_json["reading_mode"]["mode"], "default");
+        assert_eq!(reads_json["reading_mode"]["registry_sha256"], "0".repeat(64));
+        assert!(
+            with_readings
+                .human()
+                .contains("readings of `KCore`'s registry: hookless-token-literal = distinct-elements")
+        );
+
+        let declared_reads = with_readings.json(true);
+        assert_eq!(declared_reads["schema"], CASES_SCHEMA_DECLARED_ENDS_READINGS);
+
+        let stopped = Record {
+            run: Some((Halt::Indeterminate, 1)),
+            open_point: Some("rule-with-two-priorities".to_owned()),
+            reading_mode: Some(mode.clone()),
+            ..Record::of("stopped".to_owned(), Verdict::Ran)
+        };
+        let stopped_json = stopped.json(false);
+        assert_eq!(stopped_json["schema"], CASES_SCHEMA_READINGS);
+        assert_eq!(stopped_json["open_point"], "rule-with-two-priorities");
+        assert_eq!(stopped.status(), super::exit_status::UNANSWERED);
+        assert!(
+            stopped
+                .human()
+                .contains("depending on rule-with-two-priorities, taking no reading of it")
+        );
+
+        let together = Record {
+            run: Some((Halt::Indeterminate, 1)),
+            open_together: Some(vec![
+                "overload-uncovered-arguments".to_owned(),
+                "int-pow-negative".to_owned(),
+            ]),
+            reading_mode: Some(mode),
+            ..Record::of("together".to_owned(), Verdict::Ran)
+        };
+        let together_json = together.json(false);
+        assert_eq!(together_json["schema"], CASES_SCHEMA_READINGS);
+        assert_eq!(
+            together_json["open_together"],
+            serde_json::json!(["overload-uncovered-arguments", "int-pow-negative"])
+        );
+        assert_eq!(together.status(), super::exit_status::UNANSWERED);
+        assert!(together.human().contains(
+            "depending on overload-uncovered-arguments, int-pow-negative, taking no reading of them together"
+        ));
     }
     use krs_exec::Halt;
-    use std::collections::BTreeMap;
 
     /// A case without an expectation whose run has no end is inconclusive in the status, and
     /// one whose run ends is not; an unmet case comes before an inconclusive one, and a refused
@@ -1234,17 +1357,8 @@ mod tests {
     #[test]
     fn a_ran_case_without_an_end_makes_the_status_inconclusive() {
         let ran = |halt| Record {
-            id: "a.toml#ran".to_owned(),
-            verdict: Verdict::Ran,
             run: Some((halt, 3)),
-            checked: None,
-            reason: None,
-            written: (BTreeMap::new(), None),
-            stops: None,
-            end: None,
-            refusals: Vec::new(),
-            end_undecided: None,
-            undeclared: false,
+            ..Record::of("a.toml#ran".to_owned(), Verdict::Ran)
         };
         let mut tally = Tally::default();
         tally.count(&ran(Halt::Stuck));
@@ -1301,7 +1415,7 @@ mod tests {
             ],
             ..Record::of("a.toml#trap".to_owned(), Verdict::Ran)
         };
-        let json = record.json(super::CASES_SCHEMA_DECLARED_ENDS);
+        let json = record.json(true);
         assert_eq!(json["schema"], "krs-cases/6", "{json}");
         assert_eq!(
             json["end"],
@@ -1323,17 +1437,9 @@ mod tests {
     #[test]
     fn a_ran_case_at_no_declared_end_is_a_finding() {
         let ran = |verdict, undeclared| Record {
-            id: "a.toml#gap".to_owned(),
-            verdict,
             run: Some((Halt::Stuck, 0)),
-            checked: None,
-            reason: None,
-            written: (BTreeMap::new(), None),
-            stops: None,
-            end: None,
-            refusals: Vec::new(),
-            end_undecided: None,
             undeclared,
+            ..Record::of("a.toml#gap".to_owned(), verdict)
         };
         let mut tally = Tally {
             declares_ends: true,
