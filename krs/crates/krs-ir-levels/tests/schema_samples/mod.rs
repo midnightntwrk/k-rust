@@ -371,11 +371,22 @@ impl Sample for CollectorPathProbe {
         }]
     }
 }
+impl Sample for CollectorWorkspaceDependencyCheck {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            manifest: sample::<std::path::PathBuf>(),
+            member_manifest: sample::<Option<std::path::PathBuf>>(),
+            key: sample::<String>(),
+            package: sample::<Option<String>>(),
+        }]
+    }
+}
 impl Sample for CollectorReadSet {
     fn samples() -> Vec<Self> {
         vec![Self {
             files: sample::<Vec<(std::path::PathBuf, String)>>(),
             probes: sample::<Vec<CollectorPathProbe>>(),
+            workspace_dependencies: sample::<Vec<CollectorWorkspaceDependencyCheck>>(),
         }]
     }
 }

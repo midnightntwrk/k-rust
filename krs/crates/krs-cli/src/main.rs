@@ -4,8 +4,9 @@ use krs_cli::{
     Backend, CasesOutput, CasesRequest, ColorChoice, Command, CommandKind, CommandRequest,
     CompareOutput, CompareRequest, CompareSides, DEFAULT_VIEW_BUDGET, DiagnosticSources,
     FacetSelector, KrsCfg, MessageFormat, PackageSelector, ParseRequest, ProgramSource,
-    ProveRequest, RegistrationMode, RunRequest, SearchMode, SearchRequest, SideFile, StopCriterion,
-    StopRules, StopWhen, TermOutput, execute_command_reported, exit_status, supervise_prove,
+    ProveRequest, RegistrationMode, RunRequest, SearchMode, SearchRequest, SessionRequest,
+    SideFile, StopCriterion, StopRules, StopWhen, TermOutput, execute_command_reported,
+    exit_status, supervise_prove,
 };
 use krs_fmt::{Edition, FormatOptions, TrailingCommentStyle};
 use krs_ir::measure::Measurement;
@@ -50,6 +51,8 @@ Usage:
   krs compare --package P --definition D --pairs FILE [--jobs N] [--output human|json]
              [--view-budget POLLS]
              [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
+  krs session --package P --definition D [--view-budget POLLS]
+             [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
   krs prove  --package P --definition D [--spec-module NAME] [--claim LABEL]... [--depth N]
              [--claim-timeout SECONDS] [--require-implementation-independent]
              [--output pretty|kast|json|jsonl|kore]
@@ -78,6 +81,8 @@ Commands:
   compare                   Compare two sides of the definition, each an end document, an
                             observation document or a case's run (its end and its declared
                             observations), or check an end against a case's expectation
+  session                   Load the definition once and serve sequential typed JSONL run
+                            requests over stdin/stdout (krs-session/1)
   bundle                    Write the browser bundle: k-rust-wasm, the compiled definition
                             (definition.kore) and its hook modules, unchanged, with
                             manifest.json (each file's SHA-256) and loader.js
@@ -1239,6 +1244,7 @@ fn parse(arguments: Vec<OsString>) -> Result<ParseResult, UsageError> {
         "prove" => CommandKind::Prove,
         "cases" => CommandKind::Cases,
         "compare" => CommandKind::Compare,
+        "session" => CommandKind::Session,
         "bundle" => CommandKind::Bundle,
         unknown => return Err(usage(format!("unknown command `{unknown}`"))),
     };
@@ -2218,6 +2224,12 @@ fn exec_options(kind: CommandKind) -> &'static [&'static str] {
             "--smt-clock-ms",
             "--smt-retries",
         ],
+        CommandKind::Session => &[
+            "--view-budget",
+            "--smt-resource-limit",
+            "--smt-clock-ms",
+            "--smt-retries",
+        ],
         CommandKind::Prove => &[
             "--spec-module",
             "--claim",
@@ -2293,6 +2305,15 @@ fn exec_command(
     }
     if kind == CommandKind::Compare {
         return compare_command(exec, output.as_deref(), solver);
+    }
+    if kind == CommandKind::Session {
+        if output.is_some() {
+            return Err(usage("--output does not apply to krs session"));
+        }
+        return Ok(Command::Session(SessionRequest {
+            solver,
+            view_budget,
+        }));
     }
     if exec.inputs.len() > 1 {
         return Err(usage("more than one FILE given"));
@@ -2376,7 +2397,8 @@ fn exec_command(
         | CommandKind::Build
         | CommandKind::Bundle
         | CommandKind::Cases
-        | CommandKind::Compare => {
+        | CommandKind::Compare
+        | CommandKind::Session => {
             unreachable!("only run-family commands take run options")
         }
     })
@@ -2428,7 +2450,8 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
         | CommandKind::Search
         | CommandKind::Prove
         | CommandKind::Cases
-        | CommandKind::Compare => {
+        | CommandKind::Compare
+        | CommandKind::Session => {
             if backend.is_some() {
                 return Err(usage(format!(
                     "--backend does not apply to krs {}; it always uses the in-process k-rust backend",

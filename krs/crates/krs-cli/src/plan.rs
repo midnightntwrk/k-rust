@@ -765,16 +765,22 @@ impl CollectorPlan {
         facets.sort_by(|left, right| facet_key(left).cmp(&facet_key(right)));
 
         let closure_ids = dependency_order(&root_package.id, &nodes, &packages)?;
+        let extra_id = extra_package.map(|package| package.id.as_str());
+        let scoped_features =
+            closure_features(&root_package.id, extra_id, &closure_ids, &packages, &nodes);
         let package_closure = closure_ids
             .iter()
             .map(|id| {
                 let package = packages[id.as_str()];
                 let node = nodes[id.as_str()];
+                let features = scoped_features.get(id.as_str()).cloned().unwrap_or_else(|| {
+                    node.features.iter().cloned().collect()
+                });
                 ResolvedPackage {
                     name: package.name.clone(),
                     version: package.version.clone(),
                     cargo_source: logical_cargo_source(package, &workspace_members),
-                    features: node.features.iter().cloned().collect(),
+                    features,
                     semantics: semantic_ids.contains(id.as_str()),
                     cargo_package_id: id.clone(),
                     manifest_path: PathBuf::from(&package.manifest_path),
@@ -788,11 +794,14 @@ impl CollectorPlan {
             .map(|id| {
                 let package = packages[*id];
                 let node = nodes[*id];
+                let features = scoped_features.get(*id).cloned().unwrap_or_else(|| {
+                    node.features.iter().cloned().collect()
+                });
                 GeneratedDependency {
                     alias: aliases[*id].clone(),
                     package_name: package.name.clone(),
                     manifest_path: PathBuf::from(&package.manifest_path),
-                    features: node.features.iter().cloned().collect(),
+                    features,
                     semantics: semantic_ids.contains(*id),
                 }
             })
@@ -1780,6 +1789,251 @@ fn reachable_packages(
         }
     }
     Ok(reachable)
+}
+
+/// Computes the features activated solely by `root_id`'s (and optional `extra_id`'s) normal
+/// dependency closure, avoiding feature unification leakage from unrelated Cargo workspace
+/// members.
+///
+/// Packages reached only via build/dev dependencies are omitted from the returned map so callers
+/// fall back to Cargo's resolved `node.features` instead of dropping their features. Also returns
+/// an empty map when synthetic test metadata lacks declared `features`/`dependencies` tables.
+fn closure_features<'a>(
+    root_id: &'a str,
+    extra_id: Option<&'a str>,
+    closure_ids: &'a [String],
+    packages: &BTreeMap<&'a str, &'a MetadataPackage>,
+    nodes: &BTreeMap<&'a str, &'a MetadataNode>,
+) -> BTreeMap<&'a str, BTreeSet<String>> {
+    if closure_ids.iter().any(|id| {
+        let pkg = packages[id.as_str()];
+        pkg.features.is_none() || pkg.dependencies.is_none()
+    }) {
+        return BTreeMap::new();
+    }
+
+    let closure_set: BTreeSet<&str> = closure_ids.iter().map(String::as_str).collect();
+    let mut normal_reached: BTreeSet<&str> = BTreeSet::new();
+    let mut activated: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut enabled_opt_deps: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    let mut dep_features: BTreeMap<(&str, String), BTreeSet<String>> = BTreeMap::new();
+    let mut weak_dep_features: BTreeMap<(&str, String), BTreeSet<String>> = BTreeMap::new();
+
+    for seed_id in std::iter::once(root_id).chain(extra_id) {
+        normal_reached.insert(seed_id);
+        if packages[seed_id]
+            .features
+            .as_ref()
+            .is_some_and(|feats| feats.contains_key("default"))
+        {
+            activated
+                .entry(seed_id)
+                .or_default()
+                .insert("default".to_owned());
+        }
+    }
+
+    loop {
+        let mut changed = false;
+
+        for id in closure_ids {
+            let id = id.as_str();
+            if !normal_reached.contains(id) {
+                continue;
+            }
+            let pkg = packages[id];
+            let declared_features = pkg.features.as_ref().expect("checked above");
+            let declared_deps = pkg.dependencies.as_ref().expect("checked above");
+            let current_features: Vec<String> = activated
+                .get(id)
+                .map(|set| set.iter().cloned().collect())
+                .unwrap_or_default();
+
+            for feat in current_features {
+                let Some(rhs) = declared_features.get(&feat) else {
+                    continue;
+                };
+                for item in rhs {
+                    if let Some(dep_key) = item.strip_prefix("dep:") {
+                        if enabled_opt_deps
+                            .entry(id)
+                            .or_default()
+                            .insert(dep_key.to_owned())
+                        {
+                            changed = true;
+                        }
+                    } else if let Some((dep_key, dep_feat)) = item.split_once("?/") {
+                        if weak_dep_features
+                            .entry((id, dep_key.to_owned()))
+                            .or_default()
+                            .insert(dep_feat.to_owned())
+                        {
+                            changed = true;
+                        }
+                    } else if let Some((dep_key, dep_feat)) = item.split_once('/') {
+                        // In Cargo, `dep/feat` enables the optional dep AND activates any local
+                        // feature named `dep` (implicit or explicit) on the current package.
+                        if declared_features.contains_key(dep_key)
+                            && activated
+                                .entry(id)
+                                .or_default()
+                                .insert(dep_key.to_owned())
+                        {
+                            changed = true;
+                        }
+                        if enabled_opt_deps
+                            .entry(id)
+                            .or_default()
+                            .insert(dep_key.to_owned())
+                        {
+                            changed = true;
+                        }
+                        if dep_features
+                            .entry((id, dep_key.to_owned()))
+                            .or_default()
+                            .insert(dep_feat.to_owned())
+                        {
+                            changed = true;
+                        }
+                    } else {
+                        if declared_features.contains_key(item)
+                            && activated.entry(id).or_default().insert(item.clone())
+                        {
+                            changed = true;
+                        }
+                        let is_opt_dep = declared_deps.iter().any(|dep| {
+                            dep.kind.is_none()
+                                && dep.optional
+                                && dep.rename.as_deref().unwrap_or(&dep.name) == item
+                        });
+                        if is_opt_dep
+                            && enabled_opt_deps.entry(id).or_default().insert(item.clone())
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            let active_renamed_siblings: BTreeSet<(&str, String)> = declared_deps
+                .iter()
+                .filter(|dep| dep.kind.is_none())
+                .filter(|dep| {
+                    let dep_key = dep.rename.as_deref().unwrap_or(&dep.name);
+                    !dep.optional
+                        || enabled_opt_deps
+                            .get(id)
+                            .is_some_and(|set| set.contains(dep_key))
+                })
+                .filter_map(|dep| {
+                    dep.rename
+                        .as_deref()
+                        .map(|rename| (dep.name.as_str(), rename.replace('-', "_")))
+                })
+                .collect();
+
+            let node = nodes[id];
+            for dep in declared_deps.iter().filter(|dep| dep.kind.is_none()) {
+                let dep_key = dep.rename.as_deref().unwrap_or(&dep.name);
+                let active = !dep.optional
+                    || enabled_opt_deps
+                        .get(id)
+                        .is_some_and(|set| set.contains(dep_key));
+                if !active {
+                    continue;
+                }
+                let expected_crate = dep_key.replace('-', "_");
+                let target_ids: Vec<&str> = node
+                    .deps
+                    .iter()
+                    .filter(|edge| {
+                        if !edge.is_normal() || !closure_set.contains(edge.pkg.as_str()) {
+                            return false;
+                        }
+                        let Some(child) = packages.get(edge.pkg.as_str()) else {
+                            return false;
+                        };
+                        if child.name != dep.name {
+                            return false;
+                        }
+                        if dep.rename.is_some() {
+                            edge.name == expected_crate
+                        } else {
+                            if active_renamed_siblings
+                                .contains(&(dep.name.as_str(), edge.name.clone()))
+                                && edge.name != expected_crate
+                            {
+                                return false;
+                            }
+                            let child_lib_crate = child
+                                .targets
+                                .iter()
+                                .find(|target| {
+                                    target.kind.iter().any(|kind| {
+                                        matches!(
+                                            kind.as_str(),
+                                            "lib" | "rlib" | "dylib" | "proc-macro"
+                                        )
+                                    })
+                                })
+                                .map(|target| target.name.replace('-', "_"))
+                                .unwrap_or_else(|| child.name.replace('-', "_"));
+                            edge.name == child_lib_crate || edge.name == expected_crate
+                        }
+                    })
+                    .map(|edge| edge.pkg.as_str())
+                    .collect();
+
+                for child_id in target_ids {
+                    if normal_reached.insert(child_id) {
+                        changed = true;
+                    }
+                    let child_pkg = packages[child_id];
+                    let child_declared = child_pkg.features.as_ref().expect("checked above");
+                    if dep.uses_default_features
+                        && child_declared.contains_key("default")
+                        && activated
+                            .entry(child_id)
+                            .or_default()
+                            .insert("default".to_owned())
+                    {
+                        changed = true;
+                    }
+                    for feat in &dep.features {
+                        if activated.entry(child_id).or_default().insert(feat.clone()) {
+                            changed = true;
+                        }
+                    }
+                    for table in [&dep_features, &weak_dep_features] {
+                        if let Some(extra) = table.get(&(id, dep_key.to_owned())) {
+                            for feat in extra {
+                                if activated.entry(child_id).or_default().insert(feat.clone()) {
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !changed {
+            break;
+        }
+    }
+
+    let mut result = BTreeMap::new();
+    for id in normal_reached {
+        let resolved_set: BTreeSet<&str> = nodes[id].features.iter().map(String::as_str).collect();
+        let scoped = activated
+            .remove(id)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|feat| resolved_set.contains(feat.as_str()))
+            .collect();
+        result.insert(id, scoped);
+    }
+    result
 }
 
 fn dependency_order(

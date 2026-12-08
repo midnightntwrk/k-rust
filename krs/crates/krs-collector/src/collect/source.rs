@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use krs_ir::measure::CollectorPathProbe;
+use krs_ir::measure::{CollectorPathProbe, CollectorWorkspaceDependencyCheck};
 use krs_ir::{DisplayPath, Sha256Digest, SourceFileId};
 use sha2::{Digest, Sha256};
 
@@ -20,11 +20,17 @@ use krs_ir::LineIndex;
 
 static READ_FILES: Mutex<BTreeSet<(PathBuf, String)>> = Mutex::new(BTreeSet::new());
 static PROBES: Mutex<Vec<CollectorPathProbe>> = Mutex::new(Vec::new());
+static WORKSPACE_DEPS: Mutex<BTreeSet<CollectorWorkspaceDependencyCheck>> =
+    Mutex::new(BTreeSet::new());
 static TRACK_READS: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn start_read_set() {
     READ_FILES.lock().expect("read set lock poisoned").clear();
     PROBES.lock().expect("probe lock poisoned").clear();
+    WORKSPACE_DEPS
+        .lock()
+        .expect("workspace dep lock poisoned")
+        .clear();
     TRACK_READS.store(true, Ordering::Relaxed);
 }
 
@@ -36,7 +42,41 @@ pub(super) fn take_read_set() -> krs_ir::measure::CollectorReadSet {
     let mut probes = std::mem::take(&mut *PROBES.lock().expect("probe lock poisoned"));
     probes.sort_by(|left, right| left.path.cmp(&right.path));
     probes.dedup();
-    krs_ir::measure::CollectorReadSet { files, probes }
+    let workspace_dependencies = std::mem::take(
+        &mut *WORKSPACE_DEPS
+            .lock()
+            .expect("workspace dep lock poisoned"),
+    )
+    .into_iter()
+    .collect();
+    krs_ir::measure::CollectorReadSet {
+        files,
+        probes,
+        workspace_dependencies,
+    }
+}
+
+pub(crate) fn record_workspace_dependency(
+    manifest: &Path,
+    member_manifest: Option<&Path>,
+    key: &str,
+    package: Option<&str>,
+) {
+    if !TRACK_READS.load(Ordering::Relaxed) {
+        return;
+    }
+    WORKSPACE_DEPS
+        .lock()
+        .expect("workspace dep lock poisoned")
+        .insert(CollectorWorkspaceDependencyCheck {
+            manifest: manifest
+                .canonicalize()
+                .unwrap_or_else(|_| manifest.to_path_buf()),
+            member_manifest: member_manifest
+                .map(|member| member.canonicalize().unwrap_or_else(|_| member.to_path_buf())),
+            key: key.to_owned(),
+            package: package.map(str::to_owned),
+        });
 }
 
 pub(crate) fn record_file(path: &Path, bytes: &[u8]) {

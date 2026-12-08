@@ -186,6 +186,27 @@ pub struct CollectorReadSet {
     pub files: Vec<(std::path::PathBuf, String)>,
     /// Paths whose resolution or existence affected collection.
     pub probes: Vec<CollectorPathProbe>,
+    /// Specific `[workspace.dependencies]` entries observed during facade alias discovery, so
+    /// unrelated edits to a shared workspace `Cargo.toml` do not invalidate cached definitions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspace_dependencies: Vec<CollectorWorkspaceDependencyCheck>,
+}
+
+/// One `[workspace.dependencies]` package-name observation made during facade alias discovery.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct CollectorWorkspaceDependencyCheck {
+    /// Canonical path to the workspace root `Cargo.toml`.
+    pub manifest: std::path::PathBuf,
+    /// When `manifest` was discovered by ancestor search rather than `package.workspace`, the
+    /// member manifest path so cache validation can verify `[workspace]` still exists and does not
+    /// exclude the member.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_manifest: Option<std::path::PathBuf>,
+    /// The dependency key under `[workspace.dependencies]` inherited with `workspace = true`.
+    pub key: String,
+    /// Resolved Cargo package name for `key` (`package` field if set, otherwise `key`), or `None`
+    /// if `key` was not present under `[workspace.dependencies]`.
+    pub package: Option<String>,
 }
 
 /// One path observation made during collection.

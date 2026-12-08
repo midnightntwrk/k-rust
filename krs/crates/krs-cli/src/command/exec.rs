@@ -782,7 +782,7 @@ pub(super) fn cached_observers<'c, T>(
 }
 
 impl SelectedCase {
-    fn files(&self) -> CaseFiles {
+    pub(super) fn files(&self) -> CaseFiles {
         CaseFiles {
             base: self.base.clone(),
         }
@@ -986,7 +986,7 @@ pub(super) fn read_case_document(path: &Path) -> Result<(CaseDocument, PathBuf),
 /// The case `--case FILE` and `--case-name NAME` select: the document `path` states, read by its
 /// extension (`.toml` or `.json`, which the command line checked), and its one case or its case
 /// named `name`, run on the facet `facet`.
-fn read_case(path: &Path, name: Option<&str>, facet: &str) -> Result<SelectedCase, Failure> {
+pub(super) fn read_case(path: &Path, name: Option<&str>, facet: &str) -> Result<SelectedCase, Failure> {
     let (document, base) = read_case_document(path)?;
     let case = match (document, name) {
         (CaseDocument::One(case), None) => case,

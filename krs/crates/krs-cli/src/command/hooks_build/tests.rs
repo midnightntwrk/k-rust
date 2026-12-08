@@ -1,4 +1,4 @@
-use super::{ModuleSource, encoded_rustflags, strip_custom_sections};
+use super::{ModuleSource, encoded_rustflags, normalized_seed_snapshot, strip_custom_sections};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -268,4 +268,154 @@ fn hook_module_builds_are_valid_and_path_independent() {
             );
         }
     }
+}
+
+#[test]
+fn normalized_seed_snapshot_ignores_unrelated_workspace_changes_and_detects_hook_changes() {
+    let wrapper_lock = br#"
+version = 4
+
+[[package]]
+name = "krs-hook-module"
+version = "0.0.0"
+dependencies = ["fixture-hooks"]
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["syn"]
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+"#;
+
+    let seed_initial = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["syn", "dev-only-test-helper"]
+
+[[package]]
+name = "dev-only-test-helper"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddd"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+
+[[package]]
+name = "unrelated-member"
+version = "0.1.0"
+"#;
+
+    let initial = normalized_seed_snapshot(wrapper_lock, seed_initial).expect("initial snapshot");
+
+    // Adding an unrelated workspace crate that introduces a second version of `syn` rewrites
+    // `fixture-hooks`'s dependency entry from `"syn"` to `"syn 2.0.119"`, while leaving the
+    // normalized snapshot identical.
+    let seed_unrelated_multi_syn = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["syn 2.0.119", "dev-only-test-helper"]
+
+[[package]]
+name = "dev-only-test-helper"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddd"
+
+[[package]]
+name = "syn"
+version = "1.0.109"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbb"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+
+[[package]]
+name = "unrelated-member"
+version = "0.2.0"
+dependencies = ["syn 1.0.109"]
+"#;
+    assert_eq!(
+        normalized_seed_snapshot(wrapper_lock, seed_unrelated_multi_syn).as_deref(),
+        Some(initial.as_slice()),
+        "unrelated workspace crate changes and multi-version syn disambiguation must not reseed"
+    );
+
+    // Adding a new dependency to `fixture-hooks` itself changes the snapshot and triggers reseed.
+    let seed_hook_new_dep = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["syn", "dev-only-test-helper", "new-dep"]
+
+[[package]]
+name = "dev-only-test-helper"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddd"
+
+[[package]]
+name = "new-dep"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eee"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+"#;
+    assert_ne!(
+        normalized_seed_snapshot(wrapper_lock, seed_hook_new_dep).as_deref(),
+        Some(initial.as_slice()),
+        "new dependency on the hook crate must trigger a reseed"
+    );
+
+    // Bumping `syn` in the workspace seed invalidates the snapshot (`None`) so it reseeds.
+    let seed_syn_bumped = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["syn", "dev-only-test-helper"]
+
+[[package]]
+name = "dev-only-test-helper"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddd"
+
+[[package]]
+name = "syn"
+version = "2.0.120"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccc"
+"#;
+    assert_eq!(
+        normalized_seed_snapshot(wrapper_lock, seed_syn_bumped),
+        None,
+        "bumping a transitive hook dependency must trigger a reseed"
+    );
 }

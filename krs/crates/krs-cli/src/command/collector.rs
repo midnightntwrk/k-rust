@@ -292,9 +292,20 @@ pub(super) fn build_collector_measured(
     target: Option<&Path>,
     measurement: &mut Measurement,
 ) -> Result<PathBuf, CommandError> {
+    // Share one collector-dedicated target directory (`<target>/krs/collector-target`) across all
+    // generated collector selections when the caller did not specify an explicit target directory.
+    // Each generated collector package carries a selection-unique name
+    // (`krs-generated-collector-<hash>`), so binaries never collide while the 33 optimized KRS
+    // runtime dependencies compile once per workspace instead of once per facet/observer hash.
+    let shared_target = target.is_none().then(|| {
+        let collectors = collector_directory.parent()?;
+        (collectors.file_name() == Some(std::ffi::OsStr::new("collectors")))
+            .then(|| collectors.parent().map(|krs_dir| krs_dir.join("collector-target")))
+            .flatten()
+    }).flatten();
     // Cargo discovers hierarchical config from its working directory, not from
     // an arbitrary `--manifest-path`; this activates the generated cfg rustflags.
-    let mut build = crate::cargo::command_in(target);
+    let mut build = crate::cargo::command_in(target.or(shared_target.as_deref()));
     build
         .current_dir(collector_directory)
         .args(["build", "--manifest-path"])

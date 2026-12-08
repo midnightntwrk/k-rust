@@ -18,7 +18,7 @@ use resolve::{
 };
 pub use run::run_collector;
 use source::canonicalize_path;
-pub(crate) use source::{record_file, record_probe};
+pub(crate) use source::{record_file, record_probe, record_workspace_dependency};
 
 mod cell_entries;
 mod extent;

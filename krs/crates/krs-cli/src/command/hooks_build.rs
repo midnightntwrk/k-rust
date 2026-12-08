@@ -46,7 +46,7 @@ use crate::plan::{CollectorPlan, ResolvedHooks, valid_identifier_segment};
 use krs_ir::measure::Measurement;
 use krs_ir_levels::{DefinitionIr, DefinitionSentence};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -296,10 +296,28 @@ impl<'a> ModuleSource<'a> {
         })
     }
 
-    /// Writes the wrapper into `wrapper` and builds it ([`build_module`]).
+    /// Writes the wrapper into `wrapper`, builds it ([`build_module`]), and records the
+    /// normalized seed-lock snapshot for the packages actually present in `wrapper/Cargo.lock`.
     fn build(&self, wrapper: &Path) -> Result<HookModule, CommandError> {
         self.write_wrapper(wrapper)?;
-        build_module(self.namespace, wrapper)
+        let module = build_module(self.namespace, wrapper)?;
+        self.record_seed_snapshot(wrapper)?;
+        Ok(module)
+    }
+
+    fn record_seed_snapshot(&self, wrapper: &Path) -> Result<(), CommandError> {
+        let Some(seed_lock) = self.seed_lock else {
+            return Ok(());
+        };
+        let lock = wrapper.join("Cargo.lock");
+        let Ok(existing) = fs::read(&lock) else {
+            return Ok(());
+        };
+        let seed = fs::read(seed_lock).map_err(|source| io_error(seed_lock, source))?;
+        if let Some(snapshot) = normalized_seed_snapshot(&existing, &seed) {
+            write_if_changed(&wrapper.join("krs-seed-snapshot.json"), &snapshot)?;
+        }
+        Ok(())
     }
 
     /// The wrapper's `Cargo.toml`: a `cdylib` in a workspace of its own, depending on the hooks
@@ -406,19 +424,155 @@ impl<'a> ModuleSource<'a> {
             )
             .as_bytes(),
         )?;
-        // The lock is reseeded when the workspace's changes; otherwise the wrapper's, which Cargo
-        // resolved from the same seed, is kept.
+        // Seed the wrapper's lock from the workspace lock when missing, or when the normalized
+        // seed-lock snapshot for packages in `wrapper/Cargo.lock` changed. Unrelated workspace
+        // crates changing in `Cargo.lock` (even introducing a second version of a shared crate,
+        // or editing workspace dev-dependencies) leave `wrapper/Cargo.lock` untouched.
         if let Some(seed_lock) = self.seed_lock {
             let seed = fs::read(seed_lock).map_err(|source| io_error(seed_lock, source))?;
-            let recorded = wrapper.join("krs-seed.lock");
             let lock = wrapper.join("Cargo.lock");
-            if fs::read(&recorded).ok().as_deref() != Some(seed.as_slice()) || !lock.is_file() {
+            let snapshot_path = wrapper.join("krs-seed-snapshot.json");
+            let matches = fs::read(&lock)
+                .ok()
+                .zip(fs::read(&snapshot_path).ok())
+                .and_then(|(existing, recorded)| {
+                    normalized_seed_snapshot(&existing, &seed)
+                        .map(|current| current == recorded)
+                })
+                .unwrap_or(false);
+            if !matches {
                 write_if_changed(&lock, &seed)?;
-                write_if_changed(&recorded, &seed)?;
+                let _ = fs::remove_file(&snapshot_path);
             }
         }
         Ok(())
     }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Serialize)]
+struct NormalizedSeedEntry {
+    name: String,
+    version: String,
+    source: Option<String>,
+    checksum: Option<String>,
+    dependencies: Vec<String>,
+}
+
+/// Builds a canonical snapshot of the workspace `seed` lock's entries for the exact
+/// `(name, version, source)` packages present in `wrapper_lock` (skipping packages absent from
+/// `seed`, such as `krs-hook-module-wrapper`).
+///
+/// Each dependency string in `seed` is normalized against `seed`'s own package table (`"syn"` ->
+/// `"syn 2.0.119"` when unique) so an unrelated workspace member pulling a second version of a
+/// crate does not falsely shift dependency strings, while adding, removing, or bumping any
+/// dependency of the hook crate or its transitive closure changes the snapshot and triggers a
+/// reseed. Returns `None` if either lockfile is unparseable or if any package from `wrapper_lock`
+/// whose name exists in `seed` no longer has its `(name, version, source)` entry in `seed`.
+fn normalized_seed_snapshot(wrapper_lock: &[u8], seed: &[u8]) -> Option<Vec<u8>> {
+    let wrapper_pkgs = parse_lock_packages(wrapper_lock)?;
+    let seed_pkgs = parse_lock_packages(seed)?;
+
+    let mut seed_by_key: BTreeMap<(&str, &str, Option<&str>), &RawLockPackage> = BTreeMap::new();
+    let mut seed_versions_by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for pkg in &seed_pkgs {
+        seed_by_key.insert((pkg.name.as_str(), pkg.version.as_str(), pkg.source.as_deref()), pkg);
+        seed_versions_by_name
+            .entry(pkg.name.as_str())
+            .or_default()
+            .insert(pkg.version.as_str());
+    }
+
+    let mut entries = Vec::new();
+    for wpkg in &wrapper_pkgs {
+        if !seed_versions_by_name.contains_key(wpkg.name.as_str()) {
+            continue;
+        }
+        let key = (
+            wpkg.name.as_str(),
+            wpkg.version.as_str(),
+            wpkg.source.as_deref(),
+        );
+        let spkg = seed_by_key.get(&key)?;
+        let mut deps = spkg
+            .dependencies
+            .iter()
+            .map(|dep| normalize_dep_spec(dep, &seed_versions_by_name))
+            .collect::<Vec<_>>();
+        deps.sort();
+        entries.push(NormalizedSeedEntry {
+            name: spkg.name.clone(),
+            version: spkg.version.clone(),
+            source: spkg.source.clone(),
+            checksum: spkg.checksum.clone(),
+            dependencies: deps,
+        });
+    }
+    entries.sort();
+    serde_json::to_vec(&entries).ok()
+}
+
+fn normalize_dep_spec(dep: &str, versions_by_name: &BTreeMap<&str, BTreeSet<&str>>) -> String {
+    let mut parts = dep.split_whitespace();
+    let Some(name) = parts.next() else {
+        return dep.to_owned();
+    };
+    if parts.next().is_some() {
+        // Already version-qualified (e.g. `"syn 2.0.119"` or `"syn 2.0.119 (registry+...)"`).
+        return dep.to_owned();
+    }
+    if let Some(versions) = versions_by_name.get(name)
+        && versions.len() == 1
+        && let Some(only) = versions.iter().next()
+    {
+        return format!("{name} {only}");
+    }
+    dep.to_owned()
+}
+
+struct RawLockPackage {
+    name: String,
+    version: String,
+    source: Option<String>,
+    checksum: Option<String>,
+    dependencies: Vec<String>,
+}
+
+fn parse_lock_packages(bytes: &[u8]) -> Option<Vec<RawLockPackage>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let doc: toml_edit::Document<String> = text.parse().ok()?;
+    let packages = doc.get("package")?.as_array_of_tables()?;
+    let mut out = Vec::new();
+    for table in packages.iter() {
+        let name = table.get("name")?.as_str()?.to_owned();
+        let version = table.get("version")?.as_str()?.to_owned();
+        let source = table
+            .get("source")
+            .and_then(toml_edit::Item::as_str)
+            .map(str::to_owned);
+        let checksum = table
+            .get("checksum")
+            .and_then(toml_edit::Item::as_str)
+            .map(str::to_owned);
+        let dependencies = table
+            .get("dependencies")
+            .and_then(toml_edit::Item::as_array)
+            .map(|array| {
+                array
+                    .iter()
+                    .filter_map(toml_edit::Value::as_str)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        out.push(RawLockPackage {
+            name,
+            version,
+            source,
+            checksum,
+            dependencies,
+        });
+    }
+    Some(out)
 }
 
 /// Builds the wrapper package in `wrapper` for [`TARGET`] with the module recipe of the

@@ -1,6 +1,7 @@
 use crate::CommandError;
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
@@ -78,6 +79,38 @@ pub struct MetadataPackage {
     /// Cargo build targets declared by the package.
     #[serde(default)]
     pub targets: Vec<MetadataTarget>,
+    /// Declared feature table from `Cargo.toml` (`None` in synthetic metadata fixtures).
+    #[serde(default)]
+    pub features: Option<BTreeMap<String, Vec<String>>>,
+    /// Declared dependency entries from `Cargo.toml` (`None` in synthetic metadata fixtures).
+    #[serde(default)]
+    pub dependencies: Option<Vec<MetadataPackageDependency>>,
+}
+
+/// One declared dependency entry in a package's `Cargo.toml` from `cargo metadata`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct MetadataPackageDependency {
+    /// Target Cargo package name.
+    pub name: String,
+    /// Local rename in the dependent's `Cargo.toml`, if any.
+    #[serde(default)]
+    pub rename: Option<String>,
+    /// `None` for normal dependencies, `Some("dev")` / `Some("build")` otherwise.
+    #[serde(default)]
+    pub kind: Option<String>,
+    /// Whether `default-features` is enabled on this edge.
+    #[serde(default = "default_true")]
+    pub uses_default_features: bool,
+    /// Features explicitly enabled on this dependency edge.
+    #[serde(default)]
+    pub features: Vec<String>,
+    /// Whether this dependency is optional.
+    #[serde(default)]
+    pub optional: bool,
+}
+
+const fn default_true() -> bool {
+    true
 }
 
 /// Cargo target metadata used for planning and source formatting.

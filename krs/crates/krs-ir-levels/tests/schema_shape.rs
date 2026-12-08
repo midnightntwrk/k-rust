@@ -730,6 +730,7 @@ fn registry() -> Registry {
     trace!(EvaluationKind: EvaluationKind);
     trace!(CollectorMeasureDocument: CollectorMeasureDocument);
     trace!(CollectorPathProbe: CollectorPathProbe);
+    trace!(CollectorWorkspaceDependencyCheck: CollectorWorkspaceDependencyCheck);
     trace!(CollectorReadSet: CollectorReadSet);
     trace!(CountersDocument: CountersDocument);
     trace!(DescriptorApplicationHeadClass: DescriptorApplicationHeadClass);

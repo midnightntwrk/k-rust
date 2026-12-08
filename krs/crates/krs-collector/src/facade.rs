@@ -27,7 +27,7 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use toml_edit::{Document, Item, TableLike};
 
-use crate::collect::{record_file, record_probe};
+use crate::collect::{record_file, record_probe, record_workspace_dependency};
 use crate::{CollectionError, CollectionErrorKind};
 
 /// The Cargo package name of the KRS facade.
@@ -80,11 +80,25 @@ impl FacadeAliases {
                     if workspace.is_none() {
                         workspace = Some(workspace_dependencies(manifest, table)?);
                     }
-                    if let Some(inherited) = workspace
-                        .as_ref()
-                        .and_then(|workspace| workspace.iter().find(|(key, _)| key == name))
-                    {
-                        package_name.clone_from(&inherited.1);
+                    if let Some(workspace) = workspace.as_ref() {
+                        let resolved = workspace
+                            .entries
+                            .iter()
+                            .find(|(key, _)| key == name)
+                            .map(|(_, pkg)| pkg.as_str());
+                        if let Some(root_manifest) = workspace.root_manifest.as_deref()
+                            && root_manifest != manifest
+                        {
+                            record_workspace_dependency(
+                                root_manifest,
+                                workspace.discovered_by_ancestor.then_some(manifest),
+                                name,
+                                resolved,
+                            );
+                        }
+                        if let Some(inherited) = resolved {
+                            inherited.clone_into(&mut package_name);
+                        }
                     }
                 }
                 if package_name == FACADE_PACKAGE && package != Some(FACADE_PACKAGE) {
@@ -291,7 +305,10 @@ impl<'ast> Visit<'ast> for EntryVisitor<'_, '_> {
     }
 }
 
-fn read_manifest(manifest: &Path) -> Result<Document<String>, CollectionError> {
+fn read_manifest_with_recording(
+    manifest: &Path,
+    record_bytes: bool,
+) -> Result<Document<String>, CollectionError> {
     let text = fs::read_to_string(manifest).map_err(|error| {
         CollectionError::new(
             CollectionErrorKind::HostIo,
@@ -302,7 +319,9 @@ fn read_manifest(manifest: &Path) -> Result<Document<String>, CollectionError> {
         )
     })?;
     record_probe(manifest);
-    record_file(manifest, text.as_bytes());
+    if record_bytes {
+        record_file(manifest, text.as_bytes());
+    }
     text.parse().map_err(|error| {
         CollectionError::new(
             CollectionErrorKind::InvalidPackageContext,
@@ -312,6 +331,10 @@ fn read_manifest(manifest: &Path) -> Result<Document<String>, CollectionError> {
             ),
         )
     })
+}
+
+fn read_manifest(manifest: &Path) -> Result<Document<String>, CollectionError> {
+    read_manifest_with_recording(manifest, true)
 }
 
 /// The dependency and dev-dependency tables of a manifest, including the
@@ -335,23 +358,48 @@ fn own_dependency_tables(table: &dyn TableLike) -> Vec<&dyn TableLike> {
         .collect()
 }
 
-/// The `(dependency name, package name)` pairs of the workspace that the
-/// package of `manifest` belongs to.
+struct WorkspaceDependencies {
+    root_manifest: Option<PathBuf>,
+    discovered_by_ancestor: bool,
+    entries: Vec<(String, String)>,
+}
+
+/// The workspace root manifest path (when found) and `(dependency name, package name)` pairs of
+/// the workspace that the package of `manifest` belongs to.
 fn workspace_dependencies(
     manifest: &Path,
     table: &toml_edit::Table,
-) -> Result<Vec<(String, String)>, CollectionError> {
-    let root = workspace_root(manifest, table)?;
-    let document;
-    let workspace = match &root {
-        None => return Ok(Vec::new()),
-        Some(root) if root == manifest => table,
-        Some(root) => {
-            document = read_manifest(root)?;
-            document.as_table()
+) -> Result<WorkspaceDependencies, CollectionError> {
+    let (root, document, discovered_by_ancestor) = workspace_root(manifest, table)?;
+    let workspace = match (&root, &document) {
+        (None, _) => {
+            return Ok(WorkspaceDependencies {
+                root_manifest: None,
+                discovered_by_ancestor: false,
+                entries: Vec::new(),
+            });
+        }
+        (Some(root), _) if root == manifest => table,
+        (Some(_), Some(document)) => document.as_table(),
+        (Some(root), None) => {
+            let document = read_manifest_with_recording(root, false)?;
+            let entries = extract_workspace_dependencies(document.as_table());
+            return Ok(WorkspaceDependencies {
+                root_manifest: Some(root.clone()),
+                discovered_by_ancestor,
+                entries,
+            });
         }
     };
-    Ok(workspace
+    Ok(WorkspaceDependencies {
+        root_manifest: root,
+        discovered_by_ancestor,
+        entries: extract_workspace_dependencies(workspace),
+    })
+}
+
+fn extract_workspace_dependencies(workspace: &toml_edit::Table) -> Vec<(String, String)> {
+    workspace
         .get("workspace")
         .and_then(|workspace| workspace.get("dependencies"))
         .and_then(Item::as_table_like)
@@ -367,27 +415,31 @@ fn workspace_dependencies(
                 })
                 .collect()
         })
-        .unwrap_or_default())
+        .unwrap_or_default()
 }
 
 /// The workspace root manifest of the package of `manifest`: the path that
 /// `package.workspace` names, the manifest itself when it has a `[workspace]`
 /// table, or else the nearest ancestor with a `[workspace]` table that does
 /// not exclude the package, as Cargo discovers it.
+///
+/// The matched workspace root manifest is NOT recorded whole in `CollectorReadSet.files`; instead,
+/// the specific `[workspace.dependencies]` keys inherited by `manifest` are recorded via
+/// [`record_workspace_dependency`] so unrelated workspace edits do not invalidate facet caches.
 fn workspace_root(
     manifest: &Path,
     table: &toml_edit::Table,
-) -> Result<Option<PathBuf>, CollectionError> {
+) -> Result<(Option<PathBuf>, Option<Document<String>>, bool), CollectionError> {
     let package_dir = manifest.parent().unwrap_or(Path::new(""));
     if let Some(explicit) = table
         .get("package")
         .and_then(|package| package.get("workspace"))
         .and_then(Item::as_str)
     {
-        return Ok(Some(package_dir.join(explicit).join("Cargo.toml")));
+        return Ok((Some(package_dir.join(explicit).join("Cargo.toml")), None, false));
     }
     if table.contains_key("workspace") {
-        return Ok(Some(manifest.to_owned()));
+        return Ok((Some(manifest.to_owned()), None, false));
     }
     for directory in package_dir.ancestors().skip(1) {
         let candidate = directory.join("Cargo.toml");
@@ -395,14 +447,32 @@ fn workspace_root(
         if !candidate.is_file() {
             continue;
         }
-        let document = read_manifest(&candidate)?;
+        let text = fs::read_to_string(&candidate).map_err(|error| {
+            CollectionError::new(
+                CollectionErrorKind::HostIo,
+                format!(
+                    "cannot read Cargo manifest `{}`: {error}",
+                    candidate.display()
+                ),
+            )
+        })?;
+        let document: Document<String> = text.parse().map_err(|error| {
+            CollectionError::new(
+                CollectionErrorKind::InvalidPackageContext,
+                format!(
+                    "cannot parse Cargo manifest `{}`: {error}",
+                    candidate.display()
+                ),
+            )
+        })?;
         if let Some(workspace) = document.get("workspace").and_then(Item::as_table_like)
             && !workspace_excludes(workspace, directory, manifest)
         {
-            return Ok(Some(candidate));
+            return Ok((Some(candidate), Some(document), true));
         }
+        record_file(&candidate, text.as_bytes());
     }
-    Ok(None)
+    Ok((None, None, false))
 }
 
 /// Whether the workspace rooted at `root` excludes the package of `manifest`.

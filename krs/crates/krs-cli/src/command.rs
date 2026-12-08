@@ -39,6 +39,7 @@ mod failed_items;
 mod hooks_build;
 mod output;
 mod result_cache;
+mod session;
 mod skipped_operand;
 mod stage_cache;
 mod supervisor;
@@ -75,6 +76,8 @@ pub enum CommandKind {
     Cases,
     /// Compare two sides (ends, observations), or an end against a case's expectation.
     Compare,
+    /// Persistent JSONL stdio session loading the definition once for sequential typed runs.
+    Session,
     /// Write the browser bundle: k-rust-wasm, the compiled definition, its hook modules, their
     /// manifest and a loader.
     Bundle,
@@ -95,6 +98,7 @@ impl CommandKind {
             Self::Prove => "prove",
             Self::Cases => "cases",
             Self::Compare => "compare",
+            Self::Session => "session",
             Self::Bundle => "bundle",
         }
     }
@@ -113,7 +117,7 @@ impl CommandKind {
     pub const fn executes(self) -> bool {
         matches!(
             self,
-            Self::Run | Self::Search | Self::Prove | Self::Cases | Self::Compare
+            Self::Run | Self::Search | Self::Prove | Self::Cases | Self::Compare | Self::Session
         )
     }
 
@@ -242,6 +246,8 @@ pub enum Command {
     Cases(CasesRequest),
     /// Compare two sides (`krs compare`).
     Compare(CompareRequest),
+    /// Run a persistent JSONL stdio session (`krs session`).
+    Session(SessionRequest),
     /// Write the browser bundle of the definition (`krs bundle`).
     Bundle {
         /// The directory wasm-pack wrote k-rust-wasm to (`bindings_bg.wasm`, `bindings.js`).
@@ -258,6 +264,7 @@ pub use collected::{
 #[cfg(feature = "kink")]
 pub(crate) use collected::{PlannedCollection, plan_collection};
 pub use compare::{COMPARE_SCHEMA, CompareOutput, CompareRequest, CompareSides, SideFile};
+pub use session::{SESSION_SCHEMA, SessionRequest};
 pub use exec::{
     ColorChoice, DEFAULT_VIEW_BUDGET, ParseRequest, ProgramSource, ProveRequest, RunRequest,
     SearchRequest, TermOutput,
@@ -283,6 +290,7 @@ impl Command {
             Self::Prove(_) => CommandKind::Prove,
             Self::Cases(_) => CommandKind::Cases,
             Self::Compare(_) => CommandKind::Compare,
+            Self::Session(_) => CommandKind::Session,
             Self::Bundle { .. } => CommandKind::Bundle,
         }
     }
@@ -298,6 +306,7 @@ impl Command {
             Self::Prove(request) => request.solver,
             Self::Cases(request) => request.solver,
             Self::Compare(request) => request.solver,
+            Self::Session(request) => request.solver,
             _ => krs_exec::BackendOptions::DEFAULT,
         }
     }
@@ -316,6 +325,7 @@ impl Command {
             | Self::Prove(_)
             | Self::Cases(_)
             | Self::Compare(_)
+            | Self::Session(_)
             | Self::Bundle { .. } => None,
         }
     }
@@ -347,7 +357,8 @@ impl Command {
             | Self::Search(_)
             | Self::Prove(_)
             | Self::Cases(_)
-            | Self::Compare(_) => None,
+            | Self::Compare(_)
+            | Self::Session(_) => None,
         }
     }
 }
@@ -565,6 +576,7 @@ fn execute_composed(
             | Command::Prove(_)
             | Command::Cases(_)
             | Command::Compare(_)
+            | Command::Session(_)
     ) {
         let (definition, unstored) = run_definition(
             request,
@@ -669,6 +681,7 @@ fn lower_and_execute(
         | Command::Prove(_)
         | Command::Cases(_)
         | Command::Compare(_)
+        | Command::Session(_)
         | Command::Bundle { .. } => unreachable!("an executing command returned above"),
     };
     // `KRS_CHECK_EXPANDS=1`: a package `krs check` accepts has a printed form (S6 defines a
@@ -792,7 +805,7 @@ fn composed_dependencies(
     metadata: &crate::CargoMetadata,
 ) -> Result<(Vec<FacetSelector>, Vec<FacetSelector>), CommandError> {
     let observes = match &request.command {
-        Command::Compare(_) | Command::Cases(_) => true,
+        Command::Compare(_) | Command::Cases(_) | Command::Session(_) => true,
         Command::Run(run) => run.case.is_some() || run.observe.is_some(),
         Command::Search(search) => search.case.is_some(),
         _ => false,
@@ -1009,6 +1022,18 @@ fn exec_command(
             &mut warnings,
             measurement,
         )
+    } else if let Command::Session(session) = &request.command {
+        execute_session(
+            prepared,
+            request,
+            session,
+            observer_dependencies,
+            sources,
+            workspace_root,
+            stage_reuse,
+            &mut warnings,
+            measurement,
+        )
     } else {
         read_case(request, observer_dependencies, workspace_root, sources)
             .map_err(|error| error.warned(warnings.clone()))
@@ -1147,6 +1172,43 @@ fn execute_cases(
                 prepared,
                 &request.root.definition,
                 cases,
+                sources,
+                stage_reuse,
+                observers,
+                measurement,
+            )
+        },
+    )
+}
+
+/// `krs session`: loads the definition once and serves sequential JSONL requests over stdio,
+/// preparing named observers lazily on first use ([`with_observers`]).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The session takes exec_command's prepared definition, request and observers' inputs."
+)]
+fn execute_session(
+    prepared: &RunDefinition,
+    request: &CommandRequest,
+    session: &SessionRequest,
+    observer_dependencies: &[FacetSelector],
+    sources: &crate::DiagnosticSources,
+    workspace_root: Option<&Path>,
+    stage_reuse: exec::StageReuse<'_>,
+    warnings: &mut crate::DiagnosticReports,
+    measurement: &mut Measurement,
+) -> Result<CommandOutcome, CommandError> {
+    with_observers(
+        request,
+        observer_dependencies,
+        sources,
+        workspace_root,
+        warnings,
+        |observers| {
+            session::execute(
+                prepared,
+                &request.root.definition,
+                session,
                 sources,
                 stage_reuse,
                 observers,
@@ -3704,6 +3766,7 @@ mod tests {
             CommandKind::Prove,
             CommandKind::Cases,
             CommandKind::Compare,
+            CommandKind::Session,
         ] {
             assert!(kind.executes());
             assert_eq!(kind.failure_status(Some(&refusal)), exit_status::UNASKED);
