@@ -435,6 +435,14 @@ pub fn refutes(expectation: &Value) -> bool {
     expectation["verdict"] == ExpectationVerdict::Unmet.as_str() || expectation["verdict"] == WAIVED
 }
 
+/// Whether `expectation`, a program row's `expectation` member (null where it states none), says
+/// that the program's baseline meets the expectations the flow checks of its case: verdict `holds`
+/// (a lapsed waiver's included, since its verdict is the expectation's own).
+#[must_use]
+pub fn met(expectation: &Value) -> bool {
+    expectation["verdict"] == ExpectationVerdict::Met.as_str()
+}
+
 /// Whether `expectation`, a program row's `expectation` member, says that the flow waives it and
 /// the waiver's stated deviation holds: the expectation does not hold and the baseline reaches
 /// the waiver's `reaches` (outcome `waived`, [`with_waiver`]). Such a program's run is refuted by

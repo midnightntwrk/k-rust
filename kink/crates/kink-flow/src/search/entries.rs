@@ -126,6 +126,14 @@ pub(super) fn executed_entries(
             if let Some(verdict) = notes.and_then(observation_verdict) {
                 with_observation(&mut entry["slots"], &observation_slot(verdict));
             }
+            // A kill on a program that owes a value, by the mutant's ticket (a8's ruling Q30): its
+            // ticket, as the outcome record keeps it, so the kill is reported apart.
+            if let (TestRun::Compared(outcomes), Some(notes)) = (&test.run, notes)
+                && outcomes.contains(&OracleOutcome::Distinguish)
+                && let Some(owed) = crate::report::owed_ticket(&notes.across)
+            {
+                entry["owed"] = owed;
+            }
             entry["wall_ms"] = json!(run.map(|run| millis(run.wall)));
             entry["baseline_ms"] = json!(baseline_run.map(|b| millis(b.run.wall)));
             entry["baseline_reused"] = json!(baseline_run.map(|b| b.reused));

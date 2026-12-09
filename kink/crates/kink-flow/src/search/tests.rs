@@ -439,6 +439,7 @@ fn tier_one_follows_the_record() {
         cause: None,
         open_application: false,
         ticket: false,
+        owed: serde_json::Value::Null,
         smt_unknowns: 0,
         decider_smt_unknowns: 0,
         allowance_bytes: None,

@@ -588,6 +588,25 @@ pub fn with_incomplete_ends(context: &mut Value, items: &[&str]) {
     }
 }
 
+/// The tier-1 context `context` naming the programs that owe a value, `owed` (`[owed]`; a8's
+/// ruling Q30, 2026-12-09), by the number and the digest of their sorted ids:
+/// `owed: {programs, sha256}`, the digest `payload_digest("kink-flow/owed-programs/v1", canonical
+/// JSON array of the ids)`. kink-campaign's ticket rule compares a mutant's ticket against the
+/// baseline's value as any pair on such a program, so an outcome depends on the set. The caller
+/// adds it only where the flow declares `[owed]`, so a flow without it keeps its context's bytes,
+/// digest and records. The mutant ends store's context, which removes only the projection members
+/// ([`mutant_ends_context`]), names it too, since an ends record keeps the pair's causes.
+pub fn with_owed(context: &mut Value, owed: &std::collections::BTreeSet<String>) {
+    context["owed"] = json!({
+        "programs": owed.len(),
+        "sha256": payload_digest(OWED_PROGRAMS_DOMAIN, canonical_json(&json!(owed)).as_bytes())
+            .to_string(),
+    });
+}
+
+/// The domain of [`with_owed`]'s digest of the programs that owe a value.
+pub const OWED_PROGRAMS_DOMAIN: &str = "kink-flow/owed-programs/v1";
+
 /// The position-free identity of a resolved mutation's patch against `baseline` (flow README
 /// 7.5.4): `payload_digest("kink-flow/mutation-identity/v1", canonical JSON of {edits})`, one
 /// entry `{op, module, target, occurrence, replacement}` per edit, sorted by (module, target,

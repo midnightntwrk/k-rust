@@ -778,6 +778,11 @@ pub struct BaselineRunner<'a> {
     /// paths ([`Self::with_depth`]); a stored record answers only where it collected at least as
     /// far ([`record_answers`]).
     depth: std::num::NonZeroUsize,
+    /// The programs that owe a value ([`owed_programs`], `[owed]`; a8's ruling Q30), by id, which
+    /// the command's search sets once its results are up to date ([`Self::owe`]): the ticket
+    /// judge of every mutant call reads it ([`Self::ticket_judge`]), so no call can leave it out.
+    /// Empty until set, and in a flow without `[owed]`.
+    owed: RefCell<BTreeSet<String>>,
 }
 
 impl<'a> BaselineRunner<'a> {
@@ -840,7 +845,15 @@ impl<'a> BaselineRunner<'a> {
             ends: OnceCell::new(),
             renderer: manifest.end_renderer.clone(),
             depth,
+            owed: RefCell::new(BTreeSet::new()),
         })
+    }
+
+    /// Sets the programs that owe a value, by id ([`owed_programs`]): from here on a mutant's
+    /// ticket on one of them, where the baseline gives a value, is compared as any pair (a8's
+    /// ruling Q30, 2026-12-09; kink-campaign `CrossCause::OwedTicket`).
+    pub fn owe(&self, programs: BTreeSet<String>) {
+        *self.owed.borrow_mut() = programs;
     }
 
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
@@ -1131,7 +1144,9 @@ impl<'a> BaselineRunner<'a> {
     /// `None` where the flow declares no incomplete end, so no run answers with a ticket. A test
     /// `waived` names gets no ticket here: a waived program's reference is its case's stated value,
     /// not the baseline's slot, and the waived phase judges it with its own guard in front of a
-    /// mutant's ticket (`search::waived`). Each set of ends is classed once per call.
+    /// mutant's ticket (`search::waived`). Each set of ends is classed once per call. A ticket of a
+    /// test the runner holds as owing a value ([`Self::owe`]) says so (`Ticket::owed`; a8's ruling
+    /// Q30), which the ticket rule reads of the mutant's side alone.
     fn ticket_judge(
         &self,
         waived: BTreeSet<String>,
@@ -1140,7 +1155,7 @@ impl<'a> BaselineRunner<'a> {
             .ends
             .as_deref()
             .filter(|ends| ends.declares_incomplete())?;
-        let memo = RefCell::new(BTreeMap::<Vec<Pattern>, Option<kink_campaign::Ticket>>::new());
+        let memo = RefCell::new(BTreeMap::<Vec<Pattern>, Option<(String, Option<String>)>>::new());
         Some(Box::new(move |test: &str, ends: &[&Pattern]| {
             if waived.contains(test) {
                 return None;
@@ -1149,15 +1164,17 @@ impl<'a> BaselineRunner<'a> {
                 .iter()
                 .map(|end| crate::projected::project(&self.spec.result, end))
                 .collect::<Vec<_>>();
-            if let Some(known) = memo.borrow().get(&projected) {
-                return known.clone();
-            }
-            let ticket = self
-                .spec
-                .ticket(&self.renderer, &projected)
-                .map(|(end, text)| kink_campaign::Ticket { end, text });
-            memo.borrow_mut().insert(projected, ticket.clone());
-            ticket
+            let known = memo.borrow().get(&projected).cloned();
+            let ticket = known.unwrap_or_else(|| {
+                let ticket = self.spec.ticket(&self.renderer, &projected);
+                memo.borrow_mut().insert(projected, ticket.clone());
+                ticket
+            });
+            ticket.map(|(end, text)| kink_campaign::Ticket {
+                end,
+                text,
+                owed: self.owed.borrow().contains(test),
+            })
         }))
     }
 
@@ -2937,6 +2954,82 @@ pub fn ends_incomplete(row: &Value) -> bool {
 #[must_use]
 pub fn counts(row: &Value) -> bool {
     ResultClass::can_kill(&row["class"]) && !crate::expect::refutes(&row["expectation"])
+}
+
+/// The programs of `rows` (the results update's rows, in `FLOW.toml`'s order) that owe a value
+/// (`[owed]`; a8's ruling Q30, 2026-12-09), by id; empty in a flow without `[owed]`. A program
+/// owes one where the flow's list names it (its producer's judgement: inside the boundary, and its
+/// argued end a value, [`crate::manifest::OwedSection`]) and kink sees that the list's premise holds
+/// of the baseline here ([`owes`]): a mutant's ticket on it is then a value the mutant fails to
+/// give, which kills (kink-campaign `CrossCause::OwedTicket`).
+#[must_use]
+pub fn owed_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> BTreeSet<String> {
+    let Some(owed) = &manifest.owed else {
+        return BTreeSet::new();
+    };
+    manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .filter(|(program, row)| owed.programs.contains(&program.id) && owes(&row.row).is_ok())
+        .map(|(program, _)| program.id.clone())
+        .collect()
+}
+
+/// The run document's `owed` before its kills ([`crate::manifest::OwedSection::value`]): the
+/// list, how many of its programs owe a value in this run (`owing`, [`owed_programs`]), and each
+/// listed program that does not, with why ([`owes`]); `None` where the flow declares no `[owed]`.
+#[must_use]
+pub fn owed_value(
+    manifest: &FlowManifest,
+    rows: &[ProgramRow],
+    owing: &BTreeSet<String>,
+) -> Option<Value> {
+    let owed = manifest.owed.as_ref()?;
+    let not_owing = manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .filter(|(program, _)| owed.programs.contains(&program.id))
+        .filter_map(|(program, row)| {
+            owes(&row.row)
+                .err()
+                .map(|why| (program.id.clone(), why.to_owned()))
+        })
+        .collect::<Vec<_>>();
+    Some(owed.value(owing, &not_owing))
+}
+
+/// Whether the program of `row`, a program row of a program `[owed]` lists, owes a value in this
+/// run: its record's class can kill and its case states an expectation the flow checks that its
+/// baseline meets, unwaived (so the argued end is what the baseline reaches); and every end of the
+/// run that has a declared class is of class `finished`, at least one of them, so that no end is a
+/// ticket or a refusal. Else why not: such a program is reported (`owed.not_owing`) and owes
+/// nothing, so a mutant's ticket on it is never a kill. A baseline that misses its argued value is
+/// no reference for one (a waived program among them: its baseline answers a ticket or another
+/// value), and a mutant that does not give the value either is told apart from it by nothing.
+pub fn owes(row: &Value) -> Result<(), &'static str> {
+    if !counts(row) {
+        return Err("its baseline does not count: no comparable record, or its expectation is unmet or waived");
+    }
+    if !crate::expect::met(&row["expectation"]) {
+        return Err("its case states no expectation the flow checks that its baseline meets");
+    }
+    if ends_incomplete(row) {
+        return Err("its baseline ends at an end the flow declares incomplete");
+    }
+    let classes = row["ends"]
+        .as_array()
+        .map(|ends| {
+            ends.iter()
+                .filter_map(|end| end.get("declared").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if classes.is_empty() || classes.iter().any(|class| *class != "finished") {
+        return Err("an end of its baseline is of no declared class `finished`");
+    }
+    Ok(())
 }
 
 /// Whether the program of `row`, a document's program row, kills outside O

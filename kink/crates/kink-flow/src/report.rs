@@ -1183,9 +1183,50 @@ fn open_clause(census: MutantCensus<'_>) -> Option<String> {
 fn incomplete(sides: &[OracleSide], across: &[CrossRefusal]) -> bool {
     sides.iter().enumerate().any(|(slot, side)| {
         matches!(side, OracleSide::Unknown | OracleSide::Timeout)
-            && !across
-                .iter()
-                .any(|refusal| refusal.slot == slot && !refusal.baseline_end)
+            && !across.iter().any(|refusal| {
+                refusal.slot == slot && !refusal.baseline_end && undecides(refusal)
+            })
+    })
+}
+
+/// The run document's `owed.kills` (a8's ruling Q30): `{count, by_killer, rows}`, where `rows`
+/// lists each `killed` row with an `owed` member (`{id, killer, programs}`: whether its killer's
+/// kill rests on a mutant's ticket on a program that owes a value, and every program whose entry
+/// kills so), `count` the number of such rows and `by_killer` the number whose killer's kill is
+/// such a kill, the rows that would not be `killed` without the rule.
+#[must_use]
+pub fn owed_kills(rows: &[Value]) -> Value {
+    let owed = rows
+        .iter()
+        .filter(|row| row["status"] == "killed")
+        .filter_map(|row| {
+            let owed = row.get("owed")?;
+            Some(json!({"id": row["id"], "killer": owed["killer"], "programs": owed["programs"]}))
+        })
+        .collect::<Vec<_>>();
+    json!({
+        "count": owed.len(),
+        "by_killer": owed.iter().filter(|row| row["killer"] == true).count(),
+        "rows": owed,
+    })
+}
+
+/// Whether `refusal` is a reason its slot is undecided: every cross-definition refusal but an owed
+/// ticket ([`CrossCause::OwedTicket`]), which leaves the slot compared as any pair's (a8's ruling
+/// Q30) and so explains no undecided slot.
+fn undecides(refusal: &CrossRefusal) -> bool {
+    !matches!(refusal.cause, CrossCause::OwedTicket(_))
+}
+
+/// The ticket of the mutant's evidence `across` where the pair was compared under the owed rule
+/// (a8's ruling Q30, kink-campaign `CrossCause::OwedTicket`): the mutant's run ends in it on a
+/// program that owes a value, where the baseline's gives one. `{end, ticket}`, as a program row's
+/// `incomplete` names a ticket; `None` where no such refusal is recorded.
+#[must_use]
+pub fn owed_ticket(across: &[CrossRefusal]) -> Option<Value> {
+    across.iter().find_map(|refusal| match &refusal.cause {
+        CrossCause::OwedTicket(ticket) => Some(json!({"end": ticket.end, "ticket": ticket.text})),
+        _ => None,
     })
 }
 
@@ -1355,9 +1396,9 @@ pub fn executed_cause(
             let mut groups: Vec<(Vec<&str>, String)> = Vec::new();
             // An unknown or timed-out side: the census tells a depth bound from an undecided end.
             let refused = |slot: usize, baseline_end: bool| {
-                across
-                    .iter()
-                    .find(|refusal| refusal.slot == slot && refusal.baseline_end == baseline_end)
+                across.iter().find(|refusal| {
+                    refusal.slot == slot && refusal.baseline_end == baseline_end && undecides(refusal)
+                })
             };
             for (slot, outcome) in outcomes.iter().enumerate() {
                 if *outcome == OracleOutcome::Agree {
@@ -1634,7 +1675,8 @@ fn cross_cause(refusal: &CrossRefusal) -> String {
         CrossCause::NotData(None)
         | CrossCause::NoEnds
         | CrossCause::Ticket(_)
-        | CrossCause::SameTicket(_) => format!(
+        | CrossCause::SameTicket(_)
+        | CrossCause::OwedTicket(_) => format!(
             "{head} (every node passes its own test there, but its canonical form there differs)"
         ),
     }

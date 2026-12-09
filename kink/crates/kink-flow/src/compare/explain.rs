@@ -146,7 +146,8 @@ impl<'a> Explainer<'a> {
                 ));
             }
         };
-        let store = crate::search::tier1_store(manifest, spec, cache, execution).map(|tier1| {
+        let owed = crate::results::owed_programs(manifest, rows);
+        let store = crate::search::tier1_store(manifest, spec, cache, execution, &owed).map(|tier1| {
             crate::search::ends_store(manifest, spec, cache, Some(&tier1))
                 .expect("a tier-1 store gives an ends store")
         });

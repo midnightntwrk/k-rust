@@ -20,7 +20,10 @@
 //!    `FLOW.toml`'s order, but a program whose run refutes its own expectation. A program whose
 //!    baseline ends in a ticket, an end the flow declares incomplete, stays in O: kink-campaign's
 //!    ticket rule (`TicketJudge`, `crate::results::BaselineRunner`) makes every pair with a side
-//!    at a ticket unknown (a ticket answer is never a kill, a8's ruling, 2026-12-01). Every live call runs first the programs of the call whose cached
+//!    at a ticket unknown (a ticket answer is never a kill, a8's ruling, 2026-12-01), but a pair
+//!    whose mutant ends at a ticket on a program that owes a value, where the baseline gives it
+//!    (`[owed]`, `crate::results::owed_programs`; a8's ruling Q30, 2026-12-09): that pair is
+//!    compared as any pair, and a kill there is reported apart (`owed`). Every live call runs first the programs of the call whose cached
 //!    coverage witnesses the mutant's edit, then the rest, each group in O's order (the search
 //!    order C, README 5.6 step 3): once the mutant's claim-free side
 //!    compiles, the runner gives its compiled edit as a ground program witnesses it

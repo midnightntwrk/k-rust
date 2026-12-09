@@ -2371,3 +2371,62 @@ fn an_implementation_declares_its_peak_memory_in_mib() {
         );
     }
 }
+
+/// `[owed] programs` names the list of the programs that owe a value (a8's ruling Q30): read at
+/// decode, with its source, its digest and its ids, each a program of the flow. A list naming a
+/// program the flow does not have, one twice, a blank source, another key or a missing file is
+/// refused, naming `owed.programs`; an unknown key of `[owed]` is refused too.
+#[test]
+fn owed_names_a_list_of_the_flows_programs() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-manifest-owed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let programs = "[[program]]\nid = \"one\"\ntext = \"1\"\n\n[[program]]\nid = \"two\"\ntext = \"2\"\n";
+    let manifest = format!("{SPEC}{programs}\n[owed]\nprograms = \"OWED.toml\"\n");
+    let list = |text: &str| std::fs::write(dir.join("OWED.toml"), text).unwrap();
+    let decoded = || FlowManifest::decode(&manifest, &dir);
+    // No `[owed]`: no list.
+    assert_eq!(
+        FlowManifest::decode(&format!("{SPEC}{programs}"), &dir)
+            .unwrap()
+            .owed,
+        None
+    );
+    let text = "source = \"boundary slice 3\"\nprograms = [\"two\"]\n";
+    list(text);
+    let owed = decoded().unwrap().owed.unwrap();
+    assert_eq!(
+        (
+            owed.path.as_str(),
+            owed.source.as_str(),
+            owed.programs.iter().map(String::as_str).collect::<Vec<_>>(),
+            owed.sha256
+        ),
+        (
+            "OWED.toml",
+            "boundary slice 3",
+            vec!["two"],
+            kink_patch::sha256(text.as_bytes())
+        )
+    );
+    for (text, message) in [
+        ("source = \"s\"\nprograms = [\"three\"]\n", "no program of this flow"),
+        ("source = \"s\"\nprograms = [\"one\", \"one\"]\n", "twice"),
+        ("source = \" \"\nprograms = [\"one\"]\n", "`source` must be a nonblank string"),
+        ("source = \"s\"\nprograms = [\"one\"]\nverdict = \"inside\"\n", "unknown key `verdict`"),
+        ("source = \"s\"\nprograms = \"one\"\n", "`programs` must be an array"),
+    ] {
+        list(text);
+        let error = decoded().expect_err(text);
+        assert_eq!(error.key, "owed.programs", "{error}");
+        assert!(error.message.contains(message), "{text}: {error}");
+    }
+    std::fs::remove_file(dir.join("OWED.toml")).unwrap();
+    let error = decoded().expect_err("a missing list");
+    assert!(error.message.contains("cannot read the list"), "{error}");
+    let error =
+        FlowManifest::decode(&format!("{SPEC}{programs}\n[owed]\nlist = \"OWED.toml\"\n"), &dir)
+            .expect_err("an unknown key");
+    assert!(error.key.starts_with("owed"), "{error}");
+}
