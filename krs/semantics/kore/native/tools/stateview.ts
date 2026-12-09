@@ -26,6 +26,10 @@
 //   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
 //     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
 //     the declared end function (`answerFinished`, `answerRefused`, `answerUnsupported`).
+//   - `waiver`: a document's FLOW.toml expectation waiver: its ticket and the head of the answer it reaches.
+//   - `soundByWaiver`: true for a program outside the boundary some of whose documents' waivers reach a
+//     value (done or nomodel): "outside, sound by argued waiver" (DECISIONS.md, 2026-12-09, Q25 (c)), the
+//     waiver being the recorded T3 argument; neither debt nor coverage.
 //   - `p3`: a control's [[p3]] records (native/tools/expect.ts's rule P3_RECORD): under, evidence, and the
 //     number of ids.
 
@@ -34,6 +38,8 @@ import * as path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
+// The answer heads that are values (OBLIGATIONS.md T3): done and nomodel.
+const VALUE_HEADS = ["done", "nomodel"];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpusRoot = path.resolve(here, "..", "..");
 const DOCUMENT_NAME = /^kore-k(\.([^/]+)|-llvm)?\.toml$/;
@@ -74,6 +80,15 @@ function main(): number {
     }
   }
 
+  // FLOW.toml's expectation waivers, by document path relative to the corpus root: the ticket and the
+  // head of the answer kore.k reaches there (the waiver's `reaches`, read by the binding's parseKast).
+  const flow = readToml(path.join(corpusRoot, "native", "FLOW.toml"));
+  const waivers = new Map<string, { ticket: string | null; reaches: string }>();
+  for (const w of (flow.waiver ?? []) as Toml[]) {
+    if (w.check !== "expectation") continue;
+    waivers.set(w.program, { ticket: w.ticket ?? null, reaches: head(w.reaches.ends[0].cells.answer) });
+  }
+
   const boundary = readToml(path.join(corpusRoot, "native", "BOUNDARY.toml"));
   const programs: any[] = [];
   for (const p of boundary.program as Toml[]) {
@@ -104,9 +119,14 @@ function main(): number {
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
         widened: ends.some((e: Toml) => wildcard(e.cells.answer)),
+        ...(waivers.has(rel) ? { waiver: waivers.get(rel) } : {}),
         ...(observed.has(rel) ? { observed: observed.get(rel) } : {}),
       });
     }
+    // SOUND_BY_WAIVER (DECISIONS.md, 2026-12-09, Q25 (c)): outside the boundary, a value different from the
+    // recorded end stays an expectation waiver, which is the recorded T3 argument that the value is sound;
+    // such a program is "outside, sound by argued waiver", neither debt nor coverage.
+    if (record.boundary.verdict === "outside" && record.documents.some((d: any) => VALUE_HEADS.includes(d.waiver?.reaches))) record.soundByWaiver = true;
     programs.push(record);
   }
 
@@ -142,6 +162,13 @@ function main(): number {
     for (const k of [...new Set(docs.flatMap((x) => x.d.observed?.kinds ?? []))].sort()) {
       const n = docs.filter((x) => x.r.boundary.verdict === verdict && (x.d.observed?.kinds ?? []).includes(k)).length;
       if (n > 0) tally(`documents with boundary.verdict = ${verdict} and some baseline end whose observed kind = ${k}`, n);
+    }
+  }
+  tally(`programs with boundary.verdict = outside and soundByWaiver ("outside, sound by argued waiver": some document's FLOW.toml expectation waiver reaches a value, done or nomodel)`, programs.filter((r) => r.soundByWaiver).length);
+  for (const verdict of ["inside", "outside", "unjudged"]) {
+    for (const reaches of [...new Set(docs.map((x) => x.d.waiver?.reaches).filter((k) => k !== undefined))].sort()) {
+      const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.waiver?.reaches === reaches).length;
+      if (n > 0) tally(`documents with boundary.verdict = ${verdict} and a FLOW.toml expectation waiver whose reaches (its head) = ${reaches}`, n);
     }
   }
   for (const under of ["strict", "default"]) {

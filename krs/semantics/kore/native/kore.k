@@ -5694,6 +5694,7 @@ module KORE-NATIVE
                   | "tiedSortSome"                         [symbol(tiedSortSome)]
                   | tiedOther(KoreSymbolId, KoreSymbolId)  [symbol(tiedOther)]      // tiedPair by a class with an edge of no overload axiom
                   | tiedVarOther(KoreSymbolId)             [symbol(tiedVarOther)]   // tiedVar likewise
+                  | "writtenRead"                          [symbol(writtenRead)]    // WRITTENVAL: a written apart pair is read though tied
   syntax TieSide ::= tside(KorePattern, KorePattern, Set)  [symbol(tside)]   // a side, the other side, the variables of the other side and the premise
   syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool) [symbol(tedge)]   // .., whether an overload axiom's
   syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool)      [symbol(tcls)]    // heads, sides, a variable or connective side, a \dv side, an edge of no overload axiom
@@ -6013,8 +6014,20 @@ module KORE-NATIVE
   rule tiedSortAt(Fu, _, _, _) => tiedSortSome in Fu
   syntax Why ::= tiedApartWhy(Facts, KoreSymbolId, KoreSymbolId, Why)  [function, total, symbol(tiedApartWhy)]
                | tiedOneWayWhy(Facts, KoreSymbolId, Why)               [function, total, symbol(tiedOneWayWhy)]
-  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
-    requires apartTied(Fu, F, G) orBool tiedSortAt(Fu, Sy, At, F) orBool tiedSortAt(Fu, Sy, At, G)
+  // WRITTENVAL (tracker 3.11 Q29, 2026-12-09): where the matcher compares two values of one application
+  // (sameTerms, section 7: the equations' value against an equality's; onlyValue's twoValues: two
+  // equations' values at one application, an owise tie's among them; either difference is a no model),
+  // a written apart sentence is not withheld. \not(\and(F(..), G(..))) is a sentence of Th_R, so it
+  // holds in every model and no tie makes it false there; F's and G's terms differ in every model, and
+  // two values of one application that differ leave the text no model, which is what the comparison
+  // concludes (c128, c22: f(a) = b by the equations and f(a) = c by a bare equality, b and c written
+  // apart: nomodel {t836}; c129 adds two owise equations' values a and e, written apart: {t210, t836}). Everywhere else the matcher's verdict at a tied written pair stays
+  // withheld: there a tie that contradicts the written sentence leaves a text with no model that no
+  // whole-text check decides (MEETTIE's c5270 to c5275), and the verdict would carry the run on to
+  // finals where the end is nomodel. The marker writtenRead in the facts' first set says which.
+  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
+    requires notBool (writtenRead in Fu andBool dpair(F, G) in Di)
+             andBool (apartTied(Fu, F, G) orBool tiedSortAt(Fu, Sy, At, F) orBool tiedSortAt(Fu, Sy, At, G))
   rule tiedApartWhy(_, _, _, W:Why) => W [owise]
   rule [lawguard-one-way-tied]: tiedOneWayWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
     requires (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)) andBool symArity(Sy, F) >Int 0
@@ -21249,7 +21262,7 @@ module KORE-NATIVE
   rule onlyValue(_, .List) => vals(.List)
   rule onlyValue(_, ListItem(V:KorePattern)) => vals(ListItem(V))
   rule onlyValue(Cx, ListItem(V1:KorePattern) ListItem(V2:KorePattern) _)
-    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(cxFa(Cx), V1, V2))
+    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(writtenReadIn(cxFa(Cx)), V1, V2))   // WRITTENVAL: two values compared
   rule twoValues(why(A:Answer), _) => evStop(A)
   rule twoValues(noWhy, apart) => evNoModel
   rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
@@ -21713,8 +21726,11 @@ module KORE-NATIVE
   rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
-  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
+  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(writtenReadIn(Fa), V1, V2)))
     requires V1 =/=K V2
+  // WRITTENVAL (section 3, [lawguard-apart-tied]): two values compared, so a written apart pair is read.
+  syntax Facts ::= writtenReadIn(Facts) [function, total, symbol(writtenReadIn)]
+  rule [writtenval-values-compared]: writtenReadIn(facts(Fu, Di, In, At, Sy)) => facts(Fu |Set SetItem(writtenRead), Di, In, At, Sy)
   // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
   // verdict rests on the missing fact. gateJd(W, J): J where the terms are known to be one element
   // each, the missing fact's answer otherwise.

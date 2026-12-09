@@ -36075,8 +36075,11 @@ fn answers_the_text_over_a_load_conflict(kprove: bool) {
 /// text, not only on a step that evaluates the hook (k-rust-a8's ruling of 2026-12-03, lane
 /// HOOKTICKET). `kore-exec`, run or search, refuses with the whole-text exit naming the hook
 /// sentence's ticket and the form, and `kore-implies` and `kore-get-model` refuse their
-/// `invalid` and `Sat` answers, which claim a model; the valid implication and the
-/// simplification hold in every model and stand. With a sentence decided false beside it the
+/// `invalid` and `Sat` answers, which claim a model; the valid implication holds in every model
+/// and stands. `kore-simplify` refuses too: a simplification may take a step because no sentence
+/// read says otherwise, which a sentence not decided may contradict, and it does not say which
+/// steps it took, so it reads the whole text first and refuses where the text refuses (k-rust-a8's
+/// ruling (B) of 2026-12-05, FACADEWATCH). With a sentence decided false beside it the
 /// answer is no model (exit 3), which wins over the refusal; with the meaning's own condition,
 /// whose pairs all join or are refuted, the run prints its finals.
 #[test]
@@ -36119,7 +36122,11 @@ fn kore_exec_refuses_at_a_hook_pair_left_open_by_its_condition() {
     }
     let [invalid, valid, sat, simplified] =
         whole_text_claims(&root, &open, module, "Lblc{}(\\dv{SortInt{}}(\"1\"))\n");
-    for (output, context) in [(&invalid, "open invalid"), (&sat, "open sat")] {
+    for (output, context) in [
+        (&invalid, "open invalid"),
+        (&sat, "open sat"),
+        (&simplified, "open simplify"),
+    ] {
         assert_whole_text_refusal(
             output,
             k_rust::direct_answer::tickets::HOOK_SENTENCE,
@@ -36127,9 +36134,7 @@ fn kore_exec_refuses_at_a_hook_pair_left_open_by_its_condition() {
             context,
         );
     }
-    for (output, context) in [(&valid, "open valid"), (&simplified, "open simplify")] {
-        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
-    }
+    assert_eq!(valid.0, Some(0), "open valid: {}{}", valid.1, valid.2);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -36198,8 +36203,10 @@ fn whole_text_claims(
 /// the text. A valid implication holds in every model, vacuously where there is none, so it
 /// stands over the refusal; over c1840 it answers no model too, the information the vacuous
 /// verdict drops (k-rust-a8, THEORYROUTES-2 ruling 1; it stood before that ruling). A
-/// simplification states an equality of every model, so it stands over either text
-/// (`kore-simplify` reads no answer of the text). The contrast c1841, whose sentence is true of
+/// simplification answers as the implications that claim a model do: it may take a step because
+/// no sentence read says otherwise, and it does not say which steps it took, so `kore-simplify`
+/// reads the whole text first, answering no model over c1840 and refusing over the undecided
+/// text (k-rust-a8's ruling (B) of 2026-12-05, FACADEWATCH). The contrast c1841, whose sentence is true of
 /// the hook, answers `invalid` and `Sat`.
 #[test]
 fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
@@ -36219,6 +36226,7 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
         (&invalid, "c1840 invalid"),
         (&valid, "c1840 valid"),
         (&sat, "c1840 sat"),
+        (&simplified, "c1840 simplify"),
     ] {
         assert_no_model(
             output,
@@ -36229,16 +36237,13 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
             context,
         );
     }
-    assert_eq!(
-        simplified.0,
-        Some(0),
-        "c1840 simplify: {}{}",
-        simplified.1,
-        simplified.2
-    );
     let [invalid, valid, sat, simplified] =
         whole_text_claims(&root, &undecided, "UNDECIDED", one_item);
-    for (output, context) in [(&invalid, "h(B) invalid"), (&sat, "h(B) sat")] {
+    for (output, context) in [
+        (&invalid, "h(B) invalid"),
+        (&sat, "h(B) sat"),
+        (&simplified, "h(B) simplify"),
+    ] {
         assert_whole_text_refusal(
             output,
             k_rust::direct_answer::tickets::HOOK_SENTENCE,
@@ -36246,9 +36251,7 @@ fn kore_implies_and_get_model_answer_the_text_s_no_model_or_refusal() {
             context,
         );
     }
-    for (output, context) in [(&valid, "h(B) valid"), (&simplified, "h(B) simplify")] {
-        assert_eq!(output.0, Some(0), "{context}: {}{}", output.1, output.2);
-    }
+    assert_eq!(valid.0, Some(0), "h(B) valid: {}{}", valid.1, valid.2);
     let contrast = native_control("c1841-hookeqb-t193-bool-eq-true")
         .join("c1841-hookeqb-t193-bool-eq-true.kore");
     let [invalid, _, sat, _] = whole_text_claims(
