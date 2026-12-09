@@ -1433,6 +1433,26 @@ pub fn executed_cause(
     }
 }
 
+pub(crate) fn append_infrastructure_detail(base: String, detail: Option<&str>) -> String {
+    match detail.map(str::trim).filter(|detail| !detail.is_empty()) {
+        Some(detail) => format!("{base}: {detail}"),
+        None => base,
+    }
+}
+
+pub(crate) fn failure_cause_with_detail(
+    kind: ExecutionFailureKind,
+    budget: Budget,
+    detail: Option<&str>,
+) -> String {
+    let base = failure_cause(kind, budget);
+    if kind == ExecutionFailureKind::Infrastructure {
+        append_infrastructure_detail(base, detail)
+    } else {
+        base
+    }
+}
+
 pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> String {
     match kind {
         ExecutionFailureKind::TimeLimit => format!(
@@ -3473,5 +3493,31 @@ mod tests {
         assert_ne!(Some(given), action("not-admitted", None));
         let cause = failure_cause(ExecutionFailureKind::StopCondition, Budget::default());
         assert!(cause.starts_with("stop-condition: "), "{cause}");
+    }
+
+    #[test]
+    fn infrastructure_failure_cause_surfaces_underlying_detail() {
+        let budget = Budget::default();
+        assert_eq!(
+            failure_cause_with_detail(
+                ExecutionFailureKind::Infrastructure,
+                budget,
+                Some("backend error: stack segment refused"),
+            ),
+            "the backend failed during the mutant's run: backend error: stack segment refused"
+        );
+        assert_eq!(
+            failure_cause_with_detail(ExecutionFailureKind::Infrastructure, budget, None),
+            "the backend failed during the mutant's run"
+        );
+        assert_eq!(
+            failure_cause_with_detail(ExecutionFailureKind::Infrastructure, budget, Some("   ")),
+            "the backend failed during the mutant's run"
+        );
+        // Non-infrastructure failures ignore any detail string.
+        assert_eq!(
+            failure_cause_with_detail(ExecutionFailureKind::TimeLimit, budget, Some("ignored")),
+            failure_cause(ExecutionFailureKind::TimeLimit, budget)
+        );
     }
 }

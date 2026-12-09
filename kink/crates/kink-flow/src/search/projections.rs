@@ -686,6 +686,7 @@ impl Search<'_, '_> {
         let mut calls = Calls::new();
         let mut live = Vec::<(usize, Value)>::new();
         let mut error = None;
+        let mut infra_detail: Option<String> = None;
         // Progressive fixed ramp (1, 2, 4, 8, 16, FULL_SLICE_MIN), independent of `--jobs` so
         // serial and parallel runs produce identical `projection_search` calls and records.
         // Each slice runs under `ScheduleMode::Full` so a primary kill never aborts a secondary
@@ -774,6 +775,10 @@ impl Search<'_, '_> {
                             ),
                         });
                         break;
+                    }
+                    if infra_detail.is_none() {
+                        infra_detail =
+                            super::kill::infrastructure_detail(&call.mutant).map(str::to_owned);
                     }
                     call
                 }
@@ -979,6 +984,7 @@ impl Search<'_, '_> {
                 input,
                 &mut calls,
                 &mut waived_entries,
+                &mut infra_detail,
             )
         {
             error.get_or_insert(failure);
@@ -1019,9 +1025,13 @@ impl Search<'_, '_> {
             .collect::<Vec<_>>();
         entries.extend(live.into_iter().map(|(_, entry)| entry));
         entries.extend(waived_entries);
-        if !entries.is_empty() || !calls.is_empty() || error.is_some() {
-            row["projection_search"] =
-                self.projection_search_value(&calls, entries, error.as_ref());
+        if !entries.is_empty() || !calls.is_empty() || error.is_some() || infra_detail.is_some() {
+            row["projection_search"] = self.projection_search_value(
+                &calls,
+                entries,
+                error.as_ref(),
+                infra_detail.as_deref(),
+            );
         }
         error.is_some()
     }
@@ -1053,6 +1063,7 @@ impl Search<'_, '_> {
         input: &ProjectionInput<'_, '_>,
         calls: &mut Calls,
         entries: &mut Vec<Value>,
+        infra_detail: &mut Option<String>,
     ) -> Option<CorpusError> {
         let open = |status: &ProjectionStatus| match status.status.as_str() {
             "survived" | "unknown" | "timeout" => true,
@@ -1106,6 +1117,10 @@ impl Search<'_, '_> {
                         .map(|(c, record)| self.cached_entry(*c, record)),
                 );
                 if let Some((order, wall_ms, live)) = &owned.call {
+                    if infra_detail.is_none() {
+                        *infra_detail =
+                            super::kill::infrastructure_detail(&live.mutant).map(str::to_owned);
+                    }
                     calls.push((
                         order.clone(),
                         json!(status_name(live.mutant.report.status)),
@@ -1179,12 +1194,14 @@ impl Search<'_, '_> {
 
     /// The row's `projection_search`: the calls of the projections' search (`calls`,
     /// `call_wall_ms`, as the row's own), the programs judged only for the projections
-    /// (`executed`) and, when a call met one, the corpus error (`error`, `{reason, detail}`).
+    /// (`executed`), when a call met a corpus error (`error`, `{reason, detail}`), and when a call
+    /// stopped at mutant-scope `Infrastructure` (`detail`).
     fn projection_search_value(
         &self,
         calls: &Calls,
         executed: Vec<Value>,
         error: Option<&CorpusError>,
+        infra_detail: Option<&str>,
     ) -> Value {
         let (calls, wall_ms) = self.calls(calls);
         let mut value = json!({
@@ -1194,6 +1211,9 @@ impl Search<'_, '_> {
         });
         if let Some(error) = error {
             value["error"] = json!({"reason": error.reason, "detail": error.detail});
+        }
+        if let Some(detail) = infra_detail {
+            value["detail"] = json!(detail);
         }
         value
     }
@@ -1354,10 +1374,9 @@ impl Search<'_, '_> {
         let id = self.candidates[c].id;
         match (judge, source) {
             (Judge::Unobservable(_), _) | (_, Executed::Live(TestRun::SkippedAfterKill, _)) => None,
-            (_, Executed::Live(TestRun::Failed(kind), _)) => Some(Verdict::Unknown(format!(
-                "the mutant's run failed (`{}`)",
-                kebab(&format!("{kind:?}"))
-            ))),
+            (_, Executed::Live(TestRun::Failed(kind), evidence)) => {
+                Some(Verdict::Unknown(failed_projection_reason(*kind, *evidence)))
+            }
             (Judge::Run, Executed::Live(TestRun::Compared(outcomes), _)) => {
                 Some(Verdict::of_run(outcomes))
             }
@@ -1942,5 +1961,21 @@ impl Search<'_, '_> {
                     .map_err(|error| format!("a baseline end does not parse: {error}"))
             })
             .collect()
+    }
+}
+
+/// The `Unknown` reason for a failed live test under a secondary projection (`judge_source`).
+pub(super) fn failed_projection_reason(
+    kind: kink_campaign::ExecutionFailureKind,
+    evidence: Option<&TestEvidence>,
+) -> String {
+    let base = format!("the mutant's run failed (`{}`)", kebab(&format!("{kind:?}")));
+    if kind == kink_campaign::ExecutionFailureKind::Infrastructure {
+        crate::report::append_infrastructure_detail(
+            base,
+            evidence.and_then(|evidence| evidence.notes.infrastructure_detail.as_deref()),
+        )
+    } else {
+        base
     }
 }

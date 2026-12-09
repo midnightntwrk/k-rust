@@ -552,6 +552,11 @@ pub struct RunNotes {
     /// ([`ExecutionFailureKind::StopCondition`]): the last arrival the condition was left
     /// undecided at, with its reason, or the condition's refusal. `None` for every other run.
     pub stop_condition: Option<String>,
+    /// Why the backend, adapter, bridge or host stack refused the run
+    /// ([`ExecutionFailureKind::Infrastructure`]): the underlying error text (for example a
+    /// `BackendError`, `BridgeFailure` or `SegmentRefused`). Diagnostic only — never enters any
+    /// comparison, fold, status, score, digest or cache key. `None` for every other run.
+    pub infrastructure_detail: Option<String>,
     /// What the run observed of its channels, under an observation declaration
     /// ([`RunOptions::observe`], [`crate::observation`]): a baseline's record, which every
     /// mutant's run of the test is compared with, or a mutant's comparison with it and, on the
@@ -647,6 +652,9 @@ pub struct MutantRun {
     pub plan: MutantPlan,
     pub report: MutantReport,
     pub evidence: Vec<TestEvidence>,
+    /// Underlying error text when `plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)`.
+    /// Diagnostic only — never enters any comparison, fold, status, score, digest or cache key.
+    pub infrastructure_detail: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2660,6 +2668,9 @@ pub struct AloneRun {
     /// does not compile, compiles to the baseline's definition, is inconsistent, ...); `None`
     /// when every test ran.
     pub failure: Option<MutantScopeFailure>,
+    /// Underlying error text when `failure == Some(MutantScopeFailure::Infrastructure)`.
+    /// Diagnostic only.
+    pub infrastructure_detail: Option<String>,
     /// The claims the mutant's edit leaves unbacked, which the claim-free mutant its tests run on
     /// withdraws (as a call's plan names them).
     pub claims: Withdrawal,
@@ -2751,9 +2762,10 @@ pub fn run_mutant_alone(
         Err(refusal) if refusal.failure == MutantScopeFailure::EquivalentCompilation => {
             match equivalent_runtime(campaign, &baseline, options, &admission, observe) {
                 Ok(equivalent) => (equivalent, Withdrawal::default()),
-                Err(failure) => {
+                Err((failure, infrastructure_detail)) => {
                     return Ok(AloneRun {
                         failure: Some(failure),
+                        infrastructure_detail,
                         claims: refusal.claims,
                         evidence: Vec::new(),
                     });
@@ -2763,6 +2775,7 @@ pub fn run_mutant_alone(
         Err(refusal) => {
             return Ok(AloneRun {
                 failure: Some(refusal.failure),
+                infrastructure_detail: refusal.infrastructure_detail,
                 claims: refusal.claims,
                 evidence: Vec::new(),
             });
@@ -2832,6 +2845,7 @@ pub fn run_mutant_alone(
         .collect();
     Ok(AloneRun {
         failure: None,
+        infrastructure_detail: None,
         claims,
         evidence,
     })
@@ -2958,7 +2972,7 @@ fn prepare_call(
         options.run.backend_options(),
         options.run.stop.when().is_some() || !options.run.observe.is_none(),
     )
-    .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+    .map_err(|Preparation::Infrastructure(detail)| baseline_error(detail))?;
     // The plain-symbol withhold ([`kink_native::plain`]): no verdict is drawn from a baseline
     // that declares a plain symbol no written sentence states to have one value. A definition
     // that does not select here is left to the steps below, which refuse it as they did. The
@@ -3015,7 +3029,7 @@ fn prepare_call(
             ));
         }
         let unresolved = resolve_stop(options.run.stop, &mut runtime.backend)
-            .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+            .map_err(|err| baseline_error(format!("resolving stop rules: {}", adapter_failure_detail(&err))))?;
         if !unresolved.is_empty() {
             return Err(CampaignFailure::stop_unresolved(unresolved));
         }
@@ -3052,7 +3066,8 @@ fn prepare_call(
         .iter()
         .any(|generation| !generation.candidates().is_empty());
     let data = if has_mutant {
-        let facts = baseline_data.map_err(|_| admission_failure(BaselineAdmission::Error))?;
+        let facts = baseline_data
+            .map_err(|err| baseline_error(format!("computing baseline data facts: {err}")))?;
         let refused = facts.refused_names();
         if !refused.is_empty() {
             return Err(CampaignFailure::new(
@@ -3229,6 +3244,9 @@ fn run_campaign_session(
                 format!("observe: the baseline run of test {test_id} refuses it: {refusal}"),
             ));
         }
+        if let Some(failure) = baseline_infrastructure_failure(admission, &baseline_evidence) {
+            return Err(failure);
+        }
         validate_baseline(admission)?;
         (baseline_evidence, baseline_coverage, baseline_polls)
     };
@@ -3369,6 +3387,7 @@ fn run_campaign_session(
             plan,
             report,
             evidence: execution.evidence,
+            infrastructure_detail: execution.infrastructure_detail,
         });
     }
     drop(ahead);
@@ -3469,7 +3488,12 @@ fn observing(
     let unresolved = observe
         .rules()
         .unresolved(&mut runtime.backend)
-        .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+        .map_err(|err| {
+            baseline_error(format!(
+                "resolving observation rules: {}",
+                adapter_failure_detail(&err)
+            ))
+        })?;
     if !unresolved.is_empty() {
         return Err(invalid(format!(
             "point-unresolved: {} label no rewrite rule of the baseline",
@@ -3481,14 +3505,14 @@ fn observing(
     let kore = campaign
         .validator
         .baseline_kore()
-        .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+        .map_err(|err| baseline_error(format!("loading baseline KORE: {err}")))?;
     let layout = crate::CellLayout::of_parsed(baseline, &kore.parsed)
         .map_err(|refusal| invalid(format!("{refusal:?}")))?;
     let resolved = observe.resolve(&layout, &kore.parsed).map_err(invalid)?;
     let shared = runtime
         .backend
         .select_definition(None)
-        .map_err(|_| admission_failure(BaselineAdmission::Error))?;
+        .map_err(|err| baseline_error(format!("selecting baseline definition: {err}")))?;
     Ok(Observing {
         declared: observe,
         resolved,
@@ -3650,8 +3674,9 @@ fn capture_element(
         .shared_baseline()
         .map_err(|_| "the baseline does not compile".to_owned())?;
     let mut runtime =
-        Runtime::prepare_baseline(campaign, &baseline, options.backend_options(), true)
-            .map_err(|_| "the baseline does not load".to_owned())?;
+        Runtime::prepare_baseline(campaign, &baseline, options.backend_options(), true).map_err(
+            |Preparation::Infrastructure(detail)| format!("the baseline does not load: {detail}"),
+        )?;
     runtime.modality = options.result_modality;
     runtime.stop = options.stop;
     let observing = observing(campaign, &baseline, options.observe, &mut runtime)
@@ -3935,14 +3960,22 @@ fn observation_refusal(
     observing: &Observing,
     admission: &MutantAdmission,
     mutant: &mut Runtime,
-) -> Option<MutantScopeFailure> {
+) -> Option<(MutantScopeFailure, Option<String>)> {
     match observing.declared.rules().unresolved(&mut mutant.backend) {
         Ok(unresolved) if unresolved.is_empty() => {}
-        Ok(_) => return Some(MutantScopeFailure::PointUnresolved),
-        Err(_) => return Some(MutantScopeFailure::Infrastructure),
+        Ok(_) => return Some((MutantScopeFailure::PointUnresolved, None)),
+        Err(err) => {
+            return Some((
+                MutantScopeFailure::Infrastructure,
+                Some(format!(
+                    "resolving observation rules: {}",
+                    adapter_failure_detail(&err)
+                )),
+            ));
+        }
     }
     let cells = observing.resolved.cells();
-    let incompatible = || MutantScopeFailure::ObservationIncompatible;
+    let incompatible = || (MutantScopeFailure::ObservationIncompatible, None);
     let (Some(baseline), Some(own)) = (&admission.signature, &mutant.signature) else {
         return Some(incompatible());
     };
@@ -3955,8 +3988,16 @@ fn observation_refusal(
     if observing.trusted && !mutant.exclusions.collections_trusted() {
         return Some(incompatible());
     }
-    let Ok(definition) = mutant.backend.select_definition(None) else {
-        return Some(MutantScopeFailure::Infrastructure);
+    let definition = match mutant.backend.select_definition(None) {
+        Ok(definition) => definition,
+        Err(err) => {
+            return Some((
+                MutantScopeFailure::Infrastructure,
+                Some(format!(
+                    "selecting mutant definition for observation check: {err}"
+                )),
+            ));
+        }
     };
     let (Ok(theirs), Ok(mine)) = (baseline.read_symbols(cells), own.read_symbols(cells)) else {
         return Some(incompatible());
@@ -4189,6 +4230,7 @@ struct PairedTest<'a> {
 struct MutantExecution {
     tests: Vec<TestPlan>,
     failure: Option<MutantScopeFailure>,
+    infrastructure_detail: Option<String>,
     evidence: Vec<TestEvidence>,
     claims: Withdrawal,
     inconsistent_pairs: Vec<UnjoinedEquations>,
@@ -4262,12 +4304,14 @@ fn run_mutant(
         Err(refusal) => {
             let MutantRefusal {
                 failure,
+                infrastructure_detail,
                 claims,
                 inconsistent_pairs,
             } = *refusal;
             MutantExecution {
                 tests: Vec::new(),
                 failure: Some(failure),
+                infrastructure_detail,
                 evidence: Vec::new(),
                 claims,
                 inconsistent_pairs,
@@ -4332,6 +4376,7 @@ fn run_mutant(
             MutantExecution {
                 tests,
                 failure: None,
+                infrastructure_detail: None,
                 evidence,
                 claims,
                 inconsistent_pairs: Vec::new(),
@@ -4397,7 +4442,12 @@ fn mutant_sides_given(
         },
     }?;
     match ready_mutant_runtime(&mut sides.runtime, options, admission, observe) {
-        Some(failure) => Err(MutantRefusal::new(failure, claims)),
+        Some((failure, infrastructure_detail)) => Err(Box::new(MutantRefusal {
+            failure,
+            infrastructure_detail,
+            claims,
+            inconsistent_pairs: Vec::new(),
+        })),
         None => Ok((sides, claims)),
     }
 }
@@ -4410,7 +4460,7 @@ fn ready_mutant_runtime(
     options: &CampaignOptions,
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
-) -> Option<MutantScopeFailure> {
+) -> Option<(MutantScopeFailure, Option<String>)> {
     runtime.modality = options.run.result_modality;
     runtime.one_sided = options.run.one_sided;
     runtime.stop = options.run.stop;
@@ -4420,10 +4470,16 @@ fn ready_mutant_runtime(
     let failure = match resolve_stop(options.run.stop, &mut runtime.backend) {
         Ok(unresolved) if unresolved.is_empty() => {
             condition_incompatible(options.run.stop, admission, runtime)
-                .then_some(MutantScopeFailure::StopConditionIncompatible)
+                .then_some((MutantScopeFailure::StopConditionIncompatible, None))
         }
-        Ok(_) => Some(MutantScopeFailure::StopUnresolved),
-        Err(_) => Some(MutantScopeFailure::Infrastructure),
+        Ok(_) => Some((MutantScopeFailure::StopUnresolved, None)),
+        Err(err) => Some((
+            MutantScopeFailure::Infrastructure,
+            Some(format!(
+                "resolving stop rules: {}",
+                adapter_failure_detail(&err)
+            )),
+        )),
     };
     // The observation names its positions on this side too, and reads its cells with the
     // baseline's declarations: a mutant on which either fails is not run under it.
@@ -4445,14 +4501,16 @@ fn equivalent_runtime(
     options: &CampaignOptions,
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
-) -> Result<Runtime, MutantScopeFailure> {
+) -> Result<Runtime, (MutantScopeFailure, Option<String>)> {
     let mut runtime = Runtime::prepare_baseline(
         campaign,
         baseline,
         admission.solver,
         options.run.stop.when().is_some() || !options.run.observe.is_none(),
     )
-    .map_err(|_| MutantScopeFailure::Infrastructure)?;
+    .map_err(|Preparation::Infrastructure(detail)| {
+        (MutantScopeFailure::Infrastructure, Some(detail))
+    })?;
     runtime.data = admission.data.as_ref().ok().cloned();
     match ready_mutant_runtime(&mut runtime, options, admission, observe) {
         Some(failure) => Err(failure),
@@ -4559,7 +4617,6 @@ fn prepare_mutant(
             MutantStage::Consistency => stage_log::note(campaign, stage_log::Stage::Consistency),
         },
     )?;
-    let fail = |failure| MutantRefusal::new(failure, claims.clone());
     let baseline_authors = campaign.validator.baseline_rule_authors().ok();
     let edit =
         CompiledEdit::between_with_authors(compiled_baseline, &side, baseline_authors.as_deref());
@@ -4573,8 +4630,9 @@ fn prepare_mutant(
     let reads = LoadReads::of(&side, &loaded.kore.parsed, &loaded.selected);
     let exclusions = reads.exclusions.clone();
     let freezers = reads.freezers.clone();
-    let mut runtime = Runtime::with_reads(campaign, digest, loaded, declarations, reads)
-        .map_err(|_| fail(MutantScopeFailure::Infrastructure))?;
+    let mut runtime = Runtime::with_reads(campaign, digest, loaded, declarations, reads).map_err(
+        |Preparation::Infrastructure(detail)| MutantRefusal::infrastructure(claims.clone(), detail),
+    )?;
     runtime.data = Some(data.clone());
     // A unit test can make the load read as one that met a stack stop
     // (`tests::STACK_STOPPED_MUTANT_LOADS`).
@@ -4709,14 +4767,24 @@ pub fn claim_free_mutant(
     match kink_native::equivalent_compilation(compiled_baseline, &side) {
         Ok(true) => return Err(unclaimed(MutantScopeFailure::EquivalentCompilation)),
         Ok(false) => {}
-        Err(_) => return Err(unclaimed(MutantScopeFailure::Infrastructure)),
+        Err(err) => {
+            return Err(MutantRefusal::infrastructure(
+                Withdrawal::default(),
+                format!("checking equivalent compilation: {err}"),
+            ));
+        }
     }
     // The patch applied during validation, so it applies here too.
     let baseline = validator.baseline();
     let (mut claims, effect) = support
         .withdraw(baseline, patch)
         .and_then(|claims| Ok((claims, support.effect(baseline, patch)?)))
-        .map_err(|_| unclaimed(MutantScopeFailure::Infrastructure))?;
+        .map_err(|err| {
+            MutantRefusal::infrastructure(
+                Withdrawal::default(),
+                format!("analyzing mutant claim support: {err}"),
+            )
+        })?;
     if !claims.trusted() {
         return Err(MutantRefusal::new(
             MutantScopeFailure::UnsupportedClaims,
@@ -4750,9 +4818,6 @@ pub fn claim_free_mutant(
         },
     };
     on_stage(MutantStage::Backend);
-    let infrastructure = |claims: &Withdrawal| {
-        MutantRefusal::new(MutantScopeFailure::Infrastructure, claims.clone())
-    };
     let baseline_cache = validator.baseline_confluence_cache(&admission.module);
     let loaded = LoadedSide::load_against_baseline(
         &side,
@@ -4760,11 +4825,13 @@ pub fn claim_free_mutant(
         admission.solver,
         baseline_cache.clone(),
     )
-    .map_err(|_| infrastructure(&claims))?;
+    .map_err(|Preparation::Infrastructure(detail)| {
+        MutantRefusal::infrastructure(claims.clone(), detail)
+    })?;
     let baseline_data = admission
         .data
         .as_ref()
-        .map_err(|_| infrastructure(&claims))?;
+        .map_err(|detail| MutantRefusal::infrastructure(claims.clone(), detail.clone()))?;
     let data = DataFacts::of_against_baseline(
         &loaded.selected,
         &admission.assume_joined,
@@ -4810,10 +4877,10 @@ pub fn claim_free_mutant(
                 claims,
             ));
         }
-        Err(MutantFailure::Uninternalizable(_)) => {
-            return Err(MutantRefusal::new(
-                MutantScopeFailure::Infrastructure,
+        Err(MutantFailure::Uninternalizable(err)) => {
+            return Err(MutantRefusal::infrastructure(
                 claims,
+                format!("internalizing mutant equations: {err}"),
             ));
         }
         Err(MutantFailure::PlainOneValue(_)) => {
@@ -4832,6 +4899,7 @@ pub fn claim_free_mutant(
             };
             return Err(Box::new(MutantRefusal {
                 failure,
+                infrastructure_detail: None,
                 claims,
                 inconsistent_pairs: inconsistency.pairs(),
             }));
@@ -4903,7 +4971,9 @@ impl MutantAdmission {
         let loaded = LoadedSide::load(compiled, module, kink_native::BACKEND_OPTIONS);
         let data = loaded
             .map(|loaded| DataFacts::of(&loaded.selected, assume_joined))
-            .map_err(|_| format!("the baseline does not load for {module}"));
+            .map_err(|Preparation::Infrastructure(detail)| {
+                format!("the baseline does not load for {module}: {detail}")
+            });
         Self {
             support: Arc::new(ClaimSupport::new(baseline)),
             equations: CompiledEquations::of(compiled).map(Arc::new),
@@ -4931,7 +5001,7 @@ impl MutantAdmission {
     ) -> Self {
         let data = validator
             .shared_baseline()
-            .map_err(|_| Preparation::Infrastructure)
+            .map_err(|err| Preparation::Infrastructure(format!("compiling baseline: {err}")))
             .and_then(|compiled| {
                 LoadedSide::load_baseline(
                     validator,
@@ -4948,7 +5018,9 @@ impl MutantAdmission {
                     assume_joined,
                 ))
             })
-            .map_err(|_| format!("the baseline does not load for {module}"));
+            .map_err(|Preparation::Infrastructure(detail)| {
+                format!("the baseline does not load for {module}: {detail}")
+            });
         Self {
             support: validator.baseline_claim_support(),
             equations: validator.baseline_equations(),
@@ -4985,6 +5057,9 @@ impl MutantAdmission {
 #[derive(Debug)]
 pub struct MutantRefusal {
     pub failure: MutantScopeFailure,
+    /// Underlying error text when `failure == MutantScopeFailure::Infrastructure`.
+    /// Diagnostic only.
+    pub infrastructure_detail: Option<String>,
     pub claims: Withdrawal,
     pub inconsistent_pairs: Vec<UnjoinedEquations>,
 }
@@ -4993,6 +5068,16 @@ impl MutantRefusal {
     fn new(failure: MutantScopeFailure, claims: Withdrawal) -> Box<Self> {
         Box::new(Self {
             failure,
+            infrastructure_detail: None,
+            claims,
+            inconsistent_pairs: Vec::new(),
+        })
+    }
+
+    fn infrastructure(claims: Withdrawal, detail: String) -> Box<Self> {
+        Box::new(Self {
+            failure: MutantScopeFailure::Infrastructure,
+            infrastructure_detail: Some(detail),
             claims,
             inconsistent_pairs: Vec::new(),
         })
@@ -6057,12 +6142,23 @@ fn judge_across(
     // A judgement the backend refused leaves the ends it judges not data, for a reason that need
     // not be a fact of the run ([`RunNotes::unjudged`]).
     mutant.notes.unjudged |= unjudged_under_mutant || unjudged_under_baseline;
-    let (Ok(under_mutant), Ok(under_baseline)) = (under_mutant, under_baseline) else {
-        mutant.run = SideRun::Failed(ExecutionFailureKind::Infrastructure);
-        mutant.payloads.clear();
-        mutant.notes.across = Vec::new();
-        one_sided.clear();
-        return;
+    let (under_mutant, under_baseline) = match (under_mutant, under_baseline) {
+        (Ok(under_mutant), Ok(under_baseline)) => (under_mutant, under_baseline),
+        (under_mutant, under_baseline) => {
+            let mut details = Vec::new();
+            if let Err(refused) = under_mutant {
+                details.push(format!("judging baseline ends under mutant: {refused}"));
+            }
+            if let Err(refused) = under_baseline {
+                details.push(format!("judging mutant ends under baseline: {refused}"));
+            }
+            mutant.run = SideRun::Failed(ExecutionFailureKind::Infrastructure);
+            record_infrastructure_detail(&mut mutant.notes, details.join("; "));
+            mutant.payloads.clear();
+            mutant.notes.across = Vec::new();
+            one_sided.clear();
+            return;
+        }
     };
     let (mutant_data, one_sided_data) = under_baseline.terminals.split_at(terminals);
     let mut one_sided_data = one_sided_data.iter().copied();
@@ -6303,9 +6399,11 @@ fn replace_patterns(test: &TestCase, evidence: &mut TestEvidence, patterns: Opti
         evidence.notes.unjudged |= patterns.unjudged;
     }
     let patterns = match patterns.map(|patterns| &patterns.sides) {
-        Some(Err(_)) => {
+        Some(Err(refused)) => {
             if matches!(evidence.run, SideRun::Sides { .. }) {
                 evidence.run = SideRun::Failed(ExecutionFailureKind::Infrastructure);
+                evidence.notes.infrastructure_detail =
+                    Some(format!("judging pattern slots: {refused}"));
                 evidence.payloads.clear();
             }
             return;
@@ -6405,7 +6503,7 @@ impl RelationDecider for ReadTerms<'_> {
 
 /// Why a compiled side cannot run.
 enum Preparation {
-    Infrastructure,
+    Infrastructure(String),
 }
 
 /// One compiled side: its backend, reused across tests, and its evaluation context.
@@ -6513,7 +6611,7 @@ impl LoadedSide {
     ) -> Result<Self, Preparation> {
         let parsed = side
             .parsed_definition()
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| Preparation::Infrastructure(format!("parsing compiled KORE: {err}")))?;
         let mut backend = side
             .backend_shared_against_baseline(
                 Arc::clone(&parsed),
@@ -6521,10 +6619,12 @@ impl LoadedSide {
                 baseline_cache,
                 solver,
             )
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| Preparation::Infrastructure(format!("building backend: {err}")))?;
         let selected = backend
             .select_definition(None)
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| {
+                Preparation::Infrastructure(format!("selecting module `{module}`: {err}"))
+            })?;
         let run_watches = backend.shared_run_watches();
         Ok(Self {
             kore: Arc::new(KoreReads::of_shared(parsed)),
@@ -6546,10 +6646,14 @@ impl LoadedSide {
     ) -> Result<Self, Preparation> {
         let kore = validator
             .baseline_kore()
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| Preparation::Infrastructure(format!("loading baseline KORE: {err}")))?;
         let (selected, run_watches) = validator
             .baseline_definition(module)
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| {
+                Preparation::Infrastructure(format!(
+                    "loading baseline definition for `{module}`: {err}"
+                ))
+            })?;
         let backend = baseline
             .backend_prepared(
                 Arc::clone(&kore.parsed),
@@ -6557,7 +6661,9 @@ impl LoadedSide {
                 Arc::clone(&run_watches),
                 solver,
             )
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| {
+                Preparation::Infrastructure(format!("building baseline backend: {err}"))
+            })?;
         Ok(Self {
             kore,
             backend,
@@ -6597,13 +6703,15 @@ impl Runtime {
         let reads = campaign
             .validator
             .baseline_load_reads(campaign.module, solver, &loaded.selected)
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| {
+                Preparation::Infrastructure(format!("reading baseline load facts: {err}"))
+            })?;
         // The compiled baseline's digest, the validator's, computed once per process
         // ([`NativeValidator::baseline_kore_sha256`]: `baseline` is its compiled baseline).
         let digest = campaign
             .validator
             .baseline_kore_sha256()
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| Preparation::Infrastructure(format!("hashing baseline KORE: {err}")))?;
         Self::with_reads(
             campaign,
             digest,
@@ -6642,13 +6750,18 @@ impl Runtime {
                 Arc::clone(&prepared.run_watches),
                 solver,
             )
-            .map_err(|_| Preparation::Infrastructure)?;
+            .map_err(|err| {
+                Preparation::Infrastructure(format!("building prepared backend: {err}"))
+            })?;
         let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
         let context = EvaluationContext {
             test_id: String::new(),
             bounds: campaign.budget.bounds(),
-            vocabulary: StepObservation::vocabulary_of(campaign.observation)
-                .map_err(|_| Preparation::Infrastructure)?,
+            vocabulary: StepObservation::vocabulary_of(campaign.observation).map_err(|err| {
+                Preparation::Infrastructure(format!(
+                    "building step observation vocabulary: {err}"
+                ))
+            })?,
             symbol_sorts: prepared.kore.symbol_sorts.clone(),
         };
         Ok(Self {
@@ -6701,8 +6814,11 @@ impl Runtime {
         let context = EvaluationContext {
             test_id: String::new(),
             bounds: campaign.budget.bounds(),
-            vocabulary: StepObservation::vocabulary_of(campaign.observation)
-                .map_err(|_| Preparation::Infrastructure)?,
+            vocabulary: StepObservation::vocabulary_of(campaign.observation).map_err(|err| {
+                Preparation::Infrastructure(format!(
+                    "building step observation vocabulary: {err}"
+                ))
+            })?,
             symbol_sorts: kore.symbol_sorts.clone(),
         };
         // Pin the build's profile so the adapter can detect an unexpected backend profile.
@@ -7395,6 +7511,7 @@ impl Runtime {
                 unjudged: false,
                 incomplete_leaves: BTreeSet::new(),
                 stop_condition: None,
+                infrastructure_detail: None,
                 observation: None,
                 polls: Some(execution.polls()),
                 max_polls: executed.cache.max_polls,
@@ -7429,10 +7546,13 @@ impl Runtime {
         let mut stack_stopped = false;
         let run = match &executed.execution {
             Err(failure) => {
+                let kind = ExecutionFailureKind::from(failure);
                 if let ExecutionAdapterFailure::StopCondition(reason) = failure {
                     notes.stop_condition = Some(reason.clone());
+                } else if kind == ExecutionFailureKind::Infrastructure {
+                    notes.infrastructure_detail = Some(adapter_failure_detail(failure));
                 }
-                SideRun::Failed(failure.into())
+                SideRun::Failed(kind)
             }
             Ok(execution) if execution.timed_out() => {
                 SideRun::Failed(ExecutionFailureKind::TimeLimit)
@@ -7510,12 +7630,17 @@ impl Runtime {
                 // no slot, a pattern slot `run_tests` fills from the stepped run included, can
                 // take one from it. The backend refused the decider, so the run is unjudged
                 // (`RunNotes::unjudged`): its unknown slots need not be facts of the run.
-                Err(_) => {
+                Err(judgement_error) => {
                     notes.unjudged = true;
                     match exclusions.run_exclusion(execution) {
                         Some(exclusion) => SideRun::Failed(exclusion.into()),
                         None => match self.backend.select_definition(None) {
-                            Err(_) => SideRun::Failed(ExecutionFailureKind::Infrastructure),
+                            Err(select_error) => {
+                                notes.infrastructure_detail = Some(format!(
+                                    "selecting definition after judgement refusal ({judgement_error}): {select_error}"
+                                ));
+                                SideRun::Failed(ExecutionFailureKind::Infrastructure)
+                            }
                             Ok(definition) => {
                                 match exclusions.state_exclusion(
                                     &definition,
@@ -7531,7 +7656,13 @@ impl Runtime {
                         },
                     }
                 }
-                Ok((Err(failure), ..)) => SideRun::Failed((&failure).into()),
+                Ok((Err(failure), ..)) => {
+                    let kind = ExecutionFailureKind::from(&failure);
+                    if kind == ExecutionFailureKind::Infrastructure {
+                        notes.infrastructure_detail = Some(bridge_failure_detail(&failure));
+                    }
+                    SideRun::Failed(kind)
+                }
                 // A run that bridged is checked for its exclusions before any side is formed
                 // (re-pin R0b): an excluded run gives no side to any slot, on the baseline as on
                 // a mutant, live or reused from a baseline session.
@@ -8548,6 +8679,101 @@ pub fn pattern_side(
         PatternOutcome::NoMatch | PatternOutcome::Match => return OracleSide::Unknown,
     };
     OracleSide::Normal(OracleValue::Pattern(value))
+}
+
+fn record_infrastructure_detail(notes: &mut RunNotes, detail: impl AsRef<str>) {
+    let detail = detail.as_ref().trim();
+    if detail.is_empty() {
+        return;
+    }
+    match notes
+        .infrastructure_detail
+        .as_deref()
+        .map(str::trim)
+        .filter(|existing| !existing.is_empty())
+    {
+        Some(existing) => notes.infrastructure_detail = Some(format!("{existing}; {detail}")),
+        None => notes.infrastructure_detail = Some(detail.to_owned()),
+    }
+}
+
+fn baseline_error(detail: impl std::fmt::Display) -> CampaignFailure {
+    let text = detail.to_string();
+    let trimmed = text.trim();
+    let message = if trimmed.is_empty() {
+        "baseline admission did not produce trustworthy evidence".to_owned()
+    } else {
+        format!("baseline admission did not produce trustworthy evidence: {trimmed}")
+    };
+    CampaignFailure::new(CampaignFailureKind::BaselineError, message)
+}
+
+fn baseline_infrastructure_failure(
+    admission: BaselineAdmission,
+    baseline_evidence: &[TestEvidence],
+) -> Option<CampaignFailure> {
+    if admission != BaselineAdmission::Error {
+        return None;
+    }
+    let (test_id, detail) = baseline_evidence.iter().find_map(|evidence| {
+        (evidence.run == SideRun::Failed(ExecutionFailureKind::Infrastructure))
+            .then(|| {
+                evidence
+                    .notes
+                    .infrastructure_detail
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|detail| !detail.is_empty())
+                    .map(|detail| (&evidence.test_id, detail))
+            })
+            .flatten()
+    })?;
+    Some(CampaignFailure::new(
+        CampaignFailureKind::BaselineError,
+        format!("the baseline run of test {test_id} failed with an infrastructure error: {detail}"),
+    ))
+}
+
+fn labelled_detail(label: &str, detail: &str) -> String {
+    let detail = detail.trim();
+    if detail.is_empty() {
+        label.to_owned()
+    } else {
+        format!("{label}: {detail}")
+    }
+}
+
+fn adapter_failure_detail(failure: &ExecutionAdapterFailure) -> String {
+    match failure {
+        ExecutionAdapterFailure::SolverProfileMismatch => {
+            "solver profile mismatch between adapter and backend".to_owned()
+        }
+        ExecutionAdapterFailure::InvalidState(msg) => labelled_detail("invalid initial state", msg),
+        ExecutionAdapterFailure::Backend(msg) => labelled_detail("backend error", msg),
+        ExecutionAdapterFailure::ContractViolation(halt) => {
+            format!("execution contract violation: unexpected halt {halt:?}")
+        }
+        ExecutionAdapterFailure::UninhabitedVariable(var) => {
+            format!("uninhabited variable: {var}")
+        }
+        ExecutionAdapterFailure::StopCondition(msg) => {
+            labelled_detail("stop condition refused", msg)
+        }
+        ExecutionAdapterFailure::Cancelled => "execution cancelled".to_owned(),
+    }
+}
+
+fn bridge_failure_detail(failure: &BridgeFailure) -> String {
+    match failure {
+        BridgeFailure::NoLeaves => "execution returned no leaves".to_owned(),
+        BridgeFailure::ContractViolation(halt) => {
+            format!("bridge contract violation: unexpected halt {halt:?}")
+        }
+        BridgeFailure::UndecodableState(msg) => labelled_detail("undecodable leaf state", msg),
+        BridgeFailure::UndecidedStateSort => "could not decide leaf state sort".to_owned(),
+        BridgeFailure::DuplicatePathIdentity(id) => labelled_detail("duplicate path identity", id),
+        BridgeFailure::HostStackRefused(refused) => refused.to_string(),
+    }
 }
 
 impl From<&ExecutionAdapterFailure> for ExecutionFailureKind {
@@ -11623,6 +11849,7 @@ mod tests {
                 unjudged: _,
                 incomplete_leaves: _,
                 stop_condition: _,
+                infrastructure_detail: _,
                 observation: _,
                 polls: _,
                 max_polls: _,
@@ -11650,6 +11877,10 @@ mod tests {
             field("notes.across", x.across == y.across);
             field("notes.unjudged", x.unjudged == y.unjudged);
             field("notes.stop_condition", x.stop_condition == y.stop_condition);
+            field(
+                "notes.infrastructure_detail",
+                x.infrastructure_detail == y.infrastructure_detail,
+            );
             field(
                 "notes.contradicted_claims",
                 x.contradicted_claims == y.contradicted_claims,
@@ -13139,6 +13370,174 @@ mod tests {
                         (2, 2, 2)
                     );
                 },
+            );
+        }
+
+        #[test]
+        fn infrastructure_detail_captures_adapter_bridge_and_segment_refusals() {
+            assert_eq!(
+                adapter_failure_detail(&ExecutionAdapterFailure::Backend(
+                    "short-circuit failure".into()
+                )),
+                "backend error: short-circuit failure"
+            );
+            assert_eq!(
+                adapter_failure_detail(&ExecutionAdapterFailure::Backend("   ".into())),
+                "backend error"
+            );
+            assert_eq!(
+                adapter_failure_detail(&ExecutionAdapterFailure::InvalidState(
+                    "ill-sorted".into()
+                )),
+                "invalid initial state: ill-sorted"
+            );
+            assert_eq!(
+                adapter_failure_detail(&ExecutionAdapterFailure::UninhabitedVariable(
+                    k_rust::kore::ast::Variable {
+                        kind: k_rust::kore::ast::VariableKind::Element,
+                        name: "VarX".into(),
+                        sort: k_rust::kore::ast::Sort::Application {
+                            name: "SortInt".into(),
+                            arguments: Vec::new(),
+                        },
+                    }
+                )),
+                "uninhabited variable: VarX:SortInt{}"
+            );
+            assert!(
+                adapter_failure_detail(&ExecutionAdapterFailure::SolverProfileMismatch)
+                    .contains("solver profile mismatch")
+            );
+            let refused = SegmentRefused {
+                size: 4 * 1024 * 1024,
+            };
+            let bridge_msg = bridge_failure_detail(&BridgeFailure::HostStackRefused(refused));
+            assert!(
+                bridge_msg.contains("4194304"),
+                "expected byte count in bridge refusal detail: {bridge_msg}"
+            );
+            assert_eq!(
+                bridge_failure_detail(&BridgeFailure::NoLeaves),
+                "execution returned no leaves"
+            );
+            assert_eq!(
+                bridge_failure_detail(&BridgeFailure::UndecodableState(String::new())),
+                "undecodable leaf state"
+            );
+
+            // `record_infrastructure_detail` preserves primary failure detail rather than
+            // overwriting it when a follow-up cross-judgement also fails.
+            let mut combined_notes = RunNotes {
+                infrastructure_detail: Some("backend error: primary failure".into()),
+                ..RunNotes::default()
+            };
+            record_infrastructure_detail(
+                &mut combined_notes,
+                "judging baseline ends under mutant: stack refused",
+            );
+            assert_eq!(
+                combined_notes.infrastructure_detail.as_deref(),
+                Some(
+                    "backend error: primary failure; judging baseline ends under mutant: stack refused"
+                )
+            );
+
+            // `admit` classifies a baseline `ExecutionFailureKind::Infrastructure` as
+            // `BaselineAdmission::Error`, and `baseline_infrastructure_failure` surfaces the
+            // detail under `CampaignFailureKind::BaselineError`.
+            let test = TestCase {
+                id: "t".into(),
+                initial_state: input_test_support::app("Lblinit", vec![]),
+                oracles: vec![],
+                start_readings: Vec::new(),
+            };
+            let baseline_failed = TestEvidence {
+                test_id: "t".into(),
+                run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
+                notes: RunNotes {
+                    infrastructure_detail: Some("backend error: baseline stack refused".into()),
+                    ..RunNotes::default()
+                },
+                ends: BTreeSet::new(),
+                undefined_steps: false,
+                one_sided_ends: BTreeSet::new(),
+                stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
+                payloads: BTreeMap::new(),
+            };
+            let admission = admit(
+                std::slice::from_ref(&test),
+                std::slice::from_ref(&baseline_failed),
+            );
+            assert_eq!(admission, BaselineAdmission::Error);
+            let failure =
+                baseline_infrastructure_failure(admission, std::slice::from_ref(&baseline_failed))
+                    .expect("baseline Infrastructure failure must surface its detail");
+            assert_eq!(failure.kind(), CampaignFailureKind::BaselineError);
+            assert_eq!(
+                failure.to_string(),
+                "BaselineError: the baseline run of test t failed with an infrastructure error: backend error: baseline stack refused"
+            );
+            assert!(
+                baseline_infrastructure_failure(
+                    BaselineAdmission::OracleFailed,
+                    std::slice::from_ref(&baseline_failed),
+                )
+                .is_none()
+            );
+            assert_eq!(
+                baseline_error("selecting module `M`: boom").kind(),
+                CampaignFailureKind::BaselineError
+            );
+            assert!(
+                baseline_error("selecting module `M`: boom")
+                    .to_string()
+                    .ends_with(": selecting module `M`: boom")
+            );
+            assert_eq!(
+                baseline_error("   ").to_string(),
+                "BaselineError: baseline admission did not produce trustworthy evidence"
+            );
+
+            // `replace_patterns` records `SegmentRefused` detail on `RunNotes`.
+            let mut evidence = TestEvidence {
+                test_id: "t".into(),
+                run: SideRun::Sides { sides: vec![] },
+                notes: RunNotes::default(),
+                ends: BTreeSet::new(),
+                undefined_steps: false,
+                one_sided_ends: BTreeSet::new(),
+                stop_ends: BTreeSet::new(),
+                end_readings: BTreeMap::new(),
+                payloads: BTreeMap::new(),
+            };
+            let failed_patterns = StepSides {
+                sides: Err(refused),
+                smt_unknowns: 0,
+                unjudged: false,
+            };
+            replace_patterns(&test, &mut evidence, Some(&failed_patterns));
+            assert_eq!(
+                evidence.run,
+                SideRun::Failed(ExecutionFailureKind::Infrastructure)
+            );
+            let detail = evidence
+                .notes
+                .infrastructure_detail
+                .as_deref()
+                .expect("replace_patterns must record infrastructure_detail");
+            assert!(
+                detail.contains("judging pattern slots") && detail.contains("4194304"),
+                "unexpected detail: {detail}"
+            );
+
+            // Diagnostic-only guarantee: `CampaignReport::baseline_row` ignores
+            // `notes.infrastructure_detail`.
+            let mut without_detail = evidence.clone();
+            without_detail.notes.infrastructure_detail = None;
+            assert_eq!(
+                crate::CampaignReport::baseline_row(&evidence),
+                crate::CampaignReport::baseline_row(&without_detail)
             );
         }
     }
