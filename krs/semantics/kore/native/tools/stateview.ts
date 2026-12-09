@@ -21,8 +21,16 @@
 //     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
 //     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
 //     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
-//     whether the document also accepts unsupported(_) and open(_) (an `ends` element of either head whose
-//     argument is a KAST variable; a nomodel document's other elements are NOMODEL_BY_KIND's subsets).
+//     whether the document also accepts unsupported(_) and open(_), BOUNDARY's (an `ends` element of each
+//     head whose argument is a KAST variable; a nomodel document's other elements are NOMODEL_BY_KIND's
+//     subsets); `p3Beside` is whether it accepts done(_), which only P3_BESIDE adds (native/tools/expect.ts:
+//     a control's nomodel end beside its [[p3]] record, which also accepts unsupported(_)).
+//   - `p3Answer`: per observed p3Beside document whose kink verdict is `holds`, from the observed kinds:
+//     "agrees" where every end is nomodel (the record's claim, by NOMODEL_BY_KIND), "beside" where some end
+//     is finals or ticket, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
+//     beside the record (OBLIGATIONS.md T3, "Consequence"), neither a hold against a value nor a failure;
+//     "other" where kink accepts another kind there by another rule (BOUNDARY's open(_) outside);
+//     "unclassified" where the run has no facts (answerFinished does not tell done from nomodel).
 //   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
 //     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
 //     the declared end function (`answerFinished`, `answerRefused`, `answerUnsupported`).
@@ -40,6 +48,8 @@ import { fileURLToPath } from "node:url";
 
 // The answer heads that are values (OBLIGATIONS.md T3): done and nomodel.
 const VALUE_HEADS = ["done", "nomodel"];
+// The answerKind facts (native/FLOW.toml's [[end]] facts).
+const FACT_KINDS = ["finals", "nomodel", "ticket", "open-point", "refused", "unwritable", "undetermined", "unsupported", "stuck"];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpusRoot = path.resolve(here, "..", "..");
 const DOCUMENT_NAME = /^kore-k(\.([^/]+)|-llvm)?\.toml$/;
@@ -64,10 +74,19 @@ function main(): number {
     const term = binding.parseKast(answer).kast.term;
     return term.node === "KApply" ? term.label.name : term.node;
   };
-  // BOUNDARY's wildcard ends: unsupported(_) or open(_), an answer whose one argument is a KAST variable.
-  const wildcard = (answer: string): boolean => {
+  // A wildcard end of head `h`: h(_), an answer whose one argument is a KAST variable (BOUNDARY: unsupported
+  // and open; P3_BESIDE: done and unsupported).
+  const wildcard = (answer: string, h: string): boolean => {
     const term = binding.parseKast(answer).kast.term;
-    return term.node === "KApply" && ["unsupported", "open"].includes(term.label.name) && term.args?.length === 1 && term.args[0].node === "KVariable";
+    return term.node === "KApply" && term.label.name === h && term.args?.length === 1 && term.args[0].node === "KVariable";
+  };
+  // P3_BESIDE's reading of an observed p3Beside document that holds (the header's `p3Answer`).
+  const p3AnswerOf = (o: { verdict: string | null; kinds: string[] }): Record<string, string> | undefined => {
+    if (o.verdict !== "holds") return undefined;
+    if (o.kinds.length > 0 && o.kinds.every((k) => k === "nomodel")) return { p3Answer: "agrees" };
+    if (o.kinds.some((k) => k === "finals" || k === "ticket")) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
+    // An answer kink accepts there by another rule (BOUNDARY's open(_) outside), or a run with no facts.
+    return o.kinds.length > 0 && o.kinds.every((k) => FACT_KINDS.includes(k)) ? { p3Answer: "other" } : { p3Answer: "unclassified" };
   };
 
   // Observed ends, by document path relative to the corpus root.
@@ -113,14 +132,20 @@ function main(): number {
       const doc = readToml(path.join(dir, f));
       const ends = doc.expect.ends as Toml[];
       const rel = `${p.id}/${f}`;
+      const accepts = (h: string) => ends.some((e: Toml) => wildcard(e.cells.answer, h));
+      const p3Beside = accepts("done");
+      const seen = observed.get(rel);
+      const p3Answer = p3Beside && seen !== undefined ? p3AnswerOf(seen) : undefined;
       record.documents.push({
         file: f,
         run: m[2] === undefined ? "default" : "readings",
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
-        widened: ends.some((e: Toml) => wildcard(e.cells.answer)),
+        widened: accepts("unsupported") && accepts("open"),
+        p3Beside,
         ...(waivers.has(rel) ? { waiver: waivers.get(rel) } : {}),
-        ...(observed.has(rel) ? { observed: observed.get(rel) } : {}),
+        ...(seen !== undefined ? { observed: seen } : {}),
+        ...(p3Answer ?? {}),
       });
     }
     // SOUND_BY_WAIVER (DECISIONS.md, 2026-12-09, Q25 (c)): outside the boundary, a value different from the
@@ -169,6 +194,14 @@ function main(): number {
     for (const reaches of [...new Set(docs.map((x) => x.d.waiver?.reaches).filter((k) => k !== undefined))].sort()) {
       const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.waiver?.reaches === reaches).length;
       if (n > 0) tally(`documents with boundary.verdict = ${verdict} and a FLOW.toml expectation waiver whose reaches (its head) = ${reaches}`, n);
+    }
+  }
+  for (const verdict of ["inside", "outside", "unjudged"]) {
+    const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Beside).length;
+    if (n > 0) tally(`documents with boundary.verdict = ${verdict} and p3Beside (accepts done(_): a nomodel end beside its [[p3]] record, P3_BESIDE)`, n);
+    for (const a of ["agrees", "beside", "other", "unclassified"]) {
+      const m = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Answer === a).length;
+      if (m > 0) tally(`documents with boundary.verdict = ${verdict} and p3Answer = ${a} (a p3Beside document kink judges holds; "beside" is information, "P3 recorded beside, P2 answered X")`, m);
     }
   }
   for (const under of ["strict", "default"]) {
