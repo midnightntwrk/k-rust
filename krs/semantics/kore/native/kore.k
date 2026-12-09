@@ -10595,6 +10595,7 @@ module KORE-NATIVE
   syntax Set    ::= wclVerdicts(Facts, List)                        [function, total, symbol(wclVerdicts)]   // the facts, the stated List
   syntax WieAcc ::= wclRead(Facts, List, Int, WieAcc)               [function, total, symbol(wclRead)]   // the facts, the laws and instances, the place, ..
   syntax List   ::= wclSens(Facts, List, List)                      [function, total, symbol(wclSens)]   // the facts, the stated List, the symbols to visit
+                  | wclSensW(Facts, Set, List)                      [function, total, symbol(wclSensW)]  // the facts, the written laws (wclWrSet), the symbols to visit
                   | wclAt(Facts, KoreSymbolId, KItem, WclOn)        [function, total, symbol(wclAt)]     // the facts, c, c's declaration, the laws read
                   | wclComm(Set, KoreSymbolId, KoreSymbolId, List)  [function, total, symbol(wclComm)] // the apart Set, c, g, S's constants
                   | wclConsts(Map, KoreSort, List)                  [function, total, symbol(wclConsts)] // symbols, S, the symbols to visit
@@ -10630,6 +10631,7 @@ module KORE-NATIVE
   // base, and native/controls/c5003-krustport-written-idem-meets-apart-nomodel names t836 alone.
   syntax Set  ::= wlwVerdicts(Facts, List)                  [function, total, symbol(wlwVerdicts)]   // the facts, the stated List
   syntax List ::= wclWrLaws(Facts, List, List, Bool)        [function, total, symbol(wclWrLaws)]     // the facts, the stated List, the symbols to visit, the convention's laws left out
+                | wclWrLawsW(Facts, Set, List, Bool)        [function, total, symbol(wclWrLawsW)]    // the facts, the written laws (wclWrSet), the symbols to visit, the convention's laws left out
   syntax Bool ::= wclRepl()                                 [function, total, symbol(wclRepl)]
                 | wclConvAt(Map, Map, KoreSymbolId, KoreId) [function, total, symbol(wclConvAt)]     // symbols, attributes, c, the attribute
   rule [convlaw3-convention-replaces-written]: wclRepl() => true
@@ -10637,31 +10639,33 @@ module KORE-NATIVE
     => wclChain(facts(Fu, Di, In, At, Sy), wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), false), .List,
                 wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
   rule wlwVerdicts(_, _) => .Set [owise]
-  rule wclWrLaws(_, _, .List, _) => .List
-  rule wclWrLaws(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L, X:Bool)
+  rule wclWrLaws(Fa, St, Ls, X) => wclWrLawsW(Fa, wclWrSet(St), Ls, X)
+  rule wclWrLawsW(_, _, .List, _) => .List
+  rule wclWrLawsW(facts(Fu, Di, In, At, Sy), W, ListItem(F:KoreSymbolId) L, X:Bool)
     => wclIf(notBool fnAttr(At, F),
              wclLawsAt(F, Sy:Map [ F ] orDefault F,
-                       wclWritten(St, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
-                       wclWritten(St, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
-                       wclWritten(St, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
+                       wclWritten(W, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
+                       wclWritten(W, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
+                       wclWritten(W, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
                        false))
-       wclWrLaws(facts(Fu, Di, In, At, Sy), St, L, X)
-  rule wclWrLaws(Fa, St, ListItem(_) L, X) => wclWrLaws(Fa, St, L, X) [owise]
+       wclWrLawsW(facts(Fu, Di, In, At, Sy), W, L, X)
+  rule wclWrLawsW(Fa, W, ListItem(_) L, X) => wclWrLawsW(Fa, W, L, X) [owise]
   rule wclConvAt(Sy, At, F:KoreSymbolId, N:KoreId) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
   rule wclRead(_, .List, _, A) => A
   rule wclRead(Fa, ListItem(P:KorePattern) L, I, A) => wclRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
   rule wclRead(Fa, ListItem(wclOpen(F:KoreSymbolId)) L, I, wieAcc(Es, V))
     => wclRead(Fa, L, I +Int 1, wieAcc(Es, V |Set #if ctorConfWritten(Fa, F) #then SetItem(wieUnd) #else .Set #fi))
   rule wclRead(Fa, ListItem(_) L, I, A) => wclRead(Fa, L, I, A) [owise]
-  rule wclSens(_, _, .List) => .List
-  rule wclSens(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L)
+  rule wclSens(Fa, St, Ls) => wclSensW(Fa, wclWrSet(St), Ls)
+  rule wclSensW(_, _, .List) => .List
+  rule wclSensW(facts(Fu, Di, In, At, Sy), W, ListItem(F:KoreSymbolId) L)
     => wclAt(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F,
-             wclOn(symHasNamed(At, F, #token("assoc", "KoreId")) andBool notBool wclWritten(St, F, "assoc"),
-                   symHasNamed(At, F, #token("comm", "KoreId")) andBool notBool wclWritten(St, F, "comm"),
-                   symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool wclWritten(St, F, "idem")))
-       wclSens(facts(Fu, Di, In, At, Sy), St, L)
+             wclOn(symHasNamed(At, F, #token("assoc", "KoreId")) andBool notBool wclWritten(W, F, "assoc"),
+                   symHasNamed(At, F, #token("comm", "KoreId")) andBool notBool wclWritten(W, F, "comm"),
+                   symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool wclWritten(W, F, "idem")))
+       wclSensW(facts(Fu, Di, In, At, Sy), W, L)
     requires convLawAt(Sy, At, F)
-  rule wclSens(Fa, St, ListItem(_) L) => wclSens(Fa, St, L) [owise]
+  rule wclSensW(Fa, W, ListItem(_) L) => wclSensW(Fa, W, L) [owise]
   rule wclAt(_, _, _, wclOn(false, false, false)) => .List
   rule wclAt(_:Facts, F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _), wclOn(As:Bool, Co:Bool, Id:Bool))
     => wclIf(As,
@@ -10676,16 +10680,34 @@ module KORE-NATIVE
   rule wclAt(_, F:KoreSymbolId, _, _) => ListItem(wclOpen(F)) [owise]
   // A written law (wclWritten, above): a no-claim \equals of the law's exact form at F, its sides
   // read up to kompile's \and(_, \top) (andTop), in either order.
-  syntax Bool ::= wclWritten(List, KoreSymbolId, String)                  [function, total, symbol(wclWritten)]   // the stated List, c, the law
-                | wclIs(KorePattern, KoreSymbolId, String)                [function, total, symbol(wclIs)]
+  // WCLONCE (2026-12-10): the stated List is read once per wclSens or wclWrLaws call (wclWrSet: the
+  // laws written, wclW(c, the law)), where every symbol visited read it three times (once per law,
+  // each a walk of every stated sentence). wclWritten(W, F, N) is wclW(F, N) in W, the value of the
+  // walk it replaces: "some stated sentence, no simplification, is \equals(X, Y) with wclIsEq at
+  // (X', Y', F, N) or at (Y', X', F, N)", X' and Y' the sides read up to andTop. Each rule of wclIsEq
+  // that gives true has a first argument headed by its third, F, and names its law N; its [owise]
+  // rule gives false. So the pairs (F, N) at which a sentence is such an \equals are exactly those
+  // wclWhich lists: each side as the first argument, its head as F, each law as N, kept where
+  // wclIsEq holds; and the walk's disjunction over the sentences is membership in their union.
+  syntax Bool ::= wclWritten(Set, KoreSymbolId, String)                   [function, total, symbol(wclWritten)]   // the written laws, c, the law
                 | wclIsEq(KorePattern, KorePattern, KoreSymbolId, String) [function, total, symbol(wclIsEq)]
-  rule wclWritten(.List, _, _) => false
-  rule wclWritten(ListItem(stated(_, P:KorePattern, As:List)) L, F:KoreSymbolId, N:String)
-    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool wclIs(P, F, N)) orBool wclWritten(L, F, N)
-  rule wclWritten(ListItem(_) L, F:KoreSymbolId, N:String) => wclWritten(L, F, N) [owise]
-  rule wclIs(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), F:KoreSymbolId, N:String)
-    => wclIsEq(andTop(X), andTop(Y), F, N) orBool wclIsEq(andTop(Y), andTop(X), F, N)
-  rule wclIs(_, _, _) => false [owise]
+  syntax WclW ::= wclW(KoreSymbolId, String)                              [symbol(wclW)]          // c, the law
+  syntax Set  ::= wclWrSet(List)                                          [function, total, symbol(wclWrSet)]     // the stated List
+                | wclWhich(KorePattern)                                   [function, total, symbol(wclWhich)]
+                | wclWhichEq(KorePattern, KorePattern)                    [function, total, symbol(wclWhichEq)]
+                | wclWhichAt(KorePattern, KorePattern, String)            [function, total, symbol(wclWhichAt)]
+  rule wclWritten(W, F:KoreSymbolId, N:String) => wclW(F, N) in W
+  rule wclWrSet(.List) => .Set
+  rule wclWrSet(ListItem(stated(_, P:KorePattern, As:List)) L)
+    => #if hasNamed(As, #token("simplification", "KoreId")) #then .Set #else wclWhich(P) #fi |Set wclWrSet(L)
+  rule wclWrSet(ListItem(_) L) => wclWrSet(L) [owise]
+  rule wclWhich(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))
+    => wclWhichEq(andTop(X), andTop(Y)) |Set wclWhichEq(andTop(Y), andTop(X))
+  rule wclWhich(_) => .Set [owise]
+  rule wclWhichEq(A, B) => wclWhichAt(A, B, "assoc") |Set wclWhichAt(A, B, "comm") |Set wclWhichAt(A, B, "idem")
+  rule wclWhichAt(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), B, N)
+    => #if wclIsEq(`kore'App`(F, Ss, Ps), B, F, N) #then SetItem(wclW(F, N)) #else .Set #fi
+  rule wclWhichAt(_, _, _) => .Set [owise]
   rule wclIsEq(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns))),
                `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(Y, S), `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns))), F, "comm")
     => X =/=K Y
