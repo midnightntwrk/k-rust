@@ -1,5 +1,5 @@
 //! Whether a KORE text is inside the boundary where kore.k owes values (k-rust-a8's decision of
-//! 2026-12-09), as far as this checker reads it (slices 1 and 2).
+//! 2026-12-09), as far as this checker reads it (slices 1 to 3).
 //!
 //! The decided boundary: kore.k owes values on a text when every fact a ground step relies on is
 //! either written as a sentence or stated by an attribute under its decided default, the
@@ -9,8 +9,7 @@
 //! verdicts ([`Verdict`]):
 //!
 //! - [`Verdict::Inside`]: every clause the checker checks holds, and every axiom of the scope is
-//!   one it reads. This is not yet the boundary's inside: the facts the checker does not check
-//!   (below) give no reason when no axiom states them;
+//!   one it reads. What it still leaves to the caller and to the run is listed at the end;
 //! - [`Verdict::Outside`]: a clause of the boundary fails, each failure a [`Reason`] whose
 //!   [`Clause`] is an Outside clause;
 //! - [`Verdict::Unjudged`]: no clause is seen to fail, but the scope holds an axiom of a form the
@@ -102,16 +101,110 @@
 //! attribute disagrees with the written sentence ([`Clause::EquatedConstructor`], Outside). This
 //! is the site [`super::form_rewrites::kompile_shape`] refuses (its `refuse_equated`).
 //!
-//! Not checked, and so not reported where no axiom states them: the injection facts (the
-//! subsort relation, injectivity of `inj`, an `inj` image apart from a constructor's), and any
-//! fact a step relies on of an evaluated symbol, a function or an anywhere symbol heading its
-//! equations (t464's `total{}()` is not consulted). Inside is therefore an upper bound of the
-//! boundary's inside.
+//! Injection facts. A ground step that builds or matches `inj{A, B}(t)` relies on the
+//! injection's one value there, its one way, the triangle along chains, and its image being
+//! apart from the sort's constructors and from other injections' images. The written text
+//! states the one value at each pair the compiler writes a subsort axiom for (an F1 sentence
+//! at that instance of `inj`), and no more. The rest is stated by the settled conventions of
+//! kk:t399-inj-coherence-convention (the triangle at every chain of the subsort relation and
+//! each injection one-to-one along it, which gives the one value at the pairs of the closure
+//! too), kk:t401-inj-ctor-distinct (a constructor's elements apart from an injected subsort's;
+//! two injections apart where their subsorts have no common lower sort) and
+//! kk:t831-inj-ctor-common-lower (a constructor-built element of one subsort apart from
+//! another's injected elements, common lower sort or not). Each is keyed by attributes the
+//! text writes: the relation is the pairs the axioms' `subsort{A, B}()` attributes name,
+//! closed under transitivity, and the injection is the one symbol declared `sortInjection{}()`
+//! (t399 [ruling.kore] (4)). The checker reads them so, as facts an attribute states under a
+//! settled ruling; [`BoundaryReading::subsort_pairs`] and [`BoundaryReading::apart_by_t401`]
+//! count what they alone state. It reports where the conventions stop:
+//!
+//! - a second `sortInjection{}()` symbol ([`Clause::InjectionNotUnique`]): the conventions
+//!   are read from the one injection, and with two the facts of each are not ruled
+//!   (kk:t841-several-sort-injections);
+//! - a `subsort{A, B}()` axiom that is not the F1 sentence of `inj{A, B}`
+//!   ([`Clause::SubsortAxiomNotInjection`]): the attribute names a pair the sentence does not;
+//! - a sentence of the theory (no claim, no repair, no unread axiom) applying `inj{A, B}` at
+//!   concrete sorts the relation does not hold ([`Clause::InjectionOffRelation`]): there no
+//!   sentence and no convention states anything of the injection (kk:t413-inj-no-subsort-pair);
+//!   a pair the K text states and the compiler wrote no subsort axiom for is such a pair;
+//! - a cycle of the relation ([`Clause::SubsortCycle`]): t401's scope leaves out a pair
+//!   `S' < S` with `S` below or equal to `S'`;
+//! - two incomparable sorts below a sort, with a common lower sort, each of which has elements
+//!   of its own (not injected into it) that no production of t401's scope builds: a hooked
+//!   sort, or a sort of an anywhere symbol, an overload's argument, or a unit- or law-marked
+//!   symbol ([`Clause::InjectionsMeetUnruled`]): whether their injections meet at such elements
+//!   is t831 (2)'s unruled point. By the triangle every injected element is the injection of an
+//!   element of its own of some lower sort, and where one of the two is built in t401's scope,
+//!   t831 (1) states it apart from the other's image;
+//! - a written no-junk axiom that leaves out a subsort of its sort that no listed injection's
+//!   sort is above ([`Clause::NoJunkOmitsSubsort`]): with t401, the subsort's injected elements
+//!   are none of the listed generators', a contradiction where the subsort is inhabited, which
+//!   is not read.
+//!
+//! None of these is Outside, on two grounds. Where the catalogue leaves the reading unruled (two
+//! injections, a cycle, t831 (2)), the fact's reading is not settled, which is Unjudged by
+//! definition. Where nothing states the fact (an injection off the relation, a no-junk axiom
+//! against t401), the application concerned is not one of the text's values: the facts of a
+//! constructor-like symbol are required (Outside where unstated) because every application of
+//! it is a value, and whether two values are one element turns on them whatever the run; an
+//! injection at a pair the relation does not hold builds no value any written sentence gives a
+//! sort (in the real outputs it appears only in the premise of a generated sort predicate's
+//! owise equation, `isSort32(K)` matching `K` against `kseq(inj{Sort32, KItem}(X), dotk)`), and
+//! a step relies on it only where the run tries that sentence.
+//!
+//! A constructor-like symbol's apartness from the injected elements of each subsort of its sort
+//! is required with its other facts: t401 (1) states it unless the symbol is out of t401's scope
+//! (an anywhere symbol, a symbol of `SortK`), where a written F2 sentence must, else
+//! [`Clause::UnstatedFact`] as for any constructor-like apartness (downgraded where an unread
+//! axiom applies the symbol or the injection). A pair on a cycle is left to
+//! [`Clause::SubsortCycle`]. An overload's
+//! argument is linked to an injection by its written overload equation, which t401 (3) leaves
+//! unruled and Q21(a) found consistent, and is not required apart. A unit- or law-marked
+//! symbol is not, as above.
+//!
+//! Evaluated symbols. A function symbol (`function{}()`, or a hooked symbol) is evaluated by its
+//! equations or its hook, and a ground step relies on:
+//!
+//! - at most one value at each argument: `function{}()` states it
+//!   (kk:t244-eq-many-valued-no-functional [ruling.kore] (5), settled). The right side of each
+//!   equation is read for a form that may denote several elements, an `\or`, `\exists`,
+//!   `\top`, set variable or fixpoint at a term position ([`Clause::ManyValuedRightSide`],
+//!   Unjudged): with the bound it is a contradiction only where the alternatives are different
+//!   elements, which is not read. An `\or` of branches guarded by a one-valued condition equal
+//!   to `true` in one and `false` in the other (a lowered `#if`) is at most one element;
+//! - at least one value, where its equations are total: a written F1 sentence,
+//!   `functional{}()` (kk:t397-functional-attribute-alone) or `total{}()`
+//!   (kk:t464-total-attribute-alone, at least one; with `function{}()` exactly one,
+//!   kk:t465-total-with-function). A function with none of these is partial, and its
+//!   application at an argument no equation fixes is kk:t13-fn-no-equation's point, decided
+//!   (rest): no fact is left unstated, so nothing is required;
+//! - equation coverage, likewise t13's: an argument no equation covers is no missing fact.
+//!
+//! That two equations of one function applying at one argument give different values is a
+//! contradiction with `function{}()` that a ground run reaches and answers (no model); it is not
+//! a fact left unstated, and it is not read statically.
+//!
+//! An anywhere symbol heading an anywhere equation is evaluated at the arguments that equation
+//! applies to, and there the step relies on the equation. At the arguments its equations leave,
+//! its application is a value and a step relies on its one value (F1 or `functional{}()`), its
+//! one way (F3, or `injective{}()` unless a same-head equation repairs it; its own equations
+//! equate it, so `constructor{}()` states nothing, kk:t396-ctor-attribute-alone's constructors
+//! unless equated) and its being apart from its sort's other constructor-like and evaluated
+//! symbols and injected subsorts (F2 only: t401 leaves anywhere productions out). A fact of
+//! these neither written nor stated is [`Clause::EvaluatedFactUnstated`] (Unjudged): whether a
+//! run meets the symbol at an argument its equations leave is a property of the start and the
+//! run. A symbol of no argument with an equation whose premise is `\top` is evaluated at every
+//! argument and needs none of them.
+//!
+//! What Inside leaves out: the ground start (the caller's clause); contradictions reached only
+//! by evaluation (two equations at one argument, an `\or` right side's alternatives); and the
+//! facts above that a run relies on only where it reaches them, which are Unjudged reasons, not
+//! Inside, wherever the text leaves them unstated.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ast::VariableKind;
-use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort};
+use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
 use super::errata::{Declarations, Erratum, matching_in};
 use super::form_rewrites::{OVERLOAD_VS_NO_CONFUSION, equated_sites, overload_equation_declared};
 use super::query::{applied_symbols, attribute, sentence_attributes};
@@ -122,9 +215,8 @@ use super::stated_facts::{
 /// The verdict on a text's scope ([`kompile_boundary`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Verdict {
-    /// Every clause the checker reads holds, and it reads every axiom of the scope. The facts it
-    /// does not check (injections, evaluated symbols' facts) give no reason where nothing states
-    /// them, so this is an upper bound of the boundary's inside.
+    /// Every clause the checker reads holds, and it reads every axiom of the scope (see the
+    /// module documentation for what it leaves to the caller and the run).
     Inside,
     /// A clause of the decided boundary fails: each reason's clause is an Outside one
     /// ([`Clause::is_outside`]).
@@ -206,6 +298,49 @@ pub enum Clause {
     /// `constructor{}()`, which t396 makes one of the sort's generators. Whether the two
     /// contradict depends on the injections and the inhabited sorts, not read here.
     NoJunkOmitsConstructor,
+    /// Unjudged: the scope declares more than one symbol marked `sortInjection{}()`. The
+    /// conventions of kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are read
+    /// from the one injection a text declares; with several, which facts each has is not ruled
+    /// (kk:t841-several-sort-injections). The reason's symbols are the injections.
+    InjectionNotUnique,
+    /// Unjudged: an axiom carrying `subsort{A, B}()` is not the one-value sentence of
+    /// `inj{A, B}`: the attribute names a pair of the subsort relation that the sentence does
+    /// not write. The reason's symbols are `A` and `B`.
+    SubsortAxiomNotInjection,
+    /// Unjudged: a sentence of the theory applies the injection at a pair `A, B` that the
+    /// written subsort relation (closed under transitivity) does not hold. There no sentence and
+    /// no convention states the injection's one value, one way or apartness
+    /// (kk:t413-inj-no-subsort-pair); a step relies on them only where it builds or matches that
+    /// application. The reason's symbols are the injection, `A` and `B`.
+    InjectionOffRelation,
+    /// Unjudged: the written subsort relation has a cycle. kk:t401-inj-ctor-distinct's scope
+    /// leaves out a pair `S' < S` with `S` below or equal to `S'`, so its apartness facts are
+    /// not stated along the cycle. The reason's symbols are the sorts on cycles.
+    SubsortCycle,
+    /// Unjudged: two subsorts `S1`, `S2` of a sort `S` have a common lower sort, and `S1` has
+    /// elements no production in kk:t401-inj-ctor-distinct's scope builds (a hooked sort's, or
+    /// a symbol's that the scope leaves out). Whether `inj{S1, S}` and `inj{S2, S}` meet at
+    /// those elements is not ruled (kk:t831-inj-ctor-common-lower (2)). The reason's symbols
+    /// are `S`, `S1` and `S2`.
+    InjectionsMeetUnruled,
+    /// Unjudged: a written no-junk axiom of a sort leaves out a subsort the written relation
+    /// puts below it, and no listed injection's sort is above that subsort. The injected
+    /// elements of the subsort are apart from the listed constructors (kk:t401-inj-ctor-distinct),
+    /// so the two contradict where the subsort is inhabited, which is not read here. The
+    /// reason's symbols are the sort, then the subsorts left out.
+    NoJunkOmitsSubsort,
+    /// Unjudged: a fact of an evaluated anywhere symbol (one heading an anywhere equation) is
+    /// neither written nor stated. A step relies on it only at arguments the symbol's equations
+    /// leave, where its application is a value; whether a run reaches one is a property of the
+    /// start and the run. The reason's symbols are the symbol and, for [`Fact::Apart`], the
+    /// symbols or injections (`inj{S', S}`) it is not seen apart from.
+    EvaluatedFactUnstated(Fact),
+    /// Unjudged: an equation of an evaluated symbol has a right side that may denote several
+    /// elements by its form (an `\or`, `\exists`, `\top`, set variable or fixpoint at a term
+    /// position). With the symbol's at-most-one bound (`function{}()`, kk:t244-eq-many-valued-no-
+    /// functional) it is a contradiction only where the alternatives are different elements,
+    /// which is not read here. The reason's symbols are the head, and the form.
+    ManyValuedRightSide,
     /// Unjudged: the main module is not in the definition.
     MainModuleAbsent,
     /// Unjudged: a module of the scope imports a module the definition does not hold.
@@ -235,6 +370,14 @@ impl Clause {
             Self::LawOnConstructor => "law-on-constructor",
             Self::NoJunkUnstated => "no-junk-unstated",
             Self::NoJunkOmitsConstructor => "no-junk-omits-constructor",
+            Self::InjectionNotUnique => "injection-not-unique",
+            Self::SubsortAxiomNotInjection => "subsort-axiom-not-injection",
+            Self::InjectionOffRelation => "injection-off-relation",
+            Self::SubsortCycle => "subsort-cycle",
+            Self::InjectionsMeetUnruled => "injections-meet-unruled",
+            Self::NoJunkOmitsSubsort => "no-junk-omits-subsort",
+            Self::EvaluatedFactUnstated(_) => "evaluated-fact-unstated",
+            Self::ManyValuedRightSide => "many-valued-right-side",
             Self::MainModuleAbsent => "main-module-absent",
             Self::ImportAbsent => "import-absent",
         }
@@ -244,7 +387,9 @@ impl Clause {
     #[must_use]
     pub fn fact(&self) -> Option<Fact> {
         match self {
-            Self::UnstatedFact(fact) | Self::FactInUnreadAxiom(fact) => Some(*fact),
+            Self::UnstatedFact(fact)
+            | Self::FactInUnreadAxiom(fact)
+            | Self::EvaluatedFactUnstated(fact) => Some(*fact),
             _ => None,
         }
     }
@@ -308,6 +453,12 @@ pub struct BoundaryReading {
     pub unjudged: Vec<Reason>,
     /// Each sentence set aside as a repair: its module, position and repair.
     pub repairs: Vec<(String, usize, Repair)>,
+    /// The pairs of the written subsort relation, closed under transitivity: at each, the
+    /// injection's one way is stated by kk:t399-inj-coherence-convention alone.
+    pub subsort_pairs: usize,
+    /// The pairs of a constructor-like symbol and a subsort of its sort that
+    /// kk:t401-inj-ctor-distinct (1) alone states apart.
+    pub apart_by_t401: usize,
 }
 
 impl BoundaryReading {
@@ -340,6 +491,12 @@ const ANYWHERE: &str = "anywhere";
 const SIMPLIFICATION: &str = "simplification";
 const SYMBOL_OVERLOAD: &str = "symbol-overload";
 const UNIT: &str = "unit";
+const SORT_INJECTION: &str = "sortInjection";
+const SUBSORT: &str = "subsort";
+/// The sort of K sequences, which kk:t401-inj-ctor-distinct's scope leaves out.
+const SORT_K: &str = "SortK";
+/// The hooked Boolean sort, whose two literals a conditional right side tests.
+const SORT_BOOL: &str = "SortBool";
 /// Marks of a symbol that is no constructor: its applications are evaluated (a hook, an
 /// injection, a macro or an alias).
 const NOT_CONSTRUCTOR_MARKS: [&str; 7] = [
@@ -451,8 +608,8 @@ fn head(pattern: &Pattern) -> Option<&str> {
 enum Generator {
     /// The applications of a symbol of the sort, to every argument.
     Symbol(String),
-    /// The injections of a subsort, by its name as KORE writes it.
-    Injection(String),
+    /// The injections of a subsort.
+    Injection(Sort),
 }
 
 /// What one no-junk axiom of a sort states.
@@ -549,7 +706,7 @@ fn generator(
             Some(Generator::Symbol(symbol.name.clone()))
         }
         [sub, target] if target == sort && has(attributes, "sortInjection") => {
-            Some(Generator::Injection(sub.to_string()))
+            Some(Generator::Injection(sub.clone()))
         }
         _ => None,
     }
@@ -698,8 +855,16 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     let mut set_aside: BTreeSet<(&str, usize)> = BTreeSet::new();
     let mut overloads: Vec<(&str, usize, &str, &str, bool)> = Vec::new();
     let mut parametric_one_ways: BTreeSet<String> = BTreeSet::new();
-    let mut no_junk: BTreeMap<String, Vec<(&str, usize, NoJunk)>> = BTreeMap::new();
+    let mut no_junk: BTreeMap<&Sort, Vec<(&str, usize, NoJunk)>> = BTreeMap::new();
     let mut anywhere_evaluated: BTreeSet<&str> = BTreeSet::new();
+    // Claims and repairs: no sentences of the theory.
+    let mut not_theory: BTreeSet<(&str, usize)> = BTreeSet::new();
+    // The anywhere symbols a same-head anywhere equation repairs, and those an equation with a
+    // `\top` premise evaluates at every argument.
+    let mut same_head: BTreeSet<&str> = BTreeSet::new();
+    let mut evaluated_everywhere: BTreeSet<&str> = BTreeSet::new();
+    // The equations of evaluated symbols, as their head and right side, with their position.
+    let mut evaluations: Vec<(&str, usize, &str, &Pattern)> = Vec::new();
     for module in &scope {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::Axiom { pattern, .. } = sentence else {
@@ -709,11 +874,13 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             let position = (module.name.as_str(), index);
             if has(attributes, SIMPLIFICATION) {
                 set_aside.insert(position);
+                not_theory.insert(position);
             } else if let Some(erratum) = matching_in(&declarations, sentence) {
                 reading
                     .repairs
                     .push((module.name.clone(), index, Repair::Erratum(erratum)));
                 set_aside.insert(position);
+                not_theory.insert(position);
             } else if passed_silence(&declarations, sentence).is_some()
                 || stated_fact(&declarations, sentence).is_some()
             {
@@ -722,11 +889,10 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 parametric_one_ways.insert(symbol);
                 set_aside.insert(position);
             } else if let Some((sort, stated)) = no_junk_of(&declarations, sentence) {
-                no_junk.entry(sort.to_string()).or_default().push((
-                    module.name.as_str(),
-                    index,
-                    stated,
-                ));
+                no_junk
+                    .entry(sort)
+                    .or_default()
+                    .push((module.name.as_str(), index, stated));
                 set_aside.insert(position);
             } else if has(attributes, SYMBOL_OVERLOAD) {
                 let pair = overload_pair(attributes);
@@ -767,13 +933,26 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .collect();
                 if !equations.is_empty() {
                     set_aside.insert(position);
-                    for (left, _) in &equations {
-                        anywhere_evaluated.extend(head(left));
+                    let unconditional = match pattern.as_ref() {
+                        Pattern::Implies { left, .. } => all_top(left),
+                        _ => false,
+                    };
+                    for (left, right) in &equations {
+                        let Some(symbol) = head(left) else { continue };
+                        anywhere_evaluated.insert(symbol);
+                        evaluations.push((module.name.as_str(), index, symbol, right));
+                        if unconditional {
+                            evaluated_everywhere.insert(symbol);
+                        }
                     }
-                    if equations
-                        .iter()
-                        .any(|(left, right)| head(left).is_some() && head(left) == head(right))
-                    {
+                    let mut repaired = false;
+                    for (left, right) in &equations {
+                        if head(left).is_some() && head(left) == head(right) {
+                            same_head.extend(head(left));
+                            repaired = true;
+                        }
+                    }
+                    if repaired {
                         reading.repairs.push((
                             module.name.clone(),
                             index,
@@ -812,6 +991,11 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .iter()
                     .any(|head| function.contains(head) || marked_constructor.contains(head))
                 {
+                    for (left, right) in spine_equations(pattern) {
+                        if let Some(symbol) = head(left).filter(|h| function.contains(h)) {
+                            evaluations.push((module.name.as_str(), index, symbol, right));
+                        }
+                    }
                     Read::Judged
                 } else if !heads.is_empty() {
                     Read::Unread("unmarked-equation".to_owned())
@@ -880,6 +1064,117 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         });
     }
 
+    // The injection and its subsort relation (kk:t399-inj-coherence-convention [ruling.kore]
+    // (4)): the pairs the `subsort{A, B}()` attributes of the scope's axioms name, closed under
+    // transitivity, and the one symbol declared `sortInjection{}()`.
+    let injections: Vec<&Declared<'_>> = symbols
+        .iter()
+        .filter(|declared| has(declared.attributes, SORT_INJECTION))
+        .collect();
+    let injection_names: BTreeSet<&str> = injections.iter().map(|declared| declared.name).collect();
+    if let [_, second, ..] = injections.as_slice() {
+        reading.unjudged.push(Reason {
+            module: second.module.to_owned(),
+            sentence: Some(second.sentence),
+            clause: Clause::InjectionNotUnique,
+            symbols: injection_names
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect(),
+        });
+    }
+    let mut written_below: BTreeMap<&Sort, BTreeSet<&Sort>> = BTreeMap::new();
+    let mut subsort_at: BTreeMap<(&Sort, &Sort), (&str, usize)> = BTreeMap::new();
+    let mut first_subsort: Option<(&str, usize)> = None;
+    for module in &scope {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Some((sub, sup)) = subsort_pair(sentence_attributes(sentence)) else {
+                continue;
+            };
+            first_subsort.get_or_insert((module.name.as_str(), index));
+            if !injection_one_value(&injection_names, pattern, sub, sup) {
+                reading.unjudged.push(Reason {
+                    module: module.name.clone(),
+                    sentence: Some(index),
+                    clause: Clause::SubsortAxiomNotInjection,
+                    symbols: vec![sub.to_string(), sup.to_string()],
+                });
+            }
+            written_below.entry(sup).or_default().insert(sub);
+            subsort_at
+                .entry((sub, sup))
+                .or_insert((module.name.as_str(), index));
+        }
+    }
+    let relation = SubsortRelation::closing(&written_below);
+    reading.subsort_pairs = relation.lower.values().map(BTreeSet::len).sum();
+    let on_cycle: Vec<String> = relation
+        .lower
+        .keys()
+        .filter(|sort| relation.holds(sort, sort))
+        .map(ToString::to_string)
+        .collect();
+    // The cycle's reason is at the subsort axiom of a pair on it.
+    let cycle_at = subsort_at
+        .iter()
+        .filter(|((sub, sup), _)| relation.holds(sup, sub))
+        .map(|(_, at)| *at)
+        .min_by_key(|(_, index)| *index);
+    if let (Some((module, index)), false) = (cycle_at, on_cycle.is_empty()) {
+        reading.unjudged.push(Reason {
+            module: module.to_owned(),
+            sentence: Some(index),
+            clause: Clause::SubsortCycle,
+            symbols: on_cycle,
+        });
+    }
+    // Each injection a sentence of the theory applies at a pair of concrete sorts, first site.
+    let mut off_relation: BTreeMap<(&Sort, &Sort), (&str, usize, &str)> = BTreeMap::new();
+    for module in &scope {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let position = (module.name.as_str(), index);
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            if not_theory.contains(&position) || unread_positions.contains(&position) {
+                continue;
+            }
+            let mut work = vec![pattern.as_ref()];
+            while let Some(node) = work.pop() {
+                if let Pattern::Application { symbol, .. } = node
+                    && injection_names.contains(symbol.name.as_str())
+                    && let [sub, sup] = symbol.sort_parameters.as_slice()
+                    && concrete(sub)
+                    && concrete(sup)
+                    && !relation.holds(sub, sup)
+                {
+                    off_relation.entry((sub, sup)).or_insert((
+                        module.name.as_str(),
+                        index,
+                        symbol.name.as_str(),
+                    ));
+                }
+                work.extend(super::walk::children(node));
+            }
+        }
+    }
+    for ((sub, sup), (module, index, injection)) in off_relation {
+        reading.unjudged.push(Reason {
+            module: module.to_owned(),
+            sentence: Some(index),
+            clause: Clause::InjectionOffRelation,
+            symbols: vec![injection.to_owned(), sub.to_string(), sup.to_string()],
+        });
+    }
+    let injection_name = injections.first().map_or("inj", |declared| declared.name);
+    let overload_arguments: BTreeSet<&str> = overloads
+        .iter()
+        .flat_map(|(_, _, f, g, _)| [*f, *g])
+        .collect();
+
     // The facts each constructor-like symbol needs.
     let hooked_sorts = hooked_sorts(definition);
     let constructor_like: Vec<&Declared<'_>> = symbols
@@ -895,36 +1190,41 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     && sort_is_hooked(&hooked_sorts, declared.result_sort))
         })
         .collect();
-    let mut missing = |declared: &Declared<'_>, fact: Fact, others: Vec<&str>| {
-        let unread = std::iter::once(declared.name)
-            .chain(others.iter().copied())
-            .find_map(|name| unread_by_symbol.get(name));
-        let mut names: Vec<String> = std::iter::once(declared.name)
-            .chain(others.iter().copied())
-            .map(str::to_owned)
-            .collect();
-        let reason = |clause| Reason {
-            module: declared.module.to_owned(),
-            sentence: Some(declared.sentence),
-            clause,
-            symbols: Vec::new(),
-        };
-        match unread {
-            Some((module, index)) => {
-                names.push(format!("{module}#{index}"));
-                reading.unjudged.push(Reason {
+    // `others` are named in the reason. An unread axiom applying the symbol, one of the others
+    // or `extra` (the injection, whose image a reason names printed at its sorts) downgrades it.
+    let mut missing =
+        |declared: &Declared<'_>, fact: Fact, others: Vec<&str>, extra: Option<&str>| {
+            let unread = std::iter::once(declared.name)
+                .chain(others.iter().copied())
+                .chain(extra)
+                .find_map(|name| unread_by_symbol.get(name));
+            let mut names: Vec<String> = std::iter::once(declared.name)
+                .chain(others.iter().copied())
+                .map(str::to_owned)
+                .collect();
+            let reason = |clause| Reason {
+                module: declared.module.to_owned(),
+                sentence: Some(declared.sentence),
+                clause,
+                symbols: Vec::new(),
+            };
+            match unread {
+                Some((module, index)) => {
+                    names.push(format!("{module}#{index}"));
+                    reading.unjudged.push(Reason {
+                        symbols: names,
+                        ..reason(Clause::FactInUnreadAxiom(fact))
+                    });
+                }
+                None => reading.outside.push(Reason {
                     symbols: names,
-                    ..reason(Clause::FactInUnreadAxiom(fact))
-                });
+                    ..reason(Clause::UnstatedFact(fact))
+                }),
             }
-            None => reading.outside.push(Reason {
-                symbols: names,
-                ..reason(Clause::UnstatedFact(fact))
-            }),
-        }
-    };
+        };
     let mut laws: Vec<Reason> = Vec::new();
     let mut instances: Vec<Reason> = Vec::new();
+    let mut apart_by_t401 = 0;
     for (position, declared) in constructor_like.iter().enumerate() {
         let attributes = declared.attributes;
         if LAW_MARKS.iter().any(|law| has(attributes, law)) {
@@ -946,7 +1246,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     symbols: vec![declared.name.to_owned()],
                 });
             } else {
-                missing(declared, Fact::OneValue, Vec::new());
+                missing(declared, Fact::OneValue, Vec::new(), None);
             }
         }
         if unit_repaired(declared) {
@@ -959,7 +1259,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 || has(attributes, CONSTRUCTOR)
                 || has(attributes, INJECTIVE))
         {
-            missing(declared, Fact::OneWay, Vec::new());
+            missing(declared, Fact::OneWay, Vec::new(), None);
         }
         // Apart from the later constructor-like symbols of its sort.
         let unapart: Vec<&str> = constructor_like[position + 1..]
@@ -976,11 +1276,38 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             .collect();
         // One reason per partner, so that each pair is downgraded on its own unread axiom.
         for other in unapart {
-            missing(declared, Fact::Apart, vec![other]);
+            missing(declared, Fact::Apart, vec![other], None);
+        }
+        // Apart from the injected elements of each subsort of its sort: stated by
+        // kk:t401-inj-ctor-distinct (1) within its scope (no `anywhere{}()`, no overload
+        // argument, no unit or idem law, its sort not `SortK` and not below or equal to the
+        // subsort); an overload argument is linked to an injection by its written overload
+        // equation, which t401 (3) leaves unruled and Q21(a) found consistent.
+        if overload_arguments.contains(declared.name) {
+            continue;
+        }
+        let sort = declared.result_sort;
+        for sub in relation.below(sort) {
+            // A pair on a cycle of the relation is the cycle's matter (SubsortCycle).
+            if sub == sort || relation.holds(sort, sub) {
+                continue;
+            }
+            if !has(attributes, ANYWHERE) && !is_sort_k(sort) {
+                apart_by_t401 += 1;
+            } else if !facts.apart(declared.name, injection_name) {
+                let image = injection_at(injection_name, sub, sort);
+                missing(
+                    declared,
+                    Fact::Apart,
+                    vec![image.as_str()],
+                    Some(injection_name),
+                );
+            }
         }
     }
     reading.unjudged.extend(laws);
     reading.unjudged.extend(instances);
+    reading.apart_by_t401 = apart_by_t401;
 
     // No junk, for each sort of a constructor-like symbol.
     let mut sorts: Vec<&Sort> = Vec::new();
@@ -997,7 +1324,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             .filter(|declared| declared.result_sort == sort)
             .collect();
         let listed: Vec<(&str, usize, &BTreeSet<Generator>)> = no_junk
-            .get(&sort.to_string())
+            .get(sort)
             .into_iter()
             .flatten()
             .filter_map(|(module, index, stated)| match stated {
@@ -1044,6 +1371,165 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             });
         }
     }
+    // Injections whose images t831 (2) leaves unruled. By the triangle, an element of a subsort
+    // of `S` injected into `S` is the injection of an element native to some sort below `S`
+    // (built at that sort, not injected into it). Two native elements of incomparable sorts `X1`
+    // and `X2` below `S` are apart where `X1` and `X2` have no common lower sort (t401 (2)), or
+    // where either is built in t401's scope (t831 (1)); otherwise t831 (2) leaves them unruled.
+    // So the reason is at each such pair of sorts, both of which have native elements built
+    // out of t401's scope, once for the first `S` above both.
+    let unscoped_sorts: BTreeSet<&Sort> = symbols
+        .iter()
+        .filter(|declared| {
+            anywhere_evaluated.contains(declared.name)
+                || (constructor_like
+                    .iter()
+                    .any(|like| like.name == declared.name)
+                    && (has(declared.attributes, ANYWHERE)
+                        || overload_arguments.contains(declared.name)
+                        || has(declared.attributes, UNIT)
+                        || LAW_MARKS.iter().any(|law| has(declared.attributes, law))))
+        })
+        .map(|declared| declared.result_sort)
+        .collect();
+    let unscoped =
+        |sort: &Sort| unscoped_sorts.contains(sort) || sort_is_hooked(&hooked_sorts, sort);
+    let mut met: BTreeSet<(&Sort, &Sort)> = BTreeSet::new();
+    if let Some(fallback) = first_subsort {
+        for (sort, subs) in &relation.lower {
+            for (first, s1) in subs.iter().enumerate() {
+                for s2 in subs.iter().skip(first + 1) {
+                    if relation.holds(s1, s2) || relation.holds(s2, s1) {
+                        continue;
+                    }
+                    let common = relation.below(s1).any(|d| relation.holds(d, s2));
+                    if common && unscoped(s1) && unscoped(s2) && met.insert((s1, s2)) {
+                        let (module, index) =
+                            subsort_at.get(&(*s1, *sort)).copied().unwrap_or(fallback);
+                        reading.unjudged.push(Reason {
+                            module: module.to_owned(),
+                            sentence: Some(index),
+                            clause: Clause::InjectionsMeetUnruled,
+                            symbols: vec![sort.to_string(), s1.to_string(), s2.to_string()],
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    // A written no-junk axiom that leaves out a subsort of its sort.
+    for (sort, stated) in &no_junk {
+        for (module, index, stated) in stated {
+            let NoJunk::Listed(generators) = stated else {
+                continue;
+            };
+            let listed: Vec<&Sort> = generators
+                .iter()
+                .filter_map(|generator| match generator {
+                    Generator::Injection(sub) => Some(sub),
+                    Generator::Symbol(_) => None,
+                })
+                .collect();
+            let omitted: Vec<String> = relation
+                .below(sort)
+                .filter(|sub| {
+                    *sub != *sort
+                        && !listed
+                            .iter()
+                            .any(|above| above == sub || relation.holds(sub, above))
+                })
+                .map(ToString::to_string)
+                .collect();
+            if !omitted.is_empty() {
+                reading.unjudged.push(Reason {
+                    module: (*module).to_owned(),
+                    sentence: Some(*index),
+                    clause: Clause::NoJunkOmitsSubsort,
+                    symbols: std::iter::once(sort.to_string()).chain(omitted).collect(),
+                });
+            }
+        }
+    }
+
+    // The facts of an evaluated anywhere symbol, at the arguments its equations leave.
+    let evaluated: Vec<&Declared<'_>> = symbols
+        .iter()
+        .filter(|declared| {
+            anywhere_evaluated.contains(declared.name)
+                && !(declared.arity == 0 && evaluated_everywhere.contains(declared.name))
+        })
+        .collect();
+    for declared in &evaluated {
+        let attributes = declared.attributes;
+        let mut unstated = |fact: Fact, others: Vec<String>| {
+            reading.unjudged.push(Reason {
+                module: declared.module.to_owned(),
+                sentence: Some(declared.sentence),
+                clause: Clause::EvaluatedFactUnstated(fact),
+                symbols: std::iter::once(declared.name.to_owned())
+                    .chain(others)
+                    .collect(),
+            });
+        };
+        if !(facts.one_value(declared.name) || has(attributes, FUNCTIONAL)) {
+            unstated(Fact::OneValue, Vec::new());
+        }
+        // `injective{}()` states one way unless a same-head anywhere equation repairs it; the
+        // symbol's own equations equate it, so `constructor{}()` (kk:t396-ctor-attribute-alone,
+        // constructors unless equated) states nothing.
+        if declared.arity > 0
+            && !(facts.one_way(declared.name)
+                || parametric_one_ways.contains(declared.name)
+                || (has(attributes, INJECTIVE) && !same_head.contains(declared.name)))
+        {
+            unstated(Fact::OneWay, Vec::new());
+        }
+        let sort = declared.result_sort;
+        let mut unapart: Vec<String> = constructor_like
+            .iter()
+            .map(|other| other.name)
+            .chain(
+                evaluated
+                    .iter()
+                    .map(|other| other.name)
+                    .skip_while(|other| *other != declared.name)
+                    .skip(1),
+            )
+            .filter(|other| {
+                same_sort(&symbols, declared.name, other)
+                    && !overload_linked.contains(&(declared.name, *other))
+                    && !facts.apart(declared.name, other)
+            })
+            .map(str::to_owned)
+            .collect();
+        if !facts.apart(declared.name, injection_name) {
+            unapart.extend(
+                relation
+                    .below(sort)
+                    .map(|sub| injection_at(injection_name, sub, sort)),
+            );
+        }
+        if !unapart.is_empty() {
+            unstated(Fact::Apart, unapart);
+        }
+    }
+
+    // The right sides of evaluated symbols' equations.
+    let mut many_valued: BTreeSet<(&str, usize)> = BTreeSet::new();
+    for &(module, index, symbol, right) in &evaluations {
+        if let Err(form) = one_valued_by_form(right)
+            && many_valued.insert((module, index))
+        {
+            reading.unjudged.push(Reason {
+                module: module.to_owned(),
+                sentence: Some(index),
+                clause: Clause::ManyValuedRightSide,
+                symbols: vec![symbol.to_owned(), form.to_owned()],
+            });
+        }
+    }
+
     let order = |reasons: &mut Vec<Reason>| {
         let module_order: BTreeMap<&str, usize> = definition
             .modules
@@ -1069,6 +1555,217 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     order(&mut reading.outside);
     order(&mut reading.unjudged);
     reading
+}
+
+/// Whether `pattern` is `\top`, or an `\and` of `\top`s: a premise that holds everywhere.
+fn all_top(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Top { .. } => true,
+        Pattern::And { arguments, .. } => arguments.iter().all(all_top),
+        _ => false,
+    }
+}
+
+/// Whether `pattern` is a predicate by its form: built from `\top`, `\bottom`, `\equals`,
+/// `\in`, `\ceil` and `\floor` by the propositional connectives and quantifiers. A predicate
+/// denotes the whole carrier or nothing, so it only restricts a term it is conjoined with.
+fn is_predicate(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. } => true,
+        Pattern::Not { argument, .. } => is_predicate(argument),
+        Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => {
+            arguments.iter().all(is_predicate)
+        }
+        Pattern::Implies { left, right, .. } | Pattern::Iff { left, right, .. } => {
+            is_predicate(left) && is_predicate(right)
+        }
+        Pattern::Exists { body, .. } | Pattern::Forall { body, .. } => is_predicate(body),
+        _ => false,
+    }
+}
+
+/// Whether a right side denotes at most one element at each valuation by its form, given that
+/// each symbol it applies does: element variables, domain values, `\bottom` and applications
+/// of such, and an `\and` of such a term with predicates or other terms. Otherwise the
+/// connective that may give several elements.
+fn one_valued_by_form(pattern: &Pattern) -> Result<(), &'static str> {
+    match pattern {
+        Pattern::Variable(variable) => match variable.kind {
+            VariableKind::Element => Ok(()),
+            VariableKind::Set => Err("set-variable"),
+        },
+        Pattern::DomainValue { .. } | Pattern::String(_) | Pattern::Bottom { .. } => Ok(()),
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. } => {
+            arguments.iter().try_for_each(one_valued_by_form)
+        }
+        Pattern::And { arguments, .. } => {
+            let mut terms = arguments.iter().filter(|operand| !is_predicate(operand));
+            let Some(first) = terms.next() else {
+                return Err("top");
+            };
+            let first = one_valued_by_form(first);
+            if first.is_ok() || terms.any(|term| one_valued_by_form(term).is_ok()) {
+                Ok(())
+            } else {
+                first
+            }
+        }
+        Pattern::Or { arguments, .. } if exclusive_alternatives(arguments) => Ok(()),
+        other => Err(connective(other)),
+    }
+}
+
+/// Whether the disjuncts of an `\or` each denote at most one element and at most one of them
+/// any element at each valuation: each is `\and(\equals(v, c), t)` (in either order), with
+/// one condition `c` for all of them, each `v` a different one of the Boolean literals
+/// `\dv{SortBool{}}("true")` and `\dv{SortBool{}}("false")`, and each `t` one-valued by its
+/// form. This is the form a conditional right side takes (an `#if` lowered to its two guarded
+/// branches). The two literals are two different elements of the hooked Boolean sort, so `c`,
+/// at most one element at each valuation (one-valued by its form), equals at most one of them:
+/// at most one disjunct is not empty.
+fn exclusive_alternatives(disjuncts: &[Pattern]) -> bool {
+    let mut condition: Option<&Pattern> = None;
+    let mut values: Vec<&Pattern> = Vec::new();
+    for disjunct in disjuncts {
+        let Pattern::And { arguments, .. } = disjunct else {
+            return false;
+        };
+        let [first, second] = arguments.as_slice() else {
+            return false;
+        };
+        let (guard, term) = if is_predicate(first) {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        let Pattern::Equals { left, right, .. } = guard else {
+            return false;
+        };
+        let (value, tested) = match (left.as_ref(), right.as_ref()) {
+            (value @ Pattern::DomainValue { .. }, tested) => (value, tested),
+            (tested, value @ Pattern::DomainValue { .. }) => (value, tested),
+            _ => return false,
+        };
+        let boolean = matches!(value, Pattern::DomainValue { sort, value }
+            if matches!(sort, Sort::Application { name, arguments }
+                if name == SORT_BOOL && arguments.is_empty())
+                && matches!(value.as_utf8(), Ok("true" | "false")));
+        if !boolean {
+            return false;
+        }
+        if one_valued_by_form(term).is_err() || one_valued_by_form(tested).is_err() {
+            return false;
+        }
+        match condition {
+            None => condition = Some(tested),
+            Some(seen) if seen == tested => {}
+            Some(_) => return false,
+        }
+        if values.contains(&value) {
+            return false;
+        }
+        values.push(value);
+    }
+    !values.is_empty()
+}
+
+/// The pair `(A, B)` an axiom's `subsort{A, B}()` attribute names.
+fn subsort_pair(attributes: &Attributes) -> Option<(&Sort, &Sort)> {
+    let Some(Pattern::Application { symbol, .. }) = attribute(attributes, SUBSORT) else {
+        return None;
+    };
+    match symbol.sort_parameters.as_slice() {
+        [sub, sup] => Some((sub, sup)),
+        _ => None,
+    }
+}
+
+/// Whether `pattern` is the one-value sentence of an injection at `sub, sup`:
+/// `\exists{R}(V:sup, \equals{sup, R}(V:sup, inj{sub, sup}(X:sub)))`, `X` an element variable.
+fn injection_one_value(
+    injections: &BTreeSet<&str>,
+    pattern: &Pattern,
+    sub: &Sort,
+    sup: &Sort,
+) -> bool {
+    let Pattern::Exists { variable, body, .. } = pattern else {
+        return false;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return false;
+    };
+    let bound = matches!(left.as_ref(), Pattern::Variable(value)
+        if value.name == variable.name && value.sort == *sup && variable.sort == *sup);
+    let applied = matches!(right.as_ref(), Pattern::Application { symbol, arguments }
+        if injections.contains(symbol.name.as_str())
+            && symbol.sort_parameters.len() == 2
+            && symbol.sort_parameters[0] == *sub
+            && symbol.sort_parameters[1] == *sup
+            && matches!(arguments.as_slice(), [Pattern::Variable(argument)]
+                if argument.kind == VariableKind::Element && argument.sort == *sub));
+    bound && applied
+}
+
+/// Whether `sort` holds no sort variable.
+fn concrete(sort: &Sort) -> bool {
+    match sort {
+        Sort::Variable(_) => false,
+        Sort::Application { arguments, .. } => arguments.iter().all(concrete),
+    }
+}
+
+/// The written subsort relation, closed under transitivity: for each sort, the sorts below it.
+struct SubsortRelation<'d> {
+    lower: BTreeMap<&'d Sort, BTreeSet<&'d Sort>>,
+}
+
+impl<'d> SubsortRelation<'d> {
+    fn closing(written_below: &BTreeMap<&'d Sort, BTreeSet<&'d Sort>>) -> Self {
+        let mut lower = BTreeMap::new();
+        for (sup, subs) in written_below {
+            let mut seen: BTreeSet<&Sort> = BTreeSet::new();
+            let mut work: Vec<&Sort> = subs.iter().copied().collect();
+            while let Some(sub) = work.pop() {
+                if seen.insert(sub)
+                    && let Some(next) = written_below.get(sub)
+                {
+                    work.extend(next.iter().copied());
+                }
+            }
+            lower.insert(*sup, seen);
+        }
+        Self { lower }
+    }
+
+    /// Whether `sub < sup` in the relation.
+    fn holds(&self, sub: &Sort, sup: &Sort) -> bool {
+        self.lower.get(sup).is_some_and(|below| below.contains(sub))
+    }
+
+    /// The sorts below `sup`.
+    fn below<'r>(&'r self, sup: &Sort) -> impl Iterator<Item = &'d Sort> + 'r {
+        self.lower.get(sup).into_iter().flatten().copied()
+    }
+}
+
+/// Whether `sort` is `SortK`, the sort of K sequences.
+fn is_sort_k(sort: &Sort) -> bool {
+    matches!(sort, Sort::Application { name, arguments } if name == SORT_K && arguments.is_empty())
+}
+
+/// The injection `injection` at `sub, sup`, printed, as a reason names it.
+fn injection_at(injection: &str, sub: &Sort, sup: &Sort) -> String {
+    Symbol {
+        name: injection.to_owned(),
+        sort_parameters: vec![sub.clone(), sup.clone()],
+    }
+    .to_string()
 }
 
 /// Whether a declaration is a function's: marked `function{}()`.

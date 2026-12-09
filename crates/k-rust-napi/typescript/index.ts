@@ -4629,10 +4629,15 @@ export interface KoreBoundaryReason {
    * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
    * `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
    * `no-junk-unstated` (symbols: the sort, then its symbols without `constructor{}()`),
-   * `no-junk-omits-constructor`, `main-module-absent`, `import-absent`.
+   * `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
+   * `injection-off-relation` (symbols: the injection and its two sorts), `subsort-cycle`,
+   * `injections-meet-unruled` (the sort and its two subsorts), `no-junk-omits-subsort`,
+   * `evaluated-fact-unstated` (an anywhere symbol's fact at the arguments its equations leave),
+   * `many-valued-right-side` (the head and the connective), `main-module-absent`,
+   * `import-absent`.
    */
   clause: string
-  /** For `unstated-fact` and `fact-in-unread-axiom`: the fact; else `null`. */
+  /** For `unstated-fact`, `fact-in-unread-axiom` and `evaluated-fact-unstated`: the fact; else `null`. */
   fact: 'one-value' | 'one-way' | 'apart' | null
   /**
    * For `unread-axiom`: its form, `overload`, `unmarked-equation`, `named-silence`, or the
@@ -4661,6 +4666,13 @@ export interface KoreBoundary {
   repairs: { module: string; sentence: number; entry: string }[]
   /** The modules reached from the main module, in the order the text writes them. */
   scope: string[]
+  /**
+   * The injection facts the settled conventions alone state: the pairs of the written subsort
+   * relation, closed under transitivity (kk:t399-inj-coherence-convention: the injection is
+   * one-to-one at each), and the constructor and subsort pairs kk:t401-inj-ctor-distinct states
+   * apart.
+   */
+  conventions: { subsortPairs: number; apartByT401: number }
 }
 
 /**
