@@ -1078,11 +1078,11 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       if (p.end.key === 'open' && !p.end.decided) return 'open'
       const v = movedOf(p.path) ? undefined : expectationOf.get(p.path)
       // A document that holds at a ticket answer (BOUNDARY, P3_BESIDE) is a ticket; one that holds at a
-      // value beside a P3 record (P3_BESIDE: the end is nomodel, kore.k answered finals) is no record of
+      // value or an open set beside a P3 record (P3_BESIDE: the end is nomodel, kore.k answered finals or open) is no record of
       // the decision, information only.
       const kinds = kindsOf.get(p.path) ?? []
       if (v === 'holds' && kinds.includes('ticket')) return 'ticket'
-      if (v === 'holds' && p.end.key === 'nomodel' && kinds.includes('finals')) return 'no-record'
+      if (v === 'holds' && p.end.key === 'nomodel' && (kinds.includes('finals') || kinds.includes('open-point'))) return 'no-record'
       return v === 'holds' ? 'decided' : v === 'does-not-hold' ? 'differs' : v === 'waived' ? 'ticket' : 'no-record'
     }
 
