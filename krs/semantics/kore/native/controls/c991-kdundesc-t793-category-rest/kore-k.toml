@@ -30,6 +30,21 @@
 #   kk:t793-string-category-results's own row, decided as t468's row random-and-uuid-results is).
 #   What this control tells. t793-closure-none-taken (no value at any argument) gives go no successor under
 #   applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
+#   t03 in the strict end (CTRLT03, 2026-12-10). The argument above already reads t03 at its default
+#   applied-blocks ("under closure-none cat("A") has no value and go has no final, {}"). go's one rewrite axiom has no requires and no competitor. Where cat("A") has
+#   no value, its right side c(cat("A")) denotes nothing, so the axiom gives go no successor
+#   (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's question.
+#   kk:t06-final-configuration states that a configuration to which no rule can be applied is final, and
+#   leaves to t03 whether a rule applies when its result has no value. Under applied-blocks the axiom
+#   applied and gave nothing, so go is not final: {}. Under undefined-rhs-does-not-block the axiom was
+#   tried and failed, no other rule is left, and go is final: {go}. So in a model where cat("A") has no
+#   value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
+#   applied-blocks one. Under rest too, the one final c(cat("A")) with its definedness condition absorbed is the
+#   end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in each
+#   model where cat("A") has no value. The strict end is therefore open on t03 beside t793, as at
+#   native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
+#   applied-blocks (registry parameter rule-blocks-with-undefined-result) beside string-category-results's rest, and its
+#   finals are unchanged.
 
 [inputs]
 DEF = { "$file" = "c991-kdundesc-t793-category-rest.kore" }

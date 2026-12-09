@@ -544,6 +544,8 @@ float-literal-underflow-range-taken = ["hooks"]
 t804-rest-taken = ["defaults"]
 t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
+# N3EQ: t849's point infinite-operand, decided infinity-limit; its reading unnamed-or-none.
+t849-infinite-operand-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
 # KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);

@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5644-n2gap-lengthmint-parametric.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N2GAP (2026-12-10): the hook BYTES.lengthMInt in the shape real output uses it. Every kompiled text
+#   that imports BYTES-HOOKED declares lengthBytes at the sort parameter Width, (Bytes) : MInt{Width}, with
+#   function{}(), functional{}(), total{}() and hook{}("BYTES.lengthMInt"), and writes its functional
+#   sentence at that parameter, axiom{R, SortWidth} (31 of the 440 reference kompile outputs inside the
+#   boundary; n1/REAL-CENSUS.json). The controls that applied the hook before (c1640 to c1642) are outside
+#   the boundary, their constructors not K-shaped, and none wrote the parametric sentence.
+#   The text (a bare :N is a line of c5644-n2gap-lengthmint-parametric.kore): the sort S; Bytes declared
+#   with hook{}("BYTES.Bytes") (:5); MInt at one sort parameter, declared with hook{}("MINT.MInt") (:6);
+#   Sort64 declared with nat{}("64") (:8); the constructors go and c : MInt{Sort64} -> S with every
+#   sentence kompile writes of them (:9-10, :13-17); lengthBytes as above (:11); its functional sentence at
+#   the parameter (:19); and one rewrite axiom r, go => c(lengthBytes{Sort64}("abc")), the Bytes literal
+#   of the three bytes 97, 98, 99 (:21). The start is go, ground.
+#   The instance. lengthBytes{Sort64} is the declaration with SortWidth replaced by Sort64, (Bytes) :
+#   MInt{Sort64}, an instance of K's {Width} MInt{Width} ::= lengthBytes(Bytes) (domains.md:2206), at which
+#   K's text states lengthBytes as at a declaration without sort parameters
+#   (kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2), per instance). The functional sentence
+#   at the parameter holds at every instance, Sort64 among them: lengthBytes{Sort64} at each Bytes is one
+#   element.
+#   The width. Sort64's two marks, its name Sort followed by 64 and nat{}("64"), give one width, so under
+#   every reading of kk:t800-mint-kore-width Sort64 writes 64 ((4)); no MInt literal is written, so (3a)
+#   does not bear.
+#   The value. "abc" is the three bytes 97, 98, 99 (kk:t405-hook-attribute [ruling.kore] (3);
+#   kk:t835-bytes-end-written-form), so its length is 3 (domains.md:2201-2202). 3 < 2^63: 3 is both the
+#   unsigned and the signed value of one machine integer of 64 bits, so no reading of
+#   kk:t538-bytes-mint-signedness parts it ((9)): lengthBytes{Sort64}("abc") is that machine integer, 3p64
+#   in its one spelling (kk:t800-mint-kore-width). go's one successor is c(3p64)
+#   (kk:t02-step-successors), which no left side holds (go is apart from every c-term): final
+#   (kk:t06-final-configuration). The end: the one final c(3p64), with no point open.
+#   What this control tells. A reader that refused or ticketed the sort-parametric functional sentence
+#   kompile writes in every text that imports BYTES-HOOKED, or read lengthBytes at no instance, would
+#   leave this end.
+
+[inputs]
+DEF = { "$file" = "c5644-n2gap-lengthmint-parametric.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5644-N2GAP-LENGTHMINT-PARAMETRIC"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort64\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"3p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

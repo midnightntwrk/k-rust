@@ -3939,8 +3939,8 @@ module KORE-NATIVE
   // element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal denies
   // (native/controls/c5298-reach-membership-collapse-nomodel, whose default end is nomodel{t407}; main
   // at 1735bc7efa read T outside g's cone, the family clean, and answered the start's finals there, a
-  // wrong value; c5232, the same with X:T = Y:T, answered them at 7b1de56910, and since LAWGUARD2 that
-  // equation ties the pair). The direction matters: the map runs from the reached sort A
+  // wrong value; c5232, the same with X:T = Y:T, answered them at 7b1de56910; LAWGUARD2's tie of the
+  // pair, which withheld them, was carved out as P3, TIEP3). The direction matters: the map runs from the reached sort A
   // into T. A map h from A into T that is not one way carries nothing back: T one element makes h
   // constant, which every A allows (native/controls/c5297-reach-non-injective-map-value, whose end is
   // the start's finals); and a
@@ -4845,7 +4845,7 @@ module KORE-NATIVE
     => ovlInvDecides(Fa, invHit(Q, I, S1, S2, C, true)) andBool ovlGenOne(P, Q, I, S1, S2)
   rule ovlGenBy(_, _, _) => false [owise]
   rule ovlInvDecides(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, _:Int, true))
-    => tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
+    => oneWayWhy(Fa, Q) ==K noWhy andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlInvDecides(_, _) => false [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
@@ -5645,613 +5645,24 @@ module KORE-NATIVE
   rule ctorOneWayAt(Fu, At, F:KoreSymbolId) => t396Reaches(Fu, F) andBool ctorOneWay(Fu, At, F)
   rule ctorApartAt(Fu, At, F:KoreSymbolId, G:KoreSymbolId) => t396Reaches(Fu, F) andBool t396Reaches(Fu, G) andBool ctorApart(Fu, At, F, G)
   //
-  // ---- apartness tied by a written equation (LAWGUARD; k-rust-a8's ruling of 2026-12-04: an
-  //      interim withhold, its own soundness land)
+  // ---- decided facts beside written equations (TIEP3, 2026-12-10: LAWGUARD's guard carved out as P3)
   //
   // The run decides "apart, so no match" or "one way, so the arguments decide" from a fact some
   // source states: a written sentence, kk:t396-ctor-attribute-alone's apart and one-way facts,
   // kk:t493-injective-attribute-alone's and kk:t801-injective-function-symbol's one-way facts,
-  // kk:t401-inj-ctor-distinct's convention sentence, kk:t407-overload-uncovered's overload-equal. The
-  // unless-equated defaults withhold their facts at a symbol heading the LEFT side of a no-claim
-  // equation (equatedOf, above); t401's scope test reads attributes only; a written fact and t407's
-  // pick read no equation. A written equation can contradict each of them, and where it does the
-  // text has no model and any value the run answers from the fact is a wrong value
-  // (native/controls/c5183: g(inj(X), Y) = inj(X) beside t401's g apart from inj; c5184: K = c(K, e())
-  // beside t396's c apart from a). Every written axiom holds at every valuation, and an equality
-  // holds exactly where its two sides denote one set (introduction-to-matching-logic.tex:880-885). So
-  // where a stated no-claim equation has a side headed by F and the other side
-  //   - a variable (tiedVar(F)): at each valuation of the variable F's term denotes that element, so
-  //     every element of the sort may be an F-term's: F's apartness from any symbol of the sort, and
-  //     F's one way (c(a, e()) and c(e(), a) both a's element under the two unit-shaped laws), may be
-  //     contradicted;
-  //   - headed by G (tiedPair(F, G)): an F-term and a G-term share an element, so F apart from G may
-  //     be contradicted, and where G is F, F's one way.
-  // LAWGUARD read each equation's own pair; LAWGUARD2 (below) reads the closure of the ties, and a
-  // function's one equation f(X) = c(X) still gives only tiedPair(f, c) and tiedPair(c, f), which no
-  // verdict at c and a third symbol reads (it gives f's terms c's values and narrows no model at c's
-  // facts: in every model of the rest f may be interpreted by its equations, as a function symbol
-  // is), and a written comm-shaped c(X, Y) = c(Y, X) gives tiedPair(c, c), which withholds c's one way
-  // and leaves c's t401 apartness from the injections, which the law cannot contradict. The items are
-  // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
-  // premise whatever the premise, as the first operand of the body's \and, through a top-level
-  // \forall prefix; each side read up to \and(_, P), P a predicate, C19TIE below), so an equation under a premise or a \forall
-  // is read too, and so is a written meet, a sentence that holds only where two patterns share an
-  // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
-  // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
-  // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
-  // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
-  // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
-  // verdict is never apart (two members, rule [t407-family-apart-uncovered]).
-  // The guard: a verdict of the run that the facts decide (noWhy) at a tied pair (apartTied) or a tied
-  // symbol of one argument or more (oneWayTied: one way at no argument is no claim) is withheld as
-  // KK-APART-TIED-BY-EQUATION (tiedApartWhy, tiedOneWayWhy); a verdict already undecided passes
-  // through unchanged, so section 5b's splits on the unstated fact stay. It is read at the matcher's
-  // entries (apartAt, section 18, for two heads: written, t396, t407 and t401 alike; oneWayAt, section
-  // 16, at no sort argument; cycFam, section 4's cycle reader, which needs its constructor one way),
-  // and at the readers that take a decided fact as a reason to go on: the overload preimage (ovlCaseN,
-  // ovlInvDecides) and the meet pair of a conditioned end (meetPairOf). The whole-text no-model checks
-  // that once read the facts unguarded (NOMODEL, FINCARRIER, t833's, GATEREAD2's, the closure's
-  // clash) went with P3CUT2: a meeting of the facts is a no model of the text, which is P3's.
-  // LAWGUARD2 (k-rust-a8's ruling of 2026-12-04: the guard reads the CLOSURE of the ties, its own
-  // soundness land after LAWGUARD) reads what the pairwise trigger left out:
-  //   (1) a tie through a third term. A tie is about one element: an equation A = B says that at
-  //       each valuation A and B denote one set, so the element an A-term denotes is a B-term's.
-  //       Two equations join their heads only where they speak of the same element: d = P(a, v)
-  //       and d = c (native/controls/c4983) make P(a, v), d and c one element, since d() is one
-  //       term whatever the equation, so P is tied with c. Through a head with arguments the
-  //       same holds only where the two terms can be one term: f(a) = c and f(b) = d state no
-  //       c = d, since f(a) and f(b) are two terms at different arguments, and an interpretation
-  //       may give them two elements (f a function, interpreted by its equations, as anywhere
-  //       else); but f(X) = c(X) and f(Y) = d(Y) at X := Y := x make c(x) and d(x) f(x)'s one
-  //       element. So the closure joins the sides of two equations (tSame) where they have one head
-  //       and, at each argument, the two arguments may be one element (tMay): one is a variable
-  //       (or a pattern no head decides, conservatively), or both are terms of one head whose
-  //       arguments may be one, or of two heads already joined (forced to share an element by
-  //       the equations read so far), or the same \dv; two \dv literals of one sort, two
-  //       unjoined heads, are not forced to be one element, and the closure does not join there.
-  //       This is the congruence closure of the equations read at the heads, an over-reading
-  //       of the forced equalities (a premise is read as possibly true, so f(X) = c requires P
-  //       and f(X) = d requires Q join c and d whatever P and Q: refinable where the premises
-  //       are disjoint). One disjointness is read (C95TIE, rule [lawguard2-premise-argument]): a
-  //       side's argument X bound by a premise conjunct \in(X, P) is read as P, so kompile's
-  //       f(X0) = c where X0 is in a and f(X0) = d where X0 is in b are read as f(a) = c and
-  //       f(b) = d. A function f with one equation ties only f with its right side's head;
-  //       nothing joins c with a third symbol through f unless another side headed by f may be
-  //       the same term (rule [lawguard2-tie-closure], tiedFix).
-  //   (2) an equation of two different variables X = Y of sort S, under any prefix or premise: at
-  //       every valuation X's element is Y's, so the carrier of S has at most one element and
-  //       every two symbols of S, or of a sort below it (injected one to one into S), share it:
-  //       tiedSort(S) (rule [lawguard2-one-element-carrier]), read at every symbol (tiedSortAt,
-  //       conservatively).
-  //   (3) a \dv side: the other side's head F denotes a domain value somewhere (tiedDv(F)), so a
-  //       verdict that F's term is apart from a domain value is withheld (rule [lawguard2-dv-tied]
-  //       at dvMatch). Two \dv literals of one sort stay apart (no item ties two literals).
-  //   (4) a connective side (\or, \and other than \and(T, P) with P a predicate, \not, \exists, \ceil, ..): what
-  //       it denotes is not read, so the other side's head is taken tied with every head of the
-  //       sort, as at a variable side (tiedVar; conservative, refinable per connective). An empty
-  //       side (\bottom, or an \and with an empty operand) is no connective: the equation joins
-  //       nothing (rule [lawguard2-empty-side]).
-  //   (5) one way: an F-side of F with arguments that has a variable which neither the other
-  //       side nor the premise has (d() = c(X), d(X) = c(X, Y)) makes F's terms at two values
-  //       of that variable one element, so F's one way may be contradicted: tiedPair(F, F) (rule
-  //       [lawguard2-one-way-free-var]). Kompiled function equations bind the right side's
-  //       variables in the premise (\in(X0, VarX)), which therefore counts. The closure gives
-  //       tiedPair(F, F) too where one class holds two F-sides whose arguments are not forced
-  //       one (d = c(a), d = c(b)).
-  //   (6) the other readers that decide "apart" (a value, never a no model) from such a fact:
-  //       t332's terms-only verdict (an overload family's constructor Q against inj(n): withheld
-  //       where a tie not made by the overload axioms alone joins Q and the injection, since the
-  //       overload axiom and P's equation are what t332 reads; rule [lawguard2-t332-tied]),
-  //       RANGEMAP's element one way ([t469-element-apart-argument], rule [lawguard2-rm-tied]),
-  //       t401 (2)'s two injections apart (matchOther, rule [lawguard2-inj-inj-tied]) and an
-  //       application against a literal (dvMatch, rule [lawguard2-dv-tied]). lawHeads and
-  //       lawOneWay (ACFIX) stay unguarded: their apart verdict decides a no model (two law-equal
-  //       values apart), and their facts are written ones or t396's default, whose unless-equated
-  //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
-  //       lawHeads); ccDeclOk and ccClashPair likewise.
-  // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
-  // c(Z)), two \dv literals equated, a premise's disjointness other than its \in bindings of a side's
-  // arguments (C95TIE: \equals conjuncts, requires clauses, an owise premise's negation); a meet sentence after the first
-  // operand of an \and that starts with an \equals, a conjunction nested in a \ceil(\and(..))'s
-  // operands, a bare application asserted, and any sentence form not listed (the safe reading
-  // would tie every head of an unlisted form: a whitelist of the forms known to state no meet).
-  // Not read either: kk:t396-ctor-attribute-alone's and t493's unless-equated criterion (equatedOf,
-  // equatedSym) reads \equals forms only, so a meet leaves its constructors free there (ctorApart,
-  // ctorOneWay, njOneWayFree, cycSortClean, ovlOutside); the matcher's apart verdict is withheld
-  // by the meet's tie item instead.
-  // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
-  // the guard removed; killers c5183 and c5184.
-  syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
-                  | tiedPair(KoreSymbolId, KoreSymbolId)   [symbol(tiedPair)]
-                  | tiedDv(KoreSymbolId)                   [symbol(tiedDv)]
-                  | tiedSort(KoreSort)                     [symbol(tiedSort)]
-                  | "tiedSortSome"                         [symbol(tiedSortSome)]
-                  | tiedOther(KoreSymbolId, KoreSymbolId)  [symbol(tiedOther)]      // tiedPair by a class with an edge of no overload axiom
-                  | tiedVarOther(KoreSymbolId)             [symbol(tiedVarOther)]   // tiedVar likewise
-                  | "writtenRead"                          [symbol(writtenRead)]    // WRITTENVAL: a written apart pair is read though tied
-  syntax TieSide ::= tside(KorePattern, KorePattern, Set, Map) [symbol(tside)]   // a side, the other side, the variables of the other side and the premise, the premise's \in bindings (tPremIn)
-  syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool, Map) [symbol(tedge)]   // .., whether an overload axiom's, ..
-  syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool, List) [symbol(tcls)]   // heads, sides as read (C95TIE), a variable or connective side, a \dv side, an edge of no overload axiom, the sides as written
-  syntax TieStep ::= tmerged(List)                         [symbol(tmerged)]
-                   | "tstable"                             [symbol(tstable)]
-  syntax List ::= tiedBy(KorePattern)                      [function, total, symbol(tiedBy)]      // a stated axiom's body
-                | tiedSides(KorePattern, KorePattern)      [function, total, symbol(tiedSides)]
-                | tiedSide(KorePattern, KorePattern)       [function, total, symbol(tiedSide)]    // a side, the other side
-                | tiedPrem(KorePattern, List)              [function, total, symbol(tiedPrem)]    // a premise, the sides under it
-                | tiedPremAll(Set, Map, List)              [function, total, symbol(tiedPremAll)]
-  rule tiedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedSides(A, B)
-  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => tiedPrem(Q, tiedSides(A, B))
-  rule tiedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => tiedBy(P)
-  rule tiedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) )) => tiedSides(A, B)
-  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
-    => tiedPrem(Q, tiedSides(A, B))
-  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
-    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
-  // MEETTIE: the sentences that hold only where two patterns share an element, no \equals (above,
-  // "a written meet"). Each gives its pairs through tiedMeet, the one site.
-  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedAsserted(S, Ps)
-    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) ==K \and { S } ( Ps )
-  rule tiedBy(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedMeet(A, B)
-  rule tiedBy(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) )) => tiedMeets(Ps)
-  rule tiedBy(\floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => tiedBy(P)
-  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , P:KorePattern )) => tiedPrem(Q, tiedBy(P))
-    requires tMeetForm(P)
-  rule tiedBy(_) => .List [owise]
-  // A written meet (MEETTIE; KCore's t836 (f) as widened on 2026-12-05: written sentences make two
-  // applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
-  // t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..)).
-  // A tie item states only that two heads' terms MAY share an element, which is what withholds an
-  // apart verdict; it never decides a match. An \equals is one such sentence; so is every sentence
-  // that holds only where the two patterns meet, and by the meaning of each form
-  // (introduction-to-matching-logic.tex:704-736, 880-885: an axiom holds where it denotes the whole
-  // carrier, \and is intersection, \ceil(P) is the whole carrier where P is non-empty and empty
-  // elsewhere, \floor(P) = \not(\ceil(\not(P))), \in(A, B) = \ceil(\and(A, B))):
-  //   - \in(A, B) and \ceil(\and(A1, .., An)) hold exactly where the operands' sets meet: every two
-  //     operands share an element, a pairwise tie (tiedMeets; an operand that is a predicate,
-  //     tPred, has no element of the sort's to share and pairs nothing);
-  //   - \and{S}(A1, .., An) asserted holds where the intersection is S's whole carrier, so each
-  //     operand that is no predicate IS the whole carrier: its head's terms share an element with
-  //     every head of S, the strength of a variable side (tiedVar), read as a tie with \top{S}()
-  //     (a connective side, rule [lawguard2-connective-side]); a predicate operand is a sentence
-  //     asserted on its own and is read as one (tiedBy). A pairwise tie would be too weak:
-  //     \and(g1(), d()) beside g1, g2 apart and g2 one element has no model without any d = g2;
-  //   - \floor(P) asserted holds where P is the whole carrier, so it states what P states;
-  //   - under an \implies premise, whatever the premise (only the conclusion is read, never the
-  //     premise: a kompiled premise holds \in(X0, ..), and the one-way sentence's premise is the
-  //     \and of two c-terms), a meet that may hold is a tie that may hold: conservative, as an
-  //     equation's premise is read (tiedPrem).
-  // Never read: anything under \not (the written apart sentence \not(\and(g1(), g2())) is the
-  // denial of a meet), \or (no-junk), \exists (kompile's one-value sentence), a premise, a bare
-  // application as an axiom or an \implies conclusion (the one-way sentence's conclusion), and the
-  // operands after the first of an \and whose first operand is an \equals (kompile's ensures
-  // \equals(cond, \dv(..)) would tie hooked heads to literals corpus-wide; a gap, below).
-  // Tying more only turns a decided apart into the ticket, never a value into another value, so
-  // where a form is unsure the operands are tied (the safe direction). The readers see the items as
-  // they see an equation's: apartAt, oneWayAt, cycFam, ovlCaseN, ovlInvDecides,
-  // meetPairOf, t332Tied, rmTied, injTiedMatch and dvTiedMatch read the facts'
-  // first Set, which ctxWith fills from tiedOf alone. fcUntied (section 5, FORCEDEQ) takes all of
-  // tiedOf out, meet items too: they are of the same kinds, and the untied facts only add apart
-  // verdicts, so the consistency test records less (a meet tie kept visible there would withhold
-  // the very apart verdict that is the reason not to record).
-  // Mutation meettie-meet-sides-dropped (the rule gives no item) is the meet reading dropped;
-  // killer native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel.
-  syntax List ::= tiedMeet(KorePattern, KorePattern)       [function, total, symbol(tiedMeet)]
-                | tiedMeets(KorePatterns)                  [function, total, symbol(tiedMeets)]
-                | tiedMeetWith(KorePattern, KorePatterns)  [function, total, symbol(tiedMeetWith)]
-                | tiedAsserted(KoreSort, KorePatterns)     [function, total, symbol(tiedAsserted)]
-  syntax Bool ::= tPred(KorePattern)                       [function, total, symbol(tPred)]
-                | tMeetForm(KorePattern)                   [function, total, symbol(tMeetForm)]
-  rule [meettie-meet-sides]: tiedMeet(A:KorePattern, B:KorePattern) => tiedSides(A, B)
-  rule tiedMeets(`kore'Patterns`(A:KorePattern, As:KorePatterns)) => tiedMeetWith(A, As) tiedMeets(As)
-    requires notBool tPred(A)
-  rule tiedMeets(`kore'Patterns`(_:KorePattern, As:KorePatterns)) => tiedMeets(As) [owise]
-  rule tiedMeets(.KorePatterns) => .List
-  rule tiedMeetWith(A:KorePattern, `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
-    => #if tPred(B) #then .List #else tiedMeet(A, B) #fi tiedMeetWith(A, Bs)
-  rule tiedMeetWith(_, .KorePatterns) => .List
-  rule tiedAsserted(S:KoreSort, `kore'Patterns`(A:KorePattern, As:KorePatterns))
-    => #if tPred(A) #then tiedBy(A) #else tiedMeet(A, \top { S } ( )) #fi tiedAsserted(S, As)
-  rule tiedAsserted(_, .KorePatterns) => .List
-  rule tPred(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
-  rule tPred(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
-  rule tPred(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
-  rule tPred(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
-  rule tPred(\top { _:KoreSort } ( )) => true
-  rule tPred(\bottom { _:KoreSort } ( )) => true
-  rule tPred(\and { _:KoreSort } ( _:KorePatterns )) => true   // a nested conjunction: asserted, read by tiedBy
-  rule tPred(_) => false [owise]
-  rule tMeetForm(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
-  rule tMeetForm(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) )) => true
-  rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
-  rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
-  rule tMeetForm(_) => false [owise]
-  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A) [owise]
-  // An empty side (C19TIE2). A side that is \bottom, or an \and with an empty operand (\and is
-  // intersection, \bottom the empty set: introduction-to-matching-logic.tex:704-736), denotes the
-  // empty set at every valuation, so the equation states only that the other side is empty where
-  // it holds: no element of the other side's is any term's, and the equation joins nothing. It
-  // gives no edge, no class and no item of its own (rule [lawguard2-empty-side]): read as a
-  // connective (tAny) it made its class variable-like, and through a second equation of the same
-  // head every head that equation joins was tied with every head of the sort
-  // (native/controls/c181-tie-empty-beside-empty: e1's f(X0) = \and(\bottom, \top), kompile's shape
-  // of an empty right side, beside e2's f(X0) = \and(b, a = b) tied b with a and withheld the apart
-  // verdict that decides e2's ensures false). Nor does it make the other side's head one way
-  // (rule [lawguard2-one-way-free-var]): an empty set is no element two values of a variable share.
-  // A written meet reaches tiedSides too (tiedMeet): a meet with an empty operand (\in(A, \bottom))
-  // holds nowhere, so the text has no model; that is no tie either, and no reader of a tie item
-  // decides it, so it gives no item as the equation does.
-  // Mutation lawguard2-empty-side-dropped (the rule never applies, every side pair read again)
-  // reaches c181, where it answers the ticket against {}: precision-only, survivor, needs killer.
-  rule [lawguard2-empty-side]: tiedSides(A:KorePattern, B:KorePattern) => .List
-    requires tSideEmpty(A) orBool tSideEmpty(B)
-  syntax Bool ::= tSideEmpty(KorePattern)                  [function, total, symbol(tSideEmpty)]
-                | tSideEmptyIn(KorePatterns)               [function, total, symbol(tSideEmptyIn)]
-  rule tSideEmpty(\bottom { _:KoreSort } ( )) => true
-  rule tSideEmpty(\and { _:KoreSort } ( Ps:KorePatterns )) => tSideEmptyIn(Ps)
-  rule tSideEmpty(_) => false [owise]
-  rule tSideEmptyIn(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => tSideEmpty(P) orBool tSideEmptyIn(Ps)
-  rule tSideEmptyIn(.KorePatterns) => false
-  // A conditioned side (C19TIE). A side \and{S}(T, P) whose one operand P is a predicate (an
-  // \equals, \in, \ceil, \floor, \top or \bottom: it denotes the empty set or S's whole carrier,
-  // introduction-to-matching-logic.tex:704-736) and whose other operand T is none denotes T's set
-  // where P holds and the empty set elsewhere: a subset of T's set. So every element the side shares
-  // with the other side is an element of T, and the side ties exactly what T would, never another
-  // head's element: it is read as T (tSideCore), not as a connective that may denote any element
-  // (rule [lawguard2-connective-side], which stays the reading of every other \and, \or, \not, ..).
-  // This is kompile's shape of an equation's right side under an ensures, \and(rhs, ensures)
-  // (native/controls/c19-two-open-points: f(X0) = \and(c, a = b) beside f(X0) = b joined b with
-  // every head of the sort). P itself is no stated sentence: the equation holds at a valuation
-  // where P fails by the side's being empty, so P states nothing alone, and its pairs are not read
-  // as ties (read as one, c12's ensures a = b tied a with b and withheld the very apart verdict
-  // that decides the ensures false). A gap, the one the body's operands after an \equals are left
-  // at (below, "Never read"): where another sentence forces the side not empty (f functional, or a
-  // second equation of f at the same arguments read without its restriction), P is forced, and a
-  // pair it equates may share an element. \and(T, \top) is the case P = \top (andTop's reading).
-  // A side with an empty operand (\and(T, \bottom), \and(\bottom, \top)) is empty and gives no edge
-  // before this is read (rule [lawguard2-empty-side]).
-  // Mutation lawguard2-condition-side-dropped (the side read as a connective again) reaches c19,
-  // where it answers the ticket against {b}: precision-only, survivor, needs killer.
-  rule [lawguard2-condition-side]: tiedSide(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) ), B:KorePattern)
-    => tiedSide(T, B)
-    requires tSideCond(P) andBool notBool tSideCond(T)
-  rule tiedSide(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) ), B:KorePattern)
-    => tiedSide(T, B)
-    requires tSideCond(P) andBool notBool tSideCond(T)
-  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set), .Map)) [owise]
-  syntax KorePattern ::= tSideCore(KorePattern)            [function, total, symbol(tSideCore)]   // the other side, read as tiedSide reads a side
-  syntax Bool ::= tSideCond(KorePattern)                   [function, total, symbol(tSideCond)]
-  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => tSideCore(T)
-    requires tSideCond(P) andBool notBool tSideCond(T)
-  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => tSideCore(T)
-    requires tSideCond(P) andBool notBool tSideCond(T)
-  rule tSideCore(P:KorePattern) => P [owise]
-  rule tSideCond(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
-  rule tSideCond(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
-  rule tSideCond(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
-  rule tSideCond(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
-  rule tSideCond(\top { _:KoreSort } ( )) => true
-  rule tSideCond(\bottom { _:KoreSort } ( )) => true
-  rule tSideCond(_) => false [owise]
-  rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), tPremIn(Q, .Map), Ss)
-  rule tiedPremAll(_, _, .List) => .List
-  rule tiedPremAll(Vs:Set, M:Map, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set, M0:Map)) L)
-    => ListItem(tside(A, B, Ws |Set Vs, updateMap(M, M0))) tiedPremAll(Vs, M, L)
-  rule tiedPremAll(Vs:Set, M:Map, ListItem(_) L) => tiedPremAll(Vs, M, L) [owise]
-  // C95TIE (2026-12-10): a premise's \in bindings. kompile writes a function equation's argument
-  // patterns as a premise, f(X0, X1) = R where \and(\top, \and(\in(X0, P0), \and(\in(X1, P1), \top)))
-  // (cases/c95-user-is-function, kore.txt:117-132; KSEQ's append equations in every kompiled text), so
-  // every equation of f has the one left side f(X0, X1) whatever its arguments. An axiom
-  // \implies(Q, A = B) holds at every valuation, so at a valuation where Q fails it states nothing;
-  // the element its sides share is one at a valuation where Q holds. Q holds only where each of its
-  // conjuncts does (\and is intersection, introduction-to-matching-logic.tex:704-736), and \in(X, P)
-  // holds exactly where X's element is in P's set. So wherever the axiom ties anything, X denotes an
-  // element of P, and f(.., X, ..) denotes an element of f(.., P, ..) (a symbol applied to a set is
-  // the union of its applications at the set's elements): an element f(.., X, ..) shares with
-  // another side is one f(.., P, ..) shares with it. tPremIn collects, from Q's conjunction read
-  // through \and alone (never under \not, \or, \exists or a binder: those are no conjuncts that hold
-  // wherever Q does), each element variable X with a conjunct \in(X, P), the first one where X has
-  // two (each is a set X's element is in; reading one forgets a restriction, which ties no less);
-  // tiedSeed reads a side's arguments through it (rule [lawguard2-premise-argument], below).
-  syntax Map ::= tPremIn(KorePattern, Map)                 [function, total, symbol(tPremIn)]
-               | tPremInAll(KorePatterns, Map)             [function, total, symbol(tPremInAll)]
-  rule tPremIn(\and { _:KoreSort } ( Ps:KorePatterns ), M) => tPremInAll(Ps, M)
-  rule tPremIn(\in { _:KoreSort , _:KoreSort } ( X:KoreElemVar , P:KorePattern ), M) => M [ X <- P ]
-    requires notBool X in_keys(M)
-  rule tPremIn(_, M) => M [owise]
-  rule tPremInAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => tPremInAll(Ps, tPremIn(P, M))
-  rule tPremInAll(.KorePatterns, M) => M
-  // The items: the closure's classes (tiedItems) and each equation's own (tiedEdgeItems), read from
-  // the stated sentences that are no claim, an overload axiom's edges marked (symbol-overload{}()).
-  syntax Set ::= tiedOf(List)                              [function, total, symbol(tiedOf)]      // stated
-               | tiedOfBy(List)                            [function, total, symbol(tiedOfBy)]    // the edges
-  syntax List ::= tiedEdgesOf(List)                        [function, total, symbol(tiedEdgesOf)]
-                | tiedEdges(List, Bool)                    [function, total, symbol(tiedEdges)]
-                | tiedSeed(List)                           [function, total, symbol(tiedSeed)]
-                | tiedFix(List)                            [function, total, symbol(tiedFix)]
-                | tiedFixBy(List, TieStep)                 [function, total, symbol(tiedFixBy)]
-  syntax TieStep ::= tiedPass(List, List, TieIdx, Bool)    [function, total, symbol(tiedPass)]           // classes done, to visit, the pass's index, merged
-                   | tiedPassWith(List, TieCls, TieSides, List, List, TieIdx, Bool) [function, total, symbol(tiedPassWith)] // done, the class, its sides by head, passed, to visit, index, merged
-  syntax TieCls ::= tjoin(TieCls, TieCls)                  [function, total, symbol(tjoin)]
-  rule tiedOf(St) => tiedOfBy(tiedEdgesOf(St))
-  rule tiedOfBy(Es) => tiedItems(tiedFix(tiedSeed(Es))) |Set tiedEdgeItems(Es)
-  rule tiedEdgesOf(.List) => .List
-  rule tiedEdgesOf(ListItem(stated(_, P:KorePattern, As)) L)
-    => tiedEdges(tiedBy(P), hasNamed(As, #token("symbol-overload", "KoreId"))) tiedEdgesOf(L)
-    requires notBool hasNamed(As, #token("simplification", "KoreId"))
-  rule tiedEdgesOf(ListItem(_) L) => tiedEdgesOf(L) [owise]
-  rule tiedEdges(.List, _) => .List
-  rule tiedEdges(ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set, M:Map)) L, O:Bool) => ListItem(tedge(A, B, Ws, O, M)) tiedEdges(L, O)
-  rule tiedEdges(ListItem(_) L, O:Bool) => tiedEdges(L, O) [owise]
-  rule tiedSeed(.List) => .List
-  rule tiedSeed(ListItem(tedge(A:KorePattern, B:KorePattern, _:Set, O:Bool, M:Map)) L)
-    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(tPremSide(A, M)) ListItem(tPremSide(B, M)), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O, ListItem(A) ListItem(B))) tiedSeed(L)
-  rule tiedSeed(ListItem(_) L) => tiedSeed(L) [owise]
-  // C95TIE: a class's side is read with each argument that is an element variable bound by the
-  // premise (tPremIn, above) as the pattern it is bound in. By the argument there, the element the
-  // side shares with another is one the read side shares with it, so the link test (tSame, tMay,
-  // below) asks of the read sides whether two sides may be one element, as it asks of hand-written
-  // arguments: f(X0) = c where X0 is in a, and f(X0) = d where X0 is in b, with a and b unjoined, are
-  // f(a) = c and f(b) = d, which state no c = d (LAWGUARD2 (1)). Only argument positions are read
-  // so: a side's head, and so tHeads, tAny and tIsDv, is the written side's, and a variable side
-  // stays a variable (variable-like). A variable argument with no binding, or bound in a variable
-  // (an owise premise's \in(X0, Var)), reads as a variable, which tMay takes as "may", as before.
-  // The edges (tiedEdgeItems) keep the written sides: f(X0) = f(X1) where both are in P states f's
-  // terms at two elements of P one, which reading both as f(P) would hide. tSelf reads the class's
-  // sides as written too (tcls's last List): C95TIE only narrows which classes link, and leaves the
-  // items a class gives as they were, so its items are among those the classes before it gave
-  // (a finer partition joins fewer heads; tSelf at fewer joined heads can only add an item).
-  // Not read (a gap, measured at native/controls/c2206-worseev-t12-default-nomodel-beside-ticket):
-  // read sides there show f(X0) = j(X0) where X0 is in a beside f(a) = j(b) as one class with j(a)
-  // and j(b), a forced tie of j with itself at apart arguments that the written sides j(X0), j(b)
-  // hide. Read so, j's one way is withheld there and c2206's no model (decided by that one way at
-  // f(a)'s two values) becomes this ticket, so the reading is left to the guard's own lane.
-  // Mutation lawguard2-premise-argument-unread (the rule reads no binding) is the closure of every
-  // kompiled function's equations into one class: in every kompiled text KSEQ's two append
-  // equations then join kseq(K, append(KS, TAIL)) with the variable side TAIL, tiedVar(kseq), and
-  // every kseq one way and kseq-dotk apartness is withheld (c95, c4913); killer
-  // native/controls/c5624-c95tie-kseq-premise-disjoint-value, a precision kill (a ticket on an
-  // inside program with an argued value, DECISIONS.md "Mutation kills on owed values").
-  syntax KorePattern ::= tPremSide(KorePattern, Map)       [function, total, symbol(tPremSide)]
-  syntax KorePatterns ::= tPremArgs(KorePatterns, Map)     [function, total, symbol(tPremArgs)]
-  rule [lawguard2-premise-argument]: tPremSide(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), M:Map) => `kore'App`(F, Ss, tPremArgs(Ps, M))
-  rule tPremSide(P:KorePattern, _) => P [owise]
-  rule tPremArgs(`kore'Patterns`(X:KoreElemVar, Ps:KorePatterns), M:Map) => `kore'Patterns`(tPremOr(M [ X ] orDefault X, X), tPremArgs(Ps, M))
-  rule tPremArgs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M:Map) => `kore'Patterns`(P, tPremArgs(Ps, M)) [owise]
-  syntax KorePattern ::= tPremOr(KItem, KorePattern)       [function, total, symbol(tPremOr)]   // the binding, the variable
-  rule tPremOr(P:KorePattern, _) => P
-  rule tPremOr(_, X) => X [owise]
-  rule tPremArgs(.KorePatterns, _) => .KorePatterns
-  syntax Set ::= tHeads(KorePattern)                       [function, total, symbol(tHeads)]
-  syntax Bool ::= tAny(KorePattern)                        [function, total, symbol(tAny)]
-                | tIsDv(KorePattern)                       [function, total, symbol(tIsDv)]
-  rule tHeads(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
-  rule tHeads(_) => .Set [owise]
-  rule tAny(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => false
-  rule tAny(\dv { _:KoreSort } ( _:KoreString )) => false
-  rule tAny(_:KoreElemVar) => true   // a variable: any element
-  rule tAny(_:KoreSetVar) => true
-  rule [lawguard2-connective-side]: tAny(_) => true [owise]   // a connective (4), read as any element
-  rule tIsDv(\dv { _:KoreSort } ( _:KoreString )) => true
-  rule tIsDv(_) => false [owise]
-  // The closure: merge two classes that hold one element (tLinked), until none does. It runs in
-  // passes (Q27 lane B, 2026-12-09): a pass visits each class once, merges into it every later
-  // class it is linked with, and reads the joined heads from an index of the classes as they stood
-  // when the pass began (tIdx: each head's classes, and the heads of a class with a variable side
-  // or a \dv side); a pass that merges nothing ends the closure. Before, each merge restarted the
-  // scan, and each tJoined scanned every class, which met the poll bound on real kompiled texts.
-  // The result does not depend on the order of the merges, which is why every answer stands.
-  // Linking is monotone in the partition: tLinked, tSame, tArgsMay and tMay read tJoined and tDvIn
-  // only positively, and a coarser partition joins more heads and puts more heads in a class with
-  // a variable or \dv side. So let L be any partition of the seeds' sides, coarser than the seeds,
-  // in which no two classes are linked (a stable one). A merge of C and D linked under the index of
-  // a partition P finer than L also links, under L, the L-classes holding C and D, which are then
-  // one; so P stays finer than L after the merge, and by induction every partition a run reaches is
-  // finer than every stable L, the run's last one included. The run ends at a pass that merges
-  // nothing, whose index is that of its partition, after visiting every pair of classes (tLinked is
-  // symmetric), so the last partition is stable, and it is finer than every stable partition: it is
-  // the least, one partition whatever the order. The index read during a pass is that of a finer
-  // partition than the current one, which is the case above. Each merge makes one class of two, so
-  // the run ends. (C95TIE: the sides are read through their premises' bindings once, in tiedSeed,
-  // before any pass; a side is a fixed pattern throughout, so the argument holds of the read sides.)
-  syntax TieIdx ::= tidx(Map, Set, Set)                    [symbol(tidx)]      // head -> the numbers of its classes, heads with a variable side, heads with a variable or \dv side
-                  | tIdx(List)                             [function, total, symbol(tIdx)]
-                  | tIdxBy(List, Int, TieIdx)              [function, total, symbol(tIdxBy)]
-  syntax Map ::= tIdxPut(Map, List, Int)                   [function, total, symbol(tIdxPut)]   // the map, a class's sides, its number
-  syntax Set ::= tIds(Map, KoreSymbolId)                   [function, total, symbol(tIds)]
-  rule tiedFix(L) => tiedFixBy(L, tiedPass(.List, L, tIdx(L), false))
-  rule tiedFixBy(_, tmerged(L)) => tiedFix(L)
-  rule tiedFixBy(L, _) => L [owise]
-  rule tiedPass(Done, .List, _, M) => #if M #then tmerged(Done) #else tstable #fi
-  rule tiedPass(Done, ListItem(C:TieCls) Rest, X, M) => tiedPassWith(Done, C, tSidesOn(tsides(.Map, .List), C), .List, Rest, X, M)
-  rule tiedPass(Done, ListItem(_) Rest, X, M) => tiedPass(Done, Rest, X, M) [owise]
-  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, I, Mid, ListItem(D:TieCls) Rest, X, _) => tiedPassWith(Done, tjoin(C, D), tSidesOn(I, D), Mid, Rest, X, true)
-    requires tLinked(C, I, D, X)
-  rule tiedPassWith(Done, C, I, Mid, ListItem(D) Rest, X, M) => tiedPassWith(Done, C, I, Mid ListItem(D), Rest, X, M) [owise]
-  rule tiedPassWith(Done, C, _, Mid, .List, X, M) => tiedPass(Done ListItem(C), Mid, X, M)
-  rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool, W1:List), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool, W2:List))
-    => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2, W1 W2)
-  rule tIdx(L) => tIdxBy(L, 0, tidx(.Map, .Set, .Set))
-  rule tIdxBy(.List, _, X) => X
-  rule tIdxBy(ListItem(tcls(Hs:Set, Ss:List, Any:Bool, Dv:Bool, _, _)) L, N, tidx(M, A, D))
-    => tIdxBy(L, N +Int 1, tidx(tIdxPut(M, Ss, N), #if Any #then A |Set Hs #else A #fi, #if Any orBool Dv #then D |Set Hs #else D #fi))
-  rule tIdxBy(ListItem(_) L, N, X) => tIdxBy(L, N, X) [owise]
-  rule tIdxPut(M, ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, N) => tIdxPut(M [ F <- tIds(M, F) |Set SetItem(N) ], L, N)
-  rule tIdxPut(M, ListItem(_) L, N) => tIdxPut(M, L, N) [owise]
-  rule tIdxPut(M, .List, _) => M
-  rule tIds(M, F:KoreSymbolId) => setOr(M [ F ] orDefault .Set, .Set)
-  syntax Bool ::= tLinked(TieCls, TieSides, TieCls, TieIdx) [function, total, symbol(tLinked)]   // C, C's sides by head, D, index
-                | tLinkIn(List, TieSides, TieIdx)          [function, total, symbol(tLinkIn)]
-                | tLinkTo(List, KorePattern, TieIdx)       [function, total, symbol(tLinkTo)]
-                | tSame(KorePattern, KorePattern, TieIdx)  [function, total, symbol(tSame)]
-                | tArgsMay(KorePatterns, KorePatterns, TieIdx) [function, total, symbol(tArgsMay)]
-                | tMay(KorePattern, KorePattern, TieIdx)   [function, total, symbol(tMay)]
-                | tJoined(KoreSymbolId, KoreSymbolId, TieIdx) [function, total, symbol(tJoined)]
-                | tDvIn(KoreSymbolId, TieIdx)              [function, total, symbol(tDvIn)]
-  // Two classes can be linked only where a side of each has one head, or each has a \dv side.
-  // C and D are linked where some side A of C and some side B of D are one element (tSame(A, B)).
-  // TLINK (2026-12-09): tSame(A, B) is false unless A and B are applications of one head (its first
-  // rule, whose F ==K G fails at two heads) or both \dv literals (its second); at every other pair
-  // its [owise] rule answers false. So only C's sides of B's head, or C's \dv sides where B is a
-  // \dv, can make tSame(A, B) true, and the disjunction over those pairs is the disjunction over
-  // every pair. tLinked reads them from I, C's sides by head (tsides: head -> C's application sides
-  // of that head, and C's \dv sides), and visits each side B of D once, where it compared every
-  // side of C with every side of D (steps |C| x |D|, now |D| plus the pairs of one head). I is
-  // built once per class a pass visits (tiedPass) and extended by D's sides where D merges into C
-  // (tjoin puts D's sides after C's), so it is always C's: every side is a KorePattern (tiedSeed
-  // lists A and B of an edge, tjoin concatenates), so tSidesAdd files or passes over each one.
-  rule tLinked(tcls(H1:Set, _:List, _, D1:Bool, _, _), I:TieSides, tcls(H2:Set, S2:List, _, D2:Bool, _, _), X)
-    => (intersectSet(H1, H2) =/=K .Set orBool (D1 andBool D2)) andBool tLinkIn(S2, I, X)
-  rule tLinkIn(ListItem(B:KorePattern) L, I, X) => tLinkTo(tSidesFor(B, I), B, X) orBool tLinkIn(L, I, X)
-  rule tLinkIn(_, _, _) => false [owise]
-  rule tLinkTo(ListItem(A:KorePattern) L, B, X) => tSame(A, B, X) orBool tLinkTo(L, B, X)
-  rule tLinkTo(_, _, _) => false [owise]
-  syntax TieSides ::= tsides(Map, List)                    [symbol(tsides)]    // head -> the class's application sides of that head, its \dv sides
-                    | tSidesOn(TieSides, TieCls)           [function, total, symbol(tSidesOn)]
-                    | tSidesAdd(TieSides, List)            [function, total, symbol(tSidesAdd)]
-  syntax List ::= tSidesFor(KorePattern, TieSides)         [function, total, symbol(tSidesFor)]
-  rule tSidesOn(I, tcls(_:Set, S:List, _, _, _, _)) => tSidesAdd(I, S)
-  rule tSidesOn(I, _) => I [owise]
-  rule tSidesAdd(tsides(M, Dv), ListItem(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) L)
-    => tSidesAdd(tsides(M [ F <- listOr(M [ F ] orDefault .List, .List) ListItem(`kore'App`(F, Ss, Ps)) ], Dv), L)
-  rule tSidesAdd(tsides(M, Dv), ListItem(\dv { S:KoreSort } ( V:KoreString )) L) => tSidesAdd(tsides(M, Dv ListItem(\dv { S } ( V ))), L)
-  rule tSidesAdd(I, ListItem(_) L) => tSidesAdd(I, L) [owise]
-  rule tSidesAdd(I, .List) => I
-  rule tSidesFor(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), tsides(M, _)) => listOr(M [ F ] orDefault .List, .List)
-  rule tSidesFor(\dv { _:KoreSort } ( _:KoreString ), tsides(_, Dv)) => Dv
-  rule tSidesFor(_, _) => .List [owise]
-  // One element: two sides of one head whose arguments may be one, or one \dv literal. Two variable
-  // occurrences in two equations are two universally read variables, no one element.
-  rule tSame(`kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns), All)
-    => F ==K G andBool tArgsMay(As, Bs, All)
-  rule tSame(\dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ), _) => S ==K S2 andBool L1 ==K L2
-  rule tSame(_, _, _) => false [owise]
-  rule tArgsMay(`kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), All)
-    => tMay(A, B, All) andBool tArgsMay(As, Bs, All)
-  rule tArgsMay(_, _, _) => true [owise]
-  rule tMay(`kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns), All)
-    => #if F ==K G #then tArgsMay(As, Bs, All) #else tJoined(F, G, All) #fi
-  rule tMay(\dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ), _) => S ==K S2 andBool L1 ==K L2
-  rule tMay(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), \dv { _:KoreSort } ( _:KoreString ), All) => tDvIn(F, All)
-  rule tMay(\dv { _:KoreSort } ( _:KoreString ), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), All) => tDvIn(F, All)
-  rule tMay(_, _, _) => true [owise]
-  // F and G share a class, or one of them is in a class with a variable side (tidx's reading of
-  // "some class holds F and G, or F or G with a variable side").
-  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, tidx(M, A, _))
-    => F in A orBool G in A orBool intersectSet(tIds(M, F), tIds(M, G)) =/=K .Set
-  rule tDvIn(F:KoreSymbolId, tidx(_, _, D)) => F in D
-  // A class's items: every two heads tied (tiedOther too where an edge is no overload axiom's), each
-  // head tiedVar where a side is a variable or a connective, tiedDv where a side is a \dv, and
-  // tiedPair(F, F) where two F-sides are one element at arguments not forced one.
-  syntax Set ::= tiedItems(List)                           [function, total, symbol(tiedItems)]
-               | tiedItemsIn(List, TieIdx)                 [function, total, symbol(tiedItemsIn)]
-               | tPairs(List, List, Bool)                  [function, total, symbol(tPairs)]      // heads to visit, the heads, other
-               | tPairsOf(KoreSymbolId, List, Bool)        [function, total, symbol(tPairsOf)]
-               | tEach(List, Bool, Bool, Bool)             [function, total, symbol(tEach)]       // sides, any, \dv, other
-               | tSelf(List, TieIdx)                       [function, total, symbol(tSelf)]
-               | tSelfWith(KorePattern, List, TieIdx)      [function, total, symbol(tSelfWith)]
-               | tiedEdgeItems(List)                       [function, total, symbol(tiedEdgeItems)]
-               | tiedEdgeOwn(KorePattern, KorePattern, Set) [function, total, symbol(tiedEdgeOwn)]
-               | tiedTwoVars(KorePattern, KorePattern)     [function, total, symbol(tiedTwoVars)]
-  rule tiedItems(L) => tiedItemsIn(L, tIdx(L))
-  rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool, Ws:List)) L, All)
-    => tPairs(tHeadList(Ss, .Set), tHeadList(Ss, .Set), O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ws, All) |Set tiedItemsIn(L, All)
-  rule tiedItemsIn(ListItem(_) L, All) => tiedItemsIn(L, All) [owise]
-  rule tiedItemsIn(.List, _) => .Set
-  // Q34: the pairs run over the class's distinct heads. An item of tPairs depends on the two sides
-  // only through their heads, and the result is a Set, so two sides of one head add the same items
-  // as one: pairing the heads (tHeadList, the head of each application side, each once) gives the
-  // Set pairing the sides gave, in steps of heads squared, not sides squared.
-  syntax List ::= tHeadList(List, Set)                     [function, total, symbol(tHeadList)]   // sides to visit, heads listed
-  rule tHeadList(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Seen) => ListItem(F) tHeadList(L, Seen SetItem(F))
-    requires notBool F in Seen
-  rule tHeadList(ListItem(_) L, Seen) => tHeadList(L, Seen) [owise]
-  rule tHeadList(.List, _) => .List
-  rule tPairs(ListItem(F:KoreSymbolId) L, Hs, O) => tPairsOf(F, Hs, O) |Set tPairs(L, Hs, O)
-  rule tPairs(ListItem(_) L, Hs, O) => tPairs(L, Hs, O) [owise]
-  rule tPairs(.List, _, _) => .Set
-  rule tPairsOf(F:KoreSymbolId, ListItem(G:KoreSymbolId) L, O)
-    => #if F =/=K G #then SetItem(tiedPair(F, G)) |Set #if O #then SetItem(tiedOther(F, G)) #else .Set #fi #else .Set #fi |Set tPairsOf(F, L, O)
-  rule tPairsOf(F:KoreSymbolId, ListItem(_) L, O) => tPairsOf(F, L, O) [owise]
-  rule tPairsOf(_, .List, _) => .Set
-  rule tEach(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Any, Dv, O)
-    => #if Any #then SetItem(tiedVar(F)) #else .Set #fi |Set #if Any andBool O #then SetItem(tiedVarOther(F)) #else .Set #fi
-       |Set #if Dv #then SetItem(tiedDv(F)) #else .Set #fi |Set tEach(L, Any, Dv, O)
-  rule tEach(ListItem(_) L, Any, Dv, O) => tEach(L, Any, Dv, O) [owise]
-  rule tEach(.List, _, _, _) => .Set
-  rule tSelf(ListItem(A:KorePattern) L, All) => tSelfWith(A, L, All) |Set tSelf(L, All)
-  rule tSelf(_, _) => .Set [owise]
-  rule tSelfWith(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), ListItem(`kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns)) L, All)
-    => #if F ==K G andBool notBool tArgsMay(As, Bs, All) #then SetItem(tiedPair(F, F)) #else .Set #fi |Set tSelfWith(`kore'App`(F, Fs, As), L, All)
-  rule tSelfWith(A:KorePattern, ListItem(_) L, All) => tSelfWith(A, L, All) [owise]
-  rule tSelfWith(_, .List, _) => .Set
-  // Each equation's own items: its two sides of one head (c(X, Y) = c(Y, X): c's one way), a side's
-  // variable that the other side and the premise lack (5), two different variables (2).
-  rule tiedEdgeItems(ListItem(tedge(A:KorePattern, B:KorePattern, Ws:Set, _, _)) L) => tiedEdgeOwn(A, B, Ws) |Set tiedTwoVars(A, B) |Set tiedEdgeItems(L)
-  rule tiedEdgeItems(ListItem(_) L) => tiedEdgeItems(L) [owise]
-  rule tiedEdgeItems(.List) => .Set
-  rule tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns), _)
-    => SetItem(tiedPair(F, F))
-    requires F ==K G andBool `kore'App`(F, Fs, As) =/=K `kore'App`(G, Gs, Bs)
-  rule [lawguard2-one-way-free-var]: tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), _, Ws:Set)
-    => SetItem(tiedPair(F, F))
-    requires notBool (freeVars(`kore'App`(F, Fs, As), .Set) <=Set Ws)
-  rule tiedEdgeOwn(_, _, _) => .Set [owise]
-  rule [lawguard2-one-element-carrier]: tiedTwoVars(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'ElemVar`(Y:KoreId, S2:KoreSort))
-    => SetItem(tiedSort(S)) SetItem(tiedSortSome)
-    requires X =/=K Y andBool S ==K S2
-  rule tiedTwoVars(_, _) => .Set [owise]
-  syntax Bool ::= apartTied(Set, KoreSymbolId, KoreSymbolId)  [function, total, symbol(apartTied)]    // the facts' first Set
-                | oneWayTied(Set, KoreSymbolId)               [function, total, symbol(oneWayTied)]
-                | tiedSortAt(Set, Map, Map, KoreSymbolId)     [function, total, symbol(tiedSortAt)]   // facts, symbols, attributes, F
-  rule apartTied(Fu, F:KoreSymbolId, G:KoreSymbolId)
-    => tiedVar(F) in Fu orBool tiedVar(G) in Fu orBool tiedPair(F, G) in Fu orBool tiedPair(G, F) in Fu
-  rule oneWayTied(Fu, F:KoreSymbolId) => tiedVar(F) in Fu orBool tiedPair(F, F) in Fu
-  // A collapsed carrier (2) is read at every symbol, conservatively: the symbols of S are tied, and
-  // so are those of every sort below S (injected one to one into S) and the injections, and the
-  // facts hold the subsort relation as items that a query at F cannot enumerate from F's sort; a
-  // text with X = Y is rare (refinable: tiedSort(S) names the sort).
-  rule tiedSortAt(Fu, _, _, _) => tiedSortSome in Fu
-  syntax Why ::= tiedApartWhy(Facts, KoreSymbolId, KoreSymbolId, Why)  [function, total, symbol(tiedApartWhy)]
-               | tiedOneWayWhy(Facts, KoreSymbolId, Why)               [function, total, symbol(tiedOneWayWhy)]
-  // WRITTENVAL (tracker 3.11 Q29, 2026-12-09): where the matcher compares two values of one application
-  // (sameTerms, section 7: the equations' value against an equality's; onlyValue's twoValues: two
-  // equations' values at one application, an owise tie's among them; either difference is a no model),
-  // a written apart sentence is not withheld. \not(\and(F(..), G(..))) is a sentence of Th_R, so it
-  // holds in every model and no tie makes it false there; F's and G's terms differ in every model, and
-  // two values of one application that differ leave the text no model, which is what the comparison
-  // concludes (c128, c22: f(a) = b by the equations and f(a) = c by a bare equality, b and c written
-  // apart: nomodel {t836}; c129 adds two owise equations' values a and e, written apart: {t210, t836}). Everywhere else the matcher's verdict at a tied written pair stays
-  // withheld: there a tie that contradicts the written sentence leaves a text with no model that no
-  // whole-text check decides (MEETTIE's c5270 to c5275), and the verdict would carry the run on to
-  // finals where the end is nomodel. The marker writtenRead in the facts' first set says which.
-  rule [lawguard-apart-tied]: tiedApartWhy(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
-    requires notBool (writtenRead in Fu andBool dpair(F, G) in Di)
-             andBool (apartTied(Fu, F, G) orBool tiedSortAt(Fu, Sy, At, F) orBool tiedSortAt(Fu, Sy, At, G))
-  rule tiedApartWhy(_, _, _, W:Why) => W [owise]
-  rule [lawguard-one-way-tied]: tiedOneWayWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId, noWhy) => why(unsupported(ticketApartTied()))
-    requires (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)) andBool symArity(Sy, F) >Int 0
-  rule tiedOneWayWhy(_, _, W:Why) => W [owise]
-  // The readers of (6): t332's terms-only at Q against an injection, RANGEMAP's element one way,
-  // t401 (2)'s two injections, an application against a literal.
-  syntax Bool ::= t332Tied(Facts, KoreSymbolId, KoreSymbolId)   [function, total, symbol(t332Tied)]   // facts, Q, the injection
-                | rmTied(Facts, KorePattern)                    [function, total, symbol(rmTied)]
-  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
-    => tiedOther(G, F) in Fu orBool tiedOther(F, G) in Fu orBool tiedVarOther(G) in Fu orBool tiedVarOther(F) in Fu
-       orBool tiedSortAt(Fu, Sy, At, G)
-  rule t332Tied(_, _, _) => false [owise]
-  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)
-  rule rmTied(_, _) => false [owise]
-  syntax Match ::= injTiedMatch(Facts, KoreSymbolId, Match)   [function, total, symbol(injTiedMatch)]
-                 | dvTiedMatch(Facts, KoreSymbolId, Match)    [function, total, symbol(dvTiedMatch)]
-  rule [lawguard2-inj-inj-tied]: injTiedMatch(facts(Fu, _, _, At, Sy), F:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))
-    requires apartTied(Fu, F, F) orBool tiedSortAt(Fu, Sy, At, F)
-  rule injTiedMatch(_, _, M:Match) => M [owise]
-  rule [lawguard2-dv-tied]: dvTiedMatch(facts(Fu, _, _, At, Sy), G:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))
-    requires tiedDv(G) in Fu orBool tiedVar(G) in Fu orBool tiedSortAt(Fu, Sy, At, G)
-  rule dvTiedMatch(_, _, M:Match) => M [owise]
-  syntax String ::= ticketApartTied() [function, total, symbol(ticketApartTied)]
-  rule ticketApartTied() => "KK-APART-TIED-BY-EQUATION"
+  // kk:t401-inj-ctor-distinct's convention sentence, kk:t407-overload-uncovered's overload-equal,
+  // t332's decided terms-only, t469's reading of RANGEMAP's element, the hook readings' value classes.
+  // Each is a sentence of Th_R (written, or an attribute under its decided default), so it holds in
+  // every model of Th_R. A written equation (or a written meet) may tie two heads the fact holds
+  // apart: then Th_R has no model, and a value is vacuously sound there (OBLIGATIONS.md T3's
+  // Consequence; DECISIONS.md, 2026-12-10, "P3 carve-out moved to now"); where it does not, the fact
+  // is true. Either way the verdict the facts decide stands. Whether the equations contradict a
+  // decided fact, so whether Th_R has a model, is P3, which kore.k does not compute. So kore.k reads
+  // no tie: LAWGUARD (2026-12-04), LAWGUARD2's closure, MEETTIE and C95TIE, which withheld such a
+  // verdict as KK-APART-TIED-BY-EQUATION at a pair or symbol a written equation might tie, are carved
+  // out (TIEP3). The controls that probed them keep their recorded ends and P3 records.
+  //
+  // The facts the run reads at a symbol (valuedAt; sameResult, a pair of one result sort).
   syntax Bool ::= valuedAt(Facts, KoreSymbolId)                       [function, total, symbol(valuedAt)]
                 | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
                 | unitSameResult(KItem, KItem)                    [function, total, symbol(unitSameResult)]
@@ -6910,15 +6321,6 @@ module KORE-NATIVE
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
              andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
              andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
-             andBool notBool t332Tied(Fa, G, F)
-  // The same verdict where a tie other than the overload axioms' joins Q and the injection: withheld
-  // (LAWGUARD2, section 3, rule [lawguard2-t332-tied]).
-  rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
-    => undecided(unsupported(ticketApartTied()))
-    requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
-             andBool notBool (ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff)
-             andBool notBool isInvPre(ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)))
-             andBool t332Tied(Fa, G, F)
   // ovlCase(Fa, L, T): which of the two rules above reads L against T, else invOff. It is total and
   // its value one of the three constructors of InvCase, so the three rules at two heads apart are
   // told apart by two literals and their negations, as written (lane CRITPAIR-CHOICE): invOff (the
@@ -6941,7 +6343,7 @@ module KORE-NATIVE
     requires F ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool S ==K S1
   rule ovlCaseBy(_, _, _) => invOff [owise]
   rule ovlCaseN(Fa, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, _), dvLitInt(N:Int)) => invPre(I, S1, S2, N /Int C)
-    requires N %Int C ==Int 0 andBool tiedOneWayWhy(Fa, Q, oneWayWhy(Fa, Q)) ==K noWhy
+    requires N %Int C ==Int 0 andBool oneWayWhy(Fa, Q) ==K noWhy
   rule ovlCaseN(Fa, invHit(_, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true), dvLitInt(N:Int)) => invNone
     requires N %Int C =/=Int 0 andBool oneWayAt(Fa, I, `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts))) ==K noWhy
   rule ovlCaseN(_, _, _) => invOff [owise]
@@ -7223,9 +6625,6 @@ module KORE-NATIVE
     => matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))
   rule rmElemArgs(_, _, _) => acc(.Map, false, false, why(unsupported(ticketUnbuilt()))) [owise]   // rmElemPair reads two applications: none reaches it
   rule [t469-element-apart-argument]: rmElemMatch(_, _, acc(_, true, _, _)) => apart
-  // r|->'s one way withheld where a written equation ties r|-> (LAWGUARD2, section 3, rmTied); higher
-  // priority than the rule above, so only an untied element reads it.
-  rule rmElemMatch(Fa, P:KorePattern, acc(_, true, _, _)) => undecided(unsupported(ticketApartTied())) requires rmTied(Fa, P) [priority(40)]
   rule rmElemMatch(Fa, P:KorePattern, A) => argsDone(Fa, P, A) [owise]
   rule headsApart(noWhy) => apart
   rule headsApart(why(A:Answer)) => undecided(A)
@@ -7777,7 +7176,6 @@ module KORE-NATIVE
   rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F)
                                          andBool (F in In orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F)))))
-       andBool notBool (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F))
        andBool ctorDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
@@ -8954,7 +8352,7 @@ module KORE-NATIVE
   //   Consistency (fcConsistent): where the closure makes two terms one that the matcher, without
   //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
   //   and the run goes on as before (the split gate's ticket), never to a value. The matcher reads
-  //   the facts without LAWGUARD's tie items, and a verdict that is no evidence of a model (an open
+  //   the facts as they are (no tie items since TIEP3), and a verdict that is no evidence of a model (an open
   //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]);
   //   since FCTICKET no undecided verdict does, a missing fact's ticket included (rule
   //   [fc-consistent-theory-silent]).
@@ -8967,7 +8365,6 @@ module KORE-NATIVE
                  | forcedWith(Facts, List, List)                [function, total, symbol(forcedWith)]     // .., the stated sentences, the seeds
                  | forcedTerms(Facts, Facts, List, Set)         [function, total, symbol(forcedTerms)]    // .., the facts untied, the terms, the seeds as pairs
                  | forcedPut(Bool, Facts, Set)                  [function, total, symbol(forcedPut)]
-                 | fcUntied(Facts, List)                        [function, total, symbol(fcUntied)]       // the facts without LAWGUARD's tie items
   syntax List ::= fcSeeds(Facts, List)                          [function, total, symbol(fcSeeds)]
                 | fcWritten(Facts, List)                        [function, total, symbol(fcWritten)]
                 | fcBounds(Map, List, List)                     [function, total, symbol(fcBounds)]       // the symbols, all stated, those to scan
@@ -9001,10 +8398,8 @@ module KORE-NATIVE
                 | fcFactOnly(Answer)                            [function, total, symbol(fcFactOnly)]
   rule forcedRecord(Fa, St) => forcedWith(Fa, St, fcSeeds(Fa, St))
   rule forcedWith(Fa, _, .List) => Fa
-  rule forcedWith(Fa, St, Seeds:List) => forcedTerms(Fa, fcUntied(Fa, St), fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
+  rule forcedWith(Fa, _, Seeds:List) => forcedTerms(Fa, Fa, fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
   rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
-  rule fcUntied(facts(Fu, Di, In, At, Sy), St) => facts(Fu -Set tiedOf(St), Di, In, At, Sy)
-  rule fcUntied(Fa, _) => Fa [owise]
   rule forcedPut(true, facts(Fu, Di, In, At, Sy), R:Set) => facts(Fu, Di |Set R, In, At, Sy)
   rule forcedPut(_, Fa, _) => Fa [owise]
   rule fcSeeds(Fa, St) => fcWritten(Fa, St) fcBounds(cxSyOf(Fa), St, St) fcNj(Fa, St)
@@ -9109,17 +8504,11 @@ module KORE-NATIVE
   // which the closure's pairs are one set; a recorded pair is then a fact forcedeq-meet decides a
   // match by, so a value. A text with no model has no value as its end (its end is a no model), so
   // a record is right only where the verdict at the pair shows no clash. Two verdicts do not:
-  //   (1) a verdict LAWGUARD's guard withholds (section 3, tiedApartWhy and the readers of (6)). The
-  //       guard withholds a DECIDED apart beside an equation that ties the pair, because the equation
-  //       may contradict it: then the text has no model, never a model. At this site every pair is
-  //       one the written equalities make one set, so the guard is met by construction (the seeds'
-  //       own equations, or LAWGUARD2's closure through a third term, as at native/controls/c5200:
-  //       d() = P(a()) and d() = c() beside t396's decided P apart from c). So the test reads the
-  //       facts without the tie items (fcUntied: Fu less tiedOf(St), the very items ctxWith put in):
-  //       the matcher's verdict as the facts decide it, and a decided apart is no record, as before
-  //       LAWGUARD. The guard's own reason (an equation may contradict a decided fact) is no reason
-  //       to record here; it is the reason not to. Reading the untied facts can only add apart
-  //       verdicts (the guard turns noWhy into a ticket, never the reverse), so it records less.
+  //   (1) a decided apart verdict (a written pair, or an attribute under its decided default): the
+  //       pair is one the written equalities make one set, so the decided fact and the equalities
+  //       leave the text no model, and a decided apart is no record. (TIEP3, 2026-12-10: the facts
+  //       carry no tie items since LAWGUARD's guard was carved out as P3, so the test reads them as
+  //       they are; before, it read them without the guard's items, which gave the same verdicts.)
   //   (2) an undecided verdict: a reading point open (openAt: one reading decides apart, and under
   //       it the text has no model), a construct not read (no evidence either way), and, since
   //       FCTICKET (k-rust-a8's ruling of 2026-12-05), a missing fact's ticket too. A ticket would
@@ -12010,7 +11399,7 @@ module KORE-NATIVE
                     | meetSorts(CondSort, CondSort, KorePattern, KorePattern)                  [function, total, symbol(meetSorts)]
   rule [t423-meet-pair-below]: meetPairOf(Fa, `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetWhole(Fa, `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs), meetArgs(Fa, As, Bs, pairNone))
-    requires F ==K G andBool Fs ==K Gs andBool tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F)) ==K noWhy   // LAWGUARD's guard (section 3)
+    requires F ==K G andBool Fs ==K Gs andBool oneWayWhy(Fa, F) ==K noWhy
   rule [t423-meet-pair-heads]: meetPairOf(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns))
     => meetSorts(stateSort(Sy, `kore'App`(F, Fs, As)), stateSort(Sy, `kore'App`(G, Gs, Bs)), `kore'App`(F, Fs, As), `kore'App`(G, Gs, Bs))
     requires F =/=K G andBool apartAt(facts(Fu, Di, In, At, Sy), G, Gs, F, Fs) ==K why(unsupported(ticketUnstated()))
@@ -13489,7 +12878,7 @@ module KORE-NATIVE
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
-    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecordAll(St, factsOf(St, facts(equatedOf(St, Sy, At) |Set tiedOf(St) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
+    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecordAll(St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
@@ -14582,7 +13971,7 @@ module KORE-NATIVE
   rule lawApartArgs(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => lawMin(lawApart(Fa, A, B), lawApartArgs(Fa, As, Bs))
   rule lawApartArgs(_, _, _) => 0 [owise]
-  // Not under LAWGUARD's tie guard (section 3), by the sources of the facts read here. lawHeads reads
+  // Never under LAWGUARD's tie guard (carved out as P3 since, TIEP3), by the sources of the facts read here. lawHeads reads
   // (level 1) dpair(F, G) in Di and lawOneWay F in In: factOf (section 3) records them from a stated
   // apart sentence \not(\and(F(..), G(..))) and a stated one-way sentence, which hold at every
   // valuation, so no equation withdraws them; a tie beside them leaves the text no model, and the
@@ -15300,7 +14689,7 @@ module KORE-NATIVE
   rule onlyValue(_, .List) => vals(.List)
   rule onlyValue(_, ListItem(V:KorePattern)) => vals(ListItem(V))
   rule onlyValue(Cx, ListItem(V1:KorePattern) ListItem(V2:KorePattern) _)
-    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(writtenReadIn(cxFa(Cx)), V1, V2))   // WRITTENVAL: two values compared
+    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(cxFa(Cx), V1, V2))
   rule twoValues(why(A:Answer), _) => evStop(A)
   rule twoValues(noWhy, apart) => evNoModel
   rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
@@ -15764,11 +15153,8 @@ module KORE-NATIVE
   rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
-  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(writtenReadIn(Fa), V1, V2)))
+  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
     requires V1 =/=K V2
-  // WRITTENVAL (section 3, [lawguard-apart-tied]): two values compared, so a written apart pair is read.
-  syntax Facts ::= writtenReadIn(Facts) [function, total, symbol(writtenReadIn)]
-  rule [writtenval-values-compared]: writtenReadIn(facts(Fu, Di, In, At, Sy)) => facts(Fu |Set SetItem(writtenRead), Di, In, At, Sy)
   // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
   // verdict rests on the missing fact. gateJd(W, J): J where the terms are known to be one element
   // each, the missing fact's answer otherwise.
@@ -18402,12 +17788,10 @@ module KORE-NATIVE
   rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
     => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
     requires S1 ==K S2
-  // An apart verdict at a head a written equation ties to a domain value is withheld (dvTiedMatch,
-  // LAWGUARD2, section 3).
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
-    => dvTiedMatch(facts(Fu, Di, In, At, Sy), G, unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L)))
+    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
   rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
-    => dvTiedMatch(facts(Fu, Di, In, At, Sy), G, unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L)))
+    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
   rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
   // An unnamed value against a literal, read by the data the value can be (lane UNNAMEDDATA; the
   // work ticket KK-UNNAMED-DATA, k-rust-a8's ruling of 2026-11-29 on KDUNNAMED's weaker ends). An
@@ -28583,9 +27967,10 @@ module KORE-NATIVE
   // (kk:t140-float-ieee-references (3)). kore.k decides every point from the operands' exact
   // rationals before the host is asked (fExactOf: each operand's datum I * 2^U, the writer's
   // decomposition), in this order:
-  //   - an operand that is no number (fVal): its ticket, the lesser of two (as fCmp's); no decided
-  //     row speaks of arithmetic at a NaN or an infinity (kk:t143-float-special-operands), but the
-  //     zero-divisor row at a NaN dividend (below);
+  //   - an operand that is no number (fVal): its ticket, the lesser of two (as fCmp's), but where a
+  //     decided row reads the pair: t837's NaN operand and the zero-divisor row at a NaN dividend
+  //     (below, fArithNan), and t849's infinite-operand at an infinity beside a number or an
+  //     infinity of one format (below, fArithInf; lane N3EQ);
   //   - two formats: kk:t145-float-arith-two-formats, decided some-value (registry parameter
   //     float-arith-mixed-formats): a value of a format the text does not name, the reading's value
   //     some (one value, none named), so the unnamed application (hUnnamed, KDFLOAT7), its one value
@@ -28636,7 +28021,70 @@ module KORE-NATIVE
   // roundFloat, maxValueFloat and minValueFloat answer no value at a field of 0 or less (fField).
   rule fArith(_, fVal(X), fVal(Y)) => hTicket(ticketFloatForm())
     requires precisionFloat(X) <Int 1 orBool exponentBitsFloat(X) <Int 1 orBool precisionFloat(Y) <Int 1 orBool exponentBitsFloat(Y) <Int 1
-  rule fArith(_, A, B) => fArithNan(fNaNOne(A, B), A, B) [owise]
+  // Past the numbers: an infinity beside a number or an infinity (fInfPair, FLOATINF below), else a NaN
+  // literal or a literal kore.k does not compute (fArithNan). Dispatched by Bool, so the two are apart
+  // by their patterns, and no rule of fArith's but the owise reads an infinity.
+  rule fArith(Op, A, B) => fArithSp(fInfPair(A, B), Op, A, B) [owise]
+  syntax HVal ::= fArithSp(Bool, FOp, FDat, FDat) [function, total, symbol(fArithSp)]   // an infinity pair, the operation, the operands
+  rule fArithSp(false, _, A, B) => fArithNan(fNaNOne(A, B), A, B)
+  rule fArithSp(true, Op, A, B) => fArithInf(fDatP(A) ==Int fDatP(B) andBool fDatE(A) ==Int fDatE(B), fInfPt(Op, A, B), Op, A, B)
+  // FLOATINF (lane N3EQ, 2026-12-10): an infinity beside a number or a second infinity, no NaN, each
+  // operand of fields >= 1 (fInfPair). kk:t849-float-arith-infinite-operand (3) sorts such a pair by
+  // point, in its order: a NaN operand is t837's (fInfPair holds at none), a zero divisor of an
+  // infinite dividend t143's zero-divisor, then indeterminate (two infinities whose sum, difference or
+  // quotient has no limit), zero-times-infinity, infinite-divisor (a number by an infinity), and every
+  // other pair is the point infinite-operand ((4)): +Float of an infinity and a number, a zero
+  // included, in either order, and of two infinities of one sign; -Float of an infinity and a number
+  // in either order, and of two infinities of opposite signs; *Float of an infinity and a nonzero
+  // number in either order, and of two infinities; /Float of an infinity by a nonzero number
+  // (fInfPt). The registry decides infinite-operand infinity-limit (parameter
+  // float-arith-infinite-operand), under t144's decided ends (float-infinity-token-order): the value
+  // is the real operation's limit as the infinite operand tends to its end of the order, the
+  // infinity of the operands' format whose sign (fInfSign) is the infinite operand's at +Float, the
+  // first operand's at -Float where the first is infinite and the opposite of the second's where it
+  // is not (c - y with y tending to an end tends to the other end), and the product of the two signs
+  // at *Float and /Float (t849 (4)). kore.k writes that token (hInf), as at
+  // t143-zero-divisor-signed-limits, asking the host only for a number's sign (rule
+  // t849-infinite-operand-limit). A past-range literal held as fInf by fArg (t90's
+  // overflow-to-infinity) is the same infinity, so the same point. What keeps the infinity ticket
+  // (fArithInf's owise), each a precision gap, no value:
+  //   - two formats: kk:t145-float-arith-two-formats's decided some-value keeps the one-format answer
+  //     with its format unnamed, the unnamed application, as t145-mixed-formats-some-value writes it at
+  //     two numbers. At a token operand that application holds the token as written (dvValue: a
+  //     token's one spelling is not written yet), and the end the control states
+  //     (native/controls/c5134-floatinf-add-infinity-two-formats-withheld) spells it in one spelling;
+  //     which spelling an end holds waits on a8 (lane N3EQ's report), so no rule writes it yet;
+  //   - the entry's other points (indeterminate, zero-times-infinity, infinite-divisor) and an
+  //     infinite dividend by a zero: their rows are decided, and no rule of kore.k reads them yet.
+  // Only the pairs the controls state are pinned by a mutant (an infinite first operand, a positive
+  // number second); the other sign branches of fInfPt and fInfSign rest on t849 (4)'s argument above.
+  // Alternative: t849-infinite-operand-rest-taken (unnamed-or-none, the residual of unknown
+  // definedness; killers c5130-c5133).
+  syntax HVal ::= fArithInf(Bool, Bool, FOp, FDat, FDat) [function, total, symbol(fArithInf)]   // one format, the point infinite-operand, the operation, the operands
+  syntax Bool ::= fInfPair(FDat, FDat)      [function, total, symbol(fInfPair)]
+                | fInfPt(FOp, FDat, FDat)   [function, total, symbol(fInfPt)]
+                | fInfSign(FOp, FDat, FDat) [function, total, symbol(fInfSign)]   // the limit's sign, negative
+                | fDatNeg(FDat)             [function, total, symbol(fDatNeg)]    // a number's or a token's sign, negative
+                | fDatZero(FDat)            [function, total, symbol(fDatZero)]   // a number that is a zero
+  rule fInfPair(A, B) => (isFInf(A) orBool isFInf(B)) andBool fRankable(A) andBool fRankable(B)
+    andBool fDatP(A) >=Int 1 andBool fDatE(A) >=Int 1 andBool fDatP(B) >=Int 1 andBool fDatE(B) >=Int 1
+  rule fDatNeg(fInf(Neg, _, _)) => Neg
+  rule fDatNeg(fVal(F)) => signFloat(F)
+  rule fDatNeg(_) => false [owise]
+  rule fDatZero(fVal(F)) => F ==Float 0.0
+  rule fDatZero(_) => false [owise]
+  // One rule per operation, by its constructor (FOp's four), so no two of them overlap.
+  // ==Bool and =/=Bool bind looser than andBool (BOOL's priorities), hence their parentheses.
+  rule fInfPt(fAdd, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) =/=Bool fDatNeg(B)))
+  rule fInfPt(fSub, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)))
+  rule fInfPt(fMul, A, B) => notBool (fDatZero(A) orBool fDatZero(B))
+  rule fInfPt(fDiv, A, B) => isFInf(A) andBool notBool isFInf(B) andBool notBool fDatZero(B)
+  rule fInfSign(fAdd, A, B) => #if isFInf(A) #then fDatNeg(A) #else fDatNeg(B) #fi
+  rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else notBool fDatNeg(B) #fi
+  rule fInfSign(fMul, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)
+  rule fInfSign(fDiv, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)
+  rule [t849-infinite-operand-limit]: fArithInf(true, true, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))
+  rule fArithInf(_, _, _, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
   // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's
   // zero-divisor point, which kk:t837-float-arith-nan-operand (5) leaves those two quotients to):
@@ -28679,8 +28127,8 @@ module KORE-NATIVE
   // Dispatched by Bool (fDivZero: the dividend zero), so the two picks are apart by their patterns.
   // A NaN dividend at a zero divisor of its format is the pick nan-and-negative-zero too (rule
   // t143-zero-divisor-nan-dividend, at fArith). An infinite dividend keeps its ticket: the row's
-  // reason and t143's default speak of a nonzero number x, and no decided row reads arithmetic at a
-  // token Infinity. Alternatives: each pick taken at every case (t143-zero-divisor-signed-limits-taken,
+  // reason and t143's default speak of a nonzero number x, and kk:t849-float-arith-infinite-operand
+  // (3) leaves that pair to t143's point (fArithInf's owise, lane N3EQ). Alternatives: each pick taken at every case (t143-zero-divisor-signed-limits-taken,
   // t143-zero-divisor-nan-and-negative-zero-taken) and the reading rest, some value or none per
   // interpretation, the residual of unknown definedness (t143-zero-divisor-rest-taken); control
   // c1767-kdfollowb-t143-zero-divisor-picks (c507 the nonzero dividend).
@@ -30724,7 +30172,7 @@ module KORE-NATIVE
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
                | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
-  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => tiedOneWayWhy(Fa, F, oneWayWhy(Fa, F))   // withheld where a written equation ties F (LAWGUARD, section 3)
+  rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
     requires injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(Fa, F)
@@ -30788,7 +30236,7 @@ module KORE-NATIVE
     requires A =/=K D andBool injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
   rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => injTiedMatch(Fa, F, injInjAt(Fa, injInjApart(Fa, F, A, D, S) orBool injCtorLower(Fa, F, A, P, D, V, S)))   // withheld where tied (LAWGUARD2, section 3)
+    => injInjAt(Fa, injInjApart(Fa, F, A, D, S) orBool injCtorLower(Fa, F, A, P, D, V, S))
     requires A =/=K D andBool notBool (injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
   rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
   // Two injections into one sort, neither link of a chain above: kk:t401-inj-ctor-distinct (2), read
@@ -31826,10 +31274,9 @@ module KORE-NATIVE
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
                 | t401SelectedBy(Bool, Map, Set, KoreSymbolId)        [function, total, symbol(t401SelectedBy)]   // t401Decl's value, attributes, facts, c
-  // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
-    => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
-                                                   orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs)))
+    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+                            orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs))
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
     => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
