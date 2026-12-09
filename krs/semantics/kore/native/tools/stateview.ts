@@ -29,6 +29,7 @@
 //     "agrees" where every end is nomodel (the record's claim, by NOMODEL_BY_KIND), "beside" where some end
 //     is finals or ticket, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
 //     beside the record (OBLIGATIONS.md T3, "Consequence"), neither a hold against a value nor a failure;
+//     "other" where kink accepts another kind there by another rule (BOUNDARY's open(_) outside);
 //     "unclassified" where the run has no facts (answerFinished does not tell done from nomodel).
 //   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
 //     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
@@ -47,6 +48,8 @@ import { fileURLToPath } from "node:url";
 
 // The answer heads that are values (OBLIGATIONS.md T3): done and nomodel.
 const VALUE_HEADS = ["done", "nomodel"];
+// The answerKind facts (native/FLOW.toml's [[end]] facts).
+const FACT_KINDS = ["finals", "nomodel", "ticket", "open-point", "refused", "unwritable", "undetermined", "unsupported", "stuck"];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpusRoot = path.resolve(here, "..", "..");
 const DOCUMENT_NAME = /^kore-k(\.([^/]+)|-llvm)?\.toml$/;
@@ -82,7 +85,8 @@ function main(): number {
     if (o.verdict !== "holds") return undefined;
     if (o.kinds.length > 0 && o.kinds.every((k) => k === "nomodel")) return { p3Answer: "agrees" };
     if (o.kinds.some((k) => k === "finals" || k === "ticket")) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
-    return { p3Answer: "unclassified" };
+    // An answer kink accepts there by another rule (BOUNDARY's open(_) outside), or a run with no facts.
+    return o.kinds.length > 0 && o.kinds.every((k) => FACT_KINDS.includes(k)) ? { p3Answer: "other" } : { p3Answer: "unclassified" };
   };
 
   // Observed ends, by document path relative to the corpus root.
@@ -195,7 +199,7 @@ function main(): number {
   for (const verdict of ["inside", "outside", "unjudged"]) {
     const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Beside).length;
     if (n > 0) tally(`documents with boundary.verdict = ${verdict} and p3Beside (accepts done(_): a nomodel end beside its [[p3]] record, P3_BESIDE)`, n);
-    for (const a of ["agrees", "beside", "unclassified"]) {
+    for (const a of ["agrees", "beside", "other", "unclassified"]) {
       const m = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Answer === a).length;
       if (m > 0) tally(`documents with boundary.verdict = ${verdict} and p3Answer = ${a} (a p3Beside document kink judges holds; "beside" is information, "P3 recorded beside, P2 answered X")`, m);
     }
