@@ -303,6 +303,7 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const arguedUnknown = programs.filter(p => p.argued === null).map(p => ({ id: p.id, how: p.arguedHow }))
 
   const owedDefault = (p: Program) => p.defaultRun && p.argued === 'finals'
+  const count = (ps: Program[], f: (p: Program) => string) => { const o: Record<string, number> = {}; for (const p of ps) o[f(p)] = (o[f(p)] ?? 0) + 1; return o }
   // Cross-check with native/OWED.toml (expect.ts's rule OWED, Q37b): the inside programs whose default
   // run's argued end is finals, as kink reads them. The join's own owed set must be the same.
   const owedFile = join(NATIVE, 'OWED.toml')
@@ -356,6 +357,11 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     .map(([ticket, ps]) => ({ ticket, programs: ps.length, waived: ps.filter(p => p.verdict === 'waived').length, ids: ps.map(p => p.dir) }))
   const n3Unjudged = programs.filter(p => p.boundary === 'unjudged' && owedDefault(p) && (p.run === 'ticket' || p.run === 'open-point'))
   const n3NoAnswer = programs.filter(p => p.boundary === 'inside' && owedDefault(p) && noAnswer(p))
+  // The owed programs, partitioned by what kore.k does on them, so nothing falls between N2, N3 and N4.
+  const owedAll = programs.filter(p => p.boundary === 'inside' && owedDefault(p))
+  const owedPartition = count(owedAll, p => matched(p) ? 'holds' : noAnswer(p) ? 'no-answer-within-budget'
+    : (p.run === 'ticket' || p.run === 'open-point') ? `${p.run}${p.verdict === 'waived' ? ' (waived)' : ''}`
+    : `${p.verdict}: run ${p.run ?? 'none'}`)
 
   // N4: documents, anywhere, whose run gives a value other than the argued value end.
   const wrong = programs.filter(p => (p.verdict === 'does-not-hold' || p.verdict === 'waived')
@@ -374,7 +380,8 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   }
   const n4Item = (p: Program) => ({ id: p.id, boundary: p.boundary, argued: p.argued, run: p.run, verdict: p.verdict, defaultRun: p.defaultRun, ...(p.verdict === 'waived' ? { waiver: waiverClass(p) } : {}) })
   const n4Vacuous = wrong.filter(p => p.argued === 'nomodel' && p.run === 'finals')
-  // Two nomodel answers make the same claim (no model), whatever ids each names: not a different value.
+  // Two nomodel answers make the same claim (no model): not a different value. Why kink refutes the
+  // match (the ids, or another part of the configuration) is not classified here.
   const n4SameKind = wrong.filter(p => p.argued === 'nomodel' && p.run === 'nomodel')
   // N4 proper: kink's does-not-hold; a waived difference is one the flow accepts with its reason
   // (a `precision` waiver: a sound, less precise value), listed apart with the waiver's class.
@@ -389,7 +396,6 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const p3AnswerOf = (p: Program): string => p.verdict !== 'holds' ? `not-holds:${p.verdict}`
     : p.run === 'nomodel' ? 'agrees' : p.run !== null && p.run.split('|').some(k => k === 'finals' || k === 'ticket' || k === 'open-point') ? 'beside' : p.run === null ? 'unclassified' : 'other'
   const p3 = programs.filter(p => p.p3Beside)
-  const count = (ps: Program[], f: (p: Program) => string) => { const o: Record<string, number> = {}; for (const p of ps) o[f(p)] = (o[f(p)] ?? 0) + 1; return o }
   const spec = isObj(run.spec) ? run.spec : {}
   const report: Obj = {
     corpusn: 'N2, N3 and N4 over the kink corpus (n1/README.md, "The go-ahead counts")',
@@ -421,13 +427,14 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
       count: n3.length, denominator: programs.filter(p => p.boundary === 'inside' && owedDefault(p) && usesReal(p)).length,
       clusters: n3Clusters as unknown as Json,
       noAnswerWithinBudget: n3NoAnswer.map(p => p.dir),
+      owedPartition: { owed: owedAll.length, usingRealConstructs: owedAll.filter(usesReal).length, byOutcome: owedPartition, otherValue: owedAll.filter(p => !matched(p) && !noAnswer(p) && p.run !== 'ticket' && p.run !== 'open-point').map(n4Item) },
       unjudgedAlike: { count: n3Unjudged.length, byTicket: count(n3Unjudged, p => p.run === 'ticket' ? (p.point ?? '?') : 'open(_)') },
     },
     n4: {
       definition: 'documents anywhere (inside or outside, default or reading runs) whose argued end is a value (finals, nomodel, unwritable, undetermined) and whose run gives a different value (does-not-hold, or waived)',
       count: n4.length, items: n4.map(n4Item),
       waived: { note: 'value differences FLOW.toml waives, with the waiver reason\'s leading word', count: n4Waived.length, byClass: count(n4Waived, p => waiverClass(p) ?? '?'), items: n4Waived.map(n4Item) },
-      nomodelOtherIds: { note: 'argued nomodel, run nomodel naming other ids: the same claim, not a different value', count: n4SameKind.length, items: n4SameKind.map(n4Item) },
+      nomodelAgainstNomodel: { note: 'argued nomodel, run nomodel, kink does-not-hold: the same claim (no model), not a different value; the cause of the refuted match is not classified', count: n4SameKind.length, items: n4SameKind.map(n4Item) },
       vacuousUnderT3: { note: 'argued nomodel, run finals: sound under T3 when the text has no model (OBLIGATIONS T3 Consequence); P3HARNESS judges these by projection', count: n4Vacuous.length, items: n4Vacuous.map(n4Item) },
       refusedWhereValueArgued: refusedOnValue,
     },
@@ -439,11 +446,12 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     `corpus: ${programs.length} documents (${programs.filter(p => p.defaultRun).length} default runs); BOUNDARY programs not in the run: ${boundaryNotRun.length}`,
     `N2: ${n2.covered} of ${n2.constructs} constructs covered; ` + ['grammar', 'attribute', 'hook', 'repair'].map(k => `${k} ${(n2ByKind[k] as Obj).covered}/${(n2ByKind[k] as Obj).constructs}`).join(', '),
     `N3: ${n3.length} of ${(report.n3 as Obj).denominator} inside owed programs end at a ticket or open; no answer within budget: ${n3NoAnswer.length}`,
+    `  owed partition: ` + Object.entries(owedPartition).map(([k, v]) => `${k} ${v}`).join(', ') + `; using a real construct ${owedAll.filter(usesReal).length} of ${owedAll.length}`,
     ...n3Clusters.slice(0, 15).map(c => `  ${String(c.programs).padStart(4)}  ${c.ticket}${c.waived > 0 ? ` (${c.waived} waived)` : ''}`),
-    `N4: ${n4.length} does-not-hold value differences; apart: ${n4Waived.length} waived (` + Object.entries(count(n4Waived, p => waiverClass(p) ?? '?')).map(([k, v]) => `${k} ${v}`).join(', ') + `), ${n4SameKind.length} nomodel with other ids, ${n4Vacuous.length} argued nomodel / run finals, ${refusedOnValue.length} refused where a value is argued`,
+    `N4: ${n4.length} does-not-hold value differences; apart: ${n4Waived.length} waived (` + Object.entries(count(n4Waived, p => waiverClass(p) ?? '?')).map(([k, v]) => `${k} ${v}`).join(', ') + `), ${n4SameKind.length} nomodel against nomodel, ${n4Vacuous.length} argued nomodel / run finals, ${refusedOnValue.length} refused where a value is argued`,
     ...n4.map(p => `  ${p.id} [${p.boundary}] argued ${p.argued}, run ${p.run}`),
     ...n4Waived.map(p => `  waived: ${p.id} [${p.boundary}] argued ${p.argued}, run ${p.run} (${waiverClass(p)})`),
-    ...n4SameKind.map(p => `  nomodel ids: ${p.id} [${p.boundary}]`),
+    ...n4SameKind.map(p => `  nomodel against nomodel (does-not-hold, cause not classified): ${p.id} [${p.boundary}]`),
     `P3 beside (information): ${p3.length} documents; ` + Object.entries(count(p3, p => p3AnswerOf(p))).map(([k, v]) => `${k} ${v}`).join(', '),
     `checks: ${kindMismatch.length} holds with a kind other than the argued one; ${arguedUnknown.length} documents with no argued kind; OWED.toml ` + (owedCheck === null ? 'absent' : `${owedCheck.listed} listed, ${owedCheck.computed} computed, ${owedCheck.onlyListed.length} only listed, ${owedCheck.onlyComputed.length} only computed`),
   ]
