@@ -9819,7 +9819,10 @@ module KORE-NATIVE
   // steps applying it or the sentence possibly denying every model. gatePass itself is declared with
   // the ground congruence closure below ([t423-condnf-cc-open]), the context, L, T.
   syntax Bool ::= unreadBears(List, Map, Set, Set) [function, total, symbol(unreadBears)]   // the unread sentences, the symbols, L's and T's symbols, their sorts
+                | sortsTouch(Map, KorePattern, Set)  [function, total, symbol(sortsTouch)]
   syntax Set ::= declSorts(Map, KorePattern)        [function, total, symbol(declSorts)]
+               | factSorts(Map, KorePattern)        [function, total, symbol(factSorts)]   // symbols, a term
+               | factSortsAll(Map, List)            [function, total, symbol(factSortsAll)]
                | termSortVars(KorePattern)          [function, total, symbol(termSortVars)]
                | termSortVarsHere(KorePattern)      [function, total, symbol(termSortVarsHere)]
                | termSortVarsAll(List)              [function, total, symbol(termSortVarsAll)]
@@ -9829,6 +9832,15 @@ module KORE-NATIVE
   rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) _, _, _, _)
     => true
   rule unreadBears(ListItem(_) Us, Sy, Fs, Ss) => unreadBears(Us, Sy, Fs, Ss) [owise]
+  // sortsTouch and factSorts are the sort test (ii) above, which [t423-condnf-unread] read until 2026-12-01;
+  // no rule reads them now, and they stay for the mutation t423-condnf-unread-apart-set-aside-taken,
+  // whose edit restores that test.
+  rule sortsTouch(Sy, P:KorePattern, Ss) => termSortVars(P) =/=K .Set orBool intersectSet(factSorts(Sy, P), Ss) =/=K .Set
+                                            orBool (everySort() in Ss andBool factSorts(Sy, P) =/=K .Set)
+  rule factSorts(Sy, P:KorePattern) => listSet(sortsHere(P)) |Set declSorts(Sy, P) |Set factSortsAll(Sy, subPatterns(P))
+  rule factSortsAll(_, .List) => .Set
+  rule factSortsAll(Sy, ListItem(P:KorePattern) L) => factSorts(Sy, P) |Set factSortsAll(Sy, L)
+  rule factSortsAll(Sy, ListItem(_) L) => factSortsAll(Sy, L) [owise]
   rule termSortVars(P:KorePattern) => termSortVarsHere(P) |Set termSortVarsAll(subPatterns(P))
   rule termSortVarsAll(.List) => .Set
   rule termSortVarsAll(ListItem(P:KorePattern) L) => termSortVars(P) |Set termSortVarsAll(L)
