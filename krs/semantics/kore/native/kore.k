@@ -3584,8 +3584,8 @@ module KORE-NATIVE
   // under meets, so the pick is overload-equal (kk:t407-overload-uncovered#overload-equal, registry
   // row overload-uncovered-arguments), which states it apart, and a conditioned finals list would
   // claim a model where the pick may leave none. Whether the written sentences leave the pick a model
-  // kore.k does not decide, so the verdict is KK-OVL-UNCOVERED (ovlOutsideUndecided's last two
-  // disjuncts, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
+  // kore.k does not decide, so the verdict is KK-OVL-UNCOVERED (ovlOutsideUndecided at a closed family,
+  // ovlUndecidedBy's true rule, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
   // overload-equal-covered-only, states nothing of the pair. The twin case, M itself heading a further
   // equation, is still read as before T396MEM (ovlOutside false: the unstated fact; OVLFIX2's ruling).
   // At a closed family it answers a ticket, no value: p(Y) = c written beside g(inj(X)) = p(X), the
@@ -4517,7 +4517,7 @@ module KORE-NATIVE
   rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G) orBool ovlInjUndecided(Fa, F, G)
   rule apartTicket(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => ovlNoConfAt(Di, F, G) [owise]
   // OVLFIX7 (item 2): the injection pair at a closed family that is not clean, the twin of the outside
-  // pair's last two disjuncts above. rule [t407-overload-equal-injection] reads a member apart from an
+  // pair at a closed family (ovlUndecidedBy's true rule, above). rule [t407-overload-equal-injection] reads a member apart from an
   // injection into its sort only where the family is clean as well; at a closed family that is not,
   // apartAt asked apartWhy, whose ticket was the unstated fact's (the injection carries no
   // constructor{}(), so ovlOutside never took it), and section 5b split on it wherever no unread
