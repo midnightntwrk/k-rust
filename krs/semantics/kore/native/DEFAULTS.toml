@@ -211,16 +211,13 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 # control: the 7 real sites exercise it once real output runs (Q27). Alternatives: unique-output, t493-unique-output-taken
 # (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
 # t493-attribute-only-taken (c116); injectivity-axiom, which is also the default with its criterion
-# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated). WHOLEINJ-A2 (k-rust-a8's
-# ruling of 2026-12-04): rule [wholeinj-ovl-rhs-apart-injective] lets form A's Q carry injective{}()
-# because under this default the attribute states nothing at a symbol heading an overload axiom's
-# left side (control c4531-t197written-twin-covered-lower). Since rule 5 (Q23) that premise no
-# longer holds: the attribute states Q's one-way fact there. Re-argued at both controls (c4531,
-# c4987): the text keeps a model with Q one way (the term algebra, Q's covered values the overload's
-# terms, its other values free), and the end is unchanged; whether the two rules' general
-# construction still decides consistency at every text they accept is open (Q23 follow-up). WHOLEINJ-E2 (k-rust-a8's ruling of
-# 2026-12-04): rule [wholeinj-ovl-rhs-noconf-injective] lets form E's Q carry injective{}() for the
-# same reason (control c4987-wholeinje2-rhs-noconf-injective-value). CONVLAW (k-rust-a8's ruling of
+# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated). WHOLEINJ-A2 and WHOLEINJ-E2
+# (k-rust-a8's rulings of 2026-12-04) let forms A and E take a Q carrying injective{}(), because
+# under this reading's earlier criterion the attribute stated nothing at a symbol heading an
+# overload axiom's left side. Since rule 5 (Q23) it states Q one way there, which the two
+# constructions do not keep; the two rules were deleted (k-rust-a8's decision of 2026-12-09, Q31;
+# control c5623-q31-wholeinje-injective-shared-value-nomodel, where they answered finals on a text
+# with no model). CONVLAW (k-rust-a8's ruling of
 # 2026-12-04): rule [t406-conv-law-equated] counts the laws kk:t406-ctor-algebraic-attribute
 # [ruling.kore] (5)'s conventions add at assoc{}(), comm{}() and idem{}() in the criterion, as the
 # unit law is counted (mutation t406-conv-law-equated-dropped).
@@ -228,7 +225,7 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.t493-same-head-anywhere","KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t406-conv-law-equated"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.t493-same-head-anywhere", "KORE-NATIVE.t406-conv-law-equated"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Since rule 5 (k-rust-a8,
@@ -1458,16 +1455,13 @@ labels = ["KORE-NATIVE.t186-replace-empty-description"]
 # WHOLEINJ-A: rule [wholeinj-ovl-rhs-apart] (form A, Q written apart from P's partners) re-values Q
 # the same way, and also rests on the next row's pick at its partner test (P apart from a constructor
 # outside every family, [t407-overload-equal-outside]); both rows cite its label. Control
-# c4980-wholeinja-rhs-apart-covered-value, strict open on t197 and t407, [default_end] {c}. Its
-# injective variant [wholeinj-ovl-rhs-apart-injective] (WHOLEINJ-A2) rests on both rows the same way
-# and on t493's default besides; all three rows cite its label (c4531, strict open on all three).
-# Form E's injective variant [wholeinj-ovl-rhs-noconf-injective] (WHOLEINJ-E2) likewise; all three
-# rows cite its label (c4987-wholeinje2-rhs-noconf-injective-value, strict open on all three).
+# c4980-wholeinja-rhs-apart-covered-value, strict open on t197 and t407, [default_end] {c}. The
+# injective variants of forms A and E (WHOLEINJ-A2, WHOLEINJ-E2) were deleted in Q31 (t493's row).
 [[default]]
 entry = "kk:t197-overload-ctor"
 parameter = "overload-covered-arguments"
 reading = "kk:t197-overload-ctor#overload-equal"
-labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective"]
+labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart"]
 
 # OVLSLICE increment 2 (kore.k section 3b, rule [t407-overload-equal-uncovered], with the meet test
 # ovlMeetClosed): overload-equal at uncovered arguments of a meet-closed family, a pattern of the
@@ -1538,7 +1532,7 @@ entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]

@@ -28,23 +28,26 @@ by construction; Q's one-value sentence (:14) holds, at covered tuples by L's (:
 (:17, :18) hold in the term algebra; and Q is one way: two covered tuples give L-terms, equal only at
 equal tuples by :17 and inj's one-to-one; two uncovered tuples give free Q-terms, equal only at equal
 tuples; and an L-term is never a free Q-term. The default end's derivation above reads no fact of
-Q's injectivity, so it gives the finals {z} in every model, as before. kore.k's whole-text check
-leaves nothing open at :20 (rules [wholeinj-ovl-rhs-noconf] and [wholeinj-ovl-rhs-noconf-injective]);
-the model above, not that rule's construction from an arbitrary model of the rest, is what holds
-here once Q is one way. Under each of t493's readings the end is {z}, so t493 no longer moves it;
-its listing in the strict end's open set below is kept until that is ruled (Q23).
+Q's injectivity, so it gives the finals {z} in every model, as before. kore.k answered the finals here until Q31 (rules [wholeinj-ovl-rhs-noconf] and
+[wholeinj-ovl-rhs-noconf-injective]); the latter is deleted (k-rust-a8's decision of 2026-12-09,
+Q31), since under rule 5 the construction does not keep Q's one-way fact
+(native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel, this text with L's
+injectivity replaced by a written L(u, z) = L(v, z): no model), so the run answers the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED: the text is outside the boundary, and its document accepts it beside
+this end. The end itself is the model above's. Under each of t493's readings the end is {z}, so
+t493 does not move it, and the strict end below is open on t197 and t407 alone (Q31, item 2).
 The strict end. Under kk:t197-overload-ctor's distinct (and kk:t407-overload-uncovered's distinct,
 its same reading at this meet-closed two-member family) the members share no element at covered
 arguments; :20 is written and holds whatever the reading (t197 [ruling] (4)), and with :15 it makes
 Q(inj(v), z) the non-empty set L(v, z): no model. So t197 and t407 move the end, and the strict end
-is open on them, with t493 listed beside them (above), as at c4531-t197written-twin-covered-lower.
-The default end is under the registry's overload-equal at covered arguments, the policy
-meet-closed-family's pick overload-equal here, and t493's injectivity-unless-equated.
+is open on them alone (above), as at c4531-t197written-twin-covered-lower.
+The default end is under the registry's overload-equal at covered arguments and the policy
+meet-closed-family's pick overload-equal here.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ["Lblz{}()"]
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", injective-attribute-meaning = "injectivity-unless-equated" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

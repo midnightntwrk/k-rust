@@ -1,0 +1,66 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5623-q31-wholeinje-injective-shared-value-nomodel.kore):
+#   native/controls/c4987-wholeinje2-rhs-noconf-injective-value's shape, the witness that the WHOLEINJ-E2
+#   relaxation was unsound under rule 5 (tracker 3.11 Q31). SortV below SortT (the subsort axiom :12,
+#   inj's one-value sentence); u and v of SortV, written apart (:19); z of SortT; Q at (SortT, SortT)
+#   carrying anywhere{}(), functional{}() and injective{}() and no constructor{}() (:10); L at (SortV,
+#   SortT), Q's more specific overload, carrying functional{}() alone (:11), with no written injectivity;
+#   the one-value sentences of u, v, z, Q and L (:13-:17); L apart from z (:20); the overload axiom
+#   Q(inj(K0), K1) = L(K0, K1) carrying symbol-overload{}(Q(), L()) (:22); the written equation
+#   L(u, z) = L(v, z) (:24); and r = L(X, Y) => z (:25). The start is Q(inj(u), z).
+#   The default end: no model, by kk:t836-written-facts-no-denotation clause (g), injectivity against a
+#   shared value.
+#     - Q's injectivity. Q is none of rule 5's named patterns (k-rust-a8's decision of 2026-12-09, Q23):
+#       it carries no unit{}(), assoc{}(), comm{}() or idem{}(), so it is no unit cell or law cell, and
+#       its one equation :22 has Q on the left and L on the right, so it is no same-head anywhere
+#       equation. So injective{}() states Q one way at every pair of tuples
+#       (kk:t493-injective-attribute-alone's injectivity, the registry's default reading
+#       injectivity-unless-equated as rule 5 fixes it).
+#     - The two terms. inj(u) and inj(v) are two elements: u and v are each one element (:13, :14) and
+#       apart (:19), and inj is one element at each argument (:12) and one to one along the written
+#       subsort SortV < SortT (kk:t399-inj-coherence-convention (3)). So the tuples (inj(u), z) and
+#       (inj(v), z) differ, and Q one way makes Q(inj(u), z) and Q(inj(v), z) share no element
+#       (introduction-to-matching-logic.tex:1017-1027); each is one element (:16).
+#     - The shared value. :22 holds at every valuation (tex:880-885), so Q(inj(u), z) is L(u, z)'s set and
+#       Q(inj(v), z) is L(v, z)'s set, and :24 makes those one set. So the two Q-terms are one non-empty
+#       set (L's one-value sentence :17, its at-least part) and share no element: no interpretation
+#       satisfies :10's injectivity with :12-:24. This is t836 (g)'s instance with a chain, as at
+#       native/controls/c4511-t330fix-plusexp-injective-nomodel: the injectivity of a symbol against two
+#       of its applications that written sentences (here an overload axiom and a bare equality) make one.
+#     - Narrowed as (g) is: the injectivity rests on injective{}() alone, t493's point, so the no model
+#       holds under the readings that state it, the registry's default among them; and the overload
+#       axiom makes Q's covered terms L's at every reading of kk:t197-overload-ctor and
+#       kk:t407-overload-uncovered, since :22 is written (t197 [ruling] (4)). t400's point does not move
+#       it: under kk:t400-ctor-functional's at-least-one the terms may be sets, but Q one way still makes
+#       Q(inj(u), z) and Q(inj(v), z) disjoint (they meet only in Q's value at the meet of the tuples,
+#       which is empty, inj(u) and inj(v) sharing no element), and :17's at-least part keeps them
+#       non-empty, so the contradiction stands.
+#   The strict end. Under t493's unique-output and attribute-only the attribute states no injectivity,
+#   and the text has a model under t197's overload-equal: the term algebra over u, v, z, inj, L and Q
+#   with L(u, z) and L(v, z) identified, and Q's value at a covered tuple (inj(k0), k1) taken to be
+#   L(k0, k1); there the start is L(u, z)'s element, r applies, and the finals are {z}. Under t197's
+#   (and t407's) distinct the members share no element at covered arguments, against :22 and :17: no
+#   model whatever t493 reads. So the strict end is open on t197, t407 and t493 jointly.
+#   What kore.k answers. The deleted rule [wholeinj-ovl-rhs-noconf-injective] (WHOLEINJ-E2) decided :22
+#   consistent here and the run answered the finals {z}, a wrong value; its construction re-values Q at
+#   covered tuples to L's terms, which keeps Q one way only where L is one way at covered tuples and L's
+#   covered terms stay apart from Q's values at uncovered ones, and it tested neither (Q31, k-rust-a8's
+#   decision of 2026-12-09; tracker 3.11 Q32 for restoring it with both tested). Now the whole-text check
+#   leaves :22 its case (iv) and the run answers KK-WHOLETEXT-INJ-EQ-UNDECIDED: the boundary checker
+#   leaves the text unjudged (the unmarked equation :24 and SortT's unstated no-junk), so the ticket is
+#   waived in FLOW.toml, not accepted by the document. kore.k does not derive the no model: that needs
+#   Q's injectivity carried through :22 onto L's terms against :24.
+
+[inputs]
+DEF = { "$file" = "c5623-q31-wholeinje-injective-shared-value-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

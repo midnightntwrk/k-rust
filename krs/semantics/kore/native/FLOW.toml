@@ -439,7 +439,7 @@ program = "native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "c1660's default end, the conditioned list, the text having c1660's models (end.toml's argument); kore.k reads \\forall X. \\implies(X = c, k(X) = a) as a constructor equation of k (rule t12-ctor-equation-read); at k(b) its argument matches and its premise b = c, a fact no sentence states, has no verdict, and since CTORPREM (k-rust-a8's ruling of 2026-12-02) an undecided premise's answer stands (rule t12-ctor-premise-undecided): kore.k writes no conditioned end on an equation's premise, so it answers the fact's KK-WAVE0-L3-UNSTATED inside the evaluation, before the split UNSTG2's closure takes (rule t423-condnf-cc-open), as at c4341"
+reason = "the end is the finals k(b) since rule 5 (end.toml's argument, re-derived in Q31: k's injectivity holds, so k(a) and k(b) are apart in every model, at b = c too); kore.k reads \\forall X. \\implies(X = c, k(X) = a) as a constructor equation of k (rule t12-ctor-equation-read); at k(b) its argument matches and its premise b = c, a fact no sentence states, has no verdict, and since CTORPREM (k-rust-a8's ruling of 2026-12-02) an undecided premise's answer stands (rule t12-ctor-premise-undecided), so it answers the fact's KK-WAVE0-L3-UNSTATED inside the evaluation, before the finals"
 
 [[waiver]]
 check = "mutation"
@@ -447,7 +447,7 @@ mutation = "t493-criterion-forall-unread"
 while_waived = ["native/controls/c1754-kdt396-t493-forall-equated/kore-k.toml"]
 cites = "kk:t493-injective-attribute-alone"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WAVE0-L3-UNSTATED there, a ticket, so no value of the mutant is a kill by meaning; the mutant is not re-measured since CTORPREM (UNSTG3 measured {k(b)} against the list before it), and its edit changes t493's criterion, not the equation's reader, so the premise's ticket may stand under it too; once kore.k reaches c1754's list again, c1754 is its expected killer"
+reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WAVE0-L3-UNSTATED there, a ticket, so no value of the mutant is a kill by meaning; and since Q23 the edited reader (equatedBy) feeds only the overload family test (ovlEqTag), not the facts, so c1754 does not kill the mutant even once kore.k reaches its finals (Q31); a killer would be an overload family whose test the edit changes"
 
 # The unread sentence that does bear (SPLITGATE3): S has at most two elements, an axiom that applies
 # no symbol, written at the sort of the split's terms. With a apart from b and from e it makes e b's
@@ -770,6 +770,22 @@ reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; 
 # c4534-t197written-twin-two-injections, c4535-t197written-twin-inj2-term and c4536-t197written-twin-ovldown-inj2
 # had KK-WHOLETEXT-INJ-EQ-UNDECIDED waivers here: as at c4531 above, measured equal to their default ends at
 # 0f78dfa87f (desk-kc, answer.ts --expect), so the waivers are removed and their ends record t493's default.
+# Q31 (k-rust-a8's decision of 2026-12-09): the WHOLEINJ-A2 and WHOLEINJ-E2 rules are deleted (rule 5 states
+# Q one way, which neither construction keeps), so c4531, c4534, c4535, c4536 and
+# c4987-wholeinje2-rhs-noconf-injective-value answer KK-WHOLETEXT-INJ-EQ-UNDECIDED again. All five are outside
+# the boundary, where their documents accept the ticket beside the recorded end, so no waiver returns.
+
+# Q31: c5623's text has no model (kk:t836 (g): Q's injectivity, which rule 5 states, against L(u, z) = L(v, z)
+# through the overload axiom), the witness the deleted WHOLEINJ-E2 rule answered finals on. kore.k now leaves the
+# overload axiom (iv)'s and answers the ticket; the boundary checker leaves the text unjudged (an unmarked
+# equation and an unstated no-junk), so its document does not widen, and the ticket is waived here.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "the end is nomodel by kk:t836 (g) (end.toml's argument); kore.k's whole-text check finds no class that decides the overload axiom Q(inj(K0), K1) = L(K0, K1) consistent (Q carries injective{}(), which forms A and E refuse since Q31), so the axiom stays case (iv)'s and the run answers its ticket before any step; it does not derive the no model, which needs Q's injectivity moved through the axiom onto L's terms against the written L(u, z) = L(v, z)"
 
 # WHOLEINJ-AE form E's negative (measured at 5afd5ee667; the gate's ticket, not INJ-EQ's, so it does not yet kill wholeinj-ae-alone-dropped):
 # the overload axiom's no-confusion is on L only, but a sentence reaches Q's covered terms through a
