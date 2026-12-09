@@ -8843,11 +8843,21 @@ module KORE-NATIVE
   rule [t396-member-parametric-before-nomodel]: <k> modelOf(Cx, _, _) => .K </k>
        <answer> _ => unsupported(ticketOvlParam()) </answer>
     requires ovlMemberParametric(cxFa(Cx))
-  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => wholeAt(wholeNoModel(Cx, St, Hs, At, Sy), Cx, S, P) </k>
+  // P3CUT (a8's projections decision, 2026-12-09; OBLIGATIONS.md T3, "Consequence"): kore.k owns
+  // P1 and P2; whether the theory has any model is P3, which kore.k does not compute. A done(Fs)
+  // claims ⟦Fs⟧ = Fin in every model of the text, so where Mod_R = ∅ it holds vacuously, and a P2
+  // answer claims nothing about whether a model exists. The whole-text checks (wholeNoModel) and the
+  // open forms (wtOpenOf .. w836Open, <wholeOpen>) decide only that existence: no step reads their
+  // result. So the run goes straight to the FIN family, <wholeOpen> stays empty, and rule
+  // a8-wholetext-ticket's guard never holds. A nomodel the ground run itself reaches (t836 during
+  // the steps) is unchanged. The Consequence covers done(Fs), and open(S) claims nothing about Fin;
+  // T3's undetermined and unwritable clauses do assert Mod_R ≠ ∅, so such an end on a text with no
+  // model is not covered by it (none occurs in FLOW.toml's corpus at P3CUT; a8 to rule).
+  // The rule above (t396-member-parametric-before-nomodel) stays: it guards
+  // the step's own readers. wholeAt, wholeBy and the checks' bodies are dead here, kept for a later
+  // slice; the non-ground pre-gate (a8-modelfirst-whole-before-gate) still reads wholeNoModel.
+  rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
        <stated> St:List </stated>
-       <rules> Hs:List </rules>
-       <attrs> At:Map </attrs>
-       <symbols> Sy:Map </symbols>
     requires notBool ovlMemberParametric(cxFa(Cx))
   rule <k> wholeAt(Ids:Set, Cx, S:KoreSort, P:KorePattern) => wholeBy(Ids =/=K .Set, Ids, Cx, S, P) </k>
   rule [nomodelset-whole-nomodel]: <k> wholeBy(true, Ids:Set, _, _, _) => .K </k>
