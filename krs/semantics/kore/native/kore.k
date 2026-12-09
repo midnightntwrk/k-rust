@@ -5880,8 +5880,8 @@ module KORE-NATIVE
                 | tiedSeed(List)                           [function, total, symbol(tiedSeed)]
                 | tiedFix(List)                            [function, total, symbol(tiedFix)]
                 | tiedFixBy(List, TieStep)                 [function, total, symbol(tiedFixBy)]
-  syntax TieStep ::= tiedStep(List, List, List)            [function, total, symbol(tiedStep)]           // classes kept, to visit, all
-                   | tiedStepWith(List, TieCls, List, List, List) [function, total, symbol(tiedStepWith)] // kept, the class, passed, to visit, all
+  syntax TieStep ::= tiedPass(List, List, TieIdx, Bool)    [function, total, symbol(tiedPass)]           // classes done, to visit, the pass's index, merged
+                   | tiedPassWith(List, TieCls, List, List, TieIdx, Bool) [function, total, symbol(tiedPassWith)] // done, the class, passed, to visit, index, merged
   syntax TieCls ::= tjoin(TieCls, TieCls)                  [function, total, symbol(tjoin)]
   rule tiedOf(St) => tiedOfBy(tiedEdgesOf(St))
   rule tiedOfBy(Es) => tiedItems(tiedFix(tiedSeed(Es))) |Set tiedEdgeItems(Es)
@@ -5909,32 +5909,65 @@ module KORE-NATIVE
   rule [lawguard2-connective-side]: tAny(_) => true [owise]   // a connective (4), read as any element
   rule tIsDv(\dv { _:KoreSort } ( _:KoreString )) => true
   rule tIsDv(_) => false [owise]
-  // The closure: merge two classes that hold one element (tLinked), until none does. Each merge
-  // makes one class of two, so it ends; a merge can only widen tMay (tJoined), so the scan restarts.
-  rule tiedFix(L) => tiedFixBy(L, tiedStep(.List, L, L))
+  // The closure: merge two classes that hold one element (tLinked), until none does. It runs in
+  // passes (Q27 lane B, 2026-12-09): a pass visits each class once, merges into it every later
+  // class it is linked with, and reads the joined heads from an index of the classes as they stood
+  // when the pass began (tIdx: each head's classes, and the heads of a class with a variable side
+  // or a \dv side); a pass that merges nothing ends the closure. Before, each merge restarted the
+  // scan, and each tJoined scanned every class, which met the poll bound on real kompiled texts.
+  // The result does not depend on the order of the merges, which is why every answer stands.
+  // Linking is monotone in the partition: tLinked, tSame, tArgsMay and tMay read tJoined and tDvIn
+  // only positively, and a coarser partition joins more heads and puts more heads in a class with
+  // a variable or \dv side. So let L be any partition of the seeds' sides, coarser than the seeds,
+  // in which no two classes are linked (a stable one). A merge of C and D linked under the index of
+  // a partition P finer than L also links, under L, the L-classes holding C and D, which are then
+  // one; so P stays finer than L after the merge, and by induction every partition a run reaches is
+  // finer than every stable L, the run's last one included. The run ends at a pass that merges
+  // nothing, whose index is that of its partition, after visiting every pair of classes (tLinked is
+  // symmetric), so the last partition is stable, and it is finer than every stable partition: it is
+  // the least, one partition whatever the order. The index read during a pass is that of a finer
+  // partition than the current one, which is the case above. Each merge makes one class of two, so
+  // the run ends.
+  syntax TieIdx ::= tidx(Map, Set, Set)                    [symbol(tidx)]      // head -> the numbers of its classes, heads with a variable side, heads with a variable or \dv side
+                  | tIdx(List)                             [function, total, symbol(tIdx)]
+                  | tIdxBy(List, Int, TieIdx)              [function, total, symbol(tIdxBy)]
+  syntax Map ::= tIdxPut(Map, List, Int)                   [function, total, symbol(tIdxPut)]   // the map, a class's sides, its number
+  syntax Set ::= tIds(Map, KoreSymbolId)                   [function, total, symbol(tIds)]
+  rule tiedFix(L) => tiedFixBy(L, tiedPass(.List, L, tIdx(L), false))
   rule tiedFixBy(_, tmerged(L)) => tiedFix(L)
   rule tiedFixBy(L, _) => L [owise]
-  rule tiedStep(_, .List, _) => tstable
-  rule tiedStep(Pre, ListItem(C:TieCls) Rest, All) => tiedStepWith(Pre, C, .List, Rest, All)
-  rule tiedStep(Pre, ListItem(_) Rest, All) => tiedStep(Pre, Rest, All) [owise]
-  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tmerged(Pre Mid ListItem(tjoin(C, D)) Rest)
-    requires tLinked(C, D, All)
-  rule tiedStepWith(Pre, C, Mid, ListItem(D) Rest, All) => tiedStepWith(Pre, C, Mid ListItem(D), Rest, All) [owise]
-  rule tiedStepWith(Pre, C, Mid, .List, All) => tiedStep(Pre ListItem(C), Mid, All)
+  rule tiedPass(Done, .List, _, M) => #if M #then tmerged(Done) #else tstable #fi
+  rule tiedPass(Done, ListItem(C:TieCls) Rest, X, M) => tiedPassWith(Done, C, .List, Rest, X, M)
+  rule tiedPass(Done, ListItem(_) Rest, X, M) => tiedPass(Done, Rest, X, M) [owise]
+  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, Mid, ListItem(D:TieCls) Rest, X, _) => tiedPassWith(Done, tjoin(C, D), Mid, Rest, X, true)
+    requires tLinked(C, D, X)
+  rule tiedPassWith(Done, C, Mid, ListItem(D) Rest, X, M) => tiedPassWith(Done, C, Mid ListItem(D), Rest, X, M) [owise]
+  rule tiedPassWith(Done, C, Mid, .List, X, M) => tiedPass(Done ListItem(C), Mid, X, M)
   rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool))
     => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2)
-  syntax Bool ::= tLinked(TieCls, TieCls, List)            [function, total, symbol(tLinked)]
-                | tLinkAny(List, List, List)               [function, total, symbol(tLinkAny)]
-                | tLinkOne(KorePattern, List, List)        [function, total, symbol(tLinkOne)]
-                | tSame(KorePattern, KorePattern, List)    [function, total, symbol(tSame)]
-                | tArgsMay(KorePatterns, KorePatterns, List) [function, total, symbol(tArgsMay)]
-                | tMay(KorePattern, KorePattern, List)     [function, total, symbol(tMay)]
-                | tJoined(KoreSymbolId, KoreSymbolId, List) [function, total, symbol(tJoined)]
-                | tDvIn(KoreSymbolId, List)                [function, total, symbol(tDvIn)]
-  rule tLinked(tcls(_, S1:List, _, _, _), tcls(_, S2:List, _, _, _), All) => tLinkAny(S1, S2, All)
-  rule tLinkAny(ListItem(A:KorePattern) L, S2, All) => tLinkOne(A, S2, All) orBool tLinkAny(L, S2, All)
+  rule tIdx(L) => tIdxBy(L, 0, tidx(.Map, .Set, .Set))
+  rule tIdxBy(.List, _, X) => X
+  rule tIdxBy(ListItem(tcls(Hs:Set, Ss:List, Any:Bool, Dv:Bool, _)) L, N, tidx(M, A, D))
+    => tIdxBy(L, N +Int 1, tidx(tIdxPut(M, Ss, N), #if Any #then A |Set Hs #else A #fi, #if Any orBool Dv #then D |Set Hs #else D #fi))
+  rule tIdxBy(ListItem(_) L, N, X) => tIdxBy(L, N, X) [owise]
+  rule tIdxPut(M, ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, N) => tIdxPut(M [ F <- tIds(M, F) |Set SetItem(N) ], L, N)
+  rule tIdxPut(M, ListItem(_) L, N) => tIdxPut(M, L, N) [owise]
+  rule tIdxPut(M, .List, _) => M
+  rule tIds(M, F) => setOr(M [ F ] orDefault .Set, .Set)
+  syntax Bool ::= tLinked(TieCls, TieCls, TieIdx)          [function, total, symbol(tLinked)]
+                | tLinkAny(List, List, TieIdx)             [function, total, symbol(tLinkAny)]
+                | tLinkOne(KorePattern, List, TieIdx)      [function, total, symbol(tLinkOne)]
+                | tSame(KorePattern, KorePattern, TieIdx)  [function, total, symbol(tSame)]
+                | tArgsMay(KorePatterns, KorePatterns, TieIdx) [function, total, symbol(tArgsMay)]
+                | tMay(KorePattern, KorePattern, TieIdx)   [function, total, symbol(tMay)]
+                | tJoined(KoreSymbolId, KoreSymbolId, TieIdx) [function, total, symbol(tJoined)]
+                | tDvIn(KoreSymbolId, TieIdx)              [function, total, symbol(tDvIn)]
+  // Two classes can be linked only where a side of each has one head, or each has a \dv side.
+  rule tLinked(tcls(H1:Set, S1:List, _, D1:Bool, _), tcls(H2:Set, S2:List, _, D2:Bool, _), X)
+    => (intersectSet(H1, H2) =/=K .Set orBool (D1 andBool D2)) andBool tLinkAny(S1, S2, X)
+  rule tLinkAny(ListItem(A:KorePattern) L, S2, X) => tLinkOne(A, S2, X) orBool tLinkAny(L, S2, X)
   rule tLinkAny(_, _, _) => false [owise]
-  rule tLinkOne(A:KorePattern, ListItem(B:KorePattern) L, All) => tSame(A, B, All) orBool tLinkOne(A, L, All)
+  rule tLinkOne(A:KorePattern, ListItem(B:KorePattern) L, X) => tSame(A, B, X) orBool tLinkOne(A, L, X)
   rule tLinkOne(_, _, _) => false [owise]
   // One element: two sides of one head whose arguments may be one, or one \dv literal. Two variable
   // occurrences in two equations are two universally read variables, no one element.
@@ -5951,27 +5984,25 @@ module KORE-NATIVE
   rule tMay(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), \dv { _:KoreSort } ( _:KoreString ), All) => tDvIn(F, All)
   rule tMay(\dv { _:KoreSort } ( _:KoreString ), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), All) => tDvIn(F, All)
   rule tMay(_, _, _) => true [owise]
-  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, ListItem(tcls(Hs:Set, _, Any:Bool, _, _)) L)
-    => ((F in Hs andBool (G in Hs orBool Any)) orBool (G in Hs andBool Any)) orBool tJoined(F, G, L)
-  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, ListItem(_) L) => tJoined(F, G, L) [owise]
-  rule tJoined(_, _, .List) => false
-  rule tDvIn(F:KoreSymbolId, ListItem(tcls(Hs:Set, _, Any:Bool, Dv:Bool, _)) L) => (F in Hs andBool (Any orBool Dv)) orBool tDvIn(F, L)
-  rule tDvIn(F:KoreSymbolId, ListItem(_) L) => tDvIn(F, L) [owise]
-  rule tDvIn(_, .List) => false
+  // F and G share a class, or one of them is in a class with a variable side (tidx's reading of
+  // "some class holds F and G, or F or G with a variable side").
+  rule tJoined(F:KoreSymbolId, G:KoreSymbolId, tidx(M, A, _))
+    => F in A orBool G in A orBool intersectSet(tIds(M, F), tIds(M, G)) =/=K .Set
+  rule tDvIn(F:KoreSymbolId, tidx(_, _, D)) => F in D
   // A class's items: every two heads tied (tiedOther too where an edge is no overload axiom's), each
   // head tiedVar where a side is a variable or a connective, tiedDv where a side is a \dv, and
   // tiedPair(F, F) where two F-sides are one element at arguments not forced one.
   syntax Set ::= tiedItems(List)                           [function, total, symbol(tiedItems)]
-               | tiedItemsIn(List, List)                   [function, total, symbol(tiedItemsIn)]
+               | tiedItemsIn(List, TieIdx)                 [function, total, symbol(tiedItemsIn)]
                | tPairs(List, List, Bool)                  [function, total, symbol(tPairs)]      // sides to visit, the sides, other
                | tPairsOf(KoreSymbolId, List, Bool)        [function, total, symbol(tPairsOf)]
                | tEach(List, Bool, Bool, Bool)             [function, total, symbol(tEach)]       // sides, any, \dv, other
-               | tSelf(List, List)                         [function, total, symbol(tSelf)]
-               | tSelfWith(KorePattern, List, List)        [function, total, symbol(tSelfWith)]
+               | tSelf(List, TieIdx)                       [function, total, symbol(tSelf)]
+               | tSelfWith(KorePattern, List, TieIdx)      [function, total, symbol(tSelfWith)]
                | tiedEdgeItems(List)                       [function, total, symbol(tiedEdgeItems)]
                | tiedEdgeOwn(KorePattern, KorePattern, Set) [function, total, symbol(tiedEdgeOwn)]
                | tiedTwoVars(KorePattern, KorePattern)     [function, total, symbol(tiedTwoVars)]
-  rule tiedItems(L) => tiedItemsIn(L, L)
+  rule tiedItems(L) => tiedItemsIn(L, tIdx(L))
   rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool)) L, All)
     => tPairs(Ss, Ss, O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ss, All) |Set tiedItemsIn(L, All)
   rule tiedItemsIn(ListItem(_) L, All) => tiedItemsIn(L, All) [owise]

@@ -9454,8 +9454,8 @@ id = "lawguard2-tie-closure-dropped"
 misunderstanding = "LAWGUARD2 (1): two equations that speak of one element are read apart, so a tie through a third term (d = P(a()) and d = c(): P(a()), d and c one element) is not read and the run decides P apart from c from t396's default. Against the matching-logic meaning of the two axioms (each equality holds at every valuation, introduction-to-matching-logic.tex:880-885: d() is one term, so P(a())'s set is c()'s) and k-rust-a8's ruling of 2026-12-04 (guard on the closure of the ties): the default's P apart from c and the two equations leave no model, so the value read from the verdict is a wrong value. The edit makes the closure merge no two classes, LAWGUARD's pairwise ties alone. Killer: native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step answers its start's finals {check(c())}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tmerged(Pre Mid ListItem(tjoin(C, D)) Rest)'''
-  replace = '''  rule [lawguard2-tie-closure]: tiedStepWith(Pre, C, Mid, ListItem(D:TieCls) Rest, All) => tiedStepWith(Pre, C, Mid ListItem(D), Rest, All)'''
+  find = '''  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, Mid, ListItem(D:TieCls) Rest, X, _) => tiedPassWith(Done, tjoin(C, D), Mid, Rest, X, true)'''
+  replace = '''  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, Mid, ListItem(D:TieCls) Rest, X, M) => tiedPassWith(Done, C, Mid ListItem(D), Rest, X, M)'''
 
 [[mutation]]
 id = "lawguard2-one-element-carrier-dropped"
