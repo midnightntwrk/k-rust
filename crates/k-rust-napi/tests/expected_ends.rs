@@ -914,7 +914,10 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
             "module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n[[p3]]\nnomodel = [\"kk:t1-a\"]\nunder = \"strict\"\nevidence = \"argued\"\n",
             &[],
         ),
-        control("module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n", &[]),
+        control(
+            "module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n",
+            &[]
+        ),
     );
     control_error(
         "module_absent = false\n[[end]]\nfinals = []\n",

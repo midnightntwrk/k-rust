@@ -256,7 +256,14 @@ impl ControlEnds {
 /// the module whose theory is read, the marker that the module is absent from the text, and the
 /// P3 records (`[[p3]]`, a claim that the theory has no model, with its evidence status), which
 /// state no end and which KRS's `native/tools/expect.ts` checks (`P3_RECORD`); this reader skips them.
-const CONTROL_KEYS: [&str; 6] = ["argument", "default_end", "end", "module", "module_absent", "p3"];
+const CONTROL_KEYS: [&str; 6] = [
+    "argument",
+    "default_end",
+    "end",
+    "module",
+    "module_absent",
+    "p3",
+];
 
 const CONTROL_DEFAULT_END: &str = "end.toml [default_end]";
 
