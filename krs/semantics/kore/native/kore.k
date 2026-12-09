@@ -270,8 +270,8 @@ module KORE-NATIVE
   // an entry a fault of form only never stands in place of one of meaning; the answer is the
   // entry's id either way.
 
-  syntax KItem ::= rawChecked(Bool, KoreAttrs, KoreModules, KorePattern, KoreId) [symbol(rawChecked)]
-                 | controlChecked(Bool, KoreModules, KoreId)  [symbol(controlChecked)]
+  syntax KItem ::= rawChecked(Bool, KoreAttrs, KoreModules, KorePattern, KoreId) [symbol(rawChecked)]   // checks 0 and 0b together (rawChar)
+                 | rawClassed(Bool)                           [symbol(rawClassed)]   // one of them fails: does 0 (nonAsciiChar)
                  | namesChecked(Bool, KoreModules, KoreId)    [symbol(namesChecked)]
                  | bindingsChecked(Bool, KoreModules, KoreId) [symbol(bindingsChecked)]
                  | assocChecked(Bool, KoreModules, KoreId)    [symbol(assocChecked)]
@@ -279,18 +279,23 @@ module KORE-NATIVE
                  | modulesChecked(ModCheck, KoreModules, KoreId) [symbol(modulesChecked)]
 
   rule <k> start(A:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
-        => rawChecked(rawInText(nonAsciiChar, A, Ms, P), A, Ms, P, M) </k>
+        => rawChecked(rawInText(rawChar, A, Ms, P), A, Ms, P, M) </k>
        <start> _ => P </start> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
 
-  rule <k> rawChecked(true, _, _, _, _) => .K </k>
-       <answer> _ => refused(rawLiteral()) </answer>
-  rule <k> rawChecked(false, A:KoreAttrs, Ms:KoreModules, P:KorePattern, M:KoreId)
-        => controlChecked(rawInText(controlChar, A, Ms, P), Ms, M) </k>
-
-  rule <k> controlChecked(true, _, _) => .K </k>
-       <answer> _ => refused(rawControlLiteral()) </answer>
-  rule <k> controlChecked(false, Ms:KoreModules, M:KoreId)
+  // RAWONCE: checks 0 and 0b are decided by one walk of the text where neither fails, as in a valid
+  // text: rawChar's search finds a literal failing either (section 0). Where it finds one, a second
+  // walk, nonAsciiChar's, decides which entry is named: 0 where some literal holds a character at or
+  // above U+0080, else 0b, since a literal that rawChar finds and nonAsciiChar does not holds a C0
+  // control or DEL.
+  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, P:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms, P)) </k>
+  rule <k> rawChecked(false, _:KoreAttrs, Ms:KoreModules, _:KorePattern, M:KoreId)
         => namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M) </k>
+
+  rule <k> rawClassed(true) => .K </k>
+       <answer> _ => refused(rawLiteral()) </answer>
+  rule <k> rawClassed(false) => .K </k>
+       <answer> _ => refused(rawControlLiteral()) </answer>
 
   rule <k> namesChecked(true, _, _) => .K </k>
        <answer> _ => refused(duplicateDeclaration()) </answer>
@@ -367,7 +372,13 @@ module KORE-NATIVE
   // <definition> and is no valid KORE text, whatever it would otherwise mean; the character is not
   // read as its escape (kk:t492-raw-non-ascii-literal (1)-(3), (5)). The two classes are two
   // entries: at or above U+0080 kk:t492-raw-non-ascii-literal (check 0), a C0 control or DEL
-  // kk:t807-string-literal-control-character (check 0b), each searched by its own pass (RawKind).
+  // kk:t807-string-literal-control-character (check 0b). One pass searches for a literal holding a
+  // character of either class (rawChar, a literal at which rawFrom or controlFrom is true), and only
+  // where it finds one does a second pass search for the first class (nonAsciiChar) to name the
+  // entry (RAWONCE, "the order of the checks"). rawInText(K, ..) is the disjunction, over every
+  // literal of the text, of rawIn(K, its text); rawIn(rawChar, T) is rawFrom(T, 0) orBool
+  // controlFrom(T, 0), each class's search of the literal, so rawChar's answer is the disjunction of
+  // the answers of a search for each class alone.
   // Every literal is searched, wherever it stands (t492 (3)): the definition's attributes, each
   // module's and each sentence's (an attribute is an application pattern, kore-syntax.md:232-233),
   // and every pattern of a sentence at any depth, a \dv's literal and a literal as a pattern alike.
@@ -376,7 +387,7 @@ module KORE-NATIVE
   // in printable ASCII, so a character of that text at or above U+0080, below U+0020 or at U+007F
   // is one written as itself, and neither "caf\xe9" nor "a\tb" holds one.
   syntax RawKind ::= "nonAsciiChar" [symbol(nonAsciiChar)]   // at or above U+0080 (check 0)
-                   | "controlChar"  [symbol(controlChar)]    // U+0000 to U+001F, or U+007F (check 0b)
+                   | "rawChar"      [symbol(rawChar)]        // that, or U+0000 to U+001F, or U+007F (check 0 or 0b)
   syntax Bool ::= rawInText(RawKind, KoreAttrs, KoreModules, KorePattern) [function, total, symbol(rawInText)]
                 | rawInModules(RawKind, KoreModules)     [function, total, symbol(rawInModules)]
                 | rawInSentences(RawKind, KoreSentences) [function, total, symbol(rawInSentences)]
@@ -411,7 +422,7 @@ module KORE-NATIVE
   rule rawHere(K:RawKind, \dv { _:KoreSort } ( S:KoreString )) => rawIn(K, kstring(S))
   rule rawHere(_:RawKind, _:KorePattern) => false [owise]
   rule rawIn(nonAsciiChar, T:String) => rawFrom(T, 0)
-  rule rawIn(controlChar, T:String) => controlFrom(T, 0)
+  rule rawIn(rawChar, T:String) => rawFrom(T, 0) orBool controlFrom(T, 0)
   rule rawFrom(T, I) => false requires I >=Int lengthString(T)
   // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads read the
   // character at an index of T (from 0, as rawIn passes); at I < 0 their value is asserted, not stated.
