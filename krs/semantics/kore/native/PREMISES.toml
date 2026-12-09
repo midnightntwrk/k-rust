@@ -1346,30 +1346,6 @@ linvprem-premise-counted = ["ml-meaning"]
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
-# LAWGUARD (kore.k section 3, rule [lawguard-tied-sides]): the run reads a decided apart or one-way fact beside a stated no-claim equation that ties its pair or symbol, as if the equation could not contradict it.
-lawguard-tied-sides-dropped = ["ml-meaning", "defaults", "conventions"]
-# LAWGUARD2 (kore.k section 3, rule [lawguard2-tie-closure]): two equations that speak of one element are read apart, so a tie through a third term is not read.
-lawguard2-tie-closure-dropped = ["ml-meaning", "defaults"]
-# LAWGUARD2 (rule [lawguard2-one-element-carrier]): an axiom X = Y of two variables read as stating nothing of its sort's symbols.
-lawguard2-one-element-carrier-dropped = ["ml-meaning", "defaults"]
-# LAWGUARD2 (rule [lawguard2-connective-side]): an equation's connective side read as tying the other side's head with nothing.
-lawguard2-connective-side-dropped = ["ml-meaning", "defaults"]
-# C19TIE (rule [lawguard2-condition-side]): an equation's side \and(T, P), P a predicate, read as a connective that may denote any element, as if the predicate could widen T's set.
-lawguard2-condition-side-dropped = ["ml-meaning"]
-# C19TIE2 (rule [lawguard2-empty-side]): an equation's empty side (\bottom, or an \and with an empty operand) read as joining the other side with something, as if the empty set could share an element.
-lawguard2-empty-side-dropped = ["ml-meaning"]
-# LAWGUARD2 (rule [lawguard2-one-way-free-var]): a side's variable that the other side and the premise lack read as leaving the side's head one way.
-lawguard2-one-way-free-var-dropped = ["ml-meaning", "defaults"]
-# LAWGUARD2 (rule [lawguard2-inj-inj-tied]): t401 (2)'s two injections apart read beside an equation that ties them.
-lawguard2-inj-inj-tied-dropped = ["ml-meaning", "conventions"]
-# LAWGUARD2 (rule [lawguard2-dv-tied]): an application against a literal decided apart beside an equation that ties its head to a domain value.
-lawguard2-dv-tied-dropped = ["ml-meaning"]
-# LAWGUARD2 (rule [lawguard2-t332-tied]): t332's terms-only verdict read beside a tie other than the overload axioms'.
-lawguard2-t332-tied-dropped = ["ml-meaning", "defaults"]
-# LAWGUARD2 (rule [lawguard2-rm-tied]): RANGEMAP's element one way read beside an equation that ties two r|-> terms.
-lawguard2-rm-tied-dropped = ["ml-meaning"]
-# MEETTIE (kore.k section 3, rule [meettie-meet-sides]): a written sentence that holds only where two patterns share an element (\in, \ceil(\and), \and or \floor(\and) asserted) read as tying nothing, as if only an equality could make two applications meet.
-meettie-meet-sides-dropped = ["ml-meaning"]
 # LAWGUARD3 (kore.k section 5, rule [fc-consistent-decided]): FORCEDEQ's consistency test reads the guarded verdict and counts a withheld apart or an open point as evidence of a model, so a forced pair is recorded in a text whose decided facts and equations leave no model.
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
 # FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
