@@ -15,26 +15,29 @@ start is Q(inj(v), z).
 The default end. :20 makes Q(inj(v), z) the element L(v, z) (one element by :15). r's left side
 matches it at X = v, Y = z: r applies, and the successor is z, one element, apart from every L-term
 (:18), so final (kk:t06-final-configuration): the finals {z}.
-What injective{}() states (WHOLEINJ-E2, k-rust-a8's ruling of 2026-12-04). It is
-kk:t493-injective-attribute-alone's point. Under its default injectivity-unless-equated the attribute
-states Q one way only where Q heads the left side of no equation of the theory; Q heads :20's left
-side, so here the attribute states no sentence, and the theory is c4930's. So is the argument for a
-model: the text without :20 has one (the term algebra over v, z, L and Q, with inj the subsort's
-embedding); re-value Q at the covered tuples (inj(k0), k1) as L(k0, k1). That is well defined (inj
-one element and one-to-one along the written subsort, kk:t399-inj-coherence-convention), every
-sentence that applies no Q keeps its truth, :20 holds by construction, Q's one-value sentence (:14)
-holds at covered tuples by L's (:15), L's sentences (:17, :18) are untouched, and Q has no
-no-confusion sentence to keep, written or stated by the attribute. So kore.k's whole-text check
-leaves nothing open at :20 (rules [wholeinj-ovl-rhs-noconf] and [wholeinj-ovl-rhs-noconf-injective]).
-Under t493's other readings the attribute states Q one way at every pair of tuples: the re-valued
-Q(inj(k0), k1) = L(k0, k1) must then share no element with Q's values at uncovered tuples, so
-injectivity at the covered tuples moves through :20 onto L's terms, which nothing written or read
-keeps apart from those values; whether the text has a model is undecided there.
+What injective{}() states (WHOLEINJ-E2, k-rust-a8's ruling of 2026-12-04; re-argued under rule 5,
+k-rust-a8's decision of 2026-12-09, Q23). It is kk:t493-injective-attribute-alone's point. Under rule
+5 the attribute states its fact wherever it stands but at the named patterns: Q is no unit cell and
+no law cell (it carries no unit{}(), assoc{}(), comm{}() or idem{}()), and :20's sides are headed by
+two symbols, Q and L, so it is no same-head anywhere equation. So the attribute states Q one way at
+every pair of tuples. The text keeps a model with that fact: the term algebra over v, z, L and Q,
+with inj the subsort's embedding, in which Q's value at a covered tuple (inj(k0), k1) is taken to be
+L(k0, k1) and its value at every other tuple is the free term Q(k0, k1). That is well defined (inj
+one element and one-to-one along the written subsort, kk:t399-inj-coherence-convention); :20 holds
+by construction; Q's one-value sentence (:14) holds, at covered tuples by L's (:15); L's sentences
+(:17, :18) hold in the term algebra; and Q is one way: two covered tuples give L-terms, equal only at
+equal tuples by :17 and inj's one-to-one; two uncovered tuples give free Q-terms, equal only at equal
+tuples; and an L-term is never a free Q-term. The default end's derivation above reads no fact of
+Q's injectivity, so it gives the finals {z} in every model, as before. kore.k's whole-text check
+leaves nothing open at :20 (rules [wholeinj-ovl-rhs-noconf] and [wholeinj-ovl-rhs-noconf-injective]);
+the model above, not that rule's construction from an arbitrary model of the rest, is what holds
+here once Q is one way. Under each of t493's readings the end is {z}, so t493 no longer moves it;
+its listing in the strict end's open set below is kept until that is ruled (Q23).
 The strict end. Under kk:t197-overload-ctor's distinct (and kk:t407-overload-uncovered's distinct,
 its same reading at this meet-closed two-member family) the members share no element at covered
 arguments; :20 is written and holds whatever the reading (t197 [ruling] (4)), and with :15 it makes
-Q(inj(v), z) the non-empty set L(v, z): no model. With t493's point above, three points move the
-end, and the strict end is open on all three jointly, as at c4531-t197written-twin-covered-lower.
+Q(inj(v), z) the non-empty set L(v, z): no model. So t197 and t407 move the end, and the strict end
+is open on them, with t493 listed beside them (above), as at c4531-t197written-twin-covered-lower.
 The default end is under the registry's overload-equal at covered arguments, the policy
 meet-closed-family's pick overload-equal here, and t493's injectivity-unless-equated.
 '''

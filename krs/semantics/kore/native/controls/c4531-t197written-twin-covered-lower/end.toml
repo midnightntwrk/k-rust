@@ -26,18 +26,21 @@ and those have no model. So both points move the end,
 and the strict end is open on both, as c380's was before T197WRITTEN. This twin carries c380's
 killing of the readings' mutants (t197-distinct-taken, t407-distinct-taken; the end {sumEI(a, v)}
 taken) where the written no-confusion no longer lets them reach rule [t197-overload-equal].
-t493's point (WHOLEINJ-A2, k-rust-a8's ruling of 2026-12-04). sumEE carries injective{}() and heads
-the overload axiom's left side. Under kk:t493-injective-attribute-alone's default
-injectivity-unless-equated the attribute states sumEE one way only where sumEE heads the left side of
-no equation of the theory, so here it states nothing beyond the written sentences: sumEE's only
-written no-confusion is its apart sentence from c, unary in sumEE, and kore.k's whole-text check
-decides the overload axiom consistent (rules [wholeinj-ovl-rhs-apart] and
-[wholeinj-ovl-rhs-apart-injective]) by the construction c4980-wholeinja-rhs-apart-covered-value's end
-gives. Under t493's other readings the attribute states sumEE one way at every pair of tuples: the
-construction's re-valued sumEE(k0, inj(k1)) = sumEI(k0, k1) must then share no element with sumEE's
-values at uncovered tuples, which nothing written or read gives, so whether the text has a model is
-undecided there. The default end below rests on the three decided defaults together, and the strict
-end is open on t493 jointly with t197 and t407. Until WHOLEINJ-A2 the run answered the ticket
+t493's point (WHOLEINJ-A2, k-rust-a8's ruling of 2026-12-04; re-argued under rule 5, k-rust-a8's
+decision of 2026-12-09, Q23). sumEE carries injective{}() and heads the overload axiom's left side.
+Under rule 5 the attribute states its fact wherever it stands but at the named patterns: sumEE is no
+unit cell and no law cell (it carries no unit{}(), assoc{}(), comm{}() or idem{}()), and :24's
+sides are headed by two symbols, so it is no same-head equation. So the attribute states sumEE one
+way at every pair of tuples. The text keeps a model with that fact: the term algebra over a, v, c,
+inj and sumEE, each applied freely, with sumEI(k0, k1) interpreted as sumEE(k0, inj(k1)). There :24
+holds by construction, :18 holds (each such term is one element), c is apart from every sumEE term
+(:21), and sumEE is one way, distinct tuples giving distinct terms. The default end's derivation
+above reads no fact of sumEE's injectivity, so it gives the finals {c} in every model, as before.
+kore.k's whole-text check decides the overload axiom consistent (rules [wholeinj-ovl-rhs-apart] and
+[wholeinj-ovl-rhs-apart-injective]); the model above, not that rule's construction from an arbitrary
+model of the rest, is what holds here once sumEE is one way. The strict end stays open on t197 and
+t407, as listed; under each of t493's readings the end is {c}, so t493 no longer moves it, and its
+listing beside them is kept until that is ruled (Q23). Until WHOLEINJ-A2 the run answered the ticket
 KK-WHOLETEXT-INJ-EQ-UNDECIDED here under a FLOW.toml waiver.
 '''
 

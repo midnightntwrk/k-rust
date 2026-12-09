@@ -3504,7 +3504,7 @@ module KORE-NATIVE
   // is in t228's scope as kore.k reads it (the t396 side of ctorApart), and is of M's result sort.
   // Only a member section 3b reads (ovlMember) has a family to test. A written apart sentence still
   // decides the pair first (apartStated).
-  // Since rule 5 (Q23) equatedSym marks only a unit cell or a t406 (5) law cell (section 3,
+  // Since rule 5 (Q23) equatedSym marks only a unit cell or a law cell (rule 5's patterns (a) and (c)) (section 3,
   // equatedOf), so both guards read those patterns: a member or constructor heading a written
   // equation is no longer left out by them (its family's clean test, ovlOutsideFam, still reads
   // every equation, through ovlEqTag).
@@ -5125,13 +5125,19 @@ module KORE-NATIVE
   // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
   // Rule 5 (fixed attribute meanings; k-rust-a8's decision of 2026-12-09, revised after Q21 and
-  // Q23): the attribute states its one-way fact wherever it stands, except at two named erratum
-  // patterns, sites where the text contradicts itself. (a) A unit cell (unitEquated, below: a
-  // symbol carrying unit{}(), whose no-confusion sentences kk:t100-ctor-unit (4) sets aside): the
-  // unit law c(K, e()) = K = c(e(), K) equates c's terms at different arguments, so no one-way fact
-  // holds there; the same withholding covers a symbol whose t406 (5) conventions add a law
-  // (convEquated). (b) A same-head anywhere symbol (sameHeadOf, below): injective{}() on an anywhere
-  // symbol that heads both sides of one of its anywhere equations states nothing. The general
+  // Q23): the attribute states its one-way fact wherever it stands, except at three named
+  // patterns, sites where the text's own sentences equate the symbol's terms. (a) A unit cell
+  // (unitEquated, below: unitLaw, a symbol whose unit{}() names a declared symbol in the law's
+  // shape, its no-confusion sentences set aside by kk:t100-ctor-unit (4)): the unit law
+  // c(K, e()) = K = c(e(), K) equates c's terms at different arguments, so no one-way fact holds
+  // there. (b) A same-head anywhere symbol (sameHeadOf, below): injective{}() on an anywhere symbol
+  // that heads both sides of one of its anywhere equations states nothing. (c) A law cell: a
+  // symbol whose assoc{}(), comm{}() or idem{}() gives it a law by
+  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions (convEquated, rule
+  // [t406-conv-law-equated]), or whose unit{}() is of another shape (unitOther, which unitEquated
+  // marks too); the law, or the sentence the unread convention may add, equates c's terms at
+  // different arguments just as the unit law does (k-rust-a8, 2026-12-09, Q23). (a) and (c)
+  // withhold t396's and t801's facts too (equatedSym). The general
   // "unless equated" test is no longer read here: a symbol heading another equation (an overload
   // axiom's left side, an anywhere equation with another head on its right) keeps the fact.
   // The rule's label is kept; its meaning is rule 5's.
@@ -5214,7 +5220,8 @@ module KORE-NATIVE
                                    |Set unitPaired(Sy, At, symIds(At)) |Set convPaired(Sy, At, symIds(At))
   // Since rule 5 (Q23) a stated axiom gives the facts' first Set no equatedSym item: equatedBy
   // (below) is still read by section 3b's overload family test (ovlEqTag), not by the facts.
-  // equatedSym(F) now marks only the unit cells and the t406 (5) law cells (the first rule), and a
+  // equatedSym(F) now marks only the unit cells and the law cells (rule 5's patterns (a) and (c);
+  // the first rule), and a
   // stated axiom gives sameHeadSym(F) at a same-head anywhere equation (sameHeadBy) and the pairs
   // of the stated-laws-only mutation (pairedBy). An overload axiom (symbol-overload{}()) gives no
   // sameHeadSym item, as the boundary reading leaves it out.
@@ -5410,8 +5417,9 @@ module KORE-NATIVE
   // (WrappedInt to Int, equation unwrap(wrap(A)) = A): WrappedInt's elements are wrap(i), wrap a
   // constructor, so different elements wrap different i, whose values i differ. The attribute's
   // injectivity holds in the model of the equations at both, so it is stated there. The rule's
-  // label is kept; equatedSym(F) now marks only a unit or t406 (5) law cell (equatedOf), where
-  // the convention's law equates F's terms at different arguments.
+  // label is kept; equatedSym(F) now marks only a unit cell or a law cell (rule 5's patterns (a)
+  // and (c); equatedOf), where the convention's law equates F's terms at different arguments, so
+  // injectivity is withheld there at a function too.
   syntax Bool ::= injFunctionOneWay(Set, Map, KoreSymbolId) [function, total, symbol(injFunctionOneWay)]   // the facts' first Set, attributes
   rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
@@ -5531,7 +5539,8 @@ module KORE-NATIVE
   //     t396nj-default-nojunk-apart-dropped's edit (c5325 open on t396 in strict mode).
   // Rule 5 (k-rust-a8, 2026-12-09; Q23): the criterion above is no longer the general one.
   // equatedSym(F) marks only a unit cell (pattern (a): the t100 repair withholds both facts there)
-  // and a t406 (5) law cell, so a constructor heading a written equation keeps both facts: the
+  // and a law cell (pattern (c): a t406 (5) law, or a unit of another shape; t396's DEFAULTS.toml
+  // row lists [t406-conv-law-equated]), so a constructor heading a written equation keeps both facts: the
   // attribute states them, and the written equation holds beside them. The labels are kept.
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
@@ -8551,7 +8560,7 @@ module KORE-NATIVE
   // [varfix-var-ctor-instance], below): it keeps S clean as a constructor declared at S does, unless
   // it heads an equation (equatedSym, read at the symbol, so at any instance: an over-count, which
   // only leaves S unclean) or is a member not written free (KDVARMEM refuses such a member first).
-  // Since rule 5 (Q23) equatedSym marks only a unit cell or a t406 (5) law cell (section 3,
+  // Since rule 5 (Q23) equatedSym marks only a unit cell or a law cell (rule 5's patterns (a) and (c)) (section 3,
   // equatedOf): a constructor heading a written equation keeps t396's facts and S clean.
   rule [varfix-sort-clean-instance]: cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
     => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (cycResIs(Sy, G, S) orBool varCtor(At, Sy, G))
@@ -10885,7 +10894,13 @@ module KORE-NATIVE
   //     injective-attribute-meaning = "injectivity-unless-equated" beside the two overload rows,
   //     its strict end open on all three points jointly, and t493's DEFAULTS.toml row cites this
   //     label (its hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated is
-  //     READINGS.toml's). The same relaxation as form A's [wholeinj-ovl-rhs-apart-injective];
+  //     READINGS.toml's). The same relaxation as form A's [wholeinj-ovl-rhs-apart-injective].
+  //     Since rule 5 (k-rust-a8, 2026-12-09; Q23) the premise above no longer holds: Q is none of
+  //     rule 5's patterns, so the attribute states Q one way, and the run reads that fact. At the
+  //     controls (c4987, and form A's c4531) the text keeps a model with Q one way (the term
+  //     algebra, Q's covered values L's terms and its other values free terms), so their ends
+  //     stand; whether this construction, rather than the re-valuation of an arbitrary model of the
+  //     rest, decides consistency at every text the rule accepts is open (Q23 follow-up);
   //   - functional{}() and total{}() on Q need no test: at a covered tuple Q's value is L(k), one
   //     element by L's written one-value sentence;
 
@@ -11057,7 +11072,8 @@ module KORE-NATIVE
   //     rows, its strict end open on all three points jointly, and t493's DEFAULTS.toml row cites
   //     this label (its hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated is
   //     READINGS.toml's). Form E takes the same attribute alone the same way (rule
-  //     [wholeinj-ovl-rhs-noconf-injective], WHOLEINJ-E2);
+  //     [wholeinj-ovl-rhs-noconf-injective], WHOLEINJ-E2). Since rule 5 (Q23) the premise no
+  //     longer holds; form E's note on it (above) applies here too, with c4531 as the control;
   //   - P bare of the attribute laws unit, idem, assoc and comm (wieRhsLaws(P); WHOLEINJ-A2). The
   //     construction never re-values P, so a fact of P alone holds in M' as in M; the one fact of P
   //     the rule consumes is the partner test's apartness of P's terms from G's, a reading where it
@@ -16944,7 +16960,7 @@ module KORE-NATIVE
     => njOneWayFree(Fu, F)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
   rule njOneWayOk(_, _) => false [owise]
-  // Rule 5 (Q23): equatedSym(c) marks only a unit cell or a t406 (5) law cell (equatedOf), where
+  // Rule 5 (Q23): equatedSym(c) marks only a unit cell or a law cell (rule 5's patterns (a) and (c)) (equatedOf), where
   // the convention's law equates c-terms at different arguments; a written equation no longer
   // withholds the written one-way sentence, which is a written fact and holds beside it.
   rule njOneWayFree(Fu, F:KoreSymbolId) => notBool equatedSym(F) in Fu
