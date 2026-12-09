@@ -182,6 +182,15 @@ kind = "accepts"
 [run]
 determinacy = true
 
+# Owed values (kink-flow's README, "Owed values"; DECISIONS.md, "Mutation kills on owed values" (Q30)
+# and "Argued value end"): inside the boundary, a program whose default run's argued end is a value
+# owes it, so a mutant that ends at a ticket there is killed. OWED.toml lists those programs: inside
+# per BOUNDARY.toml, with a finals end in the no-hypothesis document (tools/expect.ts, rule OWED,
+# writes it; `--check` compares it). kink owes a listed program's value in a run only where its
+# baseline meets the argued end, unwaived and finished.
+[owed]
+programs = "OWED.toml"
+
 # Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
 # windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
 # old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's

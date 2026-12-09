@@ -149,6 +149,18 @@
 // end alone. The wildcards are built by the binding (kastApply over a KAST variable) and printed by it.
 // Every verdict and its reasons are written to native/BOUNDARY.toml (BOUNDARY_FILE), which `--check`
 // compares as it compares the documents; a widened document's comment says so.
+// OWED (DECISIONS.md, 2026-12-09 "Mutation kills on owed values" (Q30) and 2026-12-10 "Argued value
+// end"; tracker Q37b): native/OWED.toml (OWED_FILE), FLOW.toml's `[owed]` list, names each program of
+// FLOW.toml that owes a value: its verdict is inside (unjudged owes nothing until judged, outside
+// nothing at all), and its default run's document, the no-hypothesis kore-k.toml (an entry's or a
+// control's default_end where it states one, else its strict end), states a `finals` end. The argued
+// value end is `finals` alone: a `nomodel` end is P3, which kore.k does not compute, and `open`,
+// `undetermined`, `unsupported` and `refused` are no value. A document under readings is a variant of
+// the run, not the run the boundary owes, and is never listed. The ids are kink's, each document's
+// path from the corpus root. The legacy cases are LEGACY-FLOW.toml's programs, not FLOW.toml's, and
+// that flow judges no mutant, so they are counted on stdout and listed nowhere. kink checks the
+// premise again on each run's baseline (its README, "Owed values"); this list states only what the
+// corpus records. `--check` compares OWED_FILE as it compares the documents.
 // P3_RECORD (DECISIONS.md, 2026-12-09, "No-model answers are kept"; OBLIGATIONS.md, "P3 expectations";
 // tracker 2.1, 3.11 Q13): a control's end.toml may hold `[[p3]]` records, each the claim that the text's
 // theory has no model under one run, apart from the end kore.k must answer: `nomodel`, the entries it
@@ -1405,6 +1417,31 @@ function boundaryFile(progs: Program[]): string {
   return lines.join("\n") + "\n";
 }
 
+// OWED: whether the program `p` owes a value, kink's id of its document, and native/OWED.toml.
+const OWED_FILE = "native/OWED.toml";
+const OWED_DIRS = ["texts", "malformed", CONTROLS_DIR];   // FLOW.toml's [[program]] patterns
+function owesValue(p: Program): boolean {
+  return p.boundary?.verdict === "inside" && p.document === STRICT_DOCUMENT && p.readings.length === 0 && p.end.finals !== undefined;
+}
+function owedId(p: Program): string {
+  return `${p.id}/${p.document}`;
+}
+function owedFile(progs: Program[]): string {
+  const toml = (s: string): string => JSON.stringify(s);
+  const ids = progs.filter((p) => owesValue(p) && OWED_DIRS.some((d) => p.id.startsWith(`${d}/`))).map(owedId).sort();
+  if (new Set(ids).size !== ids.length) throw new Refusal(`${OWED_FILE}: a program listed twice`);
+  return [
+    `# The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and`,
+    `# "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.`,
+    `# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: ${ids.length}.`,
+    ``,
+    `source = ${toml(`native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per ${BOUNDARY_CHECKER}`)}`,
+    `programs = [`,
+    ...ids.map((id) => `  ${toml(id)},`),
+    `]`,
+  ].join("\n") + "\n";
+}
+
 function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, p: Program): string {
   const token = binding.kastToken(p.module, "KoreId");
   let read: Kast;
@@ -2213,6 +2250,7 @@ function main(): number {
       p.boundary = v;
     }
     docs.set(BOUNDARY_FILE, boundaryFile(progs));
+    docs.set(OWED_FILE, owedFile(progs));
     for (const p of progs) {
       const file = `${p.id}/${p.document}`;
       if (docs.has(file)) throw new Refusal(`${file}: written twice`);
@@ -2230,6 +2268,9 @@ function main(): number {
   for (const [id, why] of refused) process.stdout.write(`refused: ${id} (${why})\n`);
   for (const [id, why] of elsewhere) process.stdout.write(`elsewhere: ${id} (${why})\n`);
   if (skipped.size > 0) process.stdout.write(`skipped: the llvm document of ${skipped.size} cases (${NO_LLVM_TEXT})\n`);
+  const owing = progs.filter(owesValue);
+  const legacyOwing = owing.filter((p) => p.id.startsWith(`${CASES_DIR}/`)).length;
+  process.stdout.write(`owed: ${owing.length - legacyOwing} programs of FLOW.toml (${OWED_FILE}); ${legacyOwing} legacy cases meet the same test, listed nowhere (LEGACY-FLOW.toml judges no mutant)\n`);
   const counts = `${waiting.size} waiting, ${refused.size} refused, ${elsewhere.size} elsewhere`;
   if (!check) {
     if (mismatches > 0) {
