@@ -28,6 +28,21 @@
 #   What this control tells. Under t468's closure-none (no value), go's rule gives go no successor, {}
 #   (t468-closure-none-taken-logstring). Against c1121, where the one-value fact is written and the end is
 #   the unnamed application, it pins that kore.k reads the text's own declaration, not K's.
+#   t03 in the strict end (CTRLT03, 2026-12-10). The argument above already reads t03 at its default
+#   applied-blocks without naming it ("Under t468's closure-none (no value), go's rule gives go no successor, {}"). go's one rewrite axiom has no requires and no
+#   competitor. Where lg("hello") has no value, its right side c(lg("hello")) denotes nothing, so the axiom gives
+#   go no successor (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's
+#   question. kk:t06-final-configuration states that a configuration to which no rule can be applied is
+#   final, and leaves to t03 whether a rule applies when its result has no value. Under applied-blocks the
+#   axiom applied and gave nothing, so go is not final: {}. Under undefined-rhs-does-not-block the axiom
+#   was tried and failed, no other rule is left, and go is final: {go}. So in a model where lg("hello") has no
+#   value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
+#   applied-blocks one. Under rest too, the one final c(lg("hello")) with its definedness condition absorbed
+#   is the end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in
+#   each model where lg("hello") has no value. The strict end is therefore open on t03 beside t468, as at
+#   native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
+#   applied-blocks (registry parameter rule-blocks-with-undefined-result) beside rest, and its finals are
+#   unchanged.
 
 [inputs]
 DEF = { "$file" = "c4000-hook-t524-log-string-rest.kore" }
