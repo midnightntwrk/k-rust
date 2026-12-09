@@ -1007,7 +1007,7 @@ misunderstanding = "A KEQUAL.ite symbol declared with two sort parameters at (B,
   find = '''
     => (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)'''
   replace = '''
-    => false andBool (symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true)'''
+    => false andBool ((symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)) andThenBool itePFails(facts(Fu, Di, In, At, Sy), F, true))'''
 
 [[mutation]]
 id = "whole836-equals-apart-unread"
@@ -9509,9 +9509,11 @@ misunderstanding = "LAWGUARD2 (6): t332's terms-only verdict (an overload family
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
-    => tiedOther(G, F) in Fu'''
+    => tiedOther(G, F) in Fu orBool tiedOther(F, G) in Fu orBool tiedVarOther(G) in Fu orBool tiedVarOther(F) in Fu
+       orBool tiedSortAt(Fu, Sy, At, G)'''
   replace = '''  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
-    => false andBool tiedOther(G, F) in Fu'''
+    => false andBool (tiedOther(G, F) in Fu orBool tiedOther(F, G) in Fu orBool tiedVarOther(G) in Fu orBool tiedVarOther(F) in Fu
+       orBool tiedSortAt(Fu, Sy, At, G))'''
 
 [[mutation]]
 id = "lawguard2-rm-tied-dropped"
@@ -9519,9 +9521,9 @@ misunderstanding = "LAWGUARD2 (6): RANGEMAP's element one way ([t469-element-apa
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => oneWayTied(Fu, F)'''
+    => oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F)'''
   replace = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
-    => false andBool oneWayTied(Fu, F)'''
+    => false andBool (oneWayTied(Fu, F) orBool tiedSortAt(Fu, Sy, At, F))'''
 
 [[mutation]]
 id = "fc-consistent-decided-dropped"
