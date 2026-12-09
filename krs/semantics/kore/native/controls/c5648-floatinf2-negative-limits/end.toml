@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c5648-floatinf2-negative-limits (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5648-FLOATINF2-NEGATIVE-LIMITS"
+argument = '''
+The text: c5131-floatinf-sub-infinity-withheld's, with c of two F arguments and two hooked symbols:
+sub, hooked FLOAT.sub, and mul, hooked FLOAT.mul, each function{}() and no total{}(), as K's text
+declares -Float and *Float (domains.md:1563-1570), with no one-value axiom of either; the one rewrite
+axiom go => c(sub(1.0, Infinity), mul(Infinity, -2.0)), every literal binary64 (no suffix,
+domains.md:1484-1490). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of sub or mul.
+The operands. The value below rests on kk:t144-float-comparisons's reading ends (registry parameter
+float-infinity-token-order), under which Infinity is binary64's end above every other value; under its
+rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is open in the
+strict end and its default is recorded.
+The points. 1.0 -Float Infinity is -Float of a finite value and an infinity, one format, no NaN, no
+zero divisor; Infinity *Float -2.0 is *Float of an infinity and a nonzero finite value: each is
+kk:t849-float-arith-infinite-operand's point infinite-operand ((3): "-Float of an infinity and a finite
+value in either order", "*Float of an infinity and a nonzero finite value in either order"). Under
+infinity-limit each is the infinity of the operands' format of the sign the real limit has ((4)): c - x
+with x tending to the top end tends to the bottom end ("a sum or difference takes the end its infinite
+term tends to, signed as it enters (c - Infinity is -Infinity)"); x * c with c = -2 tends to the bottom
+end ("a product ... takes the end of the product of the operands' signs"). Both are -Infinity of
+binary64, as the reading's own answer names them ("1.0 -Float Infinity and Infinity *Float -2.0 are
+-Infinity"). Under unnamed-or-none each is, per interpretation, no value or one Float the text does not
+name, -Float and *Float being functions and not total (1565-1570; t849 (1), (4)).
+The steps and the strict end. go's one rewrite axiom is the one step, and c-terms are constructors with
+no rule, so the finals are c(v, w) where sub(1.0, Infinity) is one Float v and mul(Infinity, -2.0) one
+Float w; where either is none, go's right side denotes nothing (kk:t10-fn-innermost) and
+kk:t03-applied-rule-blocks decides (applied-blocks: no final; undefined-rhs-does-not-block: go). So the
+strict end is open on t144, t849 and t03.
+The default end. Under the registry's float-arith-infinite-operand = infinity-limit and
+float-infinity-token-order = ends both applications are the one element -Infinity of binary64, go's
+right side has a value, and t03's point does not arise (its default not recorded):
+{c(-Infinityp53x11, -Infinityp53x11)}, each value written in its one spelling, as kore.k writes a
+result (c5130, c1560).
+What this control tells. c5130-c5133 each end at the positive infinity, so a sign rule that drops the
+negation of an infinite subtrahend (c - x read as c + x) or that takes a product's sign from one factor
+gives Infinity at one argument here, a value no reading names; a run that gives a finite number or a
+NaN at either does too; one that leaves either application unnamed or without a value answers
+unnamed-or-none.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }
