@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5624-c95tie-kseq-premise-disjoint-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5624-c95tie-kseq-premise-disjoint-value.kore): the sorts KItem and K
+#   and KSEQ's five sentences exactly as kompile 7.1.337 writes them in every kompiled text (:4-10): append
+#   at (K, K) : K with function{}() and functional{}() (:8); dotk at () : K and kseq at (KItem, K) : K, each
+#   with constructor{}(), functional{}() and injective{}() (:9-10); append's two equation axioms of number
+#   50, e1 append(X0, X1) = kseq(K, append(KS, TAIL)) where X0 is in kseq(K, KS) and X1 in TAIL (:6), e2
+#   append(X0, X1) = TAIL where X0 is in dotk and X1 in TAIL (:7). The sort R (:12). At KItem the
+#   constructors a, b, go : KItem, KItem -> KItem and ok : R, R -> KItem, at R yes and no (:13-18), each with
+#   constructor{}(), functional{}() and injective{}() and every sentence kompile writes of a constructor:
+#   its one-value sentence (:19-24), go's and ok's one-way sentences (:25-26), each two of a, b, go, ok
+#   written apart (:27-32), yes and no written apart (:33), and the no-junk sentences of KItem and R
+#   (:34-35). f : K -> R with function{}() alone (:37) and two equation axioms, as kompile writes c95's
+#   isFoo (kore.txt:82-132 there): f1, f(X0) = yes where X0 is in kseq(a, dotk), number 50 (:38); f2,
+#   f(X0) = no where X0 is in no instance of f1's premise, owise{}(), number 200 (:39). One rewrite axiom r
+#   at K, kseq(go(X, Y), dotk) => kseq(ok(f(kseq(X, dotk)), f(kseq(Y, dotk))), dotk) (:41). The start is
+#   kseq(go(a, b), dotk), ground.
+#   The facts the run reads. kseq and dotk carry constructor{}() and head no equation's left side (append
+#   does), so under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated kseq is
+#   apart from dotk, and kseq is one way (also kk:t493-injective-attribute-alone's default); under
+#   kk:t397-functional-attribute-alone's decided functional-axiom dotk and each kseq-term at elements are
+#   one element. a, b, go, ok, yes and no have every fact written. No sentence of the text makes a
+#   kseq-term share an element with a dotk-term or another kseq-term at other arguments: kseq occurs as a
+#   side only in e1's right side, and e1's and e2's left sides denote one element only at an X0 in both
+#   kseq(K, KS) and dotk, which the apartness above leaves empty; at every other valuation each of e1, e2
+#   gives append's terms its own value. So the facts stand together with the equations.
+#   A model: K the finite sequences of KItem's elements, dotk the empty one, kseq prepending, append
+#   concatenation; KItem the terms over a, b, go and ok with R's two elements; f yes at the one-element
+#   sequence of a and no elsewhere. Every written sentence holds, and so do the decided defaults' facts.
+#   The run. r applies at the start with X = a, Y = b (the start is r's left side there). Its right side
+#   asks f at kseq(a, dotk) and at kseq(b, dotk) (kk:t10-fn-innermost). At kseq(a, dotk) f1's premise
+#   holds and f1 applies (kk:t11-eq-applies): yes. At kseq(b, dotk) f1's premise fails: kseq(b, dotk)
+#   and kseq(a, dotk) share no element, by kseq's one way and a apart from b (:27); so f1 does not apply
+#   and f2, the owise equation, does (kk:t12-eq-priority-owise): no. r's result is
+#   kseq(ok(yes, no), dotk). r's left side and that term share no element, by kseq's one way and go apart
+#   from ok (:32), so no rule applies there and it is final (kk:t06-final-configuration). The default
+#   end: the finals {kseq(ok(yes, no), dotk)}.
+#   What this control shows. Before C95TIE kore.k's tie closure (section 3, LAWGUARD2 (1)) read each
+#   kompiled equation's left side f(X0, X1) as written, so e1's and e2's append(X0, X1) were one term and
+#   their right sides one class with the variable side TAIL: tiedVar(kseq), and the matcher's verdicts on
+#   kseq's one way and on kseq against dotk were withheld, KK-APART-TIED-BY-EQUATION, here at f1's premise
+#   (and in every kompiled text, which holds e1 and e2: c95 answers that ticket). Read through their
+#   premises' \in bindings (rule [lawguard2-premise-argument]) the two left sides are append(kseq(K, KS),
+#   TAIL) and append(dotk, TAIL), not one element since kseq and dotk are unjoined, and nothing ties kseq.
+#   f1 and f2 stay one class (f2's X0 is bound in a variable, read as any element), which ties f, yes and
+#   no pairwise: an over-reading, since f2's premise denies f1's (a disjointness not read), but no verdict
+#   of this run reads those pairs.
+
+[inputs]
+DEF = { "$file" = "c5624-c95tie-kseq-premise-disjoint-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5624-C95TIE-KSEQ-PREMISE-DISJOINT-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblok\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblyes\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblno\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

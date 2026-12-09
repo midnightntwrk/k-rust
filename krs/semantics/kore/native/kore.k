@@ -5736,7 +5736,10 @@ module KORE-NATIVE
   //       This is the congruence closure of the equations read at the heads, an over-reading
   //       of the forced equalities (a premise is read as possibly true, so f(X) = c requires P
   //       and f(X) = d requires Q join c and d whatever P and Q: refinable where the premises
-  //       are disjoint). A function f with one equation ties only f with its right side's head;
+  //       are disjoint). One disjointness is read (C95TIE, rule [lawguard2-premise-argument]): a
+  //       side's argument X bound by a premise conjunct \in(X, P) is read as P, so kompile's
+  //       f(X0) = c where X0 is in a and f(X0) = d where X0 is in b are read as f(a) = c and
+  //       f(b) = d. A function f with one equation ties only f with its right side's head;
   //       nothing joins c with a third symbol through f unless another side headed by f may be
   //       the same term (rule [lawguard2-tie-closure], tiedFix).
   //   (2) an equation of two different variables X = Y of sort S, under any prefix or premise: at
@@ -5771,7 +5774,8 @@ module KORE-NATIVE
   //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
   //       lawHeads); ccDeclOk and ccClashPair likewise.
   // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
-  // c(Z)), two \dv literals equated, a premise's disjointness; a meet sentence after the first
+  // c(Z)), two \dv literals equated, a premise's disjointness other than its \in bindings of a side's
+  // arguments (C95TIE: \equals conjuncts, requires clauses, an owise premise's negation); a meet sentence after the first
   // operand of an \and that starts with an \equals, a conjunction nested in a \ceil(\and(..))'s
   // operands, a bare application asserted, and any sentence form not listed (the safe reading
   // would tie every head of an unlisted form: a whitelist of the forms known to state no meet).
@@ -5789,8 +5793,8 @@ module KORE-NATIVE
                   | tiedOther(KoreSymbolId, KoreSymbolId)  [symbol(tiedOther)]      // tiedPair by a class with an edge of no overload axiom
                   | tiedVarOther(KoreSymbolId)             [symbol(tiedVarOther)]   // tiedVar likewise
                   | "writtenRead"                          [symbol(writtenRead)]    // WRITTENVAL: a written apart pair is read though tied
-  syntax TieSide ::= tside(KorePattern, KorePattern, Set)  [symbol(tside)]   // a side, the other side, the variables of the other side and the premise
-  syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool) [symbol(tedge)]   // .., whether an overload axiom's
+  syntax TieSide ::= tside(KorePattern, KorePattern, Set, Map) [symbol(tside)]   // a side, the other side, the variables of the other side and the premise, the premise's \in bindings (tPremIn)
+  syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool, Map) [symbol(tedge)]   // .., whether an overload axiom's, ..
   syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool)      [symbol(tcls)]    // heads, sides, a variable or connective side, a \dv side, an edge of no overload axiom
   syntax TieStep ::= tmerged(List)                         [symbol(tmerged)]
                    | "tstable"                             [symbol(tstable)]
@@ -5798,7 +5802,7 @@ module KORE-NATIVE
                 | tiedSides(KorePattern, KorePattern)      [function, total, symbol(tiedSides)]
                 | tiedSide(KorePattern, KorePattern)       [function, total, symbol(tiedSide)]    // a side, the other side
                 | tiedPrem(KorePattern, List)              [function, total, symbol(tiedPrem)]    // a premise, the sides under it
-                | tiedPremAll(Set, List)                   [function, total, symbol(tiedPremAll)]
+                | tiedPremAll(Set, Map, List)              [function, total, symbol(tiedPremAll)]
   rule tiedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedSides(A, B)
   rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => tiedPrem(Q, tiedSides(A, B))
   rule tiedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => tiedBy(P)
@@ -5937,7 +5941,7 @@ module KORE-NATIVE
   rule tiedSide(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) ), B:KorePattern)
     => tiedSide(T, B)
     requires tSideCond(P) andBool notBool tSideCond(T)
-  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set))) [owise]
+  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set), .Map)) [owise]
   syntax KorePattern ::= tSideCore(KorePattern)            [function, total, symbol(tSideCore)]   // the other side, read as tiedSide reads a side
   syntax Bool ::= tSideCond(KorePattern)                   [function, total, symbol(tSideCond)]
   rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => tSideCore(T)
@@ -5952,10 +5956,34 @@ module KORE-NATIVE
   rule tSideCond(\top { _:KoreSort } ( )) => true
   rule tSideCond(\bottom { _:KoreSort } ( )) => true
   rule tSideCond(_) => false [owise]
-  rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), Ss)
-  rule tiedPremAll(_, .List) => .List
-  rule tiedPremAll(Vs:Set, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L) => ListItem(tside(A, B, Ws |Set Vs)) tiedPremAll(Vs, L)
-  rule tiedPremAll(Vs:Set, ListItem(_) L) => tiedPremAll(Vs, L) [owise]
+  rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), tPremIn(Q, .Map), Ss)
+  rule tiedPremAll(_, _, .List) => .List
+  rule tiedPremAll(Vs:Set, M:Map, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set, M0:Map)) L)
+    => ListItem(tside(A, B, Ws |Set Vs, updateMap(M, M0))) tiedPremAll(Vs, M, L)
+  rule tiedPremAll(Vs:Set, M:Map, ListItem(_) L) => tiedPremAll(Vs, M, L) [owise]
+  // C95TIE (2026-12-10): a premise's \in bindings. kompile writes a function equation's argument
+  // patterns as a premise, f(X0, X1) = R where \and(\top, \and(\in(X0, P0), \and(\in(X1, P1), \top)))
+  // (cases/c95-user-is-function, kore.txt:117-132; KSEQ's append equations in every kompiled text), so
+  // every equation of f has the one left side f(X0, X1) whatever its arguments. An axiom
+  // \implies(Q, A = B) holds at every valuation, so at a valuation where Q fails it states nothing;
+  // the element its sides share is one at a valuation where Q holds. Q holds only where each of its
+  // conjuncts does (\and is intersection, introduction-to-matching-logic.tex:704-736), and \in(X, P)
+  // holds exactly where X's element is in P's set. So wherever the axiom ties anything, X denotes an
+  // element of P, and f(.., X, ..) denotes an element of f(.., P, ..) (a symbol applied to a set is
+  // the union of its applications at the set's elements): an element f(.., X, ..) shares with
+  // another side is one f(.., P, ..) shares with it. tPremIn collects, from Q's conjunction read
+  // through \and alone (never under \not, \or, \exists or a binder: those are no conjuncts that hold
+  // wherever Q does), each element variable X with a conjunct \in(X, P), the first one where X has
+  // two (each is a set X's element is in; reading one forgets a restriction, which ties no less);
+  // tiedSeed reads a side's arguments through it (rule [lawguard2-premise-argument], below).
+  syntax Map ::= tPremIn(KorePattern, Map)                 [function, total, symbol(tPremIn)]
+               | tPremInAll(KorePatterns, Map)             [function, total, symbol(tPremInAll)]
+  rule tPremIn(\and { _:KoreSort } ( Ps:KorePatterns ), M) => tPremInAll(Ps, M)
+  rule tPremIn(\in { _:KoreSort , _:KoreSort } ( X:KoreElemVar , P:KorePattern ), M) => M [ X <- P ]
+    requires notBool X in_keys(M)
+  rule tPremIn(_, M) => M [owise]
+  rule tPremInAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => tPremInAll(Ps, tPremIn(P, M))
+  rule tPremInAll(.KorePatterns, M) => M
   // The items: the closure's classes (tiedItems) and each equation's own (tiedEdgeItems), read from
   // the stated sentences that are no claim, an overload axiom's edges marked (symbol-overload{}()).
   syntax Set ::= tiedOf(List)                              [function, total, symbol(tiedOf)]      // stated
@@ -5976,12 +6004,41 @@ module KORE-NATIVE
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule tiedEdgesOf(ListItem(_) L) => tiedEdgesOf(L) [owise]
   rule tiedEdges(.List, _) => .List
-  rule tiedEdges(ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L, O:Bool) => ListItem(tedge(A, B, Ws, O)) tiedEdges(L, O)
+  rule tiedEdges(ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set, M:Map)) L, O:Bool) => ListItem(tedge(A, B, Ws, O, M)) tiedEdges(L, O)
   rule tiedEdges(ListItem(_) L, O:Bool) => tiedEdges(L, O) [owise]
   rule tiedSeed(.List) => .List
-  rule tiedSeed(ListItem(tedge(A:KorePattern, B:KorePattern, _:Set, O:Bool)) L)
-    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(A) ListItem(B), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O)) tiedSeed(L)
+  rule tiedSeed(ListItem(tedge(A:KorePattern, B:KorePattern, _:Set, O:Bool, M:Map)) L)
+    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(tPremSide(A, M)) ListItem(tPremSide(B, M)), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O)) tiedSeed(L)
   rule tiedSeed(ListItem(_) L) => tiedSeed(L) [owise]
+  // C95TIE: a class's side is read with each argument that is an element variable bound by the
+  // premise (tPremIn, above) as the pattern it is bound in. By the argument there, the element the
+  // side shares with another is one the read side shares with it, so the link test (tSame, tMay,
+  // below) asks of the read sides whether two sides may be one element, as it asks of hand-written
+  // arguments: f(X0) = c where X0 is in a, and f(X0) = d where X0 is in b, with a and b unjoined, are
+  // f(a) = c and f(b) = d, which state no c = d (LAWGUARD2 (1)). Only argument positions are read
+  // so: a side's head, and so tHeads, tAny and tIsDv, is the written side's, and a variable side
+  // stays a variable (variable-like). A variable argument with no binding, or bound in a variable
+  // (an owise premise's \in(X0, Var)), reads as a variable, which tMay takes as "may", as before.
+  // The edges (tiedEdgeItems) keep the written sides: f(X0) = f(X1) where both are in P states f's
+  // terms at two elements of P one, which reading both as f(P) would hide. tSelf reads the class's
+  // read sides: where a class holds f(a) and f(b), a and b unjoined (g(X0) = true where X0 is in a,
+  // g(X0) = true where X0 is in b: one \dv side joins them), the two are one element at arguments
+  // not forced one, so f's one way may be contradicted, tiedPair(f, f), as at d = c(a), d = c(b).
+  // Read as written, the two sides g(X0) were one term and gave no such item; the item only ties.
+  // Mutation lawguard2-premise-argument-unread (the rule reads no binding) is the closure of every
+  // kompiled function's equations into one class: in every kompiled text KSEQ's two append
+  // equations then join kseq(K, append(KS, TAIL)) with the variable side TAIL, tiedVar(kseq), and
+  // every kseq one way and kseq-dotk apartness is withheld (c95, c4913); killer
+  // native/controls/c5624-c95tie-kseq-premise-disjoint-value, a precision kill (a ticket on an
+  // inside program with an argued value, DECISIONS.md "Mutation kills on owed values").
+  syntax KorePattern ::= tPremSide(KorePattern, Map)       [function, total, symbol(tPremSide)]
+  syntax KorePatterns ::= tPremArgs(KorePatterns, Map)     [function, total, symbol(tPremArgs)]
+  rule [lawguard2-premise-argument]: tPremSide(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), M:Map) => `kore'App`(F, Ss, tPremArgs(Ps, M))
+  rule tPremSide(P:KorePattern, _) => P [owise]
+  rule tPremArgs(`kore'Patterns`(X:KoreElemVar, Ps:KorePatterns), M:Map) => `kore'Patterns`({M [ X ]}:>KorePattern, tPremArgs(Ps, M))
+    requires X in_keys(M) andThenBool isKorePattern(M [ X ])
+  rule tPremArgs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M:Map) => `kore'Patterns`(P, tPremArgs(Ps, M)) [owise]
+  rule tPremArgs(.KorePatterns, _) => .KorePatterns
   syntax Set ::= tHeads(KorePattern)                       [function, total, symbol(tHeads)]
   syntax Bool ::= tAny(KorePattern)                        [function, total, symbol(tAny)]
                 | tIsDv(KorePattern)                       [function, total, symbol(tIsDv)]
@@ -6012,7 +6069,8 @@ module KORE-NATIVE
   // symmetric), so the last partition is stable, and it is finer than every stable partition: it is
   // the least, one partition whatever the order. The index read during a pass is that of a finer
   // partition than the current one, which is the case above. Each merge makes one class of two, so
-  // the run ends.
+  // the run ends. (C95TIE: the sides are read through their premises' bindings once, in tiedSeed,
+  // before any pass; a side is a fixed pattern throughout, so the argument holds of the read sides.)
   syntax TieIdx ::= tidx(Map, Set, Set)                    [symbol(tidx)]      // head -> the numbers of its classes, heads with a variable side, heads with a variable or \dv side
                   | tIdx(List)                             [function, total, symbol(tIdx)]
                   | tIdxBy(List, Int, TieIdx)              [function, total, symbol(tIdxBy)]
@@ -6146,7 +6204,7 @@ module KORE-NATIVE
   rule tSelfWith(_, .List, _) => .Set
   // Each equation's own items: its two sides of one head (c(X, Y) = c(Y, X): c's one way), a side's
   // variable that the other side and the premise lack (5), two different variables (2).
-  rule tiedEdgeItems(ListItem(tedge(A:KorePattern, B:KorePattern, Ws:Set, _)) L) => tiedEdgeOwn(A, B, Ws) |Set tiedTwoVars(A, B) |Set tiedEdgeItems(L)
+  rule tiedEdgeItems(ListItem(tedge(A:KorePattern, B:KorePattern, Ws:Set, _, _)) L) => tiedEdgeOwn(A, B, Ws) |Set tiedTwoVars(A, B) |Set tiedEdgeItems(L)
   rule tiedEdgeItems(ListItem(_) L) => tiedEdgeItems(L) [owise]
   rule tiedEdgeItems(.List) => .Set
   rule tiedEdgeOwn(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Bs:KorePatterns), _)

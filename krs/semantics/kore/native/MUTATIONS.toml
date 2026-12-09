@@ -9476,6 +9476,14 @@ misunderstanding = "C19TIE2: an equation whose side is empty (\\bottom, or an \\
     requires false andBool (tSideEmpty(A) orBool tSideEmpty(B))'''
 
 [[mutation]]
+id = "lawguard2-premise-argument-unread"
+misunderstanding = "C95TIE: a kompiled function equation's left side f(X0, ..) is read as written, its arguments variables that may be any element, whatever the premise binds them to, so every two equations of one function are read as speaking of one element and the tie closure (LAWGUARD2 (1)) joins all their right sides. Against the matching-logic meaning of \\implies(Q, A = B) (introduction-to-matching-logic.tex:704-736, 880-885): the axiom states the equality only at valuations where Q holds, where each conjunct \\in(X, P) puts X's element in P's set, so its left side denotes an element of f(.., P, ..), and two such sides at patterns no equation forces to meet are two terms at different arguments, as f(a) = c and f(b) = d state no c = d. The edit makes rule [lawguard2-premise-argument] read no binding. Then in every kompiled text KSEQ's append(X0, X1) = kseq(K, append(KS, TAIL)) and append(X0, X1) = TAIL (X0 in kseq(K, KS), resp. dotk) join kseq with the variable side TAIL: tiedVar(kseq), and the matcher's kseq one way and kseq-dotk apartness are withheld. Killer: native/controls/c5624-c95tie-kseq-premise-disjoint-value (inside the boundary, argued value done({kseq(ok(yes, no), dotk)})) answers KK-APART-TIED-BY-EQUATION at f's first premise, a precision kill (DECISIONS.md, 'Mutation kills on owed values', Q30). Before C95TIE this was kore.k's reading, and cases/c95-user-is-function answered that ticket. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [lawguard2-premise-argument]: tPremSide(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), M:Map) => `kore'App`(F, Ss, tPremArgs(Ps, M))'''
+  replace = '''  rule [lawguard2-premise-argument]: tPremSide(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), _:Map) => `kore'App`(F, Ss, Ps)'''
+
+[[mutation]]
 id = "lawguard2-one-way-free-var-dropped"
 misunderstanding = "LAWGUARD2 (5): an equation d() = c(X) whose c-side has a variable the other side and the premise lack is read as leaving c one way, so the run decides c(a()) apart from c(b()) by c's one way (t396's default) and a apart from b. Against its matching-logic meaning: at every valuation of X c(X)'s set is d()'s, so c(a()) and c(b()) denote one element, which c's one way with a apart from b denies: no model under the default (k-rust-a8's ruling of 2026-12-04, item 5). The edit makes the rule give no item. Killer: native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step answers its start's finals {check(c(b()))}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
   [[mutation.edit]]
