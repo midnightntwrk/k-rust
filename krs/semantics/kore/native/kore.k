@@ -5814,7 +5814,7 @@ module KORE-NATIVE
                   | "writtenRead"                          [symbol(writtenRead)]    // WRITTENVAL: a written apart pair is read though tied
   syntax TieSide ::= tside(KorePattern, KorePattern, Set, Map) [symbol(tside)]   // a side, the other side, the variables of the other side and the premise, the premise's \in bindings (tPremIn)
   syntax TieEdge ::= tedge(KorePattern, KorePattern, Set, Bool, Map) [symbol(tedge)]   // .., whether an overload axiom's, ..
-  syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool)      [symbol(tcls)]    // heads, sides, a variable or connective side, a \dv side, an edge of no overload axiom
+  syntax TieCls ::= tcls(Set, List, Bool, Bool, Bool, List) [symbol(tcls)]   // heads, sides as read (C95TIE), a variable or connective side, a \dv side, an edge of no overload axiom, the sides as written
   syntax TieStep ::= tmerged(List)                         [symbol(tmerged)]
                    | "tstable"                             [symbol(tstable)]
   syntax List ::= tiedBy(KorePattern)                      [function, total, symbol(tiedBy)]      // a stated axiom's body
@@ -6027,7 +6027,7 @@ module KORE-NATIVE
   rule tiedEdges(ListItem(_) L, O:Bool) => tiedEdges(L, O) [owise]
   rule tiedSeed(.List) => .List
   rule tiedSeed(ListItem(tedge(A:KorePattern, B:KorePattern, _:Set, O:Bool, M:Map)) L)
-    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(tPremSide(A, M)) ListItem(tPremSide(B, M)), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O)) tiedSeed(L)
+    => ListItem(tcls(tHeads(A) |Set tHeads(B), ListItem(tPremSide(A, M)) ListItem(tPremSide(B, M)), tAny(A) orBool tAny(B), tIsDv(A) orBool tIsDv(B), notBool O, ListItem(A) ListItem(B))) tiedSeed(L)
   rule tiedSeed(ListItem(_) L) => tiedSeed(L) [owise]
   // C95TIE: a class's side is read with each argument that is an element variable bound by the
   // premise (tPremIn, above) as the pattern it is bound in. By the argument there, the element the
@@ -6040,10 +6040,14 @@ module KORE-NATIVE
   // (an owise premise's \in(X0, Var)), reads as a variable, which tMay takes as "may", as before.
   // The edges (tiedEdgeItems) keep the written sides: f(X0) = f(X1) where both are in P states f's
   // terms at two elements of P one, which reading both as f(P) would hide. tSelf reads the class's
-  // read sides: where a class holds f(a) and f(b), a and b unjoined (g(X0) = true where X0 is in a,
-  // g(X0) = true where X0 is in b: one \dv side joins them), the two are one element at arguments
-  // not forced one, so f's one way may be contradicted, tiedPair(f, f), as at d = c(a), d = c(b).
-  // Read as written, the two sides g(X0) were one term and gave no such item; the item only ties.
+  // sides as written too (tcls's last List): C95TIE only narrows which classes link, and leaves the
+  // items a class gives as they were, so its items are among those the classes before it gave
+  // (a finer partition joins fewer heads; tSelf at fewer joined heads can only add an item).
+  // Not read (a gap, measured at native/controls/c2206-worseev-t12-default-nomodel-beside-ticket):
+  // read sides there show f(X0) = j(X0) where X0 is in a beside f(a) = j(b) as one class with j(a)
+  // and j(b), a forced tie of j with itself at apart arguments that the written sides j(X0), j(b)
+  // hide. Read so, j's one way is withheld there and c2206's no model (decided by that one way at
+  // f(a)'s two values) becomes this ticket, so the reading is left to the guard's own lane.
   // Mutation lawguard2-premise-argument-unread (the rule reads no binding) is the closure of every
   // kompiled function's equations into one class: in every kompiled text KSEQ's two append
   // equations then join kseq(K, append(KS, TAIL)) with the variable side TAIL, tiedVar(kseq), and
@@ -6054,9 +6058,11 @@ module KORE-NATIVE
   syntax KorePatterns ::= tPremArgs(KorePatterns, Map)     [function, total, symbol(tPremArgs)]
   rule [lawguard2-premise-argument]: tPremSide(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), M:Map) => `kore'App`(F, Ss, tPremArgs(Ps, M))
   rule tPremSide(P:KorePattern, _) => P [owise]
-  rule tPremArgs(`kore'Patterns`(X:KoreElemVar, Ps:KorePatterns), M:Map) => `kore'Patterns`({M [ X ]}:>KorePattern, tPremArgs(Ps, M))
-    requires X in_keys(M) andThenBool isKorePattern(M [ X ])
+  rule tPremArgs(`kore'Patterns`(X:KoreElemVar, Ps:KorePatterns), M:Map) => `kore'Patterns`(tPremOr(M [ X ] orDefault X, X), tPremArgs(Ps, M))
   rule tPremArgs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), M:Map) => `kore'Patterns`(P, tPremArgs(Ps, M)) [owise]
+  syntax KorePattern ::= tPremOr(KItem, KorePattern)       [function, total, symbol(tPremOr)]   // the binding, the variable
+  rule tPremOr(P:KorePattern, _) => P
+  rule tPremOr(_, X) => X [owise]
   rule tPremArgs(.KorePatterns, _) => .KorePatterns
   syntax Set ::= tHeads(KorePattern)                       [function, total, symbol(tHeads)]
   syntax Bool ::= tAny(KorePattern)                        [function, total, symbol(tAny)]
@@ -6105,11 +6111,11 @@ module KORE-NATIVE
     requires tLinked(C, I, D, X)
   rule tiedPassWith(Done, C, I, Mid, ListItem(D) Rest, X, M) => tiedPassWith(Done, C, I, Mid ListItem(D), Rest, X, M) [owise]
   rule tiedPassWith(Done, C, _, Mid, .List, X, M) => tiedPass(Done ListItem(C), Mid, X, M)
-  rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool))
-    => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2)
+  rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool, W1:List), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool, W2:List))
+    => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2, W1 W2)
   rule tIdx(L) => tIdxBy(L, 0, tidx(.Map, .Set, .Set))
   rule tIdxBy(.List, _, X) => X
-  rule tIdxBy(ListItem(tcls(Hs:Set, Ss:List, Any:Bool, Dv:Bool, _)) L, N, tidx(M, A, D))
+  rule tIdxBy(ListItem(tcls(Hs:Set, Ss:List, Any:Bool, Dv:Bool, _, _)) L, N, tidx(M, A, D))
     => tIdxBy(L, N +Int 1, tidx(tIdxPut(M, Ss, N), #if Any #then A |Set Hs #else A #fi, #if Any orBool Dv #then D |Set Hs #else D #fi))
   rule tIdxBy(ListItem(_) L, N, X) => tIdxBy(L, N, X) [owise]
   rule tIdxPut(M, ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, N) => tIdxPut(M [ F <- tIds(M, F) |Set SetItem(N) ], L, N)
@@ -6136,7 +6142,7 @@ module KORE-NATIVE
   // built once per class a pass visits (tiedPass) and extended by D's sides where D merges into C
   // (tjoin puts D's sides after C's), so it is always C's: every side is a KorePattern (tiedSeed
   // lists A and B of an edge, tjoin concatenates), so tSidesAdd files or passes over each one.
-  rule tLinked(tcls(H1:Set, _:List, _, D1:Bool, _), I:TieSides, tcls(H2:Set, S2:List, _, D2:Bool, _), X)
+  rule tLinked(tcls(H1:Set, _:List, _, D1:Bool, _, _), I:TieSides, tcls(H2:Set, S2:List, _, D2:Bool, _, _), X)
     => (intersectSet(H1, H2) =/=K .Set orBool (D1 andBool D2)) andBool tLinkIn(S2, I, X)
   rule tLinkIn(ListItem(B:KorePattern) L, I, X) => tLinkTo(tSidesFor(B, I), B, X) orBool tLinkIn(L, I, X)
   rule tLinkIn(_, _, _) => false [owise]
@@ -6146,7 +6152,7 @@ module KORE-NATIVE
                     | tSidesOn(TieSides, TieCls)           [function, total, symbol(tSidesOn)]
                     | tSidesAdd(TieSides, List)            [function, total, symbol(tSidesAdd)]
   syntax List ::= tSidesFor(KorePattern, TieSides)         [function, total, symbol(tSidesFor)]
-  rule tSidesOn(I, tcls(_:Set, S:List, _, _, _)) => tSidesAdd(I, S)
+  rule tSidesOn(I, tcls(_:Set, S:List, _, _, _, _)) => tSidesAdd(I, S)
   rule tSidesOn(I, _) => I [owise]
   rule tSidesAdd(tsides(M, Dv), ListItem(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) L)
     => tSidesAdd(tsides(M [ F <- listOr(M [ F ] orDefault .List, .List) ListItem(`kore'App`(F, Ss, Ps)) ], Dv), L)
@@ -6190,8 +6196,8 @@ module KORE-NATIVE
                | tiedEdgeOwn(KorePattern, KorePattern, Set) [function, total, symbol(tiedEdgeOwn)]
                | tiedTwoVars(KorePattern, KorePattern)     [function, total, symbol(tiedTwoVars)]
   rule tiedItems(L) => tiedItemsIn(L, tIdx(L))
-  rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool)) L, All)
-    => tPairs(tHeadList(Ss, .Set), tHeadList(Ss, .Set), O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ss, All) |Set tiedItemsIn(L, All)
+  rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool, Ws:List)) L, All)
+    => tPairs(tHeadList(Ss, .Set), tHeadList(Ss, .Set), O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ws, All) |Set tiedItemsIn(L, All)
   rule tiedItemsIn(ListItem(_) L, All) => tiedItemsIn(L, All) [owise]
   rule tiedItemsIn(.List, _) => .Set
   // Q34: the pairs run over the class's distinct heads. An item of tPairs depends on the two sides
