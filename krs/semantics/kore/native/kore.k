@@ -378,7 +378,11 @@ module KORE-NATIVE
   // entry (RAWONCE, "the order of the checks"). rawInText(K, ..) is the disjunction, over every
   // literal of the text, of rawIn(K, its text); rawIn(rawChar, T) is rawFrom(T, 0) orBool
   // controlFrom(T, 0), each class's search of the literal, so rawChar's answer is the disjunction of
-  // the answers of a search for each class alone.
+  // the answers of a search for each class alone. Those two searches are made only at a literal
+  // holding a character outside printable ASCII (RAWSCAN): printableFrom(T, 0) is true exactly
+  // where every character of T is at U+0020 to U+007E, and such a character is of neither class
+  // (it is below U+0080, not below U+0020 and not U+007F), so there both searches are false and
+  // rawIn(rawChar, T) is false without them.
   // Every literal is searched, wherever it stands (t492 (3)): the definition's attributes, each
   // module's and each sentence's (an attribute is an application pattern, kore-syntax.md:232-233),
   // and every pattern of a sentence at any depth, a \dv's literal and a literal as a pattern alike.
@@ -397,6 +401,8 @@ module KORE-NATIVE
                 | rawInPats(RawKind, List)               [function, total, symbol(rawInPats)]   // a List of KorePattern
                 | rawHere(RawKind, KorePattern)          [function, total, symbol(rawHere)]
                 | rawIn(RawKind, String)                 [function, total, symbol(rawIn)]
+                | rawSearchUnless(Bool, String)          [function, total, symbol(rawSearchUnless)]   // rawChar at T, given printableFrom(T, 0)
+                | printableFrom(String, Int)    [function, total, symbol(printableFrom)]
                 | rawFrom(String, Int)          [function, total, symbol(rawFrom)]
                 | controlFrom(String, Int)      [function, total, symbol(controlFrom)]
   rule rawInText(K:RawKind, A:KoreAttrs, Ms:KoreModules, P:KorePattern) => rawInAttrs(K, A) orBool rawInModules(K, Ms) orBool rawInPat(K, P)
@@ -422,10 +428,16 @@ module KORE-NATIVE
   rule rawHere(K:RawKind, \dv { _:KoreSort } ( S:KoreString )) => rawIn(K, kstring(S))
   rule rawHere(_:RawKind, _:KorePattern) => false [owise]
   rule rawIn(nonAsciiChar, T:String) => rawFrom(T, 0)
-  rule rawIn(rawChar, T:String) => rawFrom(T, 0) orBool controlFrom(T, 0)
+  rule rawIn(rawChar, T:String) => rawSearchUnless(printableFrom(T, 0), T)
+  rule rawSearchUnless(true, _:String) => false
+  rule rawSearchUnless(false, T:String) => rawFrom(T, 0) orBool controlFrom(T, 0)
+  // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads
+  // (printableFrom, rawFrom, controlFrom) read the character at an index of T (from 0, as rawIn
+  // passes); at I < 0 their value is asserted, not stated.
+  rule printableFrom(T, I) => true requires I >=Int lengthString(T)
+  rule printableFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 32 andBool ordChar(substrString(T, I, I +Int 1)) <=Int 126 andBool printableFrom(T, I +Int 1)
+    requires I >=Int 0 andBool I <Int lengthString(T)
   rule rawFrom(T, I) => false requires I >=Int lengthString(T)
-  // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads read the
-  // character at an index of T (from 0, as rawIn passes); at I < 0 their value is asserted, not stated.
   rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)
     requires I >=Int 0 andBool I <Int lengthString(T)
   rule controlFrom(T, I) => false requires I >=Int lengthString(T)
