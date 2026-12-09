@@ -38,6 +38,18 @@
 #   one-value axiom keeps its at-least part alone, so c(3) may denote {e1, e2}: go's step reaches e1
 #   only in one model and both in another, so no pattern list gives the finals in every model, and t400
 #   joins the open set. Under one-value, the registry's decided default, the default end is {c(3)}.
+#   t03 in the strict end (CTRLT03b, 2026-12-10; a8's ruling of that day: a strict end's open set names
+#   every point the answer depends on under some combination of readings of the other open points). go's
+#   one rewrite axiom has no requires and no competitor. Of t176's readings, under 1898-holds cnt("ab", "")
+#   has no value. In a model where cnt("ab", "") has no value, the right side c(cnt("ab", "")) denotes
+#   nothing, so the axiom gives go no successor (kk:t02-step-successors). Whether go is then final is
+#   kk:t03-applied-rule-blocks's question: kk:t06-final-configuration states that a configuration to which
+#   no rule can be applied is final, and leaves to t03 whether a rule applies when its result has no value.
+#   Under applied-blocks go is not final, and under undefined-rhs-does-not-block it is. The end {} written
+#   above for 1898-holds is the applied-blocks one; under undefined-rhs-does-not-block it is {go}. So under
+#   1898-holds the end depends on t03's reading, and the strict end is open on t03 beside t176. Under
+#   description (and rest, under which the total declaration gives one integer), cnt("ab", "") has a value,
+#   t03's point is not met, and the [default_end] is unchanged.
 
 [inputs]
 DEF = { "$file" = "c207-strslice-t176-count-empty.kore" }

@@ -69,6 +69,19 @@
 #   reading nearest-even, so the [default_end] is nearest-even's end above.
 #   What this control tells. Under rest (mutation t804-rest-taken) the application stays a residual,
 #   c(add(0.1, 0.2)), not the rounded datum, so the control kills it.
+#   t03 in the strict end (CTRLT03b, 2026-12-10; a8's ruling of that day: a strict end's open set names
+#   every point the answer depends on under some combination of readings of the other open points). go's
+#   one rewrite axiom has no requires and no competitor. Of t804's readings, under rest add(0.1, 0.2) may
+#   have none (each interpretation gives it a value or none). In a model where add(0.1, 0.2) has no value,
+#   the right side c(add(0.1, 0.2)) denotes nothing, so the axiom gives go no successor
+#   (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's question:
+#   kk:t06-final-configuration states that a configuration to which no rule can be applied is final, and
+#   leaves to t03 whether a rule applies when its result has no value. Under applied-blocks go is not
+#   final, and under undefined-rhs-does-not-block it is. The end written above for rest, c(add(0.1, 0.2))
+#   with its definedness condition absorbed, is the applied-blocks one: under undefined-rhs-does-not-block
+#   go would also be final in each model where add(0.1, 0.2) has no value. So under rest the end depends on
+#   t03's reading, and the strict end is open on t03 beside t804. Under nearest-even, add(0.1, 0.2) has a
+#   value, t03's point is not met, and the [default_end] is unchanged.
 
 [inputs]
 DEF = { "$file" = "c505-floatslice-t140-inexact-sum.kore" }
