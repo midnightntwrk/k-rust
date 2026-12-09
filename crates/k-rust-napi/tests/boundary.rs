@@ -1,0 +1,47 @@
+//! The JSON behind `kompileBoundary` (`src/boundary.rs`), compiled here on its own: the crate's
+//! library links against Node's symbols and has no test harness.
+
+#[path = "../src/boundary.rs"]
+mod boundary;
+
+use serde_json::{Value, json};
+
+fn verdict(text: &str, main: &str) -> Value {
+    serde_json::from_str(&boundary::kompile_boundary(text, main).unwrap_or_else(|e| panic!("{e}")))
+        .unwrap()
+}
+
+#[test]
+fn an_unstated_fact_is_outside_and_named() {
+    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol c{}() : SortS{} []\nendmodule []\n";
+    assert_eq!(
+        verdict(text, "M"),
+        json!({
+            "verdict": "outside",
+            "outside": [{
+                "module": "M", "sentence": 1, "clause": "unstated-fact", "fact": "one-value",
+                "form": null, "symbols": ["c"],
+            }],
+            "unjudged": [{
+                "module": "M", "sentence": 1, "clause": "no-junk-unstated", "fact": null,
+                "form": null, "symbols": ["SortS{}", "c"],
+            }],
+            "repairs": [],
+            "scope": ["M"],
+        })
+    );
+}
+
+#[test]
+fn an_unread_axiom_is_unjudged_with_its_form() {
+    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol c{}() : SortS{} [constructor{}(), functional{}()]\n  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(), \\top{SortS{}}())) []\nendmodule []\n";
+    let found = verdict(text, "M");
+    assert_eq!(found["verdict"], "unjudged");
+    assert_eq!(found["unjudged"][0]["form"], "not");
+    assert_eq!(found["unjudged"][0]["clause"], "unread-axiom");
+}
+
+#[test]
+fn a_text_that_does_not_parse_is_an_error() {
+    assert!(boundary::kompile_boundary("module", "M").is_err());
+}

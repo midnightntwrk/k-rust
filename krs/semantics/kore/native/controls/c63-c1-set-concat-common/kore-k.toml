@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c63-c1-set-concat-common.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): SET.concat's idem law, which
@@ -34,4 +35,4 @@ MODULE = "C63-C1-SET-CONCAT-COMMON"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

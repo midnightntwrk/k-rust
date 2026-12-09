@@ -320,13 +320,7 @@ reason = "precision; t841 (4): the text declares inj and inj2 with sortInjection
 # of the open tickets in String order, KK-WHOLETEXT-INJ-EQ-UNDECIDED. `reaches` by krust 48414cea98
 # krun of kdwholeinj a839b32833's kore.k (WHOLEINJ2, desk-kc at nice 19) plus answer.ts --expect
 # (KK-WHOLETEXT-OVL-NOCONF at bd5c75b699 before, T197WRITTEN3).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t400-ctor-functional"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "the written no-confusion and overload axiom make p(v) empty, and p(v) has an element under every reading: t400 (3)'s test selects p (constructor{}(), functional{}(), injective{}(); no function{}() or anywhere{}()) and both t400 readings state at least one value (t400 (4)), so the end is no model (t836 (f)) in both modes, with nothing open (KCore, 2026-12-05); kore.k does not read that element from t400's test at this form, only from a written one-value sentence, so it holds the text at a ticket, never a value: both open whole-text forms stand (KK-WHOLETEXT-OVL-NOCONF and KK-WHOLETEXT-INJ-EQ-UNDECIDED), and the answer names the latter, first in String order"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4537-t197written-noval-t397-open/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
 # answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules
@@ -563,13 +557,7 @@ reason = "survivor, needs killer (T842W2): c4281 reaches its end nomodel(kk:t842
 # Its expectation waiver has an accurate reaches, so c4790 carries the kill of
 # ng-split-gate-dropped-taken by itself (kink's rule of 2026-12-04, WTFAMKILL) and that mutation
 # waiver is removed (measured: MUTATIONS.toml).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4790-exit1-ng-class-ii-bound-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-S2-NONGROUND"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, r1's verdict at check(Y, z) varies by valuation, and section 4b's split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-S2-NONGROUND"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4790-exit1-ng-class-ii-bound-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-NONGROUND) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # EXIT1 (2026-12-04): c3984 reaches its end, c3985's conditioned list, on kore.k at main 4f40c8d6e8
 # (krust 48414cea98 kcompile and krun, answer.ts --expect: equal), so its expectation waiver (reaches
@@ -630,29 +618,11 @@ reason = "a, b and c each denote an element and are pairwise apart, and the unre
 # (ctorMatchStands false) and the premise b = f() is judged; f() is t13's rest, so the premise has
 # no verdict and finds no model, and its answer stands (rule t12-ctor-premise-undecided), before any
 # step and so before any split the gate could pass. The waiver below restores main's (CTORPREM).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "\\not(\\not(b)) is b's element, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = \\not(\\not(b)) (rule t12-ctor-equation-read), whose value it does not evaluate (KK-WAVE0-S2-CONNECTIVE, a connective ev does not read; KK-EQ-S1 before KDRENAME2), and since CTORPREM the premise's answer stands (rule t12-ctor-premise-undecided, k-rust-a8's ruling of 2026-12-02), so kore.k answers that ticket; from READCTOR5 to CTORPREM k(b) stood (rule t12-ctor-equation-undecided) and the split gate answered KK-WAVE0-L3-UNSTATED at k(a)'s left side (rule t423-condnf-ctor-combined, READCTOR6). Measured: krust 48414cea98 krun of CTORPREM's kore.k plus answer.ts"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c2066-kreadctor6-t12-premise-unevaluated-decides/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-CONNECTIVE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2067-kreadctor6-t12-premise-ticket-decides/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "b = g() holds everywhere, so the equation makes the start k(b) k(a)'s element, it steps to c, and whether c is k(a)'s element is a fact the theory does not decide, so the default end is c cut by k(a) (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = g() (rule t12-ctor-equation-read). Since KDSIDE3 g()'s premise \\forall Y. \\top is read (Y is not free in \\top, rule t746-ceil-var-top), so g() is b and the premise holds at the start: k(b)'s value is k(a)'s, and evaluating k(a) judges the equation again at X = a, where the premise a = g(), a against b, is a fact no sentence states; since CTORPREM that premise's answer stands (rule t12-ctor-premise-undecided), so kore.k answers KK-WAVE0-L3-UNSTATED there, inside the evaluation of the start. Before CTORPREM k(a) stood (rule t12-ctor-equation-undecided) and the split gate at k(a)'s step answered the same ticket (rule t423-condnf-ctor-combined, READCTOR6); before KDSIDE3 g()'s premise stopped (KK-WAVE0-S2-CONNECTIVE) and k(b) stood. Measured: krust 48414cea98 krun of CTORPREM's and CTORPREM2's kore.k plus answer.ts"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c2067-kreadctor6-t12-premise-ticket-decides/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2068-kreadctor6-t12-premise-reading-bears/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "no sentence fixes f()'s value, so whether k(b) is k(a)'s element is a fact the theory does not decide and the default end is the conditioned list of k(b) cut by k(a) and c under their meet (end.toml's argument); kore.k reads the equation as an equality of k under the premise X = f() (rule t12-ctor-equation-read), and f() is t13's rest, a residual of unknown definedness (rule t13-rest), so the premise b = f() at the start has no verdict, a fact no sentence states; since CTORPREM that premise's answer stands (rule t12-ctor-premise-undecided), so kore.k answers KK-WAVE0-L3-UNSTATED inside the evaluation of the start, before any split: UNSTG5's reading of the equation by the split gate (rule t423-condnf-free-premise, which k-rust-a8's ruling 5 of 2026-12-02 06:25 upholds) is not reached. Measured: krust 48414cea98 krun of kdunstg4's kore.k after main's merge plus answer.ts (UNSTG7B, UNSTG7C)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c2068-kreadctor6-t12-premise-reading-bears/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # CTORPREM (k-rust-a8's ruling of 2026-12-02, binding: an undecided premise of a constructor equation
 # is never "does not apply"). c4340: the premise's evaluation meets a sentence no reader takes
@@ -698,13 +668,7 @@ reason = "e's f(a) = b beside q's bare f(a) = c, b and c apart, leaves the text 
 # KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) until it decides whether k(b) can be
 # a listed generator's value. `reaches` by krust 48414cea98 krun of kdctorprem3 5a71606828's kore.k
 # plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-OFF-FORM"
-reason = "every element of S is a's or b's (n, the no-junk sentence, which does not list k), k(b) has one element (k's one-value sentence at b's element) and it is apart from a and from b (the apart sentences at k(X0)), so the text has no model (\\or's union, introduction-to-matching-logic.tex:732-736; the no model t836 names since NJIDS, KCore's ruling of 2026-12-04; end.toml's argument); n applies no k but bears on k(b), so kore.k answers KK-EQ-OFF-FORM at k(b) (rule ctorprem4-nojunk-omits-ctor-bears) instead of the no model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # INJGUARD (k-rust-a8's ruling 1 of 2026-12-04: the site guard, a soundness stopgap; ticket flips
 # fixed forward, the whole-text check of ruling 2 deciding most back to values). A written equation
@@ -741,13 +705,7 @@ reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2): k's written i
 # reach their ends (nomodel(kk:t836-written-facts-no-denotation), form C), so their waivers are gone,
 # as are c1810's, c1811's and c1812's (form B) and c4511's and c1616's (re-ended to t836). `reaches` by krust
 # 75ce2b3a34 krun of kdwholeinjbc 16a233c87d's kore.k (desk-kc), read by answer.ts --expect.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4970-wholeinjbc-capn-unapart-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-OFF-FORM"
-reason = "KK-EQ-OFF-FORM (WHOLEINJ-BC's form B negative): c1811's text with capN(z) = d, d a constant with no attribute that no apart sentence names; the text has a model (end.toml's) and the end is the value {d}. The whole-text probe finds no witness (capN(z) is d, not written apart from capGas; one valuation, so no collision), so it answers no no model and the sentence keeps its ticket in <wholeOpen>; the run itself stops earlier at capN(z) with KK-EQ-OFF-FORM (rule unreadeq-covered-ticket: some sentence of the text is read by no reader, also without the overload axiom, measured on a scratch variant; which one is not traced here), a ticket, no value. The probe's own ev in the rest meets the same stop at capN(z), so it sees no value and the mutation wholeinj-ovl-apart-ignored is NOT killed here (kink-flow at 18057bda37: agree, not-killed-on-selection); its killer is c4975-wholeinjfu-capn-inf-unapart-ticket, where capN(z) evaluates to inf (WHOLEINJ-FU, kink-flow d3137a3b2b: killed on the answer)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4970-wholeinjbc-capn-unapart-ticket/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -759,13 +717,7 @@ reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form C negative): c4895's
 
 # WHOLEINJ-FU (k-rust-a8's review of WHOLEINJ-BC): form B's negative at a value the probe reaches. `reaches` by
 # krust 75ce2b3a34 krun of kdwholeinjovl 166c3db3cb's kore.k (desk-kc), read by answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ-BC's form B negative, reached): c1811's text without capGas's apart sentence from inf; the text has a model (end.toml's) and the end is the value {inf}. The run evaluates capN(z) to inf; the whole-text probe sees the same value in the rest at K0 = z, but capGas is not written apart from inf (one valuation, so no collision), so it answers no no model and the sentence keeps (iv)'s ticket, which takes the place of the value end. A ticket, no value; the mutation wholeinj-ovl-apart-ignored, taking inf as apart, answers nomodel(kk:t836-written-facts-no-denotation) here against the value end (its killer, where c4970's run stops first)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # NONHOLD6 (k-rust-a8's ruling of 2026-12-04 on e5's base8 NONHOLD-f316e0ad46): six controls whose
 # value ends were measured by meaning before WHOLEINJ (2026-11-29/30) and which WHOLEINJ's whole-text
@@ -795,21 +747,9 @@ cites = "kk:t12-eq-priority-owise"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, a8's ruling 2 of 2026-12-04; waiver missed by that land, NONHOLD6): the K-shaped text's no-confusion axioms beside e, f(X0) = b at X0 = b, and the bare equality c = f(a); they agree (f(a) stands for c's element, end.toml's KSHAPE3 argument, end c), but the whole-text check does not decide that agreement, so the value end is held at the ticket, never a value; WHOLEINJ-PREC's point check (a8 Q63b) decides a point only where the rest of the text implies it, and here the rest gives f(a) no value (e is silent at a; q is the sole definition), so the ticket stays"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4832-whole836-owise-no-point-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-EQ-FORM-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t210-eq-several-owise"
-ticket = "KK-WHOLETEXT-EQ-FORM-UNDECIDED"
-reason = "KK-WHOLETEXT-EQ-FORM-UNDECIDED (WHOLE836, a8's ruling 1 of 2026-12-04): g's two owise equations g(X0) = a and g(X0) = e at every argument, a and e written apart, whose start s applies no g; the text has no model by t210 and t836 (a), its end nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation). The whole-text check finds no point (neither equation names a ground argument with written one-value sentences) and the right sides are two terms, so it answers the ticket, no value (d before WHOLE836); closed forward by a check that takes a point from the sort's carrier where both equations apply at every argument"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4832-whole836-owise-no-point-ticket/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-EQ-FORM-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4912-fnmeet2-gap-x-sx-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
-reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEET2, a8's ruling of 2026-12-04): f's two equation axioms of one number, f(X0) = X and f(X0) = succ(X) where X0 is in X, beside z's one-value sentence and z and succ written apart, whose start s applies no f; at X0 = z the two state succ(z) = z, so the text has no model by t836, its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the pair (right sides not ground constructor terms) and decides neither that the left sides or premises never meet nor that the right sides agree, so it answers the ticket, no value (d before FNMEET2); closed forward by a check that evaluates the pair at a point both apply at, such as z's element"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4912-fnmeet2-gap-x-sx-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-FN-MEET-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
 # a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
@@ -820,13 +760,7 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEET2, a8's ruling of 2026-12-04): f
 # the value end becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED. Each text has a model (its end.toml's argument),
 # so these are value-to-ticket flips, no value against an end: closed forward by a reading of an
 # overload axiom's valuations against the written apart sentences (a question for k-rust-a8).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c113-t407-not-meet-closed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "c and Q written apart (:21) beside the overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1) (:23, :24), equalities with variables a side of which applies Q: the whole-text check leaves them open ((iv)) and the value end {c} becomes the ticket; closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c113-t407-not-meet-closed/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # c4531-t197written-twin-covered-lower had a KK-WHOLETEXT-INJ-EQ-UNDECIDED waiver here. WHOLEINJ-A2 (rule
 # [wholeinj-ovl-rhs-apart-injective], k-rust-a8's ruling of 2026-12-04) lets form A take its sumEE with
@@ -863,48 +797,18 @@ reason = "precision; measured (LAWONESET, krust krun of a definition whose kore.
 # WHOLEINJ-A form A's negatives (rule [wholeinj-ovl-rhs-apart]): Q's self no-confusion written (the unary
 # test, k-rust-a8's refinement (a)), and the partner joined with P by written equalities (the alone test at
 # P, with the partner test at c4982).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A, e79d51dfef desk-kc, answer.ts --expect): sumEE's written injectivity (:23) is not unary in sumEE, so form A's construction (re-valuing sumEE at covered tuples) may break it at a covered tuple against an uncovered one; rule [wholeinj-ovl-rhs-apart] does not take the overload axiom (:25), which stays open ((iv)), and the run's value {c} becomes the ticket, never a value where the text has none (the text is consistent: end.toml's model); closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A, 46f09c0642 desk-kc): sumEI(a, v) = c (:26) with the overload axiom (:28) makes sumEE(a, inj(v)) the element c, which sumEE is written apart from (:24): no model (t836 (f)); form A's partner test fails (sumEI heads :26, so t407's outside reading gives it no fact against c) and its alone test at P too, the axiom stays open ((iv)), and the ticket stands, never a value; the end nomodel is reached once a check joins :26 with :28 against :24; closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A, 46f09c0642 desk-kc): d = sumEI(a, v) (:28) and d = c (:29) with the overload axiom (:31) make sumEE(a, inj(v)) the element c, which sumEE is written apart from (:26): no model (t836 (f)); sumEI heads neither equation, so the partner test passes on t407's outside reading, but sumEI is in other sentences and form A's alone test at P fails: the axiom stays open ((iv)) and the ticket stands, never a value (the rule without that test answered done({w}) on a scratch copy of the text, e79d51dfef); the end nomodel is reached once a check joins :28, :29 and :31 against :26; closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WHOLEINJ-A2 form A's negatives: P carrying idem{}() (the test of P's attribute laws, wieRhsLaws(P)), and
 # a partner no reading parts from P while a written no-junk sentence forces P's terms onto it (the partner
 # test with P and Q alone).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): sumEE carries idem{}() (:13), whose law (t406 (1)) makes sumEE(c, c) c's element, so the overload axiom (:24) puts it into sumET(c, inj(c)), which sumET is written apart from (:22): no model under the law, the end nomodel{t406, t836} (t406 [ruling.kore] (5) settles the law; t836 (f) with the law among the sentences that make the two one set, KCore's ruling of 2026-12-05); rule [wholeinj-ovl-rhs-apart] takes no P carrying an attribute law, the axiom stays open ((iv)) and the ticket stands, never a value; closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): the overload axiom (:26) makes q(inj(v)) the element p(v) (:19), which SortR's no-junk sentence (:22) makes g's, and q is written apart from g (:24): no model (t836 (f)); g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check joins :26 and :22 against :24; closed forward"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # KILLERS2 (killers of the surviving form E and form A guards): a bare equation of Q at a covered tuple
 # (form E's shared condition at Q), Q carrying idem{}() reached with a start that applies no Q (form E's
@@ -926,13 +830,7 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): Q's idem{}() states Q(inj(v), inj(v)) = inj(v) (t406 [ruling.kore] (5), Q having a value at every argument) and the overload axiom (:23) makes it L(v, inj(v)), which t407's overload-equal holds apart from inj{SortV{}, SortT{}}'s terms: no model by the default, nomodel{t406, t407, t836} (t836 (f) with the law among the sentences that make the two one set, KCore's ruling of 2026-12-05); rule [wholeinj-ovl-rhs-noconf] takes no Q carrying idem{}() (wieRhsBare), the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads the idempotency law against t407's clause at the injection; closed forward"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KDMEMGEN (KCore's ruling of 2026-12-05, as narrowed the same day, t396 (14): an overload member is a generator of t396's default no junk whether or not it carries constructor{}(), where it carries no function{}() and no hook{}(); q carries anywhere{}() alone (:14) and p functional{}() alone (:16), KCore's confirmation at KDMEMGUARD): SortR's generators are c, p and q, both no-model routes collapse, and the default end is the value {w} under t197's and t407's overload-equal (strict open on t197, t397, t400 and t407; end.toml's model). kore.k still answers this ticket (measured again at KDMEMGEN, krust 75ce2b3a34 krun of the desk kcompile c5480 was measured on, whose finGen is main's, answer.ts; finGen counts p and q, which carry no function{}() and no hook{}(), and this text has no no-base sort), so the waiver now waives a ticket where the end is a value, a precision loss, never a value against the end: form A's partner test fails at g, which carries no constructor{}(). Before KDMEMGEN: measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note. KDLBSWEEP (KCore 2026-12-05): the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}, t407's overload-equal named as the supplier of the second way's apartness (p's terms apart from c); kore.k still reaches this ticket, so the waiver's reaches still match"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # LAWONESET (KCore's ruling of 2026-12-05): t836 (f)'s "written sentences" (and (g)'s) cover a sentence a
 # convention the naming line names adds, a law, so a no model where t100's unit law or t406's laws make two
@@ -1265,13 +1163,7 @@ reason = "precision; measured (ENDS493B, krust 75ce2b3a34 krun of the lawguard3 
 # finals [\and(f(a), \not(a)), \and(b, \ceil(\and(a, f(a))))] under t400's one-value, open on t400;
 # kore.k keeps the construct ticket of section 16's gate at the parametric f{SortS{}} (rhsParamGate).
 # `reaches` measured (krust 48414cea98 krun of kore.k at 0c86e080ea, desktop, answer.ts).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c441-param-other-symbol/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-PARAM"
-reason = "f{A}(A) : A with no attribute, start f{SortS{}}(a), rule a => b, a and b written one-value and apart: under t400's one-value the finals are f(a) outside a and b where f(a) meets a (t423 (5)'s conditioned form, at every count of f(a)); under at-least-one b of two elements parts the finals (t423 (7)), so the strict end is open on t400; kore.k reads sort-parameterised applications only at injections and KEQUAL.ite and answers the gate's construct ticket"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c441-param-other-symbol/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-PARAM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # UNSTG7C: c4475's end is c cut by r's left side p{S}(a) (end.toml's argument; k-rust-a8's ruling of
 # 2026-12-02, UNSTG4: the split covers any head at sort arguments), and UNSTG6 widened rule
@@ -1281,13 +1173,7 @@ reason = "f{A}(A) : A with no attribute, start f{SortS{}}(a), rule a => b, a and
 # ticket. The widening is reached once that gate reads such a left side; until then c4475 is waived.
 # `reaches` measured (krust 48414cea98 krun on mac-worker of kdunstg4's kore.k plus answer.ts
 # --expect, UNSTG7B).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4475-unstg6-param-head-splits/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-PARAM"
-reason = "p{X}(X) : S with no attribute, rule p{S}(a) => c, start c, a and c written one-value: whether c meets p{S}(a) is a fact no sentence decides, and the end is c cut by p{S}(a) (t423 (5); the taken branch adds no final); kore.k's rule preparation reads a left side headed at sort arguments only at an injection (lhsParamGate), so it answers that gate's construct ticket before the split rule t423-condnf-inj-head is reached"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4475-unstg6-param-head-splits/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-PARAM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 
 # c106-kerr-t100-b-swapped (t100 (4)(b) with its inner pairs exchanged, KERR-4) had an expectation
@@ -1463,21 +1349,9 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # c() + d() = 5 names it, the end {k(5)}; kore.k answers KK-WAVE0-S2-ADD-EQ, the sentence applying
 # INT.add. `reaches` is kore.k's answer by krust krun of kdhours1's kompiled kore.k at 92a11dd10e
 # (2026-11-30), read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3633-kdhours2-add-two-unnamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-TWO-UNNAMED\\\"\",\"String\"))" } }] }
-cites = "kk:t296-total-silent-hook"
-ticket = "KK-WAVE0-S2-ADD-TWO-UNNAMED"
-reason = "c() and d() are each one integer no sentence names (t405 D, t396 (13), t400 one-value), plus is total with its one value written, and no sentence constrains the sum, so the end under the decided defaults is k(plus(c(), d())), the unnamed application; kore.k does not establish that no sentence constrains a sum of two unnamed arguments and answers the ticket"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3633-kdhours2-add-two-unnamed/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-ADD-TWO-UNNAMED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3632-kdhours2-add-two-unnamed-named/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t296-total-silent-hook"
-ticket = "KK-WAVE0-S2-ADD-EQ"
-reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, so the end under the decided defaults is k(5); kore.k answers its interim hook-equation ticket for INT.add, which a sentence of the text applies"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3632-kdhours2-add-two-unnamed-named/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-ADD-EQ) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # c3635 (KDHOURS4, k-rust-a8's ruling of 2026-11-30 on HOURS3's point 3: a symbol named by an
 # attribute that adds a sentence is mentioned): hadd, hooked INT.add, carries unit{}(e()), and the
@@ -1485,13 +1359,7 @@ reason = "the text's equation plus(c(), d()) = 5 names the sum in every model, s
 # strict. kore.k reads e() as unnamed only where no stated axiom and no such sentence mentions e, and
 # does not read what the law says of e: it answers a ticket. `reaches` is kore.k's answer by krust
 # krun of kdhours1's kompiled kore.k at 861247871c (mac-worker, 2026-12-01), read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "the unit law the convention adds at hadd (t100 [ruling.kore] (2)), hadd(K, e()) = K with hadd INT.add by its hook (t405's D), gives e() the one integer 0 in every model, whatever t400's reading, so plus(e(), 1) is 1 and the end is k(1); kore.k does not read what a sentence that mentions e says of e's value and keeps INT.add's argument ticket"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-ADD-ARG) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # c3640 (KDHOURS5, k-rust-a8's ruling 3 of 2026-11-30: the sentences constructor{}() and
 # injective{}() add are mentions): c() and h(N) carry constructor{}() at N hooked INT.Int, and a written
@@ -1500,13 +1368,7 @@ reason = "the unit law the convention adds at hadd (t100 [ruling.kore] (2)), had
 # only where no such sentence mentions c, and does not read what they say of c: it answers
 # KK-WAVE0-S2-ADD-ARG. `reaches` is kore.k's answer by krust krun of kdhours1's kompiled kore.k at
 # 0bf62db1dd (mac-worker, 2026-12-01), read with answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-ADD-ARG) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
 # the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
@@ -1518,29 +1380,11 @@ reason = "c and h carry constructor{}() and head no equation, so under every rea
 # kdgateread fac5aead76, answer.ts --expect), so its expectation waiver is gone.
 # kink-flow counts a waived program towards no kill, so each mutation waiver stands while its
 # controls' expectation waivers do (`while_waived`) and lapses into their kill when they go.
-[[waiver]]
-check = "mutation"
-mutation = "t405-int-ctor-lhs-only-taken"
-while_waived = ["native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c3635 alone: there the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e. c3634 kills it no longer: since GATEREAD kore.k reads 5 = c() and holds it as c's written equation (rule [gateread-dv-ctor-hold]), so c() evaluates to 5 before the unnamed-argument test is asked, and under the mutant too, which edits that test only; the mutant gives k(6) at c3634, its end (by the rules, not built)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): mutation t405-int-ctor-lhs-only-taken's waiver lapsed with the expectation waiver of native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml it was tied to (while_waived); the mutation stands as a survivor, needs killer, until a run decides it.
 
-[[waiver]]
-check = "mutation"
-mutation = "t405-int-ctor-unit-unmentioned-taken"
-while_waived = ["native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml"]
-cites = "kk:t100-ctor-unit"
-ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3635 the mutant ends {k(plus(e(), 1))} against the end {k(1)}, the unit law at hadd naming e() as 0 (t100 [ruling.kore] (2), t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3635's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3635's kill when kore.k reads what the law says of e"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): mutation t405-int-ctor-unit-unmentioned-taken's waiver lapsed with the expectation waiver of native/controls/c3635-kdhours4-t405-int-ctor-unit-named/kore-k.toml it was tied to (while_waived); the mutation stands as a survivor, needs killer, until a run decides it.
 
-[[waiver]]
-check = "mutation"
-mutation = "t405-int-ctor-ctor-unmentioned-taken"
-while_waived = ["native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml"]
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WAVE0-S2-ADD-ARG"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30): at c3640 the mutant ends {k(plus(c(), 1))} against the end {k(6)}, the constructor attribute's no confusion of c with h naming c() as 5 beside the written no-junk sentence (t396, t405's D), where kore.k answers KK-WAVE0-S2-ADD-ARG under c3640's expectation waiver (krust krun of the mutant's own kcompile at 747c95424c on mac-worker, answer.ts --expect, KDHOURS5); kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c3640's kill when kore.k reads what those sentences say of c"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): mutation t405-int-ctor-ctor-unmentioned-taken's waiver lapsed with the expectation waiver of native/controls/c3640-hours5-t405-int-ctor-ctor-named/kore-k.toml it was tied to (while_waived); the mutation stands as a survivor, needs killer, until a run decides it.
 
 # Batch 2 (e5's n1 case plan: c1080, c1100 to c1105, c1120 to c1126; reviewed in kdbatch2, which split
 # c1430 off c1122): 8 controls whose end the entries' rulings state, or whose open end has a
@@ -1851,38 +1695,20 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
 reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-COUNT before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(k1, k2) and p(X0) = c where X0 is in cat(k2, k1), b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: cat has no written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one list, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-COUNT: k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4504-listhole2-nojunk-list-inj-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
-reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-READS before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(inj{E, List}(e1), inj{E, List}(e2)) and p(X0) = c at the injections swapped, b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: neither cat nor inj has a written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one non-empty set of lists, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-READS (beside the wtOneWayOnly marker, no ticket): read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4504-listhole2-nojunk-list-inj-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-FN-MEET-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # KEQREAD2 (k-rust-a8's ruling of 2026-12-04, Q2): c4687's end is its text's meaning, c(true) (the
 # sentence eqk([a], [e]) = true keeps the models where a and e are one element); kore.k reads the
 # ground sentence (KEQREAD) but keqArgs leaves its verdict to the unstated meet of a and e, so it is
 # kept, read but undecided, and the value end is the whole-text ticket KK-WHOLETEXT-HOOK-KEPT (before
 # KEQREAD2, KK-WHOLETEXT-HOOK-UNREAD).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4687-keqread2-wholetext-keq-ground-kept/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-HOOK-KEPT\\\"\",\"String\"))" } }] }
-cites = "kk:t32-keq-ite"
-ticket = "KK-WHOLETEXT-HOOK-KEPT"
-reason = "KK-WHOLETEXT-HOOK-KEPT: eqk's ground sentence is read by keqKeep (keqHookSym, keqGround) and kept, since keqArgs leaves whether a and e are one element to the missing fact; the end c(true) stands, reached once a model check decides that the sentence keeps the models where a and e meet"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4687-keqread2-wholetext-keq-ground-kept/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-HOOK-KEPT) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
 # equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
 # over-count ticket. The end nomodel {t34, t836} is the text's meaning. At main 4e9c55f13e the answer
 # is KK-WHOLETEXT-FN-MEET-UNDECIDED, the count's ticket still open beneath it (FNMEETPAIRS, above).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
-reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-COUNT before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(w(k1), w(k2)) and p(X0) = c where X0 is in cat(w(k2), w(k1)), b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: cat has no written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one list, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-FN-MEET-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)): an IO hook g at a plain sort R whose
 # no-junk sentence lists one constant and no inj{SortIOError{}, R}: C holds no form kk:t771-io-world-hooks
@@ -1959,13 +1785,7 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT (KILLERS2, measured; <wholeOpen> holds that name alone, beside the wtOtherUnread marker, no ticket): k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed). p and q have one equation axiom each, so FNMEET meets nothing, and the written sentence over p and q applies no hooked symbol. The end nomodel stands (over the one-element KItem cat(k1, k2) and cat(k2, k1) are one list, at which p and q are both b's element, against the written sentence: t34, t836), reached once a model check decides it"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4994-listhole2-nojunk-list-inj-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS (KILLERS2, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly and wtOtherUnread markers, no ticket): g's read equality applies inj{E, List} into a List over KItem with no written cell pair (rule listhole-nojunk-coll-inj). p and q have one equation axiom each, so FNMEET meets nothing, and the written sentence over p and q applies no hooked symbol. The end nomodel stands (over the one-element KItem cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) are one non-empty set of lists, at whose elements p and q are both b's element, against the written sentence: t34, t836), reached once a model check decides it"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4994-listhole2-nojunk-list-inj-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-NOJUNK-READS) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # SINGLEWIT (k-rust-a8's NJALONE review, its CONDITION; measured at kdsinglewit b11a03a2db, krust
 # 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
@@ -2033,13 +1853,7 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread constructor equation's premise quantifies over A with no term witness, so wtNjAlone refuses it (njWit), the family of A's no-junk sentence excepts it in its (e) but wtFamReads classes it 0 at A (rule wtfam-nojunk-read-witnessed), and the multi-sort cut refuses it (msAlone's njWit); sound against the strict end, open on [t397, t400, t493] since T400ENDS3 (under at-least-one with stated-laws-only and t493 other than unique-output e2 = {u1, u2} leaves the premise true at no X, a model, end d), and imprecise against the default end nomodel {t745, t836} under one-value and functional-axiom, reached once a model check decides it (T400ENDS2 re-measured the ticket, krust 75ce2b3a34, answer.ts --expect). Measured WTFAMKILL (krust 48414cea98 krun of kore.k at b7c3edbd7b, main 2af16f456b's kore.k, answer.ts --expect); the mutant wtfam-nojunk-read-witnessed-dropped answers a value here (MUTATIONS.toml)"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no hook gives, fail njCollClosed, so section 5b keeps YCell's no-junk sentence as bearing and the split is not taken (a8 2026-12-03: over-strict accepted). It stays waived under a8's MULTISORT c3570 rulings of 2026-12-04 (still this ticket at kdmultisort 9805988f08): the split's 'equal' branch survives a re-choice, but its 'apart' branch (ys(z) not ys(w)) survives only where a written fact shows ys separating two generated values of the restricted YL, and no sentence of the text writes one (ys carries no constructor{}() or injective{}(), no ys equation is written); w also stands in a rule's left side, so Q1's free-constant conditions fail for it. The conditioned list stands, reached only if the text gains such a written separation"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WTLAND (k-rust-a8, 2026-12-02 05:45 and 06:25, and the re-judgement of 2026-12-03: WHOLETEXT is a
 # soundness fix, landed with ONEWAY and COUNT, the rest closed forward with waivers). A value end
@@ -2055,13 +1869,7 @@ reason = "KK-WAVE0-L3-UNSTATED: z and w, constants of YL (a List over YCell) no 
 # answer.ts --expect): under the no-junk family (rules wtfam-nojunk-alone-family,
 # wtfam-nojunk-touch-inside, wtfam-nojunk-read-witnessed) c1062, c1065, c1781, c1800, c1880, c3500 and
 # c4319 reach their ends, so their KK-WHOLETEXT-NOJUNK-ALONE waivers here and below are removed.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4510-c1810end-t330-written-overload-decides/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t330-ovl-fun-ctor"
-ticket = "KK-OVL-FN-NOCONF"
-reason = "KK-OVL-FN-NOCONF since T330FIX (measured at kdt330fix c3a4b18fa7, answer.ts --expect; {inf}, its end, before): capGas's injectivity is written (:18) beside the read overload equality (:24), and kore.k does not decide whether the two leave a model, though here they do (end.toml's one-element model), so the end's value inf is implied and this is a value-to-ticket flip (for k-rust-a8). t330-distinct-taken's kill is unchanged: its mutant reads no overload equality, so no ovlFnHead is recorded and it answers {capGas(inj(z))} against the end {inf}"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4510-c1810end-t330-written-overload-decides/kore-k.toml's expectation waiver (ticket KK-OVL-FN-NOCONF) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # NJIDS2 (KCore's correction of 2026-12-04): c4500's strict end is open on t397 and t400 (the bound
 # on S uses a's and e's at-most parts), and its [default_end] is nomodel {t842, t399} under
@@ -2208,21 +2016,9 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of
 # right side \and(c, \equals(a, b)) is an unchanged term (wtAndIn reads the predicate conjunct by
 # wtPrem), so f is in onto form, c19 reaches its end {b} and the waiver is removed.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision (measured, FCTICKET: krust 75ce2b3a34 krun of the kcompile of 49af873a85, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, NJCOUNT2): the no-junk sentence makes d2 d1's element and p's equalities carry it to k(b) = k(a), so the end is {c} (end.toml's argument). FORCEDEQ's closure holds the pairs, but the matcher's verdict at them is the unstated fact's ticket (no apart sentence of a read form names d1 and d2, k(a) and k(b)) or KK-EQ-SILENT (p's applications), and since FCTICKET no undecided verdict counts as no clash (rule [fc-consistent-theory-silent]): nothing is recorded, and the split gate keeps the ticket where the no-junk sentence meets the fact's closure through p's read equalities (rules t423-condnf-nojunk-apart, t423-condnf-closure, t423-condnf-unread). Closed forward by a certificate at the pair that every sentence bearing on it is read"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4231-condnfdecide-one-elem-not-apart-model/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: listed subsort: inj{E, D} injects E into D beside a read sentence at D (njReadsAt names the injection case); whole-text check undecided, value end held at the ticket (FIXFWD2)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4231-condnfdecide-one-elem-not-apart-model/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-NOJUNK-READS) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WAIVERLAPSE (2026-12-04; main a3cf877edf, desktop kcompile at nice 19, krust 75ce2b3a34 krun,
 # answer.ts --expect, over the 64 waivers then at a KK-WHOLETEXT-NOJUNK-* ticket or at
@@ -2255,58 +2051,22 @@ cites = "kk:t790-hook-constant-recognition"
 ticket = "KK-WAVE0-S2-UNBUILT"
 reason = "KK-WAVE0-S2-UNBUILT (BYTESOWISE's [owise] of bGetDom): go => c(get(emp, n)), n a constant of a sort hooked INT.Int whose id is LblbigEndianBytes; its end by meaning is the empty finals list under t03's applied-blocks (get at the empty Bytes has no value at any integer, t177). argOf's constant rule (t790's by-id, enumArg) reads n as the Endianness constant at any sort, so bGetDom sees (hBytes, hEnum), a shape its two rules do not take, and its owise answers h2Open(ticketUnbuilt()); closed forward by a reading of such a constant at a position whose declared sort is no Endianness or Signedness place (as the integer it is), after which t177's rows give no value"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies in every model; whether c is some L-term is unstated (no reading of t396 states a member's no confusion, t396 [ruling.kore] (4); overload-equal-covered-only, the family not meet-closed, states none), so the default end is c cut by every L-term, conditioned (KDC4901, 2026-12-05; it was {c}, resting on no stated fact). A ticket, no value; closed forward by a reading of two unlinked members' meet through the general member's overload axioms, then section 5b's split on c against L"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-outside], apartTicket; OVLCTRL): a family Q(E), L(V), R(W), M(U) with U below V and W, r = M(X) => f, the start d, a constructor outside every family. apartWhy(M, d) reaches ovlOutsideUndecided: every member read, but ovlMeet gives noSorts at V and W, neither below the other, so ovlFamClosed and ovlFamOpen are both false and apartTicket answers the ticket. By meaning V and W meet at U, where M stands, so the family is closed under meets, the pick is overload-equal, M is apart from d and the default end is {d}; closed forward by a meet reader that finds the greatest common lower bound of two unrelated sorts in the written subsort relation"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # OVLFIX3 (a8, 2026-12-04): main 67edc486f8 answered the value top(c()) here; measured at a938858bc3 (krust
 # 75ce2b3a34 desk-kc, answer.ts --expect).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-outside-family], ovlOutsideUndecided; OVLFIX3): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written g(Y) = c, r = top(p(X)) => fin, the start top(c()). p heads no equation, but its family is not clean (g heads another equation), so apartWhy(p, c) is not apart and, the family being closed (the pick overload-equal), not the unstated fact either: the ticket. By meaning every p(i) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # OVLFIX5 (a8, 2026-12-04): main 1727f5ae43 answered the value top(c()) at c4956 and the start's finals at
 # c4958; c4957 answers the same ticket on main and since. Measured at the OVLFIX5 head (krust 75ce2b3a34
 # desk-kc, answer.ts --expect).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4956-ovlfix5-member-right-side-equated-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-occurs], ovlOutsideUndecided; OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), the written d() = p(one()) and d() = c(), r = top(p(X)) => fin, the start top(c()). No member heads an equation, but p occurs in d's equation, so the family is not clean, apartWhy(p, c) is not apart and, the family being closed (the pick overload-equal), not the unstated fact either: the ticket. By meaning p(one()) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4956-ovlfix5-member-right-side-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4957-ovlfix5-member-heads-equation-closed-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "KK-WAVE0-L3-UNSTATED (ovlOutside's own guard, as before T396MEM; OVLFIX2's ruling): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = c, r = top(p(X)) => fin, the start top(c()). p heads an equation, so ovlOutside does not read p apart from c and apartWhy(p, c) is the unstated fact; section 5b does not split on it here. By meaning every p(i) is c's element, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4957-ovlfix5-member-heads-equation-closed-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncoveredMatch(false); OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = g(inj{Key,Exp}(key())), r = top(p(X)) => fin, the start top(g(inj{Key,Exp}(key()))). The P-pattern against the Q-term at an uncovered argument is apart only at a clean family; p's equation makes it not clean, and the family being closed (the pick overload-equal) the verdict is the ticket, not the unstated fact. By meaning every p(i) is the start's subject in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # OVLREC (e1's OVERREC fixtures, ends argued by hand; KCore's rulings of 2026-12-05): each answer below is
 # a ticket where the end (end.toml) is a value or a no model, never another value. Measured by krust
@@ -2682,13 +2442,7 @@ reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-clo
 # 4b729dd316's kcompile (kdeqoneway's merge of main, KDINJSTEPFIX in; krust 75ce2b3a34): c5297's text without
 # the membership answers the start's finals.
 # When the finals answer was last measured is not recorded here (REACH's scratch runs disagree).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5297-reach-non-injective-map-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision; KK-APART-TIED-BY-EQUATION (rule [lawguard2-one-element-carrier], then rule [lawguard-apart-tied]; MEETTIE, LAWGUARD2): the membership X:T \\in Y:T is read as a written meet of two variables of T (tiedMeet, tiedTwoVars), whose item tiedSortSome tiedSortAt reads at every symbol, so apartAt withholds t407's apart verdict of p against inj{Int,Exp} (injOvlApart) and r's match is undecided. Not rule [kdinjstep-bind-not-one-way]: r's right side fin and its absent requires read no variable, so oneBind leaves every verdict as it is (BINDREFINE's finding; c5297's text without the membership answers the finals at 4b729dd316, kdeqoneway's merge of main). By meaning r never applies: under overload-equal, {g, p} closed and clean, p(x) is apart from inj{Int,Exp}(v), and T's collapse to one element says nothing of Exp, so the default end is the start's finals (end.toml). kore.k's ticket loses that, no value. Closed forward by a tie reader that reads a collapsed carrier at its own sort's symbols (tiedSort(S) names the sort; section 3's note at tiedSortAt), not at every symbol"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5297-reach-non-injective-map-value/kore-k.toml's expectation waiver (ticket KK-APART-TIED-BY-EQUATION) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -2719,21 +2473,9 @@ reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-reach-clo
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
 # their ends and need no waiver; c5110 answers its end since WREQINJ (rule [t401-written-eq-inj-apart]),
 # its waiver KK-PORT2-WRITTEN-EQ-INJ dropped.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-NO-MODEL"
-reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: f(0) = plog2(0), an undefined INT.log2 application, beside f's functional{}() alone. A ticket, no value (as c4464's mutation t836-empty-beside-functional-one-value-unnamed answers). Closed forward by naming t836 where the empty value is reached a step after the equation"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml's expectation waiver (ticket KK-EQ-NO-MODEL) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5113-port2-equation-to-empty-equation-functional-alone/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-NO-MODEL"
-reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: g(0) = h(0) and h(0) = \\bottom, beside g's functional{}() alone. A ticket, no value. Closed forward by naming t836 where the empty value is found one equation step after the claimed symbol's own"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5113-port2-equation-to-empty-equation-functional-alone/kore-k.toml's expectation waiver (ticket KK-EQ-NO-MODEL) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
@@ -3157,21 +2899,9 @@ reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at
 # unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
 # Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
 # precision, not wrong values.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-UNIT-SHAPE"
-reason = "precision; c at (U, U) : T carries unit{}(e()), e of sort T, so no operand of c is of c's result sort and no unit law is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point at the start's application of c: a ticket, no value. Closed forward by a unitOf case that reads a unit no argument of which fits as stating no law, so that c is a constructor under t396's reading (the cycle reader's generated refutation then stands)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-UNIT-SHAPE"
-reason = "precision; c at (T, T) : T carries unit{}(u()), u of sort U, which fits no argument of c, so no sentence of the law's form is well sorted (KCore's ruling of 2026-12-04, relayed with HARTSRES-2): c heads no equation, and the default end is {other} by t396's default and t710's generated. kore.k's unitOf takes the declaration for t100 (2)'s other shape (unitOther) and answers the ticket of that undecided point: a ticket, no value. Closed forward with c5152's unitOf case"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3196,21 +2926,9 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CYCLE"
 reason = "precision; LAWPROBE (1): c's commutativity written as an axiom (c(K1, K2) = c(K2, K1), no attribute) at a symbol with no comm{}() and no constructor{}(), the equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). The written law makes c(a, b) and c(b, a) one element w, and the equation gives first(w) both a and b: nomodel{kk:t836-written-facts-no-denotation}, every fact written. kore.k reads the written law as an equation of c and answers the cycle ticket KK-EQ-CYCLE, neither {a} nor {b}: a ticket, no value. Closed forward by a reader that takes a written comm law at c : S, S -> S as the law lawApply enumerates, answering nomodel"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5171-lawprobe-unit-lhs-function-eq-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-UNIT-MATCH"
-reason = "precision; LAWPROBE (2): c carries unit{}(e()) at t100 (2)'s form c : S, S -> S, no symbol carries constructor{}(), e1 f(X0) = r1 where X0 is in c(X, e()), e2 f(X0) = r2 where X0 is in a(), both of one number, r1 and r2 written apart, the start f(a). The right unit law puts a's element u in c(u, e()), so e1 and e2 both apply at u: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids confirmed by KCore's ruling of 2026-12-05: a convention's law is among t836's sentences, and its entry is named beside t836). kore.k answers KK-UNIT-MATCH (a variable under a unit symbol in e1's left side), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side under the unit law (c(X, e()) matching every element, at X := it)"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5171-lawprobe-unit-lhs-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-UNIT-MATCH) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5172-lawprobe-unit-lhs-function-eq-priority-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-UNIT-MATCH"
-reason = "precision; LAWPROBE (2): c5171's text with e1 (f(X0) = r1 where X0 is in c(X, e())) of priority 40 and e2 f(X0) = r2 at every X0, of 50, the start f(a). The unit law makes e1 apply at every element, so e2 states nothing and f(a) is r1's set: finals {r1}, decided. kore.k answers KK-UNIT-MATCH, not the fall-through {r2}: a ticket, no value. Closed forward with c5171's matcher"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5172-lawprobe-unit-lhs-function-eq-priority-value/kore-k.toml's expectation waiver (ticket KK-UNIT-MATCH) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3228,13 +2946,7 @@ cites = "kk:t02-step-successors"
 ticket = "KK-EQ-CYCLE"
 reason = "precision; LAWPROBE (3), the law written: c5173's text with c's commutativity written as an axiom at a symbol with no attribute. The written law makes the start c(b, a)'s element c(a, b)'s, so it steps to done: finals {done}. kore.k reads the written law as an equation of c and answers KK-EQ-CYCLE, not c(b, a) final: a ticket, no value. Closed forward with c5170's reader, in the step's matcher"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; LAWPROBE (2), ground: c5171's text with e1's left side c(a(), e()), no variable under c. The unit law makes c(a, e()) a's set, so e1 and e2 both apply at a: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids as at c5171). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED (no written sentence states whether a's element is c(a, e())'s), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side's unit term by the law (c(a, e()) as a), as evUnit reads an evaluated argument"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3258,13 +2970,7 @@ reason = "precision; LAWPROBE (3) at K's _&_: c5176's text with c carrying comm{
 # constructor). None decides a wrong value: three tickets, the same ones as their LAWPROBE originals, precision all.
 # `reaches` by krust 75ce2b3a34 krun of main 3291d8dc65's kore.k kcompile (acfix2/kc, nice 19, desktop), the
 # answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-CYCLE"
-reason = "precision; LAWPROBE2 V1: c5170's text with c carrying constructor{}() alone, its commutativity written (c(K1, K2) = c(K2, K1), no attribute), the equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). Every fact written: nomodel{kk:t836-written-facts-no-denotation} under every reading of t396 (the default withholds c's no confusion, c heading the written law; no-confusion and constructors-for-sort only add a second no model). kore.k reads the written law as an equation of c and answers the cycle ticket KK-EQ-CYCLE, as at c5170, neither {a} nor {b}: a ticket, no value. The answer is c5170's unchanged, so whether the matcher at first(c(X, Y)) consulted c's constructor{}() is not read here. Closed forward with c5170's reader"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-EQ-CYCLE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3342,13 +3048,7 @@ reason = "precision; LAWFIX1: c5183's text with idem{}() on g, so t401's scope t
 # section 5b, rule [lawfix2-written-var-eq-default-apart] (default end nomodel {t396, t836}, KCore 2026-12-04); its
 # swapped-sides control c5191 expects c5182's conditioned list (EXPECTED, not measured: `reaches` is c5182's measured
 # answer, the two texts having one symbol table and the matcher reading c equated in both).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; LAWFIX2: c5184's text with its written unit law's sides swapped, c(K, e()) = K, c heading the left side. Strict open on t396 (no-confusion and constructors-for-sort put c apart from a, which the law contradicts: no model); under the default constructors-unless-equated c heads the written equation's left side, so equatedOf marks it, its apartness from a and its one way are withheld, and the law makes the start r's left side's set: default finals {found}. Measured (krust 75ce2b3a34 krun of the kcompile of 41a09b82fa): the whole-text check [lawfix2-written-var-eq-default-apart] reads no meeting at c (c equated), and kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, not c5182's conditioned list: a ticket, no value, never the start's finals. Closed forward by a step matcher that reads a left side's unit term by the law (c(a, e()) as a), as at c5182"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # LAWPROBE5 (2026-12-04; a8, after LAWFIX2's report that the class is not closed): c5184's shape (a wrapper
 # rule check(lhs) => found, the start a term a written law equates with lhs, the apartness from a named
@@ -3361,13 +3061,7 @@ reason = "precision; LAWFIX2: c5184's text with its written unit law's sides swa
 # `reaches` by krust 75ce2b3a34 krun of the kcompile wvpair/kc (its SOURCE_COMMIT 25f46074c2; main's kore.k
 # before 2026-12-04's late batch, whose law, apartness and whole-text code it shares; nice 19, desktop),
 # the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5193-lawprobe5-default-valued-partner-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision; LAWPROBE5 (i), closed as a wrong value by LAWGUARD: the end is open on t396 and the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under constructors-unless-equated. The written law K = c(K, e()) ties c (tiedVar: a variable side; kore.k section 3, tiedBy), so the matcher's apartAt at r's left side's c(a(), e()) against the start's a(), which [t396-apart] decides apart, is withheld (rule [lawguard-apart-tied]): LAWGUARD's ticket KK-APART-TIED-BY-EQUATION, no value. Before LAWGUARD it was a wrong value, the start's finals {check(a())}. Measured (krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged with main, e11d237784). Closed forward by a whole-text check of a written V = c(..) beside c apart from a symbol of its sort valued by a convention's at-least-one value, not only by a written one-value sentence"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5193-lawprobe5-default-valued-partner-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-APART-TIED-BY-EQUATION) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # LAWGUARD2 (2026-12-05; k-rust-a8's ruling of 2026-12-04: the guard reads the closure of the ties, its own soundness
 # land after LAWGUARD): the four killer controls of the new triggers. Each end is nomodel{t396, t836} under every
@@ -3377,13 +3071,7 @@ reason = "precision; LAWPROBE5 (i), closed as a wrong value by LAWGUARD: the end
 # decide, per shape, the no model of the tie beside the default's fact. Measured (LAWGUARD3, 2026-12-05): krust
 # 75ce2b3a34 krun of the kcompile of caac2195f6 (LAWGUARD2 merged with main, with LAWGUARD3's consistency fix), the
 # answer cell printed by the binding.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. d() = P(a()) and d() = c() make P(a()) and c() one element through d; the closure joins the two d() sides (rule [lawguard2-tie-closure]) and ties P with c, so the matcher's apartAt at r's left side's P(a()) against the start's c(), which [t396-apart] decides apart, is withheld (rule [lawguard-apart-tied]). FORCEDEQ's closure makes P(a()) and c() one set too; its consistency test reads the untied verdict, apart, so no forced pair is recorded (rule [fc-consistent-decided], LAWGUARD3). Before LAWGUARD3 the test read the withheld verdict as consistent and recorded the pair, and [forcedeq-meet] gave the wrong value {found} (measured at 6acc6d2a70; mutation fc-consistent-decided-dropped). Without the closure (LAWGUARD's pairwise ties) it is a wrong value too"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-APART-TIED-BY-EQUATION) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3401,13 +3089,7 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-EQ-OFF-FORM"
 reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the equation \\or(a(), b()) = c() is a sentence no equation reader takes, and the evaluator's gate stops there before the step's matcher decides (which of ticketOffForm()'s rules fires is not traced). So this control does not reach rule [lawguard2-connective-side] (tiedVar(c), which withholds the matcher's apartAt at r's left side's a() against the start's c()) and does not kill mutation lawguard2-connective-side-dropped: that mutant is a survivor, needs killer (a connective-sided equation the off-form gate passes). An early ticket, not a wrong value. Closed forward by an equation reader of a connective side, then a whole-text check of the tie beside the default's apartness"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. d() = c(X) makes c(a()) and c(b()) one element; X is on the c-side only, so rule [lawguard2-one-way-free-var] gives tiedPair(c, c) and the matcher's oneWayAt at c (r's left side's c(a()) against the start's c(b())), which the default decides, is withheld (rule [lawguard-one-way-tied]). Without the rule it is a wrong value, the start's finals {check(c(b()))}"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5203-lawguard2-free-variable-one-way-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-APART-TIED-BY-EQUATION) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # FCTICKET (2026-12-05; k-rust-a8's ruling of 2026-12-05: FORCEDEQ's consistency test records a forced pair only where
 # the verdict's ticket certifies the theory silent, and none at a closure pair does, rule [fc-consistent-theory-silent]).
@@ -3415,23 +3097,9 @@ reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone,
 # back from its end {a} to the split gate's ticket (as before FORCEDEQ3); c1222 keeps {c} (a decision other than a forced
 # record; not traced, the constructor-equation closure of rule [t12-ctor-equation-closure-meets] the likely one);
 # c3572's waiver above moves to the same ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision (measured): a, b and e one element each, a apart from b and from e, and S of at most two elements make e b's element, so e steps to a and the end is {a} (end.toml's argument). FORCEDEQ's pigeonhole makes e and b one set, but the matcher's verdict at (b, e) is the unstated fact's ticket, which it answers from the read facts alone, and since FCTICKET no undecided verdict counts as no clash (rule [fc-consistent-theory-silent]): nothing is recorded, and the split gate keeps the ticket where the bound, written at S, is a sentence it counts as bearing (rule t423-condnf-unread). Closed forward by a certificate at the pair that every sentence bearing on it is read, which here the bound's reader (t842's) would give"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-unread-sort-dropped"
-while_waived = [
-  "native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml",
-]
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1221's waived expectation (restored by FCTICKET, as before FORCEDEQ3): since FCTICKET no forced pair is recorded at c1221 and the split gate is reached there again; taken, the unread bound at S no longer keeps the ticket, the split on whether e is b's element is made and c1221 answers the conditioned list of e cut by b and a under their meet (SPLITGATE3's measure; not run at FCTICKET), against kore.k's KK-WAVE0-L3-UNSTATED and against c1221's end {a}"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): mutation t423-condnf-unread-sort-dropped's waiver lapsed with the expectation waiver of native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml it was tied to (while_waived); the mutation stands as a survivor, needs killer, until a run decides it.
 
 [[waiver]]
 check = "expectation"
@@ -3460,13 +3128,7 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-EQ-OFF-FORM"
 reason = "precision; LAWPROBE5 (ii): c5184's text with the law written under a satisfiable premise, \\implies(\\in(K, a()), \\equals(K, c(K, e()))), no attribute. Strict open on t396; default end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (the premise holds at a's element, so c(a, e()) is a's set, which the default states apart from c). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the sentence applies the constructor c and no reader takes it, so the evaluator's gate stops at c's application (inferred: ticketOffForm() is emitted by three rules, of which rule [ctorprem3-unread-ctor-ticket], section 7, is the constructor one; which fired is not traced); the step's matcher does not decide (where the gate is reached, the start or r's left side, is inferred from the ticket, not read). An early ticket, not a wrong value. Closed forward by an equation reader of the premise form, then a whole-text check of the default's apartness beside it"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "precision; LAWPROBE5 (iii): c5184's shape with c the more specific member of an overload family {q, c} (q(K0, inj{V,W}(K1)) = c(K0, K1), V < W, no injection into c's result sort S) and a a constructor outside every family, so no reading of t396 parts c from a and t407's overload-equal pick does; c's right unit law written K = c(K, e()). Strict open on t197 and t407; default end nomodel{kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}. kore.k answers t407's undecided ticket KK-OVL-UNCOVERED, no value: apartWhy's t407 verdict (rule [t407-overload-equal-outside]) asks the family clean (ovlFamClean), and c occurs in the law, a sentence other than the overload axioms whose left side is a variable at the members' sort, so the verdict is ovlOutsideUndecided's ticket, as predicted by reading. A ticket, no value. Closed forward by a whole-text check of t407's pick beside a written law at an unclean family"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3492,29 +3154,11 @@ reason = "precision; LAWPROBE5 (v), closed as a wrong value by LAWGUARD: the end
 # ticket at each, never a value; kore.k is not changed. `reaches` by krust
 # 75ce2b3a34 krun of the kcompile of LAWGUARD merged with main (e11d237784; nice 19, desktop), the answer
 # cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5220-coverage-nojunk-fn-empty-every-generator/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t03-applied-rule-blocks"
-ticket = "KK-EQ-OFF-FORM"
-reason = "precision; COVERAGE: D's written no-junk sentence \\or{D}(z(), \\exists X0. s(X0), \\bottom) puts h()'s one element in z's set or an s-term's, and f's written equations give \\bottom at each, so f(h()) is empty in every model; the one rule go => f(h()) gives go no successor and the default end is {} (open on t03, default applied-blocks; c5220's end). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the no-junk sentence is at h's sort and does not list h, so the constructor-premise gate holds it as bearing on h()'s application (rule [ctorprem4-nojunk-omits-ctor-bears], section 7; inferred from the ticket and from c5222, which lacks the sentence and answers another ticket; the firing rule is not traced). Closed forward by a reader of a no-junk cover at a function application: where the sort's no-junk sentence is written and every listed generator's case of f's equations is read and gives \\bottom, the application is empty"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5220-coverage-nojunk-fn-empty-every-generator/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5221-coverage-plain-generators-fn-junk-residual/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; COVERAGE, the over-reach sibling: c5220's text with no constructor attribute and no no-junk sentence, so h()'s element may be junk and f(h()) is t13's point there. Strict open on t03, t13 and t400; default end c13's W1 pattern with h() for c(), \\and(f(h()), \\not(go())) (c5221's end). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, no value (inferred: section 5b's gate holds a sentence applying the residual's symbols as bearing, rule [t423-condnf-unread]; the firing rule is not traced), never {} (the over-reach a no-junk cover reader must not make here). Closed forward by section 5b reading the residual f(h()) as at c13"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5221-coverage-plain-generators-fn-junk-residual/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5222-coverage-ctor-attr-nojunk-fn-empty/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; COVERAGE: c5220's text without its written no-junk sentence; z and s carry constructor{}() and head no equation, so t396's default constructors-unless-equated states D's no junk, h()'s element is z's or an s-term's, f(h()) is empty and the default end is {} (strict open on t03 and t396; c5222's end). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, no value (inferred: section 5b's gate, rule [t423-condnf-unread]; the firing rule is not traced). Closed forward by the no-junk cover reader of c5220's waiver taking the attributes' no junk under t396's default as it takes a written sentence"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5222-coverage-ctor-attr-nojunk-fn-empty/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3682,54 +3326,18 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972c23, krust 75ce2b3a34): constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), start a. The disjunct \\exists X. f(X, X) denotes f's diagonal only, so it lists no generator (njGenOf, rule njdiag-nojunk-whole-distinct: a head is listed whole only at pairwise distinct bound variables); f is then another symbol of result S and S's no-junk sentence is not consistent by form. The end nomodel{t396, t836} stands (f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396, every reading, states f one way and apart from a), reached once a model check decides it. Before NJDIAG (PROBEC3, KK-NOJUNK-DIAGONAL-GENERATOR) njGens listed f whole and the run answered {a}, a wrong value; mutation njdiag-nojunk-whole-distinct-dropped restores that"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5421-parnobase-var-result-plain-sort-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t710-ctor-terms-finite"
-ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
-reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): plain sorts S and X, S's one constructor without sort parameters s(X) : S, X the declared result of no such symbol, beside the sort-parametric constructor h{Q}(Q) : Q, start go. By t396 (14) h{X}(X) : X is X's one generator and takes X, so under t396's default no junk and t710's generated X has no finite term: the default end is nomodel{t710} (strict open on t396, t710). The no-base readers take their candidates from constructors without sort parameters, so X is read as built; the refusal (finVarResOpen) widens the candidates by every plain sort, finds X left out, and the run answers the ticket, never the value {go}. A precision gap, closed by a ruling on widening the candidates to every plain sort where a sort-parametric constructor's instance reaches it"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5421-parnobase-var-result-plain-sort-nomodel/kore-k.toml's expectation waiver (ticket KK-NOBASE-VAR-RESULT-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5422-parnobase-var-result-unfixed-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t710-ctor-terms-finite"
-ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
-reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q, R}(R) : Q, start go. By t396 (14) h{S, P}(P) : S is a generator at S taking P, which has go, so S has a finite term and the end is {go} under every reading. h's instance at S leaves R unbound (finArgsFixed false), which the family reader does not enumerate; the refusal counts h as no generator, finds S left out, and the run answers the ticket, never nomodel. A precision gap, closed by enumerating the unbound parameters' sorts"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5422-parnobase-var-result-unfixed-value/kore-k.toml's expectation waiver (ticket KK-NOBASE-VAR-RESULT-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5510-kdvarmem-var-result-member-base-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
-reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): a plain S whose one constructor without sort parameters s takes S, beside the overload members h{Q}() : Q and k{Q}(Q) : Q carrying anywhere{}() only, start go. By t396 (14) (KCore, 2026-12-05) h{S}() : S is a generator at S of no argument, so S has a finite term and the end is {go} under every reading. kore.k's generator readers do not read a sort-parametric member (ctorSym's isPlainSym, cycResIs's declared result), so the run refuses before any step, never nomodel (the answer before KDVARMEM). A precision gap, closed by reading members at their instances"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5510-kdvarmem-var-result-member-base-value/kore-k.toml's expectation waiver (ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
-reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c4927's text with its family's members Q, L and R of result T given a sort parameter, anywhere{}() only, start check(Y, c(Y)). By t396 (14) every instance is a generator of T, the family is not closed at any instance, and Q, L, R the constant a with c(a) = a is a model: the default end is the conditioned list (strict open on t396, t407, t710). cycMemberOpen asks ctorSym, which admits no declaration with sort parameters, so T read clean and the run answered {other}; now it refuses before any step. A precision gap, closed by reading members at their instances"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned/kore-k.toml's expectation waiver (ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5513-kdvarmem-var-result-member-other-family-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-OVL-MEMBER-PARAMETRIC-UNREAD"
-reason = "KK-OVL-MEMBER-PARAMETRIC-UNREAD (KDVARMEM): c5431's family {Qa, c} of result A without M, beside a second family {H{Q}(Q) : Q, K{Q}(Q) : Q} carrying anywhere{}() only, start check(Y, c(z(), inj{A,B}(Y))). By t396 (14) H{A} is a generator of A, which nothing parts from c's terms, so e = H{A}(inj(z)) = c(z, inj(e)) is a model beside the free one: the default end is the conditioned list (strict open on t400). cycOvlOthers and cycMembersApart select members by cycResIs, which never selects a var-result member; the run refuses before any step. A precision gap, closed by reading members at their instances"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5513-kdvarmem-var-result-member-other-family-conditioned/kore-k.toml's expectation waiver (ticket KK-OVL-MEMBER-PARAMETRIC-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # VARGUARD (2026-12-05): KDMEMPROBE2's probe 4, brought to main from kdmemprobe2 at 67bc594348.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT (KDMEMPROBE2 probe 4, VARGUARD; measured on the kcompile of 8d3598d59a, krust 75ce2b3a34): c5121's text (the meet-closed family g at Exp, p at Int, the written no-junk \\or{Exp}(c, done, inj{Int,Exp}, inj{Key,Exp}, p, g), start top(c())) with one more symbol v{R}() : R carrying constructor{}(), which no sentence names and the no-junk does not list. By t396 (14) (KCore, 2026-12-05) v{Exp}() is a constructor of Exp per instance, inside t401's and t228's scopes at that instance, so the no-junk puts its element in a set apart from it (t396's constructors-unless-equated against c and done, t401 (1) against the injections, t407's overload-equal against p and g): nomodel{t396, t407, t836} under the defaults, strict open on t396 and t407. The whole-text count finds v, a symbol of result Exp at an instance, not listed, and the run answers the ticket, never c5121's value {top(c())}. Closed forward by a model check that decides the no model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-NOJUNK-COUNT) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3755,13 +3363,7 @@ cites = "kk:t815-dv-outside-domain"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS (T396NJ, measured 2026-12-05 on the kcompile of 44b55ab8e5, krust 75ce2b3a34, answer.ts --expect): a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. At a plain S a \\dv is no generator (t396 (14)), so the read sentences' classifier gives it class 0 (rule t396nj-dv-plain-not-kept), e2 is not shown kept by the cut to the generators' image, and n is not set aside: the ticket, no longer PROBEC3's WRONG VALUE {b}. Under t815's default no-sentence n puts the \\dv in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end nomodel{t396, t836} stands, reached once a model check decides it: a precision waiver"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5405-t396nj2-nojunk-dv-arg-onto-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t815-dv-outside-domain"
-ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
-reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (T396NJ2, measured 2026-12-05 on the kcompile of 2be15d99b4, krust 75ce2b3a34, answer.ts --expect): a plain S with a and b valued and written apart, the written no-junk sentence \\or{S}(a, b, \\bottom{S}()), d(S) : S a valued function with d(a) = b, d(b) = b and d(\\dv{S}(\"x\")) = a, start go. Under t815's default no-sentence the \\dv's set lies in S, d maps S into b's set, and e makes d's application at the \\dv a's set: no model, nomodel{t836}. The control was written to drive wtIn's \\dv rule through d's argument (KK-NOJUNK-BARE-DV-KEPT); the run stops first at the function-meet guard (d's equations at a and at the \\dv may meet), a ticket, no value: a precision waiver"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5405-t396nj2-nojunk-dv-arg-onto-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-FN-MEET-UNDECIDED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
 # measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836} (at c5375 and c5376 the
@@ -3775,49 +3377,19 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WTONTO-CTOR-APART-UNREAD"
 reason = "KK-WTONTO-CTOR-APART-UNREAD: the unlisted constructor d takes an argument, so the nullary check rule wtonto2-nojunk-default-apart-term does not hold; the whole-text count passes (wtOnto re-chooses d within a's carrier), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands (d(t)'s element is a's by the no-junk sentence and not a's by t396's apartness of a and d), reached once a whole-text check reads t396's facts at a d with arguments"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: a listed generator g takes an argument under \\exists, so the nullary check rule wtonto2-nojunk-default-apart-term does not hold; the whole-text count passes (wtOnto re-chooses d within the generators' carrier), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands (d's element is a's or some g(x)'s and t396 parts d from both), reached once a whole-text check reads t396's facts beside generators with arguments"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-CTOR-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: no written one-value sentence states d's element (t396 (5) gives it under every reading), so the check rule wtonto2-nojunk-default-apart-term, which reads a written one, does not hold; the whole-text count passes vacuously, and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's default facts. The end nomodel{t396, t836} stands, reached once a whole-text check reads t396's element and apartness together"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-CTOR-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5375-wtonto2-ctor-args-oneway-merged-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: the listed generator a carries no constructor{}(), so no apart fact enters and no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d(t1) and d(t2) into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d carrying t396's one-way fact. The default end nomodel{t396, t836} stands under t400's one-value (d's injectivity against S confined to one element by a's at-most part; the strict end is open on kk:t400-ctor-functional, whose at-least-one leaves a model, KCore ENDCHECK 2026-12-05), reached once a whole-text check reads t396's one-way fact beside a no-junk count"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5375-wtonto2-ctor-args-oneway-merged-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-CTOR-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5376-wtonto2-two-ctors-omitted-one-gen-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "KK-WTONTO-CTOR-APART-UNREAD: neither unlisted constructor is apart from the listed non-constructor a, so no whole-text no-junk check holds; the whole-text count passes (wtOnto re-chooses d1 and d2 one at a time into a's one element), and rule wtonto2-ctor-oneway-refused refuses that pass, d1 and d2 carrying t396's default facts. The default end nomodel{t396, t836} stands under t400's one-value (t396 parts d1 and d2, S has one element by a's at-most part; the strict end is open on kk:t400-ctor-functional, whose at-least-one leaves a model, KCore ENDCHECK 2026-12-05), reached once a whole-text check reads t396's apartness among unlisted constructors"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5376-wtonto2-two-ctors-omitted-one-gen-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-CTOR-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # WTONTOMEM (2026-12-05): KDMEMPROBE probe 1, wtOnto's re-choice at an unlisted overload member, measured
 # done({a}) on main at 7b807c66e2 where the default end is nomodel{t407, t836}; rule
 # [wtontomem-member-refused] now refuses the count's pass there (precision, no wrong value). `reaches`
 # predicted from the rule, to be confirmed by the desk-kc run of the lane's kore.k.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-WTONTO-MEMBER-APART-UNREAD"
-reason = "KK-WTONTO-MEMBER-APART-UNREAD: d(T) and e, unlisted anywhere{}() members of the closed family {d, e}, are no constructors t396 parts (members left out), so rule wtonto2-ctor-oneway-refused does not hold; the whole-text count passes (wtOnto re-chooses d(v) and e into a's one element), and rule wtontomem-member-refused refuses that pass, d and e overload members that are non-function heads. The default end nomodel{t407, t836} stands (overload-equal parts d(v) and e from the constructor a outside every family, and the no junk makes both a's), reached once a whole-text check reads t407's apartness beside a no-junk count"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-MEMBER-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3841,13 +3413,7 @@ cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-APART-TIED-BY-EQUATION"
 reason = "precision; T842W2: the bound (i) at n = 1, \\forall X Y. X = Y at D, beside its own \\not; no model, end nomodel{kk:t842-carrier-bound-nomodel}. No rule of section 5 reads a \\not of a bound as a lower side, so the guard KK-WHOLETEXT-CARRIER-BOUND stands (the \\not is unread at D), (the final <wholeOpen> holds it, read by the binding), but the run ends first in the tie ticket KK-APART-TIED-BY-EQUATION, a matcher verdict withheld at a pair the text's sentences tie (which sentence ties it not traced), which the guard leaves standing (it rewrites value ends only). No value. Closed forward by reading the \\not of a bound (i) as a lower side"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5317-t842w-odd-cycle-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WHOLETEXT-CARRIER-BOUND"
-reason = "precision; T842W2: the bound (i) at n = 2 beside five valued constants apart round a cycle of odd length, which no two-element carrier can colour; no model, end nomodel{kk:t842-carrier-bound-nomodel}. Section 5's rules decide a bound against pairwise apart constants and against the lower sides (beta) and (gamma), not a colouring argument, and the guard's colouring search (cbColour) finds none, so no model is shown by form and the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value. Closed forward by a rule that reads an uncolourable apartness graph beside a bound (i) as no model"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5317-t842w-odd-cycle-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-CARRIER-BOUND) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 [[waiver]]
 check = "expectation"
@@ -3876,30 +3442,12 @@ reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops t
 # (rule [kdovlargs-arg-form-unread]), where kore.k answered done({other}) before (KDMEMPROBE probe 2).
 # `reaches` derived from the rule (the verdict's partial ticket is the answer, no run starts), not yet
 # measured by a kcompile of KDOVLARGS's kore.k.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-ARG-FORM-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-OVL-ARG-FORM-UNREAD"
-reason = "precision; KDOVLARGS: c5431's text with M's members named in the attribute as LblQm{SortM{}}() and LblL{SortM{}}(); the end is c5431's (strict open on kk:t400-ctor-functional, the two-final conditioned list under one-value). The member test reads membership from the attribute's arguments (kk:t401-inj-ctor-distinct [ruling.kore] (4)); kore.k's member set reads only C{}(), so the theory read answers KK-OVL-ARG-FORM-UNREAD before any reader runs rather than decide on a partial member set (before KDOVLARGS: done({other}), a wrong value). No value. Closed forward by reading C{S}() as the member C at the instance S"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml's expectation waiver (ticket KK-OVL-ARG-FORM-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "mutation"
-mutation = "kdovlargs-arg-form-skipped"
-while_waived = ["native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml"]
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-OVL-ARG-FORM-UNREAD"
-reason = "killed by value under the waived-kill rule (a8, 2026-11-30) at c5502 alone: there the mutant ends done({other}) (kore.k before KDOVLARGS, measured by KDMEMPROBE) against the end, c5431's two-final conditioned list under one-value, where kore.k answers KK-OVL-ARG-FORM-UNREAD under c5502's expectation waiver; kink-flow counts a waived program towards no kill, so this waiver stands while that expectation waiver does, and lapses into c5502's kill when kore.k reads C{S}() as the member C at S"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): mutation kdovlargs-arg-form-skipped's waiver lapsed with the expectation waiver of native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned/kore-k.toml it was tied to (while_waived); the mutation stands as a survivor, needs killer, until a run decides it.
 
 # VARPROBE (2026-12-05), brought to main by VARFIX: site 1 of the VARGUARD audit (cycSortClean and a
 # var-result constructor that heads an equation). The probe's equation u{T}() = c(u{T}()) is a sentence
 # no equation reader takes (its head applied at a sort argument), so the off-form gate answers before
 # the cycle reader runs. VARFIX's rule [varfix-sort-clean-instance] guards the site; c5570 reaches it.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-EQ-OFF-FORM"
-reason = "precision (measured, VARPROBE on main's def t843/kc, krust 75ce2b3a34): the end is open on kk:t396-ctor-attribute-alone, the default end the two-final conditioned list (y = u{T}() is c(y) by the written equation); kore.k answers KK-EQ-OFF-FORM, no value: the equation's head u is applied at the sort argument SortT{}, which no equation reader takes, so the run never reaches cycSortClean. The same text with u{}() : SortT{} answers KK-WAVE0-S2-NONGROUND, also no value. Since VARFIX cycSortClean counts the instance u{T} (rule [varfix-sort-clean-instance]), so the site reads T unclean once reached (c5570 reaches it through comm{}()'s law). Closed forward by reading an equation headed at a var-result instance"
+# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.

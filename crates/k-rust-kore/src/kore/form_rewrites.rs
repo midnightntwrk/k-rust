@@ -1027,6 +1027,11 @@ pub struct ShapeContradiction {
     pub kind: &'static str,
 }
 
+/// The one kind of [`ShapeContradiction`]: an overload equation beside the no-confusion axiom
+/// of its two symbols. The boundary checker (`super::boundary`) reports the same contradiction
+/// under this name.
+pub const OVERLOAD_VS_NO_CONFUSION: &str = "overload-vs-no-confusion";
+
 /// What [`kompile_shape`] wrote and added.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KompileShaped {
@@ -1592,7 +1597,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 symbol: overloading.to_owned(),
                 other: overloaded.to_owned(),
                 sort: sort.to_string(),
-                kind: "overload-vs-no-confusion",
+                kind: OVERLOAD_VS_NO_CONFUSION,
             })
         })
         .collect();
@@ -2615,11 +2620,23 @@ fn overload_equation(
                 result_sort,
                 ..
             } if symbol.name == name && symbol.sort_parameters.is_empty() => {
-                Some((argument_sorts, result_sort))
+                Some((argument_sorts.as_slice(), result_sort))
             }
             _ => None,
         })
     };
+    overload_equation_declared(declared, overloading, overloaded)
+}
+
+/// [`overload_equation`], with each symbol's argument sorts and result sort read through
+/// `declared`, which answers only for a symbol declared with no sort parameter: for a reader
+/// whose declarations are spread over several modules (the boundary checker,
+/// `super::boundary`).
+pub(crate) fn overload_equation_declared<'d>(
+    declared: impl Fn(&str) -> Option<(&'d [Sort], &'d Sort)>,
+    overloading: &str,
+    overloaded: &str,
+) -> Option<(Vec<String>, Pattern)> {
     let (f_arguments, f_sort) = declared(overloading)?;
     let (g_arguments, g_sort) = declared(overloaded)?;
     if f_arguments.len() != g_arguments.len() {
@@ -2859,12 +2876,65 @@ fn refuse_equated(
     if marked.is_empty() {
         return Ok(());
     }
-    for module in &definition.modules {
+    let first = equated_sites(
+        &definition.modules,
+        |name| marked.iter().any(|(_, _, marked)| *marked == name),
+        |name| evaluated.contains(&name),
+        |module, index| exempt.contains(&(module, index)),
+    )
+    .into_iter()
+    .next();
+    let Some(site) = first else {
+        return Ok(());
+    };
+    let (declared_module, declared_sentence, _) = marked
+        .iter()
+        .find(|(_, _, name)| *name == site.symbol)
+        .ok_or_else(|| unfaithful("an equated site names a symbol not marked"))?;
+    Err(FormRewriteError::Refused {
+        module: site.module.to_owned(),
+        sentence: site.sentence,
+        reason: format!(
+            "it equates applications of {} (declared at sentence {declared_sentence} of module \
+             {declared_module:?}, {class}) with another pattern, so the text treats the symbol as \
+             evaluated, and {consequence}",
+            site.symbol
+        ),
+    })
+}
+
+/// One operand of an `\equals` on an axiom's spine headed by a marked symbol ([`equated_sites`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct EquatedSite<'a> {
+    /// The module holding the axiom.
+    pub module: &'a str,
+    /// The axiom's position among the module's sentences, from 0, every kind counted.
+    pub sentence: usize,
+    /// The marked symbol heading the operand.
+    pub symbol: &'a str,
+}
+
+/// Each place an axiom of `modules` equates an application of a symbol `marked` selects with
+/// another pattern, in module order, sentence order and, within an axiom, the order the spine is
+/// walked: an operand of an `\equals` reached from the axiom's pattern through the operands of
+/// `\and` and the right side of `\implies`, headed by a marked symbol. An `\equals` one operand
+/// of which is headed by a symbol `evaluated` selects is about that symbol's value, which an
+/// application of a marked symbol may be, and gives no site. Nor does an axiom `exempt` selects
+/// (its module's name and its position). Shared by [`refuse_equated`] (its first site) and the
+/// boundary checker (`super::boundary`, every site).
+pub(crate) fn equated_sites<'a>(
+    modules: impl IntoIterator<Item = &'a Module>,
+    marked: impl Fn(&str) -> bool,
+    evaluated: impl Fn(&str) -> bool,
+    exempt: impl Fn(&str, usize) -> bool,
+) -> Vec<EquatedSite<'a>> {
+    let mut sites = Vec::new();
+    for module in modules {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::Axiom { pattern, .. } = sentence else {
                 continue;
             };
-            if exempt.contains(&(module.name.as_str(), index)) {
+            if exempt(module.name.as_str(), index) {
                 continue;
             }
             let mut work: Vec<&Pattern> = vec![pattern];
@@ -2875,7 +2945,7 @@ fn refuse_equated(
                     Pattern::Equals { left, right, .. } => {
                         let headed_by_evaluated = |operand: &Pattern| {
                             matches!(operand, Pattern::Application { symbol, .. }
-                                if evaluated.contains(&symbol.name.as_str()))
+                                if evaluated(symbol.name.as_str()))
                         };
                         if headed_by_evaluated(left) || headed_by_evaluated(right) {
                             continue;
@@ -2884,19 +2954,11 @@ fn refuse_equated(
                             let Pattern::Application { symbol, .. } = &**operand else {
                                 continue;
                             };
-                            if let Some((declared_module, declared_sentence, _)) =
-                                marked.iter().find(|(_, _, name)| *name == symbol.name)
-                            {
-                                return Err(FormRewriteError::Refused {
-                                    module: module.name.clone(),
+                            if marked(symbol.name.as_str()) {
+                                sites.push(EquatedSite {
+                                    module: module.name.as_str(),
                                     sentence: index,
-                                    reason: format!(
-                                        "it equates applications of {} (declared at sentence \
-                                         {declared_sentence} of module {declared_module:?}, \
-                                         {class}) with another pattern, so the text treats the \
-                                         symbol as evaluated, and {consequence}",
-                                        symbol.name
-                                    ),
+                                    symbol: symbol.name.as_str(),
                                 });
                             }
                         }
@@ -2906,7 +2968,7 @@ fn refuse_equated(
             }
         }
     }
-    Ok(())
+    sites
 }
 
 const HAS_DOMAIN_VALUES: &str = "hasDomainValues";

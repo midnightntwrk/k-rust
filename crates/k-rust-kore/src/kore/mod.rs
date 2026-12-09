@@ -3,6 +3,7 @@
 pub mod associate;
 pub mod ast;
 pub mod binary;
+pub mod boundary;
 pub mod canonical;
 pub mod codec;
 pub mod definition_json;
