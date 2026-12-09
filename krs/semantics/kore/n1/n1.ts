@@ -994,22 +994,27 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // rulings and the registry's decisions give. kink keeps this in its run documents only (each
     // program's `expectation.verdict`: holds, does-not-hold, waived, inconclusive), not in the lock,
     // so it is read from the `kink-flow run` document N1_RUN_DOC names (its JSON output, or the
-    // cache's report.json), its structured fields only (`programs[].id`, `programs[].expectation.verdict`).
+    // cache's report.json), its structured fields only (`programs[].id`, `programs[].expectation.verdict`, `programs[].ends[].facts.kind`).
     // A program the document does not hold has no verdict here: unmeasured. The run's commit, where
     // N1_RUN_REV names it, marks the programs whose end moved since (below).
     type Expectation = 'holds' | 'does-not-hold' | 'waived' | 'inconclusive'
     const EXPECTATIONS: Expectation[] = ['holds', 'does-not-hold', 'waived', 'inconclusive']
     const expectationOf = new Map<string, Expectation>()
+    // Each program's baseline answer kinds (`programs[].ends[].facts.kind`, native/FLOW.toml's [[end]]
+    // facts), where the run states them: a document that holds may accept a ticket or, beside a P3
+    // record, a value (native/tools/expect.ts's BOUNDARY and P3_BESIDE), which is not the decided end.
+    const kindsOf = new Map<string, string[]>()
     let runSource: Obj | null = null
     let runIdentity: RunIdentity | null = null
     const runDocument = process.env.N1_RUN_DOC
     if (runDocument !== undefined && runDocument !== '') {
       const text = readFileSync(runDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; kink_build?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; kink_build?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null; ends?: { facts?: { kind?: unknown } | null }[] }[] }
       if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
       for (const p of doc.programs ?? []) {
         const v = p.expectation?.verdict
         if (typeof p.id === 'string' && v !== undefined && (EXPECTATIONS as string[]).includes(v)) expectationOf.set(p.id, v as Expectation)
+        if (typeof p.id === 'string') kindsOf.set(p.id, (p.ends ?? []).map(e => e.facts?.kind).filter((k): k is string => typeof k === 'string'))
       }
       // The profile kink-flow was built in (the document's `profile`: z3 or no-z3), which its verdicts
       // were measured in; documents of two profiles are not one measurement (a8, 2026-12-03). null
@@ -1072,6 +1077,12 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       if (p.end.key === 'unsupported' || waived.has(p.path)) return 'ticket'
       if (p.end.key === 'open' && !p.end.decided) return 'open'
       const v = movedOf(p.path) ? undefined : expectationOf.get(p.path)
+      // A document that holds at a ticket answer (BOUNDARY, P3_BESIDE) is a ticket; one that holds at a
+      // value beside a P3 record (P3_BESIDE: the end is nomodel, kore.k answered finals) is no record of
+      // the decision, information only.
+      const kinds = kindsOf.get(p.path) ?? []
+      if (v === 'holds' && kinds.includes('ticket')) return 'ticket'
+      if (v === 'holds' && p.end.key === 'nomodel' && kinds.includes('finals')) return 'no-record'
       return v === 'holds' ? 'decided' : v === 'does-not-hold' ? 'differs' : v === 'waived' ? 'ticket' : 'no-record'
     }
 
