@@ -4160,6 +4160,7 @@ module KORE-NATIVE
                 | linvAnyUse(List, KoreSymbolId, KorePattern) [function, total, symbol(linvAnyUse)]
   syntax Facts ::= ovlLinvRecord(List, List, Facts)       [function, total, symbol(ovlLinvRecord)]   // to read, the stated sentences, the facts
                  | ovlLinvRecordAll(List, Facts)          [function, total, symbol(ovlLinvRecordAll)]   // the stated sentences, the facts
+                 | ovlLinvRecordIdx(List, List, Facts)    [function, total, symbol(ovlLinvRecordIdx)]   // the stated sentences, linvSens of them, the facts
                  | linvPut(Facts, List, Bool)             [function, total, symbol(linvPut)]
   rule ovlLinvCounts(Fu, S:KoreSort) => ovlVarLinv(S) in Fu andBool notBool (ovlLinvGood(S) in Fu andBool notBool ovlLinvBad(S) in Fu)
   rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => linvPremSides(Pr) linvSide(E)
@@ -4218,7 +4219,9 @@ module KORE-NATIVE
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
   // ovlLinvRecordAll builds the List linvOk reads (linvClosure's item, then linvSens) from the facts'
   // value, so it is built once factsOf has returned, not held beside factsOf's work (SYMSONCE).
-  rule ovlLinvRecordAll(St, Fa) => ovlLinvRecord(St, linvClosure(St) linvSens(St), Fa)
+  // Q34: linvClosure's item, then linvIdx (each symbol's linvSen items, linvIdxOf), then linvSens.
+  rule ovlLinvRecordAll(St, Fa) => ovlLinvRecordIdx(St, linvSens(St), Fa)
+  rule ovlLinvRecordIdx(St, Ls, Fa) => ovlLinvRecord(St, linvClosure(St) ListItem(linvIdx(linvIdxOf(Ls, .Map))) Ls, Fa)
   rule ovlLinvRecord(.List, _, Fa) => Fa
   rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
@@ -4282,15 +4285,36 @@ module KORE-NATIVE
   // each with the symbols it applies listed once, so the scans over them (linvOthers, linvAnyUseIn)
   // read linvApplies(Q, F), which is linvListHas(symsList(Q), F), off that list instead of walking Q
   // again at every candidate sentence. The list is symsList(Q) itself, so each test has its value.
+  // Q34: a second item, linvIdx, maps each symbol F to the linvSen items whose symbol list holds F,
+  // in St's order, each once however often its sentence applies F (Seen). linvOthers and
+  // linvAnyUseIn take F's items (linvFor) where they took every item: their rules take an item only
+  // where it is a linvSen whose list holds F (linvListHas(Ss, F)) and pass over every other by
+  // [owise], so the items linvFor leaves out are exactly ones they passed over, and the conjunction
+  // (disjunction) over what is left, in the same order, has the same value.
   syntax KItem ::= linvBelow(Set) [symbol(linvBelow)]
                  | linvSen(KorePattern, List, List) [symbol(linvSen)]   // a stated sentence, its attributes, symsList of it
+                 | linvIdx(Map)     [symbol(linvIdx)]
   syntax List ::= linvClosure(List) [function, total, symbol(linvClosure)]
                 | linvSens(List)    [function, total, symbol(linvSens)]
+                | linvFor(List, KoreSymbolId) [function, total, symbol(linvFor)]
+  syntax Map ::= linvIdxOf(List, Map)            [function, total, symbol(linvIdxOf)]
+               | linvIdxPut(Map, List, KItem, Set) [function, total, symbol(linvIdxPut)]   // the index, the item's symbols, the item, the symbols put
   syntax Facts ::= linvAug(Facts, List) [function, total, symbol(linvAug)]
   rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
   rule linvSens(.List) => .List
   rule linvSens(ListItem(stated(_, Q:KorePattern, As:List)) L) => ListItem(linvSen(Q, As, symsList(Q))) linvSens(L)
   rule linvSens(ListItem(X) L) => ListItem(X) linvSens(L) [owise]
+  rule linvIdxOf(.List, M) => M
+  rule linvIdxOf(ListItem(linvSen(Q:KorePattern, As:List, Ss:List)) L, M) => linvIdxOf(L, linvIdxPut(M, Ss, linvSen(Q, As, Ss), .Set))
+  rule linvIdxOf(ListItem(_) L, M) => linvIdxOf(L, M) [owise]
+  rule linvIdxPut(M, .List, _, _) => M
+  rule linvIdxPut(M, ListItem(F:KoreSymbolId) L, H, Seen) => linvIdxPut(M [ F <- listOr(M [ F ] orDefault .List, .List) ListItem(H) ], L, H, Seen SetItem(F))
+    requires notBool F in Seen
+  rule linvIdxPut(M, ListItem(_) L, H, Seen) => linvIdxPut(M, L, H, Seen) [owise]
+  // F's items: the index's entry where the List carries it (ovlLinvRecordIdx), else the whole List,
+  // which the scans' own tests filter.
+  rule linvFor(ListItem(_) ListItem(linvIdx(M)) _, F:KoreSymbolId) => listOr(M [ F ] orDefault .List, .List)
+  rule linvFor(St, _) => St [owise]
   rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
   rule linvAug(Fa, _) => Fa [owise]
   // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
@@ -4304,7 +4328,7 @@ module KORE-NATIVE
     => notBool overloadNamed(F) in Fu
        andBool notBool symHas(At, F, #token("constructor", "KoreId"))
        andBool linvDet(facts(Fu, Di, In, At, Sy), linvIms(Args, PrL), andTop(B))
-       andBool linvOthers(St, St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
+       andBool linvOthers(linvFor(St, F), St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
     requires linvIsVar(andTop(B))
   rule linvOkEq(_, _, _, _, _) => false [owise]
   // The image an exact domain is compared with: f unary at an argument variable, its memberships' patterns.
@@ -4381,10 +4405,10 @@ module KORE-NATIVE
   rule linvUseHead(St, F:KoreSymbolId, Q:KorePattern, `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), R:KorePattern, Seen)
     => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
-       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+       andBool linvOthers(linvFor(St, H), St, H, Q, .List, R, Seen SetItem(H))
     requires notBool H in Seen
   rule linvUseHead(_, _, _, _, _, _) => false [owise]
-  rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(St, F, Q)
+  rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(linvFor(St, F), F, Q)   // F's items (linvFor)
   syntax List ::= linvPremSyms(KorePattern) [function, total, symbol(linvPremSyms)]
   rule linvPremSyms(\implies { _:KoreSort } ( Pr:KorePattern , _:KorePattern )) => symsList(Pr)
   rule linvPremSyms(_) => .List [owise]
@@ -6015,7 +6039,7 @@ module KORE-NATIVE
   // tiedPair(F, F) where two F-sides are one element at arguments not forced one.
   syntax Set ::= tiedItems(List)                           [function, total, symbol(tiedItems)]
                | tiedItemsIn(List, TieIdx)                 [function, total, symbol(tiedItemsIn)]
-               | tPairs(List, List, Bool)                  [function, total, symbol(tPairs)]      // sides to visit, the sides, other
+               | tPairs(List, List, Bool)                  [function, total, symbol(tPairs)]      // heads to visit, the heads, other
                | tPairsOf(KoreSymbolId, List, Bool)        [function, total, symbol(tPairsOf)]
                | tEach(List, Bool, Bool, Bool)             [function, total, symbol(tEach)]       // sides, any, \dv, other
                | tSelf(List, TieIdx)                       [function, total, symbol(tSelf)]
@@ -6025,13 +6049,22 @@ module KORE-NATIVE
                | tiedTwoVars(KorePattern, KorePattern)     [function, total, symbol(tiedTwoVars)]
   rule tiedItems(L) => tiedItemsIn(L, tIdx(L))
   rule tiedItemsIn(ListItem(tcls(_:Set, Ss:List, Any:Bool, Dv:Bool, O:Bool)) L, All)
-    => tPairs(Ss, Ss, O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ss, All) |Set tiedItemsIn(L, All)
+    => tPairs(tHeadList(Ss, .Set), tHeadList(Ss, .Set), O) |Set tEach(Ss, Any, Dv, O) |Set tSelf(Ss, All) |Set tiedItemsIn(L, All)
   rule tiedItemsIn(ListItem(_) L, All) => tiedItemsIn(L, All) [owise]
   rule tiedItemsIn(.List, _) => .Set
-  rule tPairs(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Ss, O) => tPairsOf(F, Ss, O) |Set tPairs(L, Ss, O)
-  rule tPairs(ListItem(_) L, Ss, O) => tPairs(L, Ss, O) [owise]
+  // Q34: the pairs run over the class's distinct heads. An item of tPairs depends on the two sides
+  // only through their heads, and the result is a Set, so two sides of one head add the same items
+  // as one: pairing the heads (tHeadList, the head of each application side, each once) gives the
+  // Set pairing the sides gave, in steps of heads squared, not sides squared.
+  syntax List ::= tHeadList(List, Set)                     [function, total, symbol(tHeadList)]   // sides to visit, heads listed
+  rule tHeadList(ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, Seen) => ListItem(F) tHeadList(L, Seen SetItem(F))
+    requires notBool F in Seen
+  rule tHeadList(ListItem(_) L, Seen) => tHeadList(L, Seen) [owise]
+  rule tHeadList(.List, _) => .List
+  rule tPairs(ListItem(F:KoreSymbolId) L, Hs, O) => tPairsOf(F, Hs, O) |Set tPairs(L, Hs, O)
+  rule tPairs(ListItem(_) L, Hs, O) => tPairs(L, Hs, O) [owise]
   rule tPairs(.List, _, _) => .Set
-  rule tPairsOf(F:KoreSymbolId, ListItem(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, O)
+  rule tPairsOf(F:KoreSymbolId, ListItem(G:KoreSymbolId) L, O)
     => #if F =/=K G #then SetItem(tiedPair(F, G)) |Set #if O #then SetItem(tiedOther(F, G)) #else .Set #fi #else .Set #fi |Set tPairsOf(F, L, O)
   rule tPairsOf(F:KoreSymbolId, ListItem(_) L, O) => tPairsOf(F, L, O) [owise]
   rule tPairsOf(_, .List, _) => .Set
