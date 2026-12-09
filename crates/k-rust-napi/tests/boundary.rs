@@ -22,7 +22,10 @@ fn an_unstated_fact_is_outside_and_named() {
                 "module": "M", "sentence": 1, "clause": "unstated-fact", "fact": "one-value",
                 "form": null, "symbols": ["c"],
             }],
-            "unjudged": [],
+            "unjudged": [{
+                "module": "M", "sentence": 1, "clause": "no-junk-unstated", "fact": null,
+                "form": null, "symbols": ["SortS{}", "c"],
+            }],
             "repairs": [],
             "scope": ["M"],
         })
@@ -31,10 +34,10 @@ fn an_unstated_fact_is_outside_and_named() {
 
 #[test]
 fn an_unread_axiom_is_unjudged_with_its_form() {
-    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol c{}() : SortS{} [constructor{}(), functional{}()]\n  axiom{} \\or{SortS{}}(c{}(), \\bottom{SortS{}}()) []\nendmodule []\n";
+    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol c{}() : SortS{} [constructor{}(), functional{}()]\n  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(), \\top{SortS{}}())) []\nendmodule []\n";
     let found = verdict(text, "M");
     assert_eq!(found["verdict"], "unjudged");
-    assert_eq!(found["unjudged"][0]["form"], "or");
+    assert_eq!(found["unjudged"][0]["form"], "not");
     assert_eq!(found["unjudged"][0]["clause"], "unread-axiom");
 }
 

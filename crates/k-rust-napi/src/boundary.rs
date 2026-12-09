@@ -18,14 +18,16 @@ use serde_json::{Value, json};
 /// - `outside`: the reasons a clause of the decided boundary fails;
 /// - `unjudged`: the reasons the checker does not judge the text (a limit of the checker, never
 ///   outside), listed also when the verdict is outside;
-/// - `repairs`: each sentence set aside as a registered repair, `{module, sentence, entry}`;
+/// - `repairs`: each sentence set aside as a repair, `{module, sentence, entry}`: a registered
+///   erratum's catalogue id, or `t493-same-head-anywhere`;
 /// - `scope`: the modules reached, in the order the text writes them.
 ///
 /// Each reason is `{module, sentence, clause, fact, form, symbols}`: `sentence` its index among
 /// the module's sentences from 0 (`null` only for `main-module-absent`), `clause` its name
 /// (`unstated-fact`, `equated-constructor` and `overload-vs-no-confusion` are outside;
 /// `unread-axiom`, `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
-/// `main-module-absent` and `import-absent` are unjudged), `fact` (`one-value`, `one-way`,
+/// `no-junk-unstated`, `no-junk-omits-constructor`, `main-module-absent` and `import-absent` are
+/// unjudged), `fact` (`one-value`, `one-way`,
 /// `apart`) or `null`, `form` the unread axiom's form or `null`.
 ///
 /// # Errors
@@ -42,8 +44,8 @@ pub fn kompile_boundary(text: &str, main_module: &str) -> Result<String, String>
         "repairs": reading
             .repairs
             .iter()
-            .map(|(module, sentence, erratum)| {
-                json!({ "module": module, "sentence": sentence, "entry": erratum.id() })
+            .map(|(module, sentence, repair)| {
+                json!({ "module": module, "sentence": sentence, "entry": repair.id() })
             })
             .collect::<Vec<_>>(),
         "scope": reading.scope,
