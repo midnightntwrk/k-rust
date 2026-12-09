@@ -4058,6 +4058,30 @@ misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-operan
   replace = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t849-subtrahend-sign-kept"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at -Float of a finite value and an infinity gives the infinity of the infinite operand's own sign, as at +Float: 1.0 -Float Infinity is Infinity, the subtrahend not negated as it enters, against the reading's limit of c - x as x tends to its end, -Infinity (t849 (4), the reading's answer: \"1.0 -Float Infinity ... are -Infinity\"; registry float-arith-infinite-operand). The edit is at fInfSign's -Float rule (kore.k, FLOATINF). native/controls/c5648-floatinf2-negative-limits kills it: its first argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5131 (Infinity -Float 1.0, the infinity the minuend) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else notBool fDatNeg(B) #fi'''
+  replace = '''rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else fDatNeg(B) #fi'''
+
+[[mutation]]
+id = "t849-product-sign-infinite-factor"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at *Float gives the infinity of the first factor's sign, the other factor's sign not read: Infinity *Float -2.0 is Infinity, against the reading's end of the product of the operands' signs, -Infinity (t849 (4), the reading's answer: \"... Infinity *Float -2.0 are -Infinity\"; registry float-arith-infinite-operand). The edit is at fInfSign's *Float rule (kore.k, FLOATINF). native/controls/c5648-floatinf2-negative-limits kills it: its second argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5132 (Infinity *Float 2.0, both signs positive) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fMul, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)'''
+  replace = '''rule fInfSign(fMul, A, B) => fDatNeg(A)'''
+
+[[mutation]]
+id = "t849-indeterminate-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at -Float is read as its point infinite-operand: Infinity -Float Infinity, two infinities of one sign, is the infinity of the minuend's sign by infinity-limit, as if x - y had a limit as both tend to one end, against (7) (x - y approaches every value there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's -Float rule (kore.k, FLOATINF), which leaves that pair to fArithInf's owise. native/controls/c5649-floatinf2-sub-two-infinities-indeterminate kills it: kore.k answers the infinity ticket there (its expectation waiver: the point is decided, not read yet), and taken, Infinityp53x11, a value no reading names; under the default end, the unnamed NaN of binary64, it is a value against a value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfPt(fSub, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)))'''
+  replace = '''rule fInfPt(fSub, _, _) => true'''
+
+[[mutation]]
 id = "t143-zero-divisor-signed-limits-taken"
 misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken also at a zero dividend of its point zero-divisor: 0.0 /Float -0.0 is the infinity of the quotient's sign, as at a nonzero dividend, against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a zero or NaN dividend a NaN, nan-and-negative-zero's pick there, the quotient of two zeros having no sign). The edit is at the rule t143-zero-divisor-nan-and-negative-zero (kore.k, FLOATSLICE, fDivZero). native/controls/c1767-kdfollowb-t143-zero-divisor-picks kills it: c(-Infinityp53x11, false, false) under the default; taken, div(0.0, -0.0) is -Infinity, equal to itself (t144's decided ends), c(-Infinityp53x11, true, false)"
   [[mutation.edit]]
@@ -8504,14 +8528,6 @@ misunderstanding = "a state T that is one set with a left side L is taken to be 
   find = '''requires forcedEq(L, T) in Di:Set andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy [priority(28)]'''
   replace = '''requires forcedEq(L, T) in Di:Set [priority(28)]'''
 
-[[mutation]]
-id = "forcedeq-consistency-dropped"
-misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket (FORCEDEQ, 2026-12-02). Killer since LAWGUARD3 (2026-12-05): native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure P(a()) = c() through d() the test refuses (t396's decided P apart from c), records the pair under the edit and answers its start's finals {found}, a value, where the end is nomodel{t396, t836} and kore.k answers KK-APART-TIED-BY-EQUATION (killed, measured by kink-flow --full --program c5200 at 6369108656)."
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
-  replace = '''rule forcedTerms(Fa, _, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
-
 # --- HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (parameter json2string-object-non-entry).
 [[mutation]]
@@ -9367,21 +9383,16 @@ misunderstanding = "LINVPREM: a left inverse's premise positions count toward it
 #   and it is gone with its rules, so no edit has a rule to change. Their killers keep their recorded
 #   ends and [[p3]] records; KK-APART-TIED-BY-EQUATION is retired (TICKETS.toml).
 
-[[mutation]]
-id = "fc-consistent-decided-dropped"
-misunderstanding = "LAWGUARD3: FORCEDEQ's consistency test (fcConsistentA) reads the matcher's verdict at a pair of the closure through LAWGUARD's tie guard and counts every verdict but apart as consistent, so a decided apart the guard withholds as KK-APART-TIED-BY-EQUATION, or an open reading point, is taken as evidence of a model and the forced pair is recorded. Against the meaning of the test (a recorded pair decides a match, so a value, and a text with no model has no value as its end) and of the guard (it withholds a decided apart because an equation may contradict it: then the text has no model, never a model), with k-rust-a8's ruling of 2026-12-05 (record only on a decided consistent verdict). The edit restores the rule before LAWGUARD3: the guarded facts, match(Fa, A, B) =/=K apart. Killer: native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure through d() makes P(a()) and c() one set beside t396's decided P apart from c (end nomodel{t396, t836}), records the pair and answers its start's finals {found}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION (killed, measured by kink-flow --full --program c5200 at 6369108656). [premise: ml-meaning, defaults]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
-  replace = '''    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
-
-[[mutation]]
-id = "fc-consistent-fact-ticket-taken"
-misunderstanding = "FCTICKET: FORCEDEQ's consistency test (fcFactOnly) counts a verdict undecided by a missing fact's ticket (factTicket: KK-WAVE0-L3-UNSTATED, KK-EQ-SILENT) as showing no clash, as if the ticket certified that the theory is silent at the pair. Against the meaning of the tickets at a closure pair: the matcher answers them from the facts kore.k's readers record, with no look at the sentences no reader takes (which section 5b's split gate tests before it reads the same ticket as the theory's silence) and, at KK-EQ-SILENT, with no look at the head's equations, so a sentence kore.k does not read may make the two apart and leave the text no model, whose end is no value (k-rust-a8's ruling of 2026-12-05: keep the relaxation only where the ticket certifies the theory silent). The edit restores LAWGUARD3's rule [fc-consistent-decided]'s acceptance: fcFactOnly(unsupported(T)) => factTicket(T). Killer: native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel, whose pigeonhole makes b and e one and whose written u = b, v = e beside \\or(\\not(u), \\not(v)), a form no reader takes, make them apart (end nomodel{t842}); the edit records the closure at the unstated fact's verdicts and answers {a}, a value, where kore.k answers KK-WAVE0-L3-UNSTATED (killed, sole killer, measured by kink-flow --full --program c5290 at 95c4ef8d4a; {a} measured by krust 75ce2b3a34 krun at caac2195f6's kcompile, whose rule this edit restores). [premise: ml-meaning]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(_:String)) => false'''
-  replace = '''rule [fc-consistent-theory-silent]: fcFactOnly(unsupported(T:String)) => factTicket(T)'''
+# FORCEDEQ's consistency mutants are retired by construction (FCP3, 2026-12-10; k-rust-a8's decision
+#   of 2026-12-10, DECISIONS.md "FCTICKET is reversed"): forcedeq-consistency-dropped,
+#   fc-consistent-decided-dropped and fc-consistent-fact-ticket-taken. Each edited fcConsistent's test
+#   (forcedTerms, [fc-consistent-decided], [fc-consistent-theory-silent]), which withheld a pair of the
+#   forced equalities' closure where the matcher without it answered apart or undecided. Every pair
+#   of the closure is one set in every model of the text under the run's reading, so where it meets
+#   a decided apart the text has no model (a value is vacuously sound, OBLIGATIONS.md T3's
+#   Consequence), and where the matcher is undecided the pair holds in every model there is: the test
+#   was P3 work, and it is gone with its rules, so no edit has a rule to change. Their killers
+#   (c5200, c5290) keep their recorded ends and [[p3]] records.
 
 # t842-lower-exists-apart-dropped is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the

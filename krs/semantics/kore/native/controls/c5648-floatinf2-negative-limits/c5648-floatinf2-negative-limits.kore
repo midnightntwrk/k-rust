@@ -1,0 +1,19 @@
+[]
+module C5648-FLOATINF2-NEGATIVE-LIMITS
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // -Float, by its hook attribute, a function and not total, as K's text declares it (domains.md:1563-1570): no one-value axiom
+  hooked-symbol Lblsub{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.sub")]
+  // *Float, by its hook attribute, a function and not total, as K's text declares it (domains.md:1563-1570): no one-value axiom
+  hooked-symbol Lblmul{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.mul")]
+  // go steps to c of 1.0 -Float Infinity and Infinity *Float -2.0, every literal binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsub{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("Infinity")), Lblmul{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("-2.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

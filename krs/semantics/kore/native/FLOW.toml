@@ -2352,6 +2352,20 @@ cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends), an infinity of a format the text does not name (t145 some-value); Infinity +Float 1.0f, two formats: t145 keeps the one-format answer, its format unnamed, so the default end is the unnamed application c(op(Infinityp53x11, 1.0p24x8)). kore.k answers the infinity ticket (fArithInf's ticket rule at two formats): a ticket, no value. t145's some-value at the token is not written while kore.k holds a token as written and the end spells it Infinityp53x11 (N3EQ, 2026-12-10). Closed forward by a8's decision on a token's spelling in an end: a writer of the token's one spelling (and the ends of c4522, c4643, c4750 and c5114 moved with it), or this end respelled as written"
 
+# N3EQ2 (2026-12-10): Infinity -Float Infinity is kk:t849-float-arith-infinite-operand's point
+# indeterminate ((7)), decided indeterminate-nan (registry float-arith-indeterminate): the unnamed NaN of
+# binary64, c(op(Infinityp53x11, Infinityp53x11)) (c5649). kore.k reads t849 at infinite-operand alone
+# (fArithInf), so the pair keeps the infinity ticket: new N3 debt, owed and not answered. c5649 kills
+# t849-indeterminate-taken-as-limit against the ticket meanwhile. `reaches` measured by kink-flow
+# --baselines-only at main 4570aad3e5's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5649-floatinf2-sub-two-infinities-indeterminate/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t849-float-arith-infinite-operand"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "precision: the default end decides a NaN of binary64 whose datum no sentence names (t849 indeterminate-nan, t144 ends), written as the unnamed application c(op(Infinityp53x11, Infinityp53x11)). kore.k answers the infinity ticket (fArithInf's owise: t849's points indeterminate, zero-times-infinity and infinite-divisor are decided and not read yet): a ticket, no value. Closed forward by a rule of fArithInf at the point indeterminate giving hNaNAny of the operands' format, as t143-zero-divisor-nan-and-negative-zero does at 0.0 /Float 0.0"
+
 # ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
 # _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
 # function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their
