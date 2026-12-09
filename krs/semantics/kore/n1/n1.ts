@@ -1076,7 +1076,8 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
 
     // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
-    // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
+    // the Python catalogue checker's --readings-baseline, deleted 2026-12-09; nothing regenerates
+    // the file since, so its statuses stand as last written, 2026-12-03); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
     // its entry before its first `#` or `/`. An entry with no [[reading]] owes no mutant; one with
     // readings the baseline does not hold has no record. Covered asks whether the reading's flip is
     // killed (a8, 2026-12-03): a frontend id's krs test kills it where it asserts krs's outcome under
@@ -1093,9 +1094,9 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
 
     // The reference implementations: an entry's evidence.json `implementations.haskell` and `.llvm`
-    // rows (tools/case.py), each `finals` or `error` (the implementation failed: a recorded answer
-    // too). Recorded only: whether they agree with the ruling is tools/check.py's per-case standing,
-    // which it prints and does not write.
+    // rows (written by the deleted tools/case.py), each `finals` or `error` (the implementation failed: a recorded answer
+    // too). Recorded only: whether they agree with the ruling was the per-case standing of the
+    // Python catalogue checker (deleted 2026-12-09), which printed it and wrote nothing.
     type Recorded = 'finals' | 'error' | null
     const referenceOf = new Map(entries.map(e => {
       const file = join(PACKAGE, e.dir, 'evidence.json')

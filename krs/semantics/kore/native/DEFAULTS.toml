@@ -186,7 +186,7 @@ reading = "kk:t400-ctor-functional#one-value"
 labels = ["KORE-NATIVE.t400-constructor-term-value-count"]
 
 # Two labelled defaults wait on their registry rows, which krust's PENDING_ROWS names
-# (crates/k-rust-backend/registry-pending-rows.json) and kcore/open-points.toml does not hold yet.
+# (crates/k-rust-backend/src/registry_rows.rs) and kcore/open-points.toml does not hold yet.
 # PREMCHECK reports each as pending, neither a fault nor a citation, until its row lands; then the
 # row is compared with the registry's as any other (a8, 2026-11-28).
 
