@@ -27,6 +27,20 @@
 #   The strict end. t459's readings move the end, so the strict end is open on
 #   kk:t459-memset-empty-off-range, and the default end follows from the registry's decided reading (row
 #   memset-empty-off-range, description, kcore/open-points.toml).
+#   t03 in the strict end (CTRLT03b, 2026-12-10; a8's ruling of that day: a strict end's open set names
+#   every point the answer depends on under some combination of readings of the other open points). go's
+#   one rewrite axiom has no requires and no competitor. Of t459's readings, under no-value mset(..) has no
+#   value, and under rest mset(..) may have none (each interpretation gives it a value or none). In a model
+#   where mset(..) has no value, the right side c(mset(..)) denotes nothing, so the axiom gives go no
+#   successor (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's question:
+#   kk:t06-final-configuration states that a configuration to which no rule can be applied is final, and
+#   leaves to t03 whether a rule applies when its result has no value. Under applied-blocks go is not
+#   final, and under undefined-rhs-does-not-block it is. The end {} written above for no-value is the
+#   applied-blocks one; under undefined-rhs-does-not-block it is {go}. The end written above for rest,
+#   c(mset(..)) with its definedness condition absorbed, is the applied-blocks one: under
+#   undefined-rhs-does-not-block go would also be final in each model where mset(..) has no value. So under
+#   no-value and rest the end depends on t03's reading, and the strict end is open on t03 beside t459.
+#   Under description, mset(..) has a value, t03's point is not met, and the [default_end] is unchanged.
 
 [inputs]
 DEF = { "$file" = "c4305-audit11-t459-memset-empty-end-stands.kore" }

@@ -883,6 +883,20 @@ parameter = "float-arith-mixed-formats"
 reading = "kk:t145-float-arith-two-formats#some-value"
 labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
 
+# N3EQ (kore.k, FLOATSLICE, fArithInf): +Float, -Float, *Float and /Float at an infinity beside a
+# number or a second infinity of one format, at the pairs of t849's point infinite-operand, are the
+# infinity of the operands' format of the real operation's limit sign, the token kore.k writes (hInf).
+# Two formats (t145's some-value at a token) and the entry's other three points (indeterminate,
+# zero-times-infinity, infinite-divisor), decided too, keep the infinity ticket: no rule reads them
+# yet. Alternative: unnamed-or-none, t849-infinite-operand-rest-taken, killed by
+# native/controls/c5130-floatinf-add-infinity-withheld (and c5131-c5133).
+[[default]]
+entry = "kk:t849-float-arith-infinite-operand"
+parameter = "float-arith-infinite-operand"
+point = "infinite-operand"
+reading = "kk:t849-float-arith-infinite-operand/infinite-operand#infinity-limit"
+labels = ["KORE-NATIVE.t849-infinite-operand-limit"]
+
 # KDFOLLOWB (kore.k, FLOATSLICE, fDivZero and fArith; q-floatm's measured row, policy per-case): /Float
 # at a zero divisor is, at a nonzero dividend, the infinity of the quotient's sign, the token kore.k
 # writes (signed-limits), and at a zero dividend or a NaN dividend a NaN of the format whose datum is

@@ -1,0 +1,26 @@
+[]
+module C5641-N2GAP-NO-EVALUATORS-EQUATION
+  // N2GAP: no-evaluators on a total function the text defines by an equation, as kompile writes the key on a K function declared [function, total, no-evaluators]
+  sort SortS{} []
+  // Int is Int's domain by its sort hook
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // plus is INT.add by its hook, declared as INT declares +Int
+  hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), total{}()]
+  // f carries no-evaluators beside function, functional and total
+  symbol Lblf{}(SortInt{}) : SortInt{} [function{}(), functional{}(), no-evaluators{}(), total{}()]
+  // the constructors' sentences, as kompile writes them: one value, one way, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortInt{}, Lblc{}(X0:SortInt{})), \bottom{SortS{}}()) [constructor{}()]
+  // the functional sentences kompile writes of the two total functions
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblplus{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblf{}(K0:SortInt{}))) [functional{}()]
+  // f(X) = X +Int 1, in kompile's form: the argument bound by the premise's \in
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, VarX:SortInt{}), \top{R}())), \equals{SortInt{}, R}(Lblf{}(X0:SortInt{}), \and{SortInt{}}(Lblplus{}(VarX:SortInt{}, \dv{SortInt{}}("1")), \top{SortInt{}}()))) []
+  // go => c(f(2))
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblgo{}(), \top{SortS{}}()), \and{SortS{}}(Lblc{}(Lblf{}(\dv{SortInt{}}("2"))), \top{SortS{}}())) []
+endmodule []

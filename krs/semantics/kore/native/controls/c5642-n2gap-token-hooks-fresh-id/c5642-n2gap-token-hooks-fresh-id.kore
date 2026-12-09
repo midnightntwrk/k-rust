@@ -1,0 +1,34 @@
+[]
+module C5642-N2GAP-TOKEN-HOOKS-FRESH-ID
+  // N2GAP: ID-COMMON's String2Id, Id2String and freshId as kompile writes them, with the hooked String and Int operations freshId's equation applies
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortString{} [hasDomainValues{}(), hook{}("STRING.String")]
+  // Id: a token sort with no hook, as kompile writes K's Id
+  sort SortId{} [hasDomainValues{}(), token{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortString{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol LblString2Id{}(SortString{}) : SortId{} [function{}(), functional{}(), hook{}("STRING.string2token"), total{}()]
+  hooked-symbol LblId2String{}(SortId{}) : SortString{} [function{}(), functional{}(), hook{}("STRING.token2string"), total{}()]
+  hooked-symbol LblconcatString{}(SortString{}, SortString{}) : SortString{} [function{}(), functional{}(), hook{}("STRING.concat"), total{}()]
+  hooked-symbol LblInt2String{}(SortInt{}) : SortString{} [function{}(), functional{}(), hook{}("STRING.int2string"), total{}()]
+  symbol LblfreshId{}(SortInt{}) : SortId{} [freshGenerator{}(), function{}(), functional{}(), total{}()]
+  // the constructors' sentences, as kompile writes them: one value, one way, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortString{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortString{}), Lblc{}(Y0:SortString{})), Lblc{}(\and{SortString{}}(X0:SortString{}, Y0:SortString{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortString{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortString{}, Lblc{}(X0:SortString{})), \bottom{SortS{}}()) [constructor{}()]
+  // the no-junk sentence kompile writes at a token sort
+  axiom{} \or{SortId{}}(\top{SortId{}}(), \bottom{SortId{}}()) [constructor{}()]
+  // the functional sentences kompile writes of the total functions
+  axiom{R} \exists{R}(Val:SortId{}, \equals{SortId{}, R}(Val:SortId{}, LblString2Id{}(K0:SortString{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortString{}, \equals{SortString{}, R}(Val:SortString{}, LblId2String{}(K0:SortId{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortString{}, \equals{SortString{}, R}(Val:SortString{}, LblconcatString{}(K0:SortString{}, K1:SortString{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortString{}, \equals{SortString{}, R}(Val:SortString{}, LblInt2String{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortId{}, \equals{SortId{}, R}(Val:SortId{}, LblfreshId{}(K0:SortInt{}))) [functional{}()]
+  // freshId(I) = String2Id("_" +String Int2String(I)), ID-COMMON's equation in kompile's form
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, VarI:SortInt{}), \top{R}())), \equals{SortId{}, R}(LblfreshId{}(X0:SortInt{}), \and{SortId{}}(LblString2Id{}(LblconcatString{}(\dv{SortString{}}("_"), LblInt2String{}(VarI:SortInt{}))), \top{SortId{}}()))) []
+  // go => c(Id2String(freshId(3)))
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblgo{}(), \top{SortS{}}()), \and{SortS{}}(Lblc{}(LblId2String{}(LblfreshId{}(\dv{SortInt{}}("3")))), \top{SortS{}}())) []
+endmodule []
