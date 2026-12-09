@@ -1352,7 +1352,7 @@ function boundaryFile(progs: Program[]): string {
     `# in each of its documents (but at a recorded refused end); inside and unjudged ones state the end alone.`,
     `# Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's`,
     `# clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.`,
-    `# inside is inside per slice 1 of the checker, an upper bound: slice 1 does not read no junk.`,
+    `# inside is inside per the checker's slice named below, an upper bound until the checker is complete.`,
     `# Programs: ${ids.length}; inside ${count("inside")}, outside ${count("outside")}, unjudged ${count("unjudged")}.`,
     ``,
     `checker = ${toml(BOUNDARY_CHECKER)}`,

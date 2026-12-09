@@ -18,14 +18,14 @@
 //     reasons (`unstated-fact`, `equated-constructor`, `overload-vs-no-confusion`, each a clause by
 //     construction), or a free variable in the start (`non-ground-start`). The harness accepts
 //     `unsupported` or `open` there, and a value only where it is the recorded end.
-//   - inside: `kompileBoundary` answers inside and the start is ground. In slice 1 the checker does not
-//     read no junk, so inside is an upper bound ("inside per slice 1").
+//   - inside: `kompileBoundary` answers inside and the start is ground. The checker's slices do not yet
+//     read every clause, so inside is an upper bound ("inside per" the slice BOUNDARY_CHECKER names).
 //   - unjudged: neither: the checker does not read the whole scope (its `unjudged` reasons), refuses the
 //     text, or the start is not read. The harness compares such a program exactly, as inside: widening a
 //     text that may be inside would hide an owed value (k-rust-a8's amendment 1 to Q12, 2026-12-09).
 
 export const BOUNDARY_CHECKER =
-  "kompileBoundary slice 1 (k-rust-kore kore::boundary, main 5b50610fc6; inside is an upper bound: no junk is not read) and the start's freeVariables";
+  "kompileBoundary slice 2 (k-rust-kore kore::boundary, main 1f2f7c77db; inside is an upper bound until the checker is complete) and the start's freeVariables";
 
 // One reason against inside. `clause` is the boundary's clause it is a failure of, or null for a limit of
 // the checker; `kind` is the checker's own name for it.
