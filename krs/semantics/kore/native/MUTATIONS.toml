@@ -4089,6 +4089,30 @@ misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-operan
   replace = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t849-subtrahend-sign-kept"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at -Float of a finite value and an infinity gives the infinity of the infinite operand's own sign, as at +Float: 1.0 -Float Infinity is Infinity, the subtrahend not negated as it enters, against the reading's limit of c - x as x tends to its end, -Infinity (t849 (4), the reading's answer: \"1.0 -Float Infinity ... are -Infinity\"; registry float-arith-infinite-operand). The edit is at fInfSign's -Float rule (kore.k, FLOATINF). native/controls/c5648-floatinf2-negative-limits kills it: its first argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5131 (Infinity -Float 1.0, the infinity the minuend) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else notBool fDatNeg(B) #fi'''
+  replace = '''rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else fDatNeg(B) #fi'''
+
+[[mutation]]
+id = "t849-product-sign-infinite-factor"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at *Float gives the infinity of the first factor's sign, the other factor's sign not read: Infinity *Float -2.0 is Infinity, against the reading's end of the product of the operands' signs, -Infinity (t849 (4), the reading's answer: \"... Infinity *Float -2.0 are -Infinity\"; registry float-arith-infinite-operand). The edit is at fInfSign's *Float rule (kore.k, FLOATINF). native/controls/c5648-floatinf2-negative-limits kills it: its second argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5132 (Infinity *Float 2.0, both signs positive) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fMul, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)'''
+  replace = '''rule fInfSign(fMul, A, B) => fDatNeg(A)'''
+
+[[mutation]]
+id = "t849-indeterminate-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at -Float is read as its point infinite-operand: Infinity -Float Infinity, two infinities of one sign, is the infinity of the minuend's sign by infinity-limit, as if x - y had a limit as both tend to one end, against (7) (x - y approaches every value there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's -Float rule (kore.k, FLOATINF), which leaves that pair to fArithInf's owise. native/controls/c5649-floatinf2-sub-two-infinities-indeterminate kills it: kore.k answers the infinity ticket there (its expectation waiver: the point is decided, not read yet), and taken, Infinityp53x11, a value no reading names; under the default end, the unnamed NaN of binary64, it is a value against a value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfPt(fSub, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)))'''
+  replace = '''rule fInfPt(fSub, _, _) => true'''
+
+[[mutation]]
 id = "t143-zero-divisor-signed-limits-taken"
 misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken also at a zero dividend of its point zero-divisor: 0.0 /Float -0.0 is the infinity of the quotient's sign, as at a nonzero dividend, against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a zero or NaN dividend a NaN, nan-and-negative-zero's pick there, the quotient of two zeros having no sign). The edit is at the rule t143-zero-divisor-nan-and-negative-zero (kore.k, FLOATSLICE, fDivZero). native/controls/c1767-kdfollowb-t143-zero-divisor-picks kills it: c(-Infinityp53x11, false, false) under the default; taken, div(0.0, -0.0) is -Infinity, equal to itself (t144's decided ends), c(-Infinityp53x11, true, false)"
   [[mutation.edit]]
