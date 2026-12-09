@@ -2045,6 +2045,36 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text, r = top(c()) => fin, the start top(done()). By meaning c and done are written apart and top written one way, so r does not apply and the default end is the finals top(done()) (end.toml), the family entering only through whether the text has a model; kore.k's whole-text check leaves the text's written one ways beside its overload axioms open: a ticket, no value"
 
+# OVLNOMEET (2026-12-09): c4945-c4947, the no-meet siblings (Int and Key meet at Low, no member there), ran to the
+# poll bound until ATTRLOOK (e6dab5d06e) made the family tests run only past their guards; they now complete, at the
+# tickets below (the same ends at a 10x bound on the main before ATTRLOOK, so exposed, not changed). Measured: kink
+# baselines at main 2eb8819041. Each end.toml re-checked by meaning against a base model of the text (Low = {l},
+# Int = {one, inj(l)}, Key = {key, inj(l)}, Exp free over g). All three texts are unjudged by the boundary checker
+# (unread-axiom:overload), so no value is owed and the Guard admits no kore.k rule aimed at them.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4945-ovlfix-nomeet-least-members-open/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (OVLNOMEET): the no-meet family (Int and Key meet at Low, no member) takes covered-only, so whether s(key) is some p(x) is unstated (a model where inj{Int,Exp}(one) and inj{Key,Exp}(key) are one element keeps every sentence) and the default end is the conditioned finals list (end.toml); kore.k reads p's pattern against s's term as two members no overload axiom links and answers the t407 ticket: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4946-ovlfix-nomeet-general-outside-open/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (OVLNOMEET): (g, c) at a family whose meet closure kore.k does not decide (ovlMeet reads no greatest lower bound of the incomparable Int and Key), so ovlOutsideUndecided answers the ticket; by meaning covered-only leaves whether c is some g-term unstated (a model with c := g(done) keeps every sentence), and the default end is the conditioned finals list (end.toml): a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4947-ovlfix-nomeet-general-least-applies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLNOMEET): as at c4943, the written overload axiom at X = key makes s(key) the set g(inj{Key,Exp}(key)), so r applies by written sentences and the default end is the finals fin (end.toml); kore.k's whole-text check leaves the written one ways beside the overload axioms open: a ticket, no value"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4948-ovlfix-everyf2-general-least-nomodel/kore-k.toml"
