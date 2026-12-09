@@ -2871,33 +2871,9 @@ reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops t
 # the cycle reader runs. VARFIX's rule [varfix-sort-clean-instance] guards the site; c5570 reaches it.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-# N2GAP (2026-12-10): two inside controls of constructs real output uses answer a whole-text ticket
-# (N3 debt; kore.k not changed in this lane). Each `reaches` measured by kink-flow --baselines-only on
-# the kink-flow build of n2gap (spec f3ab5cb417, execution cbe4bdc722).
-# c5643: G1Point's no-junk sentence \or(\exists X, Y. g1(X, Y), \bottom) beside BN128Add and BN128Mul,
-# KRYPTO hooks of result G1Point that are no generators of it; no NJCOUNT kept hook admits a hook of
-# no library (t405 (14)), so the count answers its ticket. The sentence keeps a model by meaning: the
-# two hooks are constrained by their declarations alone (t405 (14); t468's rest leaves their values
-# unnamed), so re-choosing them within g1's image keeps every sentence.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5643-n2gap-krypto-foreign-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "precision; t405 (14): BN128Add and BN128Mul (KRYPTO.bn128add, KRYPTO.bn128mul, declared function{}() and hook alone as KEVM declares them) are of result G1Point and no generator of G1Point's no-junk sentence, and NJCOUNT's kept hooks admit no hook of no library; a hook that names no hook of K's library states nothing, so re-choosing both within g1's image keeps every sentence, and the end is c of the fourteen residuals under t468's rest and t03's applied-blocks (end.toml's argument)"
-
-# c5645: kompile writes, beside every cell collection, the subsort axiom of the instance cell's sort
-# below the collection's sort, \exists Val:CellCellMap. Val = inj{CellCell, CellCellMap}(From:CellCell)
-# (8b2fc454cd's TEST#190). That sentence is unread and at a collection sort over CellCell (njCollAt,
-# rule listhole-nojunk-coll-alone), so CellCell's no-junk sentence is not alone and the run answers
-# the ticket. Measured by three scratch variants run once and removed (2026-12-10): without the
-# subsort axiom the run holds ({done(..)}); without the associativity and unit axioms, or without
-# t446's erratum sentence, it still answers this ticket. t446's repair is not the cause.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5645-n2gap-t446-map-cell-collection/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t446-cell-collection-nojunk-erratum"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "precision: the subsort axiom of CellCell below the Map cell collection's sort CellCellMap, a one-value sentence of inj{CellCell, CellCellMap} at every element of CellCell, is unread and at a collection sort over CellCell, so CellCell's no-junk sentence is not alone; restricting CellCell to <cell>'s image keeps that sentence (it holds at every element of the restricted carrier), and the end is the one final done(<cells>(CellCellMapItem(<num>(1), <cell>(<num>(1))))) (end.toml's argument); every kompiled text with a cell collection writes this axiom"
+# N2GAP (2026-12-10): c5643-n2gap-krypto-foreign-rest and c5645-n2gap-t446-map-cell-collection had
+# expectation waivers here, at KK-WHOLETEXT-NOJUNK-COUNT and KK-WHOLETEXT-NOJUNK-ALONE, measured on the
+# kore.k before P3CUT (4cc9a91952). Those were whole-text no-model checks: c5643 failed at G1Point's
+# no-junk sentence beside the KRYPTO hooks BN128Add and BN128Mul, and c5645 at the subsort axiom of
+# CellCell below its Map cell collection's sort. P3CUT takes those checks out of kore.k's run. On the
+# merge of main both controls hold, so kink-flow reported the waivers lapsed and they are removed.
