@@ -3528,19 +3528,41 @@ module KORE-NATIVE
                 | ovlFamOpen(Facts, KoreSymbolId)                      [function, total, symbol(ovlFamOpen)]
   syntax List ::= ovlFamOf(Facts, KoreSymbolId)                        [function, total, symbol(ovlFamOf)]
   syntax String ::= apartTicket(Facts, KoreSymbolId, KoreSymbolId)     [function, total, symbol(apartTicket)]
+  // ATTRLOOK (cost only): each family test (ovlFamClosed, ovlFamOpen, ovlOutsideFam, ovlOutsideClean;
+  // each walks every symbol id, and the clean test builds the reach edges over every symbol's
+  // attributes) is reached by one rule per value of the guard before it (ANDSC3's second form, the
+  // file's header): ovlApartAt and ovlUndecidedAt by ovlOutside's value, ovlUndecidedBy by
+  // ovlFamClosed's, ovlOutsideBy by its cheap conjuncts' and by equatedSym(M) in Fu. Every apartWhy
+  // pair asked both verdicts, so the tests were computed for every pair, member or not. Each rule pair
+  // gives the conjunction or disjunction it replaces at both values of its Bool (false andBool X is
+  // false, true andBool X is X, true orBool X is true, false orBool X is X), whatever X's value.
+  syntax Bool ::= ovlApartAt(Bool, Facts, KoreSymbolId)          [function, total, symbol(ovlApartAt)]       // ovlOutside's value, .., the member
+                | ovlUndecidedAt(Bool, Facts, KoreSymbolId)      [function, total, symbol(ovlUndecidedAt)]   // ovlOutside's value, .., the member
+                | ovlUndecidedBy(Bool, Facts, KoreSymbolId)      [function, total, symbol(ovlUndecidedBy)]   // ovlFamClosed's value, .., the member
+                | ovlOutsideBy(Bool, Bool, Facts, KoreSymbolId)  [function, total, symbol(ovlOutsideBy)]     // the guards, equatedSym(M) in Fu, .., M
   rule [t407-overload-equal-outside]: ovlOutsideApart(Fa, F:KoreSymbolId, G:KoreSymbolId)
-    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool ovlOutsideFam(Fa, F))
-       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool ovlOutsideFam(Fa, G))
+    => ovlApartAt(ovlOutside(Fa, F, G), Fa, F) orBool ovlApartAt(ovlOutside(Fa, G, F), Fa, G)
+  rule ovlApartAt(false, _, _) => false
+  rule ovlApartAt(true, Fa, M:KoreSymbolId) => ovlFamClosed(Fa, M) andBool ovlOutsideFam(Fa, M)
+  // Was the disjunction, at (M, D) = (F, G) and (G, F), of ovlOutside(Fa, M, D) andBool notBool
+  // ovlFamClosed(Fa, M) andBool notBool ovlFamOpen(Fa, M) and of ovlOutside(Fa, M, D) andBool
+  // ovlFamClosed(Fa, M) andBool notBool ovlOutsideFam(Fa, M); at a true ovlOutside the two are
+  // notBool ovlOutsideFam where the family is closed and notBool ovlFamOpen where it is not.
   rule ovlOutsideUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId)
-    => (ovlOutside(Fa, F, G) andBool notBool ovlFamClosed(Fa, F) andBool notBool ovlFamOpen(Fa, F))
-       orBool (ovlOutside(Fa, G, F) andBool notBool ovlFamClosed(Fa, G) andBool notBool ovlFamOpen(Fa, G))
-       orBool (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool notBool ovlOutsideFam(Fa, F))
-       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool notBool ovlOutsideFam(Fa, G))
+    => ovlUndecidedAt(ovlOutside(Fa, F, G), Fa, F) orBool ovlUndecidedAt(ovlOutside(Fa, G, F), Fa, G)
+  rule ovlUndecidedAt(false, _, _) => false
+  rule ovlUndecidedAt(true, Fa, M:KoreSymbolId) => ovlUndecidedBy(ovlFamClosed(Fa, M), Fa, M)
+  rule ovlUndecidedBy(true, Fa, M:KoreSymbolId) => notBool ovlOutsideFam(Fa, M)
+  rule ovlUndecidedBy(false, Fa, M:KoreSymbolId) => notBool ovlFamOpen(Fa, M)
   rule ovlOutside(facts(Fu, Di, In, At, Sy), M:KoreSymbolId, D:KoreSymbolId)
-    => overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
-       andBool (notBool equatedSym(M) in Fu orBool ovlOutsideClean(facts(Fu, Di, In, At, Sy), M))
-       andBool symHas(At, D, #token("constructor", "KoreId")) andBool notBool equatedSym(D) in Fu andBool notBool overloadNamed(D) in Fu
-       andBool sameResult(Sy, M, D)
+    => ovlOutsideBy(overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
+                    andBool symHas(At, D, #token("constructor", "KoreId")) andBool notBool equatedSym(D) in Fu andBool notBool overloadNamed(D) in Fu
+                    andBool sameResult(Sy, M, D),
+                    equatedSym(M) in Fu, facts(Fu, Di, In, At, Sy), M)
+  // The guards' conjunction G with (notBool E orBool C), E = equatedSym(M) in Fu, C the clean test.
+  rule ovlOutsideBy(false, _, _, _) => false
+  rule ovlOutsideBy(true, false, _, _) => true
+  rule ovlOutsideBy(true, true, Fa, M:KoreSymbolId) => ovlOutsideClean(Fa, M)
   // OVLFIX2 (Finding B; k-rust-a8's ruling of 2026-12-04). A member that heads an equation is still
   // read above where every member of its family heads no equation but the family's overload axioms,
   // and no unit law (ovlFamClean). The overload axioms are what the argument above
@@ -3562,8 +3584,8 @@ module KORE-NATIVE
   // under meets, so the pick is overload-equal (kk:t407-overload-uncovered#overload-equal, registry
   // row overload-uncovered-arguments), which states it apart, and a conditioned finals list would
   // claim a model where the pick may leave none. Whether the written sentences leave the pick a model
-  // kore.k does not decide, so the verdict is KK-OVL-UNCOVERED (ovlOutsideUndecided's last two
-  // disjuncts, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
+  // kore.k does not decide, so the verdict is KK-OVL-UNCOVERED (ovlOutsideUndecided at a closed family,
+  // ovlUndecidedBy's true rule, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
   // overload-equal-covered-only, states nothing of the pair. The twin case, M itself heading a further
   // equation, is still read as before T396MEM (ovlOutside false: the unstated fact; OVLFIX2's ruling).
   // At a closed family it answers a ticket, no value: p(Y) = c written beside g(inj(X)) = p(X), the
@@ -4495,7 +4517,7 @@ module KORE-NATIVE
   rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G) orBool ovlInjUndecided(Fa, F, G)
   rule apartTicket(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => ovlNoConfAt(Di, F, G) [owise]
   // OVLFIX7 (item 2): the injection pair at a closed family that is not clean, the twin of the outside
-  // pair's last two disjuncts above. rule [t407-overload-equal-injection] reads a member apart from an
+  // pair at a closed family (ovlUndecidedBy's true rule, above). rule [t407-overload-equal-injection] reads a member apart from an
   // injection into its sort only where the family is clean as well; at a closed family that is not,
   // apartAt asked apartWhy, whose ticket was the unstated fact's (the injection carries no
   // constructor{}(), so ovlOutside never took it), and section 5b split on it wherever no unread
@@ -4523,9 +4545,14 @@ module KORE-NATIVE
   syntax Bool ::= ovlInjUndecided(Facts, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ovlInjUndecided)]
                 | ovlInjUnclean(Facts, KoreSymbolId, KoreSymbolId)    [function, total, symbol(ovlInjUnclean)]   // .., the injection, the member
   rule [t407-overload-equal-injection-unclean]: ovlInjUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId) => ovlInjUnclean(Fa, F, G) orBool ovlInjUnclean(Fa, G, F)
+  // The family tests past the guards only (ATTRLOOK, cost only, as ovlOutsideBy above): one rule per
+  // value of the guards' conjunction G, which gives G andBool X at both values whatever X's value.
+  syntax Bool ::= ovlInjUncleanBy(Bool, Facts, KoreSymbolId)  [function, total, symbol(ovlInjUncleanBy)]   // the guards, .., the member
   rule ovlInjUnclean(facts(Fu, Di, In, At, Sy), I:KoreSymbolId, M:KoreSymbolId)
-    => injSym(Sy, At, I) andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
-       andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M) andBool notBool ovlFamClean(facts(Fu, Di, In, At, Sy), M)
+    => ovlInjUncleanBy(injSym(Sy, At, I) andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di,
+                       facts(Fu, Di, In, At, Sy), M)
+  rule ovlInjUncleanBy(false, _, _) => false
+  rule ovlInjUncleanBy(true, Fa, M:KoreSymbolId) => ovlFamClosed(Fa, M) andBool notBool ovlFamClean(Fa, M)
 
   // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
   // k-rust-a8's ruling 3 of 2026-12-03: in a KORE text every written axiom holds at every
