@@ -93,7 +93,7 @@ type NativeDefinition = {
   toJson(pretty?: boolean | null): string
   validity(): string | null
 }
-type Native = {
+export type Native = {
   parseKoreDefinitionNative(source: string): NativeDefinition
   koreSentenceAttributeStringNative(sentence: string, key: string): string | null
   koreSentencesEqualNative(left: string, right: string, dropAttributes?: string[] | null): boolean
@@ -127,10 +127,10 @@ function readCached(path: string, row: Row, where: string): string {
   return bytes.toString('utf8')
 }
 
-type Located = { module: string; index: number; sentence: Obj; hook?: string }
-type Parsed = { definition: NativeDefinition; modules: string[]; located: Located[]; json: Obj }
+export type Located = { module: string; index: number; sentence: Obj; hook?: string }
+export type Parsed = { definition: NativeDefinition; modules: string[]; located: Located[]; json: Obj }
 
-function parse(b: Native, text: string): Parsed {
+export function parse(b: Native, text: string): Parsed {
   const definition = b.parseKoreDefinitionNative(text)
   const json = JSON.parse(definition.toJson(false)) as Obj
   if (!isObj(json.definition)) throw new Error('the definition JSON has no definition member')
@@ -138,7 +138,7 @@ function parse(b: Native, text: string): Parsed {
 }
 
 /** The KORE names of a list of attribute patterns (each an `App` node). */
-function attributeKeys(attributes: Json | undefined): string[] {
+export function attributeKeys(attributes: Json | undefined): string[] {
   if (!Array.isArray(attributes)) throw new Error('an attributes member is not an array')
   return attributes.map(a => {
     if (!isObj(a) || a.tag !== 'App' || typeof a.name !== 'string') throw new Error('an attribute is not an application')
@@ -147,7 +147,7 @@ function attributeKeys(attributes: Json | undefined): string[] {
 }
 
 /** The module and definition attribute keys of a definition JSON. */
-function outerKeys(def: Obj): string[] {
+export function outerKeys(def: Obj): string[] {
   const out = attributeKeys(def.attributes)
   if (!Array.isArray(def.modules)) throw new Error('the definition JSON has no modules array')
   for (const m of def.modules) {
@@ -168,7 +168,7 @@ function tagsOf(node: Json, into: Set<string>): void {
 }
 
 /** The symbols and aliases a pattern applies: `App` names and `LeftAssoc`/`RightAssoc` symbols. */
-function heads(node: Json, into: Set<string>): void {
+export function heads(node: Json, into: Set<string>): void {
   if (Array.isArray(node)) {
     for (const child of node) heads(child, into)
   } else if (isObj(node)) {
@@ -185,7 +185,7 @@ function kindOf(s: Obj): string {
   return tag
 }
 
-type Facts = {
+export type Facts = {
   sentences: number
   kinds: Set<string>
   tags: Set<string>
@@ -198,7 +198,7 @@ type Facts = {
 }
 
 /** What a list of sentences exercises. `hookOf` maps a declared name to its hook, over the whole text. */
-function factsOf(sentences: Located[], hookOf: Map<string, string>): Facts {
+export function factsOf(sentences: Located[], hookOf: Map<string, string>): Facts {
   const f: Facts = { sentences: sentences.length, kinds: new Set(), tags: new Set(), attributeTags: new Set(), attributeKeys: new Set(), hooksDeclared: new Set(), hooksApplied: new Set(), structure: new Set(), validity: null }
   for (const s of sentences) {
     f.kinds.add(kindOf(s.sentence))
@@ -220,7 +220,7 @@ function factsOf(sentences: Located[], hookOf: Map<string, string>): Facts {
   return f
 }
 
-function hookTable(located: Located[]): Map<string, string> {
+export function hookTable(located: Located[]): Map<string, string> {
   const out = new Map<string, string>()
   for (const s of located) if (s.hook !== undefined && typeof s.sentence.name === 'string') out.set(s.sentence.name, s.hook)
   return out
@@ -235,11 +235,11 @@ function keyCounts(p: Parsed): Map<string, number> {
   return out
 }
 
-type HandRow = {
+export type HandRow = {
   id: string; group: string; family: string; construct: string; locator: string; name?: string
   tags?: string[]; kinds?: string[]; structure?: string; conditions?: string[]; state?: string
 }
-type HandRows = {
+export type HandRows = {
   row: HandRow[]
   manual: { locator: string; attributes: string[]; internal: string[] }
   world: { locator: string; hooks: string[] }
