@@ -218,11 +218,14 @@ function arguedKind(dir: string, doc: string): { kind: string | null; how: strin
     return { kind: KIND_OF_KEY[endKey(Array.isArray(t.end) ? t.end[0] : t.end) ?? ''] ?? null, how: 'end' }
   }
   if (dir.startsWith('texts/') || dir.startsWith('cases/')) {
-    const t = readToml<{ ruling?: { kore?: { end?: Json; default_end?: Json } } }>(join(abs, 'entry.toml'))
+    const t = readToml<{ ruling?: { kore?: { end?: Json; default_end?: Json; p3?: Json[] } } }>(join(abs, 'entry.toml'))
     const kore = t.ruling?.kore ?? {}
     // DEFAULT_MODE_DOCUMENT: the no-hypothesis document takes default_end where the entry states one.
-    if (isObj(kore.default_end)) return { kind: KIND_OF_KEY[endKey(kore.default_end) ?? ''] ?? null, how: 'default_end' }
-    return { kind: KIND_OF_KEY[endKey(kore.end) ?? ''] ?? null, how: 'end' }
+    // ENTRY_P3: an entry's [[ruling.kore.p3]] records make its nomodel end P3_BESIDE's, as a control's.
+    const under = isObj(kore.default_end) ? 'default' : 'strict'
+    const kind = KIND_OF_KEY[endKey(isObj(kore.default_end) ? kore.default_end : kore.end) ?? ''] ?? null
+    const p3Beside = doc === 'kore-k.toml' && kind === 'nomodel' && (kore.p3 ?? []).some(r => isObj(r) && r.under === under)
+    return { kind, how: isObj(kore.default_end) ? 'default_end' : 'end', p3Beside }
   }
   return { kind: null, how: 'unknown-dir' }
 }
@@ -296,7 +299,7 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   // documents state the argued end alone; outside ones also admit a ticket or an open set).
   const kindMismatch = programs.filter(p => p.verdict === 'holds' && p.argued !== null && p.run !== null && p.run !== p.argued
     && !(p.boundary === 'outside' && (p.run === 'ticket' || p.run === 'open-point'))
-    && !(p.p3Beside && (p.run === 'finals' || p.run === 'ticket'))).map(p => ({ id: p.id, argued: p.argued, run: p.run }))
+    && !(p.p3Beside && (p.run === 'finals' || p.run === 'ticket' || p.run === 'open-point'))).map(p => ({ id: p.id, argued: p.argued, run: p.run }))
   const arguedUnknown = programs.filter(p => p.argued === null).map(p => ({ id: p.id, how: p.arguedHow }))
 
   const owedDefault = (p: Program) => p.defaultRun && p.argued === 'finals'
@@ -381,10 +384,10 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const refusedOnValue = programs.filter(p => p.run === 'refused' && p.argued !== null && VALUE_KINDS.has(p.argued)).map(n4Item)
 
   // P3_BESIDE (stateview.ts's p3Answer): a nomodel end beside its [[p3]] record that kink judges holds is
-  // "agrees" where every end is nomodel, "beside" where some end is finals or a ticket (information: the
+  // "agrees" where every end is nomodel, "beside" where some end is finals, a ticket or an open set (information: the
   // P2 answer stands beside the P3 record, neither N3 nor N4), "other" for another kind kink accepts there.
   const p3AnswerOf = (p: Program): string => p.verdict !== 'holds' ? `not-holds:${p.verdict}`
-    : p.run === 'nomodel' ? 'agrees' : p.run !== null && p.run.split('|').some(k => k === 'finals' || k === 'ticket') ? 'beside' : p.run === null ? 'unclassified' : 'other'
+    : p.run === 'nomodel' ? 'agrees' : p.run !== null && p.run.split('|').some(k => k === 'finals' || k === 'ticket' || k === 'open-point') ? 'beside' : p.run === null ? 'unclassified' : 'other'
   const p3 = programs.filter(p => p.p3Beside)
   const count = (ps: Program[], f: (p: Program) => string) => { const o: Record<string, number> = {}; for (const p of ps) o[f(p)] = (o[f(p)] ?? 0) + 1; return o }
   const spec = isObj(run.spec) ? run.spec : {}
