@@ -3028,13 +3028,7 @@ reason = "precision (measured): the end is nomodel{kk:t842-carrier-bound-nomodel
 # LAWGUARD3 (2026-12-05; k-rust-a8's ruling of 2026-12-05, Part A): c22 moved from its end nomodel{t836} to the tie
 # ticket under LAWGUARD2, measured as above. A precision regression, a ticket where the end is a no model, never a
 # value; held by this waiver until Part B makes the reader that decides c22's no model read the facts unguarded.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c22-bare-equals-conflict/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision (measured): the end is nomodel{kk:t836-written-facts-no-denotation}: f's equation f(X0) = b at X0 in a and the bare equality f(a) = c state two values of f(a), b and c, written apart, so no model. kore.k answers LAWGUARD's KK-APART-TIED-BY-EQUATION: the two equations tie b with c through f's sides (LAWGUARD2's closure, rule [lawguard2-tie-closure], correct by meaning), and a reader whose apart verdict of b and c decides this no model reads the guarded verdict (inferred, not traced), which the guard withholds. The written apartness of b and c holds at every valuation, so no equation withdraws it and the no model is the facts' (the argument at rule lawHeads). Closed forward (LAWGUARD3 Part B) by that reader reading the facts unguarded, as lawHeads does; the waiver is dropped then"
+# WRITTENVAL (2026-12-09, tracker 3.11 Q29): native/controls/c22-bare-equals-conflict/kore-k.toml's expectation waiver (ticket KK-APART-TIED-BY-EQUATION) lapsed: kore.k now reads b and c's written apartness where it compares two values of one application (kore.k rule WRITTENVAL), so it reaches the recorded nomodel.
 
 [[waiver]]
 check = "expectation"
