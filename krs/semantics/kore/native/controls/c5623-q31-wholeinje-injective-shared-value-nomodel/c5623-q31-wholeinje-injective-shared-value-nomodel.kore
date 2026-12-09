@@ -1,0 +1,26 @@
+[]
+module C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL
+  sort SortT{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblu{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblz{}() : SortT{} [constructor{}(), functional{}()]
+  // Q, the general production of the overload family, carrying injective{}(); L its more specific overload at (SortV, SortT), with no injectivity
+  symbol LblQ{}(SortT{}, SortT{}) : SortT{} [anywhere{}(), functional{}(), injective{}()]
+  symbol LblL{}(SortV{}, SortT{}) : SortT{} [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortV{}, SortT{}} (From:SortV{}))) [subsort{SortV{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblu{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblQ{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblL{}(K0:SortV{}, K1:SortT{}))) [functional{}()]
+  // u and v are apart; L is apart from z (L's written no-confusion); no sentence states L injective
+  axiom{} \not{SortV{}} (\and{SortV{}} (Lblu{}(), Lblv{}())) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblL{}(X0:SortV{}, X1:SortT{}), Lblz{}())) []
+  // the overload axiom: Q at a covered tuple is L's term
+  axiom{R} \equals{SortT{}, R} (LblQ{}(inj{SortV{}, SortT{}} (K0:SortV{}), K1:SortT{}), LblL{}(K0:SortV{}, K1:SortT{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  // L joins u's and v's terms at z
+  axiom{R} \equals{SortT{}, R} (LblL{}(Lblu{}(), Lblz{}()), LblL{}(Lblv{}(), Lblz{}())) []
+  axiom{} \rewrites{SortT{}} (LblL{}(X:SortV{}, Y:SortT{}), Lblz{}()) []
+endmodule []

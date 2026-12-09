@@ -1477,10 +1477,6 @@ wholeinj-a-partners-dropped = ["ml-meaning"]
 wholeinj-a-p-alone-dropped = ["ml-meaning"]
 # WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever attribute laws P carries (unit's and idem's laws apply P unseen by <stated>).
 wholeinj-a2-p-laws-dropped = ["ml-meaning"]
-# WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart-injective]): form A's Q carrying injective{}() left open, against t493's decided default injectivity-unless-equated, which states nothing at a symbol heading an overload axiom's left side.
-wholeinj-a2-injective-refused = ["defaults"]
-# WHOLEINJ-E2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf-injective]): form E's Q carrying injective{}() left open, against t493's decided default injectivity-unless-equated, which states nothing at a symbol heading an overload axiom's left side.
-wholeinj-e2-injective-refused = ["defaults"]
 # CONVLAW (kore.k section 3, rule [t406-conv-law-equated]): the unless-equated criterion counts no law of t406 [ruling.kore] (5)'s conventions at assoc{}(), comm{}() and idem{}(), against t396's decided default constructors-unless-equated and the conventions t406 (5) rules.
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.

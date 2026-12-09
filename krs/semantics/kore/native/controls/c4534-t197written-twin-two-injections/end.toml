@@ -39,6 +39,12 @@ values at uncovered tuples, which nothing written or read gives, so whether the 
 undecided there. The default end below rests on the three decided defaults together, and the strict
 end is open on t493 jointly with t197 and t407. Until WHOLEINJ-A2 the run answered the ticket
 KK-WHOLETEXT-INJ-EQ-UNDECIDED here under a FLOW.toml waiver.
+Since rule 5 (k-rust-a8's decision of 2026-12-09, Q23) the attribute states sumEE one way at this
+site too, which the construction above does not keep, and rule [wholeinj-ovl-rhs-apart-injective]
+is deleted (Q31; native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel): the run
+answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED again, which this document accepts beside the
+end, the text being outside the boundary. Whether the end above still holds with sumEE one way is
+not re-argued here; the strict end stays open on t493 with t197 and t407.
 '''
 
 [[end]]
