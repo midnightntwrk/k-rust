@@ -194,6 +194,89 @@ fn form(
     }
 }
 
+/// The symbol `sentence` states one way of at every instance, when it is form F3 written at a
+/// sort-parametric symbol: `axiom{P̄} \implies{S}(\and{S}(f{Q̄}(X1, ..., Xn), f{Q̄}(Y1, ..., Yn)),
+/// f{Q̄}(\and{S1}(X1, Y1), ..., \and{Sn}(Xn, Yn)))`, `f` declared once with sort parameters, the
+/// same sort arguments `Q̄` at the three applications, pairwise different sort variables of the
+/// axiom's `P̄`, and the element variables as [`stated_fact`]'s F3 takes them. An axiom holds at
+/// every instance of its sort parameters, so at every instance `f{T̄}` the injectivity holds: what
+/// F3 states of a plain symbol, it states here of every instance of `f`. Kompile writes it so for
+/// its sort-parametric constructors (`#location{S}`, `amb{S}`).
+///
+/// Not part of [`stated_fact`], which the backend's load also calls: reading the form there is a
+/// change of the backend's facts, made in its own lane. A sentence carrying `simplification{}()`
+/// or matching an erratum states nothing, as for [`stated_fact`].
+#[must_use]
+pub fn parametric_one_way(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<String> {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    } = sentence
+    else {
+        return None;
+    };
+    let Pattern::Implies { left, right, .. } = pattern.as_ref() else {
+        return None;
+    };
+    let [first, second] = two_conjuncts(left)?;
+    let applied = |pattern: &'_ Pattern| -> Option<(String, Vec<Sort>)> {
+        let Pattern::Application { symbol, .. } = pattern else {
+            return None;
+        };
+        Some((symbol.name.clone(), symbol.sort_parameters.clone()))
+    };
+    let (f, instance) = applied(first)?;
+    if applied(second)? != (f.clone(), instance.clone())
+        || applied(right)? != (f.clone(), instance.clone())
+    {
+        return None;
+    }
+    let (declared, ..) = declarations.sole(&f)?;
+    let mut distinct = BTreeSet::new();
+    if declared.sort_parameters.is_empty()
+        || instance.len() != declared.sort_parameters.len()
+        || !instance.iter().all(|sort| {
+            matches!(sort, Sort::Variable(name) if parameters.contains(name) && distinct.insert(name.as_str()))
+        })
+    {
+        return None;
+    }
+    let (xs, ys) = (element_arguments(first)?, element_arguments(second)?);
+    let Pattern::Application { arguments, .. } = right.as_ref() else {
+        return None;
+    };
+    let mut seen = BTreeSet::new();
+    let paired = arguments.len() == xs.len()
+        && xs.len() == ys.len()
+        && arguments.iter().zip(xs.iter().zip(&ys)).all(|(z, (x, y))| {
+            two_conjuncts(z).is_some_and(|[a, b]| {
+                let (a, b) = (as_variable(a), as_variable(b));
+                (a == Some(*x) && b == Some(*y)) || (a == Some(*y) && b == Some(*x))
+            })
+        });
+    (paired
+        && all_new(&mut seen, &xs)
+        && all_new(&mut seen, &ys)
+        && attribute(sentence_attributes(sentence), "simplification").is_none()
+        && matching_in(declarations, sentence).is_none())
+    .then_some(f)
+}
+
+/// The arguments of `pattern` when it is an application to element variables only.
+fn element_arguments(pattern: &Pattern) -> Option<Vec<&Variable>> {
+    let Pattern::Application { arguments, .. } = pattern else {
+        return None;
+    };
+    arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(variable),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The two operands of `pattern` when it is an `\and` of exactly two.
 fn two_conjuncts(pattern: &Pattern) -> Option<[&Pattern; 2]> {
     match pattern {

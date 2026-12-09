@@ -4628,13 +4628,14 @@ export interface KoreBoundaryReason {
    * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`.
    * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
    * `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
-   * `main-module-absent`, `import-absent`.
+   * `no-junk-unstated` (symbols: the sort, then its symbols without `constructor{}()`),
+   * `no-junk-omits-constructor`, `main-module-absent`, `import-absent`.
    */
   clause: string
   /** For `unstated-fact` and `fact-in-unread-axiom`: the fact; else `null`. */
   fact: 'one-value' | 'one-way' | 'apart' | null
   /**
-   * For `unread-axiom`: its form, `overload`, `anywhere-equation`, `named-silence`, or the
+   * For `unread-axiom`: its form, `overload`, `unmarked-equation`, `named-silence`, or the
    * connective at its top followed by its spine equation's left connective
    * (`implies>equals(ceil)`); else `null`.
    */
@@ -4653,7 +4654,10 @@ export interface KoreBoundary {
   outside: KoreBoundaryReason[]
   /** Listed whatever the verdict, also when it is outside. */
   unjudged: KoreBoundaryReason[]
-  /** Each sentence set aside as a registered repair (t35, t100, t446). */
+  /**
+   * Each sentence set aside as a repair: a registered erratum (t35, t100, t446) by its catalogue
+   * id, or `t493-same-head-anywhere`, an anywhere equation whose sides one anywhere symbol heads.
+   */
   repairs: { module: string; sentence: number; entry: string }[]
   /** The modules reached from the main module, in the order the text writes them. */
   scope: string[]
@@ -4661,8 +4665,8 @@ export interface KoreBoundary {
 
 /**
  * Whether the part of the KORE definition `definitionText` reached from `mainModule` by its
- * imports is inside the boundary where kore.k owes values, as far as k-rust-kore's first slice
- * of the checker reads it (`kore::boundary`): `inside`, `outside` for a failed clause of the
+ * imports is inside the boundary where kore.k owes values, as far as k-rust-kore's checker
+ * reads it (`kore::boundary`): `inside`, `outside` for a failed clause of the
  * decided boundary, or `unjudged` where the checker does not read the whole scope. The ground
  * start clause is the caller's: a definition carries no start. Throws where the text does not
  * parse.

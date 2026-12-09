@@ -4,7 +4,7 @@
 
 use k_rust_kore::kore::ast::Definition;
 use k_rust_kore::kore::boundary::{
-    BoundaryReading, Clause, Fact, Reason, Verdict, boundary_reading, kompile_boundary,
+    BoundaryReading, Clause, Fact, Reason, Repair, Verdict, boundary_reading, kompile_boundary,
 };
 use k_rust_kore::kore::errata::Erratum;
 use k_rust_kore::kore::parser::parse_definition;
@@ -24,8 +24,14 @@ fn reading(body: &str) -> BoundaryReading {
     boundary_reading(&module(body), "M")
 }
 
+/// The verdict on `body` with its no-junk reasons left out: these cases are about the one-value,
+/// one-way and apart facts and the axioms' forms; no junk is tested on its own below.
 fn verdict(body: &str) -> Verdict {
-    kompile_boundary(&module(body), "M")
+    let mut reading = reading(body);
+    reading
+        .unjudged
+        .retain(|reason| reason.clause != Clause::NoJunkUnstated);
+    reading.verdict()
 }
 
 fn clauses(reasons: &[Reason]) -> Vec<(Option<usize>, Clause, Vec<String>)> {
@@ -220,6 +226,7 @@ fn an_equation_headed_by_an_unmarked_symbol_is_unread_and_owes_its_facts() {
                 Clause::FactInUnreadAxiom(Fact::Apart),
                 names(&["a", "g", "M#3"])
             ),
+            (Some(1), Clause::NoJunkUnstated, names(&["SortS{}", "g"])),
             (
                 Some(2),
                 Clause::FactInUnreadAxiom(Fact::OneValue),
@@ -300,8 +307,18 @@ fn an_overload_equation_beside_written_no_confusion_is_outside() {
 }
 
 #[test]
-fn an_overload_equation_alone_is_unjudged() {
-    let Verdict::Unjudged(reasons) = verdict(OVERLOAD) else {
+fn an_overload_equation_is_a_written_fact() {
+    // f and g are linked by the overload, so not required apart; the equation is read.
+    assert_eq!(verdict(OVERLOAD), Verdict::Inside);
+}
+
+#[test]
+fn an_overload_axiom_of_another_pattern_is_unjudged() {
+    let body = "\
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(K0:SortS{}), K0:SortS{}) [symbol-overload{}(f{}(), g{}())]";
+    let Verdict::Unjudged(reasons) = verdict(body) else {
         panic!("unjudged");
     };
     assert_eq!(
@@ -333,7 +350,7 @@ fn an_unread_axiom_is_unjudged() {
     let body = "\
   symbol a{}() : SortS{} [constructor{}(), functional{}()]
   symbol b{}() : SortS{} [constructor{}(), functional{}()]
-  axiom{} \\or{SortS{}}(a{}(), b{}()) []";
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(a{}(), \\top{SortS{}}())) []";
     let Verdict::Unjudged(reasons) = verdict(body) else {
         panic!("unjudged");
     };
@@ -342,7 +359,7 @@ fn an_unread_axiom_is_unjudged() {
         vec![(
             Some(3),
             Clause::UnreadAxiom {
-                form: "or".to_owned()
+                form: "not".to_owned()
             },
             vec![]
         )]
@@ -353,7 +370,7 @@ fn an_unread_axiom_is_unjudged() {
 fn a_missing_fact_of_a_symbol_an_unread_axiom_applies_is_unjudged() {
     let body = "\
   symbol c{}() : SortS{} []
-  axiom{} \\or{SortS{}}(c{}(), \\bottom{SortS{}}()) []";
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(), \\top{SortS{}}())) []";
     let Verdict::Unjudged(reasons) = verdict(body) else {
         panic!("unjudged");
     };
@@ -368,7 +385,7 @@ fn a_missing_fact_of_a_symbol_an_unread_axiom_applies_is_unjudged() {
             (
                 Some(2),
                 Clause::UnreadAxiom {
-                    form: "or".to_owned()
+                    form: "not".to_owned()
                 },
                 vec![]
             ),
@@ -377,24 +394,109 @@ fn a_missing_fact_of_a_symbol_an_unread_axiom_applies_is_unjudged() {
 }
 
 #[test]
-fn an_anywhere_equation_is_unjudged() {
+fn an_anywhere_equation_evaluates_its_head() {
+    // f heads an anywhere equation, so it is evaluated: it owes no constructor facts, and the
+    // equation is no repair (its right side is headed by another symbol).
     let body = "\
   symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
   symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
-  axiom{} \\not{SortS{}}(\\and{SortS{}}(a{}(), f{}(X:SortS{}))) []
   axiom{R} \\equals{SortS{}, R}(f{}(a{}()), a{}()) []";
-    let Verdict::Unjudged(reasons) = verdict(body) else {
+    let reading = reading(body);
+    assert_eq!(reading.verdict(), Verdict::Inside);
+    assert!(reading.repairs.is_empty());
+}
+
+#[test]
+fn a_same_head_anywhere_equation_is_a_repair() {
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol f{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(X:SortS{}, f{}(Y:SortS{}, Z:SortS{})), f{}(f{}(X:SortS{}, Y:SortS{}), Z:SortS{})) []";
+    let reading = reading(body);
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 3, Repair::SameHeadAnywhereInjective)]
+    );
+    assert_eq!(reading.verdict(), Verdict::Inside);
+    assert_eq!(
+        Repair::SameHeadAnywhereInjective.id(),
+        "t493-same-head-anywhere"
+    );
+}
+
+// Parametric injectivity: F3 written at a sort-parametric symbol.
+
+#[test]
+fn one_way_written_at_a_sort_parametric_symbol_is_read() {
+    let body = "\
+  symbol amb{S}(S, S) : S [functional{}()]
+  axiom{S} \\implies{S}(\\and{S}(amb{S}(X0:S, X1:S), amb{S}(Y0:S, Y1:S)), amb{S}(\\and{S}(X0:S, Y0:S), \\and{S}(X1:S, Y1:S))) []";
+    assert_eq!(verdict(body), Verdict::Inside);
+    let without = "  symbol amb{S}(S, S) : S [functional{}()]";
+    let Verdict::Outside(reasons) = verdict(without) else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![(Some(1), Clause::UnstatedFact(Fact::OneWay), names(&["amb"]))]
+    );
+}
+
+// No junk: written, stated by constructor{}() on every symbol, neither.
+
+#[test]
+fn no_junk_written_is_inside() {
+    let body = "\
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol a{}() : SortS{} [functional{}()]
+  symbol f{}(SortS{}) : SortS{} [functional{}(), injective{}()]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(a{}(), f{}(X:SortS{}))) []
+  axiom{} \\or{SortS{}}(a{}(), \\exists{SortS{}}(X0:SortS{}, f{}(X0:SortS{})), \\exists{SortS{}}(Val:SortT{}, inj{SortT{}, SortS{}}(Val:SortT{})), \\bottom{SortS{}}()) []";
+    assert_eq!(reading(body).verdict(), Verdict::Inside);
+}
+
+#[test]
+fn no_junk_by_the_constructor_attribute_on_every_symbol_is_inside() {
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]";
+    assert_eq!(reading(body).verdict(), Verdict::Inside);
+}
+
+#[test]
+fn no_junk_unstated_is_unjudged_never_outside() {
+    for body in [
+        "  symbol a{}() : SortS{} [functional{}()]",
+        // A `\top` disjunct states nothing.
+        "  symbol a{}() : SortS{} [functional{}()]\n  axiom{} \\or{SortS{}}(\\top{SortS{}}(), \\bottom{SortS{}}()) []",
+        // One symbol of the sort without the mark.
+        "  symbol a{}() : SortS{} [constructor{}(), functional{}()]\n  symbol b{}() : SortS{} [functional{}()]\n  axiom{} \\not{SortS{}}(\\and{SortS{}}(a{}(), b{}())) []",
+    ] {
+        let reading = reading(body);
+        assert!(reading.outside.is_empty(), "{body}: {:#?}", reading.outside);
+        let Verdict::Unjudged(reasons) = reading.verdict() else {
+            panic!("unjudged: {body}");
+        };
+        assert_eq!(reasons.len(), 1, "{body}: {reasons:#?}");
+        assert_eq!(reasons[0].clause, Clause::NoJunkUnstated, "{body}");
+        assert_eq!(reasons[0].symbols[0], "SortS{}");
+    }
+}
+
+#[test]
+fn a_written_no_junk_omitting_a_marked_constructor_is_unjudged() {
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  axiom{} \\or{SortS{}}(a{}(), \\bottom{SortS{}}()) []";
+    let Verdict::Unjudged(reasons) = reading(body).verdict() else {
         panic!("unjudged");
     };
     assert_eq!(
         clauses(&reasons),
-        vec![(
-            Some(4),
-            Clause::UnreadAxiom {
-                form: "anywhere-equation".to_owned()
-            },
-            vec![]
-        )]
+        vec![(Some(3), Clause::NoJunkOmitsConstructor, names(&["b"]))]
     );
 }
 
@@ -413,7 +515,10 @@ module M
 endmodule []
 ";
     let reading = boundary_reading(&parse(text), "M");
-    assert_eq!(reading.repairs, vec![("M".to_owned(), 5, Erratum::T35)]);
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 5, Repair::Erratum(Erratum::T35))]
+    );
     assert_eq!(reading.verdict(), Verdict::Inside);
 }
 
@@ -432,8 +537,8 @@ endmodule []
     assert_eq!(
         reading.repairs,
         vec![
-            ("M".to_owned(), 3, Erratum::T100),
-            ("M".to_owned(), 4, Erratum::T100)
+            ("M".to_owned(), 3, Repair::Erratum(Erratum::T100)),
+            ("M".to_owned(), 4, Repair::Erratum(Erratum::T100))
         ]
     );
     assert_eq!(reading.verdict(), Verdict::Inside);
@@ -457,7 +562,10 @@ module M
 endmodule []
 ";
     let reading = boundary_reading(&parse(text), "M");
-    assert_eq!(reading.repairs, vec![("M".to_owned(), 10, Erratum::T446)]);
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 10, Repair::Erratum(Erratum::T446))]
+    );
     assert_eq!(reading.verdict(), Verdict::Inside);
 }
 
@@ -471,10 +579,11 @@ endmodule []
 module B
   import A []
   axiom{R} \\exists{R}(V:SortS{}, \\equals{SortS{}, R}(V:SortS{}, u{}())) []
+  axiom{} \\or{SortS{}}(u{}(), \\bottom{SortS{}}()) []
 endmodule []
 module C
   import A []
-  axiom{} \\or{SortS{}}(u{}(), \\bottom{SortS{}}()) []
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(u{}(), \\top{SortS{}}())) []
 endmodule []
 module MAIN
   import A []
@@ -495,7 +604,15 @@ fn a_sentence_of_a_module_not_imported_is_ignored() {
         clauses(&reasons),
         vec![(Some(1), Clause::UnstatedFact(Fact::OneValue), names(&["u"]))]
     );
-    assert!(reading.unjudged.is_empty());
+    // Only u's sort's no junk, which nothing in the scope states.
+    assert_eq!(
+        reading
+            .unjudged
+            .iter()
+            .map(|reason| reason.clause.clone())
+            .collect::<Vec<_>>(),
+        vec![Clause::NoJunkUnstated]
+    );
 }
 
 #[test]
@@ -513,7 +630,11 @@ fn an_unread_axiom_of_the_scope_counts() {
             .iter()
             .map(|reason| (reason.module.as_str(), reason.clause.name()))
             .collect::<Vec<_>>(),
-        vec![("A", "fact-in-unread-axiom"), ("C", "unread-axiom")]
+        vec![
+            ("A", "fact-in-unread-axiom"),
+            ("A", "no-junk-unstated"),
+            ("C", "unread-axiom")
+        ]
     );
 }
 
@@ -543,16 +664,16 @@ fn the_peano_kompile_output() {
         "no boundary clause fails on real output: {:#?}",
         reading.outside
     );
-    // What this slice does not read yet: the no-junk axioms (`\or` at the top) and the
-    // projection functions' domain axioms, `\implies(\top, \equals(\ceil(project(K)), …))`.
-    let forms: std::collections::BTreeSet<&str> = reading
+    // What the checker does not read yet: the projection functions' domain axioms,
+    // `\implies(\top, \equals(\ceil(project(K)), …))`. The no-junk axioms are read.
+    let clauses: std::collections::BTreeSet<(&str, Option<&str>)> = reading
         .unjudged
         .iter()
-        .filter_map(|reason| reason.clause.form())
+        .map(|reason| (reason.clause.name(), reason.clause.form()))
         .collect();
     assert_eq!(
-        forms,
-        std::collections::BTreeSet::from(["implies>equals(ceil)", "or"])
+        clauses,
+        std::collections::BTreeSet::from([("unread-axiom", Some("implies>equals(ceil)"))])
     );
     assert!(matches!(reading.verdict(), Verdict::Unjudged(_)));
 }
