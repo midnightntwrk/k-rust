@@ -1,6 +1,7 @@
 import {
   appliedSymbolsNative,
   freeVariablesNative,
+  kompileBoundaryNative,
   searchSolutionsNative,
   collectionHooksNative,
   compileBackendNative,
@@ -4621,6 +4622,63 @@ export interface KoreShapeConversion {
  */
 export function kompileShape(definitionText: string): KoreShapeConversion {
   return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion
+}
+
+/** One reason of `kompileBoundary`'s verdict: the sentence it is at and the clause. */
+export interface KoreBoundaryReason {
+  module: string
+  /**
+   * The sentence's index among the module's sentences, from 0, every kind counted (for a fact,
+   * the symbol's declaration); `null` only for `main-module-absent`.
+   */
+  sentence: number | null
+  /**
+   * Outside clauses: `unstated-fact` (a fact a ground step relies on is neither written nor
+   * stated by an attribute under its decided default), `equated-constructor` (an equation
+   * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`.
+   * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
+   * `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
+   * `main-module-absent`, `import-absent`.
+   */
+  clause: string
+  /** For `unstated-fact` and `fact-in-unread-axiom`: the fact; else `null`. */
+  fact: 'one-value' | 'one-way' | 'apart' | null
+  /**
+   * For `unread-axiom`: its form, `overload`, `anywhere-equation`, `named-silence`, or the
+   * connective at its top followed by its spine equation's left connective
+   * (`implies>equals(ceil)`); else `null`.
+   */
+  form: string | null
+  /**
+   * The symbols it is about: the symbol (and, for `apart`, the other); the equated constructor;
+   * the overload's two. A `fact-in-unread-axiom` ends with the unread axiom as `module#index`.
+   */
+  symbols: string[]
+}
+
+/** The boundary checker's verdict on a text (`kompileBoundary`). */
+export interface KoreBoundary {
+  /** Outside where `outside` is not empty, else unjudged where `unjudged` is not empty. */
+  verdict: 'inside' | 'outside' | 'unjudged'
+  outside: KoreBoundaryReason[]
+  /** Listed whatever the verdict, also when it is outside. */
+  unjudged: KoreBoundaryReason[]
+  /** Each sentence set aside as a registered repair (t35, t100, t446). */
+  repairs: { module: string; sentence: number; entry: string }[]
+  /** The modules reached from the main module, in the order the text writes them. */
+  scope: string[]
+}
+
+/**
+ * Whether the part of the KORE definition `definitionText` reached from `mainModule` by its
+ * imports is inside the boundary where kore.k owes values, as far as k-rust-kore's first slice
+ * of the checker reads it (`kore::boundary`): `inside`, `outside` for a failed clause of the
+ * decided boundary, or `unjudged` where the checker does not read the whole scope. The ground
+ * start clause is the caller's: a definition carries no start. Throws where the text does not
+ * parse.
+ */
+export function kompileBoundary(definitionText: string, mainModule: string): KoreBoundary {
+  return JSON.parse(kompileBoundaryNative(definitionText, mainModule)) as KoreBoundary
 }
 
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */

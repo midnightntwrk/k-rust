@@ -1,5 +1,6 @@
 //! Node-API bindings for the user-facing parts of the `k-rust` frontend.
 
+mod boundary;
 mod build_identity;
 // The campaign specification reader, shared with `k-rust-wasm`, whose tests pin it to the fuzz
 // library (this crate's Rust code has no test harness: it links against Node's symbols).
@@ -1723,6 +1724,14 @@ pub fn mark_free_constructors_native(definition_text: String) -> Result<String> 
 #[napi]
 pub fn kompile_shape_native(definition_text: String) -> Result<String> {
     form_rewrites::kompile_shape(&definition_text).map_err(napi_error)
+}
+
+/// The boundary checker's verdict on the part of the KORE definition `definition_text` reached
+/// from `main_module` by its imports, as JSON `{ verdict, outside, unjudged, repairs, scope }`
+/// (`boundary::kompile_boundary`). A text that does not parse is an error.
+#[napi]
+pub fn kompile_boundary_native(definition_text: String, main_module: String) -> Result<String> {
+    boundary::kompile_boundary(&definition_text, &main_module).map_err(napi_error)
 }
 
 /// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
