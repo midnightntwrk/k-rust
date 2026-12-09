@@ -5554,9 +5554,16 @@ module KORE-NATIVE
                 | ctorSelected(Map, Map, KoreSymbolId)         [function, total, symbol(ctorSelected)]
                 | ctorDecl(KItem)                            [function, total, symbol(ctorDecl)]
                 | ctorExcluded(Map, KoreSymbolId)              [function, total, symbol(ctorExcluded)]
+                | ctorSelectedBy(Bool, Map, KoreSymbolId)      [function, total, symbol(ctorSelectedBy)]   // ctorDecl's value, attributes, F
   rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)
-  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorDecl(Sy:Map [ F ] orDefault F) andBool notBool ctorExcluded(At, F) requires F in_keys(Sy)
+  // SYMHAS (cost only): ctorExcluded asks seven attribute lookups (fnAttr and six symHas), and most
+  // symbols ctorSelected is asked of are hooked-symbol or alias sentences, where ctorDecl is false.
+  // So ctorExcluded is reached by one rule per value of ctorDecl (ANDSC3's second form, the file's
+  // header): false andBool X is false and true andBool X is X, whatever X's value.
+  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorSelectedBy(ctorDecl(Sy:Map [ F ] orDefault F), At, F) requires F in_keys(Sy)
   rule ctorSelected(_, _, _) => false [owise]
+  rule ctorSelectedBy(false, _, _) => false
+  rule ctorSelectedBy(true, At, F:KoreSymbolId) => notBool ctorExcluded(At, F)
   rule ctorDecl(sym(_, _, R:KoreSort, false)) => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule ctorDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
   rule ctorExcluded(At, F:KoreSymbolId)
@@ -10588,6 +10595,7 @@ module KORE-NATIVE
   syntax Set    ::= wclVerdicts(Facts, List)                        [function, total, symbol(wclVerdicts)]   // the facts, the stated List
   syntax WieAcc ::= wclRead(Facts, List, Int, WieAcc)               [function, total, symbol(wclRead)]   // the facts, the laws and instances, the place, ..
   syntax List   ::= wclSens(Facts, List, List)                      [function, total, symbol(wclSens)]   // the facts, the stated List, the symbols to visit
+                  | wclSensW(Facts, Set, List)                      [function, total, symbol(wclSensW)]  // the facts, the written laws (wclWrSet), the symbols to visit
                   | wclAt(Facts, KoreSymbolId, KItem, WclOn)        [function, total, symbol(wclAt)]     // the facts, c, c's declaration, the laws read
                   | wclComm(Set, KoreSymbolId, KoreSymbolId, List)  [function, total, symbol(wclComm)] // the apart Set, c, g, S's constants
                   | wclConsts(Map, KoreSort, List)                  [function, total, symbol(wclConsts)] // symbols, S, the symbols to visit
@@ -10623,6 +10631,7 @@ module KORE-NATIVE
   // base, and native/controls/c5003-krustport-written-idem-meets-apart-nomodel names t836 alone.
   syntax Set  ::= wlwVerdicts(Facts, List)                  [function, total, symbol(wlwVerdicts)]   // the facts, the stated List
   syntax List ::= wclWrLaws(Facts, List, List, Bool)        [function, total, symbol(wclWrLaws)]     // the facts, the stated List, the symbols to visit, the convention's laws left out
+                | wclWrLawsW(Facts, Set, List, Bool)        [function, total, symbol(wclWrLawsW)]    // the facts, the written laws (wclWrSet), the symbols to visit, the convention's laws left out
   syntax Bool ::= wclRepl()                                 [function, total, symbol(wclRepl)]
                 | wclConvAt(Map, Map, KoreSymbolId, KoreId) [function, total, symbol(wclConvAt)]     // symbols, attributes, c, the attribute
   rule [convlaw3-convention-replaces-written]: wclRepl() => true
@@ -10630,31 +10639,33 @@ module KORE-NATIVE
     => wclChain(facts(Fu, Di, In, At, Sy), wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), false), .List,
                 wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
   rule wlwVerdicts(_, _) => .Set [owise]
-  rule wclWrLaws(_, _, .List, _) => .List
-  rule wclWrLaws(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L, X:Bool)
+  rule wclWrLaws(Fa, St, Ls, X) => wclWrLawsW(Fa, wclWrSet(St), Ls, X)
+  rule wclWrLawsW(_, _, .List, _) => .List
+  rule wclWrLawsW(facts(Fu, Di, In, At, Sy), W, ListItem(F:KoreSymbolId) L, X:Bool)
     => wclIf(notBool fnAttr(At, F),
              wclLawsAt(F, Sy:Map [ F ] orDefault F,
-                       wclWritten(St, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
-                       wclWritten(St, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
-                       wclWritten(St, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
+                       wclWritten(W, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
+                       wclWritten(W, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
+                       wclWritten(W, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
                        false))
-       wclWrLaws(facts(Fu, Di, In, At, Sy), St, L, X)
-  rule wclWrLaws(Fa, St, ListItem(_) L, X) => wclWrLaws(Fa, St, L, X) [owise]
+       wclWrLawsW(facts(Fu, Di, In, At, Sy), W, L, X)
+  rule wclWrLawsW(Fa, W, ListItem(_) L, X) => wclWrLawsW(Fa, W, L, X) [owise]
   rule wclConvAt(Sy, At, F:KoreSymbolId, N:KoreId) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
   rule wclRead(_, .List, _, A) => A
   rule wclRead(Fa, ListItem(P:KorePattern) L, I, A) => wclRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
   rule wclRead(Fa, ListItem(wclOpen(F:KoreSymbolId)) L, I, wieAcc(Es, V))
     => wclRead(Fa, L, I +Int 1, wieAcc(Es, V |Set #if ctorConfWritten(Fa, F) #then SetItem(wieUnd) #else .Set #fi))
   rule wclRead(Fa, ListItem(_) L, I, A) => wclRead(Fa, L, I, A) [owise]
-  rule wclSens(_, _, .List) => .List
-  rule wclSens(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L)
+  rule wclSens(Fa, St, Ls) => wclSensW(Fa, wclWrSet(St), Ls)
+  rule wclSensW(_, _, .List) => .List
+  rule wclSensW(facts(Fu, Di, In, At, Sy), W, ListItem(F:KoreSymbolId) L)
     => wclAt(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F,
-             wclOn(symHasNamed(At, F, #token("assoc", "KoreId")) andBool notBool wclWritten(St, F, "assoc"),
-                   symHasNamed(At, F, #token("comm", "KoreId")) andBool notBool wclWritten(St, F, "comm"),
-                   symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool wclWritten(St, F, "idem")))
-       wclSens(facts(Fu, Di, In, At, Sy), St, L)
+             wclOn(symHasNamed(At, F, #token("assoc", "KoreId")) andBool notBool wclWritten(W, F, "assoc"),
+                   symHasNamed(At, F, #token("comm", "KoreId")) andBool notBool wclWritten(W, F, "comm"),
+                   symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool wclWritten(W, F, "idem")))
+       wclSensW(facts(Fu, Di, In, At, Sy), W, L)
     requires convLawAt(Sy, At, F)
-  rule wclSens(Fa, St, ListItem(_) L) => wclSens(Fa, St, L) [owise]
+  rule wclSensW(Fa, W, ListItem(_) L) => wclSensW(Fa, W, L) [owise]
   rule wclAt(_, _, _, wclOn(false, false, false)) => .List
   rule wclAt(_:Facts, F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _), wclOn(As:Bool, Co:Bool, Id:Bool))
     => wclIf(As,
@@ -10669,16 +10680,34 @@ module KORE-NATIVE
   rule wclAt(_, F:KoreSymbolId, _, _) => ListItem(wclOpen(F)) [owise]
   // A written law (wclWritten, above): a no-claim \equals of the law's exact form at F, its sides
   // read up to kompile's \and(_, \top) (andTop), in either order.
-  syntax Bool ::= wclWritten(List, KoreSymbolId, String)                  [function, total, symbol(wclWritten)]   // the stated List, c, the law
-                | wclIs(KorePattern, KoreSymbolId, String)                [function, total, symbol(wclIs)]
+  // WCLONCE (2026-12-10): the stated List is read once per wclSens or wclWrLaws call (wclWrSet: the
+  // laws written, wclW(c, the law)), where every symbol visited read it three times (once per law,
+  // each a walk of every stated sentence). wclWritten(W, F, N) is wclW(F, N) in W, the value of the
+  // walk it replaces: "some stated sentence, no simplification, is \equals(X, Y) with wclIsEq at
+  // (X', Y', F, N) or at (Y', X', F, N)", X' and Y' the sides read up to andTop. Each rule of wclIsEq
+  // that gives true has a first argument headed by its third, F, and names its law N; its [owise]
+  // rule gives false. So the pairs (F, N) at which a sentence is such an \equals are exactly those
+  // wclWhich lists: each side as the first argument, its head as F, each law as N, kept where
+  // wclIsEq holds; and the walk's disjunction over the sentences is membership in their union.
+  syntax Bool ::= wclWritten(Set, KoreSymbolId, String)                   [function, total, symbol(wclWritten)]   // the written laws, c, the law
                 | wclIsEq(KorePattern, KorePattern, KoreSymbolId, String) [function, total, symbol(wclIsEq)]
-  rule wclWritten(.List, _, _) => false
-  rule wclWritten(ListItem(stated(_, P:KorePattern, As:List)) L, F:KoreSymbolId, N:String)
-    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool wclIs(P, F, N)) orBool wclWritten(L, F, N)
-  rule wclWritten(ListItem(_) L, F:KoreSymbolId, N:String) => wclWritten(L, F, N) [owise]
-  rule wclIs(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), F:KoreSymbolId, N:String)
-    => wclIsEq(andTop(X), andTop(Y), F, N) orBool wclIsEq(andTop(Y), andTop(X), F, N)
-  rule wclIs(_, _, _) => false [owise]
+  syntax WclW ::= wclW(KoreSymbolId, String)                              [symbol(wclW)]          // c, the law
+  syntax Set  ::= wclWrSet(List)                                          [function, total, symbol(wclWrSet)]     // the stated List
+                | wclWhich(KorePattern)                                   [function, total, symbol(wclWhich)]
+                | wclWhichEq(KorePattern, KorePattern)                    [function, total, symbol(wclWhichEq)]
+                | wclWhichAt(KorePattern, KorePattern, String)            [function, total, symbol(wclWhichAt)]
+  rule wclWritten(W, F:KoreSymbolId, N:String) => wclW(F, N) in W
+  rule wclWrSet(.List) => .Set
+  rule wclWrSet(ListItem(stated(_, P:KorePattern, As:List)) L)
+    => #if hasNamed(As, #token("simplification", "KoreId")) #then .Set #else wclWhich(P) #fi |Set wclWrSet(L)
+  rule wclWrSet(ListItem(_) L) => wclWrSet(L) [owise]
+  rule wclWhich(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))
+    => wclWhichEq(andTop(X), andTop(Y)) |Set wclWhichEq(andTop(Y), andTop(X))
+  rule wclWhich(_) => .Set [owise]
+  rule wclWhichEq(A, B) => wclWhichAt(A, B, "assoc") |Set wclWhichAt(A, B, "comm") |Set wclWhichAt(A, B, "idem")
+  rule wclWhichAt(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), B, N)
+    => #if wclIsEq(`kore'App`(F, Ss, Ps), B, F, N) #then SetItem(wclW(F, N)) #else .Set #fi
+  rule wclWhichAt(_, _, _) => .Set [owise]
   rule wclIsEq(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns))),
                `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(Y, S), `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns))), F, "comm")
     => X =/=K Y
@@ -14616,6 +14645,7 @@ module KORE-NATIVE
                 | njInjApartIn(Facts, KoreSort, KorePatterns, List)           [function, total, symbol(njInjApartIn)]    // .., S, the disjuncts, the declared symbols
                 | njInjApartAll(Facts, KoreSort, KoreSymbolId, KorePatterns)  [function, total, symbol(njInjApartAll)]   // .., S, c, the disjuncts
                 | njInjApartOne(Facts, KoreSort, KoreSymbolId, KorePattern)   [function, total, symbol(njInjApartOne)]
+                | njInjApartC(Bool, Facts, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njInjApartC)]   // C in Fu, .., S, c, the disjuncts
   rule njInjNoModelIn(_, .List) => false
   rule njInjNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjApartAt(Fa, P) orElseBool njInjNoModelIn(Fa, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -14627,9 +14657,16 @@ module KORE-NATIVE
   rule njInjOne(someSym(_)) => true
   rule njInjOne(_) => false [owise]
   rule njInjApartIn(_, _, _, .List) => false
+  // SYMHAS (cost only): the walk visits every declared symbol c, and njInjApartAll reads every
+  // disjunct at each (an injection's through injCtorApart's attribute lookups). It is reached by one
+  // rule per value of C in Fu (ANDSC3's second form, the file's header): false andBool X is false
+  // and true andBool X is X, whatever X's value. The rule t400-nojunk-inj-apart-unvalued's walk
+  // below takes the other value of the same test, so each symbol's disjuncts are read in one walk.
   rule njInjApartIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
-    => (C in Fu andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds)) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
+    => njInjApartC(C in Fu, facts(Fu, Di, In, At, Sy), S, C, Ds) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
   rule njInjApartIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjApartIn(Fa, S, Ds, L) [owise]
+  rule njInjApartC(false, _, _, _, _) => false
+  rule njInjApartC(true, Fa, S:KoreSort, C:KoreSymbolId, Ds:KorePatterns) => njInjApartAll(Fa, S, C, Ds)
   rule njInjApartAll(_, _, _, .KorePatterns) => true
   rule njInjApartAll(Fa, S:KoreSort, C:KoreSymbolId, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
     => njInjApartOne(Fa, S, C, D) andBool njInjApartAll(Fa, S, C, Ds)
@@ -14679,6 +14716,8 @@ module KORE-NATIVE
   syntax Bool ::= njInjCtorNoModelIn(Facts, List)                             [function, total, symbol(njInjCtorNoModelIn)]
                 | njInjCtorAt(Facts, KorePattern)                             [function, total, symbol(njInjCtorAt)]
                 | njInjCtorIn(Facts, KoreSort, KorePatterns, List)            [function, total, symbol(njInjCtorIn)]     // .., S, the disjuncts, the declared symbols
+                | njInjCtorC(Bool, Facts, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njInjCtorC)]    // C in Fu, .., S, c, the disjuncts
+                | njInjCtorBy(Bool, Facts, KoreSymbolId)                      [function, total, symbol(njInjCtorBy)]     // njInjApartAll's value, .., c
   rule njInjCtorNoModelIn(_, .List) => false
   rule njInjCtorNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjCtorAt(Fa, P) orElseBool njInjCtorNoModelIn(Fa, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -14688,10 +14727,19 @@ module KORE-NATIVE
     requires notBool njAllBottom(Ds) andBool njInjOne(injSymIn(At, symIds(At)))
   rule njInjCtorAt(_, _) => false [owise]
   rule njInjCtorIn(_, _, _, .List) => false
+  // SYMHAS (cost only): the conjunction notBool C in Fu andBool ctorSelected andBool njInjApartAll is
+  // reached by one rule per value of C in Fu, then of njInjApartAll (ANDSC3's second form, the
+  // file's header), so ctorSelected's attribute lookups are asked only of a symbol outside Fu whose
+  // disjuncts all pass. andBool is commutative on Bools and every operand was read before, so at
+  // each value the rules give the conjunction: false andBool X is false, true andBool X is X.
   rule njInjCtorIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
-    => (notBool C in Fu andBool ctorSelected(Sy, At, C) andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds))
+    => njInjCtorC(C in Fu, facts(Fu, Di, In, At, Sy), S, C, Ds)
        orElseBool njInjCtorIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
   rule njInjCtorIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjCtorIn(Fa, S, Ds, L) [owise]
+  rule njInjCtorC(true, _, _, _, _) => false
+  rule njInjCtorC(false, Fa, S:KoreSort, C:KoreSymbolId, Ds:KorePatterns) => njInjCtorBy(njInjApartAll(Fa, S, C, Ds), Fa, C)
+  rule njInjCtorBy(false, _, _) => false
+  rule njInjCtorBy(true, facts(_, _, _, At, Sy), C:KoreSymbolId) => ctorSelected(Sy, At, C)
   // A written equation of a valued term t401's convention sets apart from an injection, to that
   // injection's term (WREQINJ; kk:t401-inj-ctor-distinct [ruling.kore] (7)). Let a written axiom
   // (no simplification{}()) state c() = inj{A, S}(t), either side first: the bare \equals{S, R},
@@ -38145,6 +38193,7 @@ module KORE-NATIVE
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+                | t401SelectedBy(Bool, Map, Set, KoreSymbolId)        [function, total, symbol(t401SelectedBy)]   // t401Decl's value, attributes, facts, c
   // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
     => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
@@ -38160,9 +38209,16 @@ module KORE-NATIVE
     => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
        andBool t401Selected(Sy, At, Fu, C, S)
   rule injCtorApart(_, _, _, _, _) => false [owise]
-  rule t401Selected(Sy, At, Fu, C:KoreSymbolId, S:KoreSort) => t401Decl(Sy:Map [ C ] orDefault C, S) andBool notBool t401Excluded(At, Fu, C)
+  // SYMHAS (cost only): t401Excluded asks nine attribute lookups (ctorExcluded's seven, idem and
+  // unit), and t401Decl is false at every symbol whose declared result is not S, which is most of
+  // the symbols the no-junk walks ask of (njInjApartOne, through injCtorApart). So t401Excluded is
+  // reached by one rule per value of t401Decl (ANDSC3's second form, the file's header): false
+  // andBool X is false and true andBool X is X, whatever X's value.
+  rule t401Selected(Sy, At, Fu, C:KoreSymbolId, S:KoreSort) => t401SelectedBy(t401Decl(Sy:Map [ C ] orDefault C, S), At, Fu, C)
     requires C in_keys(Sy)
   rule t401Selected(Sy, _, _, C:KoreSymbolId, _) => false requires notBool C in_keys(Sy)
+  rule t401SelectedBy(false, _, _, _) => false
+  rule t401SelectedBy(true, At, Fu, C:KoreSymbolId) => notBool t401Excluded(At, Fu, C)
   rule t401Decl(sym(.KoreSortVars, _, R:KoreSort, false), S:KoreSort) => R ==K S andBool S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule t401Decl(_, _) => false [owise]   // a hooked-symbol or alias sentence, or a sort parameter
   rule t401Excluded(At, Fu, C:KoreSymbolId)
