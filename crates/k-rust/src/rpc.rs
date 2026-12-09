@@ -1080,10 +1080,15 @@ impl RpcService {
                 // run's claims of the answer's kind; a sentence of the text has none.
                 //
                 // A no-junk bound that bears on a symbol only where the run meets it refuses
-                // where a leaf holds an application of it (NJONE-9 (2), `execution::met_in`).
+                // where a leaf holds an application of it (NJONE-9 (2), `execution::met_in`),
+                // a leaf that is a state the run met (`execution::met_at_halt`).
                 let text = k_rust::backend::execution::met_in(
                     &text,
-                    result.leaves.iter().map(|leaf| &leaf.pattern),
+                    result
+                        .leaves
+                        .iter()
+                        .filter(|leaf| k_rust::backend::execution::met_at_halt(&leaf.halt_reason))
+                        .map(|leaf| &leaf.pattern),
                 );
                 if let Some(withheld) =
                     k_rust::backend::execution::withheld(&result.contradicted_claims, &text)

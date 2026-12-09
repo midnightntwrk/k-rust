@@ -27,3 +27,11 @@ applied-blocks), {}.
 
 [[end]]
 nomodel = ["kk:t836-written-facts-no-denotation"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

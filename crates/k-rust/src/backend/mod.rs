@@ -4521,10 +4521,18 @@ impl Backend {
                     )),
                     (false, None) => Ok(execute_with_solver(definition, initial, options, solver)),
                 },
+                // The leaves that are states the run met (`execution::met_at_halt`).
                 |result| {
                     result
                         .as_ref()
-                        .map(|result| result.leaves.iter().map(|leaf| &leaf.pattern).collect())
+                        .map(|result| {
+                            result
+                                .leaves
+                                .iter()
+                                .filter(|leaf| execution::met_at_halt(&leaf.halt_reason))
+                                .map(|leaf| &leaf.pattern)
+                                .collect()
+                        })
                         .unwrap_or_default()
                 },
             )??;

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c135-kd400-one-value-unselected.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c84's, with d carrying anywhere{}(). One sort S; constants go and d of S, go carrying no
@@ -47,4 +48,4 @@ MODULE = "C135-KD400-ONE-VALUE-UNSELECTED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

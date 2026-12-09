@@ -905,8 +905,19 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
         &[],
         &[
             "unknown key \"other\"",
-            "module, argument, end, default_end and module_absent",
+            "module, argument, end, default_end, module_absent and p3",
         ],
+    );
+    // A `[[p3]]` record (a no-model claim with its evidence) states no end: the reader skips it.
+    assert_eq!(
+        control(
+            "module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n[[p3]]\nnomodel = [\"kk:t1-a\"]\nunder = \"strict\"\nevidence = \"argued\"\n",
+            &[],
+        ),
+        control(
+            "module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n",
+            &[]
+        ),
     );
     control_error(
         "module_absent = false\n[[end]]\nfinals = []\n",

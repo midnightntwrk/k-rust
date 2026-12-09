@@ -1,0 +1,152 @@
+// The state view's data (tracker 3.11 Q17): one record per program of the native kore.k's corpus, for the
+// matrix page to read. It reports recorded data and measured runs; it decides nothing. It sets no threshold
+// and makes no classification beyond what each field's source states, and every count it gives carries the
+// predicate that computes it (GLOBAL-PRACTICE-7; DECISIONS.md, the scripts line).
+//
+//   bun native/tools/stateview.ts --binding BINDING [--run RUN.json]... -o OUT.json
+//
+// BINDING is the napi binding's entry (crates/k-rust-napi/dist/index.js). Each RUN.json is a
+// `kink-flow run ... --baselines-only` (or `run`) document of native/FLOW.toml or native/LEGACY-FLOW.toml;
+// a program no run document names has no `observed`. OUT.json is written; nothing in the tree is.
+//
+// Sources, per field:
+//   - `source`: the program's directory. cases/ holds Haskell-backend kompile output of K 7.1.337
+//     (DECISIONS.md, 2026-12-09, "The legacy cases are not retired"): `real-output`. texts/, malformed/ and
+//     native/controls/ are written by hand: `hand-written`.
+//   - `boundary`: native/BOUNDARY.toml (native/tools/expect.ts's rule BOUNDARY), the verdict and the
+//     clauses its reasons map to.
+//   - `strict`: a control's end.toml strict [[end]] block's key, the strict run's recorded end, which no
+//     run computes (decision-3-1-2026-12-09.html, "The question"). Absent for other programs.
+//   - `documents`: each kink case document of the program. `run` is "default" for `kore-k.toml` and
+//     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
+//     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
+//     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
+//     whether the document also accepts unsupported(_) and open(_) (more than one element in `ends`).
+//   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
+//     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
+//     the declared end function (`answerFinished`, `answerRefused`, `answerUnsupported`).
+//   - `p3`: a control's [[p3]] records (native/tools/expect.ts's rule P3_RECORD): under, evidence, and the
+//     number of ids.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const corpusRoot = path.resolve(here, "..", "..");
+const DOCUMENT_NAME = /^kore-k(\.([^/]+)|-llvm)?\.toml$/;
+
+type Toml = Record<string, any>;
+const readToml = (file: string): Toml => Bun.TOML.parse(fs.readFileSync(file, "utf8")) as Toml;
+
+function main(): number {
+  const args = process.argv.slice(2);
+  let bindingPath: string | undefined;
+  let out: string | undefined;
+  const runs: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--binding") bindingPath = args[++i];
+    else if (args[i] === "--run") runs.push(args[++i]);
+    else if (args[i] === "-o") out = args[++i];
+    else { process.stderr.write(`stateview.ts: unknown argument ${args[i]}\n`); return 2; }
+  }
+  if (bindingPath === undefined || out === undefined) { process.stderr.write("stateview.ts: --binding and -o are required\n"); return 2; }
+  const binding = createRequire(import.meta.url)(path.resolve(bindingPath));
+  const head = (answer: string): string => {
+    const term = binding.parseKast(answer).kast.term;
+    return term.node === "KApply" ? term.label.name : term.node;
+  };
+
+  // Observed ends, by document path relative to the corpus root.
+  const observed = new Map<string, { run: string; verdict: string | null; kinds: string[] }>();
+  for (const file of runs) {
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    for (const p of doc.programs ?? []) {
+      const kinds = (p.ends ?? []).map((e: any) => e.facts?.kind ?? e.declared_by ?? e.class ?? "unknown");
+      observed.set(p.id, { run: path.basename(file), verdict: p.expectation?.verdict ?? null, kinds });
+    }
+  }
+
+  const boundary = readToml(path.join(corpusRoot, "native", "BOUNDARY.toml"));
+  const programs: any[] = [];
+  for (const p of boundary.program as Toml[]) {
+    const dir = path.join(corpusRoot, p.id);
+    const record: any = {
+      id: p.id,
+      source: p.id.startsWith("cases/") ? "real-output" : "hand-written",
+      boundary: { verdict: p.verdict, clauses: [...new Set((p.reasons ?? []).map((r: Toml) => r.clause).filter((c: unknown) => c !== undefined))].sort() },
+      documents: [] as any[],
+    };
+    const endFile = path.join(dir, "end.toml");
+    if (p.id.startsWith("native/controls/") && fs.existsSync(endFile)) {
+      const t = readToml(endFile);
+      const blocks = Array.isArray(t.end) ? t.end : [t.end];
+      const strict = blocks.find((b: Toml) => !b.readings || b.readings.length === 0);
+      const key = Object.keys(strict ?? {}).find((k) => !["readings", "defaults", "spurious"].includes(k));
+      if (key !== undefined) record.strict = key;
+      record.p3 = (t.p3 ?? []).map((r: Toml) => ({ under: r.under, evidence: r.evidence, ids: r.nomodel.length }));
+    }
+    for (const f of fs.readdirSync(dir).filter((f: string) => DOCUMENT_NAME.test(f)).sort()) {
+      const m = DOCUMENT_NAME.exec(f)!;
+      const doc = readToml(path.join(dir, f));
+      const ends = doc.expect.ends as Toml[];
+      const rel = `${p.id}/${f}`;
+      record.documents.push({
+        file: f,
+        run: m[2] === undefined ? "default" : "readings",
+        ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
+        expected: head(ends[0].cells.answer),
+        widened: ends.length > 1,
+        ...(observed.has(rel) ? { observed: observed.get(rel) } : {}),
+      });
+    }
+    programs.push(record);
+  }
+
+  // Counts, each with the predicate that computes it over `programs` (or over their documents).
+  const counts: { predicate: string; value: number }[] = [];
+  const tally = (predicate: string, n: number) => counts.push({ predicate, value: n });
+  for (const source of ["hand-written", "real-output"]) {
+    for (const verdict of ["inside", "outside", "unjudged"]) {
+      tally(`programs with source = ${source} and boundary.verdict = ${verdict}`, programs.filter((r) => r.source === source && r.boundary.verdict === verdict).length);
+    }
+  }
+  for (const verdict of ["inside", "outside", "unjudged"]) {
+    for (const kind of [...new Set(programs.map((r) => r.strict).filter((k) => k !== undefined))].sort()) {
+      const n = programs.filter((r) => r.boundary.verdict === verdict && r.strict === kind).length;
+      if (n > 0) tally(`controls with boundary.verdict = ${verdict} and strict (the strict [[end]] block's recorded key, run = strict) = ${kind}`, n);
+    }
+  }
+  const docs = programs.flatMap((r) => r.documents.map((d: any) => ({ r, d })));
+  const keys = (f: (x: any) => string) => [...new Set(docs.map(f))].sort();
+  for (const verdict of ["inside", "outside", "unjudged"]) {
+    for (const kind of keys((x) => x.d.expected)) {
+      for (const run of ["default", "readings"]) {
+        const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.expected === kind && x.d.run === run).length;
+        if (n > 0) tally(`documents with boundary.verdict = ${verdict}, run = ${run} and expected (the head of ends[0]) = ${kind}`, n);
+      }
+    }
+  }
+  for (const verdict of ["inside", "outside", "unjudged"]) {
+    for (const v of keys((x) => String(x.d.observed?.verdict ?? "not run"))) {
+      const n = docs.filter((x) => x.r.boundary.verdict === verdict && String(x.d.observed?.verdict ?? "not run") === v).length;
+      if (n > 0) tally(`documents with boundary.verdict = ${verdict} and observed.verdict (kink's expectation verdict; "not run" where no --run names it) = ${v}`, n);
+    }
+    for (const k of [...new Set(docs.flatMap((x) => x.d.observed?.kinds ?? []))].sort()) {
+      const n = docs.filter((x) => x.r.boundary.verdict === verdict && (x.d.observed?.kinds ?? []).includes(k)).length;
+      if (n > 0) tally(`documents with boundary.verdict = ${verdict} and some baseline end whose observed kind = ${k}`, n);
+    }
+  }
+  for (const under of ["strict", "default"]) {
+    for (const evidence of ["argued", "certified", "proved", "unknown"]) {
+      const n = programs.filter((r) => (r.p3 ?? []).some((x: any) => x.under === under && x.evidence === evidence)).length;
+      if (n > 0) tally(`controls with a [[p3]] record under = ${under} and evidence = ${evidence}`, n);
+    }
+  }
+  fs.writeFileSync(out, JSON.stringify({ format: "kore-native-state-view/1", checker: boundary.checker, runs: runs.map((r) => path.basename(r)), counts, programs }, null, 1) + "\n");
+  process.stdout.write(`wrote ${programs.length} programs, ${docs.length} documents, ${counts.length} counts to ${out}\n`);
+  return 0;
+}
+
+process.exit(main());
