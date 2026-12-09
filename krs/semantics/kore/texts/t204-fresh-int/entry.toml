@@ -15,7 +15,8 @@ statement = "freshInt is no hooked symbol: it is a total function of the INT mod
 reason = """
 (1) domains.md:1456-1457 declares freshInt(Int) with freshGenerator, function, total and private, and no hook attribute, and gives it the one rule freshInt(I:Int) => I, an equation of the function at every integer I.
 (2) So freshInt(i) = i at every integer i, and total agrees with it (user_manual.md:546-551).
-(3) A function marked freshGenerator is the converter K uses to turn a fresh Int into a value of the sort of a !-variable (user_manual.md:585-588)."""
+(3) A function marked freshGenerator is the converter K uses to turn a fresh Int into a value of the sort of a !-variable (user_manual.md:585-588).
+(4) The attribute itself states no fact: the text's sentences are those of the text without it. Choosing the converter for a !-variable is work kompile does before the KORE text exists, which carries the converter's applications in its rules, and what holds of freshInt is its declaration and its equation, (1) and (2). Over the 440 distinct reference kompile outputs the attribute marks 451 symbols, every one declared function (k-rust-a8, 2026-12-09, tracker 3.11 Q15; the D0 attribute table)."""
 
 [[ruling.basis]]
 source = "builtin-module"
