@@ -4,7 +4,7 @@ use super::Undefinedness;
 use num_bigint::{BigInt, Sign};
 use num_traits::ToPrimitive;
 
-use k_rust_kore::kore::ast::KoreString;
+use k_rust_kore::kore::ast::{KoreString, TextForm};
 use k_rust_kore::kore::string::LiteralEncoding;
 use k_rust_kore::names::BuiltinSort;
 
@@ -154,13 +154,13 @@ fn concatenate(arguments: &[Term]) -> HookResult<BuiltinResult> {
 ///   given, before any clamping.
 fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.substr", arguments, 3)?;
-    let Some(value) = read_string(&arguments[0]) else {
+    let Some(value) = read_indexed(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some((start, end)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let length = BigInt::from(value.chars().count());
+    let length = BigInt::from(value.length());
     if start > end {
         return start_after_end(&arguments[1]);
     }
@@ -186,8 +186,57 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
             &arguments[1],
         );
     }
-    let substring = code_points(value, &start, &end);
+    let substring = value.code_points(&start, &end);
     Ok(BuiltinResult::Value(string_term(substring)))
+}
+
+/// A `String` value's code points, read for `STRING.length` and `STRING.substr`, which index
+/// them ([`read_indexed`]).
+#[derive(Clone, Copy)]
+enum Indexed<'a> {
+    /// A payload of ASCII bytes alone ([`TextForm::Ascii`]). Each byte below 0x80 is a whole
+    /// UTF-8 sequence, one code point, so the code point at index `i` is the byte at offset `i`
+    /// and the value has as many code points as bytes: indices are byte offsets, read in O(1),
+    /// with no pass over the text.
+    Ascii(&'a [u8]),
+    /// Any other UTF-8 payload ([`TextForm::Utf8`]): a code point may take several bytes, so
+    /// indices are found by walking the code points ([`code_points`]).
+    Text(&'a str),
+}
+
+impl<'a> Indexed<'a> {
+    /// The number of code points (kk:t713-string-code-point-above-255, settled).
+    fn length(self) -> usize {
+        match self {
+            Self::Ascii(bytes) => bytes.len(),
+            Self::Text(text) => text.chars().count(),
+        }
+    }
+
+    /// The code points at the indices of `[start..end)` that exist: both ends clamped into
+    /// `[0, lengthString(value)]`, as integers of any size. On an ASCII payload an index is
+    /// its byte offset, so the clamped indices slice the bytes directly; the slice is ASCII, so
+    /// UTF-8, and reading it as text checks only its own bytes.
+    fn code_points(self, start: &BigInt, end: &BigInt) -> &'a str {
+        match self {
+            Self::Ascii(bytes) => {
+                let offset = |index: &BigInt| {
+                    if index.sign() == Sign::Minus {
+                        return 0;
+                    }
+                    index
+                        .to_usize()
+                        .map_or(bytes.len(), |unit| unit.min(bytes.len()))
+                };
+                let (start, end) = (offset(start), offset(end));
+                if start >= end {
+                    return "";
+                }
+                std::str::from_utf8(&bytes[start..end]).expect("ASCII bytes are UTF-8")
+            }
+            Self::Text(text) => code_points(text, start, end),
+        }
+    }
 }
 
 /// The code points of `value` at the indices of `[start..end)` that exist: both ends clamped
@@ -217,16 +266,16 @@ fn code_points<'a>(value: &'a str, start: &BigInt, end: &BigInt) -> &'a str {
 /// [`start_after_end`] is.
 fn characters_in_range(
     point: crate::open_point::OpenPoint,
-    value: &str,
+    value: Indexed<'_>,
     (start, end): (&BigInt, &BigInt),
     at: &Term,
 ) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::CHARACTERS_IN_RANGE).then(|| {
-            Stated::Answer(BuiltinResult::Value(string_term(code_points(
-                value, start, end,
-            ))))
+            Stated::Answer(BuiltinResult::Value(string_term(
+                value.code_points(start, end),
+            )))
         })
     })
 }
@@ -273,13 +322,10 @@ fn empty_at_open_point(
 
 fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.length", arguments, 1)?;
-    let Some(value) = read_string(&arguments[0]) else {
+    let Some(value) = read_indexed(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // The number of code points (kk:t713-string-code-point-above-255, settled).
-    Ok(BuiltinResult::Value(int_term(BigInt::from(
-        value.chars().count(),
-    ))))
+    Ok(BuiltinResult::Value(int_term(BigInt::from(value.length()))))
 }
 
 /// `countAllOccurrences(S, N)` is the number of occurrences of `N` in `S` found from the left,
@@ -1191,13 +1237,31 @@ fn saturating_i64(value: &BigInt) -> i64 {
 /// Float). Every reader stores them so; a payload built otherwise is not a `String` value these
 /// hooks evaluate.
 pub(super) fn read_string(term: &Term) -> Option<&str> {
+    string_payload(term)?.as_utf8().ok()
+}
+
+/// [`read_string`]'s value, read for indexing ([`Indexed`]): `None` exactly where
+/// [`read_string`] gives `None`, since the payload's [`TextForm`] is `NotUtf8` exactly where
+/// `as_utf8` fails. The form is kept on the payload, so a value indexed again (a scan calling
+/// `lengthString` and `substrString` once per character) does not read its bytes again.
+fn read_indexed(term: &Term) -> Option<Indexed<'_>> {
+    let value = string_payload(term)?;
+    match value.text_form() {
+        TextForm::NotUtf8 => None,
+        TextForm::Ascii => Some(Indexed::Ascii(value.as_bytes())),
+        TextForm::Utf8 => value.as_utf8().ok().map(Indexed::Text),
+    }
+}
+
+/// The payload of a `String` domain value ([`read_string`]), before it is read as text.
+fn string_payload(term: &Term) -> Option<&KoreString> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
     if !super::reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
         return None;
     }
-    value.as_utf8().ok()
+    Some(value)
 }
 
 fn string_term(value: impl AsRef<str>) -> Term {
@@ -1207,6 +1271,54 @@ fn string_term(value: impl AsRef<str>) -> Term {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// On an ASCII payload, indexing by byte offset gives what walking the code points gives:
+    /// the same length and, at every pair of indices from below 0 to past the end, the same
+    /// substring. Every string over a small ASCII alphabet up to length 4 is checked, and one
+    /// UTF-8 payload takes the walk.
+    #[test]
+    fn ascii_indexing_by_byte_agrees_with_the_code_point_walk() {
+        let alphabet = ['a', 'Z', ' ', '\u{7f}', '\0'];
+        let mut texts = vec![String::new()];
+        let mut frontier = vec![String::new()];
+        for _ in 0..4 {
+            frontier = frontier
+                .iter()
+                .flat_map(|text| alphabet.iter().map(move |c| format!("{text}{c}")))
+                .collect();
+            texts.extend(frontier.iter().cloned());
+        }
+        for text in &texts {
+            let term = string_term(text);
+            let indexed = read_indexed(&term).expect("a String value");
+            assert!(matches!(indexed, Indexed::Ascii(_)));
+            assert_eq!(indexed.length(), text.chars().count());
+            let bound = i64::try_from(text.len()).unwrap();
+            for start in -2..=bound + 2 {
+                for end in -2..=bound + 2 {
+                    let (start, end) = (BigInt::from(start), BigInt::from(end));
+                    assert_eq!(
+                        indexed.code_points(&start, &end),
+                        code_points(text, &start, &end),
+                        "{text:?} [{start}..{end})"
+                    );
+                }
+            }
+            let huge = BigInt::from(u128::MAX);
+            assert_eq!(
+                indexed.code_points(&BigInt::from(0), &huge),
+                code_points(text, &BigInt::from(0), &huge)
+            );
+        }
+        let term = string_term("a\u{1f980}\u{e9}");
+        let indexed = read_indexed(&term).expect("a String value");
+        assert!(matches!(indexed, Indexed::Text(_)));
+        assert_eq!(indexed.length(), 3);
+        assert_eq!(
+            indexed.code_points(&BigInt::from(1), &BigInt::from(3)),
+            "\u{1f980}\u{e9}"
+        );
+    }
 
     /// A `String` term compared with itself takes the comparison's value at equal operands only
     /// where it denotes one string (ruling a8, which sites ask t400 (3')). A variable does in

@@ -2166,3 +2166,155 @@ fn try_killer_cli_parsing_and_conflict_rules() {
     assert!(parse(&["--try", "m1=p1", "--from", "doc.json", "--lock", "k.lock"]).is_err());
     assert!(parse(&["--try", "m1=p1", "--full", "--program", "p1"]).is_err());
 }
+
+#[test]
+fn infrastructure_detail_surfaces_on_executed_entries_and_mutant_scope_failures() {
+    use kink_campaign::{
+        CallRecording, ExecutionFailureKind, MutantId, MutantPlan, MutantReport, MutantRun,
+        MutantScopeFailure, MutantStatus, RunNotes, SideRun, TestEvidence, TestPlan, TestRun,
+    };
+    use kink_patch::Withdrawal;
+
+    let evidence = |id: &str, detail: Option<&str>| TestEvidence {
+        test_id: id.into(),
+        run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
+        notes: RunNotes {
+            infrastructure_detail: detail.map(str::to_owned),
+            ..RunNotes::default()
+        },
+        ends: BTreeSet::new(),
+        undefined_steps: false,
+        one_sided_ends: BTreeSet::new(),
+        stop_ends: BTreeSet::new(),
+        end_readings: BTreeMap::new(),
+        payloads: BTreeMap::new(),
+    };
+
+    let live = LiveCall {
+        mutant: MutantRun {
+            same_as: None,
+            operator: "edit".into(),
+            written_sentences: Vec::new(),
+            plan: MutantPlan {
+                selection: None,
+                mutant_id: MutantId(0),
+                tests: vec![
+                    TestPlan {
+                        test_id: "with_detail".into(),
+                        run: TestRun::Failed(ExecutionFailureKind::Infrastructure),
+                    },
+                    TestPlan {
+                        test_id: "without_detail".into(),
+                        run: TestRun::Failed(ExecutionFailureKind::Infrastructure),
+                    },
+                    TestPlan {
+                        test_id: "blank_detail".into(),
+                        run: TestRun::Failed(ExecutionFailureKind::Infrastructure),
+                    },
+                ],
+                mutant_failure: None,
+                claims: Withdrawal::default(),
+                inconsistent_pairs: Vec::new(),
+            },
+            report: MutantReport {
+                mutant_id: MutantId(0),
+                status: MutantStatus::Error,
+                executed_test_ids: vec![
+                    "with_detail".into(),
+                    "without_detail".into(),
+                    "blank_detail".into(),
+                ],
+                killing_test_ids: Vec::new(),
+                skipped_test_ids: Vec::new(),
+                claims: Withdrawal::default(),
+                inconsistent_pairs: Vec::new(),
+            },
+            evidence: vec![
+                evidence(
+                    "with_detail",
+                    Some("backend error: short-circuit judgement failed"),
+                ),
+                evidence("without_detail", None),
+                evidence("blank_detail", Some("   ")),
+            ],
+            infrastructure_detail: None,
+        },
+        order: vec![0, 1, 2],
+        witness: None,
+        baseline: Vec::new(),
+        recording: CallRecording::default(),
+        edited: BTreeSet::new(),
+        differences: BTreeMap::new(),
+    };
+
+    let entries = executed_entries(
+        &live,
+        &EndReader::with_symbols(&[], &[], ["", "", ""], ["", "", ""]),
+        &["exit-stop", "whole-term"],
+        Budget::default(),
+        None,
+    );
+    assert_eq!(entries.len(), 3);
+    assert_eq!(
+        entries[0]["cause"],
+        "the backend failed during the mutant's run: backend error: short-circuit judgement failed"
+    );
+    assert_eq!(
+        entries[1]["cause"],
+        "the backend failed during the mutant's run"
+    );
+    assert_eq!(
+        entries[2]["cause"],
+        "the backend failed during the mutant's run"
+    );
+
+    // Per-test Infrastructure failure remains uncacheable regardless of detail.
+    assert_eq!(
+        crate::outcomes::cacheable(
+            &TestRun::Failed(ExecutionFailureKind::Infrastructure),
+            Some(&live.mutant.evidence[0].notes),
+        ),
+        None
+    );
+
+    // Mutant-scope infrastructure detail helper extracts trimmed detail only on Infrastructure,
+    // and `record_row_infrastructure_detail` records it on a row without clobbering existing detail.
+    let mut scope_run = live.mutant.clone();
+    scope_run.plan.mutant_failure = Some(MutantScopeFailure::Infrastructure);
+    scope_run.infrastructure_detail = Some("  building backend: boom  ".into());
+    assert_eq!(
+        super::kill::infrastructure_detail(&scope_run),
+        Some("building backend: boom")
+    );
+    let mut row = serde_json::Map::new();
+    super::kill::record_row_infrastructure_detail(&mut row, &scope_run);
+    assert_eq!(row["detail"], "building backend: boom");
+    scope_run.infrastructure_detail = Some("later detail".into());
+    super::kill::record_row_infrastructure_detail(&mut row, &scope_run);
+    assert_eq!(row["detail"], "building backend: boom");
+    scope_run.plan.mutant_failure = Some(MutantScopeFailure::Rejected);
+    assert_eq!(super::kill::infrastructure_detail(&scope_run), None);
+
+    // Secondary projection failure reason appends underlying Infrastructure detail.
+    assert_eq!(
+        super::projections::failed_projection_reason(
+            ExecutionFailureKind::Infrastructure,
+            Some(&live.mutant.evidence[0]),
+        ),
+        "the mutant's run failed (`infrastructure`): backend error: short-circuit judgement failed"
+    );
+    assert_eq!(
+        super::projections::failed_projection_reason(
+            ExecutionFailureKind::Infrastructure,
+            Some(&live.mutant.evidence[1]),
+        ),
+        "the mutant's run failed (`infrastructure`)"
+    );
+    assert_eq!(
+        super::projections::failed_projection_reason(
+            ExecutionFailureKind::TimeLimit,
+            Some(&live.mutant.evidence[0]),
+        ),
+        "the mutant's run failed (`time-limit`)"
+    );
+}

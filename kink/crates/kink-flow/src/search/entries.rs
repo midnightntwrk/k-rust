@@ -223,6 +223,12 @@ fn entry_cause(
             "{cause}; the mutant's run: {}",
             crate::exclusion::readings_text(&evidence.notes.short_circuit_readings)
         ),
+        (Some(evidence), TestRun::Failed(kink_campaign::ExecutionFailureKind::Infrastructure)) => {
+            crate::report::append_infrastructure_detail(
+                cause,
+                evidence.notes.infrastructure_detail.as_deref(),
+            )
+        }
         _ => cause,
     })
 }
