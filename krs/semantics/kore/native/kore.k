@@ -632,10 +632,12 @@ module KORE-NATIVE
 
   syntax Bool ::= bindersAgree(KorePattern)           [function, total, symbol(bindersAgree)]
                 | bindersAgreeAt(VarAt, KorePattern)  [function, total, symbol(bindersAgreeAt)]
+                | bindersAgreeIn(KItem, KoreSort, List) [function, total, symbol(bindersAgreeIn)]   // the bound name, its sort, the binder's operands
                 | allBindersAgree(List)               [function, total, symbol(allBindersAgree)]
   rule bindersAgree(P:KorePattern) => bindersAgreeAt(varAt(P), P)
-  rule bindersAgreeAt(bindsVar(X:KItem, T:KoreSort), P:KorePattern)
-    => freeSortsAll(X, subPatterns(P)) <=Set SetItem(T) andBool allBindersAgree(subPatterns(P))
+  // PATWALK: a binder's operands are listed once (subPatterns(P)) and read by both walks.
+  rule bindersAgreeAt(bindsVar(X:KItem, T:KoreSort), P:KorePattern) => bindersAgreeIn(X, T, subPatterns(P))
+  rule bindersAgreeIn(X:KItem, T:KoreSort, Ps) => freeSortsAll(X, Ps) <=Set SetItem(T) andBool allBindersAgree(Ps)
   rule bindersAgreeAt(_, P:KorePattern) => allBindersAgree(subPatterns(P)) [owise]
   rule allBindersAgree(.List) => true
   rule allBindersAgree(ListItem(P:KorePattern) L) => bindersAgree(P) andBool allBindersAgree(L)
@@ -33469,6 +33471,7 @@ module KORE-NATIVE
   // The other forms are rebuilt from their operands read (rebuild, at no instance).
   syntax List ::= oneReadAll(Names, List) [function, total, symbol(oneReadAll)]   // axiom sentences
   syntax KorePattern ::= oneRead(Names, KorePattern)                       [function, total, symbol(oneRead)]
+                       | oneReadBy(Bool, Names, KorePattern)               [function, total, symbol(oneReadBy)]   // oneChainIn(P), .., P
                        | oneReadAt(Names, KorePattern)                     [function, total, symbol(oneReadAt)]
                        | oneHead(Names, AssocHead, KorePattern, KorePattern) [function, total, symbol(oneHead)]   // .., the chain, its operand
                        | oneBuilt(Exp, KorePattern)                        [function, total, symbol(oneBuilt)]
@@ -33480,8 +33483,11 @@ module KORE-NATIVE
   rule oneReadAll(Ns, ListItem(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs) L)
     => ListItem(axiom { Vs } oneRead(Ns, P) As) oneReadAll(Ns, L)
   rule oneReadAll(Ns, ListItem(S) L) => ListItem(S) oneReadAll(Ns, L) [owise]
-  rule oneRead(Ns, P:KorePattern) => oneReadAt(Ns, P) requires oneChainIn(P)
-  rule oneRead(_, P:KorePattern) => P requires notBool oneChainIn(P)
+  // PATWALK: oneChainIn(P) is asked once, one rule per value (ANDSC3's second form); a rule pair
+  // requiring it and its negation walked P twice at every axiom with no one-operand chain.
+  rule oneRead(Ns, P:KorePattern) => oneReadBy(oneChainIn(P), Ns, P)
+  rule oneReadBy(true, Ns, P:KorePattern) => oneReadAt(Ns, P)
+  rule oneReadBy(false, _, P:KorePattern) => P
   rule oneReadAt(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
     => oneHead(Ns, assocHead(Ns, F, Ss), \left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)) ), P)
   rule oneReadAt(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
