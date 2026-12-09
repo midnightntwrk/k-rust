@@ -4012,7 +4012,7 @@ module KORE-NATIVE
                  | ovlNj(KoreSort, KorePatterns, List)     [symbol(ovlNj)]         // a no-junk sentence: S, its disjuncts, the symbols it applies
                  | ovlNjListed(KoreSymbolId, KoreSorts)    [symbol(ovlNjListed)]   // a generator a disjunct lists: the symbol, its sort arguments
   syntax Map ::= ovlNjPut(Map, KorePattern)                 [function, total, symbol(ovlNjPut)]
-               | ovlNjPutB(Map, KorePattern, List)          [function, total, symbol(ovlNjPutB)]
+               | ovlNjPutB(Map, KorePattern, KorePattern)   [function, total, symbol(ovlNjPutB)]   // At, the body, the sentence
   syntax KorePattern ::= ovlNjBody(KorePattern)             [function, total, symbol(ovlNjBody)]
   syntax List ::= ovlNjOccurs(KorePattern)                  [function, total, symbol(ovlNjOccurs)]
                 | ovlNjGens(KorePatterns)                   [function, total, symbol(ovlNjGens)]
@@ -4032,9 +4032,11 @@ module KORE-NATIVE
   rule ovlNjOr(\or { _:KoreSort } ( _:KorePatterns )) => true
   rule ovlNjOr(_) => false [owise]
   rule ovlNjOccurs(P:KorePattern) => #if ovlNjShape(P) #then .List #else ovlOccurs(P) #fi
-  rule ovlNjPut(At, P:KorePattern) => ovlNjPutB(At, ovlNjBody(P), symsList(P))
-  rule ovlNjPutB(At, \or { S:KoreSort } ( Ds:KorePatterns ), Os:List)
-    => At [ ovlNjKey <- listOr(At:Map [ ovlNjKey ] orDefault .List, .List) ListItem(ovlNj(S, Ds, Os)) ]
+  // SYMSONCE: the sentence's symbols (symsList) are listed at a no-junk body alone, where the ovlNj
+  // item keeps them; at every other body ovlNjPutB records nothing, so they are not listed there.
+  rule ovlNjPut(At, P:KorePattern) => ovlNjPutB(At, ovlNjBody(P), P)
+  rule ovlNjPutB(At, \or { S:KoreSort } ( Ds:KorePatterns ), P:KorePattern)
+    => At [ ovlNjKey <- listOr(At:Map [ ovlNjKey ] orDefault .List, .List) ListItem(ovlNj(S, Ds, symsList(P))) ]
   rule ovlNjPutB(At, _, _) => At [owise]
   rule ovlNjCounts(_, _, .List) => false
   rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(ovlNj(S:KoreSort, Ds:KorePatterns, Os:List)) L)
@@ -4157,6 +4159,7 @@ module KORE-NATIVE
                 | linvUseHead(List, KoreSymbolId, KorePattern, KorePattern, KorePattern, Set) [function, total, symbol(linvUseHead)]
                 | linvAnyUse(List, KoreSymbolId, KorePattern) [function, total, symbol(linvAnyUse)]
   syntax Facts ::= ovlLinvRecord(List, List, Facts)       [function, total, symbol(ovlLinvRecord)]   // to read, the stated sentences, the facts
+                 | ovlLinvRecordAll(List, Facts)          [function, total, symbol(ovlLinvRecordAll)]   // the stated sentences, the facts
                  | linvPut(Facts, List, Bool)             [function, total, symbol(linvPut)]
   rule ovlLinvCounts(Fu, S:KoreSort) => ovlVarLinv(S) in Fu andBool notBool (ovlLinvGood(S) in Fu andBool notBool ovlLinvBad(S) in Fu)
   rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => linvPremSides(Pr) linvSide(E)
@@ -4213,6 +4216,9 @@ module KORE-NATIVE
   rule linvEqOf(\implies { _:KoreSort } ( _:KorePattern , E:KorePattern )) => E
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
+  // ovlLinvRecordAll builds the List linvOk reads (linvClosure's item, then linvSens) from the facts'
+  // value, so it is built once factsOf has returned, not held beside factsOf's work (SYMSONCE).
+  rule ovlLinvRecordAll(St, Fa) => ovlLinvRecord(St, linvClosure(St) linvSens(St), Fa)
   rule ovlLinvRecord(.List, _, Fa) => Fa
   rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
@@ -4267,15 +4273,24 @@ module KORE-NATIVE
   // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
   // ctxWith, before convFacts adds the written pairs' closure to the facts, so ctxWith hands it the
   // closure of the stated sentences' subsort{A, B}() attributes once, as an item ahead of the stated
-  // sentences (linvClosure; every walk over that List passes over an item that is no stated(..) by
+  // sentences (linvClosure; every walk over that List passes over an item that is no linvSen(..) by
   // its [owise] rule), and linvOk reads it into the facts it asks, recording nothing of it. Before
   // OVLFIX8's fix-up the test asked an empty relation: no injection was injective there, and no
   // projection through inj{S,KItem} was read as a left inverse
   // (native/controls/c5090-ovlfix8-projection-left-inverse-clean answered KK-OVL-UNCOVERED).
+  // SYMSONCE: the stated sentences follow as linvSen(Q, As, symsList(Q)) (linvSens), in St's order,
+  // each with the symbols it applies listed once, so the scans over them (linvOthers, linvAnyUseIn)
+  // read linvApplies(Q, F), which is linvListHas(symsList(Q), F), off that list instead of walking Q
+  // again at every candidate sentence. The list is symsList(Q) itself, so each test has its value.
   syntax KItem ::= linvBelow(Set) [symbol(linvBelow)]
+                 | linvSen(KorePattern, List, List) [symbol(linvSen)]   // a stated sentence, its attributes, symsList of it
   syntax List ::= linvClosure(List) [function, total, symbol(linvClosure)]
+                | linvSens(List)    [function, total, symbol(linvSens)]
   syntax Facts ::= linvAug(Facts, List) [function, total, symbol(linvAug)]
   rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
+  rule linvSens(.List) => .List
+  rule linvSens(ListItem(stated(_, Q:KorePattern, As:List)) L) => ListItem(linvSen(Q, As, symsList(Q))) linvSens(L)
+  rule linvSens(ListItem(X) L) => ListItem(X) linvSens(L) [owise]
   rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
   rule linvAug(Fa, _) => Fa [owise]
   // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
@@ -4334,9 +4349,10 @@ module KORE-NATIVE
   rule linvApplies(Q:KorePattern, F:KoreSymbolId) => linvListHas(symsList(Q), F)
   // The other sentences applying F (claims are no sentences of the theory).
   rule linvOthers(.List, _, _, _, _, _, _) => true
-  rule linvOthers(ListItem(stated(_, Q:KorePattern, As)) L, St, F:KoreSymbolId, Self:KorePattern, ImgL, Kp:KorePattern, Seen)
+  // Ss is symsList(Q) (linvSens), so linvListHas(Ss, F) is linvApplies(Q, F).
+  rule linvOthers(ListItem(linvSen(Q:KorePattern, As:List, Ss:List)) L, St, F:KoreSymbolId, Self:KorePattern, ImgL, Kp:KorePattern, Seen)
     => linvOther(St, F, Q, ImgL, Kp, Seen) andBool linvOthers(L, St, F, Self, ImgL, Kp, Seen)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvApplies(Q, F)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvListHas(Ss, F)
   rule linvOthers(ListItem(_) L, St, F:KoreSymbolId, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
   rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, _)
     => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q))
@@ -4374,8 +4390,13 @@ module KORE-NATIVE
   rule linvPremSyms(_) => .List [owise]
   syntax Bool ::= linvAnyUseIn(List, KoreSymbolId, KorePattern) [function, total, symbol(linvAnyUseIn)]
   rule linvAnyUseIn(.List, _, _) => false
-  rule linvAnyUseIn(ListItem(stated(_, Q:KorePattern, _)) L, F:KoreSymbolId, D:KorePattern)
-    => (Q =/=K D andBool linvApplies(Q, F) andBool linvIsUseOf(linvEqOf(Q), F, Q)) orBool linvAnyUseIn(L, F, D)
+  // SYMSONCE: one rule per value of the cheap test (ANDSC3's second form): linvIsUseOf, which walks Q's
+  // head, premise and right side, is asked only of a sentence other than D that applies F (Ss is
+  // symsList(Q), linvSens), where the conjunction's value is its; elsewhere the conjunction is false
+  // and the disjunction is the rest's, the [owise] rule.
+  rule linvAnyUseIn(ListItem(linvSen(Q:KorePattern, _, Ss:List)) L, F:KoreSymbolId, D:KorePattern)
+    => linvIsUseOf(linvEqOf(Q), F, Q) orBool linvAnyUseIn(L, F, D)
+    requires Q =/=K D andBool linvListHas(Ss, F)
   rule linvAnyUseIn(ListItem(_) L, F:KoreSymbolId, D) => linvAnyUseIn(L, F, D) [owise]
   syntax Bool ::= linvIsUseOf(KorePattern, KoreSymbolId, KorePattern) [function, total, symbol(linvIsUseOf)]
   rule linvIsUseOf(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), F:KoreSymbolId, Q:KorePattern)
@@ -19462,7 +19483,7 @@ module KORE-NATIVE
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
-    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecord(St, linvClosure(St) St, factsOf(St, facts(equatedOf(St, Sy, At) |Set tiedOf(St) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
+    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecordAll(St, factsOf(St, facts(equatedOf(St, Sy, At) |Set tiedOf(St) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
