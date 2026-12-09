@@ -351,11 +351,14 @@ pub(crate) fn alone(case: &mut Case, acceptance: Result<Acceptance, String>) {
 /// The verdict of a stated case the mutant ran no case alone for: `failure` the mutant-scope
 /// failure that refused it (kebab-case). A mutant that compiles to the baseline's definition is
 /// no such failure: its run alone is made on that definition (kink-campaign `run_mutant_alone`).
-pub(crate) fn not_alone(case: &mut Case, failure: &str) {
+pub(crate) fn not_alone(case: &mut Case, failure: &str, detail: Option<&str>) {
     case.verdict = Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED);
-    case.detail = format!(
-        "the baseline rejects the case at parse and the mutant's grammar parses it, and the \
-         mutant runs no case alone (`{failure}`)"
+    case.detail = crate::report::append_infrastructure_detail(
+        format!(
+            "the baseline rejects the case at parse and the mutant's grammar parses it, and the \
+             mutant runs no case alone (`{failure}`)"
+        ),
+        detail,
     );
 }
 
@@ -837,13 +840,31 @@ mod tests {
             no_side.verdict,
             Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
         );
-        let mut rejected = parsed;
-        not_alone(&mut rejected, "rejected");
+        let mut rejected = parsed.clone();
+        not_alone(&mut rejected, "rejected", None);
         assert_eq!(
             rejected.verdict,
             Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
         );
         assert!(rejected.detail.contains("`rejected`"), "{rejected:?}");
+        assert!(!rejected.detail.ends_with(": "), "{rejected:?}");
+
+        let mut infra = parsed;
+        not_alone(
+            &mut infra,
+            "infrastructure",
+            Some("building backend: stack segment refused"),
+        );
+        assert_eq!(
+            infra.verdict,
+            Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
+        );
+        assert!(
+            infra
+                .detail
+                .ends_with("(`infrastructure`): building backend: stack segment refused"),
+            "{infra:?}"
+        );
     }
 
     /// O decides first: a row O kills keeps its killer; a survivor or an unknown is killed by the

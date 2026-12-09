@@ -1011,7 +1011,11 @@ impl Search<'_, '_> {
         let mut undecided = false;
         for case in alone.cases.iter_mut().filter(|case| reparse::pending(case)) {
             if let Some(failure) = run.failure {
-                reparse::not_alone(case, &kebab(&format!("{failure:?}")));
+                let detail = run
+                    .infrastructure_detail
+                    .as_deref()
+                    .filter(|_| failure == MutantScopeFailure::Infrastructure);
+                reparse::not_alone(case, &kebab(&format!("{failure:?}")), detail);
                 undecided = true;
                 continue;
             }
@@ -1067,7 +1071,11 @@ impl Search<'_, '_> {
         if let kink_campaign::SideRun::Failed(kind) = &evidence.run {
             return Err(format!(
                 "the mutant's run alone failed: {}",
-                crate::report::failure_cause(*kind, self.manifest.budget)
+                crate::report::failure_cause_with_detail(
+                    *kind,
+                    self.manifest.budget,
+                    evidence.notes.infrastructure_detail.as_deref(),
+                )
             ));
         }
         let ends = MutantEnds::alone(program, evidence).ok_or_else(|| {
