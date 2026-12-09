@@ -188,9 +188,6 @@ nomodelset-whole-first-met-taken = ["commute"]
 # at Bool that no sentence applies (a model: s the identity).
 t405-bool-odd-cycle-dropped = ["ends"]
 t405-bool-self-permutation-dropped = ["ends"]
-# MODELFIRST: the ground gate's ticket read before the whole-text no-model checks (k-rust-a8's ruling
-# (a) of 2026-12-02).
-a8-modelfirst-gate-first-taken = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]

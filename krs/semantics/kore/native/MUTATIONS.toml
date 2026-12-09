@@ -1392,13 +1392,15 @@ misunderstanding = "the one constructor s : S -> S of a sort S hooked BOOL.Bool,
   find = "  rule [t405-bool-self-permutation]: finSelfPerm(At, Sy, St:List, C:KoreSymbolId)\n    => finSelfDecl(At, Sy:Map [ C ] orDefault C) andBool hookOf(At, C) ==String \"\"\n       andBool finSoleCtor(At, Sy, C, resultIn(Sy:Map [ C ] orDefault C), symIds(At))\n       andBool notBool C in finStatedSyms(St)\n    requires C in_keys(Sy)"
   replace = "  rule [t405-bool-self-permutation]: finSelfPerm(_, _, _, _) => false"
 
-[[mutation]]
-id = "a8-modelfirst-gate-first-taken"
-misunderstanding = "the ground gate and section 4b's KK-WAVE0-S2-NONGROUND are read before modelOf's whole-text no-model checks, as if a start kore.k cannot yet read could change whether the text has a model (against k-rust-a8's ruling (a) of 2026-12-02, MODELFIRST, binding: a start that passes sortChecked is a valid pattern, the gate's ticket is kore.k's own incompleteness there, and a whole-text no model does not depend on which valid start is asked about, so the answer is that no model; NOMODEL). The edit makes the labelled rule a8-modelfirst-whole-before-gate (kore.k, groundChecked at false) go to ngChecked directly, as before MODELFIRST, so the whole-text checks are read only where ngStart admits the start. native/controls/c4311-modelfirst-ng-start-bottom-axiom-nomodel tells it apart from kore.k only by a ticket: c4024's text, whose axiom \\bottom{S}() leaves no model, at the start f(X:S), f a function, which ngStart refuses; the end is nomodel(kk:t840-axiom-denotes-empty-set), which kore.k answers; taken, unsupported(\"KK-WAVE0-S2-NONGROUND\"), a ticket against a no model, no kill by meaning (k-rust-a8: a ticket answer is never a kill). By construction no value killer exists: the edit moves an answer only where the gate refuses the start, and there it answers the gate's ticket. Unknown: differs only where kore.k answers a ticket (READINGS-BASELINE.toml [code_mutant]) (krust krun of a kcompile of the mutant's edit and answer.ts --expect, MODELFIRST)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = "rule [a8-modelfirst-whole-before-gate]: <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngWhole(wholeNoModel(convCtx(ctxOf(St, At, Sy), St Hs), St, Hs, At, Sy), S, P) </k>\n       <stated> St:List </stated>\n       <rules> Hs:List </rules>\n       <attrs> At:Map </attrs>\n       <symbols> Sy:Map </symbols>"
-  replace = "rule [a8-modelfirst-whole-before-gate]: <k> groundChecked(false, S:KoreSort, P:KorePattern) => ngChecked(ngStart(Sy, At, P), S, P) </k>\n       <attrs> At:Map </attrs>\n       <symbols> Sy:Map </symbols>"
+# a8-modelfirst-gate-first-taken is retired (P3CUT2, 2026-12-10). It made rule
+# a8-modelfirst-whole-before-gate go to ngChecked directly, the whole-text no-model checks read only
+# where ngStart admits the start. Those checks read the stated sentences, the rules, the attributes
+# and the symbols, never the start: whether the text has a model, P3, which kore.k does not compute
+# (a8's projections decision of 2026-12-09; OBLIGATIONS.md T3, "Consequence"). P3CUT2 cut the
+# pre-gate, so groundChecked(false, ..) goes to ngChecked directly in kore.k itself: the mutant's
+# edit is now kore.k's text and its find text no longer occurs. The five programs whose end the
+# pre-gate gave (c4311, c2185, c3982, c3983, c4790) keep their recorded nomodel ends beside their
+# [[p3]] records.
 
 [[mutation]]
 id = "ng-split-gate-dropped-taken"
