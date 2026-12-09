@@ -9564,11 +9564,11 @@ misunderstanding = "SETAUDIT (kore.k section 3b, linvUseHead): the symbols seen 
   file = "kore.k"
   find = '''    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
-       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+       andBool linvOthers(linvFor(St, H), St, H, Q, .List, R, Seen SetItem(H))
     requires notBool H in Seen'''
   replace = '''    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
-       andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))'''
+       andBool linvOthers(linvFor(St, H), St, H, Q, .List, R, Seen SetItem(H))'''
 
 [[mutation]]
 id = "setaudit-cond-split-seen-concat"
