@@ -5928,7 +5928,7 @@ module KORE-NATIVE
                 | tiedFix(List)                            [function, total, symbol(tiedFix)]
                 | tiedFixBy(List, TieStep)                 [function, total, symbol(tiedFixBy)]
   syntax TieStep ::= tiedPass(List, List, TieIdx, Bool)    [function, total, symbol(tiedPass)]           // classes done, to visit, the pass's index, merged
-                   | tiedPassWith(List, TieCls, List, List, TieIdx, Bool) [function, total, symbol(tiedPassWith)] // done, the class, passed, to visit, index, merged
+                   | tiedPassWith(List, TieCls, TieSides, List, List, TieIdx, Bool) [function, total, symbol(tiedPassWith)] // done, the class, its sides by head, passed, to visit, index, merged
   syntax TieCls ::= tjoin(TieCls, TieCls)                  [function, total, symbol(tjoin)]
   rule tiedOf(St) => tiedOfBy(tiedEdgesOf(St))
   rule tiedOfBy(Es) => tiedItems(tiedFix(tiedSeed(Es))) |Set tiedEdgeItems(Es)
@@ -5984,12 +5984,12 @@ module KORE-NATIVE
   rule tiedFixBy(_, tmerged(L)) => tiedFix(L)
   rule tiedFixBy(L, _) => L [owise]
   rule tiedPass(Done, .List, _, M) => #if M #then tmerged(Done) #else tstable #fi
-  rule tiedPass(Done, ListItem(C:TieCls) Rest, X, M) => tiedPassWith(Done, C, .List, Rest, X, M)
+  rule tiedPass(Done, ListItem(C:TieCls) Rest, X, M) => tiedPassWith(Done, C, tSidesOn(tsides(.Map, .List), C), .List, Rest, X, M)
   rule tiedPass(Done, ListItem(_) Rest, X, M) => tiedPass(Done, Rest, X, M) [owise]
-  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, Mid, ListItem(D:TieCls) Rest, X, _) => tiedPassWith(Done, tjoin(C, D), Mid, Rest, X, true)
-    requires tLinked(C, D, X)
-  rule tiedPassWith(Done, C, Mid, ListItem(D) Rest, X, M) => tiedPassWith(Done, C, Mid ListItem(D), Rest, X, M) [owise]
-  rule tiedPassWith(Done, C, Mid, .List, X, M) => tiedPass(Done ListItem(C), Mid, X, M)
+  rule [lawguard2-tie-closure]: tiedPassWith(Done, C, I, Mid, ListItem(D:TieCls) Rest, X, _) => tiedPassWith(Done, tjoin(C, D), tSidesOn(I, D), Mid, Rest, X, true)
+    requires tLinked(C, I, D, X)
+  rule tiedPassWith(Done, C, I, Mid, ListItem(D) Rest, X, M) => tiedPassWith(Done, C, I, Mid ListItem(D), Rest, X, M) [owise]
+  rule tiedPassWith(Done, C, _, Mid, .List, X, M) => tiedPass(Done ListItem(C), Mid, X, M)
   rule tjoin(tcls(H1:Set, S1:List, A1:Bool, D1:Bool, O1:Bool), tcls(H2:Set, S2:List, A2:Bool, D2:Bool, O2:Bool))
     => tcls(H1 |Set H2, S1 S2, A1 orBool A2, D1 orBool D2, O1 orBool O2)
   rule tIdx(L) => tIdxBy(L, 0, tidx(.Map, .Set, .Set))
@@ -6000,22 +6000,47 @@ module KORE-NATIVE
   rule tIdxPut(M, ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) L, N) => tIdxPut(M [ F <- tIds(M, F) |Set SetItem(N) ], L, N)
   rule tIdxPut(M, ListItem(_) L, N) => tIdxPut(M, L, N) [owise]
   rule tIdxPut(M, .List, _) => M
-  rule tIds(M, F) => setOr(M [ F ] orDefault .Set, .Set)
-  syntax Bool ::= tLinked(TieCls, TieCls, TieIdx)          [function, total, symbol(tLinked)]
-                | tLinkAny(List, List, TieIdx)             [function, total, symbol(tLinkAny)]
-                | tLinkOne(KorePattern, List, TieIdx)      [function, total, symbol(tLinkOne)]
+  rule tIds(M, F:KoreSymbolId) => setOr(M [ F ] orDefault .Set, .Set)
+  syntax Bool ::= tLinked(TieCls, TieSides, TieCls, TieIdx) [function, total, symbol(tLinked)]   // C, C's sides by head, D, index
+                | tLinkIn(List, TieSides, TieIdx)          [function, total, symbol(tLinkIn)]
+                | tLinkTo(List, KorePattern, TieIdx)       [function, total, symbol(tLinkTo)]
                 | tSame(KorePattern, KorePattern, TieIdx)  [function, total, symbol(tSame)]
                 | tArgsMay(KorePatterns, KorePatterns, TieIdx) [function, total, symbol(tArgsMay)]
                 | tMay(KorePattern, KorePattern, TieIdx)   [function, total, symbol(tMay)]
                 | tJoined(KoreSymbolId, KoreSymbolId, TieIdx) [function, total, symbol(tJoined)]
                 | tDvIn(KoreSymbolId, TieIdx)              [function, total, symbol(tDvIn)]
   // Two classes can be linked only where a side of each has one head, or each has a \dv side.
-  rule tLinked(tcls(H1:Set, S1:List, _, D1:Bool, _), tcls(H2:Set, S2:List, _, D2:Bool, _), X)
-    => (intersectSet(H1, H2) =/=K .Set orBool (D1 andBool D2)) andBool tLinkAny(S1, S2, X)
-  rule tLinkAny(ListItem(A:KorePattern) L, S2, X) => tLinkOne(A, S2, X) orBool tLinkAny(L, S2, X)
-  rule tLinkAny(_, _, _) => false [owise]
-  rule tLinkOne(A:KorePattern, ListItem(B:KorePattern) L, X) => tSame(A, B, X) orBool tLinkOne(A, L, X)
-  rule tLinkOne(_, _, _) => false [owise]
+  // C and D are linked where some side A of C and some side B of D are one element (tSame(A, B)).
+  // TLINK (2026-12-09): tSame(A, B) is false unless A and B are applications of one head (its first
+  // rule, whose F ==K G fails at two heads) or both \dv literals (its second); at every other pair
+  // its [owise] rule answers false. So only C's sides of B's head, or C's \dv sides where B is a
+  // \dv, can make tSame(A, B) true, and the disjunction over those pairs is the disjunction over
+  // every pair. tLinked reads them from I, C's sides by head (tsides: head -> C's application sides
+  // of that head, and C's \dv sides), and visits each side B of D once, where it compared every
+  // side of C with every side of D (steps |C| x |D|, now |D| plus the pairs of one head). I is
+  // built once per class a pass visits (tiedPass) and extended by D's sides where D merges into C
+  // (tjoin puts D's sides after C's), so it is always C's: every side is a KorePattern (tiedSeed
+  // lists A and B of an edge, tjoin concatenates), so tSidesAdd files or passes over each one.
+  rule tLinked(tcls(H1:Set, _:List, _, D1:Bool, _), I:TieSides, tcls(H2:Set, S2:List, _, D2:Bool, _), X)
+    => (intersectSet(H1, H2) =/=K .Set orBool (D1 andBool D2)) andBool tLinkIn(S2, I, X)
+  rule tLinkIn(ListItem(B:KorePattern) L, I, X) => tLinkTo(tSidesFor(B, I), B, X) orBool tLinkIn(L, I, X)
+  rule tLinkIn(_, _, _) => false [owise]
+  rule tLinkTo(ListItem(A:KorePattern) L, B, X) => tSame(A, B, X) orBool tLinkTo(L, B, X)
+  rule tLinkTo(_, _, _) => false [owise]
+  syntax TieSides ::= tsides(Map, List)                    [symbol(tsides)]    // head -> the class's application sides of that head, its \dv sides
+                    | tSidesOn(TieSides, TieCls)           [function, total, symbol(tSidesOn)]
+                    | tSidesAdd(TieSides, List)            [function, total, symbol(tSidesAdd)]
+  syntax List ::= tSidesFor(KorePattern, TieSides)         [function, total, symbol(tSidesFor)]
+  rule tSidesOn(I, tcls(_:Set, S:List, _, _, _)) => tSidesAdd(I, S)
+  rule tSidesOn(I, _) => I [owise]
+  rule tSidesAdd(tsides(M, Dv), ListItem(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) L)
+    => tSidesAdd(tsides(M [ F <- listOr(M [ F ] orDefault .List, .List) ListItem(`kore'App`(F, Ss, Ps)) ], Dv), L)
+  rule tSidesAdd(tsides(M, Dv), ListItem(\dv { S:KoreSort } ( V:KoreString )) L) => tSidesAdd(tsides(M, Dv ListItem(\dv { S } ( V ))), L)
+  rule tSidesAdd(I, ListItem(_) L) => tSidesAdd(I, L) [owise]
+  rule tSidesAdd(I, .List) => I
+  rule tSidesFor(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), tsides(M, _)) => listOr(M [ F ] orDefault .List, .List)
+  rule tSidesFor(\dv { _:KoreSort } ( _:KoreString ), tsides(_, Dv)) => Dv
+  rule tSidesFor(_, _) => .List [owise]
   // One element: two sides of one head whose arguments may be one, or one \dv literal. Two variable
   // occurrences in two equations are two universally read variables, no one element.
   rule tSame(`kore'App`(F:KoreSymbolId, _:KoreSorts, As:KorePatterns), `kore'App`(G:KoreSymbolId, _:KoreSorts, Bs:KorePatterns), All)
