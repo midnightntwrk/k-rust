@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5646-n2gap2-metadata-attributes-no-fact.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N2GAP2 (2026-12-10): the six metadata attribute keys real output writes inside the boundary, each in
+#   the place real output writes it (n1/REAL-CENSUS.json counts definitions over the 440 reference kompile
+#   outputs; the places read through the binding):
+#   - klabel on a constructor (13 definitions, 10 inside; test.k 403581731f's TEST#50-51);
+#   - deprecated on a constructor (3, all inside; kmir.md e5609bbe44's KMIR#833);
+#   - memo on a total function (1, inside; KEVM optimizations.md d57ee6bf9c, four symbols);
+#   - smt-lemma on a simplification equation (6, all inside; test.k 889eea4e81's TEST#305);
+#   - colors and format on a rewrite axiom (4 and 18, all inside; imp.k bed92a9035's IMP#495-523, the
+#     heating and cooling rules of a strict production). In the outputs read, no symbol declaration
+#     carries colors or format.
+#   The ruling. D0's row of 2026-12-10 (a8, DECISIONS.md, "Metadata attributes state no fact", beside Q15's
+#   no-evaluators row): none of the six states a fact about any model or about a step. colors and format
+#   govern printing, deprecated a warning, memo an evaluation strategy; klabel names the symbol, whose
+#   identity in KORE is its declared name (overloading is stated by symbol-overload axioms, never by a
+#   label); smt-lemma marks an equation as a solver hint, and the equation is an axiom with or without the
+#   mark. So this text's theory is the theory of the text without the six keys, which is
+#   native/controls/c5647-n2gap2-metadata-attributes-twin's text exactly (the two differ in the six keys
+#   and the module name only, checked through the binding's sentence reader), and the end is that text's.
+#   The text without the keys (a bare :N is a line of c5646-n2gap2-metadata-attributes-no-fact.kore):
+#   - the sort S;
+#   - Int and Bool declared with hook{}("INT.Int") and hook{}("BOOL.Bool") (:6-7);
+#   - the constructors go and c : Int -> S, with every sentence kompile writes of them (:9-10, :17-21);
+#   - plus and lt declared with function{}(), functional{}(), total{}() and the hooks INT.add and INT.lt
+#     (:12-13), and f : Int -> Int declared function, functional and total (:15);
+#   - the three functional sentences (:23-25);
+#   - the equation e, f(X) = X +Int 1, in kompile's form (:27);
+#   - the simplification X <Int f(X) = true (:29);
+#   - one rewrite axiom r, go => c(f(2)) (:31).
+#   The start is go, ground.
+#   The simplification is a claim about the f the equation defines, no sentence of the theory
+#   (kk:t217-simp-ens), and here a true one: X < X + 1 at every integer. Either way it changes no value.
+#   The run. r applies at go, the only left side holding it. Its right side asks f at 2, innermost first
+#   (kk:t10-fn-innermost). e's premise binds X to 2's element, so e applies (kk:t11-eq-applies): f(2) is
+#   plus(2, 1), and the hook states the sum 3 (kk:t405-hook-attribute [ruling.kore] (2) and (3)), one
+#   element, as f's functional sentence says. So go's one successor is c(3) (kk:t02-step-successors).
+#   No left side holds it (go is apart from every c-term), so it is final (kk:t06-final-configuration).
+#   The end: the one final c(3), the same as c5647's.
+#   What this control tells. A reader that refused or ticketed any of the six keys, read klabel as a
+#   symbol's identity, read memo or smt-lemma as changing a value, or read colors or format on a rule as a
+#   condition of the step, would leave this end, or give one different from c5647's.
+
+[inputs]
+DEF = { "$file" = "c5646-n2gap2-metadata-attributes-no-fact.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5646-N2GAP2-METADATA-ATTRIBUTES-NO-FACT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
