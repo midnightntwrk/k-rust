@@ -5,7 +5,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1526; inside 823, outside 433, unjudged 270.
+# Programs: 1527; inside 824, outside 433, unjudged 270.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -7941,6 +7941,10 @@ reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#5: SortT{}, LblQ, LblL" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#17" },
 ]
+
+[[program]]
+id = "native/controls/c5625-c12fnmeet-kseq-append-undef-start-value"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c563-strslice-t186-replace-empty-rest"

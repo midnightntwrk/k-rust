@@ -1,0 +1,28 @@
+[]
+module C5625-C12FNMEET-KSEQ-APPEND-UNDEF-START-VALUE
+  // C12FNMEET (2026-12-10): cases/c12-undef-init's pattern on fewer sentences. BASIC-K's two sorts and KSEQ's five sentences exactly as kompile 7.1.337 writes them (cases/c12-undef-init/definition.kompile-7.1.337-haskell.kore, modules BASIC-K and KSEQ)
+  sort SortKItem{} []
+  sort SortK{} []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, kseq{}(K:SortKItem{}, KS:SortK{})), \and{R}(\in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}), \top{R}()))), \equals{SortK{}, R}(append{}(X0:SortK{}, X1:SortK{}), \and{SortK{}}(kseq{}(K:SortKItem{}, append{}(KS:SortK{}, TAIL:SortK{})), \top{SortK{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortK{}, R}(X0:SortK{}, dotk{}()), \and{R}(\in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}), \top{R}()))), \equals{SortK{}, R}(append{}(X0:SortK{}, X1:SortK{}), \and{SortK{}}(TAIL:SortK{}, \top{SortK{}}()))) []
+  symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // Int and its t-division, declared as c12's text declares them (no total{}(): division by zero has no value)
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol Lbl'UndsSlsh'Int'Unds'{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.tdiv")]
+  // The program's constructors a, b : Int -> KItem, each with every sentence kompile writes of a constructor: one value, one way, no confusion, no junk
+  symbol Lbla{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblb{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lbla{}(X0:SortInt{}), Lbla{}(Y0:SortInt{})), Lbla{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblb{}(X0:SortInt{}), Lblb{}(Y0:SortInt{})), Lblb{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(X0:SortInt{}), Lblb{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortInt{}, Lbla{}(X0:SortInt{})), \exists{SortKItem{}}(X0:SortInt{}, Lblb{}(X0:SortInt{})), \bottom{SortKItem{}}()) [constructor{}()]
+  // inv : Int -> Int, function{}() alone, and its one equation axiom as kompile writes c12's inv(X) => 1 /Int X
+  symbol Lblinv{}(SortInt{}) : SortInt{} [function{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, VarX:SortInt{}), \top{R}())), \equals{SortInt{}, R}(Lblinv{}(X0:SortInt{}), \and{SortInt{}}(Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"), VarX:SortInt{}), \top{SortInt{}}()))) []
+  // r: <k> a(X) => b(X) </k>, the k cell's sequence as the configuration
+  axiom{} \rewrites{SortK{}}(\and{SortK{}}(kseq{}(Lbla{}(VarX:SortInt{}), dotk{}()), \top{SortK{}}()), \and{SortK{}}(kseq{}(Lblb{}(VarX:SortInt{}), dotk{}()), \top{SortK{}}())) []
+endmodule []

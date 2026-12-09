@@ -1,0 +1,66 @@
+# The end the native kore.k must give the control c5625-c12fnmeet-kseq-append-undef-start-value
+# (README.md, "Controls"; C12FNMEET, 2026-12-10): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5625-C12FNMEET-KSEQ-APPEND-UNDEF-START-VALUE"
+argument = '''
+The text (a bare :N is a line of c5625-c12fnmeet-kseq-append-undef-start-value.kore): the sorts KItem and
+K and KSEQ's five sentences exactly as kompile 7.1.337 writes them in every kompiled text (:4-10): append
+at (K, K) : K with function{}() and functional{}() (:8); dotk at () : K and kseq at (KItem, K) : K, each
+with constructor{}(), functional{}() and injective{}() (:9-10); append's two equation axioms, neither
+with a priority or owise mark, so of one number (50): e1, append(X0, X1) = kseq(K, append(KS, TAIL))
+where X0 is in kseq(K, KS) and X1 in TAIL (:6); e2, append(X0, X1) = TAIL where X0 is in dotk and X1 in
+TAIL (:7). The sort Int with hook{}("INT.Int") and /Int at (Int, Int) : Int with hook{}("INT.tdiv") and
+function{}() alone, as cases/c12-undef-init's text declares them (:12-13). The constructors a and b at
+Int : KItem (:15-16), each with constructor{}(), functional{}() and injective{}() and every sentence
+kompile writes of a constructor: one value (:17-18), one way (:19-20), a and b written apart (:21), and
+KItem's no-junk sentence (:22). inv at Int : Int with function{}() alone (:24) and its one equation
+axiom as kompile writes c12's inv(X) => 1 /Int X: inv(X0) = 1 /Int X where X0 is in X (:25). One
+rewrite axiom r at K, kseq(a(X), dotk) => kseq(b(X), dotk) (:27), c12's <k> a(X) => b(X) </k> with the
+k cell's sequence as the configuration. The start is kseq(a(inv(0)), dotk), ground.
+The start. inv(0): inv's one equation applies at X0 = 0 (its premise binds X to 0's element) and states
+inv(0) equal to 1 /Int 0. /Int's sorts are declared with INT.Int's hook, so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test and is t-division as K's text states it; at a zero
+divisor it has no value (domains.md:1233-1234, "Division by zero is #False"; kk:t31-int-division,
+settled). So inv(0) denotes nothing, and so do a(inv(0)) and kseq(a(inv(0)), dotk): a symbol's
+interpretation is extended to sets of arguments collectively (user_manual.md:2337-2341), so an
+application one of whose arguments denotes the empty set denotes the empty set
+(kk:t10-fn-innermost). This holds in every model and under every reading of every entry: no reading
+gives inv, /Int or a value at 0, and whatever kseq, dotk and a denote the application to an empty
+argument is empty.
+The end. An initial term that denotes no element puts nothing in the configuration: there is no state
+to rewrite and no final one (kk:t07-undefined-initial-term). The end is the set of states reachable in
+zero or more steps from a state the start denotes to which no rule applies
+(kk:t06-final-configuration; ../SCHEMA.md 2.3, the finals row); the start denotes none, so the end is
+none: finals []. r and append play no part, and no open point bears: this is cases/c12-undef-init's
+argument (entry.toml [ruling.kore]) on this text.
+The meet (why no whole-text check stops the value). e1 and e2 are of one symbol and one number, and
+their right sides kseq(K, append(KS, TAIL)) and TAIL are not ground constructor terms, so FNMEET2's
+whole-text read takes the pair (kore.k section 5, fmGap). Their left sides share an instance only
+where an element is both in kseq(K, KS) and in dotk. dotk and kseq carry constructor{}(), belong to no
+overload family (the text declares none), and head no equation's left side (append does), so under
+kk:t396-ctor-attribute-alone's decided default constructors-unless-equated no element is both a
+kseq(x, k) and a dotk. No sentence of the text makes a kseq-term share an element with a dotk-term:
+kseq occurs as a side only in e1's right side, and e1's and e2's left sides, read through their
+premises' \in bindings, are append(kseq(K, KS), TAIL) and append(dotk, TAIL). So the two left sides
+are apart at append's first argument: the pair's overlap is empty, and the pair states nothing beside
+each equation alone. The end does not rest on this: by T3 a finals answer claims nothing about whether
+a model exists. A model all the same: K the finite sequences of KItem's elements, dotk the empty one,
+kseq prepending, append concatenation; Int the integers, /Int t-division (empty at a zero divisor);
+KItem the terms a(i) and b(i), i an integer; inv(i) = 1 /Int i. Every written sentence holds, and so
+do the decided defaults' facts.
+What this control shows. It is cases/c12-undef-init's path on fewer sentences: the run ends in a value
+with no matcher verdict on kseq or dotk asked (the start denotes nothing, so no step is tried), so the
+whole-text checks are what decide the answer. Before C95TIE kore.k's tie closure read e1's and e2's
+left sides as written, the one term append(X0, X1), which joined kseq(K, append(KS, TAIL)) with the
+variable side TAIL: tiedVar(kseq). FNMEET2's left-side test (fmApart) asks the matcher's guarded
+apart verdict (tiedApartWhy), so kseq against dotk was withheld, the pair stayed undecided, and the
+value end became KK-WHOLETEXT-FN-MEET-UNDECIDED (rule a8-wholetext-ticket), c12's answer at a 38.9M-poll
+run. Read through the premises' \in bindings (rule [lawguard2-premise-argument]) nothing ties kseq, the
+pair is apart, and the end is the value. native/controls/c5624-c95tie-kseq-premise-disjoint-value shows
+the same cause at a matcher step (KK-APART-TIED-BY-EQUATION); this one shows it at the whole-text
+FN-MEET check.
+'''
+
+[[end]]
+finals = []
