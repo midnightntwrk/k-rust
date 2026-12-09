@@ -1237,7 +1237,6 @@ forcedeq-pigeonhole-dropped = ["ml-meaning"]
 forcedeq-nojunk-one-dropped = ["ml-meaning"]
 forcedeq-congruence-dropped = ["ml-meaning"]
 forcedeq-meet-definedness-dropped = ["ml-meaning"]
-forcedeq-consistency-dropped = ["ml-meaning"]
 # HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (json2string-object-non-entry); killed by c1532.
 t834-syntax-taken = ["defaults"]
@@ -1350,10 +1349,6 @@ linvprem-premise-counted = ["ml-meaning"]
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
-# LAWGUARD3 (kore.k section 5, rule [fc-consistent-decided]): FORCEDEQ's consistency test reads the guarded verdict and counts a withheld apart or an open point as evidence of a model, so a forced pair is recorded in a text whose decided facts and equations leave no model.
-fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
-# FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
-fc-consistent-fact-ticket-taken = ["ml-meaning"]
 # T396NJ (kore.k section 5b, rule [t396nj-dv-plain-not-kept]): a \dv at a restricted sort with no domain values classed as kept by the cut to the generators, as if it were a generator (against t396 (14), t815's default no-sentence and the cut model's meaning).
 t396nj-dv-plain-kept = ["defaults", "ml-meaning"]
 # SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
