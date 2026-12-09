@@ -57,6 +57,22 @@ pub fn search_solutions_native(result_json: String, variable: String) -> Result<
     ))
 }
 
+/// The free variables of the KORE JSON v1 pattern `pattern_json` (`Pattern::free_variables`):
+/// each element or set variable with an occurrence that no binder of that variable encloses, once,
+/// as a JSON array of KORE JSON v1 variable patterns in the order of `Variable`'s `Ord` (kind, name,
+/// sort). The pattern is ground exactly where the array is empty.
+#[napi]
+pub fn free_variables_native(pattern_json: String) -> Result<String> {
+    let pattern = kore_json::from_str(&pattern_json).map_err(napi_error)?;
+    let variables = pattern
+        .free_variables()
+        .into_iter()
+        .map(|variable| kore_json::to_value(&k_rust::kore::ast::Pattern::Variable(variable)))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(napi_error)?;
+    serde_json::to_string(&variables).map_err(napi_error)
+}
+
 /// The distinct names of the heads (symbols or aliases) the KORE JSON v1 pattern `pattern_json`
 /// applies anywhere in it, sorted (`kore::query::applied_symbols`).
 #[napi]

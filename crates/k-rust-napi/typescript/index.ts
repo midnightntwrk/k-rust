@@ -1,5 +1,6 @@
 import {
   appliedSymbolsNative,
+  freeVariablesNative,
   searchSolutionsNative,
   collectionHooksNative,
   compileBackendNative,
@@ -3692,6 +3693,15 @@ export function searchSolutions(result: Kore, variable: string): KoreSearchSolut
  */
 export function appliedSymbols(pattern: Kore): string[] {
   return appliedSymbolsNative(JSON.stringify(pattern))
+}
+
+/**
+ * The free variables of `pattern`: each element or set variable with an occurrence that no binder
+ * of that variable encloses, once, as a KORE variable pattern, ordered by kind, name and sort. The
+ * pattern is ground exactly where the list is empty.
+ */
+export function freeVariables(pattern: Kore): Kore[] {
+  return JSON.parse(freeVariablesNative(JSON.stringify(pattern))) as Kore[]
 }
 
 /** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */
