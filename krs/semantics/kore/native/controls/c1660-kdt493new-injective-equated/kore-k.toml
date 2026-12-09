@@ -31,60 +31,30 @@
 #   final; in the model k(0) = k(1) = k(2) = {0}, which satisfies every written sentence, k(b) is k(a)'s
 #   element and steps to a. Under unique-output and attribute-only the attribute states no
 #   injectivity, and the ends differ by the same two models.
-#   The default end. Under the decided reading the theory is fixed, and whether k(b) is k(a)'s element
-#   is a fact it does not state, no reading of another entry the text reaches deciding it:
-#   kk:t423-unstated-fact-conditional-end's kind (its reason (6)(ii); k-rust-a8's ruling of 2026-11-30,
-#   CONDEND2: t423 (6)(ii) rules the end form where the missing fact is a pattern of the text's own
-#   symbols and (7)'s limit is not met). The facts beside it are written (t423 (7)): k(b), k(a) and a one
-#   element each, a apart from b; that the one-value axioms state the one value, their at-most part
-#   included, is kk:t400-ctor-functional's point (below). Under t400's default one-value the end is one
-#   conditioned list (../SCHEMA.md 2.3, CONDNF):
-#   - where k(b) shares no element with k(a), k(b) is final, W1's \and{SortS{}}(k(b), \not{SortS{}}(k(a)));
-#   - where it is k(a)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), k(b)))), it
-#     steps to a's element, and the rule is asked again at a, whether a is k(a)'s element being again
-#     not stated: in the model k(0) = k(1) = k(2) = {0} above it is, and a steps to a again under the
-#     same conditions, a state seen, with no final; in the model k(0) = k(1) = {2}, k(2) = {0} (k(c) = a,
-#     every written sentence holding) it is not, and a is final, \and{SortS{}}(a, \not{SortS{}}(k(a)),
-#     \ceil{..}(..)).
-#   So the end is those two finals in every model under the default (in the one-way model above the
-#   first denotes {2}, k(b)'s element, and the second nothing; in the other two the first nothing, and
-#   the second nothing where a loops and {0} where it is final). From KDC26 to SPLITGATE2 kore.k
-#   computed it by section 5b's split at a left side with the state's head, and again at a: rules
-#   [t423-condnf-split], [t13-condnf-cut-apart], [t14-condnf-decided], [t423-condnf-final]. Until CTL9
-#   this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"), and since SPLITGATE2 kore.k
-#   answers it again (FLOW.toml's waiver, k-rust-a8's ruling (B) of 2026-11-30): the equation k(c) = a,
-#   then read by no reader (k is no function), applies k and a, and rule [t423-condnf-unread] keeps the
-#   ticket where such a sentence may bear on the fact. It bears on none here: every model named in this
-#   argument satisfies it (k(2) = {0} = a on {0, 1, 2}; k(4) = {0, 3} = a on {0, .., 4}), so the end
-#   stays the list. Since READCTOR kore.k reads it, an equality of k (rule [t12-ctor-equation-read]);
-#   its verdict at k(b), undecided (b and c stated apart by no sentence), leaves k(b) standing (rule
-#   [t12-ctor-equation-undecided]; k-rust-a8's ruling of 2026-11-30, READCTOR5), and the split gate
-#   counts the equation among the unread at the split k(b) reaches (rule [t423-condnf-ctor-combined],
-#   READCTOR3 and READCTOR4), so the ticket stands by that rule.
-#   So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
-#   list, the [default_end] below. The mutation t493-injectivity-axiom-taken, which is also the default
-#   with its criterion ignored, makes k one way, and the end the finals k(b), which is not that list
-#   (by argument); native/controls/c116-kdefaults-t493-one-way-unstated, where no sentence equates k's
-#   terms, does not tell the two apart.
-#   t400's point (T400SEVEN, k-rust-a8's open-set test of 2026-11-30). a, b and c carry no attribute,
-#   k carries injective{}(), none of the attributes kk:t400-ctor-functional's reader's test excludes,
-#   and each is declared by a symbol sentence at S, so the test selects all four ([ruling.kore] (3)).
-#   Under its default one-value (parameter constructor-term-value-count) each has exactly one value at
-#   every argument, which the written axioms state as well, and the default end is the list above.
-#   Under at-least-one, with t493 held at its default (which gives k no value count, rule
-#   t493-unless-equated-no-value), the at-most part of each written one-value axiom is an erratum ((1),
-#   (4)), and a, b, c and every k-term have at least one value and no upper bound. Then t423 (7)'s
-#   limit is met: the result a is no longer one element. Two models with the same carrier
-#   {0, 1, 2, 3, 4} and the same symbols, a = {0, 3}, b = {1}, c = {4}, k(4) = {0, 3} and k(x) = {2}
-#   at every other x: in one 2 steps to 0 alone, in the other to 3 alone, and nothing else steps. Each
-#   satisfies every kept sentence: the at-least parts, a apart from b, k(c) = a ({0, 3} both), the
-#   rewrite axiom (2, all of k(a), has a successor in a) and the closure; k's injectivity is stated
-#   nowhere under t493's default (k(0) = k(1)). From k(b) = {2} the finals are {0} in one and {3} in
-#   the other (neither is k(a)'s element), while every pattern without \next or \rewrites denotes the
-#   same set in both; the list above denotes {0, 3} in both. So under at-least-one the end is not that
-#   list, and no end of t423 (5)'s kind exists; t423 (7) rules no other form, and none is stated here.
-#   Two assignments differing only at t400 give different ends, so t400's point bears too, and the
-#   strict end is open on both.
+#   The default end (rule 5; k-rust-a8's decision of 2026-12-09, Q23). The decided meaning of
+#   injective{}() is rule 5's: the attribute states its fact wherever it stands, except at the named
+#   patterns, (a) a unit cell, (b) an anywhere symbol heading both sides of one of its anywhere
+#   equations, and (c) a law cell (a law of kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s
+#   conventions, or a unit{}() of another shape). k carries no unit{}(), assoc{}(), comm{}() or idem{}(),
+#   so it is neither (a) nor (c); it carries no anywhere{}(), and k(c) = a has a, not a k-term, on its
+#   right, so it is not (b). So the attribute states k's no confusion, as injectivity-axiom does above:
+#   the text keeps the model given there (k(c) = a holds beside the fact), and in every model k(a) and
+#   k(b) are apart, a and b being apart. So k(a)'s rule does not apply at k(b), no other rule applies,
+#   and k(b) is final (kk:t06-final-configuration): the default end is the finals k(b).
+#   t400's point. Under kk:t400-ctor-functional's at-least-one the at-most part of each written one-value
+#   axiom is an erratum ((1), (4)), so k(b) and k(a) may each hold several elements. k's no confusion
+#   still makes k(x) and k(y) share no element where x and y share none (k(x) and k(y) meet only in
+#   k(x and y), introduction-to-matching-logic.tex:1017-1027, and k of the empty set is empty), and a and
+#   b share none, so no element of k(b) is k(a)'s, and every element of k(b) is final: the finals k(b),
+#   the same end. So t400's point no longer moves the end.
+#   The strict end. Under unique-output and attribute-only the attribute states no injectivity, and the
+#   two models of the readings paragraph give different ends (in k(0) = k(1) = k(2) = {0}, k(b) steps to
+#   a). So t493's point bears, and the strict end is open on it alone.
+#   History. Until rule 5 the default reading was injectivity-unless-equated, under which k(c) = a
+#   withheld k's injectivity, and the default end was t423 (6)(ii)'s conditioned list (k(b) cut by
+#   k(a); a cut by k(a) under \ceil(\and(k(a), k(b)))), open on t493 and t400 jointly; kore.k met its poll
+#   bound there before Q23. The mutation t493-injectivity-axiom-taken now gives the default's end here,
+#   so this control no longer kills it.
 
 [inputs]
 DEF = { "$file" = "c1660-kdt493new-injective-equated.kore" }
@@ -93,4 +63,4 @@ MODULE = "C1660-KDT493NEW-INJECTIVE-EQUATED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
