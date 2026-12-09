@@ -21,15 +21,16 @@
 //     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
 //     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
 //     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
-//     whether the document also accepts unsupported(_) and open(_), BOUNDARY's (an `ends` element of each
-//     head whose argument is a KAST variable; a nomodel document's other elements are NOMODEL_BY_KIND's
-//     subsets); `p3Beside` is whether it accepts done(_), which only P3_BESIDE adds (native/tools/expect.ts:
-//     a control's nomodel end beside its [[p3]] record, which also accepts unsupported(_)).
+//     whether BOUNDARY widened it: the program is outside and the document accepts unsupported(_) and open(_)
+//     (an `ends` element of each head whose argument is a KAST variable; a nomodel document's other elements
+//     are NOMODEL_BY_KIND's subsets); `p3Beside` is whether it accepts done(_), which only P3_BESIDE adds
+//     (native/tools/expect.ts: a nomodel end beside its P3 record, which also accepts unsupported(_) and
+//     open(_), inside the boundary or not).
 //   - `p3Answer`: per observed p3Beside document whose kink verdict is `holds`, from the observed kinds:
 //     "agrees" where every end is nomodel (the record's claim, by NOMODEL_BY_KIND), "beside" where some end
-//     is finals or ticket, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
+//     is finals, ticket or open-point, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
 //     beside the record (OBLIGATIONS.md T3, "Consequence"), neither a hold against a value nor a failure;
-//     "other" where kink accepts another kind there by another rule (BOUNDARY's open(_) outside);
+//     "other" where kink accepts another fact kind there (none is expected);
 //     "unclassified" where the run has no facts (answerFinished does not tell done from nomodel).
 //   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
 //     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
@@ -38,7 +39,7 @@
 //   - `soundByWaiver`: true for a program outside the boundary some of whose documents' waivers reach a
 //     value (done or nomodel): "outside, sound by argued waiver" (DECISIONS.md, 2026-12-09, Q25 (c)), the
 //     waiver being the recorded T3 argument; neither debt nor coverage.
-//   - `p3`: a control's [[p3]] records (native/tools/expect.ts's rule P3_RECORD): under, evidence, and the
+//   - `p3`: a control's [[p3]] records, or an entry's or a case's [[ruling.kore.p3]] (ENTRY_P3) (native/tools/expect.ts's rule P3_RECORD): under, evidence, and the
 //     number of ids.
 
 import * as fs from "node:fs";
@@ -84,8 +85,8 @@ function main(): number {
   const p3AnswerOf = (o: { verdict: string | null; kinds: string[] }): Record<string, string> | undefined => {
     if (o.verdict !== "holds") return undefined;
     if (o.kinds.length > 0 && o.kinds.every((k) => k === "nomodel")) return { p3Answer: "agrees" };
-    if (o.kinds.some((k) => k === "finals" || k === "ticket")) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
-    // An answer kink accepts there by another rule (BOUNDARY's open(_) outside), or a run with no facts.
+    if (o.kinds.some((k) => k === "finals" || k === "ticket" || k === "open-point")) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
+    // Another fact kind kink accepts there (none is expected), or a run with no facts.
     return o.kinds.length > 0 && o.kinds.every((k) => FACT_KINDS.includes(k)) ? { p3Answer: "other" } : { p3Answer: "unclassified" };
   };
 
@@ -127,6 +128,11 @@ function main(): number {
       if (key !== undefined) record.strict = key;
       record.p3 = (t.p3 ?? []).map((r: Toml) => ({ under: r.under, evidence: r.evidence, ids: r.nomodel.length }));
     }
+    const entryFile = path.join(dir, "entry.toml");
+    if ((p.id.startsWith("texts/") || p.id.startsWith("cases/")) && fs.existsSync(entryFile)) {
+      const records = readToml(entryFile).ruling?.kore?.p3;
+      if (Array.isArray(records)) record.p3 = records.map((r: Toml) => ({ under: r.under, evidence: r.evidence, ids: r.nomodel.length }));
+    }
     for (const f of fs.readdirSync(dir).filter((f: string) => DOCUMENT_NAME.test(f)).sort()) {
       const m = DOCUMENT_NAME.exec(f)!;
       const doc = readToml(path.join(dir, f));
@@ -141,7 +147,7 @@ function main(): number {
         run: m[2] === undefined ? "default" : "readings",
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
-        widened: accepts("unsupported") && accepts("open"),
+        widened: record.boundary.verdict === "outside" && accepts("unsupported") && accepts("open"),
         p3Beside,
         ...(waivers.has(rel) ? { waiver: waivers.get(rel) } : {}),
         ...(seen !== undefined ? { observed: seen } : {}),
@@ -198,7 +204,7 @@ function main(): number {
   }
   for (const verdict of ["inside", "outside", "unjudged"]) {
     const n = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Beside).length;
-    if (n > 0) tally(`documents with boundary.verdict = ${verdict} and p3Beside (accepts done(_): a nomodel end beside its [[p3]] record, P3_BESIDE)`, n);
+    if (n > 0) tally(`documents with boundary.verdict = ${verdict} and p3Beside (accepts done(_): a nomodel end beside its P3 record, P3_BESIDE)`, n);
     for (const a of ["agrees", "beside", "other", "unclassified"]) {
       const m = docs.filter((x) => x.r.boundary.verdict === verdict && x.d.p3Answer === a).length;
       if (m > 0) tally(`documents with boundary.verdict = ${verdict} and p3Answer = ${a} (a p3Beside document kink judges holds; "beside" is information, "P3 recorded beside, P2 answered X")`, m);
@@ -207,7 +213,7 @@ function main(): number {
   for (const under of ["strict", "default"]) {
     for (const evidence of ["argued", "certified", "proved", "unknown"]) {
       const n = programs.filter((r) => (r.p3 ?? []).some((x: any) => x.under === under && x.evidence === evidence)).length;
-      if (n > 0) tally(`controls with a [[p3]] record under = ${under} and evidence = ${evidence}`, n);
+      if (n > 0) tally(`programs with a P3 record ([[p3]], or [[ruling.kore.p3]] at an entry or a case) under = ${under} and evidence = ${evidence}`, n);
     }
   }
   fs.writeFileSync(out, JSON.stringify({ format: "kore-native-state-view/1", checker: boundary.checker, runs: runs.map((r) => path.basename(r)), counts, programs }, null, 1) + "\n");

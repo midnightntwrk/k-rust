@@ -43,5 +43,13 @@ quote = '''\item $\overline{\rho}(x) = \{\rho(x)\}$, for all $x\in\Var_s$ ... \i
 [ruling.kore.end]
 nomodel = ["kk:t840-axiom-denotes-empty-set"]
 
+# P3 record (native/tools/expect.ts's rule P3_RECORD; SCHEMA.md 2.3, "The P3 record"): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is this
+# entry's [ruling], which argues that the text has no model.
+[[ruling.kore.p3]]
+nomodel = ["kk:t840-axiom-denotes-empty-set"]
+under = "strict"
+evidence = "argued"
+
 [rules]
 grammar = ['\bottom']
