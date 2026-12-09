@@ -128,8 +128,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage"
-meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, the bound of a deep family's listing, invariants, pending condition flips, and each deep family's own settings."
-keys = ["depth", "mcdc", "max_obligations", "invariant", "pending", "rule_windows", "syntax_paths", "equation_windows"]
+meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, whether it computes the tier-1 parser productions family (a boolean, false by default: the authored grammar productions each accepted parse used; `--parser-productions` computes it for one run and leaves the lock unwritten), the bound of a deep family's listing, invariants, pending condition flips, and each deep family's own settings."
+keys = ["depth", "mcdc", "parser_productions", "max_obligations", "invariant", "pending", "rule_windows", "syntax_paths", "equation_windows"]
 refused_at = "coverage.zz_unknown"
 probe = '''
 [spec]
@@ -327,8 +327,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "program[] (id)"
-meaning = "One program, by id, from a file or a text."
-keys = ["id", "file", "text", "start_sort", "variables", "inputs", "stop_count", "expect"]
+meaning = "One program, by id, from a file or a text, with its auxiliary inputs: a table of values by nonempty name, kept as written, never given to the definition nor part of the program digest, which `compare` resolves and sends only to an implementation whose `auxiliary` names them."
+keys = ["id", "file", "text", "start_sort", "variables", "inputs", "auxiliary", "stop_count", "expect"]
 refused_at = "program \"p\".zz_unknown"
 probe = '''
 [spec]
@@ -357,8 +357,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[]"
-meaning = "An implementation subject: its command, inputs, identity and views, the server that may answer its rows in place of runs of its command, and where its answer is a sequence of backend calls, the identity of what shapes each call."
-keys = ["name", "command", "given", "omits", "identity", "answers", "time_ms", "memory_mb", "serve", "views", "calls"]
+meaning = "An implementation subject: its command, inputs, identity and views, the server that may answer its rows in place of runs of its command, and where its answer is a sequence of backend calls, the identity of what shapes each call; `auxiliary`, the names of the program's auxiliary inputs `compare` resolves and sends it in the request's `auxiliary` (a program that lacks one is not compared, `missing-auxiliary`); `answer_space`, the vocabulary its answer's cells are in: `cells` (the default), raw configuration cells, which a view's function is applied to, or `projected`, each viewed cell answered at its view function's codomain sort, which the function is not applied to again (kink-flow's own front end refuses it on a K flow)."
+keys = ["name", "command", "given", "auxiliary", "answer_space", "omits", "identity", "answers", "time_ms", "memory_mb", "serve", "views", "calls"]
 refused_at = "implementation[0].zz_unknown"
 probe = '''
 [spec]
@@ -453,8 +453,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "projection[]"
-meaning = "A projection: which part of a result it reads (cells, channels, acceptance, a metric), its domain and its relation."
-keys = ["name", "kind", "compare", "views", "observer", "channels", "domain", "relation", "metric", "direction", "max_regression", "host_dependent", "source", "count"]
+meaning = "A projection: which part of a result it reads (cells, channels, acceptance, a metric), its domain and its relation; and `run`, whether `run` judges mutants under it by default (true when absent; false keeps it for `compare` alone, and `[run] projections` may then not name it), which only a projection related to the definition or a metric of the definition's run takes."
+keys = ["name", "kind", "compare", "views", "observer", "channels", "domain", "relation", "metric", "direction", "max_regression", "host_dependent", "source", "count", "run"]
 refused_at = "projection[0].zz_unknown"
 probe = '''
 [spec]
