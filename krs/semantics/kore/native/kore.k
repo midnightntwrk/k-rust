@@ -9455,7 +9455,10 @@ module KORE-NATIVE
   // open forms (wtOpenOf .. w836Open, <wholeOpen>) decide only that existence: no step reads their
   // result. So the run goes straight to the FIN family, <wholeOpen> stays empty, and rule
   // a8-wholetext-ticket's guard never holds. A nomodel the ground run itself reaches (t836 during
-  // the steps) is unchanged. The rule above (t396-member-parametric-before-nomodel) stays: it guards
+  // the steps) is unchanged. The Consequence covers done(Fs), and open(S) claims nothing about Fin;
+  // T3's undetermined and unwritable clauses do assert Mod_R ≠ ∅, so such an end on a text with no
+  // model is not covered by it (none occurs in FLOW.toml's corpus at P3CUT; a8 to rule).
+  // The rule above (t396-member-parametric-before-nomodel) stays: it guards
   // the step's own readers. wholeAt, wholeBy and the checks' bodies are dead here, kept for a later
   // slice; the non-ground pre-gate (a8-modelfirst-whole-before-gate) still reads wholeNoModel.
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => finOpenBy(finOpen(cxFa(Cx), St), Cx, S, P) </k>
