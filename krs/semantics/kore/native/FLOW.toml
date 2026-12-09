@@ -2770,19 +2770,9 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5318-t842w-membership-bound-exists-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-CARRIER-BOUND) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 
-# T842W2: t842-lower-exists-apart-dropped differs from kore.k only at tickets, measured (kink-flow
-# 0e2b4add35 run --only t842-lower-exists-apart-dropped --full --program c1342: undecided-on-selection,
-# reason differs-only-at-tickets): taken, (gamma) bounds nothing, the \exists sentence is unread at D, so
-# the guard KK-WHOLETEXT-CARRIER-BOUND stands and the run ends in it, where kore.k answers nomodel{t842}.
-# The whole-text checks' answer is the union of the checks that hold, and the guard rewrites value ends
-# only, so a killer is c1342's D beside a no model another whole-text check decides (c4310's shape):
-# kore.k nomodel{that check's id, t842}, the mutant nomodel{that id} (derived, no such control yet).
-[[waiver]]
-check = "mutation"
-mutation = "t842-lower-exists-apart-dropped"
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WHOLETEXT-CARRIER-BOUND"
-reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"
+# P3CUT2 (2026-12-10, lane P3CUT2): the mutation waiver of t842-lower-exists-apart-dropped (ticket
+# KK-WHOLETEXT-CARRIER-BOUND) lapsed: the mutation is retired (MUTATIONS.toml), its rule deleted with
+# the whole-text no-model checks it edited (P3, which kore.k does not compute).
 
 # KDOVLARGS (2026-12-05): an argument of a symbol-overload{}() attribute that the member set does not
 # read (another form than C{}() with no sort argument) answers KK-OVL-ARG-FORM-UNREAD at the theory read

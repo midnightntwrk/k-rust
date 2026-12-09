@@ -38,7 +38,6 @@ t751-alias-literal-left-out-taken = ["request"]
 t751-alias-literals-keys-list-walk = ["commute"]
 t832-fixpoint-body-ill-taken = ["validity"]
 t690-fixpoint-sort-unread = ["validity"]
-t91-set-variable-empty-unchecked = ["ml-meaning"]
 t336-ite-sentence-unread = ["kequal"]
 t492-raw-read-as-escape-taken = ["validity"]
 t807-raw-read-as-escape-taken = ["validity"]
@@ -70,7 +69,6 @@ t411-set-variable-occurrences-linked = ["defaults"]
 t690-nu-identity-least-taken = ["ml-meaning"]
 t690-mu-identity-greatest-taken = ["ml-meaning"]
 t480-alias-binder-captured-taken = ["ml-meaning"]
-t840-bottom-axiom-ignored-taken = ["ml-meaning"]
 eq-restriction-ignored = ["equations"]
 eq-owise-last = ["equations"]
 eq-larger-number-first = ["equations"]
@@ -83,23 +81,6 @@ t13-closure-none-taken = ["defaults"]
 t465-no-value-taken = ["silent"]
 t465-hooked-left-out-taken = ["silent"]
 t465-instance-unread = ["silent"]
-t465-hook-no-value-unread = ["hooks"]
-t207-ite-instance-unread = ["hooks"]
-# ITETOTAL (KCore and the owner, 2026-12-05): at a KEQUAL.ite failing instance written one value, the
-# declaration's function{}() beside total{}() is a second reading-free route of one rank, so the end
-# names {t465, t836}; the mutant drops t465, the end's id set broken, so `ends`.
-ite-instance-total-union-dropped = ["ends"]
-# ITEFIX (2026-12-05): at a KEQUAL.ite failing instance of a declaration with function{}() and
-# total{}() and no written one-value sentence, the hook's no value is not read against t465's one
-# value; a value where the end is a no model, as t465-hook-no-value-unread, so `hooks`.
-ite-instance-total-unwritten-unread = ["hooks"]
-# ITEFIX2 (2026-12-05): the same at functional{}() alone, the one value t397's decided
-# functional-axiom states; a value where the end is a no model, so `hooks`.
-ite-instance-functional-unwritten-unread = ["hooks"]
-# KDINJFIX (2026-12-05): an unreached equation's right side empty by the apartness of the terms its
-# \equals conjunct equates, beside f's one value, read only where a run applies f; a value where the
-# end is a no model, so `equations`.
-whole836-equals-apart-unread = ["equations"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -170,23 +151,10 @@ t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
 t423-condnf-nojunk-inj-passed-taken = ["ends"]
-# CONDNFDECIDE: rule t192-nojunk-one-collapse finding nothing (kore.k before CONDNFDECIDE), and its
-# apartness step taking two valued symbols for two elements with no written apart sentence.
-t192-nojunk-one-collapse-unread = ["ends"]
-t192-nojunk-one-collapse-apart-dropped = ["ends"]
-# POSTB2: rule t192-nojunk-one-collapse's step (3) walking keys_list(Sy), whose order and evaluation
-# kk:t451-collection-member-order leaves open, instead of the text's order (keysAmong(symIds(At), Sy)).
-t192-nojunk-one-collapse-keys-list-walk = ["commute"]
-# CARRIERBOUND: rule t842-carrier-bound-nomodel answering no model where the apart count reaches the
-# bound (not exceeds it), and counting the valued patterns with no written apartness.
-t842-carrier-bound-count-reached-taken = ["ends"]
+# CARRIERBOUND: the apart count (cbPick, read by FORCEDEQ's pigeonhole since P3CUT2 retired rule
+# t842-carrier-bound-nomodel) counting the valued patterns with no written apartness.
 t842-carrier-bound-apart-dropped-taken = ["ends"]
-# WHOLEUNION: the whole-text no-model checks answering the first check met, not the union of every
-# check that holds (NOMODELSET; k-rust-a8's ruling of 2026-12-02 06:50).
-nomodelset-whole-first-met-taken = ["commute"]
-# FINCARRIER: an odd cycle of apart valued symbols at Bool (t405 D), and the one constructor s : S -> S
-# at Bool that no sentence applies (a model: s the identity).
-t405-bool-odd-cycle-dropped = ["ends"]
+# FINCARRIER: the one constructor s : S -> S at Bool that no sentence applies (a model: s the identity).
 t405-bool-self-permutation-dropped = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
@@ -228,7 +196,6 @@ unreadeq2-forall-closure-unread = ["ml-meaning"]
 unreadeq2-left-and-top-unread = ["ml-meaning"]
 unreadeq2-and-top-body-unread = ["ml-meaning"]
 equation-of-hook-read-as-definition = ["hooks"]
-hook-eq-false-at-application-only = ["hooks"]
 h2-tdiv-read-as-floor = ["hooks"]
 h2-zero-divisor-guard-dropped = ["hooks"]
 h2-emod-read-as-tmod = ["hooks"]
@@ -272,10 +239,7 @@ t462-module-absent-unsupported = ["request"]
 kerr-errata-read = ["errata"]
 t446-list-collection-taken-back = ["errata"]
 kerr-unit-law-unread = ["errata"]
-kerr-parametric-read-as-fact = ["errata"]
 kerr-parametric-left-out = ["errata"]
-errparam2-t833-mixed-t100-only = ["errata", "ends"]
-errparam2-t833-any-variant = ["errata"]
 judge-expand-before-errata = ["errata"]
 t202-rest-taken = ["defaults"]
 t202-integer-power-taken = ["defaults"]
@@ -293,7 +257,6 @@ t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
 t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
-t396-no-confusion-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
 t396-members-left-out-dropped = ["defaults"]
 t407-outside-meet-test-dropped = ["defaults"]
@@ -679,8 +642,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
 # T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
 "t330fix-narrowing-restored" = ["ml-meaning"]
-# T197WRITTEN: a written no-confusion of two members of a constructor overload family narrowed again at covered arguments.
-"t197written-narrowing-restored" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
@@ -697,30 +658,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "ctorprem4-nojunk-omits-ctor-ignored" = ["equations"]
 # INJGUARD: a written constructor equation's value given beside its head's written no-confusion.
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
-# WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
-"wholeinj-check-dropped" = ["ml-meaning"]
-# T332OVL2: t332's overload axiom taken consistent beside Q's injectivity whatever g's literal factor, 0 included.
-"wholeinj-ovl-zero-taken" = ["hooks", "ml-meaning"]
-# WHOLEINJ-PREC: a point's equality taken as agreeing with the function's sentences there whatever they state.
-"wholeinj-point-agrees-always" = ["ml-meaning", "equations"]
-# WHOLEINJ-BC: an overload axiom's probe taken as a witness whatever the value's head, or a miss as consistent.
-"wholeinj-ovl-apart-ignored" = ["ml-meaning", "equations"]
-"wholeinj-ovl-miss-silent" = ["hooks", "ml-meaning"]
-"whole836-check-dropped" = ["ml-meaning"]
-"whole836-open-dropped" = ["ml-meaning"]
-"whole836-empty-unread" = ["ml-meaning"]
-"whole836-owise-point-unread" = ["equations"]
-"whole836-nomodel-ids-dropped" = ["ml-meaning"]
-"whole836-owise-no-point-agrees" = ["equations"]
-# FNMEET: a function symbol's own sentences whose values meet read only where the run applies f.
-"fnmeet-check-dropped" = ["ml-meaning"]
-# FNMEET2: an undecided pair of the other right sides gives nothing; each apartness reader removed.
-"fnmeet2-gap-undecided-silent" = ["ml-meaning"]
-"fnmeet2-int-requires-unread" = ["hooks"]
-"fnmeet2-map-unit-unread" = ["collections"]
-# FNMEETPREM: an open (t409 unstated) number read as the sibling's; the premise complement unread.
-"fnmeet-num-open-read" = ["t409"]
-"fnmeet-prem-apart-unread" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -904,7 +841,6 @@ rangemap-guarded-fact-unread = ["collections"]
 # FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
 # at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
 t147-rest-taken = ["defaults"]
-t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
 # kk:t456-list-mint-variants-off-range's (rest; a probe of the policy's other pick at a top-bit-1
@@ -1014,10 +950,6 @@ t31-hook-eq-int-division-unread = ["hooks"]
 t201-hook-eq-int-bitrange-unread = ["hooks"]
 # HOOKREADB2: t201's stated absence read as one inside a hook's own sentence (k-rust-a8, 2026-12-04, item 1).
 t201-hook-eq-int-bitrange-none-unread = ["hooks"]
-# HOOKT836: that absence beside a written value is t836 (c)'s no model, t201 its premise (k-rust-a8, 2026-12-04).
-t836-hook-eq-bit-premise-named = ["hooks"]
-# HOOKT836: an ite sentence false by a carried absence is t836's no model, the absence's entries and t30 its premise.
-t836-ite-absent-premise-named = ["hooks"]
 # KEQREAD: a KEQUAL hook's own ground sentences read by the run's judgement of the hook (kk:t32-keq-ite).
 keqread-ground-value-unread = ["hooks"]
 t340-hook-eq-int-polynomial-proof-unread = ["hooks"]
@@ -1108,14 +1040,6 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
-# NONGROUND: kk:t710-ctor-terms-finite's one-step and kk:t711-ctor-cycle-through-inj's injection-leaf
-# taken, against the decided defaults generated and injection-inclusion (registry rows
-# constructor-terms-finite and constructor-cycle-through-injection).
-t710-one-step-taken = ["defaults"]
-# NOBASEFAM: kk:t710-ctor-terms-finite's decided default generated read one sort at a time, the
-# family's no-base fixpoint (rule t710-generated-no-base-family) dropped (registry row
-# constructor-terms-finite).
-t710-generated-no-base-family-dropped = ["defaults"]
 # kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (registry row
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
@@ -1138,14 +1062,8 @@ t711-injection-leaf-taken = ["defaults"]
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
 # ruling of 2026-11-30, route (a)), dropped at its headGuard case (t244-function-bound-step).
 t244-step-bound-dropped = ["equations"]
-# T260APART: kk:t260-cell-collection-subsort's apart taken at a cell collection's subsort chain into
-# KItem, against the decided default one-cell-collection (registry row cell-below-its-collection).
-t260-apart-taken = ["defaults"]
 # MINTHOST: roundMInt at one width read as the identity, a value kk:t562-mint-round (4) does not name.
 t562-round-same-width-identity-taken = ["hooks"]
-# NOMUT-STRUCT: kk:t764-array-sort's maps taken, no model at every text importing ARRAY, against the
-# decided default rest (registry row array-value-identity).
-t764-maps-taken = ["defaults"]
 # UNNAMEDDATA: an unnamed NaN or zero read without its class against a number literal (isNaN, ==Float);
 # an unnamed value whose class leaves the match open taken apart, its inspecting step dropped.
 t143-unnamed-nan-class-unread = ["hooks"]
@@ -1257,17 +1175,6 @@ t423-held-app-start-ticket = ["ends"]
 # UNSTG1: the split gate's set-aside of a no-junk sentence meeting the closed set, with a base and no
 # over-count, removed (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)).
 unstg1-nojunk-generated-dropped = ["ends"]
-# UNSTG1: the whole-text no model of a no-junk sentence of \bottom alone, and of one of nullary
-# generators beside a valued term apart from each, removed (the non-empty carrier of
-# kk:t192-sort-no-constructor (1), the union of introduction-to-matching-logic.tex:732-736).
-t192-nojunk-empty-dropped = ["ends"]
-t192-nojunk-apart-term-dropped = ["ends"]
-# NJIDS (KCore's ruling of 2026-12-04): the second form's no model named by t192, not by
-# kk:t836-written-facts-no-denotation, which names the no-junk no-model form.
-njids-apart-term-t192-taken = ["ends"]
-# NJIDS2 (KCore's ruling of 2026-12-04): the first form's no model, a no-junk sentence of \bottom
-# alone, named by t192, not by kk:t840-axiom-denotes-empty-set, an axiom empty by the connectives alone.
-njids2-empty-t192-taken = ["ends"]
 # UNSTG2: the ground congruence closure's two uses removed: the split gate's release where it leaves
 # T meeting L open, and the match it decides where it puts L and T in one class (a8's G1b).
 unstg2-cc-open-dropped = ["ends"]
@@ -1311,27 +1218,12 @@ t841-range-key-int-any-injection-taken = ["conventions"]
 t841-inj-link-any-injection-taken = ["conventions"]
 oneway-nojunk-reads-uncovered = ["ends"]
 wtbase2-nojunk-base-carrier-dropped = ["ends"]
-wtbase2-nojunk-alone-self-dropped = ["ends"]
-wtfam-nojunk-apart-any = ["ends"]
-wtfam-nojunk-apart-in-dropped = ["ends"]
-wtfam-nojunk-touch-top-only = ["ends"]
-wtfam-nojunk-read-witnessed-dropped = ["ends"]
-wtfam-nojunk-alone-family-dropped = ["ends"]
-njnest-family-joint-base-dropped = ["ends"]
 singlewit-nojunk-read-witnessed-dropped = ["ends"]
 wtbase2-nojunk-at-sort-var-dropped = ["ends"]
 wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
 njparam-nojunk-onevalue-inst-dropped = ["ends"]
-wtcount-onto-unread = ["ends"]
 ovlinj-unlisted-admitted = ["ml-meaning", "conventions"]
-count2-free-dropped = ["ends"]
-count2-ite-dropped = ["ends"]
-count2-alias-dropped = ["ends"]
-njcount-kept-dropped = ["ends"]
-njcount-kept-sentences-unasked = ["ml-meaning"]
-njcount-io-form-unasked = ["ml-meaning"]
-iojunk2-hook-value-dropped = ["ends"]
 iteread-nojunk-onevalue-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
@@ -1387,18 +1279,11 @@ hookkept-table-false-form = ["hooks"]
 # HOOKREADA: LIST.push and SET.union read by hbList at their entries' values (t564, t503 (3u)).
 hookreada-list-push-at-back = ["hooks", "collections"]
 hookreada-set-union-as-concat = ["hooks", "collections"]
-# GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
-# (support removal, retired-by-construction; c4565's ticket).
-gateread2-next-no-step-unread = ["conventions"]
 # GATEREAD2 (kore.k section 6, gr2Keep): t413's injection equation and t421's \next sentence read
 # without their remainder (killed by value as waived programs, waived-kill rule: c4561, GATEREAD4;
 # c4692, NEXTKILL, since NEXTEMPTY's whole-text check decides c4564 first).
 gateread2-inj-basis-dropped = ["t413"]
 gateread2-next-q-unvalued = ["conventions"]
-# NEXTEMPTY (kore.k section 6 (4), gr2EmptyNoModel): t836 (h)'s no model of a \next sentence into a
-# term written empty undecided (support removal; c4564's ticket; killed by value at c4690 and c4691,
-# NEXTKILL).
-gateread2-next-into-empty-unread = ["conventions"]
 # FLOATSUP7 (2026-12-04): the declaration readings at an infinite operand and outside log's, asin's and
 # acos's domain, as at a NaN: K's declaration read as the text's (hooks, as t725-nan-builtin-total-taken),
 # t468's any-member against its decided rest (defaults, as t468-any-member-taken-fpart).
@@ -1407,25 +1292,16 @@ t725-infinity-builtin-total-taken = ["hooks"]
 # silence with no reading (hooks), as above.
 t531-infinity-any-member-taken = ["defaults"]
 t824-off-domain-any-member-taken = ["hooks"]
-# MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
-multisort-inhabited-other-sort = ["collections"]
-multisort-h1-update-any-hook = ["collections"]
-multisort-coll-count-free-symbol = ["collections"]
-multisort-h2-related = ["hooks"]
 # TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
 # no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
 t35-njdisj-rebound-concat = ["collections"]
 # C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
 c10reads-nojunk-onepoint-self = ["ml-meaning"]
-# NJINIT (kore.k, wtInitApp): any symbol at S taken as generated inside an initializer's value, so a no-junk sentence denies a model wrongly.
-njinit-value-any-at-s = ["ml-meaning"]
 # COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
 # c4900 reaches it).
 bytesowise-get-owise-dropped = ["ends"]
 # C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
 c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
-# C10READS3 (kore.k, wtPremOwise): the count's owise premise read in its two-operand shape only, a nested \and not descended.
-c10reads3-premowise-twooperand = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
 # OVLFIX2 (kore.k section 3b): t407's overload-equal, the decided pick at a meet-closed family, not read of a member heading only its family's overload axioms, of a member against an injection, and of a family whose pair has no meet.
@@ -1434,10 +1310,6 @@ ovlfix2-injection-unread = ["defaults"]
 ovlfix2-no-meet-unread = ["defaults"]
 # OVLFIX3 (kore.k section 3b, rule [t407-overload-equal-outside-family]): a member read apart from an outside constructor though another member of its family heads a written equation that the overload axioms carry to it.
 ovlfix3-mirror-member-only = ["ml-meaning"]
-# WHOLEINJ-AE (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever other sentences apply Q.
-wholeinj-ae-alone-dropped = ["ml-meaning"]
-# WHOLEINJ-AE2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever attributes Q carries (the unit law and its kin apply Q unseen by <stated>).
-wholeinj-ae2-bare-dropped = ["ml-meaning"]
 # OVLFIX5 (kore.k section 3b, rule [t407-overload-equal-clean-occurs]): a member occurring below a head or on a right side read as not reaching its terms.
 ovlfix5-clean-heads-only = ["ml-meaning"]
 # OVLFIX5b (kore.k section 3b, rule [t407-overload-equal-clean-apart]): a written apart sentence naming a member read as if it could force an equality at member terms.
@@ -1468,42 +1340,10 @@ linvleft-bad-left-positions-unread = ["ml-meaning"]
 reach-closure-dropped = ["ml-meaning"]
 # LINVPREM (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-premise]): a left inverse's premise positions counted whatever the sentence is read, as if an \implies's premise stated what its positions denote on its own.
 linvprem-premise-counted = ["ml-meaning"]
-# WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
-wholeinj-a-partners-dropped = ["ml-meaning"]
-# WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
-wholeinj-a-p-alone-dropped = ["ml-meaning"]
-# WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever attribute laws P carries (unit's and idem's laws apply P unseen by <stated>).
-wholeinj-a2-p-laws-dropped = ["ml-meaning"]
 # CONVLAW (kore.k section 3, rule [t406-conv-law-equated]): the unless-equated criterion counts no law of t406 [ruling.kore] (5)'s conventions at assoc{}(), comm{}() and idem{}(), against t396's decided default constructors-unless-equated and the conventions t406 (5) rules.
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
-# C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
-t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
-# NJCOUNT2 (kore.k, wtItemHook beside rule [njcount-kept-hook]): MAP.choice and SET.choice counted as an over-count, against the re-choice every reading of t206 and t451 allows.
-njcount2-choice-dropped = ["ends"]
-# NJCOUNT2 (kore.k, wtAndIn and wtPredP beside rule [wt-nojunk-count-onto]): a predicate conjunct of an unchanged \and refused, against its meaning (the whole carrier or empty) and its truth kept by the premise reader.
-njcount2-and-predicate-refused = ["ends"]
-# CONVLAW3 (kore.k section 5, rule [convlaw3-written-terms]): the convention laws' instances read only at constants, never at the written equalities' terms.
-convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
-# CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
-convlaw3-convention-replaces-written-dropped = ["conventions", "ml-meaning"]
-# CONVPROBE (kore.k section 5, rule [convprobe-unread-instances-open]): classes the laws' instances at the terms' tops join are read as all the theory joins, an instance at an image or below a head that joins two of them unread.
-convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]
-# WTONTO (kore.k section 5b, rule [t401-nojunk-inj-apart-term]): a no-junk sentence of injections only is read without t401 [ruling.kore] (6)'s convention sentence at a valued term of its sort, as if the convention added no sentence beside the written ones.
-t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
-# C5101 (kore.k section 5b, rule [t400-nojunk-inj-apart-unvalued]): the same no-junk sentence beside a symbol c with no written one-value sentence, which kk:t400-ctor-functional [ruling.kore] (3)'s test selects, read as if c's term could be empty; against t401 [ruling.kore] (6)-(7)'s convention sentence, the no-junk sentence's matching-logic meaning, and t400's at-least-one value, which both its readings state ([ruling.kore] (4); no READINGS.toml row, DEFAULTS.toml's t400 row one-value not read), so every reading ends in no model.
-t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
-# NAMEPREC (kore.k, wholeNoModel's C5101 lines): the same no model named by t400, a value-count supplier, beside t401, and not by t836 (i), against the naming line by role (t836's statement, KCore with k-rust-a8 2026-12-05) and the no-junk sentence's matching-logic meaning, which (6i)'s first form reads.
-nameprec-value-count-named = ["ml-meaning"]
-# WTONTO2 (kore.k section 5b, rule [wtonto2-nojunk-default-apart-term]): a written no-junk sentence of nullary generators beside a valued nullary c it does not list, apart from each generator by a written sentence or t396's default constructors-unless-equated, read without the default's apart fact, as if c's element could be a generator's (against the default reading and the no-junk sentence's matching-logic meaning).
-wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
-# WTONTO2 (kore.k section 5, rule [wtonto2-ctor-oneway-refused]): the whole-text count's pass read as consistency beside an unlisted constructor carrying t396's default facts, as if wtOnto's re-choice within the generators' carrier kept t396's apart and one-way facts (against the default reading and the constructors' no-confusion sentences' matching-logic meaning).
-wtonto2-ctor-oneway-unread = ["defaults", "ml-meaning"]
-# WTONTOMEM (kore.k section 5, rule [wtontomem-member-refused]): the whole-text count's pass read as consistency beside an unlisted overload member that is a non-function head, as if wtOnto's re-choice within the generators' carrier kept t407's overload-equal apartness of the member's uncovered terms (against the default pick and the no-junk sentence's matching-logic meaning).
-wtontomem-member-unread = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
-# WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
-t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
 # LAWGUARD (kore.k section 3, rule [lawguard-tied-sides]): the run reads a decided apart or one-way fact beside a stated no-claim equation that ties its pair or symbol, as if the equation could not contradict it.
 lawguard-tied-sides-dropped = ["ml-meaning", "defaults", "conventions"]
 # LAWGUARD2 (kore.k section 3, rule [lawguard2-tie-closure]): two equations that speak of one element are read apart, so a tie through a third term is not read.
@@ -1532,22 +1372,6 @@ meettie-meet-sides-dropped = ["ml-meaning"]
 fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
 # FCTICKET (kore.k section 5, rule [fc-consistent-theory-silent]): FORCEDEQ's consistency test takes a missing fact's ticket as no clash, as if the matcher's ticket certified the theory silent at the pair, so a forced pair is recorded where a sentence kore.k does not read makes it apart and the text has no model.
 fc-consistent-fact-ticket-taken = ["ml-meaning"]
-# T842W (kore.k section 5, rule [t842-lower-exists-apart-nomodel]): a written \exists X1 .. Xm of the pairwise inequalities of the Xi beside a carrier bound of fewer than m elements is taken to decide nothing, as if the existential did not denote the union over the carrier (against the matching-logic meaning of \exists, \not and \equals: it denotes the whole carrier only where m distinct elements exist).
-t842-lower-exists-apart-dropped = ["ml-meaning"]
-# LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
-lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
-# LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
-lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
-# T396NJ (kore.k section 5b, rule [t396nj-default-nojunk-apart]): a valued non-generator of a plain sort written apart from every generator, read without t396's default no junk at the sort, as if f's element could lie outside every generator's term (against the default reading and the apart sentence's matching-logic meaning).
-t396nj-default-nojunk-apart-dropped = ["defaults", "ml-meaning"]
-# T396NJ2 (kore.k section 5b, rule [t396nb-default-nojunk-colour]): valued nullary symbols of a plain sort whose generators are nullary of one value, no colouring by the generators' elements keeping the written apart and unequal pairs apart, read without t396's default no junk at the sort, as if an element could lie outside every generator's term (against the default reading and the apart and equality sentences' matching-logic meaning).
-t396nb-default-nojunk-colour-dropped = ["defaults", "ml-meaning"]
-# KDNBFNMEM (kore.k section 5b, rule [t396-nojunk-generator]): an overload member carrying function{}() or hook{}() taken as a generator of t396's default no junk, against t396 (14) as narrowed (KCore's ruling of 2026-12-05).
-t396nb-fn-member-generator-taken = ["defaults", "ml-meaning"]
-# KDNBFNMEM (kore.k section 5b, t396NjAt): a function or hook overload member left out as T396NJ's non-generator f, as if it were a generator (against t396 (14) as narrowed and the apart sentence's matching-logic meaning).
-t396nj-fn-member-skipped = ["defaults", "ml-meaning"]
-# KDNBFNMEM (kore.k section 5b, t396NjGen): f asked apart from a function or hook overload member of its sort, itself among them, as if that member were a generator (against t396 (14) as narrowed).
-t396nj-fn-member-generator-taken = ["defaults", "ml-meaning"]
 # T396NJ (kore.k section 5b, rule [t396nj-dv-plain-not-kept]): a \dv at a restricted sort with no domain values classed as kept by the cut to the generators, as if it were a generator (against t396 (14), t815's default no-sentence and the cut model's meaning).
 t396nj-dv-plain-kept = ["defaults", "ml-meaning"]
 # SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
@@ -1562,8 +1386,6 @@ njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
 njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 
-# LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
-t401-written-eq-inj-apart-arg-dropped = ["conventions", "ml-meaning"]
 # KDSIDE6 (kore.k section 5, rule [t05-ensures-false-applied]): a rule's false ensures dropped, its term part's value a successor (against kk:t05-rule-ensures-result [ruling] (1)).
 t05-ensures-dropped-taken = ["final"]
 # KDSIDE6 (kore.k section 5, rule [t05-ensures-dead-state]): a rule's false ensures read as a failed requires, the next number tried (against kk:t05-rule-ensures-result [ruling] (2)).
@@ -1588,5 +1410,3 @@ varfix-sort-clean-instance-dropped = ["ml-meaning"]
 varfix-written-apart-instance-dropped = ["ml-meaning"]
 # VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance]): B read parted from its injections beside a var-result constructor outside t401's scope, as if its instance were no symbol of B (against one symbol per instance).
 varfix-ctors-selected-instance-dropped = ["ml-meaning"]
-# VARFIX (kore.k section 17, rule [varfix-unit-candidate-instance]): the unit law's candidates read by declared result alone, as if a var-result constructor's instance were no symbol of e's sort (against one symbol per instance).
-varfix-unit-candidate-instance-dropped = ["ml-meaning"]
