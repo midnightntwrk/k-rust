@@ -4081,6 +4081,14 @@ misunderstanding = "kk:t145-float-arith-two-formats's reading rest is taken: at 
   replace = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hRest'''
 
 [[mutation]]
+id = "t849-infinite-operand-rest-taken"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-operand is taken at its reading unnamed-or-none: +Float, -Float, *Float and /Float at an infinity beside a number of one format (Infinity +Float 1.0) have, per interpretation, no value or one Float the text does not name (the four are function and not total; t849 (4)), the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-arith-infinite-operand, under t144's decided ends: the real operation's limit, the infinity of the operands' format of the limit's sign). The edit is at the rule t849-infinite-operand-limit (kore.k, FLOATINF, fArithInf). native/controls/c5130-floatinf-add-infinity-withheld, c5131 (-Float), c5132 (*Float) and c5133 (/Float) kill it: each ends {c(Infinityp53x11)} under the default; taken, go's right side may be without a value and the end is conditioned on it, not that value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))'''
+  replace = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, _, _, _) => hRest'''
+
+[[mutation]]
 id = "t143-zero-divisor-signed-limits-taken"
 misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken also at a zero dividend of its point zero-divisor: 0.0 /Float -0.0 is the infinity of the quotient's sign, as at a nonzero dividend, against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a zero or NaN dividend a NaN, nan-and-negative-zero's pick there, the quotient of two zeros having no sign). The edit is at the rule t143-zero-divisor-nan-and-negative-zero (kore.k, FLOATSLICE, fDivZero). native/controls/c1767-kdfollowb-t143-zero-divisor-picks kills it: c(-Infinityp53x11, false, false) under the default; taken, div(0.0, -0.0) is -Infinity, equal to itself (t144's decided ends), c(-Infinityp53x11, true, false)"
   [[mutation.edit]]
