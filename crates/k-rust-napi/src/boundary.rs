@@ -20,15 +20,22 @@ use serde_json::{Value, json};
 ///   outside), listed also when the verdict is outside;
 /// - `repairs`: each sentence set aside as a repair, `{module, sentence, entry}`: a registered
 ///   erratum's catalogue id, or `t493-same-head-anywhere`;
-/// - `scope`: the modules reached, in the order the text writes them.
+/// - `scope`: the modules reached, in the order the text writes them;
+/// - `conventions`: `{subsortPairs, apartByT401}`, the injection facts the settled conventions
+///   alone state: the pairs of the written subsort relation, closed under transitivity
+///   (kk:t399-inj-coherence-convention, the injection one-to-one at each), and the pairs of a
+///   constructor-like symbol and a subsort of its sort stated apart (kk:t401-inj-ctor-distinct).
 ///
 /// Each reason is `{module, sentence, clause, fact, form, symbols}`: `sentence` its index among
 /// the module's sentences from 0 (`null` only for `main-module-absent`), `clause` its name
-/// (`unstated-fact`, `equated-constructor` and `overload-vs-no-confusion` are outside;
-/// `unread-axiom`, `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
-/// `no-junk-unstated`, `no-junk-omits-constructor`, `main-module-absent` and `import-absent` are
-/// unjudged), `fact` (`one-value`, `one-way`,
-/// `apart`) or `null`, `form` the unread axiom's form or `null`.
+/// (`unstated-fact`, `equated-constructor` and `overload-vs-no-confusion` are outside; every
+/// other clause is unjudged: `unread-axiom`, `fact-in-unread-axiom`,
+/// `one-value-at-some-instances`, `law-on-constructor`, `no-junk-unstated`,
+/// `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
+/// `injection-off-relation`, `subsort-cycle`, `injections-meet-unruled`,
+/// `no-junk-omits-subsort`, `evaluated-fact-unstated`, `many-valued-right-side`,
+/// `main-module-absent` and `import-absent`), `fact` (`one-value`, `one-way`, `apart`) or
+/// `null`, `form` the unread axiom's form or `null`.
 ///
 /// # Errors
 ///
@@ -49,6 +56,10 @@ pub fn kompile_boundary(text: &str, main_module: &str) -> Result<String, String>
             })
             .collect::<Vec<_>>(),
         "scope": reading.scope,
+        "conventions": {
+            "subsortPairs": reading.subsort_pairs,
+            "apartByT401": reading.apart_by_t401,
+        },
     })
     .to_string())
 }

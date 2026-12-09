@@ -1,6 +1,7 @@
-//! The boundary checker's first slice (`kore::boundary`): each fact written, stated by its
-//! attribute's default and missing; each registered repair; an unread axiom; the import scope;
-//! and a real multi-module kompile output.
+//! The boundary checker (`kore::boundary`): each fact written, stated by its attribute's
+//! default and missing; each registered repair; an unread axiom; the import scope; the
+//! injection facts and where their conventions stop; evaluated symbols' facts; and a real
+//! multi-module kompile output.
 
 use k_rust_kore::kore::ast::Definition;
 use k_rust_kore::kore::boundary::{
@@ -396,15 +397,47 @@ fn a_missing_fact_of_a_symbol_an_unread_axiom_applies_is_unjudged() {
 #[test]
 fn an_anywhere_equation_evaluates_its_head() {
     // f heads an anywhere equation, so it is evaluated: it owes no constructor facts, and the
-    // equation is no repair (its right side is headed by another symbol).
+    // equation is no repair (its right side is headed by another symbol). At the arguments its
+    // equation leaves (f(b)), its application is a value: its one value (functional{}()) and
+    // one way (injective{}()) are stated, its being apart from a and b is not (t401 leaves
+    // anywhere productions out, and constructor{}() is not on f), which a run may never need.
     let body = "\
   symbol a{}() : SortS{} [constructor{}(), functional{}()]
   symbol b{}() : SortS{} [constructor{}(), functional{}()]
   symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
   axiom{R} \\equals{SortS{}, R}(f{}(a{}()), a{}()) []";
     let reading = reading(body);
-    assert_eq!(reading.verdict(), Verdict::Inside);
+    assert!(reading.outside.is_empty());
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(3),
+            Clause::EvaluatedFactUnstated(Fact::Apart),
+            names(&["f", "a", "b"])
+        )]
+    );
     assert!(reading.repairs.is_empty());
+    // Written apart, every fact of f is stated.
+    let written = format!(
+        "{body}
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), a{{}}())) []
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), b{{}}())) []"
+    );
+    assert_eq!(
+        boundary_reading(&module(&written), "M").verdict(),
+        Verdict::Inside
+    );
+}
+
+#[test]
+fn a_nullary_anywhere_symbol_evaluated_everywhere_owes_no_facts() {
+    // e's one equation holds at every argument (it has none, and its premise is \top), so its
+    // application is never a value.
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol e{}() : SortS{} [anywhere{}()]
+  axiom{R} \\implies{R}(\\top{R}(), \\and{R}(\\equals{SortS{}, R}(e{}(), a{}()), \\top{R}())) []";
+    assert_eq!(reading(body).verdict(), Verdict::Inside);
 }
 
 #[test]
@@ -418,7 +451,24 @@ fn a_same_head_anywhere_equation_is_a_repair() {
         reading.repairs,
         vec![("M".to_owned(), 3, Repair::SameHeadAnywhereInjective)]
     );
-    assert_eq!(reading.verdict(), Verdict::Inside);
+    // The repair withholds injective{}()'s one way, so where the equation leaves f's
+    // application a value, nothing states its one way; nor its being apart from a.
+    assert!(reading.outside.is_empty());
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![
+            (
+                Some(2),
+                Clause::EvaluatedFactUnstated(Fact::OneWay),
+                names(&["f"])
+            ),
+            (
+                Some(2),
+                Clause::EvaluatedFactUnstated(Fact::Apart),
+                names(&["f", "a"])
+            ),
+        ]
+    );
     assert_eq!(
         Repair::SameHeadAnywhereInjective.id(),
         "t493-same-head-anywhere"
@@ -453,6 +503,7 @@ fn no_junk_written_is_inside() {
   symbol a{}() : SortS{} [functional{}()]
   symbol f{}(SortS{}) : SortS{} [functional{}(), injective{}()]
   axiom{} \\not{SortS{}}(\\and{SortS{}}(a{}(), f{}(X:SortS{}))) []
+  axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, inj{SortT{}, SortS{}}(From:SortT{}))) [subsort{SortT{}, SortS{}}()]
   axiom{} \\or{SortS{}}(a{}(), \\exists{SortS{}}(X0:SortS{}, f{}(X0:SortS{})), \\exists{SortS{}}(Val:SortT{}, inj{SortT{}, SortS{}}(Val:SortT{})), \\bottom{SortS{}}()) []";
     assert_eq!(reading(body).verdict(), Verdict::Inside);
 }
@@ -647,6 +698,245 @@ fn an_absent_main_module_is_unjudged() {
         clauses(&reasons),
         vec![(None, Clause::MainModuleAbsent, vec![])]
     );
+}
+
+// Injection facts (t399, t401, t831), read from the subsort attributes and the one
+// sortInjection symbol.
+
+/// `SortT{}` below `SortS{}` by a written subsort axiom, with the injection, then `extra`.
+fn with_subsort(extra: &str) -> String {
+    format!(
+        "\
+  sort SortT{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \\exists{{R}}(Val:SortS{{}}, \\equals{{SortS{{}}, R}}(Val:SortS{{}}, inj{{SortT{{}}, SortS{{}}}}(From:SortT{{}}))) [subsort{{SortT{{}}, SortS{{}}}}()]
+{extra}"
+    )
+}
+
+#[test]
+fn a_constructor_is_apart_from_an_injection_by_t401() {
+    let body = with_subsort(
+        "  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol t{}() : SortT{} [constructor{}(), functional{}()]
+  axiom{R} \\rewrites{SortS{}}(a{}(), inj{SortT{}, SortS{}}(t{}())) []",
+    );
+    assert_eq!(reading(&body).verdict(), Verdict::Inside);
+}
+
+#[test]
+fn an_injection_off_the_written_relation_is_unjudged() {
+    // inj{SortS, SortT} is applied, and no subsort axiom puts SortS below SortT (t413).
+    let body = with_subsort(
+        "  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol t{}() : SortT{} [constructor{}(), functional{}()]
+  axiom{R} \\rewrites{SortT{}}(t{}(), inj{SortS{}, SortT{}}(a{}())) []",
+    );
+    let reading = reading(&body);
+    assert!(reading.outside.is_empty());
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(6),
+            Clause::InjectionOffRelation,
+            names(&["inj", "SortS{}", "SortT{}"])
+        )]
+    );
+}
+
+#[test]
+fn an_injection_in_a_claim_is_not_judged() {
+    // The prelude's composition axiom is a simplification: a claim (t399 [ruling] (2)).
+    let body = with_subsort(
+        "  axiom{S1, S2, S3, R} \\equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \\equals{SortS{}, R}(inj{SortS{}, SortS{}}(X:SortS{}), X:SortS{}) [simplification{}()]",
+    );
+    assert_eq!(reading(&body).verdict(), Verdict::Inside);
+}
+
+#[test]
+fn a_subsort_axiom_that_is_not_the_injection_one_value_is_unjudged() {
+    let body = "\
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \\top{R}() [subsort{SortT{}, SortS{}}()]";
+    let reading = reading(body);
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![
+            (
+                Some(3),
+                Clause::UnreadAxiom {
+                    form: "top".to_owned()
+                },
+                vec![]
+            ),
+            (
+                Some(3),
+                Clause::SubsortAxiomNotInjection,
+                names(&["SortT{}", "SortS{}"])
+            ),
+        ]
+    );
+}
+
+#[test]
+fn several_injections_are_unjudged() {
+    let body = with_subsort("  symbol inj2{From, To}(From) : To [sortInjection{}()]");
+    let reading = reading(&body);
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(Some(4), Clause::InjectionNotUnique, names(&["inj", "inj2"]))]
+    );
+}
+
+#[test]
+fn a_subsort_cycle_is_unjudged() {
+    // t401 states nothing along a cycle; a's apartness from inj{SortT, SortS} is the cycle's
+    // matter, reported once, as the cycle, not as a missing fact of a.
+    let body = with_subsort(
+        "  axiom{R} \\exists{R}(Val:SortT{}, \\equals{SortT{}, R}(Val:SortT{}, inj{SortS{}, SortT{}}(From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]",
+    );
+    let reading = reading(&body);
+    assert!(reading.outside.is_empty());
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(3),
+            Clause::SubsortCycle,
+            names(&["SortS{}", "SortT{}"])
+        )]
+    );
+}
+
+#[test]
+fn a_constructor_t401_leaves_out_owes_apartness_from_the_injection() {
+    // An anywhere symbol heading no anywhere equation is constructor-like, and t401's scope
+    // leaves anywhere productions out: nothing states it apart from inj{SortT, SortS}.
+    let body =
+        with_subsort("  symbol a{}() : SortS{} [anywhere{}(), constructor{}(), functional{}()]");
+    let Verdict::Outside(reasons) = reading(&body).verdict() else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![(
+            Some(4),
+            Clause::UnstatedFact(Fact::Apart),
+            names(&["a", "inj{SortT{}, SortS{}}"])
+        )]
+    );
+}
+
+#[test]
+fn an_unread_axiom_applying_the_injection_downgrades_its_apartness() {
+    let body = with_subsort(
+        "  symbol a{}() : SortS{} [anywhere{}(), constructor{}(), functional{}()]
+  axiom{R} \\not{SortS{}}(inj{SortT{}, SortS{}}(From:SortT{})) []",
+    );
+    let reading = reading(&body);
+    assert!(reading.outside.is_empty());
+    assert!(reading.unjudged.iter().any(|reason| reason.clause
+        == Clause::FactInUnreadAxiom(Fact::Apart)
+        && reason.symbols == names(&["a", "inj{SortT{}, SortS{}}", "M#5"])));
+}
+
+#[test]
+fn a_written_no_junk_omitting_a_subsort_is_unjudged() {
+    let body = with_subsort(
+        "  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  axiom{} \\or{SortS{}}(a{}(), \\bottom{SortS{}}()) []",
+    );
+    let reading = reading(&body);
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(5),
+            Clause::NoJunkOmitsSubsort,
+            names(&["SortS{}", "SortT{}"])
+        )]
+    );
+}
+
+#[test]
+fn injections_meeting_at_elements_t401_does_not_build_are_unjudged() {
+    // SortI and SortJ are below SortS with SortD below both. Both are hooked, so each has
+    // elements no constructor builds, and whether inj{SortI, SortS} and inj{SortJ, SortS} meet
+    // there is t831 (2)'s unruled point. With SortJ an ordinary sort of no symbol, every element
+    // of SortJ outside SortD is built in t401's scope (none is), and t831 (1) rules the pair.
+    let sub = |a: &str, b: &str| {
+        format!(
+            "  axiom{{R}} \\exists{{R}}(Val:{b}, \\equals{{{b}, R}}(Val:{b}, inj{{{a}, {b}}}(From:{a}))) [subsort{{{a}, {b}}}()]\n"
+        )
+    };
+    let text = |j: &str| {
+        format!(
+            "  sort SortD{{}} []\n  hooked-sort SortI{{}} [hook{{}}(\"INT.Int\")]\n{j}\n  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]\n{}{}{}{}",
+            sub("SortI{}", "SortS{}"),
+            sub("SortJ{}", "SortS{}"),
+            sub("SortD{}", "SortI{}"),
+            sub("SortD{}", "SortJ{}"),
+        )
+    };
+    let reading_hooked = reading(&text("  hooked-sort SortJ{} [hook{}(\"INT.Int\")]"));
+    assert_eq!(
+        clauses(&reading_hooked.unjudged),
+        vec![(
+            Some(5),
+            Clause::InjectionsMeetUnruled,
+            names(&["SortS{}", "SortI{}", "SortJ{}"])
+        )]
+    );
+    assert_eq!(
+        reading(&text("  sort SortJ{} []")).verdict(),
+        Verdict::Inside
+    );
+}
+
+// Evaluated symbols: a function's equations.
+
+#[test]
+fn a_many_valued_right_side_of_a_function_equation_is_unjudged() {
+    // function{}() bounds f to one value (t244); a right side `a \or b` gives two where a and
+    // b are different, which is not read.
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \\implies{R}(\\top{R}(), \\and{R}(\\equals{SortS{}, R}(f{}(X:SortS{}), \\or{SortS{}}(a{}(), b{}())), \\top{R}())) []";
+    let reading = reading(body);
+    assert!(reading.outside.is_empty());
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(Some(4), Clause::ManyValuedRightSide, names(&["f", "or"]))]
+    );
+}
+
+#[test]
+fn a_conditional_right_side_is_one_valued() {
+    // A lowered `#if`: the branches are guarded by one condition equal to true and to false,
+    // so at most one of them is not empty.
+    let body = "\
+  hooked-sort SortBool{} [hook{}(\"BOOL.Bool\")]
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol p{}(SortS{}) : SortBool{} [function{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \\implies{R}(\\top{R}(), \\and{R}(\\equals{SortS{}, R}(f{}(X:SortS{}), \\or{SortS{}}(\\and{SortS{}}(\\equals{SortBool{}, SortS{}}(\\dv{SortBool{}}(\"true\"), p{}(X:SortS{})), a{}()), \\and{SortS{}}(\\equals{SortBool{}, SortS{}}(\\dv{SortBool{}}(\"false\"), p{}(X:SortS{})), b{}()))), \\top{R}())) []";
+    assert_eq!(reading(body).verdict(), Verdict::Inside);
+}
+
+#[test]
+fn a_partial_function_owes_no_value_where_no_equation_applies() {
+    // f has no functional axiom and no total{}(): at a, where no equation applies, its value
+    // is t13's decided default's, not a fact the text leaves unstated.
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol f{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \\implies{R}(\\and{R}(\\top{R}(), \\and{R}(\\in{SortS{}, R}(X0:SortS{}, b{}()), \\top{R}())), \\and{R}(\\equals{SortS{}, R}(f{}(X0:SortS{}), \\and{SortS{}}(a{}(), \\top{SortS{}}())), \\top{R}())) []";
+    assert_eq!(reading(body).verdict(), Verdict::Inside);
 }
 
 // A real kompile output of five modules (K's Haskell-backend definition.kore of peano.k).

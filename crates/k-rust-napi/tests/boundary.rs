@@ -28,7 +28,21 @@ fn an_unstated_fact_is_outside_and_named() {
             }],
             "repairs": [],
             "scope": ["M"],
+            "conventions": { "subsortPairs": 0, "apartByT401": 0 },
         })
+    );
+}
+
+#[test]
+fn an_injection_off_the_relation_is_named_with_its_sorts() {
+    let text = "[]\nmodule M\n  sort SortS{} []\n  sort SortT{} []\n  symbol inj{From, To}(From) : To [sortInjection{}()]\n  symbol a{}() : SortS{} [constructor{}(), functional{}()]\n  axiom{R} \\rewrites{SortT{}}(inj{SortS{}, SortT{}}(a{}()), inj{SortS{}, SortT{}}(a{}())) []\nendmodule []\n";
+    let found = verdict(text, "M");
+    assert_eq!(found["verdict"], "unjudged");
+    assert_eq!(found["unjudged"][0]["clause"], "injection-off-relation");
+    assert_eq!(found["unjudged"][0]["sentence"], 4);
+    assert_eq!(
+        found["unjudged"][0]["symbols"],
+        json!(["inj", "SortS{}", "SortT{}"])
     );
 }
 
