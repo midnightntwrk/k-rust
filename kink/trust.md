@@ -663,37 +663,3 @@ List order is not exercised by these fixtures: kore.k's Answer carries no List (
 The List evidence is k-rust's binding test "terms equal by the collection laws have one canonical text, and others do not" (`crates/k-rust-napi/test/runnable_definition.test.mts`), which is skipped, and says so, when no krust binary is found.
 That the answer value is what a run of kore.k produces, up to the order of its collections and nothing else, is checked only on the cases marked `run` (a run on k-rust's backend, whose Answer term canonicalizes to `cell_text` and `cell_kore` byte for byte); on the others it rests on the reading of a ground K text and the run's own end having one canonical form, which those cases evidence and do not prove.
 The goldens describe the kore.k of the key `cut.json` names, the `native/kompiled.toml` kore-k row of that key; they are checked in full only when that row's file digests are the committed kore.k's and kore-syntax.k's, and between a kore.k edit and the next record and recut the test states that they are stale and checks only what does not read kore.k (the testdata README, "the test first finds"); they were cut and are checked under the Z3 profile.
-
-## What kink's evidence establishes, and what it cannot
-
-kink compares a specification `S` (a K definition) with recorded expected ends on a finite corpus `C`, and searches for mutants of `S` that `C` tells apart. Every fact it produces concerns particular programs in `C`:
-
-- **A passing run** proves `S(x) = E(x)` for each `x ∈ C`, where `E(x)` is the recorded end.
-- **A kill** proves that `S` and the mutant `S'` give different ends on some `x ∈ C` ("What a kill means", README). So rule `r` of `S` is *pinned* by `C`.
-- **Coverage** shows which rules of `S` some `x ∈ C` exercised.
-
-None of these is evidence that:
-
-- `E(x)` is right. That rests on whatever argument the project records for `x`.
-- `r` is right. Pinning a wrong rule pins the wrong answer.
-- `S` is sound or complete for any input outside `C`.
-
-A statement about all inputs, such as "`S` never gives a wrong answer" or "`S` gives an answer whenever one exists", can be **refuted** by one `x ∈ C`, and **established** only by a proof (for example in Lean, or with `kprove`) about `S` or about an implementation that agrees with `S`.
-
-### Before adding to a corpus, name the statement it serves
-
-A project that uses kink should write down the statements it owes about `S`. Each statement needs:
-
-- its quantifier: for one input, or for all inputs within a stated set;
-- for every statement about all inputs, the decidable set of inputs it covers;
-- the evidence that discharges it.
-
-A new program in `C` is worth adding when one of these holds:
-
-- it pins a rule no other program pins (a kill);
-- it records an argued end for a case the project's statements cover;
-- it refutes one of those statements.
-
-A program that shows `S` gives no answer on an input that no completeness statement covers refutes nothing. It is not a defect of `S`.
-
-Completeness is the property that most often has no decidable boundary. In a specification of a logic, for example, "answers whenever every model agrees" asks for entailment, which is undecidable. A corpus grown to chase such a property does not converge. The boundary comes first.
