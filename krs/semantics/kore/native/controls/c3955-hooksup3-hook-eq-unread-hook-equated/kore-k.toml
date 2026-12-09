@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3955-hooksup3-hook-eq-unread-hook-equated.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: N declared with hook{}("INT.Int") and T with hook{}("STRING.String"); len at (T) : N
@@ -39,4 +38,4 @@ MODULE = "C3955-HOOKSUP3-HOOK-EQ-UNREAD-HOOK-EQUATED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

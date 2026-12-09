@@ -2,7 +2,6 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
 # Its end is [ruling.kore.default_end]: the entry has no [default], and its readings name the decided registry defaults of its open ids (expect.ts's rule DEFAULT_END_DECIDED).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 
 [inputs]
 DEF = { "$file" = "t421-next-control.kore" }
@@ -11,4 +10,4 @@ MODULE = "T421-NEXT-CONTROL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

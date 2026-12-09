@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): texts/t840-axiom-denotes-empty-set.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 
 [inputs]
 DEF = { "$file" = "t840-axiom-denotes-empty-set.kore" }
@@ -10,4 +9,4 @@ MODULE = "T840-AXIOM-DENOTES-EMPTY-SET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]

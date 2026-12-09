@@ -2,7 +2,6 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A sort String hooked STRING.String; a plain sort JSON, K's JSON sort by its KORE name with no
@@ -67,4 +66,4 @@ MODULE = "C4570-MULTISORT-H2-RELATED-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t475-json-string-conversions\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t798-hookless-library-sort-recognition\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t838-string2json-valid-text-grammar\\\"\",\"String\")))))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t475-json-string-conversions\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t798-hookless-library-sort-recognition\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t838-string2json-valid-text-grammar\\\"\",\"String\")))))))" } }]

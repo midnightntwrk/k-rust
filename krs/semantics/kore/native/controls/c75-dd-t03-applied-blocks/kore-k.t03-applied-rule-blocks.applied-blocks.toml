@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c75-dd-t03-applied-blocks.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text is c12-t03-false-ensures's, byte for byte, with its start d.
@@ -33,4 +32,4 @@ MODULE = "C12-T03-FALSE-ENSURES"
 READINGS = "readings{}(\"kk:t03-applied-rule-blocks#applied-blocks\")"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

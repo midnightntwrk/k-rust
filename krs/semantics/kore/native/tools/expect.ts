@@ -138,9 +138,10 @@
 // default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END), and that is what kore.k's run is compared
 // against, with no reading's end restating it.
 // BOUNDARY (DECISIONS.md, 2026-12-09, "Outside the boundary"; tracker 3.11 Q12): the harness, not
-// kore.k, applies the boundary. Each program's text and start get a verdict from native/tools/boundary.ts
-// (`boundaryOf`, today's checker B0), inside, outside or unjudged, the same for every document of the
-// program. A document of a program outside states its recorded end first and then `unsupported(_)` and
+// kore.k, applies the boundary. Each program's text, module and start get a verdict from
+// native/tools/boundary.ts (`boundaryOf`: the binding's kompileBoundary and the start's free variables),
+// inside, outside or unjudged, the same for every document of the program; a binding without those
+// functions is refused, since every verdict would be unjudged. A document of a program outside states its recorded end first and then `unsupported(_)` and
 // `open(_)`: kink's `ends` is a set of acceptable ends, so kore.k's answer there meets the expectation
 // when it is the recorded end, any ticket, or any open set, and a different value or a `refused` is
 // does-not-hold, a T3 defect (OBLIGATIONS.md). A recorded `refused` end is never widened: validity is
@@ -240,7 +241,7 @@ import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Boundary, BOUNDARY_CHECKER, boundaryOf } from "./boundary.ts";
+import { type Boundary, BOUNDARY_CHECKER, boundaryOf, missingCheckers } from "./boundary.ts";
 
 type Kast = unknown;
 // A sort as KORE JSON v1 writes one, held here only to hand back to the binding.
@@ -276,7 +277,7 @@ interface Binding {
   parseKast(source: string): { kast: Kast };
   parseKore(source: string): { kore: KoreDocument };
   printKore(kore: KoreDocument): string;
-  kompileShape(definitionText: string): { applied: { module: string; sentence: number; symbol: string | null; other: string | null; sort: string; added: string }[]; contradictions: { module: string; sentence: number; symbol: string; other: string; sort: string; kind: string }[] };
+  kompileBoundary(definitionText: string, mainModule: string): { verdict: "inside" | "outside" | "unjudged"; outside: { module: string; sentence: number | null; clause: string; fact: string | null; form: string | null; symbols: string[] }[]; unjudged: { module: string; sentence: number | null; clause: string; fact: string | null; form: string | null; symbols: string[] }[] };
   freeVariables(pattern: unknown): unknown[];
   endShapeViolation(sort: KoreSort, finals: KoreDocument[]): ShapeViolation | null;
 }
@@ -1336,10 +1337,6 @@ function wildcardAnswers(binding: Binding): Kast[] {
   return [binding.kastApply("unsupported", [any]), binding.kastApply("open", [any])];
 }
 
-// kompileShape's `added` kinds (the binding's KoreShapeAdded): a reason of one of these kinds with no clause
-// is written by its kind and count alone.
-const ADDITION_KINDS = new Set(["constructor-mark", "functional-mark", "injective-mark", "functional-axiom", "injectivity-axiom", "no-confusion-axiom", "no-junk-axiom", "functional-attribute", "constructor-attribute", "injection-composition-axiom", "simplification-attribute", "assoc-axiom", "idem-axiom", "unit-axiom", "assoc-attribute", "idem-attribute", "unit-attribute"]);
-
 // BOUNDARY_FILE: native/BOUNDARY.toml, every program's verdict and reasons, sorted by program.
 const BOUNDARY_FILE = "native/BOUNDARY.toml";
 function boundaryFile(progs: Program[]): string {
@@ -1353,8 +1350,9 @@ function boundaryFile(progs: Program[]): string {
     `# start (DECISIONS.md, 2026-12-09; tracker 3.11 Q12). Written by native/tools/expect.ts (rule BOUNDARY);`,
     `# do not edit it by hand. A program outside accepts unsupported(_) and open(_) beside its recorded end`,
     `# in each of its documents (but at a recorded refused end); inside and unjudged ones state the end alone.`,
-    `# Each program's reasons are grouped by clause and kind: the count, and the first one's detail where it`,
-    `# says more than its kind. A reason's clause is the boundary's clause it maps to; one with no clause maps to none.`,
+    `# Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's`,
+    `# clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.`,
+    `# inside is inside per slice 1 of the checker, an upper bound: slice 1 does not read no junk.`,
     `# Programs: ${ids.length}; inside ${count("inside")}, outside ${count("outside")}, unjudged ${count("unjudged")}.`,
     ``,
     `checker = ${toml(BOUNDARY_CHECKER)}`,
@@ -1373,9 +1371,7 @@ function boundaryFile(progs: Program[]): string {
     if (groups.size > 0) {
       lines.push(`reasons = [`);
       for (const g of groups.values()) {
-        // A mark or axiom B0 adds that maps to no clause says nothing beyond its kind: no detail.
-        const said = g.clause !== null || !ADDITION_KINDS.has(g.kind);
-        lines.push(`  { ${g.clause === null ? "" : `clause = ${toml(g.clause)}, `}kind = ${toml(g.kind)}, count = ${g.count}${said ? `, first = ${toml(g.detail)}` : ""} },`);
+        lines.push(`  { ${g.clause === null ? "" : `clause = ${toml(g.clause)}, `}kind = ${toml(g.kind)}, count = ${g.count}, first = ${toml(g.detail)} },`);
       }
       lines.push(`]`);
     }
@@ -2148,12 +2144,14 @@ function main(): number {
   try {
     progs = programs(binding, readingsTable(), waiting, refused, elsewhere, skipped);
     if (canonical) return canonicalCheck(binding, kore, progs) === 0 ? 0 : 1;
+    const missing = missingCheckers(binding as unknown as Record<string, unknown>);
+    if (missing.length > 0) throw new Refusal(`${bindingPath}: the binding has no ${missing.join(", ")} (BOUNDARY): build it from this tree`);
     const verdicts = new Map<string, Boundary>();
     for (const p of progs) {
-      const key = `${p.id}/${p.text}`;
+      const key = `${p.id}/${p.text}\u0000${p.module}`;
       let v = verdicts.get(key);
       if (v === undefined) {
-        v = boundaryOf(binding, read(`${p.id}/${p.text}`), read(`${p.id}/start.kore`));
+        v = boundaryOf(binding, read(`${p.id}/${p.text}`), p.module, read(`${p.id}/start.kore`));
         verdicts.set(key, v);
       }
       p.boundary = v;
