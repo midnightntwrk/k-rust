@@ -2841,3 +2841,10 @@ reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops t
 # no equation reader takes (its head applied at a sort argument), so the off-form gate answers before
 # the cycle reader runs. VARFIX's rule [varfix-sort-clean-instance] guards the site; c5570 reaches it.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
+
+# N2GAP (2026-12-10): c5643-n2gap-krypto-foreign-rest and c5645-n2gap-t446-map-cell-collection had
+# expectation waivers here, at KK-WHOLETEXT-NOJUNK-COUNT and KK-WHOLETEXT-NOJUNK-ALONE, measured on the
+# kore.k before P3CUT (4cc9a91952). Those were whole-text no-model checks: c5643 failed at G1Point's
+# no-junk sentence beside the KRYPTO hooks BN128Add and BN128Mul, and c5645 at the subsort axiom of
+# CellCell below its Map cell collection's sort. P3CUT takes those checks out of kore.k's run. On the
+# merge of main both controls hold, so kink-flow reported the waivers lapsed and they are removed.

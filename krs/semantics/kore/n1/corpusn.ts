@@ -14,6 +14,11 @@
 //       and a `kink-flow run native/FLOW.toml --baselines-only` document: N2, N3 and N4 with the lists
 //       behind each number. Prints a summary and writes the full report as JSON (--out).
 //
+// N2's denominator (a8, 2026-12-10, DECISIONS.md "Metadata attributes state no fact; N2 counts only
+// constructs some inside text uses"): the constructs at least one inside reference output uses
+// (REAL-CENSUS.json's insideDefinitions > 0). A construct only outside or unjudged outputs use is not
+// owed by T4. The total over every construct the outputs use is still computed and printed beside it.
+//
 // What a construct is, on both sides alike (n1.ts's census facts, `factsOf`):
 //   - a grammar row of ROWS.toml by its tags, sentence kinds or structure (`g-...`);
 //   - an attribute key a sentence, module or the definition carries (`a:<key>`);
@@ -330,7 +335,7 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     const otherMatched = inside.filter(p => !owedDefault(p) && matched(p) && p.run !== null && VALUE_KINDS.has(p.run))
     n2rows.push({
       id, kind: real[id].kind, ...(real[id].decoded === undefined ? {} : { decoded: real[id].decoded! }),
-      definitions: real[id].definitions,
+      definitions: real[id].definitions, insideDefinitions: real[id].insideDefinitions,
       covered: witnesses.length > 0,
       witnesses: witnesses.length, witnessExamples: witnesses.slice(0, 3).map(p => p.dir),
       insidePrograms: inside.length, insideOwed: owed.length,
@@ -345,6 +350,14 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   for (const k of ['grammar', 'attribute', 'hook', 'repair']) {
     const rs = n2rows.filter(r => r.kind === k)
     n2ByKind[k] = { constructs: rs.length, covered: rs.filter(r => r.covered).length, uncovered: rs.filter(r => !r.covered).map(r => r.id as string) }
+  }
+  // N2's denominator: the constructs some inside reference output uses (the header, "N2's denominator").
+  const n2Inside = n2rows.filter(r => (r.insideDefinitions as number) > 0)
+  const n2OutsideOnly = n2rows.filter(r => !((r.insideDefinitions as number) > 0))
+  const n2InsideByKind: Obj = {}
+  for (const k of ['grammar', 'attribute', 'hook', 'repair']) {
+    const rs = n2Inside.filter(r => r.kind === k)
+    n2InsideByKind[k] = { constructs: rs.length, covered: rs.filter(r => r.covered).length, uncovered: rs.filter(r => !r.covered).map(r => r.id as string) }
   }
 
   // N3: inside default-run programs with an argued finals end, exercising a construct real output uses,
@@ -420,6 +433,15 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     },
     n2: {
       definition: 'per construct the reference outputs use: covered when an inside default-run program whose argued end is finals, and whose text contains the construct, has kore.k meet that end (holds, not waived)',
+      inside: {
+        definition: 'N2 (a8, 2026-12-10): the constructs at least one inside reference output uses (insideDefinitions > 0)',
+        constructs: n2Inside.length, covered: n2Inside.filter(r => r.covered).length, byKind: n2InsideByKind,
+      },
+      outsideOnly: {
+        note: 'constructs only outside or unjudged reference outputs use: not owed by T4, counted in the total only',
+        constructs: n2OutsideOnly.length, covered: n2OutsideOnly.filter(r => r.covered).length,
+        uncovered: n2OutsideOnly.filter(r => !r.covered).map(r => r.id as string),
+      },
       constructs: n2rows.length, covered: n2rows.filter(r => r.covered).length, byKind: n2ByKind, rows: n2rows as unknown as Json,
     },
     n3: {
@@ -444,7 +466,8 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const lines = [
     `corpusn: run ${basename(runFile)} (k-rust ${String(run.k_rust_revision ?? '?')}, profile ${String(run.profile ?? '?')}); boundary: ${boundaryDoc.checker}`,
     `corpus: ${programs.length} documents (${programs.filter(p => p.defaultRun).length} default runs); BOUNDARY programs not in the run: ${boundaryNotRun.length}`,
-    `N2: ${n2.covered} of ${n2.constructs} constructs covered; ` + ['grammar', 'attribute', 'hook', 'repair'].map(k => `${k} ${(n2ByKind[k] as Obj).covered}/${(n2ByKind[k] as Obj).constructs}`).join(', '),
+    `N2: ${n2Inside.filter(r => r.covered).length} of ${n2Inside.length} constructs some inside output uses covered; ` + ['grammar', 'attribute', 'hook', 'repair'].map(k => `${k} ${(n2InsideByKind[k] as Obj).covered}/${(n2InsideByKind[k] as Obj).constructs}`).join(', '),
+    `  all constructs the outputs use: ${n2.covered} of ${n2.constructs} covered; ` + ['grammar', 'attribute', 'hook', 'repair'].map(k => `${k} ${(n2ByKind[k] as Obj).covered}/${(n2ByKind[k] as Obj).constructs}`).join(', ') + `; only outside or unjudged outputs use ${n2OutsideOnly.length} (${n2OutsideOnly.filter(r => r.covered).length} covered)`,
     `N3: ${n3.length} of ${(report.n3 as Obj).denominator} inside owed programs end at a ticket or open; no answer within budget: ${n3NoAnswer.length}`,
     `  owed partition: ` + Object.entries(owedPartition).map(([k, v]) => `${k} ${v}`).join(', ') + `; using a real construct ${owedAll.filter(usesReal).length} of ${owedAll.length}`,
     ...n3Clusters.slice(0, 15).map(c => `  ${String(c.programs).padStart(4)}  ${c.ticket}${c.waived > 0 ? ` (${c.waived} waived)` : ''}`),

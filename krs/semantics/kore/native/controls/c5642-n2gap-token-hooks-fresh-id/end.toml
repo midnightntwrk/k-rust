@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c5642-n2gap-token-hooks-fresh-id (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5642-N2GAP-TOKEN-HOOKS-FRESH-ID"
+argument = '''
+N2GAP (2026-12-10): the hooks STRING.string2token and STRING.token2string in the shape real output
+uses them. Every kompiled text that imports ID-COMMON declares String2Id and Id2String with these
+hooks at the token sort Id, writes their functional sentences, and writes freshId's equation, whose
+right side applies String2Id (91 and 87 of the 440 reference kompile outputs inside the boundary;
+n1/REAL-CENSUS.json). The controls that held these hooks before (c362, c1261, c2140 and others) are
+outside the boundary, their constructors not K-shaped.
+The text (a bare :N is a line of c5642-n2gap-token-hooks-fresh-id.kore): the sort S; Int and String
+declared with hook{}("INT.Int") and hook{}("STRING.String") (:5-6); Id declared with hasDomainValues{}()
+and token{}() and no hook (:8), as kompile writes K's Id; the constructors go and c : String -> S with
+every sentence kompile writes of them (:9-10, :17-21); Id's no-junk sentence \or{Id}(\top, \bottom)
+(:23), which denotes the whole carrier and states nothing (kk:t440-hookless-token-dv [ruling.kore]
+(1)); String2Id at (String) : Id with hook{}("STRING.string2token"), Id2String at (Id) : String with
+hook{}("STRING.token2string"), concatString with hook{}("STRING.concat") and Int2String with
+hook{}("STRING.int2string"), each function{}(), functional{}() and total{}() (:11-14); freshId at
+(Int) : Id with freshGenerator{}(), function{}(), functional{}() and total{}() (:15); the functional
+sentences kompile writes of the five total functions (:25-29); freshId's equation as kompile writes
+ID-COMMON's, freshId(X0) = String2Id(concatString("_", Int2String(I))) where X0 is in I (:31); and one
+rewrite axiom r, go => c(Id2String(freshId(3))) (:33). The start is go, ground.
+The attributes beside. freshGenerator states no fact: it names the converter K applies to a
+!-variable, and the function's value is its equation's (OBLIGATIONS.md D0 attribute table, row
+freshGenerator; kk:t204-fresh-int). token{}() and hasDomainValues{}() are not read below: no \dv of Id
+is written, and the end holds no Id.
+The run. r applies at go, the only left side holding it; its right side is evaluated innermost first
+(kk:t10-fn-innermost). freshId(3): the equation's premise binds I to 3's element, so it applies
+(kk:t11-eq-applies) and freshId(3) is String2Id(concatString("_", Int2String(3))). Int2String(3) is the
+String "3", INT's decimal writing of 3 (kk:t405-hook-attribute [ruling] A); concatString("_", "3") is
+"_3", the characters of "_" followed by those of "3" (kk:t730-string-concat). String2Id("_3") is the Id
+whose text is _3, one element: at a token sort with no hook STRING.string2token is total and its value
+at a String s is the token of the sort whose text is s (kk:t528-string2token), and String2Id's
+functional sentence agrees. Id2String at that Id is "_3": at a token sort with no hook
+STRING.token2string's value at a token is the String whose characters are the token's text
+(kk:t527-token2string). So freshId(3) is the Id whose text is _3, and Id2String(freshId(3)) is the
+String "_3", written \dv{SortString{}}("_3"). go's one successor is c("_3")
+(kk:t02-step-successors). No left side holds it (go is apart from every c-term), so it is final
+(kk:t06-final-configuration). The end: the one final c("_3").
+Readings. The derivation names the Id only as the token t528 gives, and passes it to t527, which
+states the value at that token: it asks no question of what a \dv of Id denotes
+(kk:t440-hookless-token-dv) or whether Id has elements no token names
+(kk:t766-token-sort-only-tokens), the round trip at an element no sentence names being c2140's case,
+not this one.
+What this control tells. A reader that left string2token or token2string unevaluated at a token sort
+with no hook would answer c(Id2String(String2Id("_3"))) or a ticket instead of c("_3").
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortString{}}("_3"))']

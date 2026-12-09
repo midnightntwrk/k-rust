@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5645-n2gap-t446-map-cell-collection.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N2GAP (2026-12-10): the repair kk:t446-cell-collection-nojunk-erratum in the shape real output holds
+#   it. 32 of the 440 reference kompile outputs inside the boundary hold a sentence of t446's form, which
+#   kompileBoundary sets aside by t446's id (n1/REAL-CENSUS.json), most at a Map cell collection's sort
+#   beside its subsort axiom, as here. c2774, the one control that held the form, is outside the boundary
+#   (its constructors not K-shaped, and its injection off the subsort relation). Text K-shaped by the
+#   binding's kompileShape (kompile's marks, one-value, one-way, no-confusion and no-junk sentences of the
+#   constructors, and the injections' composition sentence); the derivation below uses the hand-written
+#   sentences and those added ones.
+#   The text (a bare :N is a line of c5645-n2gap-t446-map-cell-collection.kore): the sorts S, NumCell,
+#   CellCell and CellsCell, Int declared with hook{}("INT.Int") (:5), and CellCellMap declared with
+#   hook{}("MAP.Map") and the sort keys concat, element and unit (:8); inj with sortInjection{}() (:10); the
+#   constructors go and done : CellsCell -> S, and the cells <num> : Int -> NumCell, <cell> : NumCell ->
+#   CellCell and <cells> : CellCellMap -> CellsCell, the cells with cell{}(), each with constructor{}(),
+#   functional{}() and injective{}() (:11-15) and every sentence kompile writes of a constructor (:31-44);
+#   the collection's unit, element and concatenation as kompile writes a Map cell collection's, with
+#   function{}() and the hooks MAP.unit, MAP.element at (NumCell, CellCell) and MAP.concat (:17-19); the
+#   subsort axiom of CellCell below CellCellMap (:21) and the composition sentence of inj (:30); the
+#   concatenation's associativity and unit axioms (:23-25); the no-junk sentence kompile writes at
+#   CellCellMap, \or{CellCellMap}(\exists{CellCellMap}(Val:CellCell, inj{CellCell, CellCellMap}(Val)),
+#   \bottom{CellCellMap}()) (:27); and one rewrite axiom r, go => done(<cells>(CellCellMapItem(<num>(1),
+#   <cell>(<num>(1))))) (:29). The start is go, ground.
+#   The collection. CellCellMap is declared with hook{}("MAP.Map"); it is the argument sort of <cells>,
+#   declared with cell{}() (kk:t405-hook-attribute [ruling.kore] (5)'s reader's test, (a)); its element
+#   symbol is declared at (NumCell, CellCell), CellCell the result sort of <cell>, declared with cell{}(),
+#   and NumCell <cell>'s first argument sort, the key cell ((b), for MAP.Map). So it is a Map cell
+#   collection's sort with instance sort CellCell, and the convention of (5) states its hooks: the unit is
+#   the map of no binding, CellCellMapItem(k, c) the binding of the key k to the instance c, and every
+#   element of the sort a finite map so built (kk:t34-collection-values at the sort, (3);
+#   kk:t39-cell-collection-map). The associativity and unit axioms hold of those maps.
+#   The erratum. The sentence at :27 is of kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1)'s form
+#   exactly: an \or of one \exists over an element variable of CellCell whose body is inj{CellCell,
+#   CellCellMap} applied to it, inj being the symbol declared with sortInjection{}(), and \bottom; no sort
+#   parameter; CellCellMap a Map cell collection's sort by the test above and CellCell its instance sort.
+#   K's text does not state it (t446 [ruling]: it states that the sort's elements are the finite maps of
+#   instances, the empty map among them, not injections of one instance), and it is dropped by t446's id
+#   ([ruling.kore] (1)). Dropped or kept, the run below reads no fact of it: no step asks whether a
+#   CellCellMap element is an injection, and CellCell is not finite here (<num> holds an Int), so its
+#   falsity under the hooks (t446 reason (5)) does not arise; its ground here is t446 reason (4).
+#   The run. r applies at go, the only left side holding it. Its right side's arguments are evaluated
+#   innermost first (kk:t10-fn-innermost): <num>(1) and <cell>(<num>(1)) are one element each (their
+#   one-value sentences), and CellCellMapItem(<num>(1), <cell>(<num>(1))) is the map binding <num>(1) to
+#   <cell>(<num>(1)), one value, stated by the hook at the collection's sort ((5) above). <cells> and done
+#   of it are one element each. So go's one successor is done(<cells>(that map))
+#   (kk:t02-step-successors), which no left side holds (go is apart from every done-term): final
+#   (kk:t06-final-configuration). The end writes the one-binding map in the normal form of a library
+#   collection, its element's application (../SCHEMA.md 2.3): the one final
+#   done(<cells>(CellCellMapItem(<num>(1), <cell>(<num>(1))))).
+#   What this control tells. A reader that refused, ticketed or kept t446's form as a read fact at a Map
+#   cell collection's sort beside its subsort axiom, as kompile writes it in every text with such a
+#   collection, would leave this end.
+
+[inputs]
+DEF = { "$file" = "c5645-n2gap-t446-map-cell-collection.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5645-N2GAP-T446-MAP-CELL-COLLECTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'cells'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblCellCellMapItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'num'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'cell'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'num'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
