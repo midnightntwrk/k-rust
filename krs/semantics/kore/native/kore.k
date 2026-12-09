@@ -378,7 +378,11 @@ module KORE-NATIVE
   // entry (RAWONCE, "the order of the checks"). rawInText(K, ..) is the disjunction, over every
   // literal of the text, of rawIn(K, its text); rawIn(rawChar, T) is rawFrom(T, 0) orBool
   // controlFrom(T, 0), each class's search of the literal, so rawChar's answer is the disjunction of
-  // the answers of a search for each class alone.
+  // the answers of a search for each class alone. Those two searches are made only at a literal
+  // holding a character outside printable ASCII (RAWSCAN): printableFrom(T, 0) is true exactly
+  // where every character of T is at U+0020 to U+007E, and such a character is of neither class
+  // (it is below U+0080, not below U+0020 and not U+007F), so there both searches are false and
+  // rawIn(rawChar, T) is false without them.
   // Every literal is searched, wherever it stands (t492 (3)): the definition's attributes, each
   // module's and each sentence's (an attribute is an application pattern, kore-syntax.md:232-233),
   // and every pattern of a sentence at any depth, a \dv's literal and a literal as a pattern alike.
@@ -397,6 +401,8 @@ module KORE-NATIVE
                 | rawInPats(RawKind, List)               [function, total, symbol(rawInPats)]   // a List of KorePattern
                 | rawHere(RawKind, KorePattern)          [function, total, symbol(rawHere)]
                 | rawIn(RawKind, String)                 [function, total, symbol(rawIn)]
+                | rawSearchUnless(Bool, String)          [function, total, symbol(rawSearchUnless)]   // rawChar at T, given printableFrom(T, 0)
+                | printableFrom(String, Int)    [function, total, symbol(printableFrom)]
                 | rawFrom(String, Int)          [function, total, symbol(rawFrom)]
                 | controlFrom(String, Int)      [function, total, symbol(controlFrom)]
   rule rawInText(K:RawKind, A:KoreAttrs, Ms:KoreModules, P:KorePattern) => rawInAttrs(K, A) orBool rawInModules(K, Ms) orBool rawInPat(K, P)
@@ -422,10 +428,16 @@ module KORE-NATIVE
   rule rawHere(K:RawKind, \dv { _:KoreSort } ( S:KoreString )) => rawIn(K, kstring(S))
   rule rawHere(_:RawKind, _:KorePattern) => false [owise]
   rule rawIn(nonAsciiChar, T:String) => rawFrom(T, 0)
-  rule rawIn(rawChar, T:String) => rawFrom(T, 0) orBool controlFrom(T, 0)
+  rule rawIn(rawChar, T:String) => rawSearchUnless(printableFrom(T, 0), T)
+  rule rawSearchUnless(true, _:String) => false
+  rule rawSearchUnless(false, T:String) => rawFrom(T, 0) orBool controlFrom(T, 0)
+  // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads
+  // (printableFrom, rawFrom, controlFrom) read the character at an index of T (from 0, as rawIn
+  // passes); at I < 0 their value is asserted, not stated.
+  rule printableFrom(T, I) => true requires I >=Int lengthString(T)
+  rule printableFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 32 andBool ordChar(substrString(T, I, I +Int 1)) <=Int 126 andBool printableFrom(T, I +Int 1)
+    requires I >=Int 0 andBool I <Int lengthString(T)
   rule rawFrom(T, I) => false requires I >=Int lengthString(T)
-  // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads read the
-  // character at an index of T (from 0, as rawIn passes); at I < 0 their value is asserted, not stated.
   rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)
     requires I >=Int 0 andBool I <Int lengthString(T)
   rule controlFrom(T, I) => false requires I >=Int lengthString(T)
@@ -5554,9 +5566,16 @@ module KORE-NATIVE
                 | ctorSelected(Map, Map, KoreSymbolId)         [function, total, symbol(ctorSelected)]
                 | ctorDecl(KItem)                            [function, total, symbol(ctorDecl)]
                 | ctorExcluded(Map, KoreSymbolId)              [function, total, symbol(ctorExcluded)]
+                | ctorSelectedBy(Bool, Map, KoreSymbolId)      [function, total, symbol(ctorSelectedBy)]   // ctorDecl's value, attributes, F
   rule [t400-constructor-term-value-count]: oneValueStated(W:Bool, Sy, At, F:KoreSymbolId) => W orBool ctorSelected(Sy, At, F)
-  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorDecl(Sy:Map [ F ] orDefault F) andBool notBool ctorExcluded(At, F) requires F in_keys(Sy)
+  // SYMHAS (cost only): ctorExcluded asks seven attribute lookups (fnAttr and six symHas), and most
+  // symbols ctorSelected is asked of are hooked-symbol or alias sentences, where ctorDecl is false.
+  // So ctorExcluded is reached by one rule per value of ctorDecl (ANDSC3's second form, the file's
+  // header): false andBool X is false and true andBool X is X, whatever X's value.
+  rule ctorSelected(Sy, At, F:KoreSymbolId) => ctorSelectedBy(ctorDecl(Sy:Map [ F ] orDefault F), At, F) requires F in_keys(Sy)
   rule ctorSelected(_, _, _) => false [owise]
+  rule ctorSelectedBy(false, _, _) => false
+  rule ctorSelectedBy(true, At, F:KoreSymbolId) => notBool ctorExcluded(At, F)
   rule ctorDecl(sym(_, _, R:KoreSort, false)) => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule ctorDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
   rule ctorExcluded(At, F:KoreSymbolId)
@@ -14696,6 +14715,7 @@ module KORE-NATIVE
                 | njInjApartIn(Facts, KoreSort, KorePatterns, List)           [function, total, symbol(njInjApartIn)]    // .., S, the disjuncts, the declared symbols
                 | njInjApartAll(Facts, KoreSort, KoreSymbolId, KorePatterns)  [function, total, symbol(njInjApartAll)]   // .., S, c, the disjuncts
                 | njInjApartOne(Facts, KoreSort, KoreSymbolId, KorePattern)   [function, total, symbol(njInjApartOne)]
+                | njInjApartC(Bool, Facts, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njInjApartC)]   // C in Fu, .., S, c, the disjuncts
   rule njInjNoModelIn(_, .List) => false
   rule njInjNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjApartAt(Fa, P) orElseBool njInjNoModelIn(Fa, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -14707,9 +14727,16 @@ module KORE-NATIVE
   rule njInjOne(someSym(_)) => true
   rule njInjOne(_) => false [owise]
   rule njInjApartIn(_, _, _, .List) => false
+  // SYMHAS (cost only): the walk visits every declared symbol c, and njInjApartAll reads every
+  // disjunct at each (an injection's through injCtorApart's attribute lookups). It is reached by one
+  // rule per value of C in Fu (ANDSC3's second form, the file's header): false andBool X is false
+  // and true andBool X is X, whatever X's value. The rule t400-nojunk-inj-apart-unvalued's walk
+  // below takes the other value of the same test, so each symbol's disjuncts are read in one walk.
   rule njInjApartIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
-    => (C in Fu andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds)) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
+    => njInjApartC(C in Fu, facts(Fu, Di, In, At, Sy), S, C, Ds) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
   rule njInjApartIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjApartIn(Fa, S, Ds, L) [owise]
+  rule njInjApartC(false, _, _, _, _) => false
+  rule njInjApartC(true, Fa, S:KoreSort, C:KoreSymbolId, Ds:KorePatterns) => njInjApartAll(Fa, S, C, Ds)
   rule njInjApartAll(_, _, _, .KorePatterns) => true
   rule njInjApartAll(Fa, S:KoreSort, C:KoreSymbolId, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
     => njInjApartOne(Fa, S, C, D) andBool njInjApartAll(Fa, S, C, Ds)
@@ -14759,6 +14786,8 @@ module KORE-NATIVE
   syntax Bool ::= njInjCtorNoModelIn(Facts, List)                             [function, total, symbol(njInjCtorNoModelIn)]
                 | njInjCtorAt(Facts, KorePattern)                             [function, total, symbol(njInjCtorAt)]
                 | njInjCtorIn(Facts, KoreSort, KorePatterns, List)            [function, total, symbol(njInjCtorIn)]     // .., S, the disjuncts, the declared symbols
+                | njInjCtorC(Bool, Facts, KoreSort, KoreSymbolId, KorePatterns) [function, total, symbol(njInjCtorC)]    // C in Fu, .., S, c, the disjuncts
+                | njInjCtorBy(Bool, Facts, KoreSymbolId)                      [function, total, symbol(njInjCtorBy)]     // njInjApartAll's value, .., c
   rule njInjCtorNoModelIn(_, .List) => false
   rule njInjCtorNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjCtorAt(Fa, P) orElseBool njInjCtorNoModelIn(Fa, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -14768,10 +14797,19 @@ module KORE-NATIVE
     requires notBool njAllBottom(Ds) andBool njInjOne(injSymIn(At, symIds(At)))
   rule njInjCtorAt(_, _) => false [owise]
   rule njInjCtorIn(_, _, _, .List) => false
+  // SYMHAS (cost only): the conjunction notBool C in Fu andBool ctorSelected andBool njInjApartAll is
+  // reached by one rule per value of C in Fu, then of njInjApartAll (ANDSC3's second form, the
+  // file's header), so ctorSelected's attribute lookups are asked only of a symbol outside Fu whose
+  // disjuncts all pass. andBool is commutative on Bools and every operand was read before, so at
+  // each value the rules give the conjunction: false andBool X is false, true andBool X is X.
   rule njInjCtorIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
-    => (notBool C in Fu andBool ctorSelected(Sy, At, C) andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds))
+    => njInjCtorC(C in Fu, facts(Fu, Di, In, At, Sy), S, C, Ds)
        orElseBool njInjCtorIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
   rule njInjCtorIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjCtorIn(Fa, S, Ds, L) [owise]
+  rule njInjCtorC(true, _, _, _, _) => false
+  rule njInjCtorC(false, Fa, S:KoreSort, C:KoreSymbolId, Ds:KorePatterns) => njInjCtorBy(njInjApartAll(Fa, S, C, Ds), Fa, C)
+  rule njInjCtorBy(false, _, _) => false
+  rule njInjCtorBy(true, facts(_, _, _, At, Sy), C:KoreSymbolId) => ctorSelected(Sy, At, C)
   // A written equation of a valued term t401's convention sets apart from an injection, to that
   // injection's term (WREQINJ; kk:t401-inj-ctor-distinct [ruling.kore] (7)). Let a written axiom
   // (no simplification{}()) state c() = inj{A, S}(t), either side first: the bare \equals{S, R},
@@ -38225,6 +38263,7 @@ module KORE-NATIVE
                 | t401Selected(Map, Map, Set, KoreSymbolId, KoreSort) [function, total, symbol(t401Selected)]   // symbols, attributes, facts, c, S
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
+                | t401SelectedBy(Bool, Map, Set, KoreSymbolId)        [function, total, symbol(t401SelectedBy)]   // t401Decl's value, attributes, facts, c
   // The verdict is withheld where a written equation ties the pair (tiedApartWhy, section 3, LAWGUARD).
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
     => tiedApartWhy(Fa, F, G, apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
@@ -38240,9 +38279,16 @@ module KORE-NATIVE
     => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
        andBool t401Selected(Sy, At, Fu, C, S)
   rule injCtorApart(_, _, _, _, _) => false [owise]
-  rule t401Selected(Sy, At, Fu, C:KoreSymbolId, S:KoreSort) => t401Decl(Sy:Map [ C ] orDefault C, S) andBool notBool t401Excluded(At, Fu, C)
+  // SYMHAS (cost only): t401Excluded asks nine attribute lookups (ctorExcluded's seven, idem and
+  // unit), and t401Decl is false at every symbol whose declared result is not S, which is most of
+  // the symbols the no-junk walks ask of (njInjApartOne, through injCtorApart). So t401Excluded is
+  // reached by one rule per value of t401Decl (ANDSC3's second form, the file's header): false
+  // andBool X is false and true andBool X is X, whatever X's value.
+  rule t401Selected(Sy, At, Fu, C:KoreSymbolId, S:KoreSort) => t401SelectedBy(t401Decl(Sy:Map [ C ] orDefault C, S), At, Fu, C)
     requires C in_keys(Sy)
   rule t401Selected(Sy, _, _, C:KoreSymbolId, _) => false requires notBool C in_keys(Sy)
+  rule t401SelectedBy(false, _, _, _) => false
+  rule t401SelectedBy(true, At, Fu, C:KoreSymbolId) => notBool t401Excluded(At, Fu, C)
   rule t401Decl(sym(.KoreSortVars, _, R:KoreSort, false), S:KoreSort) => R ==K S andBool S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule t401Decl(_, _) => false [owise]   // a hooked-symbol or alias sentence, or a sort parameter
   rule t401Excluded(At, Fu, C:KoreSymbolId)

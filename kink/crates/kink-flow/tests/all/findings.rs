@@ -517,6 +517,7 @@ mod kink_tier {
                 cause: None,
                 open_application: false,
                 ticket: false,
+                owed: serde_json::Value::Null,
                 smt_unknowns: 0,
                 decider_smt_unknowns: 0,
                 allowance_bytes: None,

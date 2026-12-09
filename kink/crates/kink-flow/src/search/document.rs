@@ -145,6 +145,17 @@ pub(super) fn document(
     ) {
         document["grammar_targets"] = targets;
     }
+    // Absent where the flow declares no `[owed]` (a8's ruling Q30), so such a document is the
+    // one it was before: the list, the programs that owe a value, and every row whose kill rests
+    // on a mutant's ticket on one of them, counted apart from the kills by value.
+    if let Some(mut owed) = accounting.owed {
+        owed["kills"] = crate::report::owed_kills(
+            document["mutations"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice),
+        );
+        document["owed"] = owed;
+    }
     // Absent where no kill's premise is contradicted later, so such a document is the one it
     // was before (R3-3).
     if let Some(contradicted) = crate::report::kills_contradicted_later(

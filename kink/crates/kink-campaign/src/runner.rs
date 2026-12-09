@@ -391,6 +391,13 @@ pub struct Ticket {
     pub end: String,
     /// The ticket's text, where the declaration gives one.
     pub text: Option<String>,
+    /// Whether the test owes a value (the caller's judgement of the test, not of the end; a8's
+    /// ruling Q30, 2026-12-09): its program is inside the boundary where the definition owes a
+    /// value, and its argued end, which the baseline's run meets, is such a value. A mutant's
+    /// ticket on such a test, where the baseline's run ends at no ticket, is no placeholder but a
+    /// value the mutant fails to give: the pair is compared as any pair
+    /// ([`CrossCause::OwedTicket`]). Read for the mutant's side only; [`Self::same`] ignores it.
+    pub owed: bool,
 }
 
 impl Ticket {
@@ -5699,7 +5706,10 @@ fn compared_run(
 ///   observation slot or the determinacy slot, is `Unknown`;
 /// - where it records that both sides end in one ticket ([`CrossCause::SameTicket`]), a slot that
 ///   agreed stands and one that distinguished is `Unknown`: the two runs give the one answer, and
-///   a difference beside it is a difference at a ticket.
+///   a difference beside it is a difference at a ticket;
+/// - where it records that the mutant ends in a ticket on a test that owes a value
+///   ([`CrossCause::OwedTicket`]; a8's ruling Q30, 2026-12-09), every slot keeps its outcome: the
+///   pair is compared as any pair, and a slot that distinguished kills.
 ///
 /// A slot that timed out or failed keeps its outcome.
 fn ticketed(mut run: TestRun, mutant: &TestEvidence) -> TestRun {
@@ -5708,7 +5718,10 @@ fn ticketed(mut run: TestRun, mutant: &TestEvidence) -> TestRun {
         match refusal.cause {
             CrossCause::Ticket(_) => differs = true,
             CrossCause::SameTicket(_) => same = true,
-            _ => {}
+            CrossCause::OwedTicket(_)
+            | CrossCause::NoEnds
+            | CrossCause::NoData
+            | CrossCause::NotData(_) => {}
         }
     }
     if let (true, TestRun::Compared(outcomes)) = (differs || same, &mut run) {
@@ -5740,6 +5753,12 @@ fn judge_tickets(
 
 /// The ticket rule of the pair `baseline`, `mutant` of test `test`, with the judge `judge` on
 /// each side's own ends (those no path reached at its last stop):
+/// - where the mutant ends in a ticket on a test that owes a value ([`Ticket::owed`]) and the
+///   baseline ends in none, the mutant fails to give the owed value (a8's ruling Q30,
+///   2026-12-09): the slot sides stay as they are, so the slots compare the two ends as any
+///   pair's and a slot that distinguishes kills, and each slot is recorded last in the mutant's
+///   evidence with [`CrossCause::OwedTicket`], so that a reader reports the kill apart from a
+///   kill by value;
 /// - where both sides end in one ticket ([`Ticket::same`]), their slot sides stay as they are,
 ///   so the slots compare the two ends as any pair's, and each slot of each side is recorded
 ///   first in the mutant's evidence ([`RunNotes::across`]) with [`CrossCause::SameTicket`];
@@ -5774,11 +5793,28 @@ fn judge_pair_tickets(
     };
     let tickets = [(ticket(baseline), true), (ticket(mutant), false)];
     let same = matches!(&tickets, [(Some(at), _), (Some(other), _)] if at.same(other));
+    let owed = matches!(&tickets, [(None, _), (Some(at), _)] if at.owed);
     if tickets[0].0.is_some() {
         one_sided.clear();
     }
+    // A one-sided terminal is read only of a run its work budget cut, which gives no answer, owed
+    // or not: one at a ticket is dropped on every test.
     one_sided.retain(|terminal| judge(test, &[&terminal.state]).is_none());
     let mut refusals = Vec::new();
+    if owed {
+        if let (Some(ticket), SideRun::Sides { sides }) = (&tickets[1].0, &mutant.run) {
+            refusals.extend((0..sides.len()).map(|slot| CrossRefusal {
+                slot,
+                baseline_end: false,
+                end: CrossEnd::Terminal,
+                cause: CrossCause::OwedTicket(ticket.clone()),
+            }));
+        }
+        // After the judgement's own refusals, so that a reader looking for why a slot is
+        // undecided finds those first: this one undecides nothing.
+        mutant.notes.across.extend(refusals);
+        return;
+    }
     for (evidence, (ticket, baseline_end)) in
         [&mut *baseline, &mut *mutant].into_iter().zip(tickets)
     {
@@ -6313,6 +6349,11 @@ pub enum CrossCause {
     /// Both sides' runs end in this one ticket ([`Ticket::same`]): the sides are compared as they
     /// are, a slot that agrees stands and one that distinguishes is `Unknown` ([`ticketed`]).
     SameTicket(Ticket),
+    /// The mutant's run ends in this ticket where the test owes a value ([`Ticket::owed`]) and
+    /// the baseline's run ends in no ticket (a8's ruling Q30, 2026-12-09): the mutant gives no
+    /// value where one is owed, so the sides are compared as they are, as any pair's, and a slot
+    /// that distinguishes stands. Recorded on the mutant's side; its ends are not judged by it.
+    OwedTicket(Ticket),
 }
 
 /// The side of one pattern slot ([`Runtime::step_sides`]) and the terms its relation decisions
@@ -10812,7 +10853,9 @@ mod tests {
                                     Some(failure.node.clone())
                                 }
                                 CrossCause::NotData(None) => None,
-                                CrossCause::Ticket(_) | CrossCause::SameTicket(_) => {
+                                CrossCause::Ticket(_)
+                                | CrossCause::SameTicket(_)
+                                | CrossCause::OwedTicket(_) => {
                                     unreachable!("this campaign has no tickets")
                                 }
                                 CrossCause::NoData => Some(Pattern::Top {
@@ -11171,6 +11214,7 @@ mod tests {
                 Some(Ticket {
                     end: "todo".into(),
                     text: text.map(str::to_owned),
+                    owed: false,
                 })
             })
         };
@@ -11258,6 +11302,118 @@ mod tests {
             (compared(OracleOutcome::Distinguish), Vec::new())
         );
         assert_eq!(pair("v", "v").0, compared(OracleOutcome::Agree));
+    }
+
+    /// The ticket rule on a test that owes a value (a8's ruling Q30, 2026-12-09): the judge says
+    /// of test `owes` that its argued end is a value inside the boundary ([`Ticket::owed`]), and
+    /// of test `t` nothing. A mutant at a ticket where the baseline gives a value is then compared
+    /// as any pair and kills, its evidence naming the owed ticket; the same mutant on `t` is
+    /// unknown, as before the rule. Where the baseline itself ends at a ticket nothing changes:
+    /// a mutant at another ticket tells nothing of the semantics, and the same ticket agrees.
+    #[test]
+    fn a_mutant_ticket_kills_only_where_the_test_owes_a_value() {
+        let judge: &TicketJudge<'_> = &|test, ends| {
+            ends.iter().find_map(|end| {
+                let text = match end {
+                    Pattern::Application { symbol, .. } => match symbol.name.as_str() {
+                        "Lbla" => "\"A\"",
+                        "Lblb" => "\"B\"",
+                        _ => return None,
+                    },
+                    _ => return None,
+                };
+                Some(Ticket {
+                    end: "todo".into(),
+                    text: Some(text.to_owned()),
+                    owed: test == "owes",
+                })
+            })
+        };
+        let end = |name: &str| input_test_support::app(&format!("Lbl{name}"), vec![]);
+        let evidence = |test: &str, name: &str| TestEvidence {
+            test_id: test.into(),
+            run: SideRun::Sides {
+                sides: vec![OracleSide::Normal(OracleValue::FinalResult(
+                    FinalResult::WholeTerm(BTreeSet::from([end(name)])),
+                ))],
+            },
+            notes: RunNotes::default(),
+            ends: BTreeSet::from([end(name)]),
+            undefined_steps: false,
+            one_sided_ends: BTreeSet::new(),
+            stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
+            payloads: BTreeMap::new(),
+        };
+        let pair = |test: &str, baseline: &str, mutant: &str| {
+            let case = TestCase {
+                id: test.into(),
+                initial_state: end("v"),
+                start_readings: Vec::new(),
+                oracles: vec![
+                    OracleDeclaration::new(
+                        CrashPolicy::Reject,
+                        Projection::State(StateProjection::WholeTerm),
+                    )
+                    .unwrap(),
+                ],
+            };
+            let (mut baseline, mut mutant) = (evidence(test, baseline), evidence(test, mutant));
+            let mut one_sided = Vec::new();
+            judge_pair_tickets(judge, test, &mut baseline, &mut mutant, &mut one_sided);
+            let causes = mutant
+                .notes
+                .across
+                .iter()
+                .map(|refusal| match &refusal.cause {
+                    CrossCause::Ticket(_) => "ticket",
+                    CrossCause::SameTicket(_) => "same-ticket",
+                    CrossCause::OwedTicket(ticket) => {
+                        assert_eq!(ticket.text.as_deref(), Some("\"A\""));
+                        assert!(!refusal.baseline_end);
+                        "owed-ticket"
+                    }
+                    _ => "other",
+                })
+                .collect::<Vec<_>>();
+            let run = compared_run(
+                &case,
+                &baseline,
+                &mutant,
+                false,
+                &one_sided,
+                LaterSlots::default(),
+                false,
+            );
+            (run, causes)
+        };
+        let compared = |outcome| TestRun::Compared(vec![outcome]);
+        // The mutant's ticket where a value is owed and the baseline gives it: a kill.
+        assert_eq!(
+            pair("owes", "v", "a"),
+            (compared(OracleOutcome::Distinguish), vec!["owed-ticket"])
+        );
+        // The same pair where nothing is owed: unknown, a ticket answer is never a kill.
+        assert_eq!(
+            pair("t", "v", "a"),
+            (compared(OracleOutcome::Unknown), vec!["ticket"])
+        );
+        // The baseline at a ticket is no reference, owed or not.
+        assert_eq!(
+            pair("owes", "a", "b"),
+            (compared(OracleOutcome::Unknown), vec!["ticket", "ticket"])
+        );
+        assert_eq!(
+            pair("owes", "a", "v"),
+            (compared(OracleOutcome::Unknown), vec!["ticket"])
+        );
+        assert_eq!(pair("owes", "a", "a").0, compared(OracleOutcome::Agree));
+        // Value against value on an owing test: as with no ticket rule.
+        assert_eq!(
+            pair("owes", "v", "w"),
+            (compared(OracleOutcome::Distinguish), Vec::new())
+        );
+        assert_eq!(pair("owes", "v", "v").0, compared(OracleOutcome::Agree));
     }
 
     mod kink_tier {

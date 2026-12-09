@@ -442,6 +442,13 @@ pub struct OutcomeRecord {
     /// `agree` record. Outside the key (a function of it), inside the record digest, where it is a
     /// member of the report only when true, so a record without it has the digest it had.
     pub ticket: bool,
+    /// Where a `killed` record's kill rests on a mutant's ticket on a program that owes a value
+    /// (a8's ruling Q30, kink-campaign `CrossCause::OwedTicket`): the ticket, `{end, ticket}`
+    /// (`report::owed_ticket`), so that a cached kill is reported apart from a kill by value as a
+    /// live one is; null otherwise. Outside the key (a function of it: the context names the
+    /// programs that owe a value), inside the record digest, where it is a member of the report
+    /// only when not null, so a record without it has the digest it had.
+    pub owed: Value,
     /// The undecided solver answers of the mutant's run, k-rust's (`smt_unknowns`) and kink's
     /// own about it (`decider_smt_unknowns`), as the live executed entry reports them (decision
     /// D-7 (a1)). Outside the key, inside the record digest; read only by the report.
@@ -586,6 +593,9 @@ impl OutcomeRecord {
         if self.ticket {
             report["ticket"] = json!(true);
         }
+        if !self.owed.is_null() {
+            report["owed"] = self.owed.clone();
+        }
         with_extent(
             &mut report,
             &RecordExtent {
@@ -632,6 +642,9 @@ impl OutcomeRecord {
         if record.get("ticket") == Some(&json!(true)) {
             report["ticket"] = json!(true);
         }
+        if let Some(owed) = record.get("owed").filter(|value| !value.is_null()) {
+            report["owed"] = owed.clone();
+        }
         report["extent"] = record["extent"].clone();
         if let Some(request) = record.get("request").filter(|value| !value.is_null()) {
             report["request"] = request.clone();
@@ -666,6 +679,9 @@ impl OutcomeRecord {
         }
         if self.ticket {
             value["ticket"] = json!(true);
+        }
+        if !self.owed.is_null() {
+            value["owed"] = self.owed.clone();
         }
         if let Some(request) = &self.request {
             value["request"] = request.value();
@@ -950,6 +966,12 @@ impl OutcomeStore {
             }
             Some(_) => return None,
         };
+        // Only a `killed` record rests on an owed ticket; the member is there only when it does.
+        let owed = match value.get("owed") {
+            None => Value::Null,
+            Some(owed @ Value::Object(_)) if outcome == CachedOutcome::Killed => owed.clone(),
+            Some(_) => return None,
+        };
         let record = OutcomeRecord {
             program_id: field("program_id")?,
             baseline_run_sha256: field("baseline_run_sha256")?,
@@ -960,6 +982,7 @@ impl OutcomeStore {
             cause,
             open_application,
             ticket,
+            owed,
             smt_unknowns: value.get("smt_unknowns")?.as_u64()?,
             decider_smt_unknowns: value.get("decider_smt_unknowns")?.as_u64()?,
             allowance_bytes: value.get("allowance_bytes").and_then(Value::as_u64),
@@ -1159,6 +1182,7 @@ mod tests {
             cause: None,
             open_application: false,
             ticket: false,
+            owed: Value::Null,
             smt_unknowns: 0,
             decider_smt_unknowns: 0,
             allowance_bytes: None,

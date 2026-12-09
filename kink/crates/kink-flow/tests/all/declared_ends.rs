@@ -2625,6 +2625,139 @@ mod kink_tier {
         }
     }
 
+    /// A mutant's ticket kills where the program owes a value (a8's ruling Q30, 2026-12-09):
+    /// the flow's `[owed]` list names `cases/print.toml`, whose case states `<out>` 3, which its
+    /// baseline meets at a `finished` end, so it owes that value. `print-defers` ends `print 3 ;`
+    /// at `later(3)`, the incomplete end (ticket `KK-3`): it gives no value where one is owed, so
+    /// `print.toml` kills it, and the row and the document report the kill apart from kills by
+    /// value (`owed`). The warm run decides it from tier 1 and reports it alike. Unlisted (an
+    /// Outside or Unjudged program, whose list leaves it out), the same pair is `unknown`, as
+    /// before the rule, and the cache of the owed run decides nothing there (the context names
+    /// the programs that owe a value). A waived program owes nothing even where the list names
+    /// it: its baseline misses the argued value, so a mutant's ticket there tells nothing
+    /// (`todo-ticket` stays undecided, `waiver_undecided`), and the document names why.
+    #[test]
+    #[ignore = "kink"]
+    fn a_mutant_ticket_kills_where_the_program_owes_a_value() {
+        let owed_flow = |name: &str, listed: &[&str]| {
+            let dir = ticket_flow(name, PRINTS_SEVEN, &ticket_waiver());
+            let manifest = dir.join("FLOW.toml");
+            let text = fs::read_to_string(&manifest).unwrap();
+            write(&manifest, &format!("{text}\n[owed]\nprograms = \"OWED.toml\"\n"));
+            let ids = listed
+                .iter()
+                .map(|id| format!("{id:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            write(
+                &dir.join("OWED.toml"),
+                &format!("source = \"a unit test's boundary\"\nprograms = [{ids}]\n"),
+            );
+            dir
+        };
+        let mutations = |dir: &Path| {
+            let path = dir.join("MUTATIONS.toml");
+            write(
+                &path,
+                &format!(
+                    "[[mutation]]\nid = \"print-defers\"\nmisunderstanding = \"print defers\"\n\n  \
+                     [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  \
+                     replace = \"later(I)\"\n\n{TODO_MUTANTS}"
+                ),
+            );
+            path
+        };
+        let run = |dir: &Path| {
+            let (document, _) = command(
+                dir,
+                "run",
+                CommandFiles {
+                    mutations: Some(mutations(dir)),
+                    ..CommandFiles::default()
+                },
+                &[],
+            );
+            document
+        };
+        let dir = owed_flow("owed", &["cases/print.toml", "cases/todo.toml"]);
+        let document = run(&dir);
+        let row = mutation_row(&document, "print-defers");
+        assert_eq!(
+            (&row["status"], &row["killer"], &row["owed"]),
+            (
+                &json!("killed"),
+                &json!("cases/print.toml"),
+                &json!({"killer": true, "programs": ["cases/print.toml"]})
+            ),
+            "{row:#}"
+        );
+        let entry = row["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["program"] == "cases/print.toml")
+            .unwrap();
+        assert_eq!(
+            entry["owed"],
+            json!({"end": "unsupported", "ticket": "\"KK-3\""}),
+            "{row:#}"
+        );
+        // The waived program owes nothing: `todo-ticket`'s ticket there stays undecided.
+        let todo = mutation_row(&document, "todo-ticket");
+        assert_eq!(
+            json!([todo["status"], todo.get("waiver_undecided"), todo.get("owed")]),
+            json!(["survived", ["cases/todo.toml"], null]),
+            "{todo:#}"
+        );
+        let owed = &document["owed"];
+        assert_eq!(
+            json!([
+                owed["programs"],
+                owed["source"],
+                owed["listed"],
+                owed["owing"],
+                owed["not_owing"][0]["program"],
+                owed["kills"]
+            ]),
+            json!([
+                "OWED.toml",
+                "a unit test's boundary",
+                2,
+                1,
+                "cases/todo.toml",
+                {"count": 1, "by_killer": 1, "rows": [
+                    {"id": "print-defers", "killer": true, "programs": ["cases/print.toml"]}
+                ]}
+            ]),
+            "{owed:#}"
+        );
+        // Warm: tier 1 decides the kill, and reports it as the live run did.
+        let warm = run(&dir);
+        let row = mutation_row(&warm, "print-defers");
+        assert_eq!(
+            (&row["status"], &row["killer_source"], &row["owed"]),
+            (
+                &json!("killed"),
+                &json!("outcome-cache"),
+                &json!({"killer": true, "programs": ["cases/print.toml"]})
+            ),
+            "{row:#}"
+        );
+        // The same flow and cache, `print.toml` no longer listed: unknown, as before the rule.
+        write(
+            &dir.join("OWED.toml"),
+            "source = \"a unit test's boundary\"\nprograms = [\"cases/todo.toml\"]\n",
+        );
+        let document = run(&dir);
+        let row = mutation_row(&document, "print-defers");
+        assert_eq!(
+            (&row["status"], &row["killer"], row.get("owed")),
+            (&json!("unknown"), &Value::Null, None),
+            "{row:#}"
+        );
+        assert_eq!(document["owed"]["kills"]["count"], 0, "{document:#}");
+    }
+
     /// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`
     /// ends `finished`, so the baseline accepts it, and the rule mutant `print-fails` ends it at
     /// `fail 3`, `refused`, so the `accepts` projection kills it, which over a

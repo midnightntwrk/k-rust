@@ -272,6 +272,53 @@ pub struct FlowManifest {
     /// ([`Self::with_syntax`]). A decoded `FLOW.toml` has none: kink-flow reads the authored sorts
     /// from the specification itself, and selects no binder.
     pub syntax: Option<SyntaxSelection>,
+    /// `[owed]`: the programs the flow says owe a value ([`OwedSection`]; a8's ruling Q30), where
+    /// the manifest names a list; `None` otherwise, and then no mutant's ticket is ever a kill.
+    pub owed: Option<OwedSection>,
+}
+
+/// `[owed] programs = "PATH"`: the list of the programs that owe a value (a8's ruling Q30,
+/// 2026-12-09: inside the boundary, a program whose argued end is a value owes it, so a mutant
+/// that answers a ticket there instead is killed). Which programs owe one is the list's
+/// producer's judgement, not kink's: the boundary, which program's run is the one the boundary
+/// owes a value of, and which recorded end is a value are facts of the definition and its corpus
+/// that kink does not compute, so kink reads them precomputed, never computing them again per run.
+/// The list is a TOML file, relative to the manifest's directory, of exactly two keys:
+/// `source`, a nonblank string naming what produced it (the boundary checker and its revision),
+/// and `programs`, an array of distinct program ids of this flow. Decoding refuses a list that
+/// names a program the flow does not have (a stale list, or another flow's), as it refuses any
+/// other key. Every command reads the list's bytes once, at decode, and names them
+/// ([`Self::sha256`]) beside `source` in its run document.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OwedSection {
+    /// The list's path as written, relative to the manifest's directory.
+    pub path: String,
+    /// The list's `source`.
+    pub source: String,
+    /// The SHA-256 of the list's bytes as read at decode.
+    pub sha256: kink_patch::Sha256Digest,
+    /// The listed program ids.
+    pub programs: BTreeSet<String>,
+}
+
+impl OwedSection {
+    /// The run document's `owed`: the list's path, source and digest, the number of programs it
+    /// lists, the programs of `owing` (those that owe a value in this run, `results::owed_programs`)
+    /// and each listed program that does not, with why (`results::owes`).
+    #[must_use]
+    pub fn value(&self, owing: &BTreeSet<String>, not_owing: &[(String, String)]) -> serde_json::Value {
+        serde_json::json!({
+            "programs": self.path,
+            "source": self.source,
+            "sha256": self.sha256.to_string(),
+            "listed": self.programs.len(),
+            "owing": owing.len(),
+            "not_owing": not_owing
+                .iter()
+                .map(|(id, why)| serde_json::json!({"program": id, "why": why}))
+                .collect::<Vec<_>>(),
+        })
+    }
 }
 
 /// A front end's reading of `coverage`'s syntax family ([`FlowManifest::syntax`]): the sorts
@@ -1441,6 +1488,8 @@ pub struct ManifestFile {
     pub mutation_lists: Vec<String>,
     /// `[spec] hook_modules`, as [`FlowManifest::hook_modules`].
     pub hook_modules: Vec<HookModule>,
+    /// `[owed]`, as [`FlowManifest::owed`].
+    pub owed: Option<OwedSection>,
 }
 
 /// One hook module of `[spec] hook_modules` ([`FlowManifest::hook_modules`]): the path it is read
@@ -1578,6 +1627,7 @@ impl ManifestFile {
                 "mutations",
                 "waiver",
                 "citations",
+                "owed",
             ],
         )?;
         let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
@@ -1705,6 +1755,10 @@ impl ManifestFile {
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
+        let owed = top
+            .get("owed")
+            .map(|value| owed(value, directory, &programs))
+            .transpose()?;
         Ok(Self {
             directory: directory.to_path_buf(),
             corpus,
@@ -1725,6 +1779,7 @@ impl ManifestFile {
             patterns,
             mutation_lists,
             hook_modules,
+            owed,
         })
     }
 
@@ -1803,8 +1858,71 @@ impl ManifestFile {
             assumed_totals: Vec::new(),
             sentence_names: kink_native::data::SentenceNames::default(),
             syntax: None,
+            owed: self.owed,
         })
     }
+}
+
+/// `[owed]` of a manifest in `directory` whose programs are `programs` ([`OwedSection`]):
+/// `programs`, a path relative to the manifest's directory that stays inside it, of a list whose
+/// keys are `source` (nonblank) and `programs` (distinct ids, each a program of the flow).
+fn owed(value: &Value, directory: &Path, programs: &[Program]) -> Result<OwedSection, ManifestError> {
+    let section = table(value, "owed")?;
+    known_keys(section, "owed", &["programs"])?;
+    let key = "owed.programs";
+    let path = relative_path(
+        section.get("programs").ok_or_else(|| missing(key))?,
+        key,
+    )?;
+    let bytes = fs::read(directory.join(&path)).map_err(|error| {
+        ManifestError::new(key, format!("cannot read the list {path:?}: {error}"))
+    })?;
+    let refuse = |why: String| ManifestError::new(key, format!("the list {path:?}: {why}"));
+    let text = std::str::from_utf8(&bytes).map_err(|_| refuse("not UTF-8".to_owned()))?;
+    let list: Table = toml::from_str(text).map_err(|e| refuse(format!("invalid TOML: {e}")))?;
+    if let Some(other) = list.keys().find(|k| *k != "source" && *k != "programs") {
+        return Err(refuse(format!(
+            "unknown key `{other}`: a list states `source` and `programs` alone"
+        )));
+    }
+    let source = match list.get("source") {
+        Some(Value::String(source)) if !source.trim().is_empty() => source.clone(),
+        _ => {
+            return Err(refuse(
+                "`source` must be a nonblank string naming what produced the list (its boundary \
+                 checker and revision)"
+                    .to_owned(),
+            ));
+        }
+    };
+    let Some(Value::Array(ids)) = list.get("programs") else {
+        return Err(refuse("`programs` must be an array of program ids".to_owned()));
+    };
+    let known = programs
+        .iter()
+        .map(|program| program.id.as_str())
+        .collect::<BTreeSet<_>>();
+    let mut listed = BTreeSet::new();
+    for (i, id) in ids.iter().enumerate() {
+        let Value::String(id) = id else {
+            return Err(refuse(format!("`programs[{i}]` is no string")));
+        };
+        if !known.contains(id.as_str()) {
+            return Err(refuse(format!(
+                "`programs[{i}]` names {id:?}, no program of this flow: the list is stale or \
+                 another flow's"
+            )));
+        }
+        if !listed.insert(id.clone()) {
+            return Err(refuse(format!("`programs[{i}]` names {id:?} twice")));
+        }
+    }
+    Ok(OwedSection {
+        path,
+        source,
+        sha256: kink_patch::sha256(&bytes),
+        programs: listed,
+    })
 }
 
 /// `[run]`: its `projections` (`None` when absent), and its `determinacy` (`false` when absent;

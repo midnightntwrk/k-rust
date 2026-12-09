@@ -454,9 +454,14 @@ pub(crate) fn run_session(
     // Once per command: the definition exclusion every document this run writes names.
     let exclusion = runner.definition_exclusion();
     let mut ok = update.ok();
+    // The programs that owe a value (a8's ruling Q30), judged once the results are current and
+    // held by the runner, whose ticket judge every mutant call reads.
+    let owed = crate::results::owed_programs(manifest, &update.rows);
+    let owed_value = crate::results::owed_value(manifest, &update.rows, &owed);
+    runner.owe(owed.clone());
     // The front end's evidence identity is asked for only where tier 1 could be on: it may cost
     // a pass over the front end's definition.
-    let tier1 = tier1_store(manifest, &spec, &cache, update.execution);
+    let tier1 = tier1_store(manifest, &spec, &cache, update.execution, &owed);
     let (tier1, tier1_reason) = match tier1 {
         Ok(store) => (Some(store), None),
         Err(reason) => (None, Some(reason)),
@@ -498,6 +503,7 @@ pub(crate) fn run_session(
                 projections: manifest.projections_value(),
                 programs: &manifest.programs,
                 whole_text: whole_text.as_ref(),
+                owed: owed_value.clone(),
                 ..Accounting::NONE
             },
         );
@@ -1110,6 +1116,7 @@ pub(crate) fn run_session(
                         waivers: &manifest.mutation_waivers,
                         programs: &manifest.programs,
                         whole_text: whole_text.as_ref(),
+                        owed: owed_value.clone(),
                     },
                 )));
                 match store.write_json(&report_path, &document) {
@@ -1174,6 +1181,7 @@ pub(crate) fn run_session(
             waivers: &manifest.mutation_waivers,
             programs: &manifest.programs,
             whole_text: whole_text.as_ref(),
+            owed: owed_value.clone(),
         },
     ));
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
@@ -1531,7 +1539,9 @@ pub(crate) fn search_derived(
         progress,
     } = context;
     let verify = mode == RunMode::Verify;
-    let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution) {
+    let owed = crate::results::owed_programs(manifest, &update.rows);
+    runner.owe(owed.clone());
+    let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution, &owed) {
         Ok(store) => (Some(store), None),
         Err(reason) => (None, Some(reason)),
     };
@@ -1713,12 +1723,14 @@ pub(crate) fn search_derived(
 /// `execution`, under the cache directory `cache`: the outcome context names every input of an
 /// outcome ([`crate::outcomes`]). The error is why tier 1 is off: a solver the clock bounds
 /// ([`tier1_refusal`]), kink's unknown build, or a front end that cannot name what its kill
-/// evidence depends on; every mutation then runs live.
+/// evidence depends on; every mutation then runs live. `owed` is the programs that owe a value
+/// (`crate::results::owed_programs`), which the context names where the flow declares `[owed]`.
 pub(crate) fn tier1_store(
     manifest: &FlowManifest,
     spec: &AdmittedSpec,
     cache: &Path,
     execution: crate::digest::ExecutionDigest,
+    owed: &BTreeSet<String>,
 ) -> Result<OutcomeStore, String> {
     if let Some(reason) = tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()) {
         return Err(reason.to_owned());
@@ -1755,6 +1767,13 @@ pub(crate) fn tier1_store(
     // Absent where the flow declares none, so such a context keeps its bytes, digest and records.
     if let Some(ends) = spec.ends.as_deref() {
         crate::digest::with_incomplete_ends(&mut context, &ends.incomplete_items());
+    }
+    // The programs that owe a value: on them a mutant's ticket against the baseline's value is
+    // compared as any pair, and kills (a8's ruling Q30), so a record decided under another set,
+    // or before `[owed]`, must not decide. Absent where the flow declares no `[owed]`, so such a
+    // context keeps its bytes, digest and records.
+    if manifest.owed.is_some() {
+        crate::digest::with_owed(&mut context, owed);
     }
     Ok(OutcomeStore::new(cache, context))
 }

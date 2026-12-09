@@ -1551,6 +1551,12 @@ impl Search<'_, '_> {
             if unknown && opens.get(&test.test_id) == Some(&Undecided::Ticket) {
                 report["ticket"] = json!(true);
             }
+            if let Some((outcome, _)) = outcome {
+                let owed = calls::owed_of(outcome, notes);
+                if !owed.is_null() {
+                    report["owed"] = owed;
+                }
+            }
             // The extent and the request a record of it keeps (R2-1), so `--verify` re-derives
             // them too.
             if let Some(extent) = notes.and_then(|notes| record_extent(notes, self.stops_of(c))) {

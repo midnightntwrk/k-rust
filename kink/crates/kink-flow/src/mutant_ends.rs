@@ -110,15 +110,16 @@ impl NotData {
             .find(|cause| cause.as_str() == text)
     }
 
-    /// The cause `cause` names, `None` for [`CrossCause::SameTicket`], which says nothing of
-    /// whether a side's ends are data ([`Across::same_ticket`]).
+    /// The cause `cause` names, `None` for [`CrossCause::SameTicket`] and
+    /// [`CrossCause::OwedTicket`], which say nothing of whether a side's ends are data
+    /// ([`Across::same_ticket`], [`Across::owed_ticket`]).
     const fn of(cause: &CrossCause) -> Option<Self> {
         Some(match cause {
             CrossCause::NoEnds => Self::NoEnds,
             CrossCause::NoData => Self::NoData,
             CrossCause::NotData(_) => Self::NotData,
             CrossCause::Ticket(_) => Self::Ticket,
-            CrossCause::SameTicket(_) => return None,
+            CrossCause::SameTicket(_) | CrossCause::OwedTicket(_) => return None,
         })
     }
 }
@@ -140,6 +141,11 @@ pub struct Across {
     /// never a kill (a8's ruling, 2026-12-01; `crate::projected::at_same_ticket`). In the record
     /// only where true, so a record of no ticket keeps its bytes.
     pub same_ticket: bool,
+    /// The mutant's run ends in a ticket on a program that owes a value, where the baseline's
+    /// gives one (kink-campaign `CrossCause::OwedTicket`; a8's ruling Q30): the pair is compared
+    /// as any pair, under every projection too, and a difference kills. In the record only where
+    /// true, so a record of no owed ticket keeps its bytes.
+    pub owed_ticket: bool,
 }
 
 impl Across {
@@ -162,6 +168,8 @@ impl Across {
             mutant: side(false),
             same_ticket: terminal()
                 .any(|refusal| matches!(refusal.cause, CrossCause::SameTicket(_))),
+            owed_ticket: terminal()
+                .any(|refusal| matches!(refusal.cause, CrossCause::OwedTicket(_))),
         }
     }
 
@@ -172,6 +180,9 @@ impl Across {
         });
         if self.same_ticket {
             value["same_ticket"] = json!(true);
+        }
+        if self.owed_ticket {
+            value["owed_ticket"] = json!(true);
         }
         value
     }
@@ -188,6 +199,10 @@ impl Across {
             same_ticket: match value.get("same_ticket") {
                 None => false,
                 Some(same) => same.as_bool().filter(|same| *same)?,
+            },
+            owed_ticket: match value.get("owed_ticket") {
+                None => false,
+                Some(owed) => owed.as_bool().filter(|owed| *owed)?,
             },
         })
     }
@@ -672,6 +687,7 @@ mod tests {
                 baseline: None,
                 mutant: Some(NotData::NoData),
                 same_ticket: false,
+                owed_ticket: false,
             }
         );
     }

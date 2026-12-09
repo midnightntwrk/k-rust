@@ -474,6 +474,9 @@ fn at_ticket(notes: &kink_campaign::RunNotes) -> AtTicket {
         match refusal.cause {
             CrossCause::Ticket(_) => return AtTicket::Differs,
             CrossCause::SameTicket(_) => at = AtTicket::Same,
+            // A mutant's ticket on a program that owes a value is compared as any pair (a8's
+            // ruling Q30): no ticket undecides it.
+            CrossCause::OwedTicket(_) => {}
             _ => return AtTicket::None,
         }
     }
@@ -742,6 +745,14 @@ pub(super) fn finish(
         row.insert("horizon".into(), json!(horizons));
     }
     row.insert("action".into(), json!(action));
+    // A kill that rests on the mutant's ticket on a program that owes a value (a8's ruling Q30)
+    // is reported apart from a kill by value, so that it can be counted: `owed`, present only on
+    // a `killed` row some executed entry of which kills that way.
+    if row.get("status").and_then(Value::as_str) == Some("killed")
+        && let Some(owed) = owed_kill(&executed, killer.as_deref())
+    {
+        row.insert("owed".into(), owed);
+    }
     row.insert("killer".into(), json!(killer));
     row.insert("killer_source".into(), json!(source));
     row.insert(
@@ -752,6 +763,28 @@ pub(super) fn finish(
     row.insert("calls".into(), json!(calls));
     row.insert("call_wall_ms".into(), json!(call_wall_ms));
     Value::Object(row)
+}
+
+/// A `killed` row's `owed` member, from its executed entries `executed` and its killer `killer`:
+/// `{killer, programs}`, where `programs` names, in the entries' order, each program whose entry
+/// kills by the mutant's ticket on a program that owes a value (the entry's `owed`, a8's ruling
+/// Q30), and `killer` says whether the row's killer is one of them, so that its kill is such a
+/// kill and no kill by value; `None` where no entry kills that way. Under first-kill the entries
+/// end at the first kill, so a kill by value before an owed one hides it: the count of owed kills
+/// over every cell is `run --full`'s.
+fn owed_kill(executed: &[Value], killer: Option<&str>) -> Option<Value> {
+    let programs = executed
+        .iter()
+        .filter(|entry| entry["outcome"] == "distinguish" && entry.get("owed").is_some())
+        .filter_map(|entry| entry["program"].as_str())
+        .collect::<Vec<_>>();
+    if programs.is_empty() {
+        return None;
+    }
+    Some(json!({
+        "killer": killer.is_some_and(|killer| programs.contains(&killer)),
+        "programs": programs,
+    }))
 }
 
 /// The `reading` of a stored [`EditWitness`]: the edit as a ground program witnesses it.
@@ -1169,6 +1202,10 @@ pub(super) struct Accounting<'m> {
     /// k-rust's whole-text answer about the admitted definition ([`crate::whole_text`]), which
     /// the document names (`definition_whole_text`); `None` where no specification was admitted.
     pub(super) whole_text: Option<&'m crate::whole_text::WholeText>,
+    /// The flow's `[owed]` list and which of its programs owe a value in this run
+    /// (`crate::results::owed_value`; a8's ruling Q30), which the document names (`owed`, with
+    /// the rows whose kill rests on an owed ticket); `None` where the flow declares no `[owed]`.
+    pub(super) owed: Option<Value>,
 }
 
 impl Accounting<'_> {
@@ -1193,5 +1230,6 @@ impl Accounting<'_> {
         waivers: &[],
         programs: &[],
         whole_text: None,
+        owed: None,
     };
 }

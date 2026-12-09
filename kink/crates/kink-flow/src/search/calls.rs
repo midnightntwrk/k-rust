@@ -572,6 +572,10 @@ impl Search<'_, '_> {
             "baseline_reused": null,
         });
         with_observation(&mut entry["slots"], &record.observation);
+        // A kill on a program that owes a value, by the mutant's ticket (a8's ruling Q30).
+        if !record.owed.is_null() {
+            entry["owed"] = record.owed.clone();
+        }
         // R3-2: what cut the recorded request past the run's first difference.
         if let Some(past) = record
             .request
@@ -1251,6 +1255,7 @@ impl Search<'_, '_> {
                             && opens.get(&test.test_id) == Some(&Undecided::Open),
                         ticket: outcome == CachedOutcome::Unknown
                             && opens.get(&test.test_id) == Some(&Undecided::Ticket),
+                        owed: owed_of(outcome, notes),
                         cause,
                         smt_unknowns: notes.map_or(0, |notes| count(notes.smt_unknowns)),
                         decider_smt_unknowns: notes
@@ -1618,5 +1623,17 @@ impl<'a> Search<'a, '_> {
             self.runner
                 .adopt_mutant_runs(session, &mutant_run_inside_promise);
         }
+    }
+}
+
+/// A `killed` record's owed ticket (`OutcomeRecord::owed`): the mutant's ticket on a program that
+/// owes a value where the pair's notes `notes` record one (a8's ruling Q30,
+/// `crate::report::owed_ticket`); null on any other record.
+pub(super) fn owed_of(outcome: CachedOutcome, notes: Option<&kink_campaign::RunNotes>) -> Value {
+    match (outcome, notes) {
+        (CachedOutcome::Killed, Some(notes)) => {
+            crate::report::owed_ticket(&notes.across).unwrap_or(Value::Null)
+        }
+        _ => Value::Null,
     }
 }
