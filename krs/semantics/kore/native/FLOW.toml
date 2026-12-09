@@ -837,77 +837,23 @@ reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9
 # applications one set beside a written separation names t836 beside the law's entry. kore.k's checks name
 # the law's entry alone: a decided id set, a strict subset of the end's, never a value. `reaches` by krust
 # 75ce2b3a34 krun of 1735bc7efa's kore.k kcompile, answer.ts --expect.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). comm{}() at c, c written one way, a and b written apart: t406's law makes c(a, b) and c(b, a) one set and the written injectivity puts its element in c at the empty set, t836 (g) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). idem{}() at c, c(a, a) = b written, a and b written apart: t406's law and :9 make a and b one set, t836 (f) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5041-convlaw3-comm-written-eqs-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). comm{}() at c, c(a, b) = d and c(b, a) = e written, d and e written apart: t406's law and :13, :14 make d and e one set, t836 (f) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c5041-convlaw3-comm-written-eqs-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). plus's exchanged no-confusion sentence stays (t100 (4)), the unit law makes plus(x, .E) and plus(.E, x) both x, x and .E written apart: t836 (g) with the law among its sentences, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c106-kerr-t100-b-swapped/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4058-audit7-judge-alias-ground-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). The axiom, read through al, makes every plus-term apart from x, and the unit law makes plus(x, .E) x's element: t836 (f) with the law among its sentences, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4058-audit7-judge-alias-ground-arg/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4059-audit7-t397-functional-unit-apart/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c4058's text with d, valued by functional{}() alone (t397's functional-axiom, recorded): the unit law makes plus(d, .E) d's element, which the axiom keeps apart from every plus-term, t836 (f) with the law among its sentences, so the default end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4059-audit7-t397-functional-unit-apart/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4150-audit7-t464-total-unit-apart/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c4058's text with d, valued by total{}() alone (t464's at-least-one, recorded): the unit law makes plus(a, .E) d's element a, which the axiom keeps apart from every plus-term, t836 (f) with the law among its sentences, so the default end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4150-audit7-t464-total-unit-apart/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4225-errparam2-t833-mixed-union/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\"))))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit, kk:t833-erratum-parametric-variant}). c106's no model (t836 (g) with the unit law among its sentences, {t100, t836}) beside the parametric variant's (t833 (5)), the same-rank union nomodel{t100, t833, t836}. kore.k names t100 and t833 only (rules t100-unit-no-model-ids, t833-mixed-union): a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in the unit-law check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4225-errparam2-t833-mixed-union/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4226-errparam2-t833-variant-no-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c106's no model (t836 (g) with the unit law among its sentences), the variant at times no step of any no model, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel, rule t833-mixed-not-step) names t100 only: a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in that check's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4226-errparam2-t833-variant-no-step/kore-k.toml's expectation waiver (ticket KK-NOMODEL-CONVENTION-T836-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
 # KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED (NOT BUILT; T836NAME, t836's naming line, KCore with k-rust-a8,
 # 2026-12-05). The clause (g) controls whose collision's apartness is t399's one-to-one inj over
@@ -916,37 +862,13 @@ reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ct
 # "A waived program's kill"), so by argument (unmeasured, T836NAME) the value-answering mutants these
 # controls killed (t330-distinct-taken, t330fix-narrowing-restored, wholeinj-ovl-zero-taken,
 # ovlinj-unlisted-admitted) keep their kills; kink.lock's recorded killers stand until its re-record.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
-reason = "precision; measured (T836NAME, krust krun of a definition whose kore.k is 6473de425b's (blob dcaf150faa), and of e11d237784's alike, answer.ts --expect: nomodel{kk:t836-written-facts-no-denotation}). The overload axiom at (1, 2) and (2, 1) through plusInt's equation and INT.add makes plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) both inj(3), and plusExp's written injectivity puts that element into plusExp at the meet of inj(1) and inj(2), empty: t836 (g), no model under every reading. The apartness of inj(1) and inj(2) is t399's one-to-one inj along the written subsort over t405's two different integers, neither written, so by t836's naming line both are named beside t836: the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a decided id set, a strict subset of the end's, precision, never a value. Closed forward by naming the witness's apartness entries beside t836 in wbcNoModel's id set"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
-reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). c4511's text with Exp's no-junk axiom, which the derivation does not use: the same clause (g) chain, the apartness of inj(1) and inj(2) t399's over t405's, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
-reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). c4511's text at the start inj(5), which applies no plusExp: the theory's no model is c4511's, the apartness of the colliding arguments t399's over t405's, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
-reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). The overload axiom with dblInt(I) = 0 *Int I makes dblExp(inj(K0)) inj(0) at every probed K0, and dblExp's written injectivity puts inj(0)'s element into dblExp at the meet of two apart arguments, empty: t836 (g). The arguments' apartness is t399's one-to-one inj over t405's two different integers, neither written, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
@@ -1101,13 +1023,7 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # Since ENDS493B (t836's naming line by role, KCore 2026-12-05) its [default_end] names t493 beside
 # t836, t493's injectivity-unless-equated supplying the apartness of j(a) and j(b); kore.k names t836
 # alone: a precision waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
-reason = "precision; measured (ENDS493B, krust 75ce2b3a34 krun of the lawguard3 kcompile, answer.ts --expect: nomodel{kk:t836-written-facts-no-denotation}). e gives f(a) = j(a) and the bare equality q gives f(a) = j(b); a and b are written apart, and j(a) and j(b) are apart only by t493's decided injectivity-unless-equated (j heads no equation's left side); attribute-only leaves the text a model. So the no model's apartness is supplied by t493's convention, and by t836's naming line by role (KCore, 2026-12-05) the end names {t493, t836}. kore.k's rule t836-equality-against-equations decides the no model and names t836 alone: a decided id set, a strict subset of the end's, withholding the apartness supplier's id, never a value. Closed forward by carrying the apartness entry (here t493's one-way fact) out of that check and naming it beside t836"
+# NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c2206-worseev-t12-default-nomodel-beside-ticket/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
 # c80-h1-unhooked-sortint had an expectation waiver here (INTEG-D, ticket KK-WAVE0-S2-DV: the gate
 # read out a \dv of a sort with no hook), and h1-domain-sort-by-name a mutation waiver tied to it

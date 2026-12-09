@@ -2,6 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: two sorts, S with go and done, Exp with .E, x and plus at (Exp, Exp) : Exp declared with
@@ -56,4 +57,4 @@ MODULE = "C4058-AUDIT7-JUDGE-ALIAS-GROUND-ARG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

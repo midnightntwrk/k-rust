@@ -155,10 +155,18 @@
 // rests on (a non-empty set of ids, as an end's `nomodel`); `under`, the run whose meanings it is read
 // under, "strict" or "default"; `evidence`, its status, "argued" (the control's argument), "certified"
 // (with `certificate`, a checkable derivation stored beside the control), "proved" (KCore) or "unknown".
-// No document states it and kink compares nothing of it. Every `nomodel` end of the strict block has a
+// Every `nomodel` end of the strict block has a
 // record under "strict" with its set of ids, and a `nomodel` [default_end] one under "default", so that
 // such an end is never dropped: a record may stand without a `nomodel` end beside it, once kore.k's end
 // there is another, but no `nomodel` end stands without its record.
+// NOMODEL_BY_KIND (DECISIONS.md, 2026-12-09, Q25 (a); tracker 3.11 Q26): a `nomodel` answer is owed by its
+// kind, and its ids are P3 evidence, for which the [[p3]] record is authoritative. So a document whose end
+// is a control's strict or default `nomodel` end accepts kore.k's `nomodel(S)` for every non-empty S
+// among the record's ids under that run: the recorded end first (the whole set, which P3_RECORD makes
+// the record's), then each smaller subset. kore.k naming fewer entries is a naming gap, not a wrong value
+// (T3 claims of `nomodel(S)` only that the theory has no model); naming an entry the record lacks, or
+// none, does not hold. A `nomodel` end under readings, an entry's and a case's have no record and are
+// compared exactly.
 // ENDS_AGREE: two ends agree where they have one key and, for `open` and `nomodel`, one set of ids; for
 // `refused`, `unsupported` and `undetermined`, one id or ticket; for `finals`, lists of one length matched one to one,
 // each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd` as an end
@@ -495,6 +503,7 @@ interface Program {
   decided?: boolean;   // that end taken by DEFAULT_END_DECIDED, at an entry with no [default]
   backend?: string;    // a case's: the backend that kompiled its text (CASE_TEXTS)
   boundary?: Boundary; // the program's verdict (BOUNDARY), set before its document is written
+  p3Ids?: string[];    // NOMODEL_BY_KIND: the [[p3]] record's ids, where the end is nomodel and has one
 }
 
 // ---------------------------------------------------------------- the default-mode end
@@ -1021,10 +1030,11 @@ const CONTROL_DEFAULT_END =
 // P3_RECORD: a control's [[p3]] records, checked against its strict block's end and its default_end.
 const P3_UNDER = ["strict", "default"];
 const P3_EVIDENCE = ["argued", "certified", "proved", "unknown"];
-function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | undefined, where: string): void {
+function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | undefined, where: string): Map<string, string[]> {
   const records = value === undefined ? [] : value;
   if (!Array.isArray(records)) throw new Refusal(`${where}: p3 is written as [[p3]] records (P3_RECORD)`);
   const sets = new Map<string, string>();
+  const records_ = new Map<string, string[]>();
   records.forEach((r, i) => {
     const at = `${where}[${i}]`;
     const t = table(r, at);
@@ -1038,12 +1048,26 @@ function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | unde
     if (typeof t.evidence !== "string" || !P3_EVIDENCE.includes(t.evidence)) throw new Refusal(`${at}.evidence: one of ${P3_EVIDENCE.join(", ")} (P3_RECORD)`);
     if ((t.evidence === "certified") !== (typeof t.certificate === "string" && t.certificate !== "")) throw new Refusal(`${at}: certificate is written exactly where evidence is certified (P3_RECORD)`);
     sets.set(t.under, JSON.stringify([...ids].sort()));
+    records_.set(t.under, [...ids].sort());
   });
   const needs: [string, End | undefined][] = [["strict", strict], ["default", defaultEnd]];
   for (const [under, end] of needs) {
     if (end?.nomodel === undefined) continue;
     if (sets.get(under) !== JSON.stringify([...end.nomodel].sort())) throw new Refusal(`${where}: the ${under} end is nomodel ${JSON.stringify(end.nomodel)}, and no [[p3]] record under ${under} states that set (P3_RECORD)`);
   }
+  return records_;
+}
+
+// NOMODEL_BY_KIND: the non-empty subsets of a record's ids, the whole set first, then by size down,
+// each in code-unit order and the subsets of one size in the order of their ids.
+const NOMODEL_SUBSETS_MAX = 8;
+function nomodelSubsets(ids: string[], where: string): string[][] {
+  const sorted = [...ids].sort();
+  if (sorted.length > NOMODEL_SUBSETS_MAX) throw new Refusal(`${where}: a [[p3]] record of ${sorted.length} ids, over ${NOMODEL_SUBSETS_MAX} (NOMODEL_BY_KIND)`);
+  const out: string[][] = [];
+  for (let mask = 1; mask < 1 << sorted.length; mask++) out.push(sorted.filter((_, i) => (mask & (1 << i)) !== 0));
+  const key = (xs: string[]) => xs.join("\u0000");
+  return out.sort((a, b) => b.length - a.length || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
@@ -1266,7 +1290,7 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     const defaultEnd = doc.default_end === undefined
       ? undefined
       : controlDefaultEnd(doc.default_end, blocks.find((b) => b.readings.length === 0)!, `${id}/end.toml default_end`);
-    checkP3(doc.p3, blocks.find((b) => b.readings.length === 0)?.end, defaultEnd, `${id}/end.toml p3`);
+    const p3 = checkP3(doc.p3, blocks.find((b) => b.readings.length === 0)?.end, defaultEnd, `${id}/end.toml p3`);
     blocks.forEach((block, i) => {
       const where = `${id}/end.toml end[${i}]`;
       if (absent && block.end.refused !== MODULE_ABSENT_ENTRY) throw new Refusal(`${where}: not refused = "${MODULE_ABSENT_ENTRY}" (${MODULE_ABSENT})`);
@@ -1283,7 +1307,9 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       const end = defaultMode ? defaultEnd : block.end;
       const endWhere = defaultMode ? `${id}/end.toml default_end` : where;
       const finals = finalsOf(binding, def, module, id, end, endWhere);
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}) });
+      // NOMODEL_BY_KIND: the record of the run this document states (none under readings).
+      const record = block.readings.length > 0 || end.nomodel === undefined ? undefined : p3.get(defaultMode ? "default" : "strict");
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}), ...(record === undefined ? {} : { p3Ids: record }) });
     });
   }
   return out;
@@ -1396,6 +1422,16 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   const readings = readingsText(binding, kore, p.readings, `${p.source} readings`);
   const toml = (s: string): string => JSON.stringify(s);   // a TOML basic string
   const ends = [content];
+  if (p.p3Ids !== undefined) {
+    const whole = JSON.stringify([...p.end.nomodel!].sort());
+    for (const subset of nomodelSubsets(p.p3Ids, p.id)) {
+      if (JSON.stringify(subset) === whole) continue;   // the recorded end, already first
+      const term = answerTerm(binding, kore, { nomodel: subset }, undefined, p.source);
+      const printed = binding.printKast(term);
+      if (binding.kastFirstDifference(binding.parseKast(printed).kast, term) !== null) throw new Refusal(`${p.id}: a printed nomodel subset does not read back as the term built (NOMODEL_BY_KIND)`);
+      ends.push(printed);
+    }
+  }
   const widened = p.boundary?.verdict === "outside" && p.end.refused === undefined;
   if (widened) {
     for (const term of wildcardAnswers(binding)) {
@@ -1420,6 +1456,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     ...(p.defaultMode && p.backend !== undefined ? [`# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).`] : []),
     ...(p.backend !== undefined ? [`# Its text is the case's ${p.backend} kompiled text (expect.ts's rule CASE_TEXTS).`] : []),
     ...boundaryLine,
+    ...(p.p3Ids !== undefined && p.p3Ids.length > 1 ? [`# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).`] : []),
     ...argument,
     ``,
     `[inputs]`,
@@ -1719,6 +1756,25 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["an unknown evidence", [rec("strict", { evidence: "believed" })], nm, undefined, "refused"],
     ["two records under one run", [rec("strict"), rec("strict")], nm, undefined, "refused"],
   ];
+  // NOMODEL_BY_KIND: the subsets a nomodel document accepts.
+  const subsetsOf = (ids: string[]): string => {
+    try {
+      return JSON.stringify(nomodelSubsets(ids, "fixture"));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return "refused";
+    }
+  };
+  const subsetCases: [string, string[], string][] = [
+    ["one id: itself alone", ["kk:a"], JSON.stringify([["kk:a"]])],
+    ["two ids: the whole set first, then each id", ["kk:b", "kk:a"], JSON.stringify([["kk:a", "kk:b"], ["kk:a"], ["kk:b"]])],
+    ["three ids: seven subsets, by size down", ["kk:c", "kk:a", "kk:b"], JSON.stringify([["kk:a", "kk:b", "kk:c"], ["kk:a", "kk:b"], ["kk:a", "kk:c"], ["kk:b", "kk:c"], ["kk:a"], ["kk:b"], ["kk:c"]])],
+    ["over the bound", ["kk:1", "kk:2", "kk:3", "kk:4", "kk:5", "kk:6", "kk:7", "kk:8", "kk:9"], "refused"],
+  ];
+  for (const [name, ids, want] of subsetCases) {
+    const got = subsetsOf(ids);
+    report(got === want, `NOMODEL_BY_KIND: ${name}`, got, want);
+  }
   for (const [name, value, strict, def, want] of p3Cases) {
     const got = p3Of(value, strict, def);
     report(got === want, `p3: ${name}`, got, want);

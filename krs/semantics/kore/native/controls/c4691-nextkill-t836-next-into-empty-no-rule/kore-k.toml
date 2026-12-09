@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4691-nextkill-t836-next-into-empty-no-rule.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c4564's text without its rewrite axiom: a constant a of SortS with no attribute and its
@@ -36,4 +37,4 @@ MODULE = "C4691-NEXTKILL-T836-NEXT-INTO-EMPTY-NO-RULE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t02-step-successors\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t421-next-control\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

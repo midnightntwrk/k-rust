@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4502-listhole-nojunk-list-in-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
@@ -47,4 +48,4 @@ MODULE = "C4502-LISTHOLE-NOJUNK-LIST-IN-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\")))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t504-list-membership-list2set\\\"\",\"String\")))" } }]

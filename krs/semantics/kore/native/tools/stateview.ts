@@ -21,7 +21,8 @@
 //     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
 //     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
 //     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
-//     whether the document also accepts unsupported(_) and open(_) (more than one element in `ends`).
+//     whether the document also accepts unsupported(_) and open(_) (an `ends` element of either head whose
+//     argument is a KAST variable; a nomodel document's other elements are NOMODEL_BY_KIND's subsets).
 //   - `observed`: from the run documents, per document: kink's expectation verdict and, per end of the
 //     baseline, the `answerKind` fact (native/FLOW.toml's [[end]] facts) or, where the run has no facts,
 //     the declared end function (`answerFinished`, `answerRefused`, `answerUnsupported`).
@@ -56,6 +57,11 @@ function main(): number {
   const head = (answer: string): string => {
     const term = binding.parseKast(answer).kast.term;
     return term.node === "KApply" ? term.label.name : term.node;
+  };
+  // BOUNDARY's wildcard ends: unsupported(_) or open(_), an answer whose one argument is a KAST variable.
+  const wildcard = (answer: string): boolean => {
+    const term = binding.parseKast(answer).kast.term;
+    return term.node === "KApply" && ["unsupported", "open"].includes(term.label.name) && term.args?.length === 1 && term.args[0].node === "KVariable";
   };
 
   // Observed ends, by document path relative to the corpus root.
@@ -97,7 +103,7 @@ function main(): number {
         run: m[2] === undefined ? "default" : "readings",
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
-        widened: ends.length > 1,
+        widened: ends.some((e: Toml) => wildcard(e.cells.answer)),
         ...(observed.has(rel) ? { observed: observed.get(rel) } : {}),
       });
     }
