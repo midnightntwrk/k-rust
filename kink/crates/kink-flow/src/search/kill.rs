@@ -600,6 +600,9 @@ impl Search<'_, '_> {
             self.stats.programs_from_cache -= agree.len();
             executed.retain(|entry| entry["cached"] != true);
         }
+        if let Some(detail) = infrastructure_detail(last) {
+            row.insert("detail".into(), json!(detail));
+        }
         let reason = last
             .plan
             .mutant_failure
@@ -959,6 +962,9 @@ impl Search<'_, '_> {
                 self.stats.programs_from_cache -= cached.len();
                 executed.clear();
             }
+            if let Some(detail) = infrastructure_detail(&live.mutant) {
+                row.insert("detail".into(), json!(detail));
+            }
             reason = live
                 .mutant
                 .plan
@@ -972,6 +978,9 @@ impl Search<'_, '_> {
             // The records were written slice by slice, above.
         }
         if let Some(phase) = failed {
+            if let Some(detail) = phase.mutant().and_then(infrastructure_detail) {
+                row.insert("detail".into(), json!(detail));
+            }
             reason = phase
                 .plan
                 .mutant_failure
@@ -1473,6 +1482,9 @@ impl Search<'_, '_> {
             return (finish(row, None, None, calls, executed), false);
         }
         // The cold call's reason, as `run` gives it for the same calls.
+        if let Some(detail) = infrastructure_detail(&cold) {
+            row.insert("detail".into(), json!(detail));
+        }
         let reason = cold
             .plan
             .mutant_failure
@@ -1927,6 +1939,25 @@ fn merge_slice(mut earlier: LiveCall, later: LiveCall) -> LiveCall {
     }
     earlier.differences.extend(differences);
     earlier
+}
+
+/// Underlying error text when `run` failed at mutant scope with `Infrastructure`.
+pub(super) fn infrastructure_detail(run: &MutantRun) -> Option<&str> {
+    (run.plan.mutant_failure == Some(MutantScopeFailure::Infrastructure))
+        .then(|| {
+            run.infrastructure_detail
+                .as_deref()
+                .map(str::trim)
+                .filter(|detail| !detail.is_empty())
+        })
+        .flatten()
+}
+
+/// Inserts `run`'s mutant-scope `Infrastructure` detail onto `row["detail"]` if absent.
+pub(super) fn record_row_infrastructure_detail(row: &mut Map<String, Value>, run: &MutantRun) {
+    if let Some(detail) = infrastructure_detail(run) {
+        row.entry("detail").or_insert_with(|| json!(detail));
+    }
 }
 
 /// The fold over no test: `survived`, with nothing read and nothing killed. `assemble` refuses an

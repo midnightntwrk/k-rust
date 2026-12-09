@@ -1,6 +1,9 @@
 //! Syntax tree for textual KORE.
 
-use std::{fmt, sync::Arc};
+use std::{
+    fmt,
+    sync::{Arc, OnceLock},
+};
 
 use smallvec::SmallVec;
 
@@ -18,12 +21,46 @@ use smallvec::SmallVec;
 /// printing a text it read never turns it into another. That is a fact of the text, not of the
 /// value, so it takes no part in equality, order or hashing: `"\xe9"` and a raw U+00E9 are one
 /// value.
+///
+/// It also keeps, once asked, which [`TextForm`] its payload has: a function of the payload's
+/// bytes alone, which never change, so it too takes no part in equality, order, hashing or
+/// `Debug`, and no reader or printer reads or writes it.
 #[derive(Clone)]
 pub struct KoreString {
     bytes: Arc<[u8]>,
     /// `None` for a value whose literal wrote no raw character and that is not wide, or that was
     /// not read from KORE text; one pointer, so the common case costs no more than a flag.
     raw: Option<Arc<RawWritten>>,
+    /// [`TextForm::of`] the payload, computed at the first [`KoreString::text_form`] and read
+    /// from here after; empty until then.
+    form: OnceLock<TextForm>,
+}
+
+/// Whether a payload's bytes are UTF-8 text, and whether that text is all ASCII
+/// ([`KoreString::text_form`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextForm {
+    /// Not UTF-8: [`KoreString::as_utf8`] fails.
+    NotUtf8,
+    /// UTF-8 whose every byte is below 0x80: each byte is one code point, so the text's code
+    /// point at index `i` is its byte at offset `i`, and it has as many code points as bytes.
+    Ascii,
+    /// UTF-8 holding a byte of 0x80 or above, which is part of a code point of two to four bytes.
+    Utf8,
+}
+
+impl TextForm {
+    /// The form of `bytes`.
+    #[must_use]
+    pub fn of(bytes: &[u8]) -> Self {
+        if bytes.is_ascii() {
+            Self::Ascii
+        } else if std::str::from_utf8(bytes).is_ok() {
+            Self::Utf8
+        } else {
+            Self::NotUtf8
+        }
+    }
 }
 
 /// The characters outside printable ASCII a literal wrote as themselves, in the order of the
@@ -40,6 +77,7 @@ impl KoreString {
         Self {
             bytes: value.into(),
             raw: None,
+            form: OnceLock::new(),
         }
     }
 
@@ -77,6 +115,7 @@ impl KoreString {
                 written: Box::new([]),
                 wide: true,
             })),
+            form: OnceLock::new(),
         }
     }
 
@@ -103,6 +142,14 @@ impl KoreString {
 
     pub fn as_utf8(&self) -> Result<&str, std::str::Utf8Error> {
         std::str::from_utf8(&self.bytes)
+    }
+
+    /// [`TextForm::of`] this value's payload, computed once per value (and kept by its clones
+    /// made after) rather than at each call: the payload never changes, so the form read is the
+    /// form of the bytes [`Self::as_bytes`] and [`Self::as_utf8`] read.
+    #[must_use]
+    pub fn text_form(&self) -> TextForm {
+        *self.form.get_or_init(|| TextForm::of(&self.bytes))
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1221,8 +1268,38 @@ mod debug {
 
 #[cfg(test)]
 mod tests {
-    use super::Pattern;
+    use super::{KoreString, Pattern, TextForm};
     use crate::kore::parser::parse_pattern;
+
+    /// The kept form is a function of the bytes and changes no comparison: a value whose form
+    /// was read and one whose form was not are equal, order equal, hash alike and print alike,
+    /// and a clone made after the read keeps the same form.
+    #[test]
+    fn text_form_is_of_the_bytes_and_takes_no_part_in_identity() {
+        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+        let hash =
+            |value: &KoreString| BuildHasherDefault::<DefaultHasher>::default().hash_one(value);
+        for (bytes, form) in [
+            (&b""[..], TextForm::Ascii),
+            (b"abc\x7f", TextForm::Ascii),
+            ("a\u{e9}\u{1f980}".as_bytes(), TextForm::Utf8),
+            (b"a\xff", TextForm::NotUtf8),
+            (b"\xc3", TextForm::NotUtf8),
+        ] {
+            let read = KoreString::from(bytes.to_vec());
+            assert_eq!(read.text_form(), form);
+            assert_eq!(TextForm::of(bytes), form);
+            assert_eq!(read.as_utf8().is_ok(), form != TextForm::NotUtf8);
+            let unread = KoreString::from(bytes.to_vec());
+            assert_eq!(read, unread);
+            assert_eq!(read.cmp(&unread), std::cmp::Ordering::Equal);
+            assert_eq!(hash(&read), hash(&unread));
+            assert_eq!(format!("{read:?}"), format!("{unread:?}"));
+            let clone = read.clone();
+            assert_eq!(clone, read);
+            assert_eq!(clone.text_form(), form);
+        }
+    }
 
     #[test]
     fn debug_writes_the_derived_compact_form() {

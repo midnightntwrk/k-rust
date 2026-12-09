@@ -221,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 42] = [
+pub const OUTSIDE_IDENTITY: [Outside; 43] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -443,6 +443,13 @@ pub const OUTSIDE_IDENTITY: [Outside; 42] = [
         reason: "the census memo record's format and meaning (re-pin L1-4): its reader requires it \
                  in the record's key, which also holds `evaluation` and the whole identity, and \
                  checks the record's digest under that key (memo.rs read)",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "WHOLE_TEXT_MEMO_VERSION",
+        reason: "the whole-text memo record's format and meaning: its reader requires it in the \
+                 record's key, which also holds `evaluation` and the whole identity, and checks \
+                 the record's digest under that key (memo.rs whole_text_key, read)",
     },
     Outside {
         krate: "kink-flow",
