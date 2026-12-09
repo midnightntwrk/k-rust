@@ -5,9 +5,9 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1525; inside 834, outside 433, unjudged 258.
+# Programs: 1525; inside 823, outside 433, unjudged 269.
 
-checker = "kompileBoundary slice 2 (k-rust-kore kore::boundary, main 1f2f7c77db; inside is an upper bound until the checker is complete) and the start's freeVariables"
+checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
 [[program]]
 id = "cases/c01-fn-prio"
@@ -79,7 +79,10 @@ verdict = "inside"
 
 [[program]]
 id = "cases/c1341-mint-result-width"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at CASE#204: inj, Sort64{}, SortKItem{}" },
+]
 
 [[program]]
 id = "cases/c1342-macro-kinds"
@@ -934,6 +937,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C1258-KDT397INJ-T397-FUNCTIONAL-INJ-OFF-RELATION#6: Lblc" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C1258-KDT397INJ-T397-FUNCTIONAL-INJ-OFF-RELATION#4: SortS{}, Lbla" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C1258-KDT397INJ-T397-FUNCTIONAL-INJ-OFF-RELATION#11: inj, SortS{}, SortT{}" },
 ]
 
 [[program]]
@@ -989,7 +993,9 @@ id = "native/controls/c1264-kdt397inj-t397-functional-inj-several"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C1264-KDT397INJ-T397-FUNCTIONAL-INJ-SEVERAL#7: Lblc" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C1264-KDT397INJ-T397-FUNCTIONAL-INJ-SEVERAL#4: inj, injb" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C1264-KDT397INJ-T397-FUNCTIONAL-INJ-SEVERAL#5: SortS{}, Lbla" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C1264-KDT397INJ-T397-FUNCTIONAL-INJ-SEVERAL#12: inj, SortS{}, SortT{}" },
 ]
 
 [[program]]
@@ -1628,7 +1634,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c1615-kdt493ctl-t491-idx-anywhere"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (apart) at C1615-KDT493CTL-T491-IDX-ANYWHERE#9: Lblidx, Lbla, inj{SortInt{}, SortExp{}}" },
+]
 
 [[program]]
 id = "native/controls/c1616-kdt493ctl-t330-plusexp-overload"
@@ -1872,7 +1881,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c180-tie-empty-beside-value"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C180-TIE-EMPTY-BESIDE-VALUE#11: Lblf, top" },
+]
 
 [[program]]
 id = "native/controls/c1800-kdt803-json-subsort-null"
@@ -1880,7 +1892,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c181-tie-empty-beside-empty"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C181-TIE-EMPTY-BESIDE-EMPTY#11: Lblf, top" },
+]
 
 [[program]]
 id = "native/controls/c1810-kdoverload-t330-capgas-overload"
@@ -2878,6 +2893,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#7: Lbly" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#7: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#24: inj, SortYCell{}, SortYL{}" },
 ]
 
 [[program]]
@@ -3427,6 +3443,7 @@ id = "native/controls/c3623-rename3-connective-eq-rhs"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C3623-RENAME3-CONNECTIVE-EQ-RHS#1: SortS{}, Lbla" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C3623-RENAME3-CONNECTIVE-EQ-RHS#4: Lblf, exists" },
 ]
 
 [[program]]
@@ -3769,6 +3786,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C3981-CONDNFGAPS-NOJUNK-EXISTS-INST-NOMODEL#9: Lbly" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C3981-CONDNFGAPS-NOJUNK-EXISTS-INST-NOMODEL#9: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C3981-CONDNFGAPS-NOJUNK-EXISTS-INST-NOMODEL#31: inj, SortE{}, SortD{}" },
 ]
 
 [[program]]
@@ -3783,6 +3801,7 @@ id = "native/controls/c3983-condnfgaps-ng-nojunk-exists-inst-nomodel"
 verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL#11: SortE{}, Lble1, Lble2" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C3983-CONDNFGAPS-NG-NOJUNK-EXISTS-INST-NOMODEL#22: inj, SortE{}, SortD{}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -3804,7 +3823,10 @@ reasons = [
 
 [[program]]
 id = "native/controls/c3990-nomodelset-t409-one-class-unnamed"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C3990-NOMODELSET-T409-ONE-CLASS-UNNAMED#18: Lblf, top" },
+]
 
 [[program]]
 id = "native/controls/c4-t424-alone"
@@ -4057,6 +4079,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#18: LblsumEE, LblsumEI" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: SortE{}, LblsumEE" },
 ]
 
@@ -4066,6 +4089,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#19: LblsumEE, LblsumEI" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: SortE{}, LblsumEE" },
 ]
 
@@ -4075,6 +4099,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4136-KEYSORDER6-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4136-KEYSORDER6-OVLDOWN-INJ2#19: LblsumEE, LblsumEI" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4136-KEYSORDER6-OVLDOWN-INJ2#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4136-KEYSORDER6-OVLDOWN-INJ2#4: SortE{}, LblsumEE" },
 ]
 
@@ -4082,6 +4107,7 @@ reasons = [
 id = "native/controls/c4137-injapart-two-injections-ctor"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4137-INJAPART-TWO-INJECTIONS-CTOR#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C4137-INJAPART-TWO-INJECTIONS-CTOR#4: SortS{}, Lbla" },
 ]
 
@@ -4089,13 +4115,17 @@ reasons = [
 id = "native/controls/c4138-injapart-two-injections-inj-inj"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4138-INJAPART-TWO-INJECTIONS-INJ-INJ#4: inj, inj2" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C4138-INJAPART-TWO-INJECTIONS-INJ-INJ#5: SortA{}, Lbla" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C4138-INJAPART-TWO-INJECTIONS-INJ-INJ#13" },
 ]
 
 [[program]]
 id = "native/controls/c4139-injapart-two-injections-range-key"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4139-INJAPART-TWO-INJECTIONS-RANGE-KEY#7: inj, inj2" },
+]
 
 [[program]]
 id = "native/controls/c4140-readand-t493-equated-top-first"
@@ -4233,6 +4263,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C4190-CONDNFINJ-NOJUNK-INJ-EQUATION-NOMODEL#9: Lbly" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C4190-CONDNFINJ-NOJUNK-INJ-EQUATION-NOMODEL#9: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4190-CONDNFINJ-NOJUNK-INJ-EQUATION-NOMODEL#31: inj, SortE{}, SortD{}" },
 ]
 
 [[program]]
@@ -4330,6 +4361,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C4230-CONDNFDECIDE-ONE-ELEM-COLLAPSE-NOMODEL#9: Lbly" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C4230-CONDNFDECIDE-ONE-ELEM-COLLAPSE-NOMODEL#9: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4230-CONDNFDECIDE-ONE-ELEM-COLLAPSE-NOMODEL#31: inj, SortE{}, SortD{}" },
 ]
 
 [[program]]
@@ -4338,6 +4370,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-way) at C4231-CONDNFDECIDE-ONE-ELEM-NOT-APART-MODEL#9: Lbly" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C4231-CONDNFDECIDE-ONE-ELEM-NOT-APART-MODEL#9: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4231-CONDNFDECIDE-ONE-ELEM-NOT-APART-MODEL#31: inj, SortE{}, SortD{}" },
 ]
 
 [[program]]
@@ -4544,6 +4577,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL#9: Lbly" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL#9: SortYCell{}, Lbly" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL#31: inj, SortE{}, SortD{}" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (forall) at C4310-WHOLEUNION-NOJUNK-AND-BOUND-NOMODEL#36" },
 ]
 
@@ -4600,6 +4634,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (apart) at C4344-CTORPREM2-EMPTY-ARG-BESIDE-NO-MODEL#1: Lbla, Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4344-CTORPREM2-EMPTY-ARG-BESIDE-NO-MODEL#1: SortS{}, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4344-CTORPREM2-EMPTY-ARG-BESIDE-NO-MODEL#15: Lblz, top" },
 ]
 
 [[program]]
@@ -4649,11 +4684,17 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4390-injapart4-int-key"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4390-INJAPART4-INT-KEY#7: inj, inj2" },
+]
 
 [[program]]
 id = "native/controls/c4391-injapart4-non-int-bounds"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4391-INJAPART4-NON-INT-BOUNDS#7: inj, inj2" },
+]
 
 [[program]]
 id = "native/controls/c44-h1-bool-not-literal"
@@ -4683,6 +4724,7 @@ id = "native/controls/c442-param-inj-unwritten-pair"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C442-PARAM-INJ-UNWRITTEN-PAIR#3: SortS{}, Lbla, Lblb" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C442-PARAM-INJ-UNWRITTEN-PAIR#8: inj, SortS{}, SortT{}" },
 ]
 
 [[program]]
@@ -4716,6 +4758,7 @@ id = "native/controls/c445-inj-ctor-cycle"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C445-INJ-CTOR-CYCLE#4: SortA{}, Lbla" },
+  { kind = "subsort-cycle", count = 1, first = "subsort-cycle at C445-INJ-CTOR-CYCLE#8: SortA{}, SortB{}, SortM{}" },
 ]
 
 [[program]]
@@ -4744,6 +4787,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (apart) at C4460-SINGLESB-T836-C-BESIDE-T210#1: Lbla, Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4460-SINGLESB-T836-C-BESIDE-T210#1: SortS{}, Lbla, Lble, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4460-SINGLESB-T836-C-BESIDE-T210#10: Lblf, top" },
 ]
 
 [[program]]
@@ -4752,6 +4796,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at C4461-SINGLESB-T836-A-BESIDE-T210#1: Lbla, Lblb" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4461-SINGLESB-T836-A-BESIDE-T210#1: SortS{}, Lbla, Lblb, Lble, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4461-SINGLESB-T836-A-BESIDE-T210#11: Lblf, top" },
 ]
 
 [[program]]
@@ -4774,6 +4819,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4464-SINGLESB2-T836-C-FUNCTIONAL-ATTRIBUTE#1: Lbla, Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4464-SINGLESB2-T836-C-FUNCTIONAL-ATTRIBUTE#1: SortS{}, Lbla, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4464-SINGLESB2-T836-C-FUNCTIONAL-ATTRIBUTE#5: Lblf, top" },
 ]
 
 [[program]]
@@ -4782,6 +4828,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (apart) at C4465-SINGLESB2-T210-OWISE-EMPTY-TIE#1: Lbla, Lblb" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4465-SINGLESB2-T210-OWISE-EMPTY-TIE#1: SortS{}, Lbla, Lblb, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4465-SINGLESB2-T210-OWISE-EMPTY-TIE#7: Lblf, top" },
 ]
 
 [[program]]
@@ -4855,7 +4902,10 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4500-ovlinj-nojunk-unlisted-inj-nomodel"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-omits-subsort", count = 1, first = "no-junk-omits-subsort at C4500-OVLINJ-NOJUNK-UNLISTED-INJ-NOMODEL#19: SortS{}, SortF{}" },
+]
 
 [[program]]
 id = "native/controls/c4501-t30c-set-void-argument-nomodel"
@@ -4878,6 +4928,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4504-LISTHOLE2-NOJUNK-LIST-INJ-NOMODEL#9: Lble1, Lble2" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C4504-LISTHOLE2-NOJUNK-LIST-INJ-NOMODEL#9: SortE{}, Lble1, Lble2" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4504-LISTHOLE2-NOJUNK-LIST-INJ-NOMODEL#26: inj, SortE{}, SortList{}" },
 ]
 
 [[program]]
@@ -5000,6 +5051,7 @@ id = "native/controls/c4534-t197written-twin-two-injections"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: Lbla, LblsumEE" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: SortE{}, LblsumEE" },
 ]
 
@@ -5008,6 +5060,7 @@ id = "native/controls/c4535-t197written-twin-inj2-term"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: Lbla, LblsumEE" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4535-T197WRITTEN-TWIN-INJ2-TERM#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: SortE{}, LblsumEE" },
 ]
 
@@ -5016,6 +5069,7 @@ id = "native/controls/c4536-t197written-twin-ovldown-inj2"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: SortE{}, LblsumEE" },
 ]
 
@@ -5376,6 +5430,7 @@ id = "native/controls/c4692-nextkill-t836-next-into-equation-empty"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4692-NEXTKILL-T836-NEXT-INTO-EQUATION-EMPTY#1: SortS{}, Lbla" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4692-NEXTKILL-T836-NEXT-INTO-EQUATION-EMPTY#4: Lblc, top" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (implies) at C4692-NEXTKILL-T836-NEXT-INTO-EQUATION-EMPTY#5" },
 ]
 
@@ -5388,6 +5443,7 @@ id = "native/controls/c470-inj-same-sort-not-identity"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C470-INJ-SAME-SORT-NOT-IDENTITY#2: SortS{}, Lbla" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C470-INJ-SAME-SORT-NOT-IDENTITY#4: inj, SortS{}, SortS{}" },
 ]
 
 [[program]]
@@ -5461,6 +5517,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (apart) at C4820-WORSEUNION2-TICKET-THEN-NOMODELS#1: Lbla, Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4820-WORSEUNION2-TICKET-THEN-NOMODELS#1: SortS{}, Lbla, Lble, Lblk" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C4820-WORSEUNION2-TICKET-THEN-NOMODELS#13: Lblf, top" },
 ]
 
 [[program]]
@@ -5469,6 +5526,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (apart) at C4821-WORSEUNION2-NOMODELS-THEN-TICKET#1: Lbla, Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4821-WORSEUNION2-NOMODELS-THEN-TICKET#1: SortS{}, Lbla, Lble, Lblk" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C4821-WORSEUNION2-NOMODELS-THEN-TICKET#13: Lblf, top" },
 ]
 
 [[program]]
@@ -5477,6 +5535,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4830-WHOLE836-EMPTY-UNAPPLIED-NOMODEL#1: Lbla, Lbld" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4830-WHOLE836-EMPTY-UNAPPLIED-NOMODEL#1: SortS{}, Lbla, Lbld, Lbls" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C4830-WHOLE836-EMPTY-UNAPPLIED-NOMODEL#10: Lblf, top" },
 ]
 
 [[program]]
@@ -5977,7 +6036,10 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4990-wholeinjae-rhs-noconf-q-equated-nomodel"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 2, first = "evaluated-fact-unstated (one-way) at C4990-WHOLEINJAE-RHS-NOCONF-Q-EQUATED-NOMODEL#7: LblQ" },
+]
 
 [[program]]
 id = "native/controls/c4991-wholeinjae2-rhs-noconf-idem-nomodel"
@@ -6009,6 +6071,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4994-LISTHOLE2-NOJUNK-LIST-INJ-APART-NOMODEL#9: Lble1, Lble2" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C4994-LISTHOLE2-NOJUNK-LIST-INJ-APART-NOMODEL#9: SortE{}, Lble1, Lble2" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C4994-LISTHOLE2-NOJUNK-LIST-INJ-APART-NOMODEL#24: inj, SortE{}, SortList{}" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C4994-LISTHOLE2-NOJUNK-LIST-INJ-APART-NOMODEL#27" },
 ]
 
@@ -6242,6 +6305,7 @@ verdict = "inside"
 id = "native/controls/c5060-t841-one-way-two-injections"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5060-T841-ONE-WAY-TWO-INJECTIONS#3: inj, inj2" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5060-T841-ONE-WAY-TWO-INJECTIONS#4: SortA{}, Lbla1, Lbla2" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C5060-T841-ONE-WAY-TWO-INJECTIONS#12" },
 ]
@@ -6250,6 +6314,7 @@ reasons = [
 id = "native/controls/c5061-t841-triangle-value-two-injections"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5061-T841-TRIANGLE-VALUE-TWO-INJECTIONS#4: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5061-T841-TRIANGLE-VALUE-TWO-INJECTIONS#5: SortS{}, Lblb" },
 ]
 
@@ -6257,6 +6322,7 @@ reasons = [
 id = "native/controls/c5062-wtinj2-nojunk-second-injection-listed"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5062-WTINJ2-NOJUNK-SECOND-INJECTION-LISTED#4: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5062-WTINJ2-NOJUNK-SECOND-INJECTION-LISTED#7: SortA{}, Lbla1" },
 ]
 
@@ -6319,6 +6385,7 @@ verdict = "inside"
 id = "native/controls/c5100-probe2-onto-two-inj-unused"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5100-PROBE2-ONTO-TWO-INJ-UNUSED#4: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5100-PROBE2-ONTO-TWO-INJ-UNUSED#7: SortA{}, Lbla1" },
 ]
 
@@ -6396,6 +6463,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at C5113-PORT2-EQUATION-TO-EMPTY-EQUATION-FUNCTIONAL-ALONE#2: Lblk" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5113-PORT2-EQUATION-TO-EMPTY-EQUATION-FUNCTIONAL-ALONE#2: SortS{}, Lblk" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C5113-PORT2-EQUATION-TO-EMPTY-EQUATION-FUNCTIONAL-ALONE#6: Lblh, top" },
 ]
 
 [[program]]
@@ -6478,6 +6546,7 @@ id = "native/controls/c5144-topside-function-equals-top-whole-sort-nomodel"
 verdict = "unjudged"
 reasons = [
   { kind = "unread-axiom", count = 1, first = "unread-axiom (overload) at C5144-TOPSIDE-FUNCTION-EQUALS-TOP-WHOLE-SORT-NOMODEL#12" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C5144-TOPSIDE-FUNCTION-EQUALS-TOP-WHOLE-SORT-NOMODEL#13: h, top" },
 ]
 
 [[program]]
@@ -6485,6 +6554,7 @@ id = "native/controls/c5145-topside-function-equals-exists-whole-sort-nomodel"
 verdict = "unjudged"
 reasons = [
   { kind = "unread-axiom", count = 1, first = "unread-axiom (overload) at C5145-TOPSIDE-FUNCTION-EQUALS-EXISTS-WHOLE-SORT-NOMODEL#12" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C5145-TOPSIDE-FUNCTION-EQUALS-EXISTS-WHOLE-SORT-NOMODEL#13: h, exists" },
 ]
 
 [[program]]
@@ -6492,6 +6562,7 @@ id = "native/controls/c5146-topsidefix2-function-equals-not-function-constant-no
 verdict = "unjudged"
 reasons = [
   { kind = "unread-axiom", count = 1, first = "unread-axiom (overload) at C5146-TOPSIDEFIX2-FUNCTION-EQUALS-NOT-FUNCTION-CONSTANT-NOMODEL#18" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at C5146-TOPSIDEFIX2-FUNCTION-EQUALS-NOT-FUNCTION-CONSTANT-NOMODEL#19: h, not" },
 ]
 
 [[program]]
@@ -6842,6 +6913,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C5220-COVERAGE-NOJUNK-FN-EMPTY-EVERY-GENERATOR#2: Lblz, Lblh" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5220-COVERAGE-NOJUNK-FN-EMPTY-EVERY-GENERATOR#6: SortP{}, Lblgo" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C5220-COVERAGE-NOJUNK-FN-EMPTY-EVERY-GENERATOR#14: Lblf, top" },
 ]
 
 [[program]]
@@ -6850,6 +6922,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C5221-COVERAGE-PLAIN-GENERATORS-FN-JUNK-RESIDUAL#2: Lblz, Lblh" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5221-COVERAGE-PLAIN-GENERATORS-FN-JUNK-RESIDUAL#2: SortD{}, Lblz, Lbls, Lblh" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C5221-COVERAGE-PLAIN-GENERATORS-FN-JUNK-RESIDUAL#13: Lblf, top" },
 ]
 
 [[program]]
@@ -6858,6 +6931,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C5222-COVERAGE-CTOR-ATTR-NOJUNK-FN-EMPTY#2: Lblz, Lblh" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5222-COVERAGE-CTOR-ATTR-NOJUNK-FN-EMPTY#2: SortD{}, Lblh" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C5222-COVERAGE-CTOR-ATTR-NOJUNK-FN-EMPTY#13: Lblf, top" },
 ]
 
 [[program]]
@@ -6865,6 +6939,7 @@ id = "native/controls/c5223-coverage-nojunk-fn-empty-at-function-arg"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5223-COVERAGE-NOJUNK-FN-EMPTY-AT-FUNCTION-ARG#6: SortP{}, Lblgo" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at C5223-COVERAGE-NOJUNK-FN-EMPTY-AT-FUNCTION-ARG#14: Lblf, top" },
 ]
 
 [[program]]
@@ -7106,6 +7181,7 @@ reasons = [
 id = "native/controls/c5320-probec-cycle-several-inj-unstated-conditioned"
 verdict = "outside"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5320-PROBEC-CYCLE-SEVERAL-INJ-UNSTATED-CONDITIONED#4: inj, inj2" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7113,6 +7189,7 @@ reasons = [
 id = "native/controls/c5321-probec-cycle-anywhere-ctor-inj-conditioned"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5321-PROBEC-CYCLE-ANYWHERE-CTOR-INJ-CONDITIONED#5: Lbls, inj{SortA{}, SortT{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7197,6 +7274,7 @@ reasons = [
 id = "native/controls/c5363-cycinj-inj-target-anywhere-ctor-conditioned"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5363-CYCINJ-INJ-TARGET-ANYWHERE-CTOR-CONDITIONED#6: Lblb, inj{SortA{}, SortB{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7204,6 +7282,7 @@ reasons = [
 id = "native/controls/c5364-cycmid-mid-sort-anywhere-ctor-conditioned"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5364-CYCMID-MID-SORT-ANYWHERE-CTOR-CONDITIONED#7: Lbld, inj{SortA{}, SortM{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7218,6 +7297,7 @@ reasons = [
 id = "native/controls/c5366-cycsib-sibling-sort-anywhere-ctor-t831"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5366-CYCSIB-SIBLING-SORT-ANYWHERE-CTOR-T831#8: Lbld, inj{SortD{}, SortM{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7225,6 +7305,7 @@ reasons = [
 id = "native/controls/c5367-cycsib-sibling-lower-inj-anywhere-conditioned"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5367-CYCSIB-SIBLING-LOWER-INJ-ANYWHERE-CONDITIONED#8: Lbld, inj{SortD{}, SortM{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7239,6 +7320,7 @@ reasons = [
 id = "native/controls/c5369-cycsib-sibling-lower-inj-one-ctor-conditioned"
 verdict = "outside"
 reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5369-CYCSIB-SIBLING-LOWER-INJ-ONE-CTOR-CONDITIONED#7: Lbld, inj{SortD{}, SortM{}}" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -7472,6 +7554,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C5431-CYCSIB2-SIBLING-MEMBER-PATH-MEMBER-CONDITIONED#7: LblQa" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5431-CYCSIB2-SIBLING-MEMBER-PATH-MEMBER-CONDITIONED#7: SortA{}, LblQa" },
+  { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at C5431-CYCSIB2-SIBLING-MEMBER-PATH-MEMBER-CONDITIONED#16: SortB{}, SortA{}, SortM{}" },
   { kind = "unread-axiom", count = 2, first = "unread-axiom (overload) at C5431-CYCSIB2-SIBLING-MEMBER-PATH-MEMBER-CONDITIONED#27" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
@@ -7482,6 +7565,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-way) at C5432-CYCSIB2-SIBLING-UNMARKED-MEMBERS-PATH-MEMBER-CONDITIONED#7: LblQa" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5432-CYCSIB2-SIBLING-UNMARKED-MEMBERS-PATH-MEMBER-CONDITIONED#7: SortA{}, LblQa" },
+  { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at C5432-CYCSIB2-SIBLING-UNMARKED-MEMBERS-PATH-MEMBER-CONDITIONED#16: SortB{}, SortA{}, SortM{}" },
   { kind = "unread-axiom", count = 2, first = "unread-axiom (overload) at C5432-CYCSIB2-SIBLING-UNMARKED-MEMBERS-PATH-MEMBER-CONDITIONED#27" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
@@ -7616,6 +7700,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#7: LblQa" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#7: SortA{}, LblQa" },
+  { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#16: SortB{}, SortA{}, SortM{}" },
   { kind = "unread-axiom", count = 2, first = "unread-axiom (overload) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#27" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
@@ -7778,6 +7863,7 @@ reasons = [
 id = "native/controls/c5580-inj2probe-two-injections-inj-inj-under-ctor"
 verdict = "unjudged"
 reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5580-INJ2PROBE-TWO-INJECTIONS-INJ-INJ-UNDER-CTOR#5: inj, inj2" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5580-INJ2PROBE-TWO-INJECTIONS-INJ-INJ-UNDER-CTOR#6: SortC{}, Lblc" },
 ]
 
@@ -7810,7 +7896,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c5600-rmchprobe-two-injections-choice-non-int"
-verdict = "inside"
+verdict = "unjudged"
+reasons = [
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C5600-RMCHPROBE-TWO-INJECTIONS-CHOICE-NON-INT#7: inj, inj2" },
+]
 
 [[program]]
 id = "native/controls/c561-strslice-t183-substr-negative-start"
@@ -8794,6 +8883,7 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at T836-WRITTEN-FACTS-NO-DENOTATION#1: Lbla, Lblb" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at T836-WRITTEN-FACTS-NO-DENOTATION#1: SortS{}, Lbla, Lblb, Lblc, Lblk" },
+  { kind = "many-valued-right-side", count = 2, first = "many-valued-right-side at T836-WRITTEN-FACTS-NO-DENOTATION#15: Lblg, or" },
 ]
 
 [[program]]
