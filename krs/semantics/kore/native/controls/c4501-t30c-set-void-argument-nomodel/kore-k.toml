@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4501-t30c-set-void-argument-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_) and unsupported(_) are accepted as answers that stand beside the record, which the state view reports as information.
 # Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -51,4 +52,4 @@ MODULE = "C4501-T30C-SET-VOID-ARGUMENT-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }]
