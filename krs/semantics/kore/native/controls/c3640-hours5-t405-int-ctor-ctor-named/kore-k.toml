@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3640-hours5-t405-int-ctor-ctor-named.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c3630's (a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at
@@ -39,4 +40,4 @@ MODULE = "C3640-HOURS5-T405-INT-CTOR-CTOR-NAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"6\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

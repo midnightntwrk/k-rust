@@ -253,8 +253,10 @@ impl ControlEnds {
 }
 
 /// The keys an `end.toml` may hold: the argument for the ends, the default-mode end, the ends,
-/// the module whose theory is read, and the marker that the module is absent from the text.
-const CONTROL_KEYS: [&str; 5] = ["argument", "default_end", "end", "module", "module_absent"];
+/// the module whose theory is read, the marker that the module is absent from the text, and the
+/// P3 records (`[[p3]]`, a claim that the theory has no model, with its evidence status), which
+/// state no end and which KRS's `native/tools/expect.ts` checks (`P3_RECORD`); this reader skips them.
+const CONTROL_KEYS: [&str; 6] = ["argument", "default_end", "end", "module", "module_absent", "p3"];
 
 const CONTROL_DEFAULT_END: &str = "end.toml [default_end]";
 
@@ -314,7 +316,7 @@ pub fn control_ends(control: &str, text: &str) -> Result<ControlEnds, String> {
         .find(|key| !CONTROL_KEYS.contains(&key.as_str()))
     {
         return Err(format!(
-            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end, default_end and module_absent"
+            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end, default_end, module_absent and p3"
         ));
     }
     let module_absent = match root.get("module_absent") {

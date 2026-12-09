@@ -67,3 +67,11 @@ open = ["kk:t400-ctor-functional"]
 [default_end]
 defaults = { constructor-term-value-count = "one-value" }
 nomodel = ["kk:t405-hook-attribute", "kk:t475-json-string-conversions", "kk:t798-hookless-library-sort-recognition", "kk:t836-written-facts-no-denotation", "kk:t838-string2json-valid-text-grammar"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t405-hook-attribute", "kk:t475-json-string-conversions", "kk:t798-hookless-library-sort-recognition", "kk:t836-written-facts-no-denotation", "kk:t838-string2json-valid-text-grammar"]
+under = "default"
+evidence = "argued"
