@@ -1,0 +1,67 @@
+# The end the native kore.k must give the control c5643-n2gap-krypto-foreign-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5643-N2GAP-KRYPTO-FOREIGN-REST"
+argument = '''
+N2GAP (2026-12-10): the fourteen KRYPTO hooks real output applies. One of the 440 reference kompile
+outputs applies them, KEVM's (optimizations.md, inside the boundary; n1/REAL-CENSUS.json), and it
+declares every KRYPTO symbol with function{}() and the hook alone, no total{}()
+(EVM-OPTIMIZATIONS's sentences 634-2215 of that output). Text K-shaped by the binding's kompileShape
+(kompile's marks, one-value, one-way, no-confusion and no-junk sentences of go, c, g1 and g2); the
+derivation below uses the hand-written sentences and those added ones.
+The text (a bare :N is a line of c5643-n2gap-krypto-foreign-rest.kore): the sort S; Int, Bool, String
+and Bytes declared with the hooks INT.Int, BOOL.Bool, STRING.String and BYTES.Bytes (:5-8); KItem;
+List declared with hook{}("LIST.List") and the sort keys naming its unit, element and concatenation
+(:10), each declared with function{}(), functional{}(), total{}() and its LIST hook (:18-20), and their
+functional sentences (:37-39); G1Point and G2Point (:12-13) with the constructors g1 : Int, Int ->
+G1Point and g2 : Int, Int, Int, Int -> G2Point (:16-17), KEVM's points; the constructors go and c of S, c of
+fourteen arguments (:14-15); for each of the fourteen hooks a symbol declared as KEVM declares it, at
+its sorts, with function{}() and hook{}("KRYPTO.<name>") alone (:22-35): blake2compress, bn128add,
+bn128ate, bn128g2valid, bn128mul, bn128valid, ecdsaPubKey, ecdsaRecover, keccak256, keccak256raw,
+ripemd160, sha256, sha256raw and verifyKZGProof; the sentences kompileShape writes of go, c, g1 and g2
+(:42-52); and one rewrite axiom r, go => c(A1, .., A14) (:41), each Ai the application of one KRYPTO
+symbol to ground arguments: Bytes literals, Int literals, g1(1, 2), g2(1, 2, 3, 4) and LIST's unit.
+The start is go, ground.
+The KRYPTO hooks. K 7.1.337's library declares no KRYPTO hook: no sentence of the two universe
+compiles (K's builtin modules) declares one (n1/n1.ts treeHookSets' library; kore.k libraryHook);
+KRYPTO is a plugin's (KEVM's blockchain-k-plugin). A hook string that names no hook of the library is
+described by no sentence of K's text, so the hook attribute states nothing at any argument, and at the
+written text the symbol convention adds nothing at any sort (kk:t405-hook-attribute reason (14), "or
+a string that names no hook of the library", [ruling.kore] (2)). Only the declarations' other
+attributes constrain the applications: each symbol is a function, so each Ai is one element of its
+sort or nothing; no one-value sentence is written of any of them. Whether each has a value is the
+point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value
+(t405 (14)), decided rest (registry parameter random-and-uuid-results): each Ai stays a residual of
+unknown definedness, as at native/controls/c2308-libhook-t405-foreign-rest.
+The arguments. The Bytes literals \dv{SortBytes{}}("abc") and the others are the Bytes values their
+strings decode to (kk:t405-hook-attribute [ruling.kore] (3); kk:t835-bytes-end-written-form), and Int
+literals are integers. g1(1, 2) and g2(1, 2, 3, 4) are one element each (their one-value sentences).
+LIST's unit is the empty sequence, one value (kk:t34-collection-values; its functional sentence),
+written in an end as the unit's application (../SCHEMA.md 2.3, the normal form of a library
+collection).
+The default-mode end. r has no requires and no competitor, so it applies at go. Where every Ai has a
+value, c of them is go's one successor (kk:t02-step-successors), which no left side holds (go is apart
+from every c-term): final (kk:t06-final-configuration). Where some Ai has none, c of them has none
+(kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default applied-blocks go has
+no final. So in every model the c-term denotes exactly the finals, its definedness condition absorbed,
+each residual under an application only (../SCHEMA.md 2.3, CONDNF): the one final c(A1, .., A14),
+written with its arguments' values, the [default_end] below.
+The strict end. t468's readings part it: under closure-none every Ai has no value and go has no final,
+{}; under rest and any-member the final holds values no sentence names. And where an Ai may have no
+value, whether go is final is t03's question (kk:t06-final-configuration's statement): under
+applied-blocks go is no final, under undefined-rhs-does-not-block it is, so the finals are {} or {go}
+in a model where some Ai has no value. So the strict end is open on t03 and t468, as at
+native/controls/c4082-param7-t468-bytes-getmint-no-width (KCore's c704 check, 2026-12-05).
+What this control tells. A reader that computed a KRYPTO value (a digest, a curve point, a pairing
+check) would answer a value K's text does not state; one that answered the gate's ticket at a hook
+string of no library would leave the residuals unread. k-rust's own executors carry host KRYPTO
+functions (crates/k-rust-hooks-krypto); kore.k reads the text, under which no value is stated.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
+
+[default_end]
+finals = ['''Lblc{}(LblBlake2Compress{}(\dv{SortBytes{}}("abc")), LblBN128Add{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))), LblBN128AtePairing{}(Lbl'Stop'List{}(), Lbl'Stop'List{}()), LblisValidG2Point{}(Lblg2{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"), \dv{SortInt{}}("3"), \dv{SortInt{}}("4"))), LblBN128Mul{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), \dv{SortInt{}}("3")), LblisValidPoint{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))), LblECDSAPubKey{}(\dv{SortBytes{}}("abc")), LblECDSARecover{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("27"), \dv{SortBytes{}}("r"), \dv{SortBytes{}}("s")), LblKeccak256{}(\dv{SortBytes{}}("abc")), LblKeccak256raw{}(\dv{SortBytes{}}("abc")), LblRipEmd160{}(\dv{SortBytes{}}("abc")), LblSha256{}(\dv{SortBytes{}}("abc")), LblSha256raw{}(\dv{SortBytes{}}("abc")), LblverifyKZGProof{}(\dv{SortBytes{}}("a"), \dv{SortBytes{}}("b"), \dv{SortBytes{}}("c"), \dv{SortBytes{}}("d")))''']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

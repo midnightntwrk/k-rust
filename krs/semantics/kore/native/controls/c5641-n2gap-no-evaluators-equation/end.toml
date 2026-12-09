@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5641-n2gap-no-evaluators-equation (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5641-N2GAP-NO-EVALUATORS-EQUATION"
+argument = '''
+N2GAP (2026-12-10): the attribute key no-evaluators, which 19 of the 440 reference kompile outputs
+carry (17 of them inside the boundary; n1/REAL-CENSUS.json), on 92 function symbols, 90 of which the
+text also defines by equations. Here it stands in that shape: on a total function with one written
+equation, applied where the equation covers it.
+The text (a bare :N is a line of c5641-n2gap-no-evaluators-equation.kore): the sort S; Int declared
+with hook{}("INT.Int") (:6); the constructors go and c : Int -> S, each with constructor{}(),
+functional{}() and injective{}() and every sentence kompile writes of them: one value (:14-15), c one
+way (:16), go apart from every c-term (:17) and the no-junk sentence of S (:18); plus at (Int, Int) :
+Int with hook{}("INT.add"), function{}(), functional{}() and total{}(), as INT declares +Int (:10);
+f at (Int) : Int with function{}(), functional{}(), no-evaluators{}() and total{}() (:12); the
+functional sentences kompile writes of plus and f (:20-21); one equation e of f in kompile's form,
+f(X0) = plus(X, 1) where X0 is in X (:23); and one rewrite axiom r, go => c(f(2)) (:25). The start is
+go, ground.
+What no-evaluators states. It states no fact: the text's sentences are those of the text without the
+key (OBLIGATIONS.md D0 attribute table, row no-evaluators, decided by a8 on 2026-12-09, tracker Q15).
+So e and f's functional sentence stand as written, and the key neither withdraws f's value at any
+argument nor leaves f uninterpreted beside e.
+The run. r applies at go, the only left side holding it; its right side asks f at 2 innermost first
+(kk:t10-fn-innermost). e's premise binds X to 2's element, so e applies (kk:t11-eq-applies): f(2) is
+plus(2, 1). plus is INT.add by its hook, and the hook states the sum of two Int literals, 3, which the
+end writes as \dv{SortInt{}}("3") (kk:t405-hook-attribute [ruling.kore] (2) and (3)). f's functional
+sentence and e agree: f(2) is one element, 3. So go's one successor is c(3) (kk:t02-step-successors).
+No left side holds c(3) (go is apart from every c-term), so it is final (kk:t06-final-configuration).
+The end: the one final c(3).
+What this control tells. A reader that took no-evaluators to leave f with no value, or with an
+unnamed one beside e, would answer c(f(2)) or no final instead of c(3).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortInt{}}("3"))']
