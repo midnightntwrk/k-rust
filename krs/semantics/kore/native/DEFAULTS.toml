@@ -144,7 +144,9 @@ integer-power = ["c118-kdefaults-t202-unit-base"]
 no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Default constructors-unless-equated since KCore's rel53 (k-rust-a8's ruling of
-# 2026-11-29), with t493's criterion (equatedOf). Alternatives: constructors-for-sort, the default
+# 2026-11-29). Since rule 5 (k-rust-a8, 2026-12-09; Q23) the criterion is no longer the general
+# "unless equated" test: equatedOf marks only the unit cells (the t100 repair) and the t406 (5) law
+# cells, so a constructor heading a written equation keeps both facts. Alternatives: constructors-for-sort, the default
 # before, t396-constructors-for-sort-taken (c125, c170-nomodel-t396-unit-ctor,
 # c172-nomodel-t409-pair: no model under it, by the no-model check under the unit law, kore.k
 # section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only,
@@ -199,13 +201,17 @@ reading = "kk:t464-total-attribute-alone#at-least-one"
 labels = ["KORE-NATIVE.t464-at-least-one"]
 
 # kore.k section 3, injectiveOneValue, injectiveOneWay and the criterion equatedOf (KCore's rel44b,
-# k-rust-a8's ruling of 2026-11-29). Alternatives: unique-output, t493-unique-output-taken
+# k-rust-a8's ruling of 2026-11-29). Since rule 5 (k-rust-a8, 2026-12-09; Q23) the one-way fact is
+# withheld only at the named erratum patterns: the unit cells and t406 (5) law cells (equatedOf)
+# and the same-head anywhere symbols (rule [t493-same-head-anywhere], sameHeadOf). Alternatives: unique-output, t493-unique-output-taken
 # (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
 # t493-attribute-only-taken (c116); injectivity-axiom, which is also the default with its criterion
 # ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated). WHOLEINJ-A2 (k-rust-a8's
 # ruling of 2026-12-04): rule [wholeinj-ovl-rhs-apart-injective] lets form A's Q carry injective{}()
 # because under this default the attribute states nothing at a symbol heading an overload axiom's
-# left side (control c4531-t197written-twin-covered-lower). WHOLEINJ-E2 (k-rust-a8's ruling of
+# left side (control c4531-t197written-twin-covered-lower). Since rule 5 (Q23) that premise no
+# longer holds: the attribute states Q's one-way fact there, and whether the two WHOLEINJ rules
+# still stand is open (Q23 follow-up). WHOLEINJ-E2 (k-rust-a8's ruling of
 # 2026-12-04): rule [wholeinj-ovl-rhs-noconf-injective] lets form E's Q carry injective{}() for the
 # same reason (control c4987-wholeinje2-rhs-noconf-injective-value). CONVLAW (k-rust-a8's ruling of
 # 2026-12-04): rule [t406-conv-law-equated] counts the laws kk:t406-ctor-algebraic-attribute
@@ -215,10 +221,13 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t406-conv-law-equated"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.t493-same-head-anywhere","KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t406-conv-law-equated"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
-# ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:
+# ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Since rule 5 (k-rust-a8,
+# 2026-12-09; Q23) the criterion marks only the unit cells and t406 (5) law cells: a function's
+# own equations no longer withhold the fact (at the real sites, KEVM's bool2Word and WASM's
+# unwrapInt, the equations' model is injective; kore.k section 3). Alternatives:
 # injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
 # and unique-output have no mutation yet (READINGS-BASELINE.toml).
 [[default]]

@@ -3504,6 +3504,10 @@ module KORE-NATIVE
   // is in t228's scope as kore.k reads it (the t396 side of ctorApart), and is of M's result sort.
   // Only a member section 3b reads (ovlMember) has a family to test. A written apart sentence still
   // decides the pair first (apartStated).
+  // Since rule 5 (Q23) equatedSym marks only a unit cell or a t406 (5) law cell (section 3,
+  // equatedOf), so both guards read those patterns: a member or constructor heading a written
+  // equation is no longer left out by them (its family's clean test, ovlOutsideFam, still reads
+  // every equation, through ovlEqTag).
   syntax Bool ::= ovlOutsideApart(Facts, KoreSymbolId, KoreSymbolId)   [function, total, symbol(ovlOutsideApart)]
                 | ovlOutsideUndecided(Facts, KoreSymbolId, KoreSymbolId)    [function, total, symbol(ovlOutsideUndecided)]
                 | ovlOutside(Facts, KoreSymbolId, KoreSymbolId)        [function, total, symbol(ovlOutside)]   // .., the member, the constructor outside
@@ -5120,10 +5124,21 @@ module KORE-NATIVE
   // there; what those equations give, r|-> one way at proper Int ranges by what an element is, the
   // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
   // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
+  // Rule 5 (fixed attribute meanings; k-rust-a8's decision of 2026-12-09, revised after Q21 and
+  // Q23): the attribute states its one-way fact wherever it stands, except at two named erratum
+  // patterns, sites where the text contradicts itself. (a) A unit cell (unitEquated, below: a
+  // symbol carrying unit{}(), whose no-confusion sentences kk:t100-ctor-unit (4) sets aside): the
+  // unit law c(K, e()) = K = c(e(), K) equates c's terms at different arguments, so no one-way fact
+  // holds there; the same withholding covers a symbol whose t406 (5) conventions add a law
+  // (convEquated). (b) A same-head anywhere symbol (sameHeadOf, below): injective{}() on an anywhere
+  // symbol that heads both sides of one of its anywhere equations states nothing. The general
+  // "unless equated" test is no longer read here: a symbol heading another equation (an overload
+  // axiom's left side, an anywhere equation with another head on its right) keeps the fact.
+  // The rule's label is kept; its meaning is rule 5's.
   rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
        andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
-       andBool notBool equatedSym(F) in Fu
+       andBool notBool equatedSym(F) in Fu andBool notBool sameHeadSym(F) in Fu
   // The criterion (equatedOf), a test of the sentences, decided syntactically and never of the run.
   // It gives the item equatedSym(F) of the facts' first Set (read by `in` only, as section 18's items
   // are) for each symbol F that heads an operand of an equation of a sentence of the theory:
@@ -5197,7 +5212,15 @@ module KORE-NATIVE
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
   rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set convEquated(Sy, At, symIds(At))
                                    |Set unitPaired(Sy, At, symIds(At)) |Set convPaired(Sy, At, symIds(At))
-  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
+  // Since rule 5 (Q23) a stated axiom gives the facts' first Set no equatedSym item: equatedBy
+  // (below) is still read by section 3b's overload family test (ovlEqTag), not by the facts.
+  // equatedSym(F) now marks only the unit cells and the t406 (5) law cells (the first rule), and a
+  // stated axiom gives sameHeadSym(F) at a same-head anywhere equation (sameHeadBy) and the pairs
+  // of the stated-laws-only mutation (pairedBy). An overload axiom (symbol-overload{}()) gives no
+  // sameHeadSym item, as the boundary reading leaves it out.
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At)
+    => #if hasNamed(As, #token("symbol-overload", "KoreId")) #then .Set #else sameHeadBy(At, P) #fi
+       |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
   rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ))
@@ -5224,6 +5247,47 @@ module KORE-NATIVE
   rule [t493-unless-equated-and-top]: equatedHead(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedHead(andTop(\and { S } ( Ps )))
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule equatedHead(_) => .Set [owise]
+  // Rule 5's pattern (b), t493 at same-head anywhere equations (k-rust-a8, 2026-12-09, Q21(b);
+  // the boundary reading's repair t493-same-head-anywhere). A stated axiom that is no claim and no
+  // overload axiom gives sameHeadSym(F) where an \equals on its spine, \equals(A, B), has A and B
+  // headed by one symbol F that carries anywhere{}() and not function{}(). The spine is the axiom's
+  // body, the operands of each \and on it and the right side of each \implies on it, read again,
+  // never under \forall, \exists, \or or \not. A side's head is an application's symbol, or that of
+  // the one operand of an \and of two or more operands whose others are all \top (spineHead), since
+  // such an \and denotes what that operand does. Why the attribute states nothing there: at
+  // fun-untyped's [_|_] (equation #5143), injectivity with the written one-way of cons and the
+  // overload axiom contradicts a written apart sentence, so the text is no model of the attribute's
+  // fact beside its own sentences; the other six real sites have the same shape (Q21(b)). An
+  // anywhere equation whose right side another symbol heads keeps the fact (pattern (c)).
+  syntax EqItem ::= sameHeadSym(KoreSymbolId)  [symbol(sameHeadSym)]
+  syntax SpineHead ::= "noSpineHead"                [symbol(noSpineHead)]
+                     | spineHeadIs(KoreSymbolId)    [symbol(spineHeadIs)]
+  syntax SpineHead ::= spineHead(KorePattern)       [function, total, symbol(spineHead)]
+                     | spineHeadOne(List)           [function, total, symbol(spineHeadOne)]
+  syntax List ::= spineNonTops(KorePatterns)        [function, total, symbol(spineNonTops)]
+  syntax Set ::= sameHeadBy(Map, KorePattern)       [function, total, symbol(sameHeadBy)]    // attributes, a stated axiom's body
+               | sameHeadAll(Map, KorePatterns)     [function, total, symbol(sameHeadAll)]
+               | sameHeadEq(Map, SpineHead, SpineHead) [function, total, symbol(sameHeadEq)]
+  rule [t493-same-head-anywhere]: sameHeadBy(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => sameHeadEq(At, spineHead(A), spineHead(B))
+  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)
+  rule sameHeadBy(At, \and { _:KoreSort } ( Ps:KorePatterns )) => sameHeadAll(At, Ps)
+  rule sameHeadBy(_, _) => .Set [owise]
+  rule sameHeadAll(_, .KorePatterns) => .Set
+  rule sameHeadAll(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sameHeadBy(At, P) |Set sameHeadAll(At, Ps)
+  rule sameHeadEq(At, spineHeadIs(F:KoreSymbolId), spineHeadIs(G:KoreSymbolId))
+    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+       #then SetItem(sameHeadSym(F)) #else .Set #fi
+  rule sameHeadEq(_, _, _) => .Set [owise]
+  rule spineHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => spineHeadIs(F)
+  rule spineHead(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns)) ))
+    => spineHeadOne(spineNonTops(`kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
+  rule spineHead(_) => noSpineHead [owise]
+  rule spineHeadOne(ListItem(P:KorePattern)) => spineHead(P)
+  rule spineHeadOne(_) => noSpineHead [owise]
+  rule spineNonTops(.KorePatterns) => .List
+  rule spineNonTops(`kore'Patterns`(\top { _:KoreSort } ( ), Ps:KorePatterns)) => spineNonTops(Ps)
+  rule spineNonTops(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) spineNonTops(Ps) [owise]
   rule unitEquated(_, _, .List) => .Set
   rule unitEquated(Sy, At, ListItem(F:KoreSymbolId) L)
     => #if unitEquates(unitOf(Sy, At, F)) #then SetItem(equatedSym(F)) #else .Set #fi |Set unitEquated(Sy, At, L)
@@ -5338,6 +5402,16 @@ module KORE-NATIVE
   // no no-claim equation (rule t801-unless-equated-one-way). The alternatives: injective-word
   // (mutation t801-injective-word-taken, the default until rel53: the edit drops the criterion's
   // operand), injective-gloss and unique-output.
+  // Rule 5 (k-rust-a8, 2026-12-09; Q23): the general criterion above is no longer read. A function's
+  // equations give its values; they withhold injectivity only where they contradict it, and at the
+  // real sites they do not. KEVM's bool2Word (Bool to Int, equations bool2Word(true) = 1 and
+  // bool2Word(false) = 0): Bool's elements are true and false (BOOL.Bool's domain), whose values
+  // 1 and 0 differ, so applications at different arguments share no element. WASM's unwrapInt
+  // (WrappedInt to Int, equation unwrap(wrap(A)) = A): WrappedInt's elements are wrap(i), wrap a
+  // constructor, so different elements wrap different i, whose values i differ. The attribute's
+  // injectivity holds in the model of the equations at both, so it is stated there. The rule's
+  // label is kept; equatedSym(F) now marks only a unit or t406 (5) law cell (equatedOf), where
+  // the convention's law equates F's terms at different arguments.
   syntax Bool ::= injFunctionOneWay(Set, Map, KoreSymbolId) [function, total, symbol(injFunctionOneWay)]   // the facts' first Set, attributes
   rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
@@ -5455,6 +5529,10 @@ module KORE-NATIVE
   //     reads t396's no junk, which no-confusion does not state; stated-laws-only states none
   //     either), which no mutation of a reading reaches: that is
   //     t396nj-default-nojunk-apart-dropped's edit (c5325 open on t396 in strict mode).
+  // Rule 5 (k-rust-a8, 2026-12-09; Q23): the criterion above is no longer the general one.
+  // equatedSym(F) marks only a unit cell (pattern (a): the t100 repair withholds both facts there)
+  // and a t406 (5) law cell, so a constructor heading a written equation keeps both facts: the
+  // attribute states them, and the written equation holds beside them. The labels are kept.
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -8460,6 +8538,8 @@ module KORE-NATIVE
   // [varfix-var-ctor-instance], below): it keeps S clean as a constructor declared at S does, unless
   // it heads an equation (equatedSym, read at the symbol, so at any instance: an over-count, which
   // only leaves S unclean) or is a member not written free (KDVARMEM refuses such a member first).
+  // Since rule 5 (Q23) equatedSym marks only a unit cell or a t406 (5) law cell (section 3,
+  // equatedOf): a constructor heading a written equation keeps t396's facts and S clean.
   rule [varfix-sort-clean-instance]: cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
     => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (cycResIs(Sy, G, S) orBool varCtor(At, Sy, G))
                  andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
@@ -16851,6 +16931,9 @@ module KORE-NATIVE
     => njOneWayFree(Fu, F)
     requires distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool pairedAnds(Xs, Ys, Zs)
   rule njOneWayOk(_, _) => false [owise]
+  // Rule 5 (Q23): equatedSym(c) marks only a unit cell or a t406 (5) law cell (equatedOf), where
+  // the convention's law equates c-terms at different arguments; a written equation no longer
+  // withholds the written one-way sentence, which is a written fact and holds beside it.
   rule njOneWayFree(Fu, F:KoreSymbolId) => notBool equatedSym(F) in Fu
   rule njSet(true, _) => .List
   rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))

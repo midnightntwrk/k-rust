@@ -2146,7 +2146,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading unique-output is
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
        andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
-       andBool notBool equatedSym(F) in Fu'''
+       andBool notBool equatedSym(F) in Fu andBool notBool sameHeadSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -2157,7 +2157,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only i
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
        andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
-       andBool notBool equatedSym(F) in Fu'''
+       andBool notBool equatedSym(F) in Fu andBool notBool sameHeadSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, _, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -2168,7 +2168,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   find = '''rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
        andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))
-       andBool notBool equatedSym(F) in Fu'''
+       andBool notBool equatedSym(F) in Fu andBool notBool sameHeadSym(F) in Fu'''
   replace = '''rule [t493-unless-equated-one-way]: injectiveOneWay(_, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId"))
        andBool (notBool fnAttr(At, F) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
