@@ -24,11 +24,11 @@
 //     whether BOUNDARY widened it: the program is outside and the document accepts unsupported(_) and open(_)
 //     (an `ends` element of each head whose argument is a KAST variable; a nomodel document's other elements
 //     are NOMODEL_BY_KIND's subsets); `p3Beside` is whether it accepts done(_), which only P3_BESIDE adds
-//     (native/tools/expect.ts: a nomodel end beside its P3 record, which also accepts unsupported(_) and
-//     open(_), inside the boundary or not).
+//     (native/tools/expect.ts: a nomodel end beside its P3 record, which also accepts unsupported(_),
+//     open(_), undetermined(_) and unwritable(_, _), inside the boundary or not).
 //   - `p3Answer`: per observed p3Beside document whose kink verdict is `holds`, from the observed kinds:
 //     "agrees" where every end is nomodel (the record's claim, by NOMODEL_BY_KIND), "beside" where some end
-//     is finals, ticket or open-point, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
+//     is finals, ticket, open-point, undetermined or unwritable, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
 //     beside the record (OBLIGATIONS.md T3, "Consequence"), neither a hold against a value nor a failure;
 //     "other" where kink accepts another fact kind there (none is expected);
 //     "unclassified" where the run has no facts (answerFinished does not tell done from nomodel).
@@ -51,6 +51,9 @@ import { fileURLToPath } from "node:url";
 const VALUE_HEADS = ["done", "nomodel"];
 // The answerKind facts (native/FLOW.toml's [[end]] facts).
 const FACT_KINDS = ["finals", "nomodel", "ticket", "open-point", "refused", "unwritable", "undetermined", "unsupported", "stuck"];
+// The fact kinds of an answer that stands beside a P3 record (expect.ts's rule P3_BESIDE; DECISIONS.md,
+// 2026-12-10: undetermined and unwritable claim nothing about model existence).
+const P3_BESIDE_KINDS = ["finals", "ticket", "open-point", "undetermined", "unwritable"];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpusRoot = path.resolve(here, "..", "..");
 const DOCUMENT_NAME = /^kore-k(\.([^/]+)|-llvm)?\.toml$/;
@@ -76,7 +79,7 @@ function main(): number {
     return term.node === "KApply" ? term.label.name : term.node;
   };
   // A wildcard end of head `h`: h(_), an answer whose one argument is a KAST variable (BOUNDARY: unsupported
-  // and open; P3_BESIDE: done and unsupported).
+  // and open; P3_BESIDE: done, unsupported and open beside undetermined(_) and unwritable(_, _)).
   const wildcard = (answer: string, h: string): boolean => {
     const term = binding.parseKast(answer).kast.term;
     return term.node === "KApply" && term.label.name === h && term.args?.length === 1 && term.args[0].node === "KVariable";
@@ -85,7 +88,7 @@ function main(): number {
   const p3AnswerOf = (o: { verdict: string | null; kinds: string[] }): Record<string, string> | undefined => {
     if (o.verdict !== "holds") return undefined;
     if (o.kinds.length > 0 && o.kinds.every((k) => k === "nomodel")) return { p3Answer: "agrees" };
-    if (o.kinds.some((k) => k === "finals" || k === "ticket" || k === "open-point")) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
+    if (o.kinds.some((k) => P3_BESIDE_KINDS.includes(k))) return { p3Answer: "beside", information: `P3 recorded beside, P2 answered ${[...new Set(o.kinds)].sort().join(", ")}` };
     // Another fact kind kink accepts there (none is expected), or a run with no facts.
     return o.kinds.length > 0 && o.kinds.every((k) => FACT_KINDS.includes(k)) ? { p3Answer: "other" } : { p3Answer: "unclassified" };
   };

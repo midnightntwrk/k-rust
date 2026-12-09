@@ -183,19 +183,23 @@
 // (T3 claims of `nomodel(S)` only that the theory has no model); naming an entry the record lacks, or
 // none, does not hold. A `nomodel` end under readings has no record and is compared exactly.
 // P3_BESIDE (OBLIGATIONS.md T3, "Consequence"; DECISIONS.md, 2026-12-09, "No-model texts"; tracker 2.1
-// and 3.11 Q37's "argued value end"; a8, 2026-12-10, for open): the same documents, a strict or default
-// `nomodel` end beside its P3 record under that run, also accept `done(_)`, `unsupported(_)` and `open(_)`. The record claims
-// the theory has no model (Mod_R = ∅). A P2 answer claims nothing about whether a model exists, and with
-// no model every `done(Fs)` meets T3 vacuously; `unsupported(T)` and `open(S)` claim nothing about the
-// finals, and such a document owes no value (an argued value end is finals only), so T4 claims nothing either. So once
+// and 3.11 Q37's "argued value end"; a8, 2026-12-10, for open; DECISIONS.md, 2026-12-10, "Only `nomodel`
+// claims anything about model existence", for undetermined and unwritable): the same documents, a strict or
+// default `nomodel` end beside its P3 record under that run, also accept `done(_)`, `unsupported(_)`, `open(_)`,
+// `undetermined(_)` and `unwritable(_, _)`. The record claims the theory has no model (Mod_R = ∅). A P2
+// answer claims nothing about whether a model exists: `done(Fs)` claims ⟦Fs⟧ = Fin in every model, and
+// `undetermined(E)` and `unwritable(S, E)` state their claims about every model too (T3 as ruled on
+// 2026-12-10), so with no model each meets T3 vacuously; `unsupported(T)` and `open(S)` claim nothing about
+// the finals, and such a document owes no value (an argued value end is finals only), so T4 claims nothing
+// either. The only answer that claims anything about existence is `nomodel(S)`, which NOMODEL_BY_KIND
+// judges against the record. So once
 // kore.k no longer searches the whole text for a contradiction its ground run does not reach, its answer
-// there is whatever that run computes, a value, a ticket or an open set, and it stands beside the record, never in
+// there is whatever that run computes, a value, a ticket, an open set, or an undetermined or unwritable end, and it stands beside the record, never in
 // place of it: the recorded end and the record are kept as they are. kink's `holds` on such a document
 // says only that the answer is consistent with the record. Whether the answer is the record's `nomodel`
-// or stands beside it (a value, a ticket or an open set, "P3 recorded beside, P2 answered X") is information the state
+// or stands beside it (any other of those answers, "P3 recorded beside, P2 answered X") is information the state
 // view reports (tools/stateview.ts `p3Beside`), neither a hold against a value nor a failure. Each other
-// answer still does not hold: `undetermined` and `unwritable` claim a model exists, against the record;
-// `refused` claims the text invalid (T1); a `nomodel` naming an id outside the record is
+// answer still does not hold: `refused` claims the text invalid (T1); a `nomodel` naming an id outside the record is
 // NOMODEL_BY_KIND's. A `nomodel` end with no record (one under readings) is compared as before, and named on stdout as
 // `unrecorded nomodel:`; it is P3_BESIDE's only once a record is argued for it.
 // ENDS_AGREE: two ends agree where they have one key and, for `open` and `nomodel`, one set of ids; for
@@ -1401,17 +1405,25 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   return answer;
 }
 
-// BOUNDARY and P3_BESIDE: kore.k's answers `<head>(_)`, `_` a KAST variable, built by the binding.
+// BOUNDARY and P3_BESIDE: kore.k's answers `<head>(_, ..)`, one `_` per argument of the head (WILDCARD_ARITY),
+// each `_` a KAST variable, built by the binding. Each `_` is an anonymous variable, which kink's front end
+// mints fresh (kink-flow README, "anonymous variables"), so `unwritable(_, _)` matches any two arguments.
+const WILDCARD_ARITY: Record<string, number> = { done: 1, unsupported: 1, open: 1, undetermined: 1, unwritable: 2 };
 function wildcardAnswers(binding: Binding, heads: string[]): Kast[] {
   const any: Kast = { format: "KAST", version: 4, term: { node: "KVariable", name: "_" } };
-  return heads.map((h) => binding.kastApply(h, [any]));
+  return heads.map((h) => {
+    const arity = WILDCARD_ARITY[h];
+    if (arity === undefined) throw new Refusal(`a wildcard answer of head ${h}, whose arity WILDCARD_ARITY does not state`);
+    return binding.kastApply(h, Array.from({ length: arity }, () => any));
+  });
 }
 
 // The heads of the wildcard answers a document accepts beside its recorded end, each once, in this order:
-// P3_BESIDE's (a nomodel end beside its P3 record) done, unsupported and open, then BOUNDARY's (outside the
-// boundary, at an end that is not refused) unsupported and open.
+// P3_BESIDE's (a nomodel end beside its P3 record) done, unsupported, open, undetermined and unwritable, then
+// BOUNDARY's (outside the boundary, at an end that is not refused) unsupported and open.
+const P3_BESIDE_HEADS = ["done", "unsupported", "open", "undetermined", "unwritable"];
 function wildcardHeads(p3Beside: boolean, outside: boolean, refused: boolean): string[] {
-  const heads = [...(p3Beside ? ["done", "unsupported", "open"] : []), ...(outside && !refused ? ["unsupported", "open"] : [])];
+  const heads = [...(p3Beside ? P3_BESIDE_HEADS : []), ...(outside && !refused ? ["unsupported", "open"] : [])];
   return heads.filter((h, i) => heads.indexOf(h) === i);
 }
 
@@ -1520,7 +1532,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.`,
   ];
   const p3Line = !p3Beside ? [] : [
-    `# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_) and open(_) are accepted as answers that stand beside the record, which the state view reports as information.`,
+    `# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.`,
   ];
   const argument = p.argument === undefined
     ? []
@@ -1882,9 +1894,9 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   // P3_BESIDE beside BOUNDARY: the wildcard heads a document accepts after its recorded end.
   const headCases: [string, boolean, boolean, boolean, string[]][] = [
     ["inside, no record: none", false, false, false, []],
-    ["inside, nomodel beside its record: done, unsupported and open", true, false, false, ["done", "unsupported", "open"]],
+    ["inside, nomodel beside its record: done, unsupported, open, undetermined and unwritable", true, false, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
     ["outside, no record: unsupported and open", false, true, false, ["unsupported", "open"]],
-    ["outside, nomodel beside its record: done, unsupported and open, each once", true, true, false, ["done", "unsupported", "open"]],
+    ["outside, nomodel beside its record: done, unsupported, open, undetermined and unwritable, each once", true, true, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
     ["outside, a refused end: none", false, true, true, []],
   ];
   for (const [name, p3Beside, outside, isRefused, want] of headCases) {
@@ -2070,6 +2082,15 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   ] as [string, TextRef, string][]) {
     const got = readsAs(text);
     report(got === want, `excerpt: ${name}`, got, want);
+  }
+  // P3_BESIDE's wildcard answers, through the binding: each head applied to one KAST variable `_` per
+  // argument (WILDCARD_ARITY), printed and read back as the term built.
+  for (const [h, arity] of [["done", 1], ["unsupported", 1], ["open", 1], ["undetermined", 1], ["unwritable", 2]] as [string, number][]) {
+    const [term] = wildcardAnswers(run.binding, [h]);
+    const t = (term as { term: { node: string; label?: { name: string }; args?: { node: string; name?: string }[] } }).term;
+    const shape = t.node === "KApply" && t.label?.name === h && t.args?.length === arity && t.args.every((a) => a.node === "KVariable" && a.name === "_");
+    const back = run.binding.kastFirstDifference(run.binding.parseKast(run.binding.printKast(term)).kast, term) === null;
+    report(shape && back, `P3_BESIDE: the wildcard answer ${h} has ${arity} argument(s), each _, and reads back`, `${shape},${back}`, "true,true");
   }
   return { failed, cases };
 }
