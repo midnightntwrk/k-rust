@@ -3444,6 +3444,16 @@ fn ceil_term_node<'a>(
             if skip && rest.is_none() && keys_apart(&entries.summary()) {
                 return Ok(Vec::new());
             }
+            // A rest-free map owes only its key pairs, which a ground one keeps on its node
+            // (`pair_cache`).
+            if rest.is_none() {
+                return pair_cache::pairs(definition, term, entries.len(), || {
+                    entries.iter().map(|(key, _)| key).collect::<Vec<_>>()
+                })
+                .map_err(|AlgebraicPair(application)| {
+                    DeferredOutcome::algebraic_pair(&application)
+                });
+            }
             let keys = entries.iter().map(|(key, _)| key).collect::<Vec<_>>();
             let groups = KeyGroups::new(definition.sort_graph(), &keys);
             let mut after = Vec::new();
@@ -3524,26 +3534,38 @@ fn ceil_term_node<'a>(
             if skip && rest.is_none() && keys_apart(&elements.summary()) {
                 return Ok(Vec::new());
             }
-            let keys = elements.iter().collect::<Vec<_>>();
-            let groups = KeyGroups::new(definition.sort_graph(), &keys);
-            let mut after = Vec::new();
-            for (position, left) in keys.iter().enumerate() {
-                // As at a map above ([`AlgebraicPair`]).
-                if let Err(AlgebraicPair(application)) =
-                    groups.push_disequalities(definition, position, &mut after)
-                {
-                    return Err(DeferredOutcome::algebraic_pair(&application));
+            // A rest-free set owes only its element pairs, which a ground one keeps on its node
+            // (`pair_cache`).
+            let after = if rest.is_none() {
+                pair_cache::pairs(definition, term, elements.len(), || {
+                    elements.iter().collect::<Vec<_>>()
+                })
+                .map_err(|AlgebraicPair(application)| {
+                    DeferredOutcome::algebraic_pair(&application)
+                })?
+            } else {
+                let keys = elements.iter().collect::<Vec<_>>();
+                let groups = KeyGroups::new(definition.sort_graph(), &keys);
+                let mut after = Vec::new();
+                for (position, left) in keys.iter().enumerate() {
+                    // As at a map above ([`AlgebraicPair`]).
+                    if let Err(AlgebraicPair(application)) =
+                        groups.push_disequalities(definition, position, &mut after)
+                    {
+                        return Err(DeferredOutcome::algebraic_pair(&application));
+                    }
+                    if let Some(rest) = rest {
+                        after.push(not_in_collection(
+                            definition,
+                            "SET.in",
+                            KeyedCollection::Set(set.clone()),
+                            left,
+                            rest,
+                        ));
+                    }
                 }
-                if let Some(rest) = rest {
-                    after.push(not_in_collection(
-                        definition,
-                        "SET.in",
-                        KeyedCollection::Set(set.clone()),
-                        left,
-                        rest,
-                    ));
-                }
-            }
+                after
+            };
             // The disequalities and absences state that no two of the set's elements, and no
             // element and its rest, denote one element: the set's definedness where the
             // concatenation of sets with an element in common has no value. At the library's
@@ -13139,5 +13161,273 @@ mod tests {
             request_definedness(&definition, once.clone()).unwrap(),
             once
         );
+    }
+}
+
+/// The key (element) pairs of a rest-free map (set): the disequalities [`KeyGroups`] states, in
+/// its order, cached on a ground collection's node.
+///
+/// Every walk of a collection held in an equation's arguments states its pairs again, and an
+/// execution walks the same nodes many times (a kore.k run past its first phase walks a few
+/// thousand collections millions of times). The pairs are a function of what the walk reads to
+/// decide them, and the cache serves an entry only where all of it is as when it was computed:
+///
+/// - the node: its keys, shared and immutable (an entry lives on the node, [`PairMemo`]); only a
+///   ground node (no variable of either kind) is cached, so no pair reads a path condition or a
+///   binding;
+/// - the definition, by [`crate::definition::DefinitionIdentity`], never reused in a process;
+/// - the open points the decision asked: each [`ReadingPair::separates`] ask (the one route by
+///   which apartness takes a reading) is recorded with its answer, in order, and every other
+///   counter an answer moves ([`crate::open_point::answer_counters`], the unread pairs and the
+///   unread hookless answers) must have moved by exactly what those asks moved, so that the
+///   recorded asks are the only answers the computation gave; otherwise nothing is kept;
+/// - what an answer reads besides its point: [`crate::open_point::AnswerScope`] and whether
+///   readings outside scopes are collected, part of the entry's key.
+///
+/// A hit asks the recorded points again, in order. Under an equal answer scope the same ask gives
+/// the same answer, moves the same counters and writes the same records
+/// ([`crate::open_point::AnswerScope`]), so the walk's trace is the one the computation would have
+/// left, and with the same answers the computation, deterministic in the node, the definition and
+/// those answers, would return the same pairs: the entry's. An answer that differs (which an
+/// equal answer scope rules out) makes the hit a miss, in debug builds an assertion.
+///
+/// `KRUST_CEIL_PAIR_CACHE=off` turns the cache off; `=check` also recomputes on every hit and
+/// asserts the same pairs and the same asks.
+pub(crate) mod pair_cache {
+    use std::cell::{Cell, RefCell};
+    use std::sync::{Arc, Mutex};
+
+    use super::{AlgebraicPair, BackendDefinition, KeyGroups, Predicate, Term};
+    use crate::term::head::ReadingPair;
+
+    /// [`crate::open_point::answer_counters`], then the unread reading pairs and the unread
+    /// hookless answers.
+    type Counters = [u64; 12];
+
+    fn counters() -> Counters {
+        let mut all = [0; 12];
+        all[..10].copy_from_slice(&crate::open_point::answer_counters());
+        all[10] = crate::term::head::unread_pair_mark();
+        all[11] = crate::hookless::unread_mark();
+        all
+    }
+
+    fn moved(after: &Counters, before: &Counters) -> Counters {
+        std::array::from_fn(|index| after[index].wrapping_sub(before[index]))
+    }
+
+    fn add(into: &mut Counters, more: &Counters) {
+        for (into, more) in into.iter_mut().zip(more) {
+            *into = into.wrapping_add(*more);
+        }
+    }
+
+    /// Recorded asks, in order: the pair asked and whether it was read.
+    type Asks = Vec<(ReadingPair, bool)>;
+
+    /// The asks of the computation under way on this thread, and what they moved.
+    struct Capture {
+        asks: Asks,
+        attributed: Counters,
+    }
+
+    thread_local! {
+        static CAPTURE: RefCell<Option<Capture>> = const { RefCell::new(None) };
+        static CAPTURING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// The counters before an ask, where a computation records its asks.
+    pub(crate) struct AskStart(Counters);
+
+    /// Called by [`ReadingPair::separates`] before it asks.
+    #[inline]
+    pub(crate) fn ask_starts() -> Option<AskStart> {
+        CAPTURING.get().then(|| AskStart(counters()))
+    }
+
+    /// Called by [`ReadingPair::separates`] after it asked, with its answer.
+    pub(crate) fn ask_ends(start: AskStart, pair: ReadingPair, read: bool) {
+        let by_ask = moved(&counters(), &start.0);
+        CAPTURE.with_borrow_mut(|capture| {
+            if let Some(capture) = capture {
+                capture.asks.push((pair, read));
+                add(&mut capture.attributed, &by_ask);
+            }
+        });
+    }
+
+    struct Entry {
+        definition: u64,
+        scope: crate::open_point::AnswerScope,
+        outside: bool,
+        pairs: Vec<Predicate>,
+        asks: Asks,
+    }
+
+    /// A collection node's cached pairs, one entry per key ([`Entry`]), the latest few.
+    #[derive(Default)]
+    pub(crate) struct PairMemo(Mutex<Vec<Arc<Entry>>>);
+
+    /// Entries a node keeps: the scopes a run walks one collection in are few.
+    const ENTRIES: usize = 4;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Mode {
+        Off,
+        On,
+        Check,
+    }
+
+    fn mode() -> Mode {
+        static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+        *MODE.get_or_init(|| match std::env::var("KRUST_CEIL_PAIR_CACHE").as_deref() {
+            Ok("off") => Mode::Off,
+            Ok("check") => Mode::Check,
+            _ => Mode::On,
+        })
+    }
+
+    /// The pairs, computed ([`KeyGroups`]) in the walk's order.
+    fn compute(
+        definition: &BackendDefinition,
+        keys: &[&Term],
+    ) -> Result<Vec<Predicate>, AlgebraicPair> {
+        let groups = KeyGroups::new(definition.sort_graph(), keys);
+        let mut after = Vec::new();
+        for position in 0..keys.len() {
+            groups.push_disequalities(definition, position, &mut after)?;
+        }
+        Ok(after)
+    }
+
+    /// Restores the enclosing computation's capture on every exit, handing it this one's asks:
+    /// a replay of the enclosing computation asks them too.
+    struct Restore {
+        outer: Option<Option<Capture>>,
+        was: bool,
+    }
+
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CAPTURING.set(self.was);
+            if let Some(outer) = self.outer.take() {
+                let inner = CAPTURE.replace(outer);
+                if let Some(inner) = inner {
+                    CAPTURE.with_borrow_mut(|capture| {
+                        if let Some(capture) = capture {
+                            capture.asks.extend(inner.asks.iter().copied());
+                            add(&mut capture.attributed, &inner.attributed);
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    /// [`compute`], with its asks where they are the only answers it gave.
+    fn captured(
+        definition: &BackendDefinition,
+        keys: &[&Term],
+    ) -> (Result<Vec<Predicate>, AlgebraicPair>, Option<Asks>) {
+        let restore = Restore {
+            outer: Some(CAPTURE.replace(Some(Capture {
+                asks: Vec::new(),
+                attributed: [0; 12],
+            }))),
+            was: CAPTURING.replace(true),
+        };
+        let before = counters();
+        let result = compute(definition, keys);
+        let total = moved(&counters(), &before);
+        let asks = CAPTURE.with_borrow(|capture| {
+            capture
+                .as_ref()
+                .filter(|capture| capture.attributed == total)
+                .map(|capture| capture.asks.clone())
+        });
+        drop(restore);
+        (result, asks)
+    }
+
+    /// Ask the recorded points again, in order; whether each answer is the recorded one.
+    fn replay(asks: &[(ReadingPair, bool)]) -> bool {
+        asks.iter()
+            .all(|&(pair, read)| pair.separates().is_some() == read)
+    }
+
+    /// The pairs of the rest-free collection `term` of `len` keys (elements) `keys`.
+    pub(crate) fn pairs<'t>(
+        definition: &BackendDefinition,
+        term: &Term,
+        len: usize,
+        keys: impl FnOnce() -> Vec<&'t Term>,
+    ) -> Result<Vec<Predicate>, AlgebraicPair> {
+        let mode = mode();
+        // Fewer keys than the grouping takes cost no more to decide than to look up.
+        if mode == Mode::Off || len < super::GROUPED_KEYS || !term.attributes().variables.is_empty()
+        {
+            return compute(definition, &keys());
+        }
+        let definition_id = definition.identity();
+        let scope = crate::open_point::answer_scope();
+        let outside = crate::open_point::outside_scopes_collected();
+        let memo = term.pair_memo();
+        let found = memo.0.lock().ok().and_then(|entries| {
+            entries
+                .iter()
+                .find(|entry| {
+                    entry.definition == definition_id
+                        && entry.outside == outside
+                        && entry.scope == scope
+                })
+                .cloned()
+        });
+        if let Some(entry) = found {
+            if replay(&entry.asks) {
+                if mode == Mode::Check {
+                    check(definition, &keys(), &entry);
+                }
+                return Ok(entry.pairs.clone());
+            }
+            debug_assert!(
+                false,
+                "a cached ask answered otherwise under an equal answer scope"
+            );
+            return compute(definition, &keys());
+        }
+        let (result, asks) = captured(definition, &keys());
+        if let (Ok(pairs), Some(asks)) = (&result, asks)
+            && let Ok(mut entries) = memo.0.lock()
+        {
+            if entries.len() >= ENTRIES {
+                entries.remove(0);
+            }
+            entries.push(Arc::new(Entry {
+                definition: definition_id,
+                scope,
+                outside,
+                pairs: pairs.clone(),
+                asks,
+            }));
+        }
+        result
+    }
+
+    /// `KRUST_CEIL_PAIR_CACHE=check`: the hit's pairs and asks are those a computation now gives.
+    fn check(definition: &BackendDefinition, keys: &[&Term], entry: &Entry) {
+        let (result, asks) = captured(definition, keys);
+        assert_eq!(
+            result.as_ref().ok(),
+            Some(&entry.pairs),
+            "cached pairs differ from a recomputation"
+        );
+        if let Some(asks) = asks {
+            assert_eq!(asks, entry.asks, "cached asks differ from a recomputation");
+        }
+        static VERIFIED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let verified = VERIFIED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        if verified.is_power_of_two() {
+            eprintln!("KRUST_CEIL_PAIR_CACHE=check: {verified} hits verified");
+        }
     }
 }

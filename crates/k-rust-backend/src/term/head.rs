@@ -1332,10 +1332,18 @@ impl ReadingPair {
     /// - kk:t764-array-sort's pair: `representations` separates it, where a run names that
     ///   reading; the registry's decided `rest` separates nothing, and is taken and recorded in
     ///   default mode, a strict run stopping there (`open_point::separates_array_pair`).
+    ///
+    /// While the definedness walk computes a collection's key pairs for its cache, the ask is
+    /// recorded with its answer and the counters it moved (`definedness::pair_cache`), so that a
+    /// later walk of the same node asks it again in the same order rather than redoing the pairs.
     pub(crate) fn separates(self) -> Option<PairRead> {
+        let ask = crate::definedness::pair_cache::ask_starts();
         let read = self.read();
         if read.is_none() {
             UNREAD_PAIR.set((UNREAD_PAIR.get().0.wrapping_add(1), Some(self.point())));
+        }
+        if let Some(ask) = ask {
+            crate::definedness::pair_cache::ask_ends(ask, self, read.is_some());
         }
         read
     }

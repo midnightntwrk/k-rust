@@ -4672,8 +4672,32 @@ enum ConfluenceLoadPlan<'a> {
     Incremental(&'a crate::confluence::BaselineConfluenceCache),
 }
 
+/// The identity of one [`BackendDefinition`] value, for caches on shared terms that hold what a
+/// definition decides (`definedness::pair_cache`): every new value takes a fresh number, and so
+/// does every clone, since a clone may be changed afterwards (`with_claims_withheld` and the like)
+/// while terms built under the original are walked under it. A number is never given twice in a
+/// process, so an entry never serves a definition it was not computed under, even one that
+/// takes a freed definition's address.
+#[derive(Debug)]
+pub(crate) struct DefinitionIdentity(u64);
+
+impl DefinitionIdentity {
+    fn fresh() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl Clone for DefinitionIdentity {
+    fn clone(&self) -> Self {
+        Self::fresh()
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct BackendDefinition {
+    /// This value's identity ([`DefinitionIdentity`]).
+    identity: DefinitionIdentity,
     main_module: Name,
     modules: BTreeSet<Name>,
     /// Shared, so that a debug build's construction checks (`term::domain::DomainScope`) can
@@ -6246,6 +6270,11 @@ impl BackendDefinition {
     pub(crate) fn symbol_labelled(&self, label: &str) -> Option<&Arc<Symbol>> {
         let name = self.symbol_labels.get(label)?.as_ref()?;
         self.symbols.get(name)
+    }
+
+    /// This value's identity ([`DefinitionIdentity`]).
+    pub(crate) fn identity(&self) -> u64 {
+        self.identity.0
     }
 
     /// The stored sort graph of this semantic snapshot.
@@ -8144,6 +8173,7 @@ impl BackendDefinition {
         // name keeps that sibling's left-hand side (`rule::NonexecutableSiblings`).
         let nonexecutable_marks = crate::owise_premise::read_premises(&mut classified_axioms);
         let mut result = Self {
+            identity: DefinitionIdentity::fresh(),
             main_module: main_module.into(),
             modules: ordered
                 .iter()

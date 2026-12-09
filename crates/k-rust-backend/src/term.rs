@@ -2769,6 +2769,11 @@ impl TermAttributes {
 struct TermData {
     attributes: TermAttributes,
     kind: TermKind,
+    /// For a map or a set: the definedness walk's cached key pairs
+    /// (`definedness::pair_cache`), made on the first walk that caches them. A cache only: no
+    /// attribute, hash, equality, order or `Debug` reads it, so two equal terms compare, hash
+    /// and print alike whatever their cells hold.
+    pair_memo: std::sync::OnceLock<Box<crate::definedness::pair_cache::PairMemo>>,
     /// Debug builds only: whether `definedness::check_ceil_free` found this node and every node
     /// below it without a definedness obligation of their own. Set only by
     /// [`Term::mark_ceil_free_checked`] and read only by that check; no attribute, hash, equality
@@ -4681,6 +4686,7 @@ impl Term {
         Self(Arc::new(TermData {
             attributes,
             kind,
+            pair_memo: std::sync::OnceLock::new(),
             #[cfg(debug_assertions)]
             ceil_free_checked: std::sync::atomic::AtomicBool::new(false),
         }))
@@ -4695,9 +4701,15 @@ impl Term {
         Self(Arc::new(TermData {
             attributes,
             kind: self.kind().clone(),
+            pair_memo: std::sync::OnceLock::new(),
             #[cfg(debug_assertions)]
             ceil_free_checked: std::sync::atomic::AtomicBool::new(false),
         }))
+    }
+
+    /// The cell of this node's cached key pairs (`definedness::pair_cache`), made on first use.
+    pub(crate) fn pair_memo(&self) -> &crate::definedness::pair_cache::PairMemo {
+        self.0.pair_memo.get_or_init(Box::default)
     }
 
     /// Debug builds only: whether `definedness::check_ceil_free` has checked this node and every

@@ -5066,6 +5066,30 @@ pub(crate) struct AnswerMark {
     writes: u64,
 }
 
+/// Every counter an answer on this thread moves, read at once: the answered points
+/// ([`answered`]), the writes to a scope's record ([`RECORD_WRITES`]), the answers resting on a
+/// reading of the load ([`RESTED`], [`FUNCTIONAL_RESTED`]), the unread and silent answers
+/// ([`CONSTRUCTOR_UNREAD`], [`ATTRIBUTE_UNREAD`], [`DEFAULT_SILENT`]), and the stops of a run's
+/// scope, noted and recorded ([`STOPPED`], [`STOPS_RECORDED`]). Work that left them all as they
+/// were answered nothing; the definedness walk's cache of a collection's key pairs compares them
+/// to tell that the asks it records are the only answers its work gave
+/// (`definedness::pair_cache`).
+pub(crate) fn answer_counters() -> [u64; 10] {
+    let (rested, rested_answered) = RESTED.get();
+    [
+        ANSWERED.get(),
+        RECORD_WRITES.get(),
+        rested,
+        rested_answered,
+        FUNCTIONAL_RESTED.get(),
+        CONSTRUCTOR_UNREAD.get().0,
+        ATTRIBUTE_UNREAD.get(),
+        DEFAULT_SILENT.get(),
+        STOPPED.get().0,
+        STOPS_RECORDED.get(),
+    ]
+}
+
 /// A mark of what answers on this thread have left so far ([`AnswerMark`]).
 pub(crate) fn answer_mark() -> AnswerMark {
     AnswerMark {
