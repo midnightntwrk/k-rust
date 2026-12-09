@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c3620-rename2-unbound-var-eq-rhs.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_) and unsupported(_) are accepted as answers that stand beside the record, which the state view reports as information.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and T, constants a and b of S, c of one argument from S to T, f a function of no
@@ -30,4 +31,4 @@ MODULE = "C3620-RENAME2-UNBOUND-VAR-EQ-RHS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t191-eq-rhs-unbound-var\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t191-eq-rhs-unbound-var\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }]
