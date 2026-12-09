@@ -1149,6 +1149,13 @@ fn macro_after_cold(test: &str) -> (PathBuf, Value) {
         mutation(&cold, "plus-in-a-group")["reason"],
         "infrastructure"
     );
+    let infra_detail = mutation(&cold, "plus-in-a-group")["detail"]
+        .as_str()
+        .expect("mutant-scope infrastructure row must carry underlying detail");
+    assert!(
+        infra_detail.contains("checking equivalent compilation"),
+        "expected equivalence-check detail, got: {infra_detail}"
+    );
     assert_eq!(mutation(&cold, "plus-unbound")["reason"], "rejected");
     (dir, cold)
 }

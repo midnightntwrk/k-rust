@@ -461,6 +461,7 @@ impl Search<'_, '_> {
         opens.extend(cached_opens(&phase.cached, |c| self.candidates[c].id));
         self.stats.programs_from_cache += phase.cached.len();
         if let Some((order, wall_ms, live)) = &phase.call {
+            super::kill::record_row_infrastructure_detail(row, &live.mutant);
             calls.push((
                 order.clone(),
                 json!(status_name(live.mutant.report.status)),
