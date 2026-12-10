@@ -757,14 +757,14 @@ ticket = "KK-WAVE0-S2-MINT-LIT-RANGE"
 family = "KK-WAVE0-S2"
 construct = "MINT point"
 function = "ticketMIntLitRange"
-prose = "No run of kore.k as written answers it. It is what the mutation t427-rest-taken answers: an MInt literal out of range under some reading of \"value\" read under kk:t427-mint-literal-width's reading rest, the element each interpretation's, so no fact of it is stated (dvLitTicket). The registry decides the point (parameter mint-literal-out-of-range, default residue), which kore.k computes (mintIn)."
+prose = "No run of kore.k as written answers it. It is what the mutation t427-rest-taken answers: an MInt literal out of range under both readings of \"value\" (kk:t427-mint-literal-width (5)) read under t427's reading rest, the element each interpretation's, so no fact of it is stated (dvLitTicket). The mutant's edit also answers it at a half-range literal (-2^(N-1) <= v < 0 or 2^(N-1) <= v < 2^N), which t427 (9) does not rule and kk:t810-mint-carrier (settled) names as one machine integer, so no reading of t427's gives the ticket there. The registry decides the point (parameter mint-literal-out-of-range, default residue), which kore.k computes (mintIn)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-DIV-ZERO"
 family = "KK-WAVE0-S2"
 construct = "MINT point"
 function = "ticketMIntDivZero"
-prose = "No run of kore.k as written answers it. It is what the mutations t441-rest-taken (all four MInt divisions at a zero divisor) and t441-modulus-dividend-taken (/sMInt and /uMInt there, which modulus-dividend leaves as rest does) answer: each interpretation's value or none, so the readings cannot all be run to an end. The registry decides kk:t441-mint-division-by-zero (parameter mint-division-by-zero, default no-value), which kore.k computes (mintDivZero)."
+prose = "No run of kore.k as written answers it. It is what the mutation t441-modulus-dividend-taken answers at /sMInt and /uMInt at a zero divisor, which modulus-dividend leaves as rest does: each interpretation's value or none, so the readings cannot all be run to an end. t441-rest-taken answered it at all four until AUDIT9 restated that mutation by meaning as the residual hRest. The registry decides kk:t441-mint-division-by-zero (parameter mint-division-by-zero, default no-value), which kore.k computes (mintDivZero)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MINT-UNNAMED"

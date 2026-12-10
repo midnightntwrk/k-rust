@@ -18960,8 +18960,8 @@ module KORE-NATIVE
   // nomodel {t465}; c342 and c343, declared function{}() alone, in {}. The alternative (mutation
   // t441-total-declared-unread): the no value read as the unsorted one, hNoValue, the application
   // empty at every text.
-  // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
-  // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
+  // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four are the
+  // residual hRest, since AUDIT9), some-value (t441-some-value-taken: all four have a value no sentence names,
   // the unnamed application, hUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
@@ -18978,7 +18978,7 @@ module KORE-NATIVE
   syntax String ::= ticketMIntWidth()     [function, total, symbol(ticketMIntWidth)]      // two widths at one sort (t427 (4))
                   | ticketMIntSignedNeg() [function, total, symbol(ticketMIntSignedNeg)]  // /sMInt, %sMInt at a negative operand (t441, not ruled)
                   | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // t427's point under rest (t427-rest-taken)
-                  | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's point under rest (t441-rest-taken)
+                  | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's quotients under modulus-dividend (t441-modulus-dividend-taken)
                   | ticketMIntUnnamed()   [function, total, symbol(ticketMIntUnnamed)]    // t441's point under some-value (t441-some-value-taken)
                   | ticketMIntHostWidth() [function, total, symbol(ticketMIntHostWidth)]  // the host call needs the width written as a sort
   rule ticketMIntHostWidth() => "KK-WAVE0-S2-MINT-HOST-WIDTH"
