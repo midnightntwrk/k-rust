@@ -455,17 +455,21 @@ unstated = ["c21-t409-equation", "c185-t409-rule-orders-differ"]
 # an instance at some valuation, set variables included; where the set variable only passes beside
 # the left side, \and(P, @X) => R, that is the rule P => R (setVarRules). KDALSET: where every
 # occurrence in the left side is under symbols and \and alone and the right side holds none, the
-# rule with each occurrence a fresh element variable (rule [t411-model-condition-positive]). Other
-# places answer KK-SETVAR-RHS or KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken
-# (killed by native/controls/c187-setvar-rule and c400-setvar-lhs-guard) and
+# rule with each occurrence a fresh element variable (rule [t411-model-condition-positive]).
+# SINGLESA4: where every occurrence in the left side is the operand of a \not reached from its root
+# through \and alone and the right side holds none, the left side at the empty valuation, each
+# \not(@X) as \top (rule [t411-model-condition-negative]). Other places answer KK-SETVAR-RHS or
+# KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken
+# (killed by native/controls/c187-setvar-rule and c400-setvar-lhs-guard),
 # t411-outside-step-taken-positive (killed by c404-setvar-lhs-under-symbol and
-# c653-setvar-lhs-symbol-guard); regression mutant t411-set-variable-occurrences-linked (c404,
+# c653-setvar-lhs-symbol-guard) and t411-outside-step-taken-negative (killed by
+# c652-setvar-lhs-negative); regression mutant t411-set-variable-occurrences-linked (c404,
 # c653). Controls: c187, c400, c401, c404, c652, c653.
 [[default]]
 entry = "kk:t411-rewrite-free-set-variable"
 parameter = "rewrite-free-set-variable"
 reading = "kk:t411-rewrite-free-set-variable#model-condition"
-labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive"]
+labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive", "KORE-NATIVE.t411-model-condition-negative"]
 
 # KDALSET (kore.k section 15): an alias reached again in its own expansion stands for no pattern, so
 # an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies
@@ -924,13 +928,18 @@ labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 # Alternatives: no-value, t145-no-value-taken, killed by native/controls/c506-floatslice-t145-two-formats;
 # rest, t145-rest-taken, killed by native/controls/c811-kdfloat7-unnamed-defined.
 # Since FLOATREM (2026-11-30) t145 and the row cover seven operations, %Float, ^Float and atan2Float
-# beside the four; kore.k's label reads the four alone, and the three answer ticketFloatPointUnread at
-# two formats until a rule of kore.k's reads them.
+# beside the four. FLOAT145 (2026-12-01) reads a NaN literal beside a held datum of another format
+# as the unnamed application, t145's some-value beside the one-format NaN answer: at the four by rule
+# t145-nan-two-formats-unnamed (mutation t145-nan-two-formats-no-value-taken, killed by
+# native/controls/c4253-h2none3-t145-single-plus-nan-unnamed), at %Float and ^Float by rule
+# t145-gap-nan-two-formats-unnamed; atan2Float at a NaN pair is t532's (t532-nan-declared). At two
+# formats otherwise %Float, ^Float and atan2Float answer ticketFloatPointUnread until a rule of
+# kore.k's reads them.
 [[default]]
 entry = "kk:t145-float-arith-two-formats"
 parameter = "float-arith-mixed-formats"
 reading = "kk:t145-float-arith-two-formats#some-value"
-labels = ["KORE-NATIVE.t145-mixed-formats-some-value", "KORE-NATIVE.t145-infinity-pair-some-value"]
+labels = ["KORE-NATIVE.t145-mixed-formats-some-value", "KORE-NATIVE.t145-infinity-pair-some-value", "KORE-NATIVE.t145-nan-two-formats-unnamed", "KORE-NATIVE.t145-gap-nan-two-formats-unnamed"]
 
 # N3EQ (kore.k, FLOATSLICE, fArithInf): +Float, -Float, *Float and /Float at an infinity beside a
 # number or a second infinity of one format, at the pairs of t849's point infinite-operand, are the
