@@ -48,6 +48,10 @@ probe t296-exponent-nan-field-taken (the all-ones field) the run ends at {c(2047
 t296-declared-none-unread (no value where no sentence states one) go has no successor, {}. Where a
 text writes no one-value fact for expo, the point is kk:t468-rand-uuid-results's (t405 (14)),
 decided rest: c3682-floatnan2-exponent-nan-not-total.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+NaN literal in its one spelling, NaN and the format's pNxM (NaNp53x11 for the text's NaN, no suffix
+being binary64, domains.md:1484-1490): the same element (t90-nan-literal-spellings-one), a printing
+change, not a value change.
 '''
 
 [[end]]
@@ -55,4 +59,4 @@ open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t49
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
-finals = ['Lblc{}(Lblexpo{}(\dv{SortF{}}("NaN")))']
+finals = ['Lblc{}(Lblexpo{}(\dv{SortF{}}("NaNp53x11")))']

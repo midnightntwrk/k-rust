@@ -12,17 +12,21 @@ makes Infinity - 3n a number: kk:t809-float-rem-special-operands's point infinit
 readings infinite-dividend-no-value and infinite-dividend-nan, decided infinite-dividend-nan
 (registry parameter float-rem-infinite-dividend): a NaN of binary64 whose datum no sentence names,
 written as the unnamed application rm(Infinity, 3.0), as c3934 writes its NaN (the token argument
-in its one spelling as the text writes it, the number in its datum's exact expansion). Under
+in its one spelling, Infinityp53x11, the number in its datum's exact expansion). Under
 infinite-dividend-no-value go's step has no successor under t03's decided applied-blocks, {}. Under
 t144's rest the point does not arise as stated. The strict end is open on t809, t144 and t03.
 What kore.k answers: rule t809-infinite-dividend-nan (FLOATSUP4), the unnamed NaN.
 What this control tells. Under t809-infinite-dividend-infinite-dividend-no-value-taken kore.k gives {}, a no-model
 against a value, so the control kills it by value.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+token Infinity in its one spelling, [-]Infinity and the format's pNxM (Infinityp53x11 for the text's
+Infinity, no suffix being binary64, domains.md:1484-1490): the same element
+(t90-infinity-token-spellings-one), a printing change, not a value change.
 '''
 
 [[end]]
 open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
 
 [default_end]
-finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("3.0p53x11")))']
+finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("3.0p53x11")))']
 defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-infinity-token-order = "ends", rule-blocks-with-undefined-result = "applied-blocks" }

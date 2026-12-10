@@ -191,6 +191,17 @@ determinacy = true
 [owed]
 programs = "OWED.toml"
 
+# Programs judged by their ruling (kink-flow's README, "Programs judged by their ruling"; tracker Q37c;
+# DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel` claims anything about model
+# existence"): RULED.toml lists each P3_BESIDE document, a nomodel end beside its [[p3]] record. On
+# such a text every answer the document accepts is vacuously sound (T3) and nothing is owed (T4), so a
+# mutant whose answer differs from the baseline's and is still accepted detects nothing: kink kills
+# there only where the mutant's ends do not meet the document (refused, or nomodel naming an id outside
+# the record). The programs still count for coverage. tools/expect.ts (rule RULED) writes the list;
+# `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
+[ruled]
+programs = "RULED.toml"
+
 # Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
 # windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
 # old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's
@@ -2245,10 +2256,13 @@ subjects = ["reference-k-direct", "llvm-direct"]
 # decides: a precision gap, never a wrong value. `reaches` is the expectation each control stated before
 # FLOATRELABEL, which kore.k met (krust krun of kore.k at 8d8aa795f6, T468FLOAT, answer.ts --expect;
 # kore.k's FLOAT reading unchanged since). Ticket KK-FLOAT-SPECIAL-ROW-UNREAD (TICKETS.toml).
+# N3EQ3 (2026-12-10): each `reaches` holds the operand token in its one spelling (NaNp53x11,
+# Infinityp53x11; a8's ruling of 2026-12-10, rules t90-nan-literal-canonical-spelling and
+# t90-infinity-token-canonical-spelling), a printing change of the same element, not a value change.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3683-floatnan2-log-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
 cites = "kk:t848-float-log-tan-asin-acos-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: logFloat(NaN) is a NaN of binary64 by the row float-transcendental-nan-operand (nan-propagates), so go => c(log(NaN)) and c(X) => d end at {d}; kore.k reads logFloat at a NaN by the declaration (rule t531-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under \\ceil(log(NaN)), true under the row but withholding its value"
@@ -2256,7 +2270,7 @@ reason = "precision: logFloat(NaN) is a NaN of binary64 by the row float-transce
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3685-floatnan2-max-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblmx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblmx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
 cites = "kk:t846-float-max-min-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: maxFloat(NaN, 1.0) is a NaN of binary64 by the row float-max-min-nan-operand (nan-propagates), so the end is {d}; kore.k reads maxFloat at a NaN by the declaration (rule t523-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
@@ -2264,7 +2278,7 @@ reason = "precision: maxFloat(NaN, 1.0) is a NaN of binary64 by the row float-ma
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3931-floatnan3-round-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrnd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"24\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrnd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"24\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
 cites = "kk:t847-float-round-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: roundFloat(NaN, 24, 8) is a NaN of binary32 by the row float-round-nan-operand (nan-propagates), so the end is {d}; kore.k reads roundFloat at a NaN by the declaration (rule t142-round-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
@@ -2272,7 +2286,7 @@ reason = "precision: roundFloat(NaN, 24, 8) is a NaN of binary32 by the row floa
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3932-floatnan3-root-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
 cites = "kk:t844-float-root-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: rootFloat(NaN, 2) is a NaN of binary64 by the row float-root-nan-operand (nan-propagates), so the end is {d}; kore.k reads rootFloat at a NaN by the declaration (rule t522-root-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
@@ -2280,7 +2294,7 @@ reason = "precision: rootFloat(NaN, 2) is a NaN of binary64 by the row float-roo
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4751-floatsup7-log-infinity-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
 cites = "kk:t848-float-log-tan-asin-acos-special-operands"
 ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision: logFloat(Infinity) is Infinity of binary64 by the row float-log-infinity (infinity-limit, under float-infinity-token-order's ends), so the end is {d}; kore.k reads logFloat at an infinity by the declaration (rule t531-infinity-declared, then t468-declared-none-rest) and answers the conditioned final d under \\ceil(log(Infinity)), true under the row but withholding its value"
@@ -2333,38 +2347,15 @@ reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-fl
 
 
 # FLOATINF (2026-12-04), re-recorded T849ENDS: + - * / at an infinite operand are
-# kk:t849-float-arith-infinite-operand's point infinite-operand, decided infinity-limit (registry
-# float-arith-infinite-operand) under kk:t144-float-comparisons's ends (float-infinity-token-order); at
-# two formats kk:t145-float-arith-two-formats's some-value keeps that answer, its format unnamed.
-# c5130-c5133 end in {c(Infinity)} of binary64, c5134 in the unnamed application, an infinity of a
-# format the text does not name. N3EQ (2026-12-10): kore.k reads the point at one format (fArithInf,
-# rule t849-infinite-operand-limit), so c5130-c5133 meet their ends and their waivers are gone. c5134
-# keeps its waiver: at two formats fArithInf still answers the infinity ticket, since the unnamed
-# application kore.k would write holds the token as written ("Infinity", dvValue: a token's one
-# spelling is not written yet, as c4522, c4643, c4750 and c5114 record it), while c5134's end spells
-# it Infinityp53x11; which spelling an end holds is a8's to decide. `reaches` measured by kink-flow
-# --baselines-only at lane N3EQ's kore.k.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5134-floatinf-add-infinity-two-formats-withheld/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t849-float-arith-infinite-operand"
-ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends), an infinity of a format the text does not name (t145 some-value); Infinity +Float 1.0f, two formats: t145 keeps the one-format answer, its format unnamed, so the default end is the unnamed application c(op(Infinityp53x11, 1.0p24x8)). kore.k answers the infinity ticket (fArithInf's ticket rule at two formats): a ticket, no value. t145's some-value at the token is not written while kore.k holds a token as written and the end spells it Infinityp53x11 (N3EQ, 2026-12-10). Closed forward by a8's decision on a token's spelling in an end: a writer of the token's one spelling (and the ends of c4522, c4643, c4750 and c5114 moved with it), or this end respelled as written"
-
-# N3EQ2 (2026-12-10): Infinity -Float Infinity is kk:t849-float-arith-infinite-operand's point
-# indeterminate ((7)), decided indeterminate-nan (registry float-arith-indeterminate): the unnamed NaN of
-# binary64, c(op(Infinityp53x11, Infinityp53x11)) (c5649). kore.k reads t849 at infinite-operand alone
-# (fArithInf), so the pair keeps the infinity ticket: new N3 debt, owed and not answered. c5649 kills
-# t849-indeterminate-taken-as-limit against the ticket meanwhile. `reaches` measured by kink-flow
-# --baselines-only at main 4570aad3e5's kore.k.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5649-floatinf2-sub-two-infinities-indeterminate/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t849-float-arith-infinite-operand"
-ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision: the default end decides a NaN of binary64 whose datum no sentence names (t849 indeterminate-nan, t144 ends), written as the unnamed application c(op(Infinityp53x11, Infinityp53x11)). kore.k answers the infinity ticket (fArithInf's owise: t849's points indeterminate, zero-times-infinity and infinite-divisor are decided and not read yet): a ticket, no value. Closed forward by a rule of fArithInf at the point indeterminate giving hNaNAny of the operands' format, as t143-zero-divisor-nan-and-negative-zero does at 0.0 /Float 0.0"
+# kk:t849-float-arith-infinite-operand's points (infinite-operand, indeterminate, zero-times-infinity,
+# infinite-divisor), each decided, under kk:t144-float-comparisons's ends (float-infinity-token-order);
+# at two formats kk:t145-float-arith-two-formats's some-value keeps the one-format answer, its format
+# unnamed. N3EQ (2026-12-10) read infinite-operand at one format (c5130-c5133). N3EQ3 (2026-12-10)
+# reads the other three points (c5649, c5651-c5653, c5655, c5656) and two formats (c5134, c5655), and writes a
+# token Infinity or NaN held as a value in its one spelling (a8's ruling of 2026-12-10, from c5134;
+# c5654 pins +Infinity, the d, D, f and F suffixes and NaNd): no
+# waiver of this family stands. An infinite dividend by a zero, t143's zero-divisor, keeps the
+# infinity ticket and has no control.
 
 # ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
 # _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a

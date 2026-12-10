@@ -18,7 +18,7 @@ The value, by the readings of the two points that bear.
   infinite-dividend-nan (registry parameter float-rem-infinite-dividend). Under infinite-dividend-nan
   rm(Infinity, 3.0) is a NaN of binary64 whose datum no sentence names, one element, which the
   written one-value sentence allows: the finals are the unnamed application c(rm(Infinity, 3.0)), as
-  at c4522 (the token argument in its one spelling as the text writes it, the number in its datum's
+  at c4522 (the token argument in its one spelling, Infinityp53x11, the number in its datum's
   exact expansion). Under infinite-dividend-no-value the hook's entry rules no value there, and the
   written one-value sentence gives the same application exactly one element: no set is both, and the
   text has no model (kk:t836-written-facts-no-denotation's clause (c), hook form, as at c4212).
@@ -35,11 +35,15 @@ float-rem-infinite-dividend's infinite-dividend-nan: {c(rm(Infinity, 3.0))}.
 What this control tells. c4522's point with the hook declared total: the default value rests on
 t144's ends beside t809's reading (what FLOATROWS-3 made krust record), and the total declaration
 leaves no undefined application for t03 to part.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+token Infinity in its one spelling, [-]Infinity and the format's pNxM (Infinityp53x11 for the text's
+Infinity, no suffix being binary64, domains.md:1484-1490): the same element
+(t90-infinity-token-spellings-one), a printing change, not a value change.
 '''
 
 [[end]]
 open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons"]
 
 [default_end]
-finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("3.0p53x11")))']
+finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("3.0p53x11")))']
 defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-infinity-token-order = "ends" }

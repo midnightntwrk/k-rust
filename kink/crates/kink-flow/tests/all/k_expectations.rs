@@ -1419,6 +1419,172 @@ mod kink_tier {
         }
     }
 
+    /// `[ruled]` (`kink_flow::manifest::RuledSection`): `sum` (`1 + 2`) states two acceptable
+    /// ends, `<k> 3 </k>` and `<k> 4 </k>`, and its baseline ends at 3. Unlisted, it kills by a
+    /// difference from its baseline: `one-more`'s 4 is killed. Listed, it is judged by its
+    /// ruling: `one-more`'s 4 meets the ruling, so the difference kills nothing and is reported
+    /// (`ruled_beside`, the document's `ruled.beside`), on a warm run as on a cold one, and the
+    /// row survives; `multiplied`'s 2 is refuted by the ruling and is killed by `sum`, first-kill
+    /// and `--full` alike (`killed_by`). Listed, it still counts: `coverage` has it fire `add`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_ruled_program_kills_only_where_its_ruling_refutes_the_mutant() {
+        let sum = serde_json::json!("cases/sum.toml");
+        let ruled_flow = |name: &str, listed: bool| {
+            let extra = if listed {
+                "\n[ruled]\nprograms = \"RULED.toml\"\n"
+            } else {
+                ""
+            };
+            let dir = flow(
+                name,
+                "",
+                extra,
+                &[
+                    (
+                        "sum.toml",
+                        &case("1 + 2", "ends = [\"<k> 3 </k>\", \"<k> 4 </k>\"]"),
+                    ),
+                    (
+                        "choice.toml",
+                        &case("choose", "ends = [\"<k> 1 </k>\", \"<k> 2 </k>\"]"),
+                    ),
+                ],
+            );
+            write(
+                &dir.join("RULED.toml"),
+                "source = \"a unit test's ruling\"\nprograms = [\"cases/sum.toml\"]\n",
+            );
+            dir
+        };
+        let (document, _) = run_list(&ruled_flow("ruled-unlisted", false), ONE_MORE);
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&serde_json::json!("killed"), &sum),
+            "{document:#}"
+        );
+        assert!(document.get("ruled").is_none(), "{document:#}");
+        let dir = ruled_flow("ruled-listed", true);
+        let (cold, _) = run_list(&dir, ONE_MORE);
+        let (warm, _) = run_list(&dir, ONE_MORE);
+        for document in [&cold, &warm] {
+            let row = &document["mutations"][0];
+            assert_eq!(row["status"], "survived", "{document:#}");
+            assert_eq!(row["ruled_beside"], serde_json::json!([sum]), "{row:#}");
+            assert!(row.get("waiver_fixes").is_none(), "{row:#}");
+            assert!(row.get("ruled_undecided").is_none(), "{row:#}");
+            let ruled = &document["ruled"];
+            assert_eq!(
+                (
+                    &ruled["programs"],
+                    &ruled["listed"],
+                    &ruled["ruled"],
+                    &ruled["not_ruled"],
+                    &ruled["beside"]
+                ),
+                (
+                    &serde_json::json!("RULED.toml"),
+                    &serde_json::json!(1),
+                    &serde_json::json!(1),
+                    &serde_json::json!([]),
+                    &serde_json::json!([{"mutation": "one-more", "program": sum}])
+                ),
+                "{document:#}"
+            );
+        }
+        let (document, _) = run_list(&dir, MULTIPLIED);
+        let row = &document["mutations"][0];
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&serde_json::json!("killed"), &sum),
+            "{document:#}"
+        );
+        let manifest = manifest(&dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        let (full, _) = on_stack(move || {
+            run_command(
+                &manifest,
+                &FlowCommand::Run {
+                    mutations,
+                    options: kink_flow::search::RunOptions {
+                        schedule: kink_campaign::ScheduleMode::Full,
+                        ..kink_flow::search::RunOptions::default()
+                    },
+                    mode: kink_flow::search::RunMode::Search,
+                    output: OutputFormat::Json,
+                    progress: false,
+                },
+                &FrontEnd::default(),
+            )
+        });
+        assert_eq!(
+            full["mutations"][0]["killed_by"],
+            serde_json::json!([sum]),
+            "{full:#}"
+        );
+        let (coverage, _) = coverage(&dir);
+        let add = coverage["families"]["rules"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == "rule:ENDS.add")
+            .cloned()
+            .unwrap_or_else(|| panic!("no item of `add`: {coverage:#}"));
+        assert!(
+            add["fired_by"].as_array().unwrap().contains(&sum),
+            "{add:#}"
+        );
+    }
+
+    /// `[ruled]`'s list is decoded as `[owed]`'s, naming `ruled.programs`, and a program may not
+    /// be on both lists.
+    #[test]
+    #[ignore = "kink"]
+    fn a_ruled_list_is_refused_where_it_is_stale_or_owed() {
+        let listed = |name: &str, extra: &str, ruled: &str| {
+            let dir = flow(
+                name,
+                "",
+                &format!("\n[ruled]\nprograms = \"RULED.toml\"\n{extra}"),
+                &[("sum.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]"))],
+            );
+            write(&dir.join("RULED.toml"), ruled);
+            write(
+                &dir.join("OWED.toml"),
+                "source = \"a unit test's boundary\"\nprograms = [\"cases/sum.toml\"]\n",
+            );
+            FlowManifest::read(&dir.join("FLOW.toml"))
+        };
+        let error = listed(
+            "ruled-stale",
+            "",
+            "source = \"t\"\nprograms = [\"cases/gone.toml\"]\n",
+        )
+        .unwrap_err();
+        assert_eq!(error.key, "ruled.programs", "{error:?}");
+        let error = listed(
+            "ruled-owed",
+            "\n[owed]\nprograms = \"OWED.toml\"\n",
+            "source = \"t\"\nprograms = [\"cases/sum.toml\"]\n",
+        )
+        .unwrap_err();
+        assert_eq!(error.key, "ruled.programs", "{error:?}");
+        assert!(error.message.contains("[owed]"), "{error:?}");
+        let manifest = listed(
+            "ruled-ok",
+            "",
+            "source = \"t\"\nprograms = [\"cases/sum.toml\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            manifest
+                .ruled
+                .map(|ruled| ruled.programs.into_iter().collect::<Vec<_>>()),
+            Some(vec!["cases/sum.toml".to_owned()])
+        );
+    }
+
     /// `run` over the flow in `dir` with the mutation list `mutations`: the document and status.
     fn run_list(dir: &Path, mutations: &str) -> (Value, u8) {
         write(&dir.join("MUTATIONS.toml"), mutations);

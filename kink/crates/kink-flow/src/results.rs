@@ -3032,6 +3032,75 @@ pub fn owes(row: &Value) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// The programs of `rows` (the results update's rows, in `FLOW.toml`'s order) that are judged by
+/// their ruling in this run (`[ruled]`, [`crate::manifest::RuledSection`]), by id; empty in a flow
+/// without `[ruled]`. A program is where the flow's list names it and kink sees that the list's
+/// premise holds of its baseline here ([`rules`]).
+#[must_use]
+pub fn ruled_programs(manifest: &FlowManifest, rows: &[ProgramRow]) -> BTreeSet<String> {
+    let Some(ruled) = &manifest.ruled else {
+        return BTreeSet::new();
+    };
+    manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .filter(|(program, row)| ruled.programs.contains(&program.id) && rules(&row.row).is_ok())
+        .map(|(program, _)| program.id.clone())
+        .collect()
+}
+
+/// The run document's `ruled` (`[ruled]`): the list's path, source and digest, the number of
+/// programs it lists, how many are judged by their ruling in this run (`ruled`,
+/// [`ruled_programs`]), and each listed program that is not, with why (`not_ruled`, [`rules`]);
+/// `None` where the flow declares no `[ruled]`.
+#[must_use]
+pub fn ruled_value(
+    manifest: &FlowManifest,
+    rows: &[ProgramRow],
+    ruled: &BTreeSet<String>,
+) -> Option<Value> {
+    let list = manifest.ruled.as_ref()?;
+    let not_ruled = manifest
+        .programs
+        .iter()
+        .zip(rows)
+        .filter(|(program, _)| list.programs.contains(&program.id))
+        .filter_map(|(program, row)| {
+            rules(&row.row)
+                .err()
+                .map(|why| json!({"program": program.id, "why": why}))
+        })
+        .collect::<Vec<_>>();
+    Some(json!({
+        "programs": list.path,
+        "source": list.source,
+        "sha256": list.sha256.to_string(),
+        "listed": list.programs.len(),
+        "ruled": ruled.len(),
+        "not_ruled": not_ruled,
+    }))
+}
+
+/// Whether the program of `row`, a program row of a program `[ruled]` lists, is judged by its
+/// ruling in this run: it counts ([`counts`]) and its baseline meets its ruling
+/// ([`crate::expect::met`]). A kill by the ruling rests on the ruling, so the ruling must be
+/// checked, and the baseline meeting it is what makes the program a reference at all: where it
+/// does not, the program is a finding about the specification, or undecided, and the list says
+/// nothing kink can rely on. Else why not: such a program is reported (`ruled.not_ruled`) and is
+/// judged as any program of its kind (a counting one in O, by a difference from its baseline).
+pub fn rules(row: &Value) -> Result<(), &'static str> {
+    if !counts(row) {
+        return Err(
+            "its baseline does not count: no comparable record, or its expectation is unmet or waived",
+        );
+    }
+    if !crate::expect::met(&row["expectation"]) {
+        return Err("its case states no expectation the flow checks that its baseline meets");
+    }
+    Ok(())
+}
+
 /// Whether the program of `row`, a document's program row, kills outside O
 /// ([`crate::expect::waived_at_reaches`], `search::waived`): its class can kill and the flow's
 /// waiver of its refuted expectation holds at the waiver's `reaches`. Such a program counts

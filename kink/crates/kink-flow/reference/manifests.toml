@@ -21,7 +21,7 @@
 file = "FLOW.toml"
 path = ""
 meaning = "A flow: the specification, its corpus, how its programs run and are observed, what is checked of them."
-keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "check", "end", "patterns", "mutations", "waiver", "citations", "owed"]
+keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "check", "end", "patterns", "mutations", "waiver", "citations", "owed", "ruled"]
 refused_at = "zz_unknown"
 probe = '''
 zz_unknown = 1
@@ -220,6 +220,20 @@ probe = '''
 entry = "calc.k"
 main_module = "CALC"
 [owed]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "ruled"
+meaning = "The list of the programs judged by their ruling (Q37c): a mutant's end there kills only where the program's expectation refutes it, never by differing from the baseline's alone."
+keys = ["programs"]
+refused_at = "ruled.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[ruled]
 zz_unknown = 1
 '''
 
