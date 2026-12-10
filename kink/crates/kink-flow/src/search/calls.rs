@@ -1567,6 +1567,8 @@ impl Search<'_, '_> {
         // The one judgement: a mutation whose mutant may parse a case otherwise (it edits the
         // grammar or a macro rule) has its cases parsed again; any other mutant's input pipeline
         // is the specification's, so every case parses alike and its reparse is skipped.
+        // Every row settles its pruned records before it returns ([`Search::settle_pruned`]).
+        debug_assert!(self.pending_pruned.is_empty(), "a row left pruned records unsettled");
         self.pending_pruned.clear();
         let mut result = if resolved.reparses() {
             self.search_grammar(mutation, row, resolved)

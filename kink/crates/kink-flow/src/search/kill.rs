@@ -82,6 +82,8 @@ impl Search<'_, '_> {
         );
         row.insert("digest".into(), json!(facts.digest.to_string()));
         row.insert("rules".into(), rules_value(&facts.rules));
+        // Every row settles its pruned records before it returns ([`Search::settle_pruned`]).
+        debug_assert!(self.pending_pruned.is_empty(), "a row left pruned records unsettled");
         self.pending_pruned.clear();
         let mut searched = self.search_facts(mutation, row, facts, None);
         match &mut searched {
