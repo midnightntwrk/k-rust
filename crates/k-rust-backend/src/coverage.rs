@@ -1518,6 +1518,15 @@ pub(crate) fn isolated<T>(polls: u64, evaluation: impl FnOnce() -> T) -> (T, boo
     isolate(|| crate::stop::off_the_clock(polls, evaluation).0)
 }
 
+/// [`isolated`], but on the run's count of polls (`stop::off_the_clock_counted`): work the run
+/// does to decide something of its own, which must change nothing else in it but whose cost is
+/// the run's. Its polls count in the run, so the run's bound of polls stops it and is spent by
+/// it; `polls` bounds it besides, as [`isolated`]'s budget does. It is off the run's clock
+/// as [`isolated`] is, so the clock does not decide what it finds.
+pub(crate) fn isolated_counted<T>(polls: u64, evaluation: impl FnOnce() -> T) -> (T, bool) {
+    isolate_counted(|| crate::stop::off_the_clock_counted(polls, evaluation).0)
+}
+
 /// [`isolated`], but on the run's clock and with no budget of polls of its own: work done for the
 /// caller that the request's time bounds still bound (the state matcher, `rewrite::state_match`).
 /// It is off the run's count of polls all the same, so the run's bound of polls does not bound

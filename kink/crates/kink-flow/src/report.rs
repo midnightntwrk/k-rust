@@ -1569,6 +1569,11 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
              states"
                 .into()
         }
+        ExecutionFailureKind::UndecidedText { ticket } => format!(
+            "undecided-text: the run's watch refused the mutant's run at a sentence of the text \
+             that k-rust does not decide ({ticket}), so no final state of it is established; the \
+             backend did not fail"
+        ),
         ExecutionFailureKind::StopCondition => {
             "stop-condition: the stop condition ([stop] when) was left undecided at an arrival of \
              the mutant's run of this program (its evaluation ran out of its budget, or the \

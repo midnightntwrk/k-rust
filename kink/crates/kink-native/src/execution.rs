@@ -2337,6 +2337,17 @@ pub enum ExecutionAdapterFailure {
     /// could not give the run its condition. The stop criterion is not defined on this run, so it
     /// has no result.
     StopCondition(String),
+    /// The run's watch refused it at a sentence of the text that krust does not decide (k-rust
+    /// `BackendErrorKind::UndecidedText`): no final state is established, so the run has no
+    /// result. The backend did not fail; the text's answer there is undecided. `ticket` is the
+    /// refusal's ticket; `open_definedness` says the refusal is met only at ends that carry an
+    /// open deferred-definedness atom (the definedness of an operand `#if`, `andThenBool` or
+    /// `orElseBool` discards, which k-rust left undecided); `message` is k-rust's text.
+    UndecidedText {
+        ticket: &'static str,
+        open_definedness: bool,
+        message: String,
+    },
     /// The run was stopped from outside it ([`CancelHandle::cancel`]): it ended at a point
     /// another thread chose, not at one its request or its time budget names, so it is no answer
     /// of the request, and never a time limit, whatever its watchdog did. Its caller drops it.
@@ -4535,9 +4546,10 @@ pub fn start_reading_args(content: &[k_rust::kompile::ContentReading]) -> Vec<St
 /// (5)), or an `Ok` result with a `Cancelled` leaf (which the request excludes; the adapter then
 /// refuses the leaf, [`HaltClass::admitted_by`]). A timed-out run publishes no completed state:
 /// after an error it has no leaves, and its leaves are never read. A refusal of the run's stop
-/// condition (k-rust `StopConditionRefused`) is [`ExecutionAdapterFailure::StopCondition`].
-/// Every other error, a stack or deadline stop included, is an infrastructure failure, never a
-/// timeout.
+/// condition (k-rust `StopConditionRefused`) is [`ExecutionAdapterFailure::StopCondition`], and
+/// a refusal of the run's watch at a sentence k-rust does not decide (k-rust `UndecidedText`)
+/// is [`ExecutionAdapterFailure::UndecidedText`]. Every other error, a stack or deadline stop
+/// included, is an infrastructure failure, never a timeout.
 fn settle(
     outcome: Result<KoreExecutionResult, BackendError>,
     fired: bool,
@@ -4580,7 +4592,17 @@ fn settle(
         Err(error) if error.kind() == Some(BackendErrorKind::StopConditionRefused) => {
             Err(ExecutionAdapterFailure::StopCondition(error.to_string()))
         }
-        Err(error) => Err(ExecutionAdapterFailure::Backend(error.to_string())),
+        Err(error) => match error.kind() {
+            Some(BackendErrorKind::UndecidedText {
+                ticket,
+                open_definedness,
+            }) => Err(ExecutionAdapterFailure::UndecidedText {
+                ticket,
+                open_definedness,
+                message: error.to_string(),
+            }),
+            _ => Err(ExecutionAdapterFailure::Backend(error.to_string())),
+        },
     }
 }
 
