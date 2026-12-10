@@ -23946,7 +23946,8 @@ module KORE-NATIVE
   //   - range(L, A, B) removes A items from the front of L and B from the back (1012-1014): at
   //     0 <= A, 0 <= B and A + B <= size(L), the items of L at the indices A to size(L) - B - 1. Else
   //     there are not A and B items to remove, or a negative number of them, and the sentence
-  //     describes no list: kk:t356-list-off-range (1)'s range points, read at the registry's decided
+  //     describes no list: kk:t356-list-off-range's range points ((1) past the list, (3) at a negative
+  //     count), read at the registry's decided
   //     default no-value (parameter list-off-range; native/DEFAULTS.toml), rule
   //     [t356-list-range-off-range]. from-back-update states nothing of range (t356's reading: each
   //     of the other points is what the interpretation gives), as rest.
@@ -24097,7 +24098,10 @@ module KORE-NATIVE
   //   - fillList(L, I, N, V) is L with the N items from index I replaced by V (1003-1004), at 0 <= I,
   //     0 <= N and I + N <= size(L): the host's makeList(N, V) written over L's term as updateList's
   //     items are. Off the list, t356's points at the same default, (4)'s window apart, rules
-  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. At a negative N the sentence counts
+  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]; the window is read at 0 <= N
+  //     (-size(L) <= I, I + N <= 0), since from-back-update replaces N items counted from I and so
+  //     describes no list at a negative N (below), though (4) as written bounds only the index. At a
+  //     negative N the sentence counts
   //     the elements it replaces by N, and no run of a list holds a negative number of elements, so it
   //     describes no list whatever the index (kk:t799-list-fill-negative-length (1); an empty run giving
   //     L back is no reading of it, its (4)), as makeList at a negative length (t356 (1)) and range at a
