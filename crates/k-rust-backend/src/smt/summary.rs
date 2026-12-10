@@ -566,18 +566,12 @@ impl<'d> Catalog<'d> {
             crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return Ok(Err(Rejected::Unsupported));
         }
-        let declared_total = match formal.kind() {
-            TermKind::Application { symbol, .. }
-                if symbol.attributes.is_computed()
-                    && symbol
-                        .attributes
-                        .has_one_value(crate::term::OneValue::Exactly) =>
-            {
-                symbol.note_definedness_trusted();
-                true
-            }
-            _ => false,
-        };
+        let declared_total = matches!(formal.kind(), TermKind::Application { symbol, .. }
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
+        if declared_total && let TermKind::Application { symbol, .. } = formal.kind() {
+            symbol.note_definedness_trusted();
+        }
         let mut domains = BTreeMap::new();
         let mut rows = Vec::new();
         let mut source_rules = Vec::new();
