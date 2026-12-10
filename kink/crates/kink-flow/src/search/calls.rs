@@ -1549,6 +1549,8 @@ impl<'a> Search<'a, '_> {
                 })
                 .pop()
                 .flatten();
+                // For the slice's heartbeat alone ([`super::progress::program_finished`]).
+                super::progress::program_finished();
                 let Some((read, session)) = lead else {
                     return;
                 };
@@ -1607,6 +1609,8 @@ impl<'a> Search<'a, '_> {
                     admission.note_cancelled();
                     return None;
                 }
+                // For the slice's heartbeat alone ([`super::progress::program_finished`]).
+                super::progress::program_finished();
                 if schedule == ScheduleMode::FirstKill
                     && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
                 {

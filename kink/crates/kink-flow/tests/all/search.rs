@@ -1417,9 +1417,12 @@ note = "right-hand side"
         );
         assert!(killers(&manifest, &stale).is_empty());
 
-        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline. It runs
-        // after the program that times out, and FirstKill folds the clean kill above the
-        // timeout: Killed, with countdown-one cached.
+        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline. The search
+        // tries it first (its baseline takes fewer polls than countdown(3)'s), so FirstKill stops
+        // at its clean kill and never runs the program that times out: Killed, with
+        // countdown-one cached. (Before the search ranked programs by their baseline's polls,
+        // countdown ran first here and this run showed FirstKill folding a clean kill above a
+        // timeout of the same call; that order no longer arises on this fixture.)
         append(
             &manifest,
             "\n[[program]]\nid = \"countdown-one\"\ntext = \"countdown(1)\"\n",
@@ -1433,7 +1436,7 @@ note = "right-hand side"
         );
         assert_eq!(
             executed(&second, "countdown-escapes"),
-            pairs(&[("countdown", "timeout"), ("countdown-one", "distinguish")])
+            pairs(&[("countdown-one", "distinguish")])
         );
         assert_eq!(
             killer_of(&manifest, &second, "countdown-escapes").as_deref(),
@@ -1470,7 +1473,7 @@ note = "right-hand side"
             calls(&fourth, "countdown-escapes"),
             vec![
                 strings(&["countdown"]),
-                strings(&["countdown", "countdown-one", "twice"])
+                strings(&["countdown-one", "countdown", "twice"])
             ]
         );
         assert_eq!(
@@ -1714,7 +1717,9 @@ note = "right-hand side"
         for (id, status, killer) in [
             ("f-pos-shift", "unknown", None),
             ("f-zero-attr", "survived", None),
-            ("out-del", "killed", Some("f0")),
+            // Every program kills it (`--full`); the search tries g0 first, ranking by the
+            // baseline's polls.
+            ("out-del", "killed", Some("g0")),
             ("mixed", "unknown", None),
         ] {
             let row = mutation(&document, id);
