@@ -170,6 +170,18 @@ fn builtin_registry_is_complete_and_exact() {
             TypeId::of::<SubstringAlias>(),
             BuiltinOperation::BytesSubstring,
         ),
+        (
+            TypeId::of::<builtin::string::replace_all>(),
+            BuiltinOperation::StringReplaceAll,
+        ),
+        (
+            TypeId::of::<builtin::string::to_int_base>(),
+            BuiltinOperation::StringToIntBase,
+        ),
+        (
+            TypeId::of::<builtin::string::from_int_base>(),
+            BuiltinOperation::StringFromIntBase,
+        ),
     ];
     for (marker, expected) in operation_aliases {
         assert_eq!(registry.resolve_operation(marker), Some(expected));
@@ -226,6 +238,34 @@ fn builtin_registry_is_complete_and_exact() {
         assert_eq!(registry.resolve_map_operation(marker), None);
         assert_eq!(registry.resolve_list_operation(marker), None);
     }
+}
+
+#[test]
+fn token_operation_registry_is_complete_and_exact() {
+    let registry = builtin_registry();
+    for (marker, expected) in [
+        (
+            TypeId::of::<builtin::token::to_string>(),
+            TokenOperation::ToString,
+        ),
+        (
+            TypeId::of::<builtin::token::from_string>(),
+            TokenOperation::FromString,
+        ),
+    ] {
+        assert_eq!(registry.resolve_token_operation(marker), Some(expected));
+        assert_eq!(registry.resolve_sort(marker), None);
+        assert_eq!(registry.resolve_operation(marker), None);
+        assert_eq!(registry.resolve_map_operation(marker), None);
+        assert_eq!(registry.resolve_list_operation(marker), None);
+        assert_eq!(registry.resolve_set_operation(marker), None);
+    }
+    assert_eq!(mem::size_of::<builtin::token::ToString>(), 0);
+    assert_eq!(mem::size_of::<builtin::token::FromString>(), 0);
+    assert_eq!(
+        mem::size_of::<builtin::token::FromString<dyn std::any::Any>>(),
+        0
+    );
 }
 
 #[test]

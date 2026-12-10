@@ -17,9 +17,11 @@ Each division is at a zero divisor, kk:t143-float-special-operands's point zero-
 sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
 The registry decides the point per case (parameter float-zero-divisor, measured; policy per-case):
 - div(-1.0, 0.0), a nonzero dividend: the pick signed-limits, the infinity of the quotient's sign.
-  One of the two operands is negative, so the quotient's sign is negative: the datum the token
-  -Infinity of binary64 writes (1496), one element as a token is (rule
-  t143-zero-divisor-signed-limits), written -Infinityp53x11.
+  One of the two operands is negative, so the quotient's sign is negative: binary64's negative
+  infinite value, which signed-limits names (a8's ruling Q25 (1), 2026-12-11; rule
+  t143-zero-divisor-signed-limits). That the token -Infinity of binary64 (1496) names it is
+  kk:t144-float-comparisons's point float-infinity-token-order, which no sentence settles (t144 (6);
+  Q25 (2)) and the registry decides ends; under it the value is written -Infinityp53x11.
 - div(0.0, -0.0), a zero dividend, and div(NaN, 0.0), a NaN dividend: the pick nan-and-negative-zero,
   a NaN of binary64, which NaN datum not said (rules t143-zero-divisor-nan-and-negative-zero and
   t143-zero-divisor-nan-dividend). ==Float is false wherever an operand is a NaN, whichever NaN datum
@@ -36,7 +38,8 @@ t143-zero-divisor-rest-taken) leaves each quotient a residual of unknown defined
 comparison reads.
 The end rests on the policy's pick signed-limits at div(-1.0, 0.0) and nan-and-negative-zero at the
 other two quotients, so no one pick is the reading it rests on, and `defaults` names the policy
-itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30).
+itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30); it also
+rests on t144's ends, which its token -Infinityp53x11 spells (float-infinity-token-order = ends, Q25).
 The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). The ends
 named under the mutations are the ends under t143's readings at zero-divisor taken alone:
 signed-limits gives c(-Infinityp53x11, true, false), nan-and-negative-zero the unnamed quotient
@@ -63,4 +66,4 @@ open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t290
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
-defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

@@ -566,6 +566,7 @@ interface Program {
   backend?: string;    // a case's: the backend that kompiled its text (CASE_TEXTS)
   boundary?: Boundary; // the program's verdict (BOUNDARY), set before its document is written
   p3Ids?: string[];    // NOMODEL_BY_KIND: the [[p3]] record's ids, where the end is nomodel and has one
+  exactStrict?: End;   // EXACT_STRICT_DEFAULT: a control's exact strict finals end, beside the default end this document states
 }
 
 // ---------------------------------------------------------------- the default-mode end
@@ -1075,11 +1076,12 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 // from default_end, since kore.k's no-hypothesis run answers each decided point's default, as an
 // entry's is (DEFAULT_MODE_DOCUMENT). The defaults then stand in default_end only: the strict block
 // stating its own `defaults` beside it is refused, and so is a default_end beside a strict end that
-// is neither open nor unsupported. An unsupported strict end (k-rust-a8's ruling on KCore's ENDCHECK
+// is neither open, unsupported nor finals. An unsupported strict end (k-rust-a8's ruling on KCore's ENDCHECK
 // rerun, 2026-12-05; controls/c20-ends-undecided) is the interim ticket where whether the readings'
 // ends differ is a fact the text leaves unstated: the strict end is then neither open nor a value,
-// and a decided policy's pick still gives the default mode one end. A value (finals, nomodel,
-// refused, undetermined) states that the text settles the end, so no default stands beside it. The
+// and a decided policy's pick still gives the default mode one end. A strict nomodel, refused,
+// undetermined or unwritable end states that the text settles the end, so no default stands beside
+// it. A strict finals end may have one beside it, by EXACT_STRICT_DEFAULT (below). The
 // rule CONTROL_DEPART_END (k-rust-a8, 2026-11-29), which admitted a default_end
 // beside a settled strict end where a registry departure at a settled point decided it, is removed
 // (a8, 2026-11-30): its one user, controls/c505-floatslice-t140-inexact-sum, is open on
@@ -1087,7 +1089,22 @@ function controlKeys(doc: Record<string, unknown>, where: string): void {
 // an implementation shows. The shape is checked here; tools/check.py checks `defaults` against the
 // registry.
 const CONTROL_DEFAULT_END =
-  "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, or unsupported where whether the readings' ends differ is undecided";
+  "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, unsupported where whether the readings' ends differ is undecided, or exact finals (EXACT_STRICT_DEFAULT)";
+
+// EXACT_STRICT_DEFAULT (DEEPREVIEW Q23 (a), a8, 2026-12-11; ../SCHEMA.md 2.3, "The default-mode end").
+// The strict end is the most decided list that the theory with no open point decided fixes. Where a
+// decided reading names a value that this theory leaves unnamed (t716's least-first, t143's
+// abs-positive-zero, t469's empty-no-value), the strict end is exact finals that hold the unnamed
+// application, and the end under the registry's decisions is a more decided list. A control then
+// states both: its strict block's finals and a [default_end] whose finals hold in every model of
+// those decisions. The strict finals are read as every written end is (WRITTEN_END), though no
+// document states them. The default end must differ from the strict end by meaning (ENDS_AGREE
+// through the binding). Where the two agree, the strict end is the default-mode end too and is not
+// repeated, so the control is refused. Beside strict finals the default end is finals. That the
+// default list holds in every model of the decisions it names is the control's argument; no
+// normal form decides it, and no tool checks it.
+const EXACT_STRICT_DEFAULT =
+  "a control's [default_end] may stand beside an exact strict finals end, as finals that differ from the strict finals by meaning (ENDS_AGREE through the binding); where they agree it is not repeated (DEEPREVIEW Q23 (a))";
 
 // P3_RECORD: a control's [[p3]] records, checked against its strict block's end and its default_end.
 const P3_UNDER = ["strict", "default", "reading"];
@@ -1163,8 +1180,34 @@ function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
   defaultsOfBlock(t.defaults, `${where}.defaults`);
   delete t.defaults;
   if (strict.defaults !== undefined) throw new Refusal(`${where}: beside defaults on the strict block; they stand in default_end only (${CONTROL_DEFAULT_END})`);
-  if (strict.end.open === undefined && strict.end.unsupported === undefined) throw new Refusal(`${where}: beside a strict end that is neither open nor unsupported (${CONTROL_DEFAULT_END})`);
-  return endOf(t, where);
+  if (strict.end.open !== undefined || strict.end.unsupported !== undefined) return endOf(t, where);
+  if (strict.end.finals === undefined) throw new Refusal(`${where}: beside a strict end that is neither open, unsupported nor finals (${CONTROL_DEFAULT_END})`);
+  const end = endOf(t, where);
+  if (end.finals === undefined) throw new Refusal(`${where}: beside an exact strict finals end, the default end is finals (${EXACT_STRICT_DEFAULT})`);
+  return end;
+}
+
+// EXACT_STRICT_DEFAULT's comparison: why a default end beside an exact strict end is refused, where
+// the two agree by meaning (`agree`, ENDS_AGREE), else undefined.
+function exactStrictRepeats(strict: End, defaultEnd: End, agree: (a: End, b: End, where: string) => boolean, where: string): string | undefined {
+  return agree(strict, defaultEnd, where)
+    ? `${where}: the [default_end] agrees by meaning with the exact strict end, which is then the default-mode end as well and is not repeated (${EXACT_STRICT_DEFAULT})`
+    : undefined;
+}
+
+// EXACT_STRICT_DEFAULT over the programs: each control document whose strict end is exact finals
+// beside its default end, the two compared through the binding; one that agrees is refused. The
+// count compared.
+function exactStrictCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, progs: Program[]): number {
+  let compared = 0;
+  for (const p of progs) {
+    if (p.exactStrict === undefined) continue;
+    const reader = canonicalReader(binding, kore, { file: path.join(p.id, p.text), excerpt: false });
+    const why = exactStrictRepeats(p.exactStrict, p.end, (a, b, w) => endsAgree(a, b, reader, binding.kastFirstDifference, w), `${p.source} default_end`);
+    if (why !== undefined) throw new Refusal(why);
+    compared++;
+  }
+  return compared;
 }
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
@@ -1396,9 +1439,13 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       const end = defaultMode ? defaultEnd : block.end;
       const endWhere = defaultMode ? `${id}/end.toml default_end` : where;
       const finals = finalsOf(binding, def, module, id, end, endWhere);
+      // EXACT_STRICT_DEFAULT: an exact strict end beside the default end is read as a written end
+      // (WRITTEN_END), though no document states it; main compares the two.
+      const exact = defaultMode && block.end.finals !== undefined;
+      if (exact) finalsOf(binding, def, module, id, block.end, `${where} (${EXACT_STRICT_DEFAULT})`);
       // NOMODEL_BY_KIND: the record of the run this document states (none under readings).
       const record = block.readings.length > 0 || end.nomodel === undefined ? undefined : p3.get(defaultMode ? "default" : "strict");
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}), ...(record === undefined ? {} : { p3Ids: record }) });
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}), ...(record === undefined ? {} : { p3Ids: record }), ...(exact ? { exactStrict: block.end } : {}) });
     });
   }
   return out;
@@ -1881,7 +1928,10 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a default_end with empty defaults", { ...nomodelEnd, defaults: {} }, strictBlock({ open: [own] }), "refused"],
     ["a default_end with `readings` for defaults", { ...nomodelEnd, readings: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
     ["a default_end with two end keys", { ...nomodelEnd, finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
-    ["a default_end beside a strict end that is not open", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ finals: [] }), "refused"],
+    ["a nomodel default_end beside an exact strict finals end", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ finals: [] }), "refused"],
+    ["a finals default_end beside an exact strict finals end: its end (EXACT_STRICT_DEFAULT)", { finals: [], defaults: fixtureDefaults }, strictBlock({ finals: ["fixture"] }), JSON.stringify({ finals: [] })],
+    ["a default_end beside a strict nomodel end", { finals: [], defaults: fixtureDefaults }, strictBlock({ ...nomodelEnd }), "refused"],
+    ["a default_end beside a strict refused end", { finals: [], defaults: fixtureDefaults }, strictBlock({ refused: own }), "refused"],
     ["a default_end beside an unsupported strict end: its end", { finals: [], defaults: fixtureDefaults }, strictBlock({ unsupported: "KK-FIXTURE" }), JSON.stringify({ finals: [] })],
     ["a default_end beside a strict block's own defaults", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }, fixtureDefaults), "refused"],
   ];
@@ -2135,6 +2185,18 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   for (const [name, x, y, want] of finals) {
     const got = agree(x, y, name);
     report(got === want, `${ENDS_AGREE.split(" by ")[0]}: ${name}`, got ? "agree" : "differ", want ? "agree" : "differ");
+  }
+  // EXACT_STRICT_DEFAULT: a default end beside an exact strict end is admitted where the two differ by
+  // meaning, and refused where they agree (the strict end is then the default-mode end, not repeated).
+  const exactCases: [string, End, End, string][] = [
+    ["a default end that names what the strict end leaves unnamed", { finals: [b] }, { finals: [c] }, "admitted"],
+    ["a default end with no final beside a strict final", { finals: [b] }, { finals: [] }, "admitted"],
+    ["a default end equal to the strict end", { finals: [b] }, { finals: [b] }, "refused"],
+    ["a default end equal to the strict end in another order", { finals: [b, c] }, { finals: [c, b] }, "refused"],
+  ];
+  for (const [name, strict, def, want] of exactCases) {
+    const got = exactStrictRepeats(strict, def, agree, name) === undefined ? "admitted" : "refused";
+    report(got === want, `EXACT_STRICT_DEFAULT: ${name}`, got, want);
   }
   // WRITTEN_END on fixed ends over t410's text, at its start's sort: patterns built as typed KORE
   // JSON and printed by the binding.
@@ -2479,6 +2541,7 @@ function main(): number {
       docs.set(file, documentOf(binding, kore, p));
     }
     mismatches = restatementCheck(binding, kore);
+    process.stdout.write(`exact strict ends: ${exactStrictCheck(binding, kore, progs)} beside a default end that differs by meaning (${EXACT_STRICT_DEFAULT.split(",")[0]})\n`);
   } catch (e) {
     if (e instanceof Refusal) {
       process.stderr.write(`expect.ts: ${e.message}\n`);

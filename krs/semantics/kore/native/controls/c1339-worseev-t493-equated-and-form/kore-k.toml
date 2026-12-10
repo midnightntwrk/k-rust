@@ -94,8 +94,9 @@
 #   mutant's own kcompile on mac-worker, answer.ts --expect): the control kills it no longer. The
 #   mutation readand-sentence-equality-unread answers kore.k's answer before READAND here, a ticket, no
 #   kill; native/controls/c4140-readand-t493-equated-top-first was argued its killer, against finals that
-#   are no longer c4140's default end (K024 R006a-02): that kill, and this paragraph's contrast of a no
-#   model against the finals, are to be re-derived, not measured here.
+#   are no longer c4140's default end (K024 R006a-02). Re-derived (DRINTAKE2, c4140's argument): the
+#   mutant's no model now stands against a default end that is a no model too, and c4140's end is P3's,
+#   so c4140 kills it no longer; no killer is known.
 
 [inputs]
 DEF = { "$file" = "c1339-worseev-t493-equated-and-form.kore" }

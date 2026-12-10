@@ -41,6 +41,12 @@ A rewrite axiom's right side writes the c term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The token (a8's ruling Q25, 2026-12-11). t537's overflow-to-infinity names a value, the infinity
+of the rational's sign; that the token Infinity of the format, or -Infinity, names that value is
+kk:t144-float-comparisons's point float-infinity-token-order, which no sentence settles (t144 (6)) and
+the registry decides ends. So the [default_end], whose finals write those values with the tokens,
+also rests on ends (float-infinity-token-order = ends in its defaults); its finals do not move. The
+strict end's exact form under Q23 is STRICTFORM's.
 '''
 
 [[end]]
@@ -48,4 +54,4 @@ open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t49
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"), \dv{SortF{}}("-Infinityp24x8"), \dv{SortF{}}("Infinityp24x8"))']
-defaults = { rat2float-above-range = "overflow-to-infinity", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rat2float-above-range = "overflow-to-infinity", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
