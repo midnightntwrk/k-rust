@@ -19,9 +19,12 @@
 # `open` records a finding of the review: the dependent does not follow the entry as written, and
 # who owns the fix. The check prints it and fails on none.
 #
-# Reviewed 2026-12-11 (lane RULEHASH) at main 65e2bd504e; t35, t207, t446, t405 and t790 re-reviewed
-# at main 42bde82ae4 (the erratum forms' alias reading, t405 (5)'s MAP.in_keys, t790 (8)), and t207's
-# and t790's narrow hashes taken with their reasons, as unsettled entries' are.
+# Reviewed 2026-12-11 (lane RULEHASH) at main 65e2bd504e. t35, t207, t446 and t405 restamped by
+# DRINTAKE after DEEPREVIEW Q9, Q6, Q14, Q15 and Q19 (db42fbbca3, 2c57916ce6); t35, t207, t446, t405
+# and t790 re-reviewed by RULEHASH at main 42bde82ae4 (the erratum forms' alias reading, t405 (5)'s
+# MAP.in_keys, t790 (8)) and t207 again at c2422ac4a3 (13b68cb569: its (2) at a List cell
+# collection, not the held-open form). Every row's hash is the revised recipe's at that tree:
+# t207's and t790's include their reasons, as an unsettled entry's narrow hash does.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -191,7 +194,7 @@ encodes = "the opposite of (4): the idempotency axiom read as a fact"
 
 [[stamp]]
 entry = "kk:t207-hook-result-sort"
-narrow = "caf2892269d3ff3f43733e1de85bc658a234f258c13668ef6d320c836102ca95"
+narrow = "4873020584188091e0bc8f4fe7965440e6dfbd42babaa2f5b36599071847ead6"
 kind = "label"
 dependent = "KORE-NATIVE.t207-held-open-cell-set-idem"
 encodes = "(3)'s held-open sentence: t35's shape at f hooked SET.concat at (S, S) : S, S hooked SET.Set and a cell collection's sort by t405 (5)'s test; held out under t207's name"

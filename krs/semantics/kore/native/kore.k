@@ -1377,7 +1377,7 @@ module KORE-NATIVE
   // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
   // read here: it stays, and a step that applies its f answers f's ticket), and t100's form with
   // the axiom's sort parameters, axiom{R} (kk:t833-erratum-parametric-variant (3): no erratum, a
-  // fact; "t833's parametric variant", below).
+  // fact; below).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1413,8 +1413,9 @@ module KORE-NATIVE
   // fact it states, t100 (4) fixing its form with no sort parameters and never extending it by
   // analogy. So no rule here gives it an id: the two rules above require Vs ==K .KoreSortVars, it
   // falls to the [owise] rule below and stays in the theory, where section 3 reads its fact (an
-  // apart pair or one way, factOf, which reads no sort variable list). Who names the no model that
-  // fact leaves beside the unit law is section 3's "t833's parametric variant".
+  // apart pair or one way, factOf, which reads no sort variable list). Whether that fact leaves the
+  // text no model beside the unit law (kk:t833-erratum-parametric-variant (5)) is P3's: kore.k does
+  // not decide it (P3CUT2 deleted the check that did).
   // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
   // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
   // today) at (S, S) : S, S passing kk:t405-hook-attribute [ruling.kore] (2)'s test (c1Sym, section
@@ -8187,8 +8188,9 @@ module KORE-NATIVE
                 | t260OneCell()                              [function, total, symbol(t260OneCell)]
   // The registry's decided reading of kk:t260-cell-collection-subsort (3), one-cell-collection
   // (native/DEFAULTS.toml, row cell-below-its-collection): inj{C, Y}(c) is the collection of the one
-  // instance c. kore.k takes it at every run (KDEFAULTS, section 14). The mutation t260-apart-taken
-  // makes it false beside rule t260-cell-below-its-collection's chains.
+  // instance c. kore.k takes it at every run (KDEFAULTS, section 14), and reads it here, at
+  // njCellPair (rule kdc2051-cell-below-kept). No mutation takes the reading apart: its only effect
+  // was a no model, P3's (t260-apart-taken is retired with the check that read it, P3CUT2).
   rule [t260-one-cell-collection-value]: t260OneCell() => true
   rule [kdc2051-cell-below-kept]: njCellPair(Sy, At, S:KoreSort, L:KoreSort)
     => t260OneCell() andBool subPair(S, L) in writtenPairs(At) andBool instanceSort(Sy, At, cellsIn(At), L) ==K someSort(S)
@@ -9773,7 +9775,8 @@ module KORE-NATIVE
   // independent. A sort a collection hook fixes is not independent: its carrier is fixed by its
   // element sorts' carriers (kk:t34-collection-values: a LIST.List sort over E is the finite sequences
   // of E's elements, a SET.Set sort the finite sets, a MAP.Map sort the finite maps from its keys to
-  // its values, a RANGEMAP.RangeMap sort the finite maps from ranges to its values). So a sentence at a
+  // its values; a RANGEMAP.RangeMap sort the finite maps from ranges to its values, by kk:t405
+  // [ruling.kore] (2) and kk:t798 (2), section 12 (d)). So a sentence at a
   // collection sort constrains its element sorts and one at an element sort constrains the
   // collections over it, with no written sentence between them: c5783's no-junk sentence at E with
   // one generator makes E one element and SL = SET.Set over E two, so e, apart from d as c is, is
@@ -10779,7 +10782,9 @@ module KORE-NATIVE
   // depends on, but not of a collection sort hooked over S: a sort hooked LIST.List, SET.Set or
   // MAP.Map whose unit, element and concatenation are named has as elements exactly the finite
   // sequences, sets or maps of its element symbol's argument sorts' elements (kk:t34-collection-values
-  // [ruling.kore] (2), (3), and (4) at a cell collection's sort, settled). Where the element symbol
+  // [ruling.kore] (2), (3), and (4) at a SET or MAP cell collection's sort, settled; at a List cell
+  // collection's sort t34 rules nothing, kk:t207-hook-result-sort (6), and reading it as a List here
+  // can only withhold a value, since njCollClosed adds tickets, never a value). Where the element symbol
   // takes S, restricting S to C restricts that sort to the collections whose items lie in C, so its
   // carrier changes with S's (and so does a collection's whose element takes such a sort: counted
   // over S too). The restricted structure is then a model of the sentences only where it is a
@@ -18221,9 +18226,9 @@ module KORE-NATIVE
   // native/HOOK-PLAN.md section 6.2, MINT. The sort: a sort application with one argument whose sort
   // is declared with hook{}("MINT.MInt") is MInt at that instance (domainSort, above; t405 [ruling.kore]
   // (1), the key is the attribute; kk:t454-sort-parametric-hook-signature, MInt{N} the sort of width
-  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X writes the
-  // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
-  // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
+  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X at which MInt
+  // literals of one suffix sit writes that suffix's width (t454 (6), kk:t427-mint-literal-width (4)),
+  // so a value's width is its literal's suffix. t454 rules no other case ((4)): which width a sort
   // that no literal marks writes is kk:t800-mint-kore-width's point, decided by-name. A literal at a
   // sort whose name writes another numeral is kk:t829-mint-literal-suffix-against-marks's point,
   // decided marks-width: no literal of the sort (rules t829-marks-width-no-literal and
@@ -23062,7 +23067,10 @@ module KORE-NATIVE
   //     there (libSig); the gate reads it by collValueSA (collRead, rule t34-ground-library-lhs-value,
   //     lane COLLHIDE2) and the match reaches t34-collection-values-compared (section 4). Leaving
   //     either on the gate's ticket is kore.k's old gap, no reading, so no mutant.
-  //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
+  //   - The valuations. t38 [ruling.kore] (2) and (3) rule one frame and two; k frames follow by the
+  //     same derivation from t36 [ruling.kore] (2)-(3) and t34 [ruling.kore] (3), the nested
+  //     concatenation having no value where two operands share a key and else being the map of all
+  //     their pairs: a concatenation of element patterns E1 .. En
   //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
   //     of m, no two the same pair (a concatenation whose operands have a key in common has no
   //     value, t36 [ruling.kore] (2)), and the frames take m's other pairs, split among them in every
@@ -23185,7 +23193,8 @@ module KORE-NATIVE
   rule libSig(_, _, _) => false [owise]
   // A pattern's frames, by its collection sort and whether its signature is the library's (libSig):
   // any number at the library's Set and List sorts (kk:t812-collection-patterns-two-frames
-  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3)); and any number at
+  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3) at two frames,
+  // more by the derivation from t36 (2)-(3) under "Matching a collection pattern"); and any number at
   // a Set cell collection's sort (lane MULTIFRAME2): t812 (3) defers the concatenation at a shared
   // instance there to kk:t207-hook-result-sort (5), whose registry default hook-carries (parameter
   // hook-at-declared-sort, "one Set theory for library and cell Sets, with idempotence left out at
@@ -24009,7 +24018,8 @@ module KORE-NATIVE
   //   - range(L, A, B) removes A items from the front of L and B from the back (1012-1014): at
   //     0 <= A, 0 <= B and A + B <= size(L), the items of L at the indices A to size(L) - B - 1. Else
   //     there are not A and B items to remove, or a negative number of them, and the sentence
-  //     describes no list: kk:t356-list-off-range (1)'s range points, read at the registry's decided
+  //     describes no list: kk:t356-list-off-range's range points ((1) past the list, (3) at a negative
+  //     count), read at the registry's decided
   //     default no-value (parameter list-off-range; native/DEFAULTS.toml), rule
   //     [t356-list-range-off-range]. from-back-update states nothing of range (t356's reading: each
   //     of the other points is what the interpretation gives), as rest.
@@ -24160,7 +24170,10 @@ module KORE-NATIVE
   //   - fillList(L, I, N, V) is L with the N items from index I replaced by V (1003-1004), at 0 <= I,
   //     0 <= N and I + N <= size(L): the host's makeList(N, V) written over L's term as updateList's
   //     items are. Off the list, t356's points at the same default, (4)'s window apart, rules
-  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. At a negative N the sentence counts
+  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]; the window is read at 0 <= N
+  //     (-size(L) <= I, I + N <= 0), since from-back-update replaces N items counted from I and so
+  //     describes no list at a negative N (below), though (4) as written bounds only the index. At a
+  //     negative N the sentence counts
   //     the elements it replaces by N, and no run of a list holds a negative number of elements, so it
   //     describes no list whatever the index (kk:t799-list-fill-negative-length (1); an empty run giving
   //     L back is no reading of it, its (4)), as makeList at a negative length (t356 (1)) and range at a
@@ -24178,8 +24191,9 @@ module KORE-NATIVE
   //     registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range;
   //     native/DEFAULTS.toml) picks unsigned-index at an update whose top bit is 1 and whose U lies in
   //     the list, rule [t456-update-unsigned-index], and no-value at every other point t456 names:
-  //     [t456-get-off-range], [t456-update-off-range]. No width is read from the sort (t454); the
-  //     literal's suffix gives it.
+  //     [t456-get-off-range], [t456-update-off-range]. The width is the index literal's suffix, which
+  //     marks the width the sort's parameter writes (t454 (6), [ruling.kore] (4); t427 (4)); a
+  //     literal whose suffix the sort's own marks contradict is t829's and t800's (MINTSLICE, litOf).
   //   - E in L (LIST.in, total) is true where E is an item of L and false otherwise, at the empty list
   //     too (kk:t504-list-membership-list2set (2)): the matcher's verdict over L's items (crossOne), one
   //     item one element with E deciding true whatever the others give, every item apart false, else
@@ -30047,8 +30061,9 @@ module KORE-NATIVE
   // variants, KDBYTES5; and roundMInt, hsig, PARAM1, below), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
   // Sj, passes the table's test at those sorts (sigPasses at msig: every MInt place one sort
   // SortMInt{X}, each other place by its sort hook; rule t454-mint-instance), as at a declaration
-  // without sort parameters. X writes the width of the MInt literals at SortMInt{X}, wherever they are
-  // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
+  // without sort parameters. X at which MInt literals of one suffix sit writes that suffix's width,
+  // wherever they are written (t454 (6), t427 (4); t454 (4) rules no other case, t800 and t829 are
+  // the points beside it): every such hook has an MInt argument, held as a literal of its width
   // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
   // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
   // no width is read (hookArgs' argTicket, litTicket); lengthMInt and Int2MInt (FEED3), whose MInt is
