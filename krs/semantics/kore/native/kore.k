@@ -15959,12 +15959,12 @@ module KORE-NATIVE
   // (hbSetHook, hbList: set values hSet, compared by their items whatever the order, rule
   // t34-hook-eq-set-values), and an application of SET.concat at two sets with an item in common has no
   // value (hVoid, rule t35-hook-eq-set-overlap-void). A sentence one side of which has no value at a
-  // valuation where the other has one is false there by kk:t35-set-concat-overlap's own no model, not
+  // valuation where the other has one is false there: at a ground sentence the no model is t836 (c)'s hook form, t35 its premise (k-rust-a8's Q39), not
   // t340's (verdict hbVoids, marker hookEqVoid, rule t35-hook-eq-set-void-fails); a Set concatenation's
   // sentence with a variable of the Set sort is read by witness in hlKeep, as a List's is.
   // Since HOOKSUP2 a division hook's application at a zero divisor has no value too (hDivNone), and a
   // sentence false where it meets an integer is false by kk:t31-int-division's absence (verdict
-  // hbDivs, marker hookEqDiv, rule t31-hook-eq-int-div-zero-fails).
+  // hbDivs, marker hookEqDiv, rule t31-hook-eq-int-div-zero-fails); its no model is t836's, t31 the premise (Q39).
   // Since T30 an absence passes through any application (hAbs, rule t30-hook-eq-strict-carry): a
   // sentence false where one side is such an application and the other has a value is false by the
   // absence's own entry and by kk:t30-hooks-strict (verdict hbStrict, its ids; marker hookEqStrict,
@@ -15978,15 +15978,15 @@ module KORE-NATIVE
   // of 2026-12-02 06:50, the union of the entries that state it).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // on F's list, where a hook's own sentence is false of the hook (t340)
-                | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35)
-                | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31; HOOKSUP2)
+                | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35's absence; at a ground sentence its no model is t836's, Q39)
+                | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31's absence, HOOKSUP2; its no model t836's, Q39)
                 | "hookEqStrict" [symbol(hookEqStrict)] // on F's list, where one side has no value through an application and the other one (t30; T30)
                 | "hookEqBit"   [symbol(hookEqBit)]     // on F's list, where one side has no value by t201's stated absence and the other one (t201; HOOKREAD-B2)
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
                 | "hbFails" [symbol(hbFails)]   // false at a valuation: two values (t340)
                 | "hbVoids" [symbol(hbVoids)]   // false at a valuation: no value against a value (t35)
                 | "hbBoth"  [symbol(hbBoth)]    // false both ways, at two valuations or two sentences
-                | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31), and whether t340's, t35's falsity too (HOOKSUP2)
+                | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31's absence; t836's no model, Q39), and whether t340's, t35's falsity too (HOOKSUP2)
                 | hbStrict(Set)      [symbol(hbStrict)] // false at a valuation: no value through an application (T30), or by t201's stated absence (HOOKREAD-B2), against a value; the ids of the entries stating each falsity met
                 | "hbOpen"  [symbol(hbOpen)]
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
@@ -16106,9 +16106,9 @@ module KORE-NATIVE
   // denotes none, and the other one an integer, which denotes one element, the sentence is false at
   // that valuation (rule t31-hook-eq-int-div-zero-fails and its mirror). A sentence whose premise
   // holds there (an axiom with premise \top states it at every valuation, the zero divisor
-  // included) then leaves the text no model, and the entry that states it is kk:t31-int-division
-  // itself (the absence at B = 0), not t340's two values (k-rust-a8, HOOKSUP: verdict hbDivs, marker
-  // hookEqDiv, the id beside t340's and t35's by the union where they hold too). Where the premise
+  // included) then leaves the text no model, kk:t836-written-facts-no-denotation's (c) in its hook form,
+  // t31's absence at B = 0 its premise, recorded and not named, not t340's two values (k-rust-a8's Q39, 2026-12-11; HOOKSUP named t31: verdict hbDivs, marker
+  // hookEqDiv, whose no model is t836's, beside t340's and t35's by the union where they hold too). Where the premise
   // fails at the zero divisor (hbAtBy's hBool(false)) the sentence states nothing there; where it
   // is not read (hNone) the valuation stays open. Both sides with no value hold there (both denote
   // none, rule t31-hook-eq-int-div-zero-holds). A division at a zero divisor inside another
@@ -20537,7 +20537,7 @@ module KORE-NATIVE
   // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
   // subsort-only text (jsonSubOwn).
   syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
-  rule s2jAside(true, _) => true   // t475 (7): a constructor production of result sort JSON, unruled
+  rule s2jAside(true, _) => true   // jsonExtended: a constructor of its own at JSON, JSONs or JSONKey (t475 (7), Q33), or a subsort t803 (6) leaves unruled
   rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false   // t475 (7), t803 (5); a8 2026-12-02
   rule s2jAside(false, false) => false
   rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))

@@ -25,10 +25,12 @@ valuation, y = 0 included. There quot(x, 0) has no value (kk:t31-int-division, s
 hook-value: at B = 0 none of the four division hooks has a value), while minus(x, 0) has one, the
 integer x. An equality holds where its two sides denote one set of elements (\equals), and here one
 denotes none and the other one element, so the sentence is false at y = 0 and that valuation alone
-denies the text a model; the entry that states the absence is t31 (k-rust-a8's ruling for c3950,
-HOOKSUP). Two entries each state that the text has no model, so the id set is their union
+denies the text a model. That is kk:t836-written-facts-no-denotation's clause (c) in its hook form,
+the element given by the written equality's other side (t836 reason (6), "Through a hook"; k-rust-a8's
+Q39, 2026-12-11, after HOOKT836, which reversed HOOKSUP's naming of t31): t31 states only the absence, and
+is the premise, recorded and not named. Two entries each state that the text has no model, so the id set is their union
 (k-rust-a8, NOMODELSET, 2026-12-02 06:50).
-The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). The run applies minus and never
+The end: nomodel("kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"). The run applies minus and never
 quot, and the end does not turn on it. No unsettled entry bears.
 What kore.k answers, and what this control kills. Since HOOKSUP and HOOKSUP2 kore.k reads INT.tdiv
 inside a hook's own sentence (kore.k section 9, rules t31-hook-eq-int-division,
@@ -41,12 +43,12 @@ quot's own equation axiom is decided false whichever symbols the sentence is an 
 '''
 
 [[end]]
-nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]
+nomodel = ["kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"]
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]
+nomodel = ["kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"]
 under = "strict"
 evidence = "argued"
