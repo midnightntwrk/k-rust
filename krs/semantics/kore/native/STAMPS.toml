@@ -49,8 +49,8 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn carries_unit("
-encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e, declared or not (t100 (4) as written governs: k-rust-a8 under DEEPREVIEW K005), at no (2) (i) shape (unit_law.rs unit_shape, (i)'s sufficient condition as kore.k's t100-unit-shape-no-form reads it)"
-open = "the (2) (i) exclusion follows k-rust-a8's ruling of 2026-12-11 (t100 (4)'s errata apply only at (2)'s form and (2) (ii) shapes), which t100's entry does not state yet; owner: ERRATA2B (kore.k's side, with RULEHASH part 2b). Restamp when the entry states it."
+encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e, at no (2) (i) shape (unit_law.rs unit_shape: (i)'s sufficient condition as kore.k's t100-unit-shape-no-form reads it, and every unit naming an e declared nowhere)"
+open = "the (2) (i) exclusion follows k-rust-a8's rulings of 2026-12-11 on BOUNDALIAS2 (t100 (4)'s errata apply only at (2)'s form and (2) (ii) shapes; an undeclared e is a (2) (i) shape, narrowing K005), which t100's entry does not state yet; owner: ERRATA2B (kore.k's side, t100-unit-any-e-marks, with RULEHASH part 2b). Restamp when the entry states it."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -83,7 +83,7 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/boundary.rs"
 item = "let unit_repaired ="
-encodes = "[ruling.kore] (2), (4)-(5): at a constructor carrying unit{}() at (2)'s form and no assoc, comm or idem, the unit law makes its no confusion false, so the boundary withholds t396's and t493's facts there; at a (2) (i) shape the attribute states nothing and the facts stand (unit_law.rs unit_shape); at every other shape (2) (ii)'s open point is Unjudged (unit-shape-open, BOUNDALIAS2, DEEPREVIEW K006); at a unit attribute naming only undeclared symbols the facts are withheld as at the law, since (4)'s errata are read there (K005)"
+encodes = "[ruling.kore] (2), (4)-(5): at a constructor carrying unit{}() at (2)'s form and no assoc, comm or idem, the unit law makes its no confusion false, so the boundary withholds t396's and t493's facts there; at a (2) (i) shape the attribute states nothing and the facts stand (unit_law.rs unit_shape); at every other shape (2) (ii)'s open point is Unjudged (unit-shape-open, BOUNDALIAS2, DEEPREVIEW K006); a unit attribute naming only undeclared symbols is a (2) (i) shape, and the facts stand"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"

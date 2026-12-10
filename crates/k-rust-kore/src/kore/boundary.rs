@@ -953,7 +953,8 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     if scope.is_empty() {
         return reading;
     }
-    let declarations = Declarations::indexed(definition);
+    let declarations = Declarations::indexed(definition)
+        .with_subsort_scope(scope.iter().map(|module| module.name.clone()));
 
     // The symbol declarations of the scope.
     let mut symbols: Vec<Declared<'_>> = Vec::new();
@@ -1285,9 +1286,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     };
     // A unit attribute withholds t396's and t493's facts unless its shape is (2) (i)'s (it
     // states nothing, and the facts stand) or another than the law's ((2) (ii)'s open point,
-    // `unit_open`). At a unit attribute naming only undeclared symbols there is no law, but
-    // t100 (4)'s errata are still read there (K005, `errata::carries_unit`), so the facts the set
-    // aside sentences wrote are not counted unstated.
+    // `unit_open`). A unit attribute naming only undeclared symbols is of a (2) (i) shape
+    // (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2): it marks nothing, no erratum is read
+    // there, and the facts stand.
     let unit_repaired = |declared: &Declared<'_>| {
         has(declared.attributes, UNIT)
             && !matches!(

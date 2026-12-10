@@ -1044,11 +1044,11 @@ endmodule []
     );
 }
 
-/// c104-kerr-unit-undeclared's shape: plus carries `unit{}(y())`, y declared nowhere. The three
-/// sentences of t100 (4)'s form are errata (K005), set aside, and the facts they wrote are not
-/// counted unstated: the text is inside.
+/// c104-kerr-unit-undeclared's shape: plus carries `unit{}(y())`, y declared nowhere. That is a
+/// t100 (2) (i) shape (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2): the unit marks nothing,
+/// no sentence is an erratum, and the facts they write stand: the text is inside.
 #[test]
-fn a_unit_attribute_naming_an_undeclared_symbol_withholds_the_errata_facts() {
+fn a_unit_attribute_naming_an_undeclared_symbol_marks_nothing() {
     let text = "[]
 module M
   sort SortS{} []
@@ -1062,6 +1062,7 @@ module M
 endmodule []
 ";
     let reading = boundary_reading(&parse(text), "M");
+    assert!(reading.repairs.is_empty(), "{:?}", reading.repairs);
     assert!(reading.outside.is_empty(), "{:?}", reading.outside);
 }
 

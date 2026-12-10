@@ -264,9 +264,7 @@ pub(crate) fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a M
 /// (2) ([`unit_shape`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UnitShape<'a> {
-    /// No `unit{}()` attribute, or only attributes `unit{}(e())` whose `e` is declared nowhere:
-    /// `c(K, e())` is then no pattern, no form of the law is a well-sorted sentence, and the
-    /// attributes state nothing ((2) (i)).
+    /// No `unit{}()` attribute.
     NoUnit,
     /// (2)'s form, `c : S, S -> S` with exactly one `unit{}(e())`, `e : -> S`: the law holds.
     Law { unit: &'a str, sort: &'a Sort },
@@ -275,6 +273,9 @@ pub enum UnitShape<'a> {
     /// and declared with no argument, and no argument sort of `c` is, or is above, `c`'s result
     /// sort, or none is, or is above, `e`'s. No form of the law is a well-sorted sentence, so the
     /// attribute states nothing and `c` heads no unit law (k-rust-a8's ruling of 2026-12-11, Q4).
+    /// Also every shape whose `unit{}(e())` attributes all name an `e` declared nowhere: `c(K,
+    /// e())` is then no pattern and no form of the law can be written (k-rust-a8's ruling of
+    /// 2026-12-11 on BOUNDALIAS2).
     Void,
     /// Every other shape: (2) (ii), where some form of the law is well sorted but none is (2)'s,
     /// and the shapes of (i) the condition above does not place (each of operand and unit fits
@@ -337,8 +338,15 @@ pub(crate) fn unit_shape_of<'a>(
         .copied()
         .filter(|attribute| unit_named(attribute).is_none_or(|e| declared(e).is_some()))
         .collect();
-    if named.is_empty() {
+    if units.is_empty() {
         return UnitShape::NoUnit;
+    }
+    // Every unit names a symbol declared nowhere: no form of the law can be written, since no
+    // sentence applies an undeclared symbol, so the attribute is of a (2) (i) shape (k-rust-a8's
+    // ruling of 2026-12-11 on BOUNDALIAS2, narrowing K005): it marks nothing at (4), and the
+    // no-confusion axioms kompile writes stand.
+    if named.is_empty() {
+        return UnitShape::Void;
     }
     if let ([attribute], true) = (units.as_slice(), sort_parameters_empty)
         && argument_sorts.len() == 2

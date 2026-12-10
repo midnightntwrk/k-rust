@@ -46,7 +46,8 @@ pub fn erratum_sentences(
     let definition =
         parse_definition(text).map_err(|error| format!("not a KORE definition: {error}"))?;
     let imported = import_closure(&definition, module_name)?;
-    let declarations = errata::Declarations::indexed(&definition);
+    let declarations = errata::Declarations::indexed(&definition)
+        .with_subsort_scope(imported.iter().map(|name| name.to_string()));
     Ok(definition
         .modules
         .iter()

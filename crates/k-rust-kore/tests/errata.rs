@@ -693,14 +693,25 @@ fn t100_errata_are_not_read_at_a_unit_shape_of_2_i() {
         Some(UnitShape::Other)
     );
     assert_eq!(unit_shape_errata(&two), ["a", "b"]);
-    // An e declared nowhere: no law is read before the shape is asked (kore.k's unitBy), and the
-    // mark is still (4)'s condition (K005).
+    // An e declared nowhere: no sentence applies it, so no form of the law can be written, a
+    // (2) (i) shape (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing K005). The
+    // axioms stand.
     let undeclared = unit_shape_text(declaration, "", "");
     assert_eq!(
         unit_shape(&Declarations::indexed(&undeclared), "c"),
-        Some(UnitShape::NoUnit)
+        Some(UnitShape::Void)
     );
-    assert_eq!(unit_shape_errata(&undeclared), ["a", "b"]);
+    assert!(unit_shape_errata(&undeclared).is_empty());
+    // The subsort relation is read over the scope a reader names: T < U is written in M, so read
+    // over M's scope the shape is (ii)'s, and over a scope without M it is (i)'s.
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&below).with_subsort_scope(["M"]), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&below).with_subsort_scope(["N"]), "c"),
+        Some(UnitShape::Void)
+    );
     // (2)'s own form.
     let law = unit_shape_text(
         "symbol c{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(e{}())]",

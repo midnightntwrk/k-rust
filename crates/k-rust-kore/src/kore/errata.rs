@@ -430,6 +430,10 @@ pub struct Declarations<'a> {
     /// The written subsort relation of the definition, closed under transitivity, computed at
     /// its first question ([`Declarations::below`]).
     subsorts: OnceLock<BTreeMap<&'a Sort, BTreeSet<&'a Sort>>>,
+    /// The modules whose subsort axioms the relation is read from: a reader of one module's
+    /// theory reads the axioms of its scope (kore.k reads them over $MODULE's), set by
+    /// [`Declarations::with_subsort_scope`]; `None` reads every module's.
+    subsort_scope: Option<BTreeSet<String>>,
 }
 
 impl<'a> Declarations<'a> {
@@ -449,7 +453,22 @@ impl<'a> Declarations<'a> {
             index: Some(index),
             aliases: Aliases::declared_in(&definition.modules),
             subsorts: OnceLock::new(),
+            subsort_scope: None,
         }
+    }
+
+    /// The same declarations, with the subsort relation read from the subsort axioms of the
+    /// modules `scope` names alone: those of the module whose theory is read and of every module
+    /// it imports, transitively. A sentence's errata and t100 (2)'s shapes are then read as that
+    /// module's theory reads them.
+    #[must_use]
+    pub fn with_subsort_scope<S: Into<String>>(
+        mut self,
+        scope: impl IntoIterator<Item = S>,
+    ) -> Self {
+        self.subsort_scope = Some(scope.into_iter().map(Into::into).collect());
+        self.subsorts = OnceLock::new();
+        self
     }
 
     /// The declarations of `definition`, scanned at each question: for one sentence.
@@ -460,6 +479,7 @@ impl<'a> Declarations<'a> {
             index: None,
             aliases: Aliases::declared_in(&definition.modules),
             subsorts: OnceLock::new(),
+            subsort_scope: None,
         }
     }
 
@@ -498,7 +518,7 @@ impl<'a> Declarations<'a> {
     #[must_use]
     pub fn below(&self, sub: &Sort, sup: &Sort) -> bool {
         self.subsorts
-            .get_or_init(|| subsort_closure(self.definition))
+            .get_or_init(|| subsort_closure(self.definition, self.subsort_scope.as_ref()))
             .get(sup)
             .is_some_and(|below| below.contains(sub))
     }
@@ -506,11 +526,15 @@ impl<'a> Declarations<'a> {
 
 /// The written subsort relation of `definition`, closed under transitivity: for each sort, the
 /// sorts below it.
-fn subsort_closure(definition: &Definition) -> BTreeMap<&Sort, BTreeSet<&Sort>> {
+fn subsort_closure<'d>(
+    definition: &'d Definition,
+    scope: Option<&BTreeSet<String>>,
+) -> BTreeMap<&'d Sort, BTreeSet<&'d Sort>> {
     let mut written: BTreeMap<&Sort, BTreeSet<&Sort>> = BTreeMap::new();
     for sentence in definition
         .modules
         .iter()
+        .filter(|module| scope.is_none_or(|scope| scope.contains(&module.name)))
         .flat_map(|module| &module.sentences)
     {
         let Sentence::Axiom { attributes, .. } = sentence else {
@@ -694,19 +718,19 @@ fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool
 }
 
 /// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
-/// a symbol applied to no argument, declared in the text or not, at a declaration of no shape
-/// kk:t100-ctor-unit [ruling.kore] (2) (i) places ([`UnitShape::Void`]).
+/// a symbol applied to no argument, at a declaration of no shape kk:t100-ctor-unit
+/// [ruling.kore] (2) (i) places ([`UnitShape::Void`]).
 ///
-/// (4)'s condition is the attribute's form, "for any e", and no entry excepts an `e` declared
-/// nowhere (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, K005). The errata's stated ground is the
+/// (4)'s condition is the attribute's form, "for any e". The errata's stated ground is the
 /// unit law, though ((4): "It states the unit law ([ruling]), with which each is false in every
 /// model of the K text"): at a (2) (i) shape no form of the law is a well-sorted sentence, the
 /// attribute states nothing, and the no-confusion axioms kompile writes contradict nothing, so
 /// they stand as the facts they state (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS2: t100 (4)'s
 /// errata apply only at (2)'s form and (2) (ii) shapes). The shape is told by (i)'s sufficient
 /// condition, as kore.k's `t100-unit-shape-no-form` tells it ([`unit_shape`]). An `e` declared
-/// nowhere is no shape that condition reads (kore.k's `unitBy` reads no law there before the
-/// condition is asked), so the mark at such an `e` is still the erratum condition.
+/// nowhere is a (2) (i) shape too (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing
+/// K005 of BOUNDALIAS): no sentence applies an undeclared symbol, so no form of the law can be
+/// written, and such a unit marks nothing at (4).
 fn carries_unit(declarations: &Declarations<'_>, symbol: &Symbol) -> bool {
     let Some((declared, _, attributes)) = declarations.sole(&symbol.name) else {
         return false;
