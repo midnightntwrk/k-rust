@@ -17,7 +17,21 @@
 #   text has no model; under closure-none and under rest (an interpretation where g has no value) it
 #   has one: R = {a}, Int the integers, g no value anywhere, S = {go, d} two elements, every axiom
 #   holding (no sentence applies g, kk:t02-step-successors' closure takes the one rewrite axiom).
-#   The end. The end is open, at kk:t787-io-world-results. Under the default reading rest, every model
+#   The result sort (DEEPREVIEW Q31 (a), K41-01; k-rust-a8, 2026-12-11). (Int) : R is not IO.getc's
+#   signature: Int passes kk:t405-hook-attribute [ruling.kore] (2)'s test, R does not, so g is
+#   kk:t207-hook-result-sort's point (7) at IO.getc's own arity. That the forms t771 allows reach R at
+#   all, as the paragraph above reads them, is t207's question there, not t787's. Under t207's
+#   hook-carries, the registry's decided default, g is the library operation at its declared signature,
+#   and no value K's text allows it (an Int, #EOF, an IOError) is an element of R, so g has no value at
+#   any argument (kk:t207-hook-result-sort [ruling.kore] (2), its result-side sentence): with t787's
+#   any-member, which asks one value of the sort at each argument, there is no model, as above; with
+#   closure-none or rest the model above stands. Under t207's rest the hook states nothing at (7):
+#   g's value is an element of R or none per interpretation, so under any-member g may be a at every
+#   argument, a model exists, and the finals are {d}. So t207 parts the end jointly with t787 (at
+#   any-member), and the strict end is open on kk:t207-hook-result-sort as well. Under the decided
+#   defaults (t207 hook-carries, t787 rest) g has no value anywhere, a model exists, and the default end
+#   {d} does not move.
+#   The end. The end is open, at kk:t787-io-world-results and kk:t207-hook-result-sort. Under the default reading rest, every model
 #   has go one element apart from d's, so go => d applies at go and gives d (kk:t02-step-successors
 #   [ruling.kore] (3)); no rewrite axiom's left side is d, so d is final: the finals are {d}.
 #   What this control checks. The whole-text check keeps an IO hook at S only where S's no-junk sentence
@@ -32,7 +46,7 @@
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); no other reading of the three states it.
 #   A rewrite axiom's right side writes the d term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
-#   So each of kk:t397-functional-attribute-alone and kk:t400-ctor-functional parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   So each of kk:t397-functional-attribute-alone and kk:t400-ctor-functional parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
