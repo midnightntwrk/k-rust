@@ -9464,13 +9464,83 @@ module KORE-NATIVE
   // closure below (elemClose: a read sentence's sorts by elemSorts, noVarSorts dropping a sort
   // variable written as a sort, a sort variable that can constrain an element, termSortVars, still
   // putting every sort in it); L's and T's own sorts are taken the same way.
+  // The set's sorts are also closed under carrier coupling (CLOSECOUPLE, rule
+  // [t423-condnf-closure-couple]). A sentence apart from the set is set aside because a model of the
+  // set's sentences and a model of the others can be put together: each sort's carrier is taken from
+  // the model whose sentences are written at it. That holds only where the two sides' carriers are
+  // independent. A sort a collection hook fixes is not independent: its carrier is fixed by its
+  // element sorts' carriers (kk:t34-collection-values: a LIST.List sort over E is the finite sequences
+  // of E's elements, a SET.Set sort the finite sets, a MAP.Map sort the finite maps from its keys to
+  // its values, a RANGEMAP.RangeMap sort the finite maps from ranges to its values). So a sentence at a
+  // collection sort constrains its element sorts and one at an element sort constrains the
+  // collections over it, with no written sentence between them: c5783's no-junk sentence at E with
+  // one generator makes E one element and SL = SET.Set over E two, so e, apart from d as c is, is
+  // c, and the fact st(e) against st(c), at SL and T, is decided though the sentence applies none of
+  // its symbols and is at none of its sorts; a sentence at SL bounding its elements would in the
+  // same way bound E's. So a collection sort in the set puts its
+  // element symbol's argument sorts in it, and a collection sort one of whose element argument sorts
+  // is in the set joins it, to a fixed point. Where kore.k reads no element symbol for a collection
+  // sort (no element{}() attribute, or one naming no declared symbol), or the symbol's argument is
+  // written with a sort variable, the carrier may follow any sort: everySort(), as njCollOver holds
+  // such a sort over every sort. Every other hook fixes a carrier that no sentence of the text
+  // changes (a domain's: INT.Int, BOOL.Bool, STRING.String and the others), or leaves it the model's
+  // (a foreign hook, rule t405-foreign-hook, as an unhooked sort), so it couples no two sorts. A
+  // written subsort pair couples A and B only through inj{A, B}'s one value, which the subsort axiom
+  // writes (kk:t399-inj-coherence-convention (2), (5)) and which applies inj{A, B} at both sorts, so
+  // the closure meets it as any sentence (native/controls/c5780-p3cut5-subsort-bound-decides).
   syntax ReadSen ::= readSen(KorePattern) [symbol(readSen)]
   syntax EverySort ::= everySort() [symbol(everySort)]
   syntax Rel ::= rel(Set, Set)                        [symbol(rel)]   // symbols, sorts
                | factRel(Ctx, KorePattern, KorePattern) [function, total, symbol(factRel)]   // the context, L, T
+               | factRelBy(Ctx, Cpl, KorePattern, KorePattern) [function, total, symbol(factRelBy)]   // .., the coupling
+  syntax Cpl ::= cpl(Map, List)                       [symbol(cpl)]   // attributes, the collection sorts
+               | cplOf(Map)                           [function, total, symbol(cplOf)]
+  syntax Set ::= coupleClose(Cpl, Map, Set)           [function, total, symbol(coupleClose)]   // the coupling, symbols, sorts
+               | coupleNext(Cpl, Map, Set, Set)       [function, total, symbol(coupleNext)]    // .., the sorts, with their partners
+               | couplePart(Map, Map, List, Set)      [function, total, symbol(couplePart)]    // attributes, symbols, collection sorts left, sorts
+               | coupleOne(KoreSort, Set, Set)        [function, total, symbol(coupleOne)]     // a collection sort, its element sorts, sorts
+               | collArgs(Map, Map, KoreSort)         [function, total, symbol(collArgs)]      // attributes, symbols, a collection sort
+               | collArgsAt(Map, KItem)               [function, total, symbol(collArgsAt)]    // symbols, the sort's attribute entry
+               | collArgsBy(Map, ElemOf)              [function, total, symbol(collArgsBy)]
+               | collArgsDecl(KItem)                  [function, total, symbol(collArgsDecl)]  // the element symbol's entry
+               | collArgsList(List)                   [function, total, symbol(collArgsList)]
+  syntax List ::= collSortsIn(Map, List)              [function, total, symbol(collSortsIn)]   // attributes, the names with attributes
   syntax Bool ::= unreadBearsOn(List, Map, Rel)         [function, total, symbol(unreadBearsOn)]
-  rule [t423-condnf-closure]: factRel(Cx, L:KorePattern, T:KorePattern)
-    => elemClose(cxSens(Cx), cxSy(Cx), rel(symsIn(L) |Set symsIn(T), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T)))
+  rule factRel(Cx, L:KorePattern, T:KorePattern) => factRelBy(Cx, cplOf(cxAt(Cx)), L, T)
+  rule [t423-condnf-closure]: factRelBy(Cx, C:Cpl, L:KorePattern, T:KorePattern)
+    => elemClose(cxSens(Cx), cxSy(Cx), C, rel(symsIn(L) |Set symsIn(T), coupleClose(C, cxSy(Cx), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T))))
+  // The collection sorts: each name with attributes (attrIds: every sort and symbol the scope
+  // declares) that a collection hook names (njCollHooked, the hooks njCollHook lists).
+  rule cplOf(At) => cpl(At, collSortsIn(At, attrIds(At)))
+  rule collSortsIn(_, .List) => .List
+  rule collSortsIn(At, ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) collSortsIn(At, L)
+    requires njCollHooked(At, N)
+  rule collSortsIn(At, ListItem(_) L) => collSortsIn(At, L) [owise]
+  rule [t423-condnf-closure-couple]: coupleClose(cpl(At, Hs), Sy, Ss) => coupleNext(cpl(At, Hs), Sy, Ss, Ss |Set couplePart(At, Sy, Hs, Ss))
+  rule coupleClose(_, _, Ss) => Ss [owise]   // not reached: cplOf gives a cpl
+  rule coupleNext(C, Sy, Ss, Ts) => #if Ts <=Set Ss #then Ss #else coupleClose(C, Sy, Ts) #fi
+  rule couplePart(_, _, .List, _) => .Set
+  rule couplePart(At, Sy, ListItem(H:KoreSort) Hs, Ss) => coupleOne(H, collArgs(At, Sy, H), Ss) |Set couplePart(At, Sy, Hs, Ss)
+  rule couplePart(At, Sy, ListItem(_) Hs, Ss) => couplePart(At, Sy, Hs, Ss) [owise]
+  // In the set, H brings its element sorts; out of it, H joins where an element sort is in it (or
+  // may be any sort, with the set holding some sort).
+  rule coupleOne(H:KoreSort, As, Ss) => As requires H in Ss
+  rule coupleOne(H:KoreSort, As, Ss) => SetItem(H)
+    requires notBool H in Ss andBool (intersectSet(As, Ss) =/=K .Set orBool (everySort() in As andBool Ss =/=K .Set))
+  rule coupleOne(_, _, _) => .Set [owise]
+  rule collArgs(At, Sy, `kore'Sort'App`(N:KoreId, .KoreSorts)) => collArgsAt(Sy, At:Map [ N ] orDefault N)
+    requires N in_keys(At)
+  rule collArgs(_, _, _) => SetItem(everySort()) [owise]   // not reached: collSortsIn lists keys of At
+  rule collArgsAt(Sy, L:List) => collArgsBy(Sy, elemOf(L, noElem))
+  rule collArgsAt(_, _) => SetItem(everySort()) [owise]   // an entry of no List: no text reaches it (the writer invariant beside idxIn)
+  rule collArgsBy(Sy, elemIs(E:KoreSymbolId)) => collArgsDecl(Sy:Map [ E ] orDefault E)
+    requires E in_keys(Sy)
+  rule collArgsBy(_, _) => SetItem(everySort()) [owise]
+  rule collArgsDecl(Sd:SymDecl) => collArgsList(njDeclArgs(Sd))
+  rule collArgsDecl(_) => SetItem(everySort()) [owise]
+  rule collArgsList(.List) => .Set
+  rule collArgsList(ListItem(S:KoreSort) L) => (#if sortVarsOf(S) ==K .Set #then SetItem(S) #else SetItem(everySort()) #fi) |Set collArgsList(L)
+  rule collArgsList(ListItem(_) L) => collArgsList(L) [owise]
   rule unreadBearsOn(Us, Sy, rel(Fs, Ss)) => unreadBears(Us, Sy, Fs, Ss)
   rule unreadBearsOn(_, _, _) => true [owise]   // not reached: factRel gives a rel
   // The split gate, one test for every split W3 makes on whether a term meets another (section 5b's
@@ -9665,8 +9735,8 @@ module KORE-NATIVE
   // [t423-condnf-unread] holds it as bearing.
   syntax List ::= njKeep(List, List, Facts, Rel)              [function, total, symbol(njKeep)]   // the gate's sentences, all of them, the facts, the element closure
   syntax Rel ::= elemRel(Ctx, KorePattern, KorePattern)       [function, total, symbol(elemRel)]
-               | elemClose(List, Map, Rel)                    [function, total, symbol(elemClose)]
-               | elemPass(List, Map, Rel, List, Bool)         [function, total, symbol(elemPass)]
+               | elemClose(List, Map, Cpl, Rel)               [function, total, symbol(elemClose)]
+               | elemPass(List, Map, Cpl, Rel, List, Bool)    [function, total, symbol(elemPass)]
   syntax Set ::= elemSorts(Map, KorePattern)                  [function, total, symbol(elemSorts)]
                | elemFactSorts(Map, KorePattern)              [function, total, symbol(elemFactSorts)]
                | elemFactSortsAll(Map, List)                  [function, total, symbol(elemFactSortsAll)]
@@ -10130,16 +10200,16 @@ module KORE-NATIVE
   // withholds the written one-way sentence, which is a written fact and holds beside it.
   rule njOneWayFree(Fu, F:KoreSymbolId) => notBool equatedSym(F) in Fu
   rule elemRel(Cx, L:KorePattern, T:KorePattern) => factRel(Cx, L, T)
-  rule elemClose(Us, Sy, R) => elemPass(Us, Sy, R, .List, false)
-  rule elemPass(.List, Sy, R, Ks, true) => elemClose(Ks, Sy, R)
-  rule elemPass(.List, _, R, _, false) => R
-  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, _)
-    => elemPass(Us, Sy, rel(Fs |Set symsIn(P), Ss |Set elemSorts(Sy, P)), Ks, true)
+  rule elemClose(Us, Sy, C, R) => elemPass(Us, Sy, C, R, .List, false)
+  rule elemPass(.List, Sy, C, R, Ks, true) => elemClose(Ks, Sy, C, R)
+  rule elemPass(.List, _, _, R, _, false) => R
+  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, C, rel(Fs, Ss), Ks, _)
+    => elemPass(Us, Sy, C, rel(Fs |Set symsIn(P), coupleClose(C, Sy, Ss |Set elemSorts(Sy, P))), Ks, true)
     requires elemMeets(Sy, P, Fs, Ss)
-  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, rel(Fs, Ss), Ks, M)
-    => elemPass(Us, Sy, rel(Fs, Ss), Ks ListItem(readSen(P)), M)
+  rule elemPass(ListItem(readSen(P:KorePattern)) Us, Sy, C, rel(Fs, Ss), Ks, M)
+    => elemPass(Us, Sy, C, rel(Fs, Ss), Ks ListItem(readSen(P)), M)
     requires notBool elemMeets(Sy, P, Fs, Ss)
-  rule elemPass(ListItem(_) Us, Sy, R, Ks, M) => elemPass(Us, Sy, R, Ks, M) [owise]
+  rule elemPass(ListItem(_) Us, Sy, C, R, Ks, M) => elemPass(Us, Sy, C, R, Ks, M) [owise]
   rule elemSorts(Sy, P:KorePattern) => elemFactSorts(Sy, P) |Set #if termSortVars(P) =/=K .Set #then SetItem(everySort()) #else .Set #fi
   rule elemMeets(Sy, P:KorePattern, Fs, Ss)
     => intersectSet(symsIn(P), Fs) =/=K .Set orBool termSortVars(P) =/=K .Set

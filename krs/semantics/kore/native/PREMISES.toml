@@ -138,6 +138,8 @@ t423-condnf-unread-sort-dropped = ["ends"]
 # CONDNFGAPS (a): an unread sentence apart from the fact's closure set aside, as before (rule
 # t423-condnf-unread's closure test restored), though it may leave the text no model.
 t423-condnf-unread-apart-set-aside-taken = ["ends"]
+# CLOSECOUPLE: the closure's sorts not closed under collection coupling (kk:t34-collection-values).
+closecouple-coupling-dropped = ["collections"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
