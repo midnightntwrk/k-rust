@@ -1417,15 +1417,15 @@ note = "right-hand side"
         );
         assert!(killers(&manifest, &stale).is_empty());
 
-        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline. The search
-        // tries it first (its baseline takes fewer polls than countdown(3)'s), so FirstKill stops
-        // at its clean kill and never runs the program that times out: Killed, with
-        // countdown-one cached. (Before the search ranked programs by their baseline's polls,
-        // countdown ran first here and this run showed FirstKill folding a clean kill above a
-        // timeout of the same call; that order no longer arises on this fixture.)
+        // countdown-one reaches countdown(1) through a chain of `unused` steps, which the
+        // mutation leaves alone, so its baseline takes more polls than countdown(3)'s and the
+        // search, ranking by the baseline's polls, runs it after the program that times out.
+        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline, and
+        // FirstKill folds the clean kill above the timeout: Killed, with countdown-one cached.
+        let chain = (0..24).fold("1".to_owned(), |inner, _| format!("unused({inner})"));
         append(
             &manifest,
-            "\n[[program]]\nid = \"countdown-one\"\ntext = \"countdown(1)\"\n",
+            &format!("\n[[program]]\nid = \"countdown-one\"\ntext = \"countdown({chain})\"\n"),
         );
         forget_outcomes(&manifest);
         let (second, ok) = search(&manifest, &mutations, &[]);
@@ -1436,7 +1436,7 @@ note = "right-hand side"
         );
         assert_eq!(
             executed(&second, "countdown-escapes"),
-            pairs(&[("countdown-one", "distinguish")])
+            pairs(&[("countdown", "timeout"), ("countdown-one", "distinguish")])
         );
         assert_eq!(
             killer_of(&manifest, &second, "countdown-escapes").as_deref(),
@@ -1473,7 +1473,7 @@ note = "right-hand side"
             calls(&fourth, "countdown-escapes"),
             vec![
                 strings(&["countdown"]),
-                strings(&["countdown-one", "countdown", "twice"])
+                strings(&["countdown", "countdown-one", "twice"])
             ]
         );
         assert_eq!(

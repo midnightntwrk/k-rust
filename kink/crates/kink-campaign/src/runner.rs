@@ -2077,6 +2077,23 @@ impl<'v> BaselineSession<'v> {
         self.slim = true;
     }
 
+    /// This session reduced to what [`Self::adopt`] takes of it: its stored baseline runs and its
+    /// counts of live and reused runs. Its baseline data, bindings, assumptions, recording, value
+    /// capture and mutant runs go: a caller that holds many sessions until it adopts them
+    /// (kink-flow `run --jobs`'s baseline pass, one session per program) holds only their runs.
+    #[must_use]
+    pub fn into_runs(self) -> Self {
+        Self {
+            assume_joined: Vec::new(),
+            baseline_data: None,
+            bindings: None,
+            last_call: CallRecording::default(),
+            capture: None,
+            mutants: MutantRuns::default(),
+            ..self
+        }
+    }
+
     /// The shared copy of `load`, the exclusion facts of the load a run was made on: the one
     /// this session already holds when it is equal, else a new one, which later runs then share.
     /// Equal facts judge alike, so sharing them changes no judgement; it stores a definition's
