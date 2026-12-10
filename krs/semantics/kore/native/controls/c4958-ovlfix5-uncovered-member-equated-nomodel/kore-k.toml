@@ -3,6 +3,7 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms), no sort below
@@ -47,4 +48,4 @@ MODULE = "C4958-OVLFIX5-UNCOVERED-MEMBER-EQUATED-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

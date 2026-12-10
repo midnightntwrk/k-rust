@@ -107,3 +107,6 @@ same_as = "kk:t472-floatformat-mpfr-precision/zero-sign#negative-sign"
 [[reading]]
 name = "negative-value"
 same_as = "kk:t472-floatformat-mpfr-precision/zero-sign#negative-value"
+
+[rules]
+hook = ["STRING.floatFormat"]

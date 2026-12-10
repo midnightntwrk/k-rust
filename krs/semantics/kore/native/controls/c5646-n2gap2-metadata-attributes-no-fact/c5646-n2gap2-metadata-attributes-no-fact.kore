@@ -1,0 +1,32 @@
+[]
+module C5646-N2GAP2-METADATA-ATTRIBUTES-NO-FACT
+  // N2GAP2: the six metadata attribute keys of D0's 2026-12-10 row, each where real output writes it: klabel and deprecated on a constructor, memo on a total function, smt-lemma on a simplification, colors and format on a rewrite axiom
+  sort SortS{} []
+  // Int and Bool are Int's and Bool's domains by their sort hooks
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortBool{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  // go carries klabel, c carries deprecated
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}(), klabel{}("start")]
+  symbol Lblc{}(SortInt{}) : SortS{} [constructor{}(), deprecated{}(), functional{}(), injective{}()]
+  // plus is INT.add and lt is INT.lt by their hooks, declared as INT declares +Int and <Int
+  hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), total{}()]
+  hooked-symbol Lbllt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), functional{}(), hook{}("INT.lt"), total{}()]
+  // f carries memo beside function, functional and total
+  symbol Lblf{}(SortInt{}) : SortInt{} [function{}(), functional{}(), memo{}(), total{}()]
+  // the constructors' sentences, as kompile writes them: one value, one way, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortInt{}, Lblc{}(X0:SortInt{})), \bottom{SortS{}}()) [constructor{}()]
+  // the functional sentences kompile writes of the three total functions
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblplus{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortBool{}, \equals{SortBool{}, R}(Val:SortBool{}, Lbllt{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblf{}(K0:SortInt{}))) [functional{}()]
+  // f(X) = X +Int 1, in kompile's form: the argument bound by the premise's \in
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, VarX:SortInt{}), \top{R}())), \equals{SortInt{}, R}(Lblf{}(X0:SortInt{}), \and{SortInt{}}(Lblplus{}(VarX:SortInt{}, \dv{SortInt{}}("1")), \top{SortInt{}}()))) []
+  // X <Int f(X) => true, a simplification carrying smt-lemma, in kompile's form
+  axiom{R} \implies{R}(\top{R}(), \equals{SortBool{}, R}(Lbllt{}(VarX:SortInt{}, Lblf{}(VarX:SortInt{})), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [simplification{}(""), smt-lemma{}()]
+  // go => c(f(2)), carrying colors and format as kompile writes them on a rule of a production that declares them
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblgo{}(), \top{SortS{}}()), \and{SortS{}}(Lblc{}(Lblf{}(\dv{SortInt{}}("2"))), \top{SortS{}}())) [colors{}("yellow"), format{}("%1 %2")]
+endmodule []

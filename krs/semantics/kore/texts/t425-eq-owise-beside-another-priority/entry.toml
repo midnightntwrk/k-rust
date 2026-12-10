@@ -105,3 +105,6 @@ reason = '''An equation's priority restricts when it is used as a rule's restric
 [ruling.kore.default_end]
 finals = ["Lblb{}()"]
 readings = { equation-owise-beside-priority = "priority-attribute" }
+
+[rules]
+attribute = ["owise", "priority"]

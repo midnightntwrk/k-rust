@@ -83,3 +83,6 @@ parameter = "constructor-overloading-function"
 reading = "overload-equal"
 decided_by = "KCore"
 reason = '''plusInt is the more specific overload of the constructor plusExp, and capN of capGas, so a term from the function is a restriction of one from the constructor (user_manual.md:378-389): plusExp(inj(i), inj(j)) is inj(plusInt(i, j)), and capGas(inj(z)) is inf (kk:t330-ovl-fun-ctor (1)). A K user who overloads + at Int and at Exp writes one operation that computes where its arguments are integers; reading the constructor as building terms of its own there would make the attribute idle at the very arguments the function was written for. plusExp heads the overload equation on its left side, the side whose value the sentence gives, so its injective{}() states nothing of plusExp beyond the sentences (row injective-attribute-meaning); plusInt, on the right, is the term the equation uses, not one it defines.'''
+
+[rules]
+attribute = ["symbol-overload"]

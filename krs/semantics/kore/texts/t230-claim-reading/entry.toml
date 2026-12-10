@@ -164,3 +164,6 @@ point = "unmentioned-counter"
 reading = "counter-any"
 decided_by = "KCore"
 reason = '''No sentence says whether a cell a claim does not mention, here the generated counter, holds one value on both sides or any value on the right (15_configurations/README.md:165-168, 183-189; kk:t230-claim-reading (e)). The frontend writes the right side's counter as a variable bound by an existential inside the right side, so the target admits any counter value (kk:t230-claim-reading [ruling.kore] (3); kcore/kcore-spec/examples/ref-kimp/claims/imp-sum-spec/spec.kore:21-29), and the Haskell backend proves the claim so written. krust writes the same, which is no evidence (it mirrors the frontend). No sentence and no implementation reads the counter as unchanged, so counter-unchanged is a mutant. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+grammar = ['claim']

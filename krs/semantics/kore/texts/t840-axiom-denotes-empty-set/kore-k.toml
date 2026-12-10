@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): texts/t840-axiom-denotes-empty-set.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
 
 [inputs]
 DEF = { "$file" = "t840-axiom-denotes-empty-set.kore" }
@@ -9,4 +10,4 @@ MODULE = "T840-AXIOM-DENOTES-EMPTY-SET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

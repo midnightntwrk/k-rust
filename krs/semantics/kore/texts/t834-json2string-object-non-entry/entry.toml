@@ -70,3 +70,6 @@ parameter = "json2string-object-non-entry"
 reading = "converted"
 decided_by = "KCore"
 reason = '''{ 1 } is a term of the unextended JSON sort, an object whose one item is the Int 1 (json.md:21-27), and json.md:35-37 says any such term can be converted to a String. RFC 8259 has no object holding an item that is no member (kk:t834-json2string-object-non-entry (2)), so here, as at Infinity, NaN and an entry standing alone, either that sentence or json.md:8-12's description of the target as JSON's syntax must yield (kk:t834-json2string-object-non-entry (3)). Row json2string-non-json-term weighs the same two sentences at those terms and keeps 35-37, the sentence that names the operation's domain, since a caller holding a term of the sort has no other way to print it and no sentence warns that it may fail. Nothing at an object changes that weighing: json.md:9-10 names where the sort's syntax departs from JSON's without naming objects, and an object's items are a list of the sort like any other. So JSON2String({ 1 }) is one string, and the row names none, as no sentence does; dropping the item or printing the array [ 1 ] would name one (kk:t834-json2string-object-non-entry (4)).'''
+
+[rules]
+hook = ["JSON.json2string"]

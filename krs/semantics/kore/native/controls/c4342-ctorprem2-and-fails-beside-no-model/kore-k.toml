@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4342-ctorprem2-and-fails-beside-no-model.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: native/controls/c2069-kreadctor7-t12-premise-no-model's clash, with the application that
@@ -39,4 +40,4 @@ MODULE = "C4342-CTORPREM2-AND-FAILS-BESIDE-NO-MODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

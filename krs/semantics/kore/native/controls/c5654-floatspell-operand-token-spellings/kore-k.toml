@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5654-floatspell-operand-token-spellings.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4522-floatsup4-t809-rem-infinite-dividend's, with c of four F arguments; the one rewrite
+#   axiom go => c(rm(+Infinity, 3.0), rm(-InfinityD, 3.0d), rm(Infinityf, 3.0F), rm(NaNd, 3.0)). By the
+#   suffix (domains.md:1484-1490) the first, second and fourth applications are of binary64 (no suffix,
+#   d, D) and the third of binary32 (f, F); each token is of the productions at domains.md:1496-1497.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The operands. +Infinity is binary64's top end and -InfinityD its bottom end, Infinityf binary32's
+#   top end, under kk:t144-float-comparisons's decided ends (registry parameter
+#   float-infinity-token-order); t90-infinity-token-spellings-one makes Infinity, +Infinity, Infinityd,
+#   InfinityD and Infinityp53x11 one element. NaNd is binary64's NaN literal, one element with NaN and
+#   NaNp53x11 (t90-nan-literal-spellings-one).
+#   The values. The first three are kk:t809-float-rem-special-operands's point infinite-dividend (no
+#   integer n makes an infinite dividend minus n times 3 a number, at either end), decided
+#   infinite-dividend-nan (registry parameter float-rem-infinite-dividend): a NaN of the operands' format
+#   whose datum no sentence names, written as the unnamed application, as at c4522. The fourth is t809's
+#   point nan-operand, decided nan-operand-nan (registry parameter float-rem-nan-operand): the unnamed
+#   application, as at c3934. Under t144's rest the infinite-dividend point does not arise as stated;
+#   under no-value readings go's step has no successor under t03's decided applied-blocks. The strict end
+#   is open on t809, t144 and t03.
+#   The default end. {c(rm(Infinityp53x11, 3.0p53x11), rm(-Infinityp53x11, 3.0p53x11),
+#   rm(Infinityp24x8, 3.0p24x8), rm(NaNp53x11, 3.0p53x11))}: each operand in its one spelling (a8's ruling
+#   of 2026-12-10, DECISIONS.md: one spelling per element), a token [-]Infinity or NaN with its format's
+#   pNxM, a number in its datum's exact expansion with pNxM, as kore.k writes a number (floatDv).
+#   What this control tells (N3EQ3's audit of the token spellings). Under
+#   t90-infinity-token-canonical-spelling-unread the first three tokens are written +Infinity, -InfinityD
+#   and Infinityf, and under t90-nan-literal-canonical-spelling-unread the fourth NaNd: each a spelling
+#   against the default's.
+
+[inputs]
+DEF = { "$file" = "c5654-floatspell-operand-token-spellings.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5654-FLOATSPELL-OPERAND-TOKEN-SPELLINGS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

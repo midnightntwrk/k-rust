@@ -62,3 +62,6 @@ parameter = "rewrite-free-set-variable"
 reading = "model-condition"
 decided_by = "KCore"
 reason = '''The axiom is in the text and holds at every valuation of its set variable, its singleton instances included, so the diagonal step a(n) => b(n) is required in every model. outside-step makes the axiom no rule of K's step while the axiom still holds; a step closure that omits it then contradicts the axiom's required instances, so outside-step has no model on t411's text. model-condition reads a step as an instance of a rule at some valuation, set variables included. The relation of exactly the diagonal steps is a model, and adding a cross edge a(n) => b(m), witnessed by the set {n, m}, is another, so it has models and keeps both the axiom and K's description of a step as a rule's application. The existential choice of a set is a condition on models because KORE has no existential set binder. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+grammar = ['\rewrites', '<set-variable>']

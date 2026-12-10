@@ -149,6 +149,34 @@
 // end alone. The wildcards are built by the binding (kastApply over a KAST variable) and printed by it.
 // Every verdict and its reasons are written to native/BOUNDARY.toml (BOUNDARY_FILE), which `--check`
 // compares as it compares the documents; a widened document's comment says so.
+// OWED (DECISIONS.md, 2026-12-09 "Mutation kills on owed values" (Q30) and 2026-12-10 "Argued value
+// end"; tracker Q37b): native/OWED.toml (OWED_FILE), FLOW.toml's `[owed]` list, names each program of
+// FLOW.toml that owes a value: its verdict is inside (unjudged owes nothing until judged, outside
+// nothing at all), and its default run's document, the no-hypothesis kore-k.toml (an entry's or a
+// control's default_end where it states one, else its strict end), states a `finals` end. The argued
+// value end is `finals` alone: a `nomodel` end is P3, which kore.k does not compute, and `open`,
+// `undetermined`, `unsupported` and `refused` are no value. A document under readings is a variant of
+// the run, not the run the boundary owes, and is never listed. The ids are kink's, each document's
+// path from the corpus root. The legacy cases are LEGACY-FLOW.toml's programs, not FLOW.toml's, and
+// that flow judges no mutant, so they are counted on stdout and listed nowhere. kink checks the
+// premise again on each run's baseline (its README, "Owed values"); this list states only what the
+// corpus records. `--check` compares OWED_FILE as it compares the documents.
+// RULED (tracker Q37c; DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel`
+// claims anything about model existence"): native/RULED.toml (RULED_FILE), FLOW.toml's `[ruled]` list,
+// names each P3_BESIDE document of FLOW.toml (a strict or default `nomodel` end beside its [[p3]]
+// record, `p3Ids`), the programs kink judges by their ruling and not by a difference from the
+// baseline's value (kink-flow's README, "Programs judged by their ruling"). Argument: the record
+// claims Mod_R = ∅. Each P2 answer such a document accepts (done, undetermined, unwritable) states its
+// claim about every model, so it holds vacuously (T3), and unsupported and open claim nothing; the
+// document owes no value (the argued value end is finals only), so T4 claims nothing there either. Two
+// accepted answers are therefore equally sound, and a mutant whose answer differs from the baseline's
+// but is still accepted detects nothing T3 or T4 requires: it must not kill. An answer the document
+// refutes (`refused`, a T1 defect; a `nomodel` naming an id outside the record, NOMODEL_BY_KIND's) is
+// a defect whatever the baseline answers, so it must still kill: kink kills there exactly where the
+// mutant's ends do not meet the document. The baseline's own answer is no reference beyond meeting
+// the document, so nothing else is lost. The program keeps counting for coverage. A document is
+// listed only where FLOW.toml runs it (OWED_DIRS, and for texts and malformed programs their strict
+// document), and never beside OWED (a finals end is no nomodel end; `--check` refuses an overlap).
 // P3_RECORD (DECISIONS.md, 2026-12-09, "No-model answers are kept"; OBLIGATIONS.md, "P3 expectations";
 // tracker 2.1, 3.11 Q13): a control's end.toml may hold `[[p3]]` records, each the claim that the text's
 // theory has no model under one run, apart from the end kore.k must answer: `nomodel`, the entries it
@@ -158,15 +186,38 @@
 // Every `nomodel` end of the strict block has a
 // record under "strict" with its set of ids, and a `nomodel` [default_end] one under "default", so that
 // such an end is never dropped: a record may stand without a `nomodel` end beside it, once kore.k's end
-// there is another, but no `nomodel` end stands without its record.
+// there is another, but no `nomodel` end stands without its record. ENTRY_P3 (a8, 2026-12-10, on P3HARNESS):
+// an entry's (texts/) and a case's (cases/) [ruling.kore] may hold the same records as
+// `[[ruling.kore.p3]]` (../SCHEMA.md 2.3, "The P3 record"), "argued" by the entry's [ruling], checked
+// against its `end` (under "strict") and its `default_end` (under "default") as a control's are. A
+// `nomodel` end under a reading (`[reading.kore.end]`, a control's block under readings) has no slot.
 // NOMODEL_BY_KIND (DECISIONS.md, 2026-12-09, Q25 (a); tracker 3.11 Q26): a `nomodel` answer is owed by its
 // kind, and its ids are P3 evidence, for which the [[p3]] record is authoritative. So a document whose end
-// is a control's strict or default `nomodel` end accepts kore.k's `nomodel(S)` for every non-empty S
+// is a control's, an entry's or a case's strict or default `nomodel` end accepts kore.k's `nomodel(S)` for every non-empty S
 // among the record's ids under that run: the recorded end first (the whole set, which P3_RECORD makes
 // the record's), then each smaller subset. kore.k naming fewer entries is a naming gap, not a wrong value
 // (T3 claims of `nomodel(S)` only that the theory has no model); naming an entry the record lacks, or
-// none, does not hold. A `nomodel` end under readings, an entry's and a case's have no record and are
-// compared exactly.
+// none, does not hold. A `nomodel` end under readings has no record and is compared exactly.
+// P3_BESIDE (OBLIGATIONS.md T3, "Consequence"; DECISIONS.md, 2026-12-09, "No-model texts"; tracker 2.1
+// and 3.11 Q37's "argued value end"; a8, 2026-12-10, for open; DECISIONS.md, 2026-12-10, "Only `nomodel`
+// claims anything about model existence", for undetermined and unwritable): the same documents, a strict or
+// default `nomodel` end beside its P3 record under that run, also accept `done(_)`, `unsupported(_)`, `open(_)`,
+// `undetermined(_)` and `unwritable(_, _)`. The record claims the theory has no model (Mod_R = ∅). A P2
+// answer claims nothing about whether a model exists: `done(Fs)` claims ⟦Fs⟧ = Fin in every model, and
+// `undetermined(E)` and `unwritable(S, E)` state their claims about every model too (T3 as ruled on
+// 2026-12-10), so with no model each meets T3 vacuously; `unsupported(T)` and `open(S)` claim nothing about
+// the finals, and such a document owes no value (an argued value end is finals only), so T4 claims nothing
+// either. The only answer that claims anything about existence is `nomodel(S)`, which NOMODEL_BY_KIND
+// judges against the record. So once
+// kore.k no longer searches the whole text for a contradiction its ground run does not reach, its answer
+// there is whatever that run computes, a value, a ticket, an open set, or an undetermined or unwritable end, and it stands beside the record, never in
+// place of it: the recorded end and the record are kept as they are. kink's `holds` on such a document
+// says only that the answer is consistent with the record. Whether the answer is the record's `nomodel`
+// or stands beside it (any other of those answers, "P3 recorded beside, P2 answered X") is information the state
+// view reports (tools/stateview.ts `p3Beside`), neither a hold against a value nor a failure. Each other
+// answer still does not hold: `refused` claims the text invalid (T1); a `nomodel` naming an id outside the record is
+// NOMODEL_BY_KIND's. A `nomodel` end with no record (one under readings) is compared as before, and named on stdout as
+// `unrecorded nomodel:`; it is P3_BESIDE's only once a record is argued for it.
 // ENDS_AGREE: two ends agree where they have one key and, for `open` and `nomodel`, one set of ids; for
 // `refused`, `unsupported` and `undetermined`, one id or ticket; for `finals`, lists of one length matched one to one,
 // each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd` as an end
@@ -1058,6 +1109,17 @@ function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | unde
   return records_;
 }
 
+// ENTRY_P3: an entry's or a case's [[ruling.kore.p3]] records, checked as a control's against its end and its
+// stated default_end; the ids of the record under the run of the end its document states, where that end
+// is nomodel.
+function entryP3(entry: Record<string, unknown>, end: End, defaultMode: boolean, where: string): string[] | undefined {
+  const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
+  const strict = endOf(kore.end, `${where} ruling.kore.end`);
+  const stated = kore.default_end === undefined ? undefined : defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`).end;
+  const records = checkP3(kore.p3, strict, stated, `${where} ruling.kore.p3`);
+  return end.nomodel === undefined ? undefined : records.get(defaultMode ? "default" : "strict");
+}
+
 // NOMODEL_BY_KIND: the non-empty subsets of a record's ids, the whole set first, then by size down,
 // each in code-unit order and the subsets of one size in the order of their ids.
 const NOMODEL_SUBSETS_MAX = 8;
@@ -1209,7 +1271,8 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     const { end: parsed, defaultMode, decided } = noHypothesisEnd(entry, `${id}/entry.toml`, registry);
     const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
     const finals = finalsOf(binding, def, modules[0], id, parsed, where);
-    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, finals, readings: [], defaultMode, ...(decided ? { decided } : {}) });
+    const p3Ids = entryP3(entry, parsed, defaultMode, `${id}/entry.toml`);
+    out.push({ id, document: STRICT_DOCUMENT, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed, finals, readings: [], defaultMode, ...(decided ? { decided } : {}), ...(p3Ids === undefined ? {} : { p3Ids }) });
   }
   const rows = (readToml(path.join(corpusRoot, "kompiled.toml")).entry ?? []) as Record<string, unknown>[];
   for (const name of sortedDirs(CASES_DIR)) {
@@ -1228,6 +1291,7 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     const module = caseMainModule(rows, name);
     if (module === undefined) throw new Refusal(`${id}: no ../kompiled.toml row naming --main-module (${CASE_TEXTS})`);
     const { end: parsed, defaultMode } = caseEnd(entry, `${id}/entry.toml`);
+    const p3Ids = entryP3(entry, parsed, defaultMode, `${id}/entry.toml`);
     const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
     const defs = new Map<string, ReturnType<Binding["KoreDefinition"]["parse"]>>();
     for (const backend of texts) {
@@ -1251,7 +1315,7 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     for (const backend of texts) {
       const text = CASE_TEXT[backend];
       const finals = finalsOf(binding, defs.get(backend)!, module, id, parsed, `${where} (the ${backend} text)`);
-      out.push({ id, document: CASE_DOCUMENT[backend], source: `${id}/entry.toml`, text, module, end: parsed, finals, readings: [], defaultMode, backend });
+      out.push({ id, document: CASE_DOCUMENT[backend], source: `${id}/entry.toml`, text, module, end: parsed, finals, readings: [], defaultMode, backend, ...(p3Ids === undefined ? {} : { p3Ids }) });
     }
   }
   for (const name of sortedDirs("malformed")) {
@@ -1357,10 +1421,26 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   return answer;
 }
 
-// BOUNDARY: kore.k's answers `unsupported(_)` and `open(_)`, `_` a KAST variable, built by the binding.
-function wildcardAnswers(binding: Binding): Kast[] {
+// BOUNDARY and P3_BESIDE: kore.k's answers `<head>(_, ..)`, one `_` per argument of the head (WILDCARD_ARITY),
+// each `_` a KAST variable, built by the binding. Each `_` is an anonymous variable, which kink's front end
+// mints fresh (kink-flow README, "anonymous variables"), so `unwritable(_, _)` matches any two arguments.
+const WILDCARD_ARITY: Record<string, number> = { done: 1, unsupported: 1, open: 1, undetermined: 1, unwritable: 2 };
+function wildcardAnswers(binding: Binding, heads: string[]): Kast[] {
   const any: Kast = { format: "KAST", version: 4, term: { node: "KVariable", name: "_" } };
-  return [binding.kastApply("unsupported", [any]), binding.kastApply("open", [any])];
+  return heads.map((h) => {
+    const arity = WILDCARD_ARITY[h];
+    if (arity === undefined) throw new Refusal(`a wildcard answer of head ${h}, whose arity WILDCARD_ARITY does not state`);
+    return binding.kastApply(h, Array.from({ length: arity }, () => any));
+  });
+}
+
+// The heads of the wildcard answers a document accepts beside its recorded end, each once, in this order:
+// P3_BESIDE's (a nomodel end beside its P3 record) done, unsupported, open, undetermined and unwritable, then
+// BOUNDARY's (outside the boundary, at an end that is not refused) unsupported and open.
+const P3_BESIDE_HEADS = ["done", "unsupported", "open", "undetermined", "unwritable"];
+function wildcardHeads(p3Beside: boolean, outside: boolean, refused: boolean): string[] {
+  const heads = [...(p3Beside ? P3_BESIDE_HEADS : []), ...(outside && !refused ? ["unsupported", "open"] : [])];
+  return heads.filter((h, i) => heads.indexOf(h) === i);
 }
 
 // BOUNDARY_FILE: native/BOUNDARY.toml, every program's verdict and reasons, sorted by program.
@@ -1405,6 +1485,60 @@ function boundaryFile(progs: Program[]): string {
   return lines.join("\n") + "\n";
 }
 
+// OWED: whether the program `p` owes a value, kink's id of its document, and native/OWED.toml.
+const OWED_FILE = "native/OWED.toml";
+const OWED_DIRS = ["texts", "malformed", CONTROLS_DIR];   // FLOW.toml's [[program]] patterns
+function owesValue(p: Program): boolean {
+  return p.boundary?.verdict === "inside" && p.document === STRICT_DOCUMENT && p.readings.length === 0 && p.end.finals !== undefined;
+}
+function owedId(p: Program): string {
+  return `${p.id}/${p.document}`;
+}
+function owedFile(progs: Program[]): string {
+  const toml = (s: string): string => JSON.stringify(s);
+  const ids = progs.filter((p) => owesValue(p) && OWED_DIRS.some((d) => p.id.startsWith(`${d}/`))).map(owedId).sort();
+  if (new Set(ids).size !== ids.length) throw new Refusal(`${OWED_FILE}: a program listed twice`);
+  return [
+    `# The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and`,
+    `# "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.`,
+    `# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: ${ids.length}.`,
+    ``,
+    `source = ${toml(`native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per ${BOUNDARY_CHECKER}`)}`,
+    `programs = [`,
+    ...ids.map((id) => `  ${toml(id)},`),
+    `]`,
+  ].join("\n") + "\n";
+}
+
+// RULED: whether the document of `p` is P3_BESIDE's and one FLOW.toml runs, and native/RULED.toml.
+const RULED_FILE = "native/RULED.toml";
+function inFlow(p: Program): boolean {
+  if (p.id.startsWith(`${CONTROLS_DIR}/`)) return /^kore-k(\..+)?\.toml$/.test(p.document);
+  return OWED_DIRS.some((d) => p.id.startsWith(`${d}/`)) && p.document === STRICT_DOCUMENT;
+}
+function ruledByRuling(p: Program): boolean {
+  return p.p3Ids !== undefined && inFlow(p);
+}
+function ruledFile(progs: Program[]): string {
+  const toml = (s: string): string => JSON.stringify(s);
+  const ids = progs.filter(ruledByRuling).map(owedId).sort();
+  if (new Set(ids).size !== ids.length) throw new Refusal(`${RULED_FILE}: a program listed twice`);
+  const owed = new Set(progs.filter((p) => owesValue(p) && OWED_DIRS.some((d) => p.id.startsWith(`${d}/`))).map(owedId));
+  const both = ids.filter((id) => owed.has(id));
+  if (both.length > 0) throw new Refusal(`${RULED_FILE}: ${both[0]} is listed in ${OWED_FILE} too (a finals end is no nomodel end)`);
+  return [
+    `# The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c): each P3_BESIDE document, a nomodel`,
+    `# end beside its [[p3]] record, whose accepted answers are equally sound. kink kills a mutant on one only where`,
+    `# the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").`,
+    `# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: ${ids.length}.`,
+    ``,
+    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record)")}`,
+    `programs = [`,
+    ...ids.map((id) => `  ${toml(id)},`),
+    `]`,
+  ].join("\n") + "\n";
+}
+
 function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, p: Program): string {
   const token = binding.kastToken(p.module, "KoreId");
   let read: Kast;
@@ -1433,15 +1567,17 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     }
   }
   const widened = p.boundary?.verdict === "outside" && p.end.refused === undefined;
-  if (widened) {
-    for (const term of wildcardAnswers(binding)) {
-      const printed = binding.printKast(term);
-      if (binding.kastFirstDifference(binding.parseKast(printed).kast, term) !== null) throw new Refusal(`${p.id}: a printed wildcard answer does not read back as the term built (BOUNDARY)`);
-      ends.push(printed);
-    }
+  const p3Beside = p.p3Ids !== undefined;
+  for (const term of wildcardAnswers(binding, wildcardHeads(p3Beside, p.boundary?.verdict === "outside", p.end.refused !== undefined))) {
+    const printed = binding.printKast(term);
+    if (binding.kastFirstDifference(binding.parseKast(printed).kast, term) !== null) throw new Refusal(`${p.id}: a printed wildcard answer does not read back as the term built (BOUNDARY, P3_BESIDE)`);
+    ends.push(printed);
   }
   const boundaryLine = !widened ? [] : [
     `# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.`,
+  ];
+  const p3Line = !p3Beside ? [] : [
+    `# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.`,
   ];
   const argument = p.argument === undefined
     ? []
@@ -1456,6 +1592,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     ...(p.defaultMode && p.backend !== undefined ? [`# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).`] : []),
     ...(p.backend !== undefined ? [`# Its text is the case's ${p.backend} kompiled text (expect.ts's rule CASE_TEXTS).`] : []),
     ...boundaryLine,
+    ...p3Line,
     ...(p.p3Ids !== undefined && p.p3Ids.length > 1 ? [`# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).`] : []),
     ...argument,
     ``,
@@ -1779,6 +1916,52 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     const got = p3Of(value, strict, def);
     report(got === want, `p3: ${name}`, got, want);
   }
+  // ENTRY_P3: an entry's [[ruling.kore.p3]] records, checked against its end as a control's.
+  const entryP3Of = (kore: Record<string, unknown>): string => {
+    try {
+      const end = endOf(kore.end, "fixture");
+      return JSON.stringify(entryP3({ ruling: { kore } }, end, false, "fixture") ?? null);
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return "refused";
+    }
+  };
+  const entryCases: [string, Record<string, unknown>, string][] = [
+    ["a nomodel end with no record", { end: nm }, "refused"],
+    ["a nomodel end with its record", { end: nm, p3: [rec("strict")] }, JSON.stringify(["kk:t836-written-facts-no-denotation"])],
+    ["a nomodel end with a record of another set", { end: nm, p3: [{ ...rec("strict"), nomodel: ["kk:t840-axiom-denotes-empty-set"] }] }, "refused"],
+    ["an open end with no record", { end: { open: ["kk:t400-ctor-functional"] } }, "null"],
+  ];
+  for (const [name, kore, want] of entryCases) {
+    const got = entryP3Of(kore);
+    report(got === want, `ENTRY_P3: ${name}`, got, want);
+  }
+  // P3_BESIDE beside BOUNDARY: the wildcard heads a document accepts after its recorded end.
+  const headCases: [string, boolean, boolean, boolean, string[]][] = [
+    ["inside, no record: none", false, false, false, []],
+    ["inside, nomodel beside its record: done, unsupported, open, undetermined and unwritable", true, false, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
+    ["outside, no record: unsupported and open", false, true, false, ["unsupported", "open"]],
+    ["outside, nomodel beside its record: done, unsupported, open, undetermined and unwritable, each once", true, true, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
+    ["outside, a refused end: none", false, true, true, []],
+  ];
+  for (const [name, p3Beside, outside, isRefused, want] of headCases) {
+    const got = JSON.stringify(wildcardHeads(p3Beside, outside, isRefused));
+    report(got === JSON.stringify(want), `P3_BESIDE: ${name}`, got, JSON.stringify(want));
+  }
+  // RULED: a P3_BESIDE document FLOW.toml runs is listed; a legacy case's, an unrecorded one's and a
+  // texts/ document other than the strict one are not.
+  const ruledCases: [string, Partial<Program>, boolean][] = [
+    ["a control's strict document beside its record", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, true],
+    ["a control's document under readings beside a record", { id: `${CONTROLS_DIR}/c1`, document: "kore-k.kk:a.r.toml", p3Ids: ["kk:a"] }, true],
+    ["a control's strict document with no record", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT }, false],
+    ["an entry's strict document beside its record", { id: "texts/t1", document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, true],
+    ["a legacy case's document beside its record", { id: `${CASES_DIR}/k1`, document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, false],
+    ["an entry's llvm document beside its record", { id: "texts/t1", document: CASE_DOCUMENT.llvm, p3Ids: ["kk:a"] }, false],
+  ];
+  for (const [name, p, want] of ruledCases) {
+    const got = ruledByRuling(p as Program);
+    report(got === want, `RULED: ${name}`, String(got), String(want));
+  }
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;
@@ -1958,6 +2141,15 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   ] as [string, TextRef, string][]) {
     const got = readsAs(text);
     report(got === want, `excerpt: ${name}`, got, want);
+  }
+  // P3_BESIDE's wildcard answers, through the binding: each head applied to one KAST variable `_` per
+  // argument (WILDCARD_ARITY), printed and read back as the term built.
+  for (const [h, arity] of [["done", 1], ["unsupported", 1], ["open", 1], ["undetermined", 1], ["unwritable", 2]] as [string, number][]) {
+    const [term] = wildcardAnswers(run.binding, [h]);
+    const t = (term as { term: { node: string; label?: { name: string }; args?: { node: string; name?: string }[] } }).term;
+    const shape = t.node === "KApply" && t.label?.name === h && t.args?.length === arity && t.args.every((a) => a.node === "KVariable" && a.name === "_");
+    const back = run.binding.kastFirstDifference(run.binding.parseKast(run.binding.printKast(term)).kast, term) === null;
+    report(shape && back, `P3_BESIDE: the wildcard answer ${h} has ${arity} argument(s), each _, and reads back`, `${shape},${back}`, "true,true");
   }
   return { failed, cases };
 }
@@ -2213,6 +2405,8 @@ function main(): number {
       p.boundary = v;
     }
     docs.set(BOUNDARY_FILE, boundaryFile(progs));
+    docs.set(OWED_FILE, owedFile(progs));
+    docs.set(RULED_FILE, ruledFile(progs));
     for (const p of progs) {
       const file = `${p.id}/${p.document}`;
       if (docs.has(file)) throw new Refusal(`${file}: written twice`);
@@ -2230,7 +2424,17 @@ function main(): number {
   for (const [id, why] of refused) process.stdout.write(`refused: ${id} (${why})\n`);
   for (const [id, why] of elsewhere) process.stdout.write(`elsewhere: ${id} (${why})\n`);
   if (skipped.size > 0) process.stdout.write(`skipped: the llvm document of ${skipped.size} cases (${NO_LLVM_TEXT})\n`);
-  const counts = `${waiting.size} waiting, ${refused.size} refused, ${elsewhere.size} elsewhere`;
+  const owing = progs.filter(owesValue);
+  const legacyOwing = owing.filter((p) => p.id.startsWith(`${CASES_DIR}/`)).length;
+  process.stdout.write(`owed: ${owing.length - legacyOwing} programs of FLOW.toml (${OWED_FILE}); ${legacyOwing} legacy cases meet the same test, listed nowhere (LEGACY-FLOW.toml judges no mutant)\n`);
+  process.stdout.write(`ruled: ${progs.filter(ruledByRuling).length} programs of FLOW.toml (${RULED_FILE}), judged by their ruling\n`);
+  // P3_BESIDE: a nomodel end with no [[p3]] record is compared exactly; it needs a record first.
+  const unrecorded = progs.filter((p) => p.end.nomodel !== undefined && p.p3Ids === undefined);
+  for (const p of unrecorded) {
+    const why = p.readings.length > 0 ? "under readings" : p.backend !== undefined ? "a case's" : p.argument !== undefined ? "a control's" : p.id.startsWith("malformed/") ? "a malformed program's" : "an entry's";
+    process.stdout.write(`unrecorded nomodel: ${p.id}/${p.document} (${why} nomodel end ${JSON.stringify(p.end.nomodel)}, no [[p3]] record: compared exactly, P3_BESIDE)\n`);
+  }
+  const counts = `${waiting.size} waiting, ${refused.size} refused, ${elsewhere.size} elsewhere, ${unrecorded.length} unrecorded nomodel`;
   if (!check) {
     if (mismatches > 0) {
       process.stdout.write(`wrote nothing: ${mismatches} default_end mismatch (${DEFAULT_END_RESTATES})\n`);

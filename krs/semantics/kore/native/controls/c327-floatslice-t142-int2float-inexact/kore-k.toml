@@ -32,6 +32,20 @@
 #   residual, i2f(16777217, 24, 8) itself. up (mutation t142-up-taken) gives 16777218.0p24x8. down agrees
 #   with nearest-even at this tie, so this control does not tell them apart; its twin
 #   c1756-kdfollowa-t142-int2float-down, at a tie whose even neighbour is the upper one, does.
+#   t03 in the strict end (CTRLT03b, 2026-12-10; a8's ruling of that day: a strict end's open set names
+#   every point the answer depends on under some combination of readings of the other open points). go's
+#   one rewrite axiom has no requires and no competitor. Of t142's readings, under rest i2f(16777217, 24,
+#   8) may have none (each interpretation gives it a value or none). In a model where i2f(16777217, 24, 8)
+#   has no value, the right side c(i2f(16777217, 24, 8)) denotes nothing, so the axiom gives go no
+#   successor (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's question:
+#   kk:t06-final-configuration states that a configuration to which no rule can be applied is final, and
+#   leaves to t03 whether a rule applies when its result has no value. Under applied-blocks go is not
+#   final, and under undefined-rhs-does-not-block it is. The end written above for rest, c(i2f(16777217,
+#   24, 8)) with its definedness condition absorbed, is the applied-blocks one: under
+#   undefined-rhs-does-not-block go would also be final in each model where i2f(16777217, 24, 8) has no
+#   value. So under rest the end depends on t03's reading, and the strict end is open on t03 beside t142.
+#   Under nearest-even (and down and up), i2f(16777217, 24, 8) has a value, t03's point is not met, and the
+#   [default_end] is unchanged.
 
 [inputs]
 DEF = { "$file" = "c327-floatslice-t142-int2float-inexact.kore" }

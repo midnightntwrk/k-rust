@@ -111,3 +111,6 @@ policy = "nonnegative-numeral-else-unstated"
 picks = ["as-integer", "unstated"]
 decided_by = "KCore"
 reason = '''A priority attribute assigns the number at which a rule or equation is tried, and those numbers start at zero and go up (user_manual.md:1726-1730), a priority being "any non-negative integer" (k-tutorial 1_basic/07_side_conditions/README.md:155). A sign and digits that name a non-negative integer name a place in that order, so a K user writing priority("+5") means the place priority("5") names, and the policy picks as-integer wherever the argument is an optional sign followed by digits whose integer is non-negative: "+5" and "+05" are 5, and "+0" and "-0" are 0 (kk:t409-priority-not-numeral#as-integer). "-1" names an integer before the order's start, and "", "x1", a lone "+" or no argument name no integer at all, so there the attribute indicates a priority, which rules out the 50 of a rule with none (1748-1749), but names no number. The policy picks unstated at every such form: the axiom has a natural number that each interpretation fixes.'''
+
+[rules]
+attribute = ["priority"]

@@ -1,0 +1,3739 @@
+{
+ "corpusn": "the denominator of N2/N3: the constructs the distinct reference kompile outputs use (n1/README.md, \"The go-ahead counts\")",
+ "source": {
+  "entries": "~/.cache/k-rust/reference-outputs/v1/entries",
+  "binding": "0.8.0+src.8d5d2775d2bf315d6cf390d24f8b63cd",
+  "definitions": 440,
+  "verdicts": {
+   "inside": 424,
+   "unjudged": 16
+  }
+ },
+ "counts": {
+  "grammar": 27,
+  "attribute": 49,
+  "hook": 255,
+  "repair": 4
+ },
+ "constructs": {
+  "a:UNIQUE'Unds'ID": {
+   "kind": "attribute",
+   "decoded": "UNIQUE_ID",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:alias'Kywd'": {
+   "kind": "attribute",
+   "decoded": "alias",
+   "definitions": 4,
+   "insideDefinitions": 3,
+   "examples": [
+    "checkSortDeclIssue3038.k",
+    "test.k",
+    "iele.k"
+   ]
+  },
+  "a:anywhere": {
+   "kind": "attribute",
+   "decoded": "anywhere",
+   "definitions": 20,
+   "insideDefinitions": 9,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:assoc": {
+   "kind": "attribute",
+   "decoded": "assoc",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:binder": {
+   "kind": "attribute",
+   "decoded": "binder",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "lambda.k"
+   ]
+  },
+  "a:cell": {
+   "kind": "attribute",
+   "decoded": "cell",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:colors": {
+   "kind": "attribute",
+   "decoded": "colors",
+   "definitions": 4,
+   "insideDefinitions": 4,
+   "examples": [
+    "imp.k",
+    "imp.k",
+    "?"
+   ]
+  },
+  "a:concat": {
+   "kind": "attribute",
+   "decoded": "concat",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:concrete": {
+   "kind": "attribute",
+   "decoded": "concrete",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:constructor": {
+   "kind": "attribute",
+   "decoded": "constructor",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:cool": {
+   "kind": "attribute",
+   "decoded": "cool",
+   "definitions": 58,
+   "insideDefinitions": 49,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:cool-like": {
+   "kind": "attribute",
+   "decoded": "cool-like",
+   "definitions": 75,
+   "insideDefinitions": 65,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:deprecated": {
+   "kind": "attribute",
+   "decoded": "deprecated",
+   "definitions": 3,
+   "insideDefinitions": 3,
+   "examples": [
+    "kmir.md",
+    "kmir.md",
+    "kmir.md"
+   ]
+  },
+  "a:element": {
+   "kind": "attribute",
+   "decoded": "element",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:format": {
+   "kind": "attribute",
+   "decoded": "format",
+   "definitions": 18,
+   "insideDefinitions": 18,
+   "examples": [
+    "imp.k",
+    "imp.k",
+    "imp.k"
+   ]
+  },
+  "a:freshGenerator": {
+   "kind": "attribute",
+   "decoded": "freshGenerator",
+   "definitions": 351,
+   "insideDefinitions": 336,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:function": {
+   "kind": "attribute",
+   "decoded": "function",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:functional": {
+   "kind": "attribute",
+   "decoded": "functional",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:hasDomainValues": {
+   "kind": "attribute",
+   "decoded": "hasDomainValues",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:hook": {
+   "kind": "attribute",
+   "decoded": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:idem": {
+   "kind": "attribute",
+   "decoded": "idem",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:impure": {
+   "kind": "attribute",
+   "decoded": "impure",
+   "definitions": 351,
+   "insideDefinitions": 336,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:injective": {
+   "kind": "attribute",
+   "decoded": "injective",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:klabel": {
+   "kind": "attribute",
+   "decoded": "klabel",
+   "definitions": 13,
+   "insideDefinitions": 10,
+   "examples": [
+    "test.k",
+    "test.k",
+    "verification.k"
+   ]
+  },
+  "a:label": {
+   "kind": "attribute",
+   "decoded": "label",
+   "definitions": 259,
+   "insideDefinitions": 248,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "a:macro": {
+   "kind": "attribute",
+   "decoded": "macro",
+   "definitions": 46,
+   "insideDefinitions": 35,
+   "examples": [
+    "verif.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:memo": {
+   "kind": "attribute",
+   "decoded": "memo",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "a:nat": {
+   "kind": "attribute",
+   "decoded": "nat",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:no-evaluators": {
+   "kind": "attribute",
+   "decoded": "no-evaluators",
+   "definitions": 19,
+   "insideDefinitions": 17,
+   "examples": [
+    "test.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "a:non-executable": {
+   "kind": "attribute",
+   "decoded": "non-executable",
+   "definitions": 4,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:org'Stop'kframework'Stop'attributes'Stop'Location": {
+   "kind": "attribute",
+   "decoded": "org.kframework.attributes.Location",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:org'Stop'kframework'Stop'attributes'Stop'Source": {
+   "kind": "attribute",
+   "decoded": "org.kframework.attributes.Source",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:owise": {
+   "kind": "attribute",
+   "decoded": "owise",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:preserves-definedness": {
+   "kind": "attribute",
+   "decoded": "preserves-definedness",
+   "definitions": 236,
+   "insideDefinitions": 229,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "split.k"
+   ]
+  },
+  "a:priority": {
+   "kind": "attribute",
+   "decoded": "priority",
+   "definitions": 38,
+   "insideDefinitions": 33,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "a:simplification": {
+   "kind": "attribute",
+   "decoded": "simplification",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:smt-hook": {
+   "kind": "attribute",
+   "decoded": "smt-hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:smt-lemma": {
+   "kind": "attribute",
+   "decoded": "smt-lemma",
+   "definitions": 6,
+   "insideDefinitions": 6,
+   "examples": [
+    "verif.k",
+    "kmir.md",
+    "kmir.md"
+   ]
+  },
+  "a:smtlib": {
+   "kind": "attribute",
+   "decoded": "smtlib",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:sortInjection": {
+   "kind": "attribute",
+   "decoded": "sortInjection",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:subsort": {
+   "kind": "attribute",
+   "decoded": "subsort",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:symbol'Kywd'": {
+   "kind": "attribute",
+   "decoded": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:symbol-overload": {
+   "kind": "attribute",
+   "decoded": "symbol-overload",
+   "definitions": 18,
+   "insideDefinitions": 8,
+   "examples": [
+    "test.k",
+    "test.k",
+    "simple-typed-dynamic.md"
+   ]
+  },
+  "a:symbolic": {
+   "kind": "attribute",
+   "decoded": "symbolic",
+   "definitions": 221,
+   "insideDefinitions": 219,
+   "examples": [
+    "hook-boundaries.k",
+    "split.k",
+    "split.k"
+   ]
+  },
+  "a:token": {
+   "kind": "attribute",
+   "decoded": "token",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:topCellInitializer": {
+   "kind": "attribute",
+   "decoded": "topCellInitializer",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:total": {
+   "kind": "attribute",
+   "decoded": "total",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:unit": {
+   "kind": "attribute",
+   "decoded": "unit",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "a:update": {
+   "kind": "attribute",
+   "decoded": "update",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-attributes": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-definition": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-module": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-and": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-application": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-bottom": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-ceil": {
+   "kind": "grammar",
+   "definitions": 271,
+   "insideDefinitions": 269,
+   "examples": [
+    "hook-boundaries.k",
+    "split.k",
+    "split.k"
+   ]
+  },
+  "g-pattern-dv": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-element-variable": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-equals": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-exists": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-implies": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-in": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-not": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-or": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-rewrites": {
+   "kind": "grammar",
+   "definitions": 340,
+   "insideDefinitions": 327,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-set-variable": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-pattern-top": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-alias": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-axiom": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-hooked-sort": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-hooked-symbol": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-import": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-sort": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sentence-symbol": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sort-application": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "g-sort-variable": {
+   "kind": "grammar",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.Bool": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.and": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.andThen": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.eq": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.implies": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.ne": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.not": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.or": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.orElse": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BOOL.xor": {
+   "kind": "hook",
+   "definitions": 372,
+   "insideDefinitions": 356,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:BUFFER.StringBuffer": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 5,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "h:BUFFER.concat": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 5,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "h:BUFFER.empty": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 5,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "h:BUFFER.toString": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 5,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "h:BYTES.Bytes": {
+   "kind": "hook",
+   "definitions": 40,
+   "insideDefinitions": 33,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.bytes2hex": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.bytes2int": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.bytes2string": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.concat": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.empty": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.get": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "optimizations.md"
+   ]
+  },
+  "h:BYTES.getMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:BYTES.int2bytes": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.length": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.lengthMInt": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.memset": {
+   "kind": "hook",
+   "definitions": 9,
+   "insideDefinitions": 9,
+   "examples": [
+    "hook-boundaries.k",
+    "hook-boundaries.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:BYTES.padLeft": {
+   "kind": "hook",
+   "definitions": 24,
+   "insideDefinitions": 21,
+   "examples": [
+    "hook-boundaries.k",
+    "verif.k",
+    "test.k"
+   ]
+  },
+  "h:BYTES.padLeftMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:BYTES.padRight": {
+   "kind": "hook",
+   "definitions": 24,
+   "insideDefinitions": 21,
+   "examples": [
+    "hook-boundaries.k",
+    "verif.k",
+    "test.k"
+   ]
+  },
+  "h:BYTES.padRightMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:BYTES.replaceAt": {
+   "kind": "hook",
+   "definitions": 15,
+   "insideDefinitions": 12,
+   "examples": [
+    "hook-boundaries.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:BYTES.replaceAtMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:BYTES.reverse": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.string2bytes": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:BYTES.substr": {
+   "kind": "hook",
+   "definitions": 8,
+   "insideDefinitions": 5,
+   "examples": [
+    "test.k",
+    "kmir.md",
+    "kmir.md"
+   ]
+  },
+  "h:BYTES.substrMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:BYTES.update": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "optimizations.md"
+   ]
+  },
+  "h:BYTES.updateMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:FFI.call": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:FFI.call_variadic": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:FLOAT.Float": {
+   "kind": "hook",
+   "definitions": 137,
+   "insideDefinitions": 126,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:FLOAT.abs": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.add": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.atan": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.ceil": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.cos": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.div": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.eq": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.exp": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.exponent": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.exponentBits": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.float2int": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.floor": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.ge": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.gt": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.int2float": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.isNaN": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.le": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.lt": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.max": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.maxValue": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.min": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.mul": {
+   "kind": "hook",
+   "definitions": 3,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.md",
+    "float-mul.k",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.neg": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.precision": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.rat2float": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "h:FLOAT.root": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.round": {
+   "kind": "hook",
+   "definitions": 3,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.md",
+    "float-mul.k",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.sign": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.sin": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:FLOAT.sub": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.md",
+    "test.md"
+   ]
+  },
+  "h:FLOAT.trunc": {
+   "kind": "hook",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:INT.Int": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.abs": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.add": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.and": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.bitRange": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.ediv": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.emod": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.eq": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.ge": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.gt": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.le": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.log2": {
+   "kind": "hook",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "h:INT.lt": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.max": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.min": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.mul": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.ne": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.not": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.or": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.pow": {
+   "kind": "hook",
+   "definitions": 17,
+   "insideDefinitions": 16,
+   "examples": [
+    "hook-boundaries.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:INT.powmod": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:INT.rand": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rand.k"
+   ]
+  },
+  "h:INT.shl": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.shr": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.signExtendBitRange": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.srand": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rand.k"
+   ]
+  },
+  "h:INT.sub": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.tdiv": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.tmod": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:INT.xor": {
+   "kind": "hook",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:IO.close": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.getc": {
+   "kind": "hook",
+   "definitions": 17,
+   "insideDefinitions": 13,
+   "examples": [
+    "test.k",
+    "simple-typed-dynamic.md",
+    "io.k"
+   ]
+  },
+  "h:IO.log": {
+   "kind": "hook",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:IO.logString": {
+   "kind": "hook",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:IO.mkstemp": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.open": {
+   "kind": "hook",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:IO.putc": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.read": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.remove": {
+   "kind": "hook",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:IO.seek": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.system": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.tell": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:IO.traceTerm": {
+   "kind": "hook",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:IO.write": {
+   "kind": "hook",
+   "definitions": 20,
+   "insideDefinitions": 15,
+   "examples": [
+    "test.k",
+    "test.k",
+    "simple-typed-dynamic.md"
+   ]
+  },
+  "h:KEQUAL.eq": {
+   "kind": "hook",
+   "definitions": 352,
+   "insideDefinitions": 337,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:KEQUAL.ite": {
+   "kind": "hook",
+   "definitions": 352,
+   "insideDefinitions": 337,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:KEQUAL.ne": {
+   "kind": "hook",
+   "definitions": 352,
+   "insideDefinitions": 337,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:KREFLECTION.kompiledDir": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 2,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:KREFLECTION.printKORE": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:KRYPTO.blake2compress": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.bn128add": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.bn128ate": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.bn128g2valid": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.bn128mul": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.bn128valid": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.ecdsaPubKey": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.ecdsaRecover": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.keccak256": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.keccak256raw": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.ripemd160": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.sha256": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.sha256raw": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KRYPTO.verifyKZGProof": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:KVAR.KVar": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "lambda.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.List": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.concat": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.element": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.fill": {
+   "kind": "hook",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.get": {
+   "kind": "hook",
+   "definitions": 19,
+   "insideDefinitions": 15,
+   "examples": [
+    "test.k",
+    "collections.k",
+    "collections.k"
+   ]
+  },
+  "h:LIST.getMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:LIST.in": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.make": {
+   "kind": "hook",
+   "definitions": 8,
+   "insideDefinitions": 5,
+   "examples": [
+    "kmir.md",
+    "arr.k",
+    "kmir.md"
+   ]
+  },
+  "h:LIST.push": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.range": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "kmir.md",
+    "kmir.md",
+    "kmir.md"
+   ]
+  },
+  "h:LIST.size": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.sizeMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:LIST.unit": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:LIST.update": {
+   "kind": "hook",
+   "definitions": 11,
+   "insideDefinitions": 7,
+   "examples": [
+    "test.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "h:LIST.updateAll": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 5,
+   "examples": [
+    "kmir.md",
+    "arr.k",
+    "kmir.md"
+   ]
+  },
+  "h:LIST.updateMInt": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:MAP.Map": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.concat": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.difference": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.element": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.in_keys": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.inclusion": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.keys": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.keys_list": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:MAP.lookup": {
+   "kind": "hook",
+   "definitions": 435,
+   "insideDefinitions": 419,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.lookupOrDefault": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.remove": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.removeAll": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.size": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.unit": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.update": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.updateAll": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MAP.values": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:MINT.MInt": {
+   "kind": "hook",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.MInt2bytes": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.add": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.and": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.ashr": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:MINT.bitwidth": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.bytes2MInt": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.eq": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.integer": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.mul": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.ne": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.neg": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.not": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.or": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.pow": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.round": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.sdiv": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:MINT.sext": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.sge": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.sgt": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.shl": {
+   "kind": "hook",
+   "definitions": 2,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.sle": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.slt": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.smax": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.smin": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.srem": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k"
+   ]
+  },
+  "h:MINT.sub": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.svalue": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.uge": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.ugt": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.ule": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.ult": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.umax": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.umin": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.uvalue": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:MINT.xor": {
+   "kind": "hook",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "h:RANGEMAP.RangeMap": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.concat": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.difference": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.elementRng": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.in_keys": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.inclusion": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.keys": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.lookupOrDefault": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.size": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.unit": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:RANGEMAP.updateAll": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "h:SET.Set": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.concat": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.difference": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.element": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.in": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.inclusion": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.intersection": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.list2set": {
+   "kind": "hook",
+   "definitions": 9,
+   "insideDefinitions": 8,
+   "examples": [
+    "no-dup-rules.k",
+    "verification.k",
+    "kmir.md"
+   ]
+  },
+  "h:SET.set2list": {
+   "kind": "hook",
+   "definitions": 9,
+   "insideDefinitions": 8,
+   "examples": [
+    "no-dup-rules.k",
+    "verification.k",
+    "kmir.md"
+   ]
+  },
+  "h:SET.size": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.union": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:SET.unit": {
+   "kind": "hook",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.String": {
+   "kind": "hook",
+   "definitions": 158,
+   "insideDefinitions": 142,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.base2string": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "h:STRING.chr": {
+   "kind": "hook",
+   "definitions": 28,
+   "insideDefinitions": 22,
+   "examples": [
+    "hook-boundaries.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "h:STRING.concat": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.countAllOccurrences": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.eq": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.find": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.findChar": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.float2string": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.ge": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.gt": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.int2string": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.le": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.length": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.lt": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.ne": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.replace": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.replaceAll": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.replaceFirst": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.rfind": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.rfindChar": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.string2base": {
+   "kind": "hook",
+   "definitions": 6,
+   "insideDefinitions": 4,
+   "examples": [
+    "no-dup-rules.k",
+    "a.k",
+    "test.md"
+   ]
+  },
+  "h:STRING.string2int": {
+   "kind": "hook",
+   "definitions": 18,
+   "insideDefinitions": 14,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "simple-typed-dynamic.md"
+   ]
+  },
+  "h:STRING.string2token": {
+   "kind": "hook",
+   "definitions": 101,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.substr": {
+   "kind": "hook",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "h:STRING.token2string": {
+   "kind": "hook",
+   "definitions": 97,
+   "insideDefinitions": 87,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "h:SUBSTITUTION.substOne": {
+   "kind": "hook",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "lambda.k"
+   ]
+  },
+  "r:kk:t100-ctor-unit": {
+   "kind": "repair",
+   "definitions": 4,
+   "insideDefinitions": 0,
+   "examples": [
+    "kool-typed-dynamic.md",
+    "kool-untyped.md",
+    "simple-typed-static.md"
+   ]
+  },
+  "r:kk:t35-set-concat-overlap": {
+   "kind": "repair",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "r:kk:t446-cell-collection-nojunk-erratum": {
+   "kind": "repair",
+   "definitions": 40,
+   "insideDefinitions": 32,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "r:t493-same-head-anywhere": {
+   "kind": "repair",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "simple-typed-dynamic.md",
+    "fun-untyped.md",
+    "simple-untyped.md"
+   ]
+  }
+ },
+ "definitions": [
+  {"sha256":"ad1ef33c884cf6668315b2830b828f58f5849fd144042dcb4c9b9f0b35ba82ec","source":"test.k","cacheEntry":"00/0034667a3995a695aec9f0d375334c6226ff4bf07d37a79400adbb8582da478f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":735088},
+  {"sha256":"9d7749ceb8833f492b18fd9fd4d3d6404ba6380f214e3281f177f8e0bf70cce9","source":"no-dup-rules.k","cacheEntry":"00/0059ffbf14bae9d8952b18e790ed1de24187b0609177b4f998357af032a113d4","main":"NO-DUP-RULES","mainFrom":"root","verdict":"inside","bytes":272900},
+  {"sha256":"85bef684dc3ab4d885672c5457c4918666b3c8270ad21d1186cb02ef12b29264","source":"test.k","cacheEntry":"00/007c7a54876fc925d359f1e001f3e4604d7c1e0705be9a0c67fbc4047a8d0df4","main":"TEST","mainFrom":"root","verdict":"inside","bytes":743572},
+  {"sha256":"75f90f01ff39de1d9d78a53c72b22df58fae3f00792631e7d7c09f34a4291a81","source":"test.k","cacheEntry":"00/00a39997af5977aaabab85794c6cb2b2c3e1fd257750961b5b24fd06e4776c64","main":"TEST","mainFrom":"root","verdict":"inside","bytes":174661},
+  {"sha256":"e4fbf2d8f4ccd9aeb57205a501ac5c34c889635d06977b921d2310b07dea029a","source":"hook-boundaries.k","cacheEntry":"00/00b47130d7d2f75abaafdf6f9ecc43b31b180070dd176cc415c94373e3dfd427","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842000},
+  {"sha256":"43420feb791e8712d616065f7952b4fac4e0ba3e22b425f2ac5f0350b28ba2e2","source":"split.k","cacheEntry":"01/01a2b1322b39847f9657c0cf7c44cb85dcd2f26cea913d7c4058a5e91b77358f","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":257981},
+  {"sha256":"cc74ead384f9e1e3109a6743fe624c1bda31b98ccd29f50d0232b922ec513c80","source":"test.k","cacheEntry":"05/0545676370d4c6bc8d376ccf0d732da81f6d7374be3a415be39e1a465f5210b5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":263602},
+  {"sha256":"ff916924e22c761758cf9dd67cecdd13a1929a0d458d96fba3b251375c081542","source":"test.k","cacheEntry":"05/05b63c5fa2978dac4f7667f3e126903cafef7092a5cc179fb5b331739bce49bf","main":"TEST","mainFrom":"root","verdict":"inside","bytes":98381},
+  {"sha256":"fa7e5e9c4fef364590f52b32a4035f28702b1d385d86879139683fbd7338645e","source":"test.k","cacheEntry":"06/0645f621a2548117d1bedaf8a80e184b646a1f9e0be21c7cee0745c52339f6c5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":770286},
+  {"sha256":"370859da0919aa23a4e3151e1899e660afdbe876ec6935f67925711bfd785a92","source":"split.k","cacheEntry":"06/064f4440a27630a8458b815e4bedc55ee4af00a15531aaf930f986490c43f6dc","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":257935},
+  {"sha256":"412df551b5af8691b83ea56a002b138f979aa37e350399b226f773d6ac7a6314","source":"verif.k","cacheEntry":"06/068b19a4bab097265dc534ffac958fda984761c342dd0b5d6b654725abf7f03e","main":"VERIF","mainFrom":"root","verdict":"inside","bytes":303880},
+  {"sha256":"c5c37f891824d22a53019835a03083b0bb460595e76f43604f47d023e2404197","source":"test.k","cacheEntry":"07/07203b8f4d4a87506159ba93c4c5694f5edf9f3295bd8630ecd9c435d85cbff9","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242568},
+  {"sha256":"3919feef8ff975e73b01fd20e2b5536d7c76196365158ecdf03732f9b7c469e0","source":"kast-in.k","cacheEntry":"07/07443d46aa0b3acf29e6bfc316dcc41d03a40a8bfacac6d87ecac74236e5d377","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":94822},
+  {"sha256":"8cedbd320acdd45f1b45dd58b7c4f876eedd22cbad12ffd3e7681432b15adedd","source":"test.k","cacheEntry":"07/07bde3dcd2247eb0a809a1136c708970f4754f74032d1879979c335f1086a37b","main":"TEST","mainFrom":"root","verdict":"inside","bytes":238071},
+  {"sha256":"b17a4b56ae3b94c8eb5786420c54c1bed46a04e6ad94fd5cd2006f339a281e73","source":"test.k","cacheEntry":"08/08235b9064d8da140dc258ce05ff058800f505f5a31d3f599e0d80e1ca307ae3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":715900},
+  {"sha256":"68abb80d90f8bbf113b396da1ff99642b6c0349e33801fc6c5e7bc6a0ddba071","source":"test.k","cacheEntry":"08/084272161c21b4b4a41bbb335600579f12e3e17139e3309969117c2bc2aaa826","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":307487},
+  {"sha256":"0e7aad57c2b2daeb781a2a003b69ac163255b5fb0dc9503fd2a6763a2054fb98","source":"test.k","cacheEntry":"08/088bb9ca7db8ea43d9d8e98f4b94cba6328b9783d603d65a4fca91def7588318","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327193},
+  {"sha256":"d76e0a01485ed697635cb8784788e6cda4e5b7056cd4f887ae8a7bb18a9e59c5","source":"hook-boundaries.k","cacheEntry":"09/094b717f6abb4b83acc75605aa87986837b6cd1756136574b747d2c895b1e7c2","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842192},
+  {"sha256":"1fdb6b5fbd0ac8a346b2bd12bb83cac4fff2ff306d3970c4347be30a56fca464","source":"test.k","cacheEntry":"09/094f8ade59d7cb8243226ce960ef3186796a1e8bb1f6fa2f7cd445660d35c522","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144626},
+  {"sha256":"9e65a1e385b283b99cd384cc4790ba9fc773a2e7aa88349383b0cddf113cd17d","source":"test.k","cacheEntry":"09/09dbb501ddbaabc73aec81341d3000aed4079d58192e53c6d17e950d61fda140","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873461},
+  {"sha256":"06919a8a70953e8e7ebd85224977f3d5315c8c386e0014a316eacf89cca53fa7","source":"hook-boundaries.k","cacheEntry":"09/09ee94dea0264347ce001559816c2f7b2fbb3a14f98f547b5afabfafbb4caf1d","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842360},
+  {"sha256":"c13688a0223f390da78b588991a38c4859a29f52b1daa498bd72b92b22cf1f7b","source":"collections.k","cacheEntry":"0a/0a2b806522c930d148da07e99575f1a208e61cd1ed8f79dca629a29edc0fdee2","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263205},
+  {"sha256":"131cd444f0ff30faf5a2a6c28be964524a08b3c95e5e2bc39c36c70d7d8b08de","source":"test.k","cacheEntry":"0a/0a8dcc54239cc7898453c690f5ccec5b1b1a2d0c0c2a2d7170007b2d827df8d7","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858163},
+  {"sha256":"32006aa5ead740e26657f2be74bccbddd8fce2d430b8164a21a816743f642ef7","source":"test.k","cacheEntry":"0b/0b052ab2da5930f8a584cf71d1b781836801a764361eb7dfbe48ab09e17233c0","main":"TEST","mainFrom":"root","verdict":"inside","bytes":782180},
+  {"sha256":"d6e4fd623663468d0e0ccb6bd4b31c6217fc6d161bea1a109f67baf94661f79b","source":"test.k","cacheEntry":"0b/0b9d110079a240511a575e5735b74a26566b8ed57643ccd5b101aefb9622d1e3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":84447},
+  {"sha256":"09e8a38db4bac3f4bfa9dae24d2bed371bf751e893a088e8acd72d2aa603dc40","source":"test.k","cacheEntry":"0b/0ba3f7f1f064eb94f060f9e7cd60e42678c91e96661af31b492eeb8aeba421c8","main":"TEST","mainFrom":"root","verdict":"inside","bytes":96189},
+  {"sha256":"81d7fdbb8f851b87d3f66537575ef0ad538039346c6e6694d22e5f8f9c400500","source":"test.k","cacheEntry":"0b/0ba7ac77e2960269478d15f4fa003f65e373a033984c7ae477b7b3fabe9eabf6","main":"TEST","mainFrom":"root","verdict":"inside","bytes":244004},
+  {"sha256":"515d1d24b7c77a3126218cfbc7940a9cd0379c7eafb38227c22c2daab3cb0405","source":"test.k","cacheEntry":"0c/0c41e6503955cbee55b7fe828e0591144935f9c66c61d31bdffc42050c717f8a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":249352},
+  {"sha256":"caa7bec653bd52e970ab0abf914b8d562b65c9db8c8b1768e40aeda27730d921","source":"llvm-int.k","cacheEntry":"0d/0dcd660902ff1c76d71a96ea6f82ea01ba4b8fe084e055c17b90e652f5f37b72","main":"LLVM-INT","mainFrom":"root","verdict":"inside","bytes":166298},
+  {"sha256":"39796b8830aba57b1449152b5574e8e535ac1861b846edc6451c626b8d16d909","source":"test.k","cacheEntry":"0d/0df16d0e60c91af542d17ff6e17f9cd21babb7de71779531736b55131b07c0f5","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239540},
+  {"sha256":"2498bfde4e5ded963069cdea6071801ca46780658b75faf19b7e2fae95568f79","source":"test.k","cacheEntry":"10/100c5609ca348249bff7ceb08a3d0756834e917bf1cd27b2bb0c2273675af45b","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327085},
+  {"sha256":"c258a53e37ce8c7ece8598f4966130559ab8e98785669cb01821afc2d2857e14","source":"test.k","cacheEntry":"10/1079356dc58760ed8528406b22c414bfc75741c2e2bd7ca1628475474cfae6d9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":241480},
+  {"sha256":"09c12beceac549b26a4636448549ab4822c41333fa7a1c31f7054a0f3e67a667","source":"test.k","cacheEntry":"10/10d7c4b065348e45ff7ecc61d29b3c86c1e1d32b38a11f91775341c656086550","main":"TEST","mainFrom":"root","verdict":"inside","bytes":286802},
+  {"sha256":"31afe6bb8aeb7aa41708ddcf1c6de4530128773aa641ed3d4b2f0b2548b0296b","source":"test.k","cacheEntry":"11/1192e760d1d05c3e084310e16dbe7bab6cc6ac0f45ccbc6f84c03c8311edc736","main":"TEST","mainFrom":"root","verdict":"inside","bytes":247864},
+  {"sha256":"5a50e0661933163182f8a8bfab67e58b5fe906679633e61401fb9654af474125","source":"test.k","cacheEntry":"12/122023114f439b98979a48a94060f14ac9ca584b9c9af454e3dd63183d2039d9","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873237},
+  {"sha256":"db602fef37a0daa8585f82fe89c8f08d6ee0aeaa7cab6ed3cf01893c8339e611","source":"checkCellSortDeclOKIssue.k","cacheEntry":"12/12268e1f01f5e31bc6ee1082848ed7d85c9f981e497830dd9cdfbba8eff45b45","main":"CHECKCELLSORTDECLOKISSUE","mainFrom":"root","verdict":"inside","bytes":212314},
+  {"sha256":"ed07d1bb74c3abd5b9498dbd543d7c70be70ae641686b981bb427b2d3d0df305","source":"test.k","cacheEntry":"12/12e1bdf76d50e6d31b6021cc5dc4cc5d879df4cfe760acdfed1d69def6070af3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":727328},
+  {"sha256":"d6d9165e3b2ac00063ba31e045dd69bde073d3a503a34c37cb1732d5c1b0f2c9","source":"verification.k","cacheEntry":"13/13523d4549957429b328050fdd29f556c558f203a8e1298de442f239e82516b7","main":"VERIFICATION","mainFrom":"root","verdict":"inside","bytes":1329020},
+  {"sha256":"27eef995c86af0f6fad4380f4d1dc8ad2da61ad00e628ae6c5aaf203f6de7bb0","source":"test.k","cacheEntry":"13/136aeefc3d61d2d5b9b12b1fcc12e7aaf67bbcb3acee1dee44dd8d482d6f7489","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327085},
+  {"sha256":"6202cc1ab4ce5e78e0786325096b65939f51d1947eae126f885c772ab4e69f56","source":"test2.k","cacheEntry":"13/137bbeeee67cf7ccfb18b041f9334002a39587ea406936a3e7b8538b39b6fe7e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":156994},
+  {"sha256":"9ed30b3cde82f1a543c130a3ef272d6be043a59868d45d8500832083c04b821a","source":"test.k","cacheEntry":"13/13fb39cb16390d1527d8e4f209e68ff63040de82ded9d934fb9789090def2266","main":"TEST","mainFrom":"root","verdict":"inside","bytes":811335},
+  {"sha256":"35e95fe51f4eca335a730e6e68c28aeb5297df22c234b2b52dcbb7f15647fab3","source":"existsLHSBoundPass.k","cacheEntry":"15/155e69ce01f95797da5c8ca8867771f8aaccdaa8f17ec4be7d8e6f89430612c4","main":"EXISTSLHSBOUNDPASS","mainFrom":"root","verdict":"inside","bytes":163609},
+  {"sha256":"98f82da9a602f7a6a458c31ee9b0a35d6197490ba238fe0e4689fda541a68425","source":"imp.k","cacheEntry":"15/1563bf0d5ba0a191aebed5f283151acda9196bd8446ee5e2ac6ccfb10f1d3947","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596188},
+  {"sha256":"0a3772647322c272f7c05866b4afddca11f2e64694475826ceae1ccac77f7149","source":"collections.k","cacheEntry":"15/1569aff475ff5e0ab68250d1fed7500accbc58ea9cd3264b340ba7e12a57f940","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263205},
+  {"sha256":"f07e3689887cdd723d166c55e3c4eb19031489c70d3acdffd05762b76a8be6df","source":"test.k","cacheEntry":"15/156cde6caf69a06423a072c3979c676126fc5984cfa48009ad09e334e47ea03c","main":"TEST","mainFrom":"root","verdict":"inside","bytes":168377},
+  {"sha256":"1b85b8398fd81f487b57d405fa175644858d7ba3ceefb4a767ac8a2df5534384","source":"imp.k","cacheEntry":"16/1632b0fc526a79f96e9a637bbd0d9bc9680b55ece61bf4c0db16e70b41212784","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596556},
+  {"sha256":"afeb40e497bac2dc167a541d358ed54f42c03b46c8308dccc1b7220bf17e6bbb","source":"test.k","cacheEntry":"16/16c6e3ac5fe94bc6320addd8b6d136edd7df6b35ecc5cab5163a6f04a067470d","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242818},
+  {"sha256":"01e9b843ffed34b6bb6e0712850911b8a5f503b7ea9e5d5c64f8c41cee5f505c","source":"test.k","cacheEntry":"17/170a04109b88e3647bf6e7de2e0ba2f177e4c3ddde61a7eb28dcd195f3f75eb9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":164335},
+  {"sha256":"e4912009cf021a0180881309ba3773e9fda7c922011cc08f5bb706614316fdbb","source":"imp.k","cacheEntry":"17/1718042b697601439b130e9203102f3c3f741e66eb6e3f7fd9282b588f47753c","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":597476},
+  {"sha256":"70d8f7ee28369536edaee901fae85ffca5cf80965a94201beb7811efdfbbfd17","source":"test.k","cacheEntry":"17/17dbb7c44e8ff06713fa60abdb0417192424c94bd889089da2e353ac1deb49ea","main":"TEST","mainFrom":"root","verdict":"inside","bytes":170045},
+  {"sha256":"be016fe126182f436b111c4f58838faf18e98b90f5080821fd9691724ab58f00","source":"imp.k","cacheEntry":"18/185f922c2324f4c3d7debcf86b80c4c11ccb3819c719d8df3dcb8c02659c3838","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596740},
+  {"sha256":"83308f3f9e5d72dfc8863fa421de0d1f06606a63ed4c2ce5ebd0e3d91040fe78","source":"test.k","cacheEntry":"19/19f32be8aa0bb5c331e7a320ca8cb1e23d927f6581d1abf1f074868fc84ad3e8","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238601},
+  {"sha256":"102b1b1ee38f9ce2d719da5c730d5233f9fd19f25dc8dc80e007695f44a89567","source":"test.k","cacheEntry":"1a/1a27a70e7df1bc2711535ac099d4e571c1c885a9183e32f375b1d576b4e4f12a","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254872},
+  {"sha256":"8d72374a144f00b19b5eae76446affc8d75b67cd0e10804a266cd116c600ec05","source":"test.k","cacheEntry":"1a/1a5614be07dd5d66da13eb8edac1cef338fa8fd4de295ffa009b1a56d842d0af","main":"TEST","mainFrom":"root","verdict":"inside","bytes":238340},
+  {"sha256":"4e7de61aee5d6db11e08dcdf9a1b953edb8131db48fccc96ae631a15b4c3c8c7","source":"test.k","cacheEntry":"1a/1a7c799e6e18bf2e7adc7962c065fba38971f33613b3737ff06e6c4de7a1e1df","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858201},
+  {"sha256":"c77039323361d1a78737443727f6b9b4a79dd0dbc63c0955f19d2a200c2d7e4a","source":"test.k","cacheEntry":"1a/1ae7b8c37d56e271a4ededb77164ba2fce11f4322e06a2adc4d334ecd18984ab","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242533},
+  {"sha256":"4f87b0bbc992206a823b6d58f4a846d66e868cdde7c529083e1d3f9edf43d507","source":"split.k","cacheEntry":"1b/1bfa536314a48e8522a5764186b514cf680c20f818dbafc98cc68eafddef832a","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":257866},
+  {"sha256":"7be6fdc6cda0b3247e9938f95134cb1abfed7f6f97b55158a2ad9b6e70338e2e","source":"test.k","cacheEntry":"1c/1cb2c3298cddb2df4937a76ac55786348d322839c0599bd44d754174b69cf4ce","main":"TEST","mainFrom":"root","verdict":"inside","bytes":182405},
+  {"sha256":"43c273a72ba5929d7536dc4afa39476380e15e3c1a5110c4e21acc339132ffb6","source":"test.k","cacheEntry":"1d/1d7ab115ea6bc9c025d0a57d8a6b06ab9563d6611696d75bf94c2e05ed7b3c9d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":169897},
+  {"sha256":"4f2d7e90ec1a303b1823e7b79a8a50210d90ada9928a11e70c5e55f4ed4f4243","source":"test.k","cacheEntry":"1d/1de4f7f595fae5277fabde0ed540f5137f1b083d3b75d514cc9771e17fbbda57","main":"TEST","mainFrom":"root","verdict":"inside","bytes":99500},
+  {"sha256":"7a9786751e61356eead3a2e7dabfe748301b505cda3c85c7afeb49e2511b914e","source":"split.k","cacheEntry":"1e/1e42961ac7d15546fecfddc3126024363309d14b72a58f5ef256e6c1a4ca55bd","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":257958},
+  {"sha256":"e30677f321b97142658f09ebae952e852a9079d174729be9cfd105c6bb22878d","source":"test.k","cacheEntry":"1e/1e4c78df21822b7811eb64561fa7f4cd818d131bac2ce5f9ae5457a54013ffa6","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242554},
+  {"sha256":"86d59f813ddf7a0e02ce3917e0522d50653f17dc38e90a2196f04e8c75120530","source":"test.k","cacheEntry":"1e/1e5fe0068a41c4acb09679023ba524ddff8279e34b8692bdf9a70244dce3f6d0","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254886},
+  {"sha256":"82ddcae80575ca0b139856a674ff9354a718cea69a3e13da02b87e2a3ab14f3b","source":"test.k","cacheEntry":"1f/1f36656d8af5059883fd0cbebef2b019afa109e712d78040214a1f674af5735e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":805096},
+  {"sha256":"1d537104ae34cd00fabd42827262b71dbd6a03f57025ccc89ee2ea222cafd394","source":"test.k","cacheEntry":"20/20109d00aab2502fde3fa2b80da15e90f0dfd7dae304529fe90667c78467af01","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254900},
+  {"sha256":"266ab265140c5e5022d501326b77d7e34e0514c37b060f81eabe1ccde3c0fe05","source":"c18-translation.k","cacheEntry":"20/20147c1db04c41e22ad9cc7657b6b622995483f6c89f747790489f5003be5705","main":"C18-TRANSLATION","mainFrom":"root","verdict":"inside","bytes":1370046},
+  {"sha256":"968295a2466b983bb0bd549bc0e929a104481009dd51818c641ca0644341b199","source":"test.k","cacheEntry":"20/20442f3fbc44634f9346ff178d7ab866fb9acd229786aef10b2fb32561136b37","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858163},
+  {"sha256":"389d23aa0bf00acd865f0ca6219b6d159f1d455464b391b80362753db894915f","source":"imp.k","cacheEntry":"20/2071de04bf3bc202f81dab654b42718addd0aba93e23cc13f6792a2fbc0f6612","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596740},
+  {"sha256":"df3415c1abca1330b245b5c9d5308197178c297e83c3938ae4c40b1b409f74a1","source":"test.k","cacheEntry":"20/209c7e7d7385bed36110229645d93bfa9dbc21c26d2def12568a643ade0ef6bd","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238613},
+  {"sha256":"f8e3d0f58ad03dfd993baa09b07377095e94a3efcf2515cc4d484ad043596326","source":"eq.k","cacheEntry":"21/21dd28d8819fc8b9e2c3e2a87d409266fcde8fa1175b16bf23c6694749868cc6","main":"EQ","mainFrom":"root","verdict":"inside","bytes":87964},
+  {"sha256":"e444536fef16ef9f013ad7ffa5d3f3f3d31f8ec3e7338a2087fa9bcb4977886c","source":"test.k","cacheEntry":"22/221a125e787c130e858721db9a2c06d4ec9ee8533f95c56fd0400c0e7c2c893d","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144566},
+  {"sha256":"56a0f4935e7b869931190f4756d05604919270c51346712472fff28592a4b1c7","source":"imp.k","cacheEntry":"22/221bee59f9f18d10271d79e704fab46bfec8c51e3512be5f30143e88307beda8","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596372},
+  {"sha256":"6531f0aaf53466cad93adb6a9b24b51c732e8b1e3249d8f5b900538f8e841361","source":"test.k","cacheEntry":"22/22524e570c9f235b1d9afadb029765ecde72dc48cfedeabb45c42940fe750ad0","main":"TEST","mainFrom":"root","verdict":"inside","bytes":258482},
+  {"sha256":"8442570e9b33f9de784d574ec0dd4d8753eab0db267d8f8266f1a62033715f00","source":"macro-runtime.k","cacheEntry":"22/22d4a753a58402e4c9682d5e1a83aab47dd059450a29f9469c8fb159232c5e01","main":"MACRO-RUNTIME","mainFrom":"argv","verdict":"inside","bytes":236536},
+  {"sha256":"60ef43a932c398cbe55925de54bbf731c1546f94a2df9829d1f3d0c6cebb2ffd","source":"test.k","cacheEntry":"24/246185581b5130ab3e4b96baa2d722686348605935ec8d590b88a14155bc376c","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242708},
+  {"sha256":"795a13093f9038d842536df729a5d21cca6c3e0fa6db30747546a6c0357596d2","source":"test.k","cacheEntry":"24/24e6892fffc8ac542633bdafd494b8254d29d2fe47f277f3d3f5c94f2fb08f22","main":"TEST","mainFrom":"root","verdict":"inside","bytes":741794},
+  {"sha256":"2ee69fe1c468b4c8d13990cf9906bec3901bdb0b7981880729e3d2f77c770cc2","source":"test.k","cacheEntry":"26/2607c5b62d5e6696af2bd0b4e23c0b5826fd11ee06434993d1a80255ccb0551c","main":"TEST","mainFrom":"root","verdict":"inside","bytes":127468},
+  {"sha256":"dead79fe06edf1878bdde24b34d69592bbd6065ed7f281d317974b65d19ab3cd","source":"imp.k","cacheEntry":"26/26214c6a5bbd735085d3b35ca70c53091cbaf6c02d625a92d2d39d36c7de3f99","main":"IMP","mainFrom":"root","verdict":"inside","bytes":404664},
+  {"sha256":"370e38c57f45e2a9d2f005a88c57da3bd7cafce47054aa3be55588fee7a7b5ed","source":"test.k","cacheEntry":"26/26daf35cf8d97fe38f662fd9ea5a651ec80cd1447c8e8d2f994b0b60d3e1f2e6","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254970},
+  {"sha256":"701c253f228b48f736ac27927726b62785354a0bfab333a90fd17772ff8a138d","source":"crypto-execution.k","cacheEntry":"27/273b0a88809bb2af83564fe61ab3315373a405f0ca35a7008fe4016e0684a23e","main":"CRYPTO-EXECUTION","mainFrom":"argv","verdict":"inside","bytes":349683},
+  {"sha256":"9c0b0f72e81390d1d0a816c9e68b09f0746bcd5ba552c12589a42742724f01bd","source":"simple-typed-dynamic.md","cacheEntry":"27/27b983a08bef34e03e6d192f9d18bc867a91470e3d465e1f907d993adb45cdff","main":"SIMPLE-TYPED-DYNAMIC","mainFrom":"root","verdict":"unjudged","bytes":2285764},
+  {"sha256":"65496ac1b6456db848449a5c7eaecd79cbc4daed13e4b1b2bb9a535417a93600","source":"test.k","cacheEntry":"28/280cf7b0da3a55afdfd77f709ebbe5d740e0aebc08efb7e2678897b325eff0eb","main":"TEST","mainFrom":"root","verdict":"inside","bytes":90288},
+  {"sha256":"7692f8e369bc46d26835145c30a3a6b1987792428fbe833f7362d706423b4135","source":"test.k","cacheEntry":"28/286059640d854f763edbbd33141ea4d3e70f71c99a8cd91319e681b752f97294","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246336},
+  {"sha256":"ee9b0a5ac427b4e5b70d74818d35c588f1bafb070ec2ab577e77577827c17be6","source":"lambda.k","cacheEntry":"28/28871f8e1f6e0d4914bca2469189cc6e14144355d4f0f35bb4ec2d5d82d937d0","main":"LAMBDA","mainFrom":"root","verdict":"inside","bytes":888039},
+  {"sha256":"72b739e528ec268f9a8d3957daae8f5f5955f8a78de00ae18376e63b3a495cec","source":"test.k","cacheEntry":"29/2995d356ec0ac1c8caa79d99486dcaf2cd837622d4e632a692671cbbe6f1e376","main":"TEST","mainFrom":"root","verdict":"inside","bytes":125084},
+  {"sha256":"69ba21e2a9a0457939a233a245f1ea01cc7ecab2e6a43e54aa6b2693042fbb6f","source":"test.k","cacheEntry":"29/29c2a72debf65d2f280bdec3146029410e30a0b016fc9c3395e462a8c3c6c20b","main":"TEST","mainFrom":"root","verdict":"inside","bytes":241931},
+  {"sha256":"7a5eaff5c5f67b1e9b35a3bad880c22edd40de4d79fb1ccd0b9ea26e028dab56","source":"test.k","cacheEntry":"2a/2ab71e011cdf6959fa7e6f9973e4b4e44540d74d16f2ac7c7704ef4b4ca4e6a7","main":"TEST","mainFrom":"root","verdict":"inside","bytes":771392},
+  {"sha256":"f6d38a006039757df2840d5777365f1769d1a0d8c0ee8a734427906817f824a6","source":"test.k","cacheEntry":"2a/2adf3a2ac7ce7b82dbca4a9db20c074591cf2efacf2742d77d347696546e5d96","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100757},
+  {"sha256":"e700294bd1c41f96f78002c0b5116e9a9908141fa63df52368d674d23c354575","source":"test.k","cacheEntry":"2b/2b09988fbd984f45d089c6fec65b1227050e47edc0ebf5d1b4e6770acf10b1f5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":250856},
+  {"sha256":"fbd92a1bd137b6edf435abe75705abebe9501997e7a6ed1773ab9793380aea34","source":"hook-boundaries.k","cacheEntry":"2b/2b7d16e15717efdd8137828b24b59b343bb16b07b19820abd2546fe9de84a97f","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842264},
+  {"sha256":"b40f78a0904f47bf31a21f3d98a6d664bdb21004505b8407c0e15cbb315ec592","source":"set-tests.k","cacheEntry":"2c/2c3fa6f40e128cadca9eb3765a8c215e66d4784147e04fe95ffe660f9658fd4d","main":"SET-TESTS","mainFrom":"root","verdict":"inside","bytes":298310},
+  {"sha256":"790c475fc9026bdc878f109edb07fafbf6972aaa10e35c4a9310208f8cbef936","source":"collections.k","cacheEntry":"2c/2ce9aa76d1f9a49d0c17662e15d6e85792bbf7938303e1037b348e7ff40ca025","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263205},
+  {"sha256":"42edb53e1033aff25a9c173f1ef9279ee3630d5dc6c7ed37277ed273d7e61f82","source":"test.k","cacheEntry":"2d/2d53bd822c209683cdcbaf109f8795abf1a2318de2d540aacde330dba9e2bd24","main":"TEST","mainFrom":"root","verdict":"inside","bytes":435150},
+  {"sha256":"cc7d48a184625b46279f7dc31c17ba073e2da75c09da94964acf5f08505e9777","source":"test.k","cacheEntry":"2d/2d69bd7ac041bbfec640a8814a3742c8789c0d07e0214a98faec553fd11638d3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":87561},
+  {"sha256":"b770e449a3e46a5bdf567779eb1ed4bf317210eb6ca85d80b538a99668b629f8","source":"imp.k","cacheEntry":"2e/2e0fd9de58727efe34f29117e06418625bcaa07a975819d3dd312d9508d75747","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":595636},
+  {"sha256":"e872a25972a50963a6946d6dc476fb39174072c9ca06d49db0c39104db1bbbec","source":"main.k","cacheEntry":"2e/2e3d125e188de097a371366e3ee5350649a66cc1246ab1ce566146c89aeda5ed","main":"MAIN","mainFrom":"root","verdict":"inside","bytes":243753},
+  {"sha256":"e3b50adc2241ac0757503357cf13b6d32aec5d34f5b05a2c337ad4a8bacf087e","source":"test.k","cacheEntry":"2e/2e57ea05f9a1ac301837c222c8f0c0b227dd4ae5e6cdf7c67499a2614120f810","main":"TEST","mainFrom":"root","verdict":"inside","bytes":173056},
+  {"sha256":"8b403e182bcb4f6524530206f3890eb0ab94ceac074e0e3db5480965b0de0cc7","source":"imp.k","cacheEntry":"2e/2e5e71296fefdb5b571cf8cfe691cb1b63b5d10345c516e486486b9447c8722c","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596004},
+  {"sha256":"ec2c165becc897f1f8f1b8c4425e98d403fcd3aa11ad6c77e30f51df70d8d30d","source":"test.k","cacheEntry":"2f/2f081a40e2830da68ed1ff20c56189e3b02cfe647073bc408e2ff273f6217725","main":"WASM-TEST","mainFrom":"root","verdict":"inside","bytes":740932},
+  {"sha256":"97915cc3998811f4298484b5f4735300da30f0fa2f55a0a40f882231e6d43866","source":"test.k","cacheEntry":"30/3059ee234e24a0ac1dc4ac9267b86eb4329fe015f5a8756f3361744c6fdeddfe","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873517},
+  {"sha256":"d1b7c3468b0c8b3a7075a243024b95f606605f4a5ac08e0e05d97b98f5572aa4","source":"var-eq.k","cacheEntry":"30/30610fb8d9cb436f409e329468dd1c340fe91e39f632f909ddc3b69907221ca4","main":"VAR-EQ","mainFrom":"root","verdict":"inside","bytes":111524},
+  {"sha256":"ac3ebf705b35fd69334352968ebdf2be7060af5a43682f0923b5dd5ddb616c70","source":"test.k","cacheEntry":"30/3078e3605e3ce073ca799355ba1dc18ae85c67c8f9ab0cf47db17d12c1d8c821","main":"TEST","mainFrom":"root","verdict":"inside","bytes":393177},
+  {"sha256":"601fadb1039bbc756170849129d242eaa2a994ff7fd48a092e3a094d97917dc5","source":"test.k","cacheEntry":"31/313f10ba8243365493bc39059822d51001ae515351cce41c15453418b7387919","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246258},
+  {"sha256":"e197ca2369a5b6d5c953117f6e32a576006a238bd9afbc793b52f72e0b934e61","source":"test.k","cacheEntry":"31/31ab2c02e76a2c406758f3a58387d0884b601554f19813add9ad0fa9c48f9caa","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":238211},
+  {"sha256":"011e1e267ab6cbdba0e4794833585e7cd169a617c74dd289b8119093200e5218","source":"verif.k","cacheEntry":"31/31d51e0f092d9343d67367a787dda4142bb8b03df599a263c2faec8f8190c117","main":"VERIF","mainFrom":"root","verdict":"inside","bytes":783418},
+  {"sha256":"0e732cf8611440f583a4d4d4d07e753952ff83305492eedb9b6792399a84a8b6","source":"kmir.md","cacheEntry":"32/32c978d9e6d54771fa8dad3ef3401777718014590e03d0383e14b810ef96111a","main":"KMIR","mainFrom":"argv","verdict":"inside","bytes":5849171},
+  {"sha256":"5fa0d77e5c33d5e664568d7fcb37bf508abbcfb45f7727241faa4e27edbfeafb","source":"with-config.k","cacheEntry":"33/3355eaf1414191711cf541154ad603486bf279a24eb29b522ebb6d9f15f7e9c9","main":"WITH-CONFIG","mainFrom":"root","verdict":"inside","bytes":315831},
+  {"sha256":"80865a98040b8ea7e10c1c03abbde86832d8e9596ffac9a58aa534260703419c","source":"test.k","cacheEntry":"33/335a473c7dd80b41eb0176580c763303b27efd6094b8b7b49f4b5eef07dd9c70","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254914},
+  {"sha256":"f18cc49b6be57b7702f55ba131f7bf52503982923e5f30bf30d85db75b696d52","source":"test.k","cacheEntry":"33/33e8ad54bd4a20f98efc25e4c232bfe2641087375d58447ff5ba80b0c46f3963","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144616},
+  {"sha256":"a2336eb80622fc861628635e6d5aefba40c466d05ae9e7326363c2afd847b301","source":"test.k","cacheEntry":"34/345cc5066043d2ca08cd6504bd110ad82da1f1a4943ca29ef7f2c4b40d634160","main":"TEST","mainFrom":"root","verdict":"inside","bytes":265732},
+  {"sha256":"ed365316ed02799849f359b50630b98f5eefda0ec435b5c755f66ad6c94652c5","source":"test.k","cacheEntry":"34/34727207fb156c0e81c207dbb6c96ecd48f4065138722760ee13a1ee3b22a892","main":"TEST","mainFrom":"root","verdict":"inside","bytes":805234},
+  {"sha256":"04c42324f0b18c27581fc77466d221f5e3327142875185141162a2ca784c3e95","source":"test.k","cacheEntry":"34/348c0e89cd82b28fddf649867fc42048661a333231d0eca419735713c8fb65d9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":167477},
+  {"sha256":"31726fe3e32a77b36e05f1c80105b25459d4a772b2b029222358467e1b9406bf","source":"def.k","cacheEntry":"34/34e3549311fe7b2c33a996bb1365fd113032663013807ddf6723218b479a98d2","main":"DEF","mainFrom":"root","verdict":"inside","bytes":275713},
+  {"sha256":"c125ed09f734c9dc09a22995268393efd323de867b7d7c863d59ffe2e5fbb92c","source":"test.k","cacheEntry":"35/35df499e3ab8714032f46ecdfcfd8ec5100ab3063d7659ba4e322f34ceacea4f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":263988},
+  {"sha256":"69b83c50ec2e63a21ebc3def6e63ebfbda70ac09c0b869b0becbe6db4e0767f5","source":"test.k","cacheEntry":"36/361f94a8d6af1bd10cb74dc6d07afcf97e723aca1c6eaa33dbca757bca99b697","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246388},
+  {"sha256":"7aee17c3ce220dca6afe974fb2e34a555a336e4eecadd0ffb7d5166703421234","source":"test.k","cacheEntry":"36/362d7bbc93aae2ff86a0e8bae16a4087adb7b7d260f0267afdb758f2a80ca093","main":"TEST","mainFrom":"root","verdict":"inside","bytes":165104},
+  {"sha256":"2d90d97a33f5a61308a47bea70a7dcabef4cb425d0b2f8b93c7908d27ce688a6","source":"macro-vars.k","cacheEntry":"36/365a72d3c9ecc1eba19faee3f18bfc3368c2affd4f37407e0d69519d8e9c1b39","main":"MACRO-VARS","mainFrom":"root","verdict":"inside","bytes":721243},
+  {"sha256":"0de59dbf73a9ada75da0c68efbae5beffc1cb1c86a8ae89d6dd6ad306a1ea4ae","source":"test.k","cacheEntry":"36/368a514d22b2fad182d8ebfd290838433395719419c30891f710fa2e7bc49ad6","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327031},
+  {"sha256":"eb89b0b2d72e6c06f26cc4e809467b1275b3e9dcf9ce547927503de20cec5756","source":"test.k","cacheEntry":"36/369f867edf1bc61aac3a0a014a26d4b0cd9935abbe13fdbc370396a3b2fb9b8d","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239554},
+  {"sha256":"d427b438885a1f4817dc08bbacff5211c8498856cd8bc3277e83109fafcceea3","source":"test.k","cacheEntry":"36/36b79ef5c3673ab454f9efade80c9a4378a11acd4451b8354d96b79687fa2cb3","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246297},
+  {"sha256":"588ef08fa311e71772c4dbcf4e61bc73e664130a947f364822e2f02499daec2a","source":"a.k","cacheEntry":"36/36c42b7b02b03e5b485995781e9386890029f957d2835696f90c091166ffa6c1","main":"A","mainFrom":"root","verdict":"inside","bytes":802519},
+  {"sha256":"4bb0f15ae89f79a9dc9208d9d679378c84424242b89147cc7560b2fd0559e625","source":"domains-lemmas-smt.k","cacheEntry":"36/36e3a5e114983e23e6cba0b4fb3493f9cdc7ff21a324ca5b3e03823cc71b496e","main":"DOMAINS-LEMMAS-SMT","mainFrom":"root","verdict":"inside","bytes":235940},
+  {"sha256":"c8d356d2f21e79c48faa8d547ffff21af7226ed25edc3b58b8936757d2bdd766","source":"a.k","cacheEntry":"36/36fd7727baf25d99f84aa60139c6838ec17d1ddd1f29bd9634c622357be42a94","main":"A","mainFrom":"root","verdict":"inside","bytes":346539},
+  {"sha256":"dc33ec9d696e203f24f90ae47bc6d7085b68fb05360a3e4d3e15c720c2c12230","source":"test.md","cacheEntry":"37/373aded28da2e9e1af4b60b23b2fd03b93251fd4e96c551f94a09336c4e83cd7","main":"TEST","mainFrom":"root","verdict":"inside","bytes":239685},
+  {"sha256":"74a6fdb6c58b152a3b3b3d15f56f55a8afaf9549f92c50174063f1cc6ef21cd4","source":"checkSortDeclIssue3038.k","cacheEntry":"37/374beafd7578af8f9ee9a83dc785872dd9928ebc147f00b23e02f26355210dcd","main":"CHECKSORTDECLISSUE3038","mainFrom":"root","verdict":"inside","bytes":240250},
+  {"sha256":"308ae11bf6febc15c53d3d0981aecbc791fab48d5f353c5c5fb3f72e47a1d13d","source":"test.k","cacheEntry":"37/37652d60b887a11a3d1a803e41a93f10608be0410079af6c097b8a8bb183b41f","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239484},
+  {"sha256":"fea1a74cfcd9909c64e1fb500bd54d6138213e81d6507b72b1b70ad6fa928955","source":"test.k","cacheEntry":"37/37847381e63639cf13b76a43b893acf3b765844ee70f99405ad44d620ec22c6b","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239589},
+  {"sha256":"f096448b0a6fff42d08f0972ed605c264ea3675f941e3226dd634d7eaa61e73f","source":"test.k","cacheEntry":"37/37a86be02f87d24593ff1f3481deb1093305976126d029f2b92dcf39f7408662","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242498},
+  {"sha256":"20bce54a1bdd08a7d3f0444300d8e0b157f98957b3881a014d6612a99bcf98b9","source":"crypto-execution.k","cacheEntry":"37/37be68216d2840d02ed8b3e870319f49561a07261a47f871d35eeca98169ccb2","main":"CRYPTO-EXECUTION","mainFrom":"argv","verdict":"inside","bytes":349701},
+  {"sha256":"b7b3380c8479c948f464cc4b2c17aaf4d6d20cae9f21c2db7dce4e885f6b54ac","source":"io.k","cacheEntry":"37/37e84f9a67ca4c59be009be28c0268345009f40708268f3e4002a1f4143f20da","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823516},
+  {"sha256":"72d9e2c6f646183db91532aa54cf16e3d597fab8fd781adb020eae838456aa76","source":"bounded-search.k","cacheEntry":"38/381b7b1ee176dbb13e175ed5e00fdf4fa688231e50b01da7ae74fc9e66d57294","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101167},
+  {"sha256":"b91acef1841f70975ecb9a664615efb466f59902b0a691affd0fd62ff12646b5","source":"errorClaim.k","cacheEntry":"38/38431674ce197691cccd1acfc631ed2e3e973f0d74990edb12700b0371f5f578","main":"ERRORCLAIM","mainFrom":"root","verdict":"inside","bytes":258555},
+  {"sha256":"7914f96e85319c9f9ffe273d78d9d7f63d527570048d3ae1022651eaba5a84fe","source":"split.k","cacheEntry":"39/3922dbb4faaba6490cde316e7b3796fe82a06da0e4174237c37d13acb474102b","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":257751},
+  {"sha256":"c08d6353becba3d02bced2f0cb8e4b02e3b465a7259eb5554b7938376e622eac","source":"bounded-search.k","cacheEntry":"3b/3b6b587bbd6a28df94eb92f13d72e75df972aca03546c185471dea601b714a3c","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101149},
+  {"sha256":"950a18266d7c4a79989419350038748db8d3ad7fc6f2628614d257dad59c01fe","source":"hook-boundaries.k","cacheEntry":"3b/3b778f5cc14d79d0cb440decf6557a41fec0603ae094076fbff695f9bf95fe73","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842240},
+  {"sha256":"50ddc1051a867148690a77db43a3abf08d21bbe550d5b3a61f14f808b2af8f65","source":"test.k","cacheEntry":"3c/3c1e224cfad8c3b1de730032f74bd053736c42b4b8fb1a6a922589a33daa6137","main":"TEST","mainFrom":"root","verdict":"inside","bytes":234965},
+  {"sha256":"8ffac0496ded05e6893a5f5a7539ae035eff620a787e4110030dd2256b335444","source":"a.k","cacheEntry":"3c/3c2543b541d4aed54e25b60cf4a239a015183d438122bcf9a834c361145d95c6","main":"A","mainFrom":"root","verdict":"inside","bytes":714781},
+  {"sha256":"b6c2e10184e25882687a3e067339c057d841be81494fa4a89865edd4f94dc52f","source":"split.k","cacheEntry":"3c/3c64e2577eab8912062d8f48738b08aa4cf6d32f68e733910f0f42aa99250f95","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":258096},
+  {"sha256":"11940f5b4202d4ed112bb36d1e757d10608d72e159bc70312105b1aaa22d3fd8","source":"test.k","cacheEntry":"3c/3ca30a5ca0a4ae8e69469e492d5691bb82bec9b4fad0a6529ea029cc7da39104","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144606},
+  {"sha256":"6231f98a75744e3e2189eea9c34ec1e4599a9bb653fa6038245f8e4b104594d6","source":"split.k","cacheEntry":"3f/3f203698d8ec7e75dadb1125e42a2e65a9a7d53ab9d88c9cbc50b3d6838740d6","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":258004},
+  {"sha256":"459c5f19012c73e8cba3f033d58b1ceba04c925e37207977de6874a47c2ed51d","source":"test.k","cacheEntry":"3f/3fc1788af0b630190b3defbc1ebd0ea969e9a9ce995921541eddf3d222b4c6ca","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242818},
+  {"sha256":"da1f6ea368ba864d242d3152fab1db35be749cb7a2f8370b9c9b40ffa2a66033","source":"a.k","cacheEntry":"3f/3fda5e69f07fc866dcfc3b2b742cb78bddafd6c4d2eb985c05bbc5dd0e50ce57","main":"A","mainFrom":"root","verdict":"inside","bytes":802753},
+  {"sha256":"42341e03d6c7750fb46484c44720f91b5cc246e59c12052231d89726e746309e","source":"test.k","cacheEntry":"40/403581731feab1355d9858659b98c192d433767968ef5158787d5f64d2bcc56a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":94911},
+  {"sha256":"a752d90382acc4e1ac55e4528dd3a7a5e37e2edb713f6c7ef3575ca94825b25a","source":"imp.k","cacheEntry":"42/42f39f9b0d4cb282b193234aead4ad3be8ad913345d59361b1d2d7231f23fe11","main":"IMP","mainFrom":"root","verdict":"inside","bytes":403572},
+  {"sha256":"83e0e33492c4c4f0277f12128d5b420d0d6a19295f78c566d444e60106095579","source":"test.k","cacheEntry":"43/4301109fcc5953bed0bb9c5a5571ed65fa4e6a8ab81217dc48055924544deb94","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100865},
+  {"sha256":"dbe2f325a7adf1cb0d844d73e226e5d1e61c76f2d28aeb9fc3a51b909d60664e","source":"fun-untyped.md","cacheEntry":"43/439c1e2a6971ac2d89e481b15a6ab6d6a0b14f6b5bb3817ec8135d80bdf3b75e","main":"FUN-UNTYPED","mainFrom":"root","verdict":"unjudged","bytes":1731121},
+  {"sha256":"a56038ad2f2734060b207e89fe1b8caa12b1ba5e23610a0a4deba9f883b78a26","source":"split.k","cacheEntry":"43/43bdd4c16ec99829f499657dc0dc901ccf4e62520a20c15ff88ef1c6e93ab7d4","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":258004},
+  {"sha256":"1a8c0a78fa0dd12f9a0c03c3198efd2653a73e37a04a2c80224f0fba9b0e4b7e","source":"test.k","cacheEntry":"43/43c0e6cdd1c0f64f787e00e7bf882a9c11ab6a25b372deba4560d0873b967f13","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100865},
+  {"sha256":"6b8b423c4f9c471c1f393d3fc1bdef639d3e1bc1c4677727d7c71bd8937648c9","source":"test.k","cacheEntry":"44/44073b0c5ed358245c689788686fdeb54b20f0dfdbc0e54cd514d1305ee0aa11","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100829},
+  {"sha256":"ed8eacb746e5e744f8cd6ff43f1e200877a495759c7e4964015961b3bec454d3","source":"test.k","cacheEntry":"44/44539a101fb5313e87b401dedddf69dd24fd9f0d093e3f938a6d1a8324424544","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238547},
+  {"sha256":"14c3be8c6ff9e8652d26b8dcf5338ab7afb5370063cd7b85c0b3e0382047d4b8","source":"domains-lemmas-no-smt.k","cacheEntry":"44/44737dee7cf1d03d7d82dd6bc746009b1686ccdccfa33a93c16314d97ed48974","main":"DOMAINS-LEMMAS-NO-SMT","mainFrom":"root","verdict":"inside","bytes":235961},
+  {"sha256":"6cd5a8809aa42e680a2bbf38044cb0f6f64a37d6f680fcfb13b38a026069ee2b","source":"test.k","cacheEntry":"45/45444d5437535faf54f9591cdc069196500ae9b92c423fe74f799a007c4b5a0d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":171049},
+  {"sha256":"4b9b4b832e19be10533c151bcf527d95ba11d7a45175b945179ec33f674dd235","source":"test.k","cacheEntry":"45/4577914af825e8f04f65deb5e683c122e8bbc832c4c6d56e061ed415ecc1ed4e","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":326923},
+  {"sha256":"55835c76de11bd7642bd5cdc1421abb64b58b2d2534b27e2ef626d24e1e5bf82","source":"test.k","cacheEntry":"45/45d1a3bbc73c69cb636de0d4ec11fea81d753a5264a8e025bd1a2ae78ce19c55","main":"TEST","mainFrom":"root","verdict":"inside","bytes":199638},
+  {"sha256":"eecbea1f53c20980e508837a99315d859987d8d25a0f6a33fd2b3e2272769cb8","source":"test.k","cacheEntry":"47/47be7c5971f55d898a57bf7e1342798c86b55b5f1e1950a068946bf31c3265d4","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327058},
+  {"sha256":"efbb82c50e4149fe0975a041a7c27f4a3fbfe9c69f37f5a0f8fcf84774075eef","source":"io.k","cacheEntry":"48/48022ff725330a0348b316f9ddb4c442f041839971940a799388ef430dc2032c","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823522},
+  {"sha256":"3e21b15847add787cc762077073f7c9c2cf4f049b8d4b2652b91a6a2f7cc1a75","source":"test.k","cacheEntry":"48/4846fab6f9968946a1e464cbba1b06759cb23863f514ada191a4e4c126dbe194","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873545},
+  {"sha256":"99cbe33ea00975641ec75fd03b14a3b027f4bd20fc2b1ba399493a5dd6a292be","source":"test.k","cacheEntry":"49/499d456a1be6c9a93ed735249d3a40c4f43e3b1301f07e1ec1431d4de4695f30","main":"TEST","mainFrom":"root","verdict":"inside","bytes":175906},
+  {"sha256":"333a9961917bcfcece0100562508807bd3aab9918317a48a1d1db251ed2a0c36","source":"kast-in.k","cacheEntry":"49/49a5c4c5637e804e6b61b6a246a32ec11ccaa7873bf4eedadf0ad0730b5f5cfd","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":87755},
+  {"sha256":"9a9c2174ac60d7321c2ec816e8ef5548c2b0dd29c763e3e0228a159ddc5a0d76","source":"mini-proof.k","cacheEntry":"49/49fbda8ddc495d34c5f5ffb8742784405e5444bd5c295cd24095c255722bce9c","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94940},
+  {"sha256":"535f7eb7b6a5eaa2898f0dfd9bc23c09c31e4d9cd1c224dd4fe35c3e074a71fd","source":"io.k","cacheEntry":"4a/4a0bd083cc9644184b26ab49c84f496aee0b7a38c3f0640ae1303129c0ed5f99","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823522},
+  {"sha256":"d3310d86287e0efe0dd1350e151f9a0e9fd7a8e01c6f56fa4a9abce99f355abb","source":"list-in.k","cacheEntry":"4a/4a37508f828dafc707caf55665ebadca2b6554ff324fa56879de8f6dfe5df11e","main":"LIST-IN","mainFrom":"root","verdict":"inside","bytes":173948},
+  {"sha256":"f8db5cf430d5c187fc273a54f1e502c6e3203cc45d916837815bff371f54ee74","source":"hook-boundaries.k","cacheEntry":"4a/4a9ba218e73b09d0f5095fe891e939c993b7f1eadb77e91fab19ec0cd69b9e6f","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842264},
+  {"sha256":"75a6d31aaad657862687396991271f7f1e6214fbef722723052f5551fff1d1fd","source":"test.k","cacheEntry":"4e/4e986e4b819882b72abbe42c3e5e4fd3d34f124d106b204d32c0584b668885c9","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238613},
+  {"sha256":"a0d8cfd27708b8f80766c4488195d14d7a9c641cb994dc41bac9808e17fc5da9","source":"a.k","cacheEntry":"4e/4ead793f48800ee7f208484da945e59824421070e15d06e53a4644472ee1e1d5","main":"A","mainFrom":"root","verdict":"inside","bytes":237555},
+  {"sha256":"fbd93c33241e60014bcc6ecc5bbf29910b94bf019f14700394a0b25d98fd9809","source":"mini-proof.k","cacheEntry":"4e/4eca3b5500d29bbf9dbc96235f52bac78f02e530677767d439955ab80a08095c","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94874},
+  {"sha256":"687e9aeb8e4a4c94026b2c7c85f288190a160d01ee942836bde6a6c9c4d19d8c","source":"test.k","cacheEntry":"51/51d8c489071f68a0c95a2b534fcdcab3f10b9be3f95bfe3857b8003d7c4fc621","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239561},
+  {"sha256":"b4cf0fb950e668bbc391e3e9a085a036894dcfdc1d86fc7e68165a486192c7ab","source":"test.k","cacheEntry":"53/53078dd31ee5adf5af4ab9a83c4f609c84d6b2cc0cbe5c63d5e27383fcf72807","main":"TEST","mainFrom":"root","verdict":"inside","bytes":97812},
+  {"sha256":"ca924fcbe7a5b77e41dd5c72623a3da3d78b77e7e9840a6a54502f328bd33d00","source":"test.k","cacheEntry":"53/53d91b9aeeca4c0ae431aa3a575fd67b0087cf1b47bba20a1f6b334b35b904a9","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873545},
+  {"sha256":"bd19b96e8001453b0a400cd13abb236f853b506441681379658ee611d15568d0","source":"nat.k","cacheEntry":"54/54d9a74afe0c68f927825d66d48de5ae97f5c34a1b5d79243fe33ca0ca10627d","main":"NAT","mainFrom":"root","verdict":"inside","bytes":106263},
+  {"sha256":"537f31cff3857526b9f93f167305999e888319ec6181f3ab130fae8a52ccb756","source":"a.k","cacheEntry":"55/55320c314819316d65c8052758e1cc924b8f0597f5f34f5512dfcf69ec21da8f","main":"A","mainFrom":"root","verdict":"inside","bytes":346523},
+  {"sha256":"b6cb19063faaa41829e457b873989bda07ed796338eabfee0cf949e5d3e616ab","source":"arr.k","cacheEntry":"55/55f9847cb8c7d97cbae038c6bb9e1b6a4382f0509e1bda298643858e50f65241","main":"ARR","mainFrom":"root","verdict":"inside","bytes":799630},
+  {"sha256":"cca66f351025bfbd849380c5fa2097e8843b30d5884ea3abfc6b0f2d4a4b4b4e","source":"config-comp.k","cacheEntry":"56/563a681047926665a1ee09bc4cdebfca27e820e995c199a6c29452f5b52ff819","main":"CONFIG-COMP","mainFrom":"root","verdict":"inside","bytes":265505},
+  {"sha256":"69f3fa724c404621b3477b86c9562430643a24b8b56567d15502c65c5b8e80d8","source":"test.k","cacheEntry":"56/5656ea4df956006f63c43547e1bbf27a7bf37729073c8b0add15619795e21e4d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":244453},
+  {"sha256":"c44e26dc65b4764997a10dcd98a3379cde67b0de674a89455751c747b94a9ef5","source":"test.k","cacheEntry":"56/56634c3e0ed24f67680204959429c08c88a920d66528fc951781d3cee3f29d2b","main":"TEST","mainFrom":"root","verdict":"inside","bytes":165178},
+  {"sha256":"6d647509159e45660ae425a962224495158d35e3c647be8182b2e6c99e6f5dd6","source":"a.k","cacheEntry":"59/59a2f8e835fc45661d5385f406f6aace7e94d79689d14c5b779e3f2e90c68e3c","main":"A","mainFrom":"root","verdict":"inside","bytes":274640},
+  {"sha256":"0feba50ebf04a7f2c143220987b42dfcacb3011ad55821fabbf3a5c1d45e7808","source":"test.k","cacheEntry":"5a/5a081b9e152b646c74c9379ecef13ebb575b1d0695019dc3e60eed4a15da17b5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":367534},
+  {"sha256":"89c34855ac6ff51239a91094e8bc9daa1f5b5cb0f71893135d4fe5f83930d64c","source":"bounded-search.k","cacheEntry":"5a/5aaff4d907dee72d375173e142956f5b708f4c37a9b14832b90c2e6d7a4d4586","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101203},
+  {"sha256":"9cd1a84241d716c7a0c2ab5d26dc5e033d31eb0abc6cdb06dc89254e8ebf788b","source":"test.k","cacheEntry":"5c/5c1903020a622798c34b50bd10c58f099bd9acdf726c29c78060db6e79d9a6ca","main":"TEST","mainFrom":"root","verdict":"inside","bytes":196200},
+  {"sha256":"f1eab2409e5b7fae15fd9e5dda1faf8be1b26be94a7df5e71dd34e9261388c48","source":"bounded-search.k","cacheEntry":"5c/5c38c828a553fbe68e2f61db32eee9db3edbda7407f27140f5e121b1c7d13c86","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101221},
+  {"sha256":"ff571e57d6565d5b4d309276e62c472b16044d67b2a65167444be4fb0d168288","source":"kmir.md","cacheEntry":"5c/5c5f6446892de737bba7b2ab79748738860a1e5fe1aa75d9749cd8f34d60522e","main":"KMIR","mainFrom":"argv","verdict":"inside","bytes":5889310},
+  {"sha256":"9ec5515d71210045648c81cadb648847f30d4b5823470cc028b47ab5fa39e15f","source":"json-in.k","cacheEntry":"5c/5c61b08a2d81bb77cb353dd2ee598231da89351f02996dc4f551adcd58eadfe0","main":"JSON-IN","mainFrom":"root","verdict":"inside","bytes":165798},
+  {"sha256":"cc0966fd17ffa3969ec0a3e9df2e69d660f4f0b092e426c11d88b35b5272118d","source":"test.k","cacheEntry":"5d/5db02481639d4268266156b3f2362723638642e4c904273148b07ac2be0ccb2c","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242575},
+  {"sha256":"36d46db6894b42c365c66a9ce00e596d3631cb9357cd3ea1188db275419a6fc2","source":"test.k","cacheEntry":"5e/5e2df4eb39fb4e5c7f133f2272a6f2e34a378e43f84378be07d5d635496be11b","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":326788},
+  {"sha256":"d4384faeb8823db1183bf65d2740b7268b257932e54baacef22a54bbe2ec4d3d","source":"def.k","cacheEntry":"5e/5e7359931f2e3f599ca9c8f2b1bfa0f9bc87f4f29939a9fc6ab12ba2e7ec3720","main":"DEF","mainFrom":"root","verdict":"inside","bytes":142626},
+  {"sha256":"504df30c5aac9bd7d1f97880c75f4fb7247f5866594a148a6386bb6185b1202a","source":"simple-untyped.md","cacheEntry":"61/61876dfde8b6b3dfeb36b67ef4c83fd30baa131cc6d639eb7c1d0dd1c8087b42","main":"SIMPLE-UNTYPED","mainFrom":"root","verdict":"unjudged","bytes":2195424},
+  {"sha256":"82e4506c62828df3a33772cb8cd6f8635ea3753f26e727db4060270cee7481d9","source":"test.k","cacheEntry":"62/62741cf56a95e3976b12d908e6a875d6a6f8f3efde72db7201ce1fa42551b4e5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":799626},
+  {"sha256":"905e16d5dccc4b32f63079afa3664984b5583c706baafbe2c9c172590d247853","source":"checkFuncWithContext.k","cacheEntry":"63/6389f644c8e2fe1b391f35dcc02d2245817e7882fd10d4641cf401b49453168a","main":"CHECKFUNCWITHCONTEXT","mainFrom":"root","verdict":"inside","bytes":172419},
+  {"sha256":"56f9b616346481efa8e7f198968e75506c5a620055cef4f7382a988e2520f248","source":"test-ext.k","cacheEntry":"63/63b23f68758548962692ecb87886fa3a4255469b03f1aa4d509986ac345fba6a","main":"TEST-EXT","mainFrom":"root","verdict":"inside","bytes":258331},
+  {"sha256":"5ff8dc7ee0db6a8c12663691b23dca0d962d3a5e98eff644bd3b1b2a306298ac","source":"test.k","cacheEntry":"63/63bd456c1fb870ac90dc09d7f1d2dfcb0d568de071f7d60f66caf065db47132f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":170400},
+  {"sha256":"e89725c4754489cdd9a7c56ea033a9168f95ed94297cb6a01481cfaded0a3f87","source":"test.k","cacheEntry":"64/6417ca12b6107b32d3b17cc784fb98032ba08c43fa7c554438f480f2b80b3c0d","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254760},
+  {"sha256":"99c32376f3706628f72adfc7dac8167037c292d41be1be6899c291cf34adc58f","source":"collections.k","cacheEntry":"64/643026c7880e81e2c7b2961980ed260fcaec2d31afa7f9844ea0e31bbf7ac4f6","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263160},
+  {"sha256":"7a770cd623bec95d2b6eaff41028fb0d9f5c0c469423de08dc1652b42a030fb5","source":"lambda.k","cacheEntry":"64/645ba7dee18b5cdbf0778c69f721e64f197939585dff59816d9fa3d92dbeb875","main":"LAMBDA","mainFrom":"root","verdict":"inside","bytes":830534},
+  {"sha256":"61a1a27a0046a7d80ec3cccd42a020c53f0f8314ea8f85c303e0463e952265a2","source":"split.k","cacheEntry":"64/64d93dbf240b0c2e5071f7b00a8ca00933e0e76bdf3106612bd8b9a12bfac475","main":"SPLIT","mainFrom":"argv","verdict":"inside","bytes":258004},
+  {"sha256":"b6fac5add1a9a2cea9cc8b5ee6c50535b8ed145d9252f27080c589b93c546bf5","source":"test.k","cacheEntry":"65/6525412dfcda0a08484d43041e7e1d8f956f13a9513023ca0b3b6343a8427d2c","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239561},
+  {"sha256":"8a4a2ee40c3e4f2ca253e6662d14908035d571ddda606045f9f46b6fb51d0514","source":"test.k","cacheEntry":"65/656265751754ca22ed7d3529a4fc9a247c4f286cac05c38aa86bd5ad0204fe5d","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":664928},
+  {"sha256":"99543a6b8bc15bb411209752c10f95a93fc995e408ac046ba1319098525b0b4e","source":"test.k","cacheEntry":"65/65ed78c46667085c1d04aa3f42d1c34898247262ac74a1da97b385cc6210be0a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":783694},
+  {"sha256":"bd5f9ef1f7dfb526b0d1702cea2ebf9ac16c747deac00f09842f1709a5c4f457","source":"poly-unparsing.k","cacheEntry":"66/666bd42322e648da9dd1b0058c9481fe21a1cd0e9af53d43e1cc55858b2315d5","main":"POLY-UNPARSING","mainFrom":"root","verdict":"inside","bytes":236239},
+  {"sha256":"d2e449c2d870b7e945503bab0d2889d1111fcd1f94f5cafc883b8c2a04fdc9f2","source":"lexical.k","cacheEntry":"67/679204dbb4cc81ec89eabd61d1d57ddc83e46f1e3b88e49831d23ca1734ad8ed","main":"LEXICAL","mainFrom":"root","verdict":"inside","bytes":102765},
+  {"sha256":"13a8c2f47d38c708f44e20a260d44aa9fd9ddeb3553ab474f846e8ae989e40a4","source":"test.k","cacheEntry":"6a/6a0942b88eeb25a3efe22746b7606ffb7fc790a37e1123765c4fdf0d8febd5db","main":"TEST","mainFrom":"root","verdict":"inside","bytes":775302},
+  {"sha256":"75a08774d75568baf09ac05d45f035f1b5d8345cd571659c3bb04c6cc948a11c","source":"hook-boundaries.k","cacheEntry":"6a/6ae83da96c9116eddccd14e59819873f8a779443acc0ef4cd36d3b8be42e68e7","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842120},
+  {"sha256":"deba39eda18f6fb024a29edf89faa44692a98dbce7e971b03bd819d56b6b0351","source":"test.k","cacheEntry":"6c/6c1066a631820fae224ac5e7e72d3cb4e76a17ed20d96f6acf59758edc071c33","main":"TEST","mainFrom":"root","verdict":"inside","bytes":805234},
+  {"sha256":"9c76899e972526f1a16c65c90083053557511644afdd8283f09e62c56aa06d08","source":"test.k","cacheEntry":"6d/6d72facc4f225e1c152755fbe06e1afedc632c9d4a651980dc271a7c34f0d802","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246336},
+  {"sha256":"934ad0850b432590f54fa6a3d6f958111c664e4c838c4f74b01cd4aa9c228c17","source":"test.k","cacheEntry":"6d/6d96bb486ea9801f4b4750e26cd86c81d3ed8c81335b4032defb3c9dda116728","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278149},
+  {"sha256":"f0554a6da2e9779f8edc62fcd298971bb2bb5c3e16a98860a31feed0a0a110b2","source":"rand.k","cacheEntry":"6d/6dd86df6e5fb13e75aaca45ffe691e7c9f9089441661abaca24f8066e6054805","main":"RAND","mainFrom":"root","verdict":"inside","bytes":712360},
+  {"sha256":"27f7d16ee65cca00b27f86233db95cc049a4f2a076ba26a53a80b103a84f4b62","source":"test.k","cacheEntry":"6e/6e3ebfacebc7fc77569de7aaba7749e9d2cf11df6f7feb0abce714677c7c03a7","main":"TEST","mainFrom":"root","verdict":"inside","bytes":95064},
+  {"sha256":"420f0633554481d632e7abc4b1c920b0c0384fae967ca72deea3494bdc2206ba","source":"test.k","cacheEntry":"6e/6e970daa7d7d2621f9eb3434b164988ac1a7a3c8858a2b061bff93218afbccb0","main":"TEST","mainFrom":"root","verdict":"inside","bytes":177138},
+  {"sha256":"4dcbcefb971f74cdcf20f577a1b426cf859ec5750122c1c04d5cf048701aa523","source":"test.k","cacheEntry":"6e/6ee6630a0cccd550413186c956989b0d9fe1ad0c7e54fa278f9b9b0844473b86","main":"TEST","mainFrom":"root","verdict":"inside","bytes":242804},
+  {"sha256":"33c71c5822e36c01470faf616e15b385b55c5b6b14dae57d9157a173c6aa30ed","source":"test.k","cacheEntry":"6e/6ef0c6222a192360a3ae7c85d705e8b9d2314c6024d7bf929f3895bebd4dc10f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":178440},
+  {"sha256":"ea54fa64bdb1e54aa678fb3d74b71a6b1912d47e7755fe8a98f07bc27b91cccc","source":"test.k","cacheEntry":"6f/6f2f4d14c098467ff44463b99da407ff4fdb4382882d73dd03b539a1d125890c","main":"TEST","mainFrom":"root","verdict":"inside","bytes":102387},
+  {"sha256":"49f187d81e1a8160d186e9a965e6d8e5745fd0d3b266d9b025dc99fc0fd592ab","source":"test.k","cacheEntry":"6f/6fb38f71db1fe1747db5d99d4d2e13f91e5524af4174f1af1ced42075e3c4e6e","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254914},
+  {"sha256":"2c3836639d626e0eb57eac2a1f5dc1802fe5b41f93f773cfa334cd3330f5abf6","source":"test.k","cacheEntry":"71/713f16bc0a9ea60d732b69402ad6fe56cf09803b040af674295e6ec82348d342","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254914},
+  {"sha256":"c02a251e2e42df7024d97d41fc69fa4a2d32e3ca7b19b4f64e7f706f44620744","source":"test.k","cacheEntry":"72/720e83fbb6f1c98109a59b49f3b1970caf8802561b77111231faa30922c33c2b","main":"TEST","mainFrom":"root","verdict":"inside","bytes":88032},
+  {"sha256":"ffcdc9778bb36d134942fceb85d4228c0ab310682b72048722cd3fa6748b96fd","source":"boundary-cells-test.k","cacheEntry":"72/7217b2fe10da326ce14795be6780069d9c4d51eb5867b08d536948e50546eb4c","main":"BOUNDARY-CELLS-TEST","mainFrom":"root","verdict":"inside","bytes":802550},
+  {"sha256":"08b206a806684b5b218b9573481d2ef8a8e82f057e5005eadaa0e70be8698d3f","source":"io.k","cacheEntry":"73/737088485c8354fbed72a41ae81dc6f8cf8bb96aaeada2e7aa7bdd3f46be1126","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823504},
+  {"sha256":"3a8820a1e3fb0b88cd567e0349063f846ebb74977a608edeef70dbc4b94f4e3b","source":"test.k","cacheEntry":"74/748589bb84c603e34607a454214bc890e177a40fd7e3b4c647352b5808712fd8","main":"TEST","mainFrom":"root","verdict":"inside","bytes":234007},
+  {"sha256":"fe066be5b1d7b0f313011baa8481a1ab5b17461c6a66bfe4b6cf31d9b63513a0","source":"test.k","cacheEntry":"75/756468e2b859a5dc6c4c07d160f2b30163dad7c934e1a07cede454713b4f31ba","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242808},
+  {"sha256":"fb2d81556b30deb3c76aecec1772d93fe19e0b9c9d32a75f90a5ba55c5191df2","source":"test.k","cacheEntry":"75/75b6a3c011da00d207e5e989aab952f0f61acb5ac930d34b8b0d46e564cae8d6","main":"TEST","mainFrom":"root","verdict":"inside","bytes":84643},
+  {"sha256":"ec110694399aee4fd2d8104bdea131ad2072c3feed057f1be1dfec1af4991ba5","source":"test.k","cacheEntry":"76/76f400cf77247835086d86de9c80556aa9635f2627de86556734456d507f86ea","main":"TEST","mainFrom":"root","verdict":"inside","bytes":825058},
+  {"sha256":"8b2b8d1ba1885217ce96db661eba07aad4b974c06478bc239269c179e97b03e7","source":"mapImportInConfigModules.k","cacheEntry":"77/77197d1d3a83cf36613cf97be0fcf321e2094a89d9979968a05550c5d91093e3","main":"MAPIMPORTINCONFIGMODULES","mainFrom":"root","verdict":"inside","bytes":173757},
+  {"sha256":"d0dcbefea991ad06c6deb1602fe9d3c7eb4108fb64e0ac1dc8416d048ab4377e","source":"test.k","cacheEntry":"77/778a1f26a2ac970cf9b500f625d32982fe9ddcc9bf9703bd05af17bfec1d0e0e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":181094},
+  {"sha256":"1c5b56ccd9179150280293653acb3b196408c6bb521e9a915f434b0af09cecf6","source":"test.k","cacheEntry":"77/77c9be295a427d0d8776d331220deecb385fc7f1ff0538f268c78363e6ca777a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":152854},
+  {"sha256":"b0c51c3c8937793a48314eb12c9b8e2f22c3e4f30092b9dc97b3f9e59881567b","source":"io.k","cacheEntry":"78/788c065d9b2272de1fb100cb8dac4e2118dfca6b875c694771da98d990d47b44","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823546},
+  {"sha256":"90f626d2e247064917305c4cdf073a3fde2ecd540cebe2d36e11b1c974803ef5","source":"test.k","cacheEntry":"79/7914178e6ba92e11ab987f7cd29ad8dc738b177cec46cb6fb0857d4cc8f82eb0","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":857935},
+  {"sha256":"edc50b2eed8d174f33fd0c83545108018ea2ab0c4026b52ac7612ada8933e784","source":"test.k","cacheEntry":"79/79981de96f649c7204d495a090a8f9fd79ae531f8b22d9ee55a485f8c0d70b7b","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100865},
+  {"sha256":"4d7ba64979e6f6c1e72aa1a0ea0c520be3a82519fa84786ab361604c9cf8cf5c","source":"test.k","cacheEntry":"79/79ee92eced28715fdfc4ab7687a4afd98c02998a272935b07ff9751b81983426","main":"TEST","mainFrom":"root","verdict":"inside","bytes":172464},
+  {"sha256":"384eccd8bee5ff10a9c5beeb709742df18a18b43dc044ad5033165423b3cfba3","source":"test.k","cacheEntry":"7a/7ad5b01d554fcab18fcad09a44b82ff0c846b8a7c3e072363ef7e463b8928e28","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242818},
+  {"sha256":"dcdd98a1be779eb7aaea327efaac9fc3f2cb0fb2abd55e0926ebf66b0cf87cac","source":"test.k","cacheEntry":"7b/7b2084291dae76ce0db6b22c16b6b55354033006c493fe25abaad53050d4e665","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238637},
+  {"sha256":"1ea07f92b55e1d6d039c7b686560119075e5d98d0d6a61adc3280df303be3f76","source":"test.k","cacheEntry":"7b/7bbd81e16e01de1dc7892a5e8637c87f819101b1051c9800d399c801fb4d0548","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242798},
+  {"sha256":"d46fc20dfb35d6499af8627507f1fefeb399e918d064b2aa710f76e5af10a184","source":"test.k","cacheEntry":"7b/7bf3af69aa2c8b53b8a5edd09f405293512fc6fb90c6ba4fdeb4b97d13663c84","main":"TEST","mainFrom":"root","verdict":"inside","bytes":251755},
+  {"sha256":"4abd0764e67bb5d78e0edba937cab1692ba3be56be99f48bfb477848e76ba873","source":"test.k","cacheEntry":"7c/7c55cd4ea1981bad2651c5de1a87c991c9853f5ab9461da73aaa02fdc21e087e","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144596},
+  {"sha256":"baeb9e259862605c9b6d61618dd260611e65f598c8937aa0a9ab71d6ebd450e8","source":"test.k","cacheEntry":"7c/7ce9934ce22036a578bdf9d64fc4023debecad1c86e5667b271cfc79e67f84e8","main":"TEST","mainFrom":"root","verdict":"inside","bytes":249463},
+  {"sha256":"8db4ec2676e7b1a57c5e6b01894678718485569a93c014dcb130371031a7fdfc","source":"test.k","cacheEntry":"7d/7de489709147b70c5a852d77019bf35ae5a12e1590728bbd7564fcca3c1b063d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":246080},
+  {"sha256":"0cabc0230022e68d2d94ccae2c868c8ce0a3178f1dfd43b234dd6a148d4813b7","source":"test.k","cacheEntry":"7e/7ed0f751dd48476dce1f26d0330daf3abe3f61b254be25898c60b444fdc79dcb","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239561},
+  {"sha256":"5fc623c4c7112cb3564695f731bf0b301ecf7824fe932c0fae0926618a9816c9","source":"kat.k","cacheEntry":"7f/7f41f3b911d432c65c95701fed79cd07a9638c8709b48d8484e4955ae667bf37","main":"KAT","mainFrom":"root","verdict":"inside","bytes":175770},
+  {"sha256":"940f4174eba5874879b906a8571ee3537b62f0ffcae933b57b1b64e3f0429f04","source":"test.k","cacheEntry":"7f/7f6dd80be9854be11db32505759fbd6ef967912141ef4d49b093b79369646f3b","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873545},
+  {"sha256":"24a8255a60a8035cf964bc84a5fe7f3705bed8ae530167c8d792f49adfa889df","source":"test.k","cacheEntry":"80/803931174f350276953d5433902d4e879117492095b1bc37861e8f662710cd7f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":244029},
+  {"sha256":"67e418870338ab49a4d25070bb4e49dd60a1b3a8389bcfcea750aa1e7b6a48bc","source":"main.k","cacheEntry":"81/8110156c514d7e0b848290a73f355bf8eb49e3e583b59d3d1ddef213828ab0f4","main":"MAIN","mainFrom":"root","verdict":"inside","bytes":243873},
+  {"sha256":"75a13f7868daa1eba5c865a24250d9e2694688039b189439945afdbb9394786c","source":"test.k","cacheEntry":"81/814d6593d29d0d31a0c4fac2035948a2e7b1633a5e1eb9ca7e5e1fdcad726a39","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858049},
+  {"sha256":"829a9c637a550b2755798c77d9dc173070613cf6badc21bc766ce9290f5afc92","source":"test.k","cacheEntry":"81/816f97c5eeafdf1a0983e9e9329c2a7dfafbe3b08e87005e30b342051bd6da04","main":"TEST","mainFrom":"root","verdict":"inside","bytes":96373},
+  {"sha256":"4717037443764d63dad59b334058f3ced320bb1092aa9525e20896ba617f511d","source":"test.k","cacheEntry":"82/8203d4a66f571855627dd77315fc98b26786a7bd07538d40c4bfb6233b2a4299","main":"TEST","mainFrom":"root","verdict":"inside","bytes":162264},
+  {"sha256":"94b541f3a5da54ce2a3073229b3075a60ec7aebd911728983244fdd0c5bb3f3c","source":"imp.k","cacheEntry":"82/82fb90cb8d58eb52a3c32d5b6c7bf6db426ed80541b94b14013d842183a42ca5","main":"IMP","mainFrom":"root","verdict":"inside","bytes":866821},
+  {"sha256":"947895e7ec784614b393d80994e2c74db90433ce281481a3d71b1f81ed4091b7","source":"test.k","cacheEntry":"83/831bc119ece4607a60ff265b73d5a70d762d70033850087e4d1137bea6881d30","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":277949},
+  {"sha256":"37f6d715dffe084ef550ccb9ed2b537e2bcc6d1538124dac593942ffc4364b52","source":"test.k","cacheEntry":"84/8406a85752e7db0f5243bec2b848147b15b412675980bd8cf5cec7094e88848e","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858125},
+  {"sha256":"f7c9af2177dd2eac63a4014a6844e4e3a35aff207495de10cc0e30cce4f1d9f8","source":"collections.k","cacheEntry":"84/840e521e65f9820fe2e1280bef257815b133e8ba1aa0122076133d340b1c4035","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263190},
+  {"sha256":"8f1cb016cd55b8629b99853d1748b00e0f6c7f0a76a2981a7b73fef977c28e39","source":"test.k","cacheEntry":"84/84e0b32e2857b76c6c2100a0e896a6cec771fdff4f2611c75ae16e8017850db4","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239547},
+  {"sha256":"0ddd7f349ca380f607b7d53fcc01740054d7ddcd1c896d60c5a8423b5597a89c","source":"test.k","cacheEntry":"85/85e8dc2a1d8a02ae592cf9c76fc0eae52913d7a04a4cfea1a0a7ffc929fd6837","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242788},
+  {"sha256":"f8ceb62746e0d6ef8ae8e2e82f346a051a79097a946d750786072fce7be17816","source":"test.k","cacheEntry":"88/889eea4e81fd2483449b73dc8f75f22b83cee2c4f7622051ab931b1599a072cc","main":"TEST","mainFrom":"root","verdict":"inside","bytes":237510},
+  {"sha256":"9d7c15bd259424f3289233b05995f4f848f4b9cc9179a39045a0907c579dc3d0","source":"test.k","cacheEntry":"88/88b6ab69d9655a01ff09a5e93326a89b25f0dfa847d7ebd28d5d38d4f713b168","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242575},
+  {"sha256":"6c0c6470a3475fee9ebb1a05909844b614a0b9fc23d45627bb1234bad3d5255b","source":"test.k","cacheEntry":"8b/8b1c57f66d89359f7d1b7c2856b7fc2ad7b8c7f6f849540f44c15c3b15e2cf10","main":"TEST","mainFrom":"root","verdict":"inside","bytes":709017},
+  {"sha256":"7167879c34d45b3a41c4756e95170883d1fc133e89fc529c5996bdd75a579c72","source":"test.k","cacheEntry":"8b/8b2fc454cd3bfb88f233eb650ad6a083094b24ec44d3b2f05a43bee22678d5c0","main":"TEST","mainFrom":"root","verdict":"inside","bytes":209272},
+  {"sha256":"3e9547515d7943f87b330f00e2afdbe1477bc05a7337f4f234bc07af5f6a9778","source":"test.k","cacheEntry":"8c/8c1bba4c855889526732cce969f79fff0b0f17194a9166611ab2a505331abc14","main":"TEST","mainFrom":"root","verdict":"inside","bytes":202850},
+  {"sha256":"e05b4d37ac0367d3964fa6cc49fd230143394959eaba7f51900acd6d4c4650e1","source":"test.k","cacheEntry":"8c/8c20c4d88911bc576255cc3234eb4a81594085948e10406d98b2d143ff8dfe37","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246336},
+  {"sha256":"b7f528d840a78419d0244ed625b2fed3b0ded21b7177060eccfab2042b9b4686","source":"test.k","cacheEntry":"8c/8cbd7eefdbfa5d090c79930349709cc206ad696bdb36793e34fd7657dac35169","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873657},
+  {"sha256":"a48b561be9ea455cfcd8488c11ceccc5715801c73751e3bf9693e397924da5b0","source":"test.k","cacheEntry":"8d/8d235fbc25ba56d55d7e4e2c79172bc6b5999c84e3e2433bf6e900abd910e95f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":284665},
+  {"sha256":"db95711520e199390676894a5918636328db37054f6e38d420443251bfc1ad37","source":"mini-proof.k","cacheEntry":"8d/8dbe5155b5a05386643ab4d3648bc1d153e643bf1176b2e158eb02de72d3ef95","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94940},
+  {"sha256":"14622b592b0b1a38287b3813d2b5cafbac0728f91b69c3844f12312725985d04","source":"test.k","cacheEntry":"8d/8dc7c28095d604b0836e6355190f24d33e2af262c712bc3c34b7d417b1697859","main":"TEST","mainFrom":"root","verdict":"inside","bytes":97322},
+  {"sha256":"efe26cdc2c2ba6df300c2bb1bfb2ec321b1c86c74b48b1ef0ba21732895fe558","source":"imp.k","cacheEntry":"8e/8ec9c6fe56b20ab1b4e863f355b7f780df6ec26bc89892b5e14e172ee83a5b9b","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":597476},
+  {"sha256":"c028d9137f2dab82b036e94c7ecb64fbf60e1343a13fbfffd8dc0b070df87fc5","source":"test.k","cacheEntry":"8f/8f4b8d33cd4bdf04dadd819db6b2fb2333dd7627d09a7031530c065308010691","main":"TEST","mainFrom":"root","verdict":"inside","bytes":209544},
+  {"sha256":"5d91fc7062ade1a4d9f6f9856680eba462bafc498f6f9fa304de82b5bc879d9f","source":"nondet.k","cacheEntry":"8f/8fba5c2de73a7c45b5c034da4e82fa37d67004c96b395edd21bec448a853d0b9","main":"NONDET","mainFrom":"root","verdict":"inside","bytes":784448},
+  {"sha256":"71c7bdef8224149093bad475df0169b2ee8483095014ad1271ae58b5ba975da3","source":"test.k","cacheEntry":"90/90650eea0ca61b5bf5d9aff3c526624962a88a9fb1aa355872e70b39e96dc1e2","main":"TEST","mainFrom":"root","verdict":"inside","bytes":84425},
+  {"sha256":"c0233ca99c3d45abd1d49d1b96701883907523652a7beb51a90e1248fe343c52","source":"test.k","cacheEntry":"91/9142f39ad2282ada14057aa3df4908cee0467423b1fa87c7a3a168b7b2438653","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242561},
+  {"sha256":"9c0312c8a0b67774548749bcdc15830b04e9c81b66454c34140b170db04bac92","source":"test.k","cacheEntry":"91/91e67d51b610edb460c89ed6787802ce6f8df9f149dcec049dd5b909e714463d","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100937},
+  {"sha256":"5b6eee92eda7658dfaf3af416a8dec55e494314c546c57c5670e1beee49e3781","source":"test.k","cacheEntry":"92/92039d4eca90e9f7ffba06c454f1ad1eec793c073e23b064c4f129ef9a819b90","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238577},
+  {"sha256":"3901400afdb23a20f3145101a1ed22abc9ef187e3d06990cdf1c00caa29c8715","source":"test.k","cacheEntry":"92/926a11778ef6fbeb6d906296dceea2cefefe4bea9833cd4fd4927dfeb7d0fca9","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":259077},
+  {"sha256":"d3f2146c08cb7d8fa1803645e1e70dcb0bf510b005a85df6c569db72aa1aea44","source":"test.k","cacheEntry":"92/926f34945b00435fb8af22c64f8c4fd22fe70b27fbb35c1201b92800e6528a93","main":"TEST","mainFrom":"root","verdict":"inside","bytes":127562},
+  {"sha256":"c6fcbe035639f1121110472d4b6a2e6d7f58f9d3cdc22d110b60a7428d9863ef","source":"io.k","cacheEntry":"92/92895147c3a261d2467f1a2528555f6cfe3cb4ad0e25ce4cf7db00bc153b0ee7","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823510},
+  {"sha256":"6aa92a877cc50d51de80e1aaf14f4c5e9cdf93c5ab1e457dfb9f4d248b048a06","source":"test.k","cacheEntry":"93/930ef068734353f927dd7df38ebe5966dc55fdcba30e7916cef061c923d3e297","main":"TEST","mainFrom":"root","verdict":"inside","bytes":173076},
+  {"sha256":"75236c6f448bc6fed58f9e1770af1ac6639a048e1ca8dd4177b944a519d0afad","source":"test.k","cacheEntry":"93/9324f0f3f51166ce46497df31f3ff7d63475e5064c264c17759883b2c98f437e","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858087},
+  {"sha256":"47a03e5df1028ffc294964f07d053a3e9a0e752ec289b64d2a1d38ac13cae88d","source":"imp.k","cacheEntry":"93/932c068920074ca2114b00118da3cf826a85b254c92315b09439fc3f456b96c3","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596740},
+  {"sha256":"9e55f3c8f56c8b586266502cfc306b24c0d07e7d7fc6c2bef044872d3e4d9f3c","source":"test.k","cacheEntry":"93/9360934c600f7ec7cad105c66837a68d73be84bc1a38a05495b248da7643c9bc","main":"TEST","mainFrom":"root","verdict":"inside","bytes":199160},
+  {"sha256":"120a6c2239f0c24440d7ef7a14df0d215e4fe6f829c4e71c4765959658fa2330","source":"test.k","cacheEntry":"93/93af305dc79aa8397a5b54f6c49a4f9492563219067a56acbf7abdd6da0f72fe","main":"TEST","mainFrom":"root","verdict":"inside","bytes":166575},
+  {"sha256":"82d0a8f64cb1041b650279d5b2df02a77221c7313ef292f9884bc7fc56c383b6","source":"test.k","cacheEntry":"94/949cf5c3ddd8c31cf9cc2f6cd2bb674e791409db827bddfc6a7d11f22ac4e2b3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":244029},
+  {"sha256":"d336f7fc2538c41429739e31b8326d45f1b748a2319068b0300101c37ea42cfb","source":"io.k","cacheEntry":"97/9777810442e8110e5caf733c73a5c5a338b6803061d8138d4b9ba39836c8d510","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823456},
+  {"sha256":"a3f901a8780ee02d2004beef13cccc59d831379193cb9dacf41c77e20d9f7c2c","source":"test.k","cacheEntry":"97/97ad77d3d0379c84524c9b13381d5ec7a39ad9ed9c23d147dab7087041c17459","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100811},
+  {"sha256":"294d6a51f3805f589d0abf89f5ec3e48b72aa2a0f97a732a734b3fce9ccb778d","source":"bounded-search.k","cacheEntry":"98/98069855922d3704513d5d0829567c7e0cdb8dd7681b6f17c7f25510aff62044","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101221},
+  {"sha256":"94a1132db6eaa4b5d23ce85a7a1ad49ecf9bcc51b2c00914e7d7bfb1a686803d","source":"test.k","cacheEntry":"99/992ad96db127139e8cf285c4c800837c13a1fc960845a92ca09973b259ff4af9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":133129},
+  {"sha256":"eebe7505ec833134bad8470b7dda6d852480b611924e91054bbea65cc24455d8","source":"test.k","cacheEntry":"99/9960dfdeca480cc826e8910578ef22247b6e174e8b580d75c3c5779b5662b120","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278199},
+  {"sha256":"619fd8b10f52ef6673bf3eb8554dad97fa5b476eae6ae662511023e947e76660","source":"test.k","cacheEntry":"99/996f0688e9ddd2420ad26ffcefbd827bcd9091539f619bf2b76ca9e20bd69156","main":"TEST","mainFrom":"root","verdict":"inside","bytes":715896},
+  {"sha256":"3eb6c63866b725ac2cbede97b8e9d1329f833d59b3a7b5f5fcba0cd0ce99f07c","source":"test.k","cacheEntry":"99/998ffd0863440c2e97cbed1d71e4397b853bbe62e17f14ddf384acf391af3be9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":225731},
+  {"sha256":"0746203d7541d19206dd96a6c7e65d780925a0761ba3cd0f48515eb2ec1561a5","source":"test.k","cacheEntry":"99/99c25ff29802d9be2d4775e1ed9de6c6555d3442afe2ee7028c4e3bed2c488b1","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246323},
+  {"sha256":"90336cfce0dda7d8d6548e459b1a8e6de648253d761c59c4695d725f90d265d0","source":"iele.k","cacheEntry":"9a/9a25d9d380078d87ca37fa1c9d8b66a92876852a4f11f20998f1513f9103a1e9","main":"IELE","mainFrom":"root","verdict":"unjudged","bytes":2488925},
+  {"sha256":"cc12c5b6e1bec5a971edc7a88dd940762cadf68c590d2ca0fc7bad1083c19037","source":"test.k","cacheEntry":"9a/9a54e197cdd99279d282924c1d36b9a3d315ec141d11503f60e97441ea0bb06b","main":"TEST","mainFrom":"root","verdict":"inside","bytes":239414},
+  {"sha256":"4f8b11eeae50d016bb7fb798973726365ac058be1374324c34055170d88d0c44","source":"kool-typed-dynamic.md","cacheEntry":"9a/9a7332ad547f9e2768577ec70815a6b880ebd31e50fc52fa3398218cd4958a9b","main":"KOOL-TYPED-DYNAMIC","mainFrom":"root","verdict":"unjudged","bytes":2867685},
+  {"sha256":"fba06800c3a41687215715adfe31dde080e3758f09afc0d87e5766b91747b2bc","source":"?","cacheEntry":"9b/9ba7345f017d32b00759b8e87f94f8425f8bbf7e45e039d4c27ebcb58e4dbd34","main":"IMP","mainFrom":"root","verdict":"inside","bytes":381179},
+  {"sha256":"33a1d263a02fd8f706584d1e36f75dc2d00e5b927988fda427ede65fa75873a0","source":"test.k","cacheEntry":"9b/9baa22a44bd728af72ec864a2ba4c268d38c7256b914a2d4052d5595f141def2","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100667},
+  {"sha256":"89a97a37c884912eb775e3fe83069da28a317abf64d526dfc7a8eb7cd21c9493","source":"kast-in.k","cacheEntry":"9d/9df8d1ad0d538727748a6412c9759ce2334d78e2d4eccf4362f9fb4bbd09b497","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":165794},
+  {"sha256":"98e012c4310b8f6d51403c456bf46565d64a911dc0d5c3d14ce3836991048004","source":"test.k","cacheEntry":"9e/9edaec070e3e2bd08211801cc2f90f5e503c61aa007d0ab15fc4778ce1c9c3aa","main":"TEST","mainFrom":"root","verdict":"inside","bytes":90209},
+  {"sha256":"eef0d84cbea4a6b5d1815dad930b5a43b6a7d359837764e20ec13d7201a4dcb6","source":"deep-config.k","cacheEntry":"9f/9f4f1dce18817875c66a468f7b726279bfacbc41e20b237265b1cf052478327b","main":"DEEP-CONFIG","mainFrom":"argv","verdict":"inside","bytes":375584},
+  {"sha256":"7c9e08b11ea03a80425c2de2cb7146b0eb749a64ce49f9a9ce273cea23c3b92a","source":"test.k","cacheEntry":"a0/a0c025770bd1b144ccc967a9f954757b4d38ff27af9da640ce546ca898cff949","main":"TEST","mainFrom":"root","verdict":"inside","bytes":706118},
+  {"sha256":"dbda9e1f54fbd9d808c1b96e3ba9fc8268b87956097480937f7fbbc6c5e4c7cc","source":"test.k","cacheEntry":"a1/a12650cf609b8b27d728b0fb687f7bc849fdebdb66fde82165986a2d34e02ded","main":"TEST","mainFrom":"root","verdict":"inside","bytes":286781},
+  {"sha256":"ca60adc270486cd56cb74bb6d7c34072ba10c201d9bbc2d87b6e6d48a3cd7a8f","source":"test.k","cacheEntry":"a2/a2377e5b2ccf5e75ee6646cf3ddc9826c6bcb4ef0e26c50b43fb1905ebe5ca9f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":743252},
+  {"sha256":"53197ab3d7999d1e1e88f90e09f35380e242885a457f78709f1f28c7b8bdb3bc","source":"noEvaluatorsExhaustive.k","cacheEntry":"a4/a4b795da4d698a47b62d5177cd1e990a9960c837bc7d760b765d960ded9b30fe","main":"NOEVALUATORSEXHAUSTIVE","mainFrom":"root","verdict":"inside","bytes":87717},
+  {"sha256":"561ba3c3deacf66d88d22205e8ace53aec8ea710c3570b2603b2e549372498c4","source":"test.k","cacheEntry":"a5/a584c9321df67c6880652ee1783aede1818742102dd09c3709693f221763cd11","main":"TEST","mainFrom":"root","verdict":"inside","bytes":193621},
+  {"sha256":"10bd933a9d30d485d0ba13b7cf35c22d352d386d80879672dd14fe5fc29ebc90","source":"test.md","cacheEntry":"a6/a6230717f28426f48a717769f44a443d318218d0b37a79513d2d4ebfa4b1c9b5","main":"WASM-TEST","mainFrom":"argv","verdict":"unjudged","bytes":5196908},
+  {"sha256":"71f2191f5a3a26ac5d7e81f396e6618f3580b307f71f6a389abb59c43326fdce","source":"collections.k","cacheEntry":"a6/a64562825cc29e11b61369de4fe151bd0170743dbf0d4c013754aed025eb1a4e","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263115},
+  {"sha256":"60b37ad3e2bfdc7e0d317756d73e47c2085a664e0b0d76f08919a5b800537a7e","source":"mini-proof.k","cacheEntry":"a6/a6ce31aecdc654a7bd820a7c90e3eeed995d729fe512b0457b81edda17125113","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94984},
+  {"sha256":"5136e06f2109703068035f6b871ea1b9145bf6638fd8ef1758bbc285428d57a1","source":"test.k","cacheEntry":"a6/a6e298fc8221d56057034810e9c21d4c8f660c8f6d5c94bf1d9e5d59b5abe3a4","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242575},
+  {"sha256":"c9272863c5eab731c7c148ecd8767309662e7176bc2056a52beed2fa45930566","source":"test.k","cacheEntry":"a6/a6f212275aa35c21fd6f7db5372a1fdea3b3ef8b135b882ceecd35029669c719","main":"TEST","mainFrom":"root","verdict":"inside","bytes":719412},
+  {"sha256":"593589a30d93e8ed7e1500d11a71338033c4e6c3f6df51b8950c1ce439c59bda","source":"existsLHSBoundPass.k","cacheEntry":"a6/a6f2a23eee577470ab1c8574aa76943c7485a5c91bbdb1c576b2bf0ef835c9cc","main":"EXISTSLHSBOUNDPASS","mainFrom":"root","verdict":"inside","bytes":238397},
+  {"sha256":"2dd499264a335a726e20662a4c1d183f75714e2d6bd545bf7f46e6bc6f852c54","source":"test.k","cacheEntry":"a7/a7c322a653c986a0708a35e53d32bc46f0a6d7115e0c822faef26831335ee99b","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327004},
+  {"sha256":"3b4ec87c9932269415abbda7d5a3bfd635801eab4750f95f77731861c412b828","source":"test.k","cacheEntry":"a8/a80aafa814f3a960b172c931b15f6aa5829c70441136531276a87326bdaec139","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":857745},
+  {"sha256":"114aabe60f94176b9e9bc9838f3b15630c20298cd7410b13e677485b7384a898","source":"test.k","cacheEntry":"a8/a8ef0eb5e6e02176e1b3acfef1d6488291940c6966180e244f6fb4d4eeb095bf","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238595},
+  {"sha256":"8800ba99a6a7e2e1f68638dc965f9cabbdad2d9ea4cbbfb1a05eea531afd97ee","source":"bounded-search.k","cacheEntry":"a9/a939d6582fe6189f81e5c40c36b112b2fcd6aa28697ee430f2b66419ad55cd08","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101113},
+  {"sha256":"d5642fa8592d120bfcd163bd4ef5dc07cae6a2314535d3b59c924351c1f9de9a","source":"test.k","cacheEntry":"aa/aafb7936a9a28790322b6098847c8a212941ad8b70ce114441bdc851f9218192","main":"TEST","mainFrom":"root","verdict":"inside","bytes":89395},
+  {"sha256":"91c92e3092d5fd9f11dc3e744b0c547250f3e63f6c5e323001ba8438207af4ac","source":"deposit.k","cacheEntry":"ab/ab3010496c3c21f494d87925a3ab6a7a2c88b1ca619568858c3f81bccbfe0250","main":"DEPOSIT","mainFrom":"root","verdict":"inside","bytes":357391},
+  {"sha256":"07755edf9ff013b3cf1dad6d2f77b613cff5f6e09d8553afc1b2ffc11e95a37c","source":"imp.k","cacheEntry":"ab/ab3be1ae67bb3f08d5d69ecc2af2b1fc40a79bba2be4147861131206a796613d","main":"IMP","mainFrom":"root","verdict":"inside","bytes":1099944},
+  {"sha256":"2e185efbfb9b11d1f985a11ea79247a0723b148aeec44b2d9abd4846fe5733f1","source":"test.k","cacheEntry":"ac/ac12289787687c7ec1eb57961be54501d9955a96c844b47b41ab5b7ce752ae5b","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278174},
+  {"sha256":"e6454cbb1c8d35632e3ebe9264c59133ec349968366ab81ee3874a72aa89ab5a","source":"test.k","cacheEntry":"ad/ad0ffb82d4853b6959c51e2a7c0fd66c12ca695c4291170d0f24af580f5eff0c","main":"TEST","mainFrom":"root","verdict":"inside","bytes":701225},
+  {"sha256":"02ec60e41e76d8e15f22233ea4516741867cf4b4069e2671230c65b73ca334fd","source":"verification.k","cacheEntry":"ae/ae8f06e2a617eb25f01ecd6b7e5488dfc24716c9868bf6009076c9f682f44981","main":"VERIFICATION","mainFrom":"root","verdict":"inside","bytes":383239},
+  {"sha256":"525a3ef976a2c0a02ff26ba14d4a67f92980ba9359f33c861a72e2d68613af0f","source":"macro-vars.k","cacheEntry":"ae/aed6edf4bd0123d6fc357d2cc39e58a2703d2140314c2bdef28cc37610a6a9dd","main":"MACRO-VARS","mainFrom":"root","verdict":"inside","bytes":720007},
+  {"sha256":"2b58ea910377d09c78f14e7ac8591fbb98fbf1ca0a7ac99ab22d04e8288e121c","source":"test.k","cacheEntry":"af/af284f74d24bf9ca0436e245a3b6081d41fe09cd1b5a9eca8fd7ac22f16967f7","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242758},
+  {"sha256":"cd802cce9c847c9a92d02ad9b2699deb9a0b60f86d68e2a98ae2783365023ba4","source":"test.k","cacheEntry":"af/af33c66519b302fceedb564ae2b1be749dcaa6efef386d59bd7422f951aab91e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":431752},
+  {"sha256":"f8506ada4d08e6c1055914c3e7679945a16554f08a81f2328b79a0f9b99664cb","source":"test.k","cacheEntry":"b0/b0389890e1b6549b94949e8093866eea3cecc49231efe75dc8bb421507eac3cb","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144626},
+  {"sha256":"f5899fec019e2e100be034b61a2e6fb006aa5da0000a5c3b2bae97ce2806e62e","source":"test.k","cacheEntry":"b0/b0d125e363c9ee1d3fb56158dceafb457e0dfed1c0f3c1d57d68f632ad18a89e","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858315},
+  {"sha256":"3e4d4db3365896ce020cae169c5667d71dc6efec36dd3bb9643d0802ca6f0864","source":"demo.k","cacheEntry":"b1/b19207ee717b47d0dab135975ab4e25400bd4a9f30efb5ce0bb7df2c9cf13d9f","main":"DEMO","mainFrom":"root","verdict":"inside","bytes":769615},
+  {"sha256":"0cb5829ea084eb121b2ecf8760cf049e0f76ddceb5198a12e3f41d506aaa6c76","source":"kast-in.k","cacheEntry":"b1/b1f3cbbb946f3c162eaf9acbd441f34dc0bbdb235d8a263840a56c0e188173a1","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":87971},
+  {"sha256":"36d86b64161b628ab2e0bb535473f30c1eb6801b8bb429378118681011969bda","source":"imp.k","cacheEntry":"b2/b2fc23984e6fa2d8df82d5b7f7fb033abd302400b2ac176466e4756c99f04805","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":594716},
+  {"sha256":"8b0dedb65e30dcc63a466cc7bd2f46c2852ad6d368c19fb97ba23d91b01a5222","source":"test.k","cacheEntry":"b3/b318cf719453da5115b264112791d4db2858b3c3f991a3d2965fc4e69f7c525b","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":240409},
+  {"sha256":"318c2830f9d625dc139831d9b7ab243ada43146dd32b8099293ec8b2f3fe8fa0","source":"imp.k","cacheEntry":"b3/b35e1e8c28158621c257a71a1ceab35957a8272e577d627ba9ed9a6dde864786","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":596556},
+  {"sha256":"04d1f39ec577bb40c41a66a4f76326105b49452320eb0a4c1212f0d77298a5da","source":"test.k","cacheEntry":"b4/b449661d356a3e708ff2938d6875ec1330dae7c0c57a2ec54c45aabdd276860d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":207048},
+  {"sha256":"d15fc7ad83690a3e06555d5a2d9fa9ea31e2eeba5a6117d746a65c9c0ede63b3","source":"test.k","cacheEntry":"b4/b488d152a95e139fe516aab2ce98ff84cf218a87114fca4db2f7fc79da5fb1c8","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278224},
+  {"sha256":"e0e90efe3b2f12fb0e9f6c3040fd5306f34fe0ee9d06fc5574b545054b3737ce","source":"test.k","cacheEntry":"b4/b4b9fb3efca3c19c028db76e112d0df6b923e1bdb57ebf74dd0a8941b18d5eda","main":"TEST","mainFrom":"root","verdict":"inside","bytes":239691},
+  {"sha256":"1b7e07d4138aff3f6767c43685fa0e069678877ab0621229b596347fd64e1e33","source":"test.k","cacheEntry":"b5/b53ec65dc82c3be95695195b6b4f2ed65e2ff44eea738d3184e71f25eb4718e8","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":254402},
+  {"sha256":"68931a4e787e49e1657b2b4edcc80d319ef864791df6442c3f87f99f39216686","source":"test.k","cacheEntry":"b6/b63df1431f4e981e09a37c7b1fcb0795b15a462396ce9905c0c916eead300733","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278324},
+  {"sha256":"3449539a28458ffe709df6e1a7f65392cd927a639ce76d3080b63599cb8ada6c","source":"test.k","cacheEntry":"b6/b63edfc3c9d2122f2be00f1ce8d82b9c3243c9ab278dcb8ed14a1208e443bc93","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144626},
+  {"sha256":"55d0dda0e15e626716b5b1baf7392045b674b05f277be471eb670dcadd124aba","source":"test.k","cacheEntry":"b6/b68327f467a3efbfbae4911cf24a3d7d292c731f76e75930d288d13515c398ed","main":"TEST","mainFrom":"root","verdict":"inside","bytes":199005},
+  {"sha256":"83daa3d756482573732798ad43af8288da4caee7361cee453c02f05f6bcadd13","source":"test.k","cacheEntry":"b7/b75cb596bfe0d940239aab239c995f5ae7667270af90b8c4c5fb0778060d0b73","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144516},
+  {"sha256":"8865c8803083f65115f4bd51f2a6887a8eb2d07f52e6393fe30cde087ffca7bb","source":"float-mul.k","cacheEntry":"b7/b78cdb3941e275252fdfad21ee2365d76ef280e44f72d13bf87843c19e273dc5","main":"FLOAT-MUL","mainFrom":"root","verdict":"inside","bytes":205949},
+  {"sha256":"501734d8ea6cd052b17dc3b84322e167284faf134ac0bdac885c748a9cdcd6e0","source":"test.k","cacheEntry":"b8/b8276e9f7a3ad662d3bcd96dd43eb95f1bbfbf9eecb3242ec8ddb9707af8c943","main":"TEST","mainFrom":"root","verdict":"inside","bytes":237240},
+  {"sha256":"46022c9f513e1c6b2a82e6f78d9f3153a86d07ccc42d5c3f5cd9dc11c9f7d9c4","source":"test.k","cacheEntry":"b9/b96f27837f14b7aa98547fe219e2ae6e09514b3429f259f418b7fb5fc3c77613","main":"STAR-CELL-HEATING-SET","mainFrom":"argv","verdict":"inside","bytes":858163},
+  {"sha256":"d1f836af18740c2c5ef464ed01fea9ba039731389d5b2e95600fb7672ce3eae1","source":"a.k","cacheEntry":"ba/ba1549f63f74339eb68b774a38d5f6b0aae1106c7ce52f7b8dba86dfe6bf0e20","main":"A","mainFrom":"root","verdict":"inside","bytes":699743},
+  {"sha256":"cb2b5faa2704fec08c83571bac61b9453a8d96d6d4b3f2a84eb76c1718a83f8c","source":"test.k","cacheEntry":"ba/ba1965d1110ab088890e0750095cd937f1753e8f9e94e8c2cdb91c80a297b959","main":"LIST-CELL-POSITIONS","mainFrom":"argv","verdict":"inside","bytes":327085},
+  {"sha256":"32da8b654ed5a0c2d36cc05cd8c05c32c7c8014a6459adefa12f305ab803de17","source":"test.k","cacheEntry":"ba/ba5800ee17d5ea1ab25e775fb59ba3be520e260ce495ec0307953c7c95cd4357","main":"TEST","mainFrom":"root","verdict":"inside","bytes":89169},
+  {"sha256":"30d73f4a12bd1bb1fc3b17c73d4a0ce826466e25e56f5a735cd331f228389aac","source":"mini-proof.k","cacheEntry":"ba/ba886d19143cd2552f8fabd8fee9a08f39d54af622ccbb35c7dfa283febd3d89","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94940},
+  {"sha256":"fd04b80456a9d0b68cd4bd27fb5eb676d899b1edbae6f9f7c3d1e4a6d7676584","source":"def.k","cacheEntry":"ba/ba95c43b0539b5f229b872c86319b5e0afc3bd9539ed80f8b858b8928825adc5","main":"DEF","mainFrom":"root","verdict":"inside","bytes":148089},
+  {"sha256":"e079461f02ea1ed6ebaef43031757eb0107e5c82a57bbe948b16e47218abe967","source":"test.k","cacheEntry":"ba/bae7e04727863cba77c0b5e0e6a938404c0e52b4681c8c67b44dff776f7c83f4","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278074},
+  {"sha256":"d56534c599740b739adf312e8de92a487263caf51db313a092c008ac7f40f9dd","source":"test.k","cacheEntry":"bb/bb09897185d7201558e8af1e0b9d7bcb627da9ce7198f70ff0639e0f82dc13c3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":90360},
+  {"sha256":"c8fe251ed5ba3e74aad41f153d7f52377fe6aec4ac039a6924cc02e25d7fbd55","source":"test.k","cacheEntry":"bc/bcc3ca167f505bb859b8eb10f965ecf85ed0d4ad0024f1060d268d4f656e4080","main":"TEST","mainFrom":"root","verdict":"inside","bytes":805211},
+  {"sha256":"ab9d7ba632956ddd9765476782809f49aa1cc4181759bdbd330c8f003f3d71b6","source":"int-parse.k","cacheEntry":"be/be5524fdb8bc467717c7a2df1692a932db0f6dbcd9f22e25f1ad5d312657f140","main":"INT-PARSE","mainFrom":"root","verdict":"inside","bytes":237352},
+  {"sha256":"8f2eb71ed8938891331ddd3e1f5580974b524a71b30a5bf9167aca1f321db6cd","source":"claimLoc.k","cacheEntry":"be/be817a8772dc12ad8092336f642ce708c9404809067426d3acadfa4b0de3d392","main":"CLAIMLOC","mainFrom":"root","verdict":"inside","bytes":146567},
+  {"sha256":"8c49fcbbe30d45aaf5b8fc03d68bb41b24b1b085bbb6afc5fb3212f8b2dede55","source":"imp.k","cacheEntry":"be/bed92a9035eb24b6865a48561a208dd68a39861919cc29819d0ff5ea63529e3f","main":"IMP","mainFrom":"root","verdict":"inside","bytes":334391},
+  {"sha256":"8e44f052c337c97f35ca67eab1601b6305a0cfaf7537540bcf4a29162a26e3cf","source":"bytes-ops.k","cacheEntry":"c0/c06d23ab06145fd6cf24145317b3f13880c935006d9124bc4b3f6ca51b90badd","main":"BYTES-OPS","mainFrom":"argv","verdict":"inside","bytes":291186},
+  {"sha256":"138059aa72624889d147ab581e7412cfc9899b0c8ba7476614e822661caf91a5","source":"test.k","cacheEntry":"c0/c090885f9866542cad88e2b2265a58ed9f5a2dd365dd138227db022791cde829","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144666},
+  {"sha256":"8a5f0a22340dce44521ac3f5b1106ba708f99b7f912c2b111579fc9312106e26","source":"test.k","cacheEntry":"c0/c0c25860d86afa404d85d504bc8112386ca1c55f1acbc51b4542cb9cf03f4477","main":"TEST","mainFrom":"root","verdict":"inside","bytes":777155},
+  {"sha256":"a1291dbd1ba9d553fc14d6651e2b12f157e370e3b6b61c2ce13966de0b239363","source":"test.k","cacheEntry":"c1/c177fab5b139acf8b51c2d5005f037509db2887f3f6daea79bb2000e07ee8f5b","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238607},
+  {"sha256":"b0e964ad91162a360e983dbd93a915581b8447527b488b17892010041a539d3c","source":"kool-untyped.md","cacheEntry":"c1/c1d04548115278892d7415a266ac0c5842bb7f5036274b6564ecb9f351658bb2","main":"KOOL-UNTYPED","mainFrom":"root","verdict":"unjudged","bytes":2720352},
+  {"sha256":"6aa0497f71fc048bac7d6d3d839649c0701dcc125a02d8df693f98b1240ea0fa","source":"demo.k","cacheEntry":"c2/c2ba3610f423c4d8e71dc5f1241c8029baa2f1199882b7ea631d6eacbccdea92","main":"DEMO","mainFrom":"root","verdict":"inside","bytes":146189},
+  {"sha256":"d544b02fe686de6de09b8e5de6a1a0ee8c5d14e4357882f865a6c27d7fa67655","source":"test.k","cacheEntry":"c3/c3b3397d29b67dad56195a2d6194f0b205bef47eede181ff96ef7d8eb5a472e5","main":"TEST","mainFrom":"root","verdict":"inside","bytes":250330},
+  {"sha256":"15c0003c7c0938959854d346e2709a3a8e071447fb96e121d8f72a70f65ec29e","source":"test.k","cacheEntry":"c3/c3dad84c4521924d3db09c62ca0bf60cce378aebfc06b842bbf6eee97ff94561","main":"TEST3","mainFrom":"argv","verdict":"inside","bytes":242603},
+  {"sha256":"87d67396e52d5c1bb3608c417db94bd3227985571c55c278d80da8cbf7086d36","source":"test.k","cacheEntry":"c4/c43a70c05840c10f12a02af745a0cd98b10f170248169889849ceddf8570b464","main":"TEST","mainFrom":"root","verdict":"inside","bytes":181823},
+  {"sha256":"8096a65c3e38f437fb5aab2b47cf1e1017b04da70c34425efd9dbe0e2cec4ac6","source":"test.k","cacheEntry":"c4/c4cc46f080a7b2b72c9664ef360ff0d9d7926a9c426a7fe2904fc4e6ad07417f","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873489},
+  {"sha256":"f96b7f1430cf30938ef274c0c70d7e7d5d235cc1cef30c7c8e15fc8718f53923","source":"test.k","cacheEntry":"c5/c53ee7b3106900fbfde1d4a950a2f1572c3d31d9efb0dfec3dc4cd65d8fa67c3","main":"TEST","mainFrom":"root","verdict":"inside","bytes":169887},
+  {"sha256":"de79dd40687ed63393298b6070b1ad36bd92526aea6acde204751e4a3f5c6877","source":"test.k","cacheEntry":"c5/c5c78801b0989c987d21f577bbee617d80134327f84eea7bb7e451a7e75b1fda","main":"TEST","mainFrom":"root","verdict":"inside","bytes":166293},
+  {"sha256":"a33c5a1083e925c009739650dc61ec4fad2681fa3ba87ea69858695a63f5cd5a","source":"test.k","cacheEntry":"c6/c6065f215a196edaf7707d94fca2f8afdfef6daba11890b0c1e217312efc0d6f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":176300},
+  {"sha256":"ba6fbf5e2b00f627f3c2b7e8b53f8f3519aa3e74b1477566f2fdd1ad8f950245","source":"exitcode.k","cacheEntry":"c6/c60c9f90982d1d6c47da27181ec84ba6c1e4451e1d9ab8ec2258ceffc841404c","main":"EXITCODE","mainFrom":"root","verdict":"inside","bytes":191996},
+  {"sha256":"79f660d9391e07cca391b9cdef886ba2435a32b32a88adf497bfef8f09972da6","source":"bounded-search.k","cacheEntry":"c6/c661b69d731238bdd4ecefcaa088eb3b32167a751801c3c3003724d64593ca1a","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101185},
+  {"sha256":"993cf65bdcb6759f6bb9676775024ba9085e352f9ee43f981d00ced91442f791","source":"test.md","cacheEntry":"c6/c6aab1fb49805693bed142c75f822d04aa8dff2860e12f4a1a66ec96d277b942","main":"WASM-TEST","mainFrom":"argv","verdict":"unjudged","bytes":5267543},
+  {"sha256":"533d1d2d45cc44ae60136d881aa5c76ac1ae79f603ce96e404da62bf32c58982","source":"imp.k","cacheEntry":"c7/c71524b9a9e0d59201eed80887fe4fc309546162ab110461ca51b7df3c53da9c","main":"IMP","mainFrom":"root","verdict":"inside","bytes":867530},
+  {"sha256":"99908f1e0c7018a42e1146db4196a5b1daf7d88c47689ed08c0c85358f243815","source":"test.k","cacheEntry":"c9/c9d395a38481d88aa64def3bda444e05462cc6ed65f0df764e71b9d414ce0b67","main":"TEST","mainFrom":"root","verdict":"inside","bytes":89153},
+  {"sha256":"87786ddda005db0efed972a7800f8654c69af91a14e454eb97e8cf28838cf9ee","source":"map-tests.k","cacheEntry":"c9/c9f3ff2f0f8f3e6566dc76f483c95c60264769f7ab3b010172cbdfce8618f7ea","main":"MAP-TESTS","mainFrom":"root","verdict":"inside","bytes":303366},
+  {"sha256":"bfe05ffa1cee075d033b3236ba5ee4dd507672d8a8e4b23a39155e424d9f3406","source":"test.k","cacheEntry":"ca/ca0154779275673ac9994052d4065eb1b28331906518fb22ba78c9c1b6c96faf","main":"TEST","mainFrom":"root","verdict":"inside","bytes":199362},
+  {"sha256":"6cac7a1fd52c3cfaa569e0d61a6fc49d70cd9c508216c74da6c4b7f626b3feb4","source":"mini-proof.k","cacheEntry":"ca/ca439825a7c5f7f5cd3ead779474aaaf8d10411f942c64c7cc054c15cdb2553d","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94918},
+  {"sha256":"d76d5baf7649725c6bd4ceb28e3e6d22a98d320d0832781db31ff70376eedc47","source":"test.k","cacheEntry":"cb/cb985163873ca0fdfe01a4c3e598f9ea407dec2e7e010daaa405d3de9501bfde","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246310},
+  {"sha256":"90b48e20898ddded4cc46421b6ed235b3c68b106302035e25b99c2a9d5e08e52","source":"context.k","cacheEntry":"cc/cc508488b0935ed5a0f354d3dde63bcc781d0051fbac0a60c084dc6eeafbabab","main":"CONTEXT","mainFrom":"root","verdict":"inside","bytes":270877},
+  {"sha256":"89f1a93c1c26a41d5f76c490e0677499f82b79b4612e1070357c169676af803a","source":"test.k","cacheEntry":"cc/cce7ee24fd9cc6d7705cb1fd3b5b848d131f76866cf3e40fa14a8193f4d15534","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":85465},
+  {"sha256":"5364c3753f811001d93430249161ad40118000999753764e94f61588202c8731","source":"test.k","cacheEntry":"cd/cd4c0a0527cb3eecb5919133d0983b4756a2ffdfabc873c7287d866d1603580c","main":"TEST","mainFrom":"root","verdict":"inside","bytes":164115},
+  {"sha256":"5bc4bee513a09601de076b946248ae2199cabcf79ec4b3111167ae46c65c418d","source":"simple-typed-static.md","cacheEntry":"cd/cd6c18fe98fcda95b7b8144c26705a35cf83315e99088481889420b56d66fb78","main":"SIMPLE-TYPED-STATIC","mainFrom":"root","verdict":"unjudged","bytes":2058988},
+  {"sha256":"45d66c97b5b2333ee6bbb4f5e96fa9cff464b25a795198c664541b171812d76d","source":"test.k","cacheEntry":"cd/cdc5c6528917048fc0695d783d4b497f0321a87feff497f06f3eed0aa2417a5f","main":"TEST","mainFrom":"root","verdict":"inside","bytes":88972},
+  {"sha256":"09dc17aba4f281be80b3ec27588d7fbc09e23fec7934189959007c912b8072e9","source":"bounded-search.k","cacheEntry":"cd/cddb30008fcb6c1617b02bddc0b8d0784346b633e10a1bc90035b73bede3065f","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101023},
+  {"sha256":"3962b286a1859ac9d5b3e6e640aeefcfb4c86403c3da21f310672d42aebd49ac","source":"test.k","cacheEntry":"ce/ce1cbfd5ee634addb7930d4387dfeb6d66b2a4955f8efc0f18a99f975db628ef","main":"BR","mainFrom":"argv","verdict":"inside","bytes":100847},
+  {"sha256":"4dd5c9e6b8a68256337487f433f08decd2bd5e3314d7ea398a10828aeb58ea7b","source":"test.k","cacheEntry":"cf/cfa3f2c6c2f63025fd9818c2d5fe1441196ed489d82fe29542e14fbacbdded89","main":"TEST","mainFrom":"root","verdict":"inside","bytes":910789},
+  {"sha256":"7465401cfffc3254093c45d00f3750dca30d4227170c3435c3e83ff40d69b1d3","source":"test.k","cacheEntry":"d0/d04caa4364ad9ef366067ec39d65d55410fd195618c97b750d15f4f3355316e6","main":"TEST","mainFrom":"root","verdict":"inside","bytes":243396},
+  {"sha256":"8afe3ae35e4bf053d4bf1d9af0e2d594a47a3bcc24d6b6cb26b87ccf32ace404","source":"int-list.k","cacheEntry":"d1/d10138a96279a9184482c0444a8c2fd28fde8392ebc91309f788cf53acbe8993","main":"INT-LIST","mainFrom":"root","verdict":"inside","bytes":89224},
+  {"sha256":"8a11209e13a040d53670018a3c7976c20be3b4e7a97307218ca839698bfa1528","source":"checkExcludeSimplification.k","cacheEntry":"d1/d1acab495828c525399fcf5f772b4bcdc77902b2831afa999c9455198e6885c5","main":"CHECKEXCLUDESIMPLIFICATION","mainFrom":"root","verdict":"inside","bytes":164676},
+  {"sha256":"61021b34be80a81a5645780ab6caef0b70d1884c153cefcf4c52bd91b751a84a","source":"test.k","cacheEntry":"d1/d1c4fffa70e0e5939b8b63155dfb2ae715b0e3e9cc7d7d520cb12f5c0eb799a9","main":"TEST","mainFrom":"root","verdict":"inside","bytes":364198},
+  {"sha256":"3332a60c0e43b6dcf404950092e4353b51065e52d84e0e1e6a0d2ee6338387b6","source":"checkBracketFine.k","cacheEntry":"d1/d1cf788b90dc397fe2a4b593a1b40d3befc8ab5b6bd11237d4feac86b25c02a9","main":"CHECKBRACKETFINE","mainFrom":"root","verdict":"inside","bytes":87463},
+  {"sha256":"f68ab21b4ca3c05808f0650620f6d9574cde0a8080c7cc343aff71ab19244bdf","source":"verif.k","cacheEntry":"d2/d2096c2ac83ffbe67a354514dbde54cc1a18344ce022a4d10149fb2a0cd7603a","main":"VERIF","mainFrom":"root","verdict":"inside","bytes":258330},
+  {"sha256":"1a8ef376ad68996a39f18bbcc576ca2da7615359f8db3fa6cf4c214f8e7ba1a5","source":"checkStrictBOOLInclusion.k","cacheEntry":"d3/d3335282721da2e9042a6e3491c397ffaa4b9f4de83ee8a90c56ef47953afdf7","main":"CHECKSTRICTBOOLINCLUSION","mainFrom":"root","verdict":"inside","bytes":152180},
+  {"sha256":"214533ff3195120cc19250d660d4751633b2336b722bfcdd975149a139920597","source":"test.k","cacheEntry":"d3/d35ab3c86c82377b05f53de336e017fa945f313fdd682c9038eb23d64a329d3d","main":"EXIT","mainFrom":"argv","verdict":"inside","bytes":239519},
+  {"sha256":"0268fe31dda11829cb5bf9b20058c06f8a723907256f59ef20e894c41bbb7a81","source":"hook-boundaries.k","cacheEntry":"d3/d3a9150da8a314c469300579456ef4ae200f17c64e48684f28250a7078672d5e","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842264},
+  {"sha256":"d40fa8ed723b8d654c286aa7a4d18e8287fa08004ac7111e192c7d7d5617d936","source":"bounded-search.k","cacheEntry":"d3/d3f91322185589994a08dac932b25372fac3bbdf45f6af9020b0e1207dce6df1","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101293},
+  {"sha256":"f7cb87102db758b30220a979dff06eb01a497efc23c4c4a50175a39f0f5c530c","source":"test.k","cacheEntry":"d5/d543aaa292986360654b2d2358dcf4968ec1c3151fdedad95ea9dea0f2f11f2e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":219520},
+  {"sha256":"faa176285ac102bf3b8667f85d060a037c3fc9ebcc57be5ece7dc126b0ee83ad","source":"test.k","cacheEntry":"d5/d5449db83ac3b4262dcef08bc4280cb28327b44292bd1e99ebb76a9577c83172","main":"TEST","mainFrom":"root","verdict":"inside","bytes":87084},
+  {"sha256":"218cbb0b0e19e0e9a25959b4cd572fa1cd4ddfb7f9bf80fd39064373f7a803b1","source":"checkCellSortDeclOK.k","cacheEntry":"d5/d54b85774ace56716d15d19a0b22a23d182d95284cd7135db85ff22d7187e35f","main":"CHECKCELLSORTDECLOK","mainFrom":"root","verdict":"inside","bytes":100593},
+  {"sha256":"b6a5005acbe560db19bb03f38c60f5b03bb1a22326e60dfcc0eb786b7c48593c","source":"optimizations.md","cacheEntry":"d5/d57ee6bf9ca2e48b832f1f358fb0641b668f9ac0c2cb36ffe50f0fc3968999b7","main":"EVM-OPTIMIZATIONS","mainFrom":"argv","verdict":"inside","bytes":6386953},
+  {"sha256":"8c340c5ae78a55c6ad6459e72b4c8e4f6c93937295b841eecb88e1854b5ff51b","source":"test.k","cacheEntry":"d6/d619118bedb0fa57638552d33b3d98d99d6b3af59b9b8a785d393e8759be16eb","main":"CO","mainFrom":"argv","verdict":"inside","bytes":242858},
+  {"sha256":"a93f402ce2be7df6f2fa8561b8419f546fc15926fc42724eccbdf542ccdc38d7","source":"mini-proof.k","cacheEntry":"d6/d655be963147a6c47d222f6f33444c721d7a1f455efef154a2b7c6c995c9f163","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94907},
+  {"sha256":"ad9bd2ec367e25200d4db016ae6c648d25edf12e8daa9cc258acbecc308e0576","source":"io.k","cacheEntry":"d7/d7f96235b543202de96b3a944d632989dce1fb7ce20aef6cde58331558bf247e","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823486},
+  {"sha256":"f0cf9cd5a1dd5ecd52dfec19f848c099e92135aa613f503216c6d016b3874156","source":"io.k","cacheEntry":"d8/d85e1bc448974c1a39fc4c4e9150ec97981e42c35633a60fc6e4206823b2509b","main":"IO","mainFrom":"argv","verdict":"inside","bytes":823522},
+  {"sha256":"97f874217c3478a6bdbb96da396cf00636fed7d5d590dfa0de95f14816eb4712","source":"a.k","cacheEntry":"d9/d91c9cd856deabf608d50284167b96535af57e971f96ec862b8fd3f0dd280cf0","main":"A","mainFrom":"root","verdict":"inside","bytes":785769},
+  {"sha256":"1c4881ec901fd54a4c8d005823a7f62cdf5cd78e8e4ec3a7afe59bf4dacb5077","source":"test.k","cacheEntry":"d9/d978f2a90284d71500225a56711711d1d6d28c74ec979012f19556866aed20d0","main":"TEST","mainFrom":"root","verdict":"inside","bytes":279422},
+  {"sha256":"997815aabf1af46560effd4e8c249df8d27cf6f96e21b050813916a1a4213a18","source":"imp.k","cacheEntry":"da/daeceb778524c079cd3223307c513fa73b366fff1a3804c2d474611030d9ec2f","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":595820},
+  {"sha256":"2e7d4d82069004e9bada737ebae7e170c113ad7aea824871b5b1647b809f879e","source":"test.k","cacheEntry":"db/dbdc901b76f46049f2ef26bd37a2eb0a9f7ee052af17100173d0f2fe74f92715","main":"SD","mainFrom":"argv","verdict":"inside","bytes":238613},
+  {"sha256":"57f4fde1ba52d6c868d52bb07bbb9bed633254e5e93f6fe0105d62db966cca9a","source":"test.k","cacheEntry":"dc/dc601db208a9455ba22b169e1bbcb1d693a4eb32ca7b0ab65c32a92f437dec11","main":"TEST","mainFrom":"root","verdict":"inside","bytes":241727},
+  {"sha256":"70a4ee2a4156bdd402ac3c498e34c4aff0f51c26b7a84de5e2a344ff502c1d15","source":"union.k","cacheEntry":"de/de297f2751d2cfaf65c659f62bf126555b78c0971e69b437b8a720133cedfe51","main":"UNION","mainFrom":"root","verdict":"inside","bytes":788606},
+  {"sha256":"a3171de0eb7eed515a1bf772eee6463a6a95200a11ddee05b3ac6c53f6125e98","source":"collections.k","cacheEntry":"de/de7dc4bb080d7510f37fab321f2c195215e291b5ef28336a3825761c24be1e6c","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263265},
+  {"sha256":"0d8337193373644d6652690692f6a313513217bbf590d143eede9b2c613d01f8","source":"checkMacroRecord.k","cacheEntry":"de/de7e2b1131880cf3df8e3ddcb1812096690eb770bc65611690373a0323b4fd42","main":"CHECKMACRORECORD","mainFrom":"root","verdict":"inside","bytes":162899},
+  {"sha256":"c1b2d2c79aea9f56af818f7b1db95ab82c43222c24a2a812476d8aaef2d594ea","source":"hook-boundaries.k","cacheEntry":"de/ded4d97073ca3117e090115926cec9803ed68a5702a7748e64a7f71cb2e92e67","main":"HOOK-BOUNDARIES","mainFrom":"argv","verdict":"inside","bytes":842216},
+  {"sha256":"95b948d32564e94f4380246a8a1882e432f88ba29e22f59f8252f9f25d5df030","source":"test.k","cacheEntry":"df/dfadff676fa74f8b8e9cd203d3e675fe2846aaab7db5a2b6ab0f1cc60ee9cf03","main":"TEST","mainFrom":"root","verdict":"inside","bytes":798667},
+  {"sha256":"7fa99611777fa066ee5b7fb1d5e8f274e753fb4a7d15c786c44cfd9898746893","source":"collections.k","cacheEntry":"df/dfe3a03b14d9f7fdec70a1745e7333cd19f753eebef3ad103a6498aa41fe9b34","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263175},
+  {"sha256":"9a8683e6832fa9d6aca416a232bdc4f9d3f6af051941f52782e72da7dc3fed2a","source":"test.k","cacheEntry":"e0/e0084490f6ebabcf5f173bfabca58572c14d1e7c7f257f991935afc60ce55ed4","main":"TEST","mainFrom":"root","verdict":"inside","bytes":168503},
+  {"sha256":"3b99938ba22adf6b05f86b441f634114a9094642f126cef6c6b4b83a69e7b7d4","source":"test.k","cacheEntry":"e0/e07e1c808638bd4a04cf647415ee32b379144e4338187e2e0cf37a37679e6945","main":"TEST","mainFrom":"argv","verdict":"inside","bytes":254830},
+  {"sha256":"28610b936dc148665a86a818c75ae5b79ba8d5a7421fd1d61c02c6da5a7ae60a","source":"test.k","cacheEntry":"e1/e1a05be58855e9bec76c2c5f7bc7995cec168c666e0d8e0b9457fdae19da002c","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873377},
+  {"sha256":"e997ad14f0c669813f27d4d2962460a6ab6e3a5567552c61d36ad0a288f3cad4","source":"test.k","cacheEntry":"e2/e26c899e06f5a01517fe25bc626109b69508336e4a5f3ff8e3636fef88c2e3ec","main":"TR","mainFrom":"argv","verdict":"inside","bytes":144586},
+  {"sha256":"d8d8163db3dd194246260e0a94498519ce68b240007bb6912784d33afbded3b3","source":"test.k","cacheEntry":"e3/e3e2946d2f1bebeb9d29ee7b93ecb396a90bde7de0922026b06d032cf4941358","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278224},
+  {"sha256":"ea18a54a539108163068660a96a43f665397c6f7995fd326f65146181400087c","source":"kmir.md","cacheEntry":"e5/e5609bbe44f67c6488f6578fbe28e5b7d48e7e71baeb1c6975e2a0896523a4ae","main":"KMIR","mainFrom":"argv","verdict":"inside","bytes":5813734},
+  {"sha256":"bbceebe4d48f4432035e70a75b8db7d2f37037b8353b747b84bde8d40d08d4e6","source":"test.k","cacheEntry":"e5/e577f3f76971a9999fcab268e9f85b2981ac7f07d5d0bb139fc34e6c5d62ab3e","main":"TEST","mainFrom":"root","verdict":"inside","bytes":184998},
+  {"sha256":"350f14066766ce0c7441c903fc411924ba4c105ac28fe726c1033dafc1864f4d","source":"test.k","cacheEntry":"e6/e683151201dd7385bd3ad3027365323ae1ad0bb883c768a8396baedc6af5d0da","main":"TEST","mainFrom":"root","verdict":"inside","bytes":745346},
+  {"sha256":"eb86d54e080b8fc9b944c4b663fafb9c402b3e87db7fe5b52285e3f741eb349a","source":"deep-term.k","cacheEntry":"e7/e7cb4bda18046f19ee4c8734db6d463aa8ee434d43901a38e39628667721be07","main":"DEEP-TERM","mainFrom":"argv","verdict":"inside","bytes":245078},
+  {"sha256":"84e2c3f0bc1e7cf540d6c460d8f68fddeee89af9e2a15679bd5c00a46ada351d","source":"imp.k","cacheEntry":"e8/e8bc2b6ce70d83700a6f7a0d780fa05362deb79300f0133c38bbf7255c5fb6e4","main":"IMP","mainFrom":"root","verdict":"inside","bytes":866638},
+  {"sha256":"9b79ab993bd8c09a1736cd99a90fb7d707b5b3e0a6ecc9350b6162774ce0e51f","source":"bounded-search.k","cacheEntry":"e9/e9b3d187867d595aabaff698f93e104772f9c6c57dfbf2213f00c82ddbcc20f9","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101221},
+  {"sha256":"1eb0e6d4a6cc669365426ae88fb6c99f72dfef3b274304d3abe79a98479ecd20","source":"rangemap-simple.k","cacheEntry":"eb/ebd1df17350b02fe24c4868191b8daebf8ec7aee5d7dc35ecd7208b5c6c47c0e","main":"RANGEMAP-SIMPLE","mainFrom":"root","verdict":"inside","bytes":229175},
+  {"sha256":"085139113e79f0f43ed2f8f92c34b6fca05ba67cb2b56c69be6cb9089c1fc45e","source":"bounded-search.k","cacheEntry":"ec/ec5b7b7bd8c640318d24e65817473717645e2ce0f22dc7e1000b3655ab27fb4a","main":"BOUNDED-SEARCH","mainFrom":"argv","verdict":"inside","bytes":101239},
+  {"sha256":"86f52c207a0307cef8d23544f658aa347bfeaf1a5151d6ba06b584f8d58e0553","source":"test.k","cacheEntry":"ec/ec9ac3b0d7029abf7e386b5fa488a220be73f3a55e4dc1160d11a7ef8a147ba2","main":"TEST","mainFrom":"root","verdict":"inside","bytes":245949},
+  {"sha256":"990ceea1ebc0aff0d325839ebf85eb903054b63ce3316119c5354c22d2ead833","source":"kool-typed-static.md","cacheEntry":"ec/ecf2ac3ba56f3aeb8eb7d1509e75724f55bc97787fb55c05868f78d1a97a7f9f","main":"KOOL-TYPED-STATIC","mainFrom":"root","verdict":"unjudged","bytes":2598111},
+  {"sha256":"6ae80ec7d4da94fe6a08f8f0d54114ff77dec5fd029119d00786e329cc589947","source":"kast-out.k","cacheEntry":"ed/ed17e70195b386a142037b742bbf9514a768b5dce726b61b8998dd3536e59606","main":"KAST-OUT","mainFrom":"root","verdict":"inside","bytes":88014},
+  {"sha256":"b50630fe57e3d6b7bcdcdf32ba1fc5e49dc2d4071d92814c68235d9ac983ff17","source":"test.k","cacheEntry":"ef/ef4c0bb27ef0e3d9e64cf36d70aa5943a4bd67caf007fdb2321e1219989bc7d3","main":"TEST2","mainFrom":"argv","verdict":"inside","bytes":278224},
+  {"sha256":"ad36c014258e871f8f3a1cd56b5a5e39564e11dc9f4bd4c8de177df195694c89","source":"test.k","cacheEntry":"f0/f07612d3beb09d196e526b6d54c89f99443f68933472fbe0fe7db93b6357cf83","main":"TEST","mainFrom":"root","verdict":"inside","bytes":698061},
+  {"sha256":"7bb888d048a117811fbccb3cfbe58a7e86e610d9876ba002b9414c82a9cac933","source":"test.k","cacheEntry":"f0/f091aad6f0609465c907ad4b621b6e0c52f2d30b036126fe101138772eb15804","main":"TEST","mainFrom":"root","verdict":"inside","bytes":180067},
+  {"sha256":"3ef5ebc59f773c46c24a3f0aa6993db7e874f4a619c31bfb022568fb3509b5e1","source":"fun-test.k","cacheEntry":"f0/f0d5cded320667b5b31320daebb13b9c1d92621b33baa4161d14669bf8845b3c","main":"FUN-TEST","mainFrom":"root","verdict":"inside","bytes":347906},
+  {"sha256":"8974dc5d79c8f71eb82139b7a6b7e5c8e1ce9d296846a4c70e50284dbe3df2b9","source":"mini-proof.k","cacheEntry":"f2/f2c51be6c6079e350d7213494a6d79ec8f3f11e78a9a923b7f5f83a6235f80f2","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94819},
+  {"sha256":"27bded32d6fcb26b84ea1ad846e0789b35ad8af36b9b96e3c1d55634141e8499","source":"test.k","cacheEntry":"f2/f2dfa8c508322213d695de391be2226771232c16e3f901d558c9b41cb93a0d65","main":"TEST","mainFrom":"root","verdict":"inside","bytes":711535},
+  {"sha256":"439fd8052e064187137cbd67f1fe397342af79b1eb3600a58ca2a008d42ece9d","source":"test.k","cacheEntry":"f2/f2e05b40505873ba29f6f9a4d6d37ca9663f1c4d75dc5ea4603582064200bf15","main":"TEST","mainFrom":"root","verdict":"inside","bytes":139541},
+  {"sha256":"e1988fbd572bb85a1fc107b5b3f9ba2e560828626314b104f12e9ee32acf0d98","source":"mini-proof.k","cacheEntry":"f3/f325457e20dda2af954150cfdf995083b38e3b96803ae12286f26f02d4cf0410","main":"MINI-PROOF","mainFrom":"argv","verdict":"inside","bytes":94929},
+  {"sha256":"34eee53aa56cfcce938919a3774916185ee933ce9708418a589a5df74475c9ad","source":"test.k","cacheEntry":"f5/f5bc1c1c2895dfe6fb7786b8d79c7d951ba13d4cce55f2df29d5b78f63376e3a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":90396},
+  {"sha256":"ad3f0a97393973f761dee6e1df9622a66a9dc9b9345ac3260436f42cc1f8d506","source":"collections.k","cacheEntry":"f6/f62e6404c45764ebfdf5716c7ac2229291b2644fde301c8de39824ec30ce520b","main":"LOCAL-COLLECTIONS","mainFrom":"argv","verdict":"inside","bytes":263040},
+  {"sha256":"3ed3c459553d321481e2ecae4295616dc74ad413bfda1ecf14e8a2c64a31e128","source":"test.k","cacheEntry":"f6/f68d55d63b0441abaf502a98a644b6c5f54d8e620138dd09f3a611a2dc799c71","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":1034188},
+  {"sha256":"6bdb2915b428e0d61d5b08044aceb87b3282276f2b1ea853c2c66488850fca4f","source":"test.k","cacheEntry":"f6/f6b925f40d6c5f3aed81a2e071412eca431793fbc7242a8c7da507278fe63773","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246193},
+  {"sha256":"fc10c6c89b97f34dc9cca445404312fd2943dedb2c32260ba03f4212cd9efdd4","source":"test.k","cacheEntry":"f8/f862aab58b72e723aa7927c255f694f2467794816855745812d9effcce120684","main":"TEST","mainFrom":"root","verdict":"inside","bytes":347223},
+  {"sha256":"a0d81fc6dff77b66ce278c6538b8e1e192c99489c0c29a81f0084f38a203227f","source":"test.k","cacheEntry":"f8/f87f7477e1ce7824163be6d404c2868e35f6b0a5a8867912ffbf5c5b488c3f3d","main":"TEST","mainFrom":"root","verdict":"inside","bytes":181578},
+  {"sha256":"5ac5b30e85469546b45558fcfddfd4290a257033c76d1aecb74d9d6d47afc799","source":"ite-bug.k","cacheEntry":"f8/f8f2eb985494492134faad92381773c2b6f12274564286848335cee16ea3b95d","main":"ITE-BUG","mainFrom":"root","verdict":"inside","bytes":256061},
+  {"sha256":"da1efe924d3f19db38c594b50d0703719cdb348c40acdf943b278ff02f8ede0e","source":"regex.k","cacheEntry":"f9/f937ead37de955f6add14112ba2a78c46ed014a8804cf1dbeeac29440634d667","main":"REGEX","mainFrom":"root","verdict":"inside","bytes":165428},
+  {"sha256":"036fe3641e803ca9811e0c54b7ae77368dfa6a37c0d0b9c9e8f2cadb3d523190","source":"imp.k","cacheEntry":"f9/f95b16012e2c589fa075f72dbe7166eb64bf8747341fd865db1f1d097e6f4937","main":"IMP","mainFrom":"argv","verdict":"inside","bytes":600420},
+  {"sha256":"ac4b3414b573e43c031caee578dc7ba0bfc6953f09602c47aadfce3aec04975b","source":"kast-in.k","cacheEntry":"fa/fa184a8d4e7ec6eddc7e20f9639312e87762628b5e976f71414210063e06a13c","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":87755},
+  {"sha256":"916d26151f6bd60c59cccc4d35d4dec871c033a160af715dd1bb185b0367a9c9","source":"imp.md","cacheEntry":"fa/fa7a084262366686c5b0f039926ab0e2f9be729601884ef5fde54b903901c8fa","main":"IMP","mainFrom":"root","verdict":"inside","bytes":1100577},
+  {"sha256":"143813dd47f040e99f614458fcbbaca529c8d421ecdd81fb8aedd459afd1413d","source":"kast-in.k","cacheEntry":"fa/fa883f6dd4ff600f10993b337ceca257695fe2d3195b5e7cd465951aaed62083","main":"KAST-IN","mainFrom":"root","verdict":"inside","bytes":89004},
+  {"sha256":"dcf4224c5d7ffa9af8e9439516aecf6c041bc758f9a4a4f03fe7c5903d5a25cc","source":"test.k","cacheEntry":"fe/fe1878db89f18c2979177df36141f94e4e5bb1e61e77150143a3c74954e1cc87","main":"STAR-CELL-MAP-NESTED-SET","mainFrom":"argv","verdict":"inside","bytes":873573},
+  {"sha256":"97018f47eca8a5af03a42e6c02998af1d842cd8ed4f44b1080c33c2e73bd13d2","source":"test.k","cacheEntry":"fe/fe483b00573195395ffdb13b316782037a82231dcf968c0da835d9ea1c77359a","main":"TEST","mainFrom":"root","verdict":"inside","bytes":762271},
+  {"sha256":"87d3fe13bee312ebc9bb8457d4f54aa5c3803ccf8476a320bbbb5d8d455b441e","source":"test.k","cacheEntry":"ff/ff442e3c61cdd80d92f499891d1d9ae9586cccc6e39f0b89088b86fe053a1540","main":"TEST","mainFrom":"root","verdict":"inside","bytes":307601}
+ ]
+}

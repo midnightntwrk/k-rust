@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5640-n2gap-import-imported-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N2GAP (2026-12-10): the import sentence, which every one of the 440 reference kompile outputs holds
+#   (n1/REAL-CENSUS.json, g-sentence-import) and which no inside control held. Real output declares its
+#   sorts and symbols, and writes many of its axioms, in modules the main module imports; here the
+#   requested module imports one module that holds the sort, the constructors and one of the two rules.
+#   The text (a bare :N is a line of c5640-n2gap-import-imported-rule.kore): two modules. C5640-BASE
+#   (:2-17) declares the sort S and the constructors go, mid and done of S, each with constructor{}(),
+#   functional{}() and injective{}() and every sentence kompile writes of a constant constructor: its
+#   one-value sentence (:8-10), each two of them written apart (:11-13) and the no-junk sentence of S
+#   (:14); and one rewrite axiom r1, go => mid (:16). C5640-N2GAP-IMPORT-IMPORTED-RULE (:18-22), the
+#   requested module, imports C5640-BASE (:19) and writes one rewrite axiom r2, mid => done (:21). Each
+#   side is written \and'ed with \top, as kompile writes a rule's sides. The start is go, ground.
+#   The theory. A declaration is in scope in a module if it appears in the module or is in scope,
+#   transitively, in a module it imports, and the module's signature and axioms are those in scope there
+#   (kk:t462-requested-module-absent reason (2), kore-syntax.md:320). C5640-BASE is a module of the text,
+#   so its sort, its three symbols and its ten axioms are in scope in the requested module beside r2:
+#   the requested module's theory is the eleven axioms over S, go, mid and done.
+#   The facts. go, mid and done each denote one element (the one-value sentences) and no two share one
+#   (the apart sentences); every one is written, so no attribute's reading is taken.
+#   The run. At go only r1's left side holds the state: r2's left side is mid, apart from go. So go has
+#   the one successor mid (kk:t02-step-successors). At mid only r2 applies (r1's left side go is apart
+#   from mid), and mid steps to done, the step reading r2 from the requested module itself and r1 from
+#   the imported one. No left side holds done (go and mid are apart from it), so done is final
+#   (kk:t06-final-configuration). Neither rule carries a priority attribute, and at no state do two
+#   rules apply. The end: the one final done.
+#   What this control tells. A reader that took the requested module's own sentences alone would have
+#   no declaration of S, go or done, and the start would not be a pattern of its theory; one that read
+#   the imported axioms but not their rule would leave go final. Either leaves this end.
+
+[inputs]
+DEF = { "$file" = "c5640-n2gap-import-imported-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5640-N2GAP-IMPORT-IMPORTED-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

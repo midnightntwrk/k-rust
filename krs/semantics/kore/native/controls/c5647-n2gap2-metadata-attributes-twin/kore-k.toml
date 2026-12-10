@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5647-n2gap2-metadata-attributes-twin.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N2GAP2 (2026-12-10): the twin of native/controls/c5646-n2gap2-metadata-attributes-no-fact. It is that
+#   text with its six metadata attribute keys taken out (klabel, deprecated, memo, smt-lemma, colors and
+#   format) and the module renamed, nothing else; that was checked through the binding's sentence reader.
+#   D0's row of 2026-12-10 (a8, DECISIONS.md, "Metadata attributes state no fact") reads the two texts as
+#   one theory, so the two ends must be the same. A run where they differ shows a reader that takes a fact
+#   from one of the keys.
+#   The text (a bare :N is a line of c5647-n2gap2-metadata-attributes-twin.kore):
+#   - the sort S;
+#   - Int and Bool declared with hook{}("INT.Int") and hook{}("BOOL.Bool") (:6-7);
+#   - the constructors go and c : Int -> S, with every sentence kompile writes of them (:8-9, :15-19);
+#   - plus and lt declared with function{}(), functional{}(), total{}() and the hooks INT.add and INT.lt
+#     (:11-12), and f : Int -> Int declared function, functional and total (:13);
+#   - the three functional sentences (:21-23);
+#   - the equation e, f(X) = X +Int 1, in kompile's form (:25);
+#   - the simplification X <Int f(X) = true (:27), a claim and no sentence of the theory
+#     (kk:t217-simp-ens), here a true one;
+#   - one rewrite axiom r, go => c(f(2)) (:29).
+#   The start is go, ground.
+#   The run. r applies at go, the only left side holding it. Its right side asks f at 2, innermost first
+#   (kk:t10-fn-innermost). e applies (kk:t11-eq-applies): f(2) is plus(2, 1), the sum 3 by INT.add's hook
+#   (kk:t405-hook-attribute [ruling.kore] (2) and (3)). So go's one successor is c(3)
+#   (kk:t02-step-successors). No left side holds it, so it is final (kk:t06-final-configuration).
+#   The end: the one final c(3).
+
+[inputs]
+DEF = { "$file" = "c5647-n2gap2-metadata-attributes-twin.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5647-N2GAP2-METADATA-ATTRIBUTES-TWIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

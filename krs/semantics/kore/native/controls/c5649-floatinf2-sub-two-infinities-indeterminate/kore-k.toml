@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5649-floatinf2-sub-two-infinities-indeterminate.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5131-floatinf-sub-infinity-withheld's, with the one rewrite axiom go => c(op(Infinityp53x11,
+#   Infinityp53x11)): op hooked FLOAT.sub, function{}() and no total{}(), as K's text declares -Float
+#   (domains.md:1563-1570), with no one-value axiom of op; both operands the token Infinity with the suffix
+#   p53x11, binary64 (domains.md:1484-1490, 1496). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+#   The operands. The value below rests on kk:t144-float-comparisons's reading ends (registry parameter
+#   float-infinity-token-order), under which each operand is binary64's end above every other value; under
+#   its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is open in
+#   the strict end and its default is recorded.
+#   The point. Infinity -Float Infinity is -Float of two infinities of one sign, one format, no NaN:
+#   kk:t849-float-arith-infinite-operand's point indeterminate ((3), (7): "Infinity -Float Infinity and
+#   -Infinity -Float -Infinity"), not infinite-operand ((3) gives -Float of two infinities to
+#   infinite-operand only at opposite signs). x - y with both tending to the one end approaches every real
+#   value and either end, so the limit reasoning of (4) gives no value ((7)). Its readings:
+#   indeterminate-nan, a NaN of the operands' format whose datum no sentence names ((7), (9)), and
+#   unnamed-or-none, per interpretation no value or one Float the text does not name. The registry decides
+#   indeterminate-nan (parameter float-arith-indeterminate). infinity-limit is not a reading of this point:
+#   an infinity here is a value no reading names.
+#   The steps and the strict end. go's one rewrite axiom is the one step, and c-terms are constructors with
+#   no rule. Where op(Infinityp53x11, Infinityp53x11) is one Float v the one final is c(v); where it is
+#   none, go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides
+#   (applied-blocks: no final; undefined-rhs-does-not-block: go). So the strict end is open on t144, t849
+#   and t03.
+#   The default end. Under float-arith-indeterminate = indeterminate-nan and float-infinity-token-order =
+#   ends the application is one element, a NaN of binary64 whose datum no sentence names. No token of one
+#   datum can be written for it, so it stands as the unnamed application, as c4521 writes its NaN of
+#   0.0 %Float 0.0 and c3934 its NaN; its operands are written here in the spelling kore.k gives a result
+#   (c1560, c5130), so this end does not depend on which spelling an end holds for an operand written
+#   otherwise (c5134's open question). go's right side has a value, so t03's point does not arise and its
+#   default is not recorded: {c(op(Infinityp53x11, Infinityp53x11))}, the [default_end] below.
+#   What kore.k answers: the unnamed NaN of the format (rule t849-indeterminate-nan, lane N3EQ3; before
+#   it, the infinity ticket KK-WAVE0-S2-FLOAT-INFINITY under a waiver, N3 debt).
+#   What this control tells. A gate that reads this pair as infinite-operand writes Infinity (the sign of the
+#   first operand), a value no reading names; it is killed against the ticket now and against the default
+#   end once kore.k reads the point. A run that gives a finite number gives a value no reading names too.
+#   The unnamed application is also what unnamed-or-none writes where it gives a value, so this control
+#   does not tell indeterminate-nan from that reading.
+
+[inputs]
+DEF = { "$file" = "c5649-floatinf2-sub-two-infinities-indeterminate.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5649-FLOATINF2-SUB-TWO-INFINITIES-INDETERMINATE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

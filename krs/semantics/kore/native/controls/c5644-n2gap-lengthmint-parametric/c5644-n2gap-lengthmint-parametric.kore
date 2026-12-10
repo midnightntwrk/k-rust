@@ -1,0 +1,22 @@
+[]
+module C5644-N2GAP-LENGTHMINT-PARAMETRIC
+  // N2GAP: BYTES-HOOKED's lengthBytes at MInt{Width}, declared and given its functional sentence at the sort parameter as kompile writes them, applied at one width instance
+  sort SortS{} []
+  hooked-sort SortBytes{} [hasDomainValues{}(), hook{}("BYTES.Bytes")]
+  hooked-sort SortMInt{SortWidth} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the width sort: its name writes 64, and so does its nat mark
+  sort Sort64{} [nat{}("64")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol LbllengthBytes{SortWidth}(SortBytes{}) : SortMInt{SortWidth} [function{}(), functional{}(), hook{}("BYTES.lengthMInt"), total{}()]
+  // the constructors' sentences, as kompile writes them: one value, one way, no confusion, no junk
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortMInt{Sort64{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortMInt{Sort64{}}), Lblc{}(Y0:SortMInt{Sort64{}})), Lblc{}(\and{SortMInt{Sort64{}}}(X0:SortMInt{Sort64{}}, Y0:SortMInt{Sort64{}}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortMInt{Sort64{}}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortMInt{Sort64{}}, Lblc{}(X0:SortMInt{Sort64{}})), \bottom{SortS{}}()) [constructor{}()]
+  // lengthBytes' functional sentence at the sort parameter, as kompile writes it in every text that imports BYTES-HOOKED
+  axiom{R, SortWidth} \exists{R}(Val:SortMInt{SortWidth}, \equals{SortMInt{SortWidth}, R}(Val:SortMInt{SortWidth}, LbllengthBytes{SortWidth}(K0:SortBytes{}))) [functional{}()]
+  // go => c(lengthBytes{Sort64}(b"abc"))
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblgo{}(), \top{SortS{}}()), \and{SortS{}}(Lblc{}(LbllengthBytes{Sort64{}}(\dv{SortBytes{}}("abc"))), \top{SortS{}}())) []
+endmodule []

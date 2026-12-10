@@ -99,3 +99,6 @@ text = "Hand-written in the form kompile --backend llvm wrote for kk:t816-anywhe
 [[note]]
 implementation = "haskell"
 text = "Not run on this text. The kore-exec evidence on the written form is kk:t816-anywhere-production-apart's haskell note (texts/t816-anywhere-production-apart/entry.toml): on kompile's text for the K text it keeps configurations under conditions such as brk() = skip() ; brk() that the written sentences do not refute, as written-only leaves them; evidence only."
+
+[rules]
+attribute = ["anywhere"]

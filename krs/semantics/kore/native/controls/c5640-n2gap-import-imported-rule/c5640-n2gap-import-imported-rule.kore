@@ -1,0 +1,22 @@
+[]
+module C5640-BASE
+  // N2GAP: the sort, its three constructors with every sentence kompile writes of a constructor (one value, no confusion, no junk), and the first rule, in a module the requested one imports
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblmid{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblmid{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblmid{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblmid{}(), Lbldone{}())) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lblmid{}(), Lbldone{}(), \bottom{SortS{}}()) [constructor{}()]
+  // go => mid
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblgo{}(), \top{SortS{}}()), \and{SortS{}}(Lblmid{}(), \top{SortS{}}())) []
+endmodule []
+module C5640-N2GAP-IMPORT-IMPORTED-RULE
+  import C5640-BASE []
+  // mid => done, in the requested module
+  axiom{} \rewrites{SortS{}}(\and{SortS{}}(Lblmid{}(), \top{SortS{}}()), \and{SortS{}}(Lbldone{}(), \top{SortS{}}())) []
+endmodule []
