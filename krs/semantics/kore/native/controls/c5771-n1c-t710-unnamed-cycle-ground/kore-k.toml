@@ -33,6 +33,12 @@
 #   end is {other}, under the registry's decided reading generated (row constructor-terms-finite).
 #   What this control tells. The reading one-step leaves the comparison undecided (its mutation
 #   t710-one-step-taken is retired, MUTATIONS.toml, P3CUT2); the default names other.
+#   What kore.k reaches. The two occurrences of X bind f() and s(f()), both ground. Since N3S4 kore.k reads
+#   the cycle at the ground f(), one element by its functional axiom, as at a variable (rule
+#   t710-unnamed-value-acyclic): the two are apart, and the run ends {other}. Before, it matched f() against
+#   s(f()) as an unnamed value inspected and answered KK-EQ-SILENT. The mutation
+#   t710-unnamed-value-cycle-unread, the cycle unread at a ground term, gives an end that differs from
+#   {other}, so this control kills it (kink-flow run --full, N3S4).
 
 [inputs]
 DEF = { "$file" = "c5771-n1c-t710-unnamed-cycle-ground.kore" }
