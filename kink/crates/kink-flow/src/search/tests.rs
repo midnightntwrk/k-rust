@@ -1371,8 +1371,9 @@ mod jobs {
         assert_eq!(parallel.0, serial.0);
         assert_eq!(parallel.1, serial.1);
         assert_eq!(parallel.2, serial.2);
-        // The records of a mutation's programs, by program.
-        let recorded = |files: &BTreeMap<PathBuf, Value>, mutation: &str| {
+        // The records of a mutation's programs, by program: those of a run (`pruned` false), or
+        // those agreement pruning wrote for a program it proved agrees (`pruned` true).
+        let recorded = |files: &BTreeMap<PathBuf, Value>, mutation: &str, pruned: bool| {
             files
                 .values()
                 .filter(|file| {
@@ -1380,18 +1381,25 @@ mod jobs {
                         && file["mutation_id"] == mutation
                 })
                 .flat_map(|file| file["records"].as_object().into_iter().flatten())
+                .filter(|(_, record)| record.get("pruned").is_some() == pruned)
                 .filter_map(|(_, record)| record["program_id"].as_str().map(str::to_owned))
                 .collect::<BTreeSet<_>>()
         };
-        let killed = recorded(&parallel.1, "mul-squares-right-sub-off-by-one");
+        let killed = recorded(&parallel.1, "mul-squares-right-sub-off-by-one", false);
         assert!(
             killed.contains("sub") && !killed.contains("inline"),
             "{killed:?}"
         );
-        let survived = recorded(&parallel.1, "add-swaps-operands");
+        let survived = recorded(&parallel.1, "add-swaps-operands", false);
         assert!(
             survived.contains("inline") && !survived.contains("sub"),
             "inline made by the call itself; sub pruned: {survived:?}"
+        );
+        let proved = recorded(&parallel.1, "add-swaps-operands", true);
+        assert_eq!(
+            proved,
+            BTreeSet::from(["sub".to_owned()]),
+            "sub's pruned record"
         );
         // A second `--jobs` run on what the first wrote.
         let parallel_warm = warm_listed(&manifest, 8, ScheduleMode::FirstKill, list);
@@ -1715,7 +1723,13 @@ mod jobs {
         let kept = outcome_records(&cache_files(&cache));
         let all = outcome_records(&whole.1);
         let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
-        assert_eq!(kept.len(), completed);
+        // A pruned record is written when its row's pruned programs are known, outside the
+        // slices; every other record is a completed slice's.
+        let pruned = kept
+            .values()
+            .filter(|record| record.get("pruned").is_some())
+            .count();
+        assert_eq!(kept.len() - pruned, completed);
         assert!(completed > 0);
         for (key, record) in &kept {
             assert_eq!(all.get(key), Some(record), "{key:?}");
@@ -1727,9 +1741,10 @@ mod jobs {
         untimed(&mut restarted);
         let rerun = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
         assert_eq!(rerun + completed, first_writes.iter().sum::<usize>());
+        // The restart reads the completed cells and the pruned ones from the cache.
         assert_eq!(
             restarted["outcome_cache"]["programs_from_cache"],
-            json!(completed)
+            json!(completed + pruned)
         );
         let verdicts = |document: &Value| {
             document["mutations"]
@@ -1854,7 +1869,13 @@ mod jobs {
         let kept = outcome_records(&cache_files(&cache));
         let all = outcome_records(&whole.1);
         let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
-        assert_eq!(kept.len(), completed);
+        // A pruned record is written when its row's pruned programs are known, outside the
+        // slices; every other record is a completed slice's.
+        let pruned = kept
+            .values()
+            .filter(|record| record.get("pruned").is_some())
+            .count();
+        assert_eq!(kept.len() - pruned, completed);
         assert!(completed > 0);
         for (key, record) in &kept {
             assert_eq!(all.get(key), Some(record), "{key:?}");
@@ -2358,7 +2379,9 @@ fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
     );
 
     // 2. Malformed `coverage.sentences` or non-string `definedness_trusted` fail closed in `comparable`.
-    let make_row = |coverage: Value| {
+    // Each coverage is sealed as a live run writes it (`results::prune_seal`, C6), so each case
+    // fails closed for its own reason; the seal's own cases follow the first.
+    let make_unsealed_row = |coverage: Value| {
         let digest = Sha256Digest::parse(&"1".repeat(64)).unwrap();
         crate::results::ProgramRow {
             row: json!({
@@ -2382,6 +2405,12 @@ fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
             clock_stopped: false,
         }
     };
+    let make_row = |mut coverage: Value| {
+        if let Some(seal) = crate::results::prune_seal(&coverage) {
+            coverage["prune_seal"] = json!(seal);
+        }
+        make_unsealed_row(coverage)
+    };
     let plan = kink_campaign::PrunePlan::Eligible {
         dirty_sentences: BTreeSet::new(),
         withdrawn_symbols: BTreeSet::new(),
@@ -2400,6 +2429,29 @@ fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
             .unwrap()
             .pruned_by(&plan),
         "well-formed complete candidate should be prunable"
+    );
+    let well_formed = json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": false,
+    });
+    assert!(
+        !super::comparable(0, "p1", &make_unsealed_row(well_formed.clone()))
+            .unwrap()
+            .pruned_by(&plan),
+        "an unsealed coverage must fail closed"
+    );
+    let mut resealed = well_formed;
+    resealed["prune_seal"] = json!("0".repeat(64));
+    assert!(
+        !super::comparable(0, "p1", &make_unsealed_row(resealed))
+            .unwrap()
+            .pruned_by(&plan),
+        "a coverage whose seal is not the seal of its members must fail closed"
     );
     let with_sc = make_row(json!({
         "complete": true,

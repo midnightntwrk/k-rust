@@ -1045,6 +1045,9 @@ struct Search<'a, 's> {
     try_killers: BTreeMap<String, String>,
     store: Store,
     stats: Stats,
+    /// The pruned records of the row being searched ([`Search::write_pruned`]), by the identity
+    /// they are written under: written when the row ends in no `error`, dropped where it does.
+    pending_pruned: Vec<(Sha256Digest, Vec<usize>, Option<EditWitness>)>,
     /// `run --verify`'s disagreements, for the run document's `mismatches`.
     mismatches: Vec<Value>,
     /// Which programs each mutation runs on ([`RunOptions::schedule`]).

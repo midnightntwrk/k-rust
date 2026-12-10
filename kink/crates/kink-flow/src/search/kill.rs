@@ -82,7 +82,13 @@ impl Search<'_, '_> {
         );
         row.insert("digest".into(), json!(facts.digest.to_string()));
         row.insert("rules".into(), rules_value(&facts.rules));
-        self.search_facts(mutation, row, facts, None)
+        self.pending_pruned.clear();
+        let mut searched = self.search_facts(mutation, row, facts, None);
+        match &mut searched {
+            Some((row, _)) => self.settle_pruned(mutation, row),
+            None => self.pending_pruned.clear(),
+        }
+        searched
     }
 
     /// The kill search for one mutation from the facts of its resolution: steps 2 to 7 of the

@@ -1318,24 +1318,57 @@ impl Search<'_, '_> {
         }
     }
 
-    /// Write the pruned records ([`OutcomeRecord::pruned`]) of the programs `pruned`, which the
-    /// mutation's admitted plan proved agree without a run, as soon as the plan proves them: a
-    /// pruned record is a function of its key (the mutant, the program, its baseline run and the
-    /// build), so whatever a later call of the row meets leaves it true, as it leaves a slice's
-    /// records. None under `[observe]`, whose complete records keep the request past a difference
-    /// that no proof gives, under `--prune off` and under `--verify`, which re-proves records and
-    /// writes none of its own.
+    /// Keep the pruned records ([`OutcomeRecord::pruned`]) of the programs `pruned`, which the
+    /// mutation's admitted plan proved agree without a run, for the end of the row
+    /// ([`Self::settle_pruned`]). A pruned record is a function of its key (the mutant, the
+    /// program, its baseline run and the build), but it rests on the stored baseline coverage,
+    /// which a drift a later call of the row finds discredits (step 6), so it is written only
+    /// once the row ends in no `error`. None under `[observe]`, whose complete records keep the
+    /// request past a difference that no proof gives, under `--prune off` and under `--verify`,
+    /// which re-proves records and writes none of its own.
     pub(super) fn write_pruned(
         &mut self,
         identity: Option<Sha256Digest>,
-        mutation: &Mutation,
-        row: &mut Map<String, Value>,
+        _mutation: &Mutation,
+        _row: &mut Map<String, Value>,
         pruned: &[usize],
         witness: Option<&EditWitness>,
     ) {
         if !self.prune || self.mode == RunMode::Verify || self.manifest.observe.is_some() {
             return;
         }
+        let Some(identity) = identity else {
+            return;
+        };
+        if !pruned.is_empty() {
+            self.pending_pruned
+                .push((identity, pruned.to_vec(), witness.cloned()));
+        }
+    }
+
+    /// Write the row's pending pruned records ([`Self::write_pruned`]) where `row` ends in no
+    /// `error`, and drop them where it does.
+    pub(super) fn settle_pruned(&mut self, mutation: &Mutation, row: &mut Value) {
+        let pending = std::mem::take(&mut self.pending_pruned);
+        let Some(row) = row.as_object_mut() else {
+            return;
+        };
+        if row.get("status").and_then(Value::as_str) == Some("error") {
+            return;
+        }
+        for (identity, pruned, witness) in pending {
+            self.write_pruned_now(identity, mutation, row, &pruned, witness.as_ref());
+        }
+    }
+
+    fn write_pruned_now(
+        &mut self,
+        identity: Sha256Digest,
+        mutation: &Mutation,
+        row: &mut Map<String, Value>,
+        pruned: &[usize],
+        witness: Option<&EditWitness>,
+    ) {
         let slots = self.slot_names().len();
         let records = pruned
             .iter()
@@ -1353,7 +1386,7 @@ impl Search<'_, '_> {
                 ))
             })
             .collect::<Vec<_>>();
-        self.write_records(identity, mutation, row, &records, &[], witness);
+        self.write_records(Some(identity), mutation, row, &records, &[], witness);
     }
 
     /// The tier-1 records a live call gives (README 7.5.3 step 7): one per test whose outcome
@@ -1534,7 +1567,8 @@ impl Search<'_, '_> {
         // The one judgement: a mutation whose mutant may parse a case otherwise (it edits the
         // grammar or a macro rule) has its cases parsed again; any other mutant's input pipeline
         // is the specification's, so every case parses alike and its reparse is skipped.
-        let result = if resolved.reparses() {
+        self.pending_pruned.clear();
+        let mut result = if resolved.reparses() {
             self.search_grammar(mutation, row, resolved)
         } else {
             // The generation must derive from the validator's own baseline (the runner refuses any
@@ -1548,6 +1582,7 @@ impl Search<'_, '_> {
                 Err(e) => (invalid(row, e, json!(digest.to_string())), false),
             }
         };
+        self.settle_pruned(mutation, &mut result.0);
         self.runner.drop_mutant_loads();
         result
     }
