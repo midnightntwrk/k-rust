@@ -1457,21 +1457,12 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # body \and(\equals(A, B), \top) is the equality it denotes, and c1339 reaches its [default_end]
 # {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4141-readand-hook-eq-right-and-top/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "ruling (A): not's values are the hook's, and the sentence not(B) = \\and(g(B), \\top) under \\top gives g(true) = not(true) = false in every model, so the end is c(false, true); kore.k holds the sentence also as an equality of g (READAND, rule readand-equality-side), one over a hook hbKeep does not decide at a variable, and answers its interim hook-equation ticket at g's application (KDEQOFF)"
-
-[[waiver]]
-check = "mutation"
-mutation = "readand-equality-side-unread"
-while_waived = ["native/controls/c4141-readand-hook-eq-right-and-top/kore-k.toml"]
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "depends on c4141's waived expectation: taken, g has no equality and c4141 answers the residual c(g(true), true) (READAND, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), against its end c(false, true); once kore.k answers g's value there and the waiver goes, c4141 kills it again"
+# N3S3 (2026-12-10; k-rust-a8's ruling on c4141: the HOOK-EQ guard is P3):
+# native/controls/c4141-readand-hook-eq-right-and-top had an expectation waiver here (ticket
+# KK-WAVE0-S2-HOOK-EQ: not's application, which a sentence applies, answered eqTicket), and mutation
+# readand-equality-side-unread a mutation waiver while it stood. Since N3S3 hookBy gives the hook's
+# value where the hook decides one, whatever the sentence (kore.k rule hookeq-p3-hook-decides), so c4141
+# reaches c(false, true) (kink-flow baselines-only, n3s3) and both waivers are gone.
 
 # LISTHOLE/LISTHOLE2 (k-rust-a8's rulings of 2026-12-03: njCollClosed accepted, over-strict, widened
 # later by MULTISORT; the inj and unread-sentence items closed in this fix). The four controls' ends are
@@ -1727,13 +1718,12 @@ reason = "depends on c4141's waived expectation: taken, g has no equality and c4
 # pinning the ticket kore.k answers there (krust 75ce2b3a34 krun of main a3cf877edf's kcompile at
 # nice 19 on the desktop). Each end is stated by meaning in its end.toml; the ticket is a less precise
 # answer than that end, never another value.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4900-covctrl-bytesowise-get-enum-index/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBUILT\\\"\",\"String\"))" } }] }
-cites = "kk:t790-hook-constant-recognition"
-ticket = "KK-WAVE0-S2-UNBUILT"
-reason = "KK-WAVE0-S2-UNBUILT (BYTESOWISE's [owise] of bGetDom): go => c(get(emp, n)), n a constant of a sort hooked INT.Int whose id is LblbigEndianBytes; its end by meaning is the empty finals list under t03's applied-blocks (get at the empty Bytes has no value at any integer, t177). argOf's constant rule (t790's by-id, enumArg) reads n as the Endianness constant at any sort, so bGetDom sees (hBytes, hEnum), a shape its two rules do not take, and its owise answers h2Open(ticketUnbuilt()); closed forward by a reading of such a constant at a position whose declared sort is no Endianness or Signedness place (as the integer it is), after which t177's rows give no value"
+# N3S3 (2026-12-10; k-rust-a8's rulings on c4900): native/controls/c4900-covctrl-bytesowise-get-enum-index
+# had an expectation waiver here (ticket KK-WAVE0-S2-UNBUILT, BYTESOWISE's [owise] of bGetDom, reached
+# through argOf's constant rule read at any sort). Since N3S3 t790 reads by declared sort (kore.k rule
+# t790-declared-sort) and BYTES.get at the empty Bytes has the stated no value at any index (rule
+# t177-get-empty-any-index), so c4900 reaches its default end {} (kink-flow baselines-only, n3s3), the
+# waiver is gone, and mutation bytesowise-get-owise-dropped is retired as unreachable.
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
@@ -2226,103 +2216,13 @@ subjects = ["reference-k-direct", "llvm-direct"]
 # the seven hooks (section 12 (c)), and both controls equal their ends (krust 75ce2b3a34 kcompile of
 # 0914320e02, krun, answer.ts --expect).
 
-# FLOATRELABEL (2026-12-04; KCore's FLOATROWS ruling of 2026-12-04: t468 only at a hook no sentence
-# describes; (b1) where an entry has a row, that row decides). At these five controls a registry row
-# gives the application a value (a NaN, or Infinity at log), so the end is {d}; kore.k reads the point by
-# the declaration and answers the conditioned final d under the application's \ceil, which was each
-# end before the ruling (read at t468's rest). That answer is true under the row and withholds what it
-# decides: a precision gap, never a wrong value. `reaches` is the expectation each control stated before
-# FLOATRELABEL, which kore.k met (krust krun of kore.k at 8d8aa795f6, T468FLOAT, answer.ts --expect;
-# kore.k's FLOAT reading unchanged since). Ticket KK-FLOAT-SPECIAL-ROW-UNREAD (TICKETS.toml).
-# N3EQ3 (2026-12-10): each `reaches` holds the operand token in its one spelling (NaNp53x11,
-# Infinityp53x11; a8's ruling of 2026-12-10, rules t90-nan-literal-canonical-spelling and
-# t90-infinity-token-canonical-spelling), a printing change of the same element, not a value change.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3683-floatnan2-log-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
-cites = "kk:t848-float-log-tan-asin-acos-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision: logFloat(NaN) is a NaN of binary64 by the row float-transcendental-nan-operand (nan-propagates), so go => c(log(NaN)) and c(X) => d end at {d}; kore.k reads logFloat at a NaN by the declaration (rule t531-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under \\ceil(log(NaN)), true under the row but withholding its value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3685-floatnan2-max-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblmx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
-cites = "kk:t846-float-max-min-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision: maxFloat(NaN, 1.0) is a NaN of binary64 by the row float-max-min-nan-operand (nan-propagates), so the end is {d}; kore.k reads maxFloat at a NaN by the declaration (rule t523-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3931-floatnan3-round-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrnd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"24\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
-cites = "kk:t847-float-round-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision: roundFloat(NaN, 24, 8) is a NaN of binary32 by the row float-round-nan-operand (nan-propagates), so the end is {d}; kore.k reads roundFloat at a NaN by the declaration (rule t142-round-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3932-floatnan3-root-nan-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
-cites = "kk:t844-float-root-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision: rootFloat(NaN, 2) is a NaN of binary64 by the row float-root-nan-operand (nan-propagates), so the end is {d}; kore.k reads rootFloat at a NaN by the declaration (rule t522-root-nan-declared, then t468-declared-none-rest) and answers the conditioned final d under the application's \\ceil, true under the row but withholding its value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4751-floatsup7-log-infinity-rest/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllog\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }] }
-cites = "kk:t848-float-log-tan-asin-acos-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision: logFloat(Infinity) is Infinity of binary64 by the row float-log-infinity (infinity-limit, under float-infinity-token-order's ends), so the end is {d}; kore.k reads logFloat at an infinity by the declaration (rule t531-infinity-declared, then t468-declared-none-rest) and answers the conditioned final d under \\ceil(log(Infinity)), true under the row but withholding its value"
-
-
-# FLOATRELABEL (2026-12-04): the any-member mutants at the five (b1) controls above take the unnamed
-# application where the row names the value; at each control the row's end is {d}, which the mutant
-# also gives, so it meets the waived expectation and kills nothing there (its kill was against the t468
-# end). Precision-only survivors: no wrong value, apart from the row only where a reader inspects the
-# value (isNaN, isInfinite). Each lapses with its control's expectation waiver, when kore.k reads the row.
-[[waiver]]
-check = "mutation"
-mutation = "t468-any-member-taken-fpart"
-while_waived = ["native/controls/c3683-floatnan2-log-nan-rest/kore-k.toml"]
-cites = "kk:t848-float-log-tan-asin-acos-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision-only: logFloat(NaN) is a NaN by the row, so c3683-floatnan2-log-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
-
-[[waiver]]
-check = "mutation"
-mutation = "t468-any-member-taken-maxmin"
-while_waived = ["native/controls/c3685-floatnan2-max-nan-rest/kore-k.toml"]
-cites = "kk:t846-float-max-min-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision-only: maxFloat(NaN, 1.0) is a NaN by the row, so c3685-floatnan2-max-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
-
-[[waiver]]
-check = "mutation"
-mutation = "t468-any-member-taken-round"
-while_waived = ["native/controls/c3931-floatnan3-round-nan-rest/kore-k.toml"]
-cites = "kk:t847-float-round-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision-only: roundFloat(NaN, 24, 8) is a NaN by the row, so c3931-floatnan3-round-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
-
-[[waiver]]
-check = "mutation"
-mutation = "t468-any-member-taken-root"
-while_waived = ["native/controls/c3932-floatnan3-root-nan-rest/kore-k.toml"]
-cites = "kk:t844-float-root-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision-only: rootFloat(NaN, 2) is a NaN by the row, so c3932-floatnan3-root-nan-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
-
-[[waiver]]
-check = "mutation"
-mutation = "t531-infinity-any-member-taken"
-while_waived = ["native/controls/c4751-floatsup7-log-infinity-rest/kore-k.toml"]
-cites = "kk:t848-float-log-tan-asin-acos-special-operands"
-ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
-reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-floatsup7-log-infinity-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
-
+# FLOATRELABEL (2026-12-04; KCore's FLOATROWS ruling of 2026-12-04, (b1): where an entry has a row,
+# that row decides) left five controls (c3683, c3685, c3931, c3932, c4751) waived on
+# KK-FLOAT-SPECIAL-ROW-UNREAD, kore.k reading t844, t846, t847 and t848 by the declaration, with the
+# any-member mutants there waived as precision-only survivors. N1B (2026-12-10) reads each row
+# (rules t844-nan-propagates, t846-nan-propagates, t847-nan-propagates, t848-nan-propagates,
+# t848-log-infinity-limit, and the infinite-operand rules), so the five reach their ends {d} and every
+# waiver of the ticket is gone, the ticket with them.
 
 # FLOATINF (2026-12-04), re-recorded T849ENDS: + - * / at an infinite operand are
 # kk:t849-float-arith-infinite-operand's points (infinite-operand, indeterminate, zero-times-infinity,
@@ -2332,8 +2232,8 @@ reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-fl
 # reads the other three points (c5649, c5651-c5653, c5655, c5656) and two formats (c5134, c5655), and writes a
 # token Infinity or NaN held as a value in its one spelling (a8's ruling of 2026-12-10, from c5134;
 # c5654 pins +Infinity, the d, D, f and F suffixes and NaNd): no
-# waiver of this family stands. An infinite dividend by a zero, t143's zero-divisor, keeps the
-# infinity ticket and has no control.
+# waiver of this family stands. N1B (2026-12-10) reads an infinite dividend by a zero, t143's
+# zero-divisor, by its decided signed-limits (c5661) and at two formats by t145's some-value (c5665).
 
 # ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
 # _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
