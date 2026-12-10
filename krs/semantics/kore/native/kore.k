@@ -18634,6 +18634,17 @@ module KORE-NATIVE
   rule hookValue("MINT.shl", L)  => mintBin("MINT.shl", L)
   rule hookValue("MINT.ashr", L) => mintBin("MINT.ashr", L)
   rule hookValue("MINT.lshr", L) => mintBin("MINT.lshr", L)
+  // Int2MInt, {Width} MInt{Width} ::= Int2MInt(Int) (domains.md:2926), FEED3. Its MInt is its result
+  // alone, so its width W is the one the result sort SortMInt{X}'s parameter writes, by mint-kore-width's
+  // pick (kk:t800-mint-kore-width#by-name; resultWidth, hAtWidth and widthValue, as at lengthMInt and
+  // roundMInt); at a sort that writes none, widthValue's ticketMIntWidth (t800 (8)), and at an instance
+  // of no width PARAM5 reads it (t823). kk:t526-int-to-mint (settled, hook-value): Int2MInt(I) at
+  // MInt{W} is the machine integer of W bits congruent to I modulo 2^W, the one whose unsigned value is
+  // I's least non-negative residue (rule t526-int-to-mint-residue). It is integer arithmetic on I and
+  // W, no host MInt operation, so it is read at every width a sort writes.
+  rule hookSig("MINT.integer") => msig(ListItem("INT.Int"), "MINT.MInt")
+  rule hookValue("MINT.integer", L) => hAtWidth("MINT.integer", L)
+  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))
   // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
   // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
   // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
@@ -24840,7 +24851,7 @@ module KORE-NATIVE
   rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
   rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
-  // N whether the id does. kk:t790-hook-constant-recognition (9) (ruling hash c66383c1d1...) names
+  // N whether the id does. kk:t790-hook-constant-recognition (9) names
   // RANGEMAP's hooks that read Range's [ _ , _ ) (elementRng, updateRng, removeRng, removeAll: rmRange
   // and rmRng, rmSetRng through rmRng), and its three readings speak of that production. Under the
   // decided default by-id (registry row hook-constant-recognition) the symbol is the constructor exactly
@@ -30135,9 +30146,9 @@ module KORE-NATIVE
   // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
   // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
   // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
-  // no width is read (hookArgs' argTicket, litTicket); lengthMInt, whose MInt is its result alone,
-  // reads it at the instance's result sort by name (WIDTHNAME, rule t800-result-width-by-name,
-  // MINTSLICE). The value is the table's (hookValue, its guards
+  // no width is read (hookArgs' argTicket, litTicket); lengthMInt and Int2MInt (FEED3), whose MInt is
+  // their result alone, read it at the instance's result sort by name (WIDTHNAME, rule
+  // t800-result-width-by-name, MINTSLICE). The value is the table's (hookValue, its guards
   // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
   // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
   // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
@@ -30378,10 +30389,9 @@ module KORE-NATIVE
   rule noWidthApp(_, _, _) => false [owise]
   rule t823Hook(H) => H ==String "MINT.integer" orBool H ==String "MINT.round" orBool H ==String "MINT.bitwidth"
   rule noWidthHook(H) => t823Hook(H) orBool mintParamSig(hookSig(H)) orBool listMIntParamHook(H)   // PARAM6: msig's hooks and LIST's MInt variants
-  // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt (Int) : MInt{Width}, which the
-  // section 11 table does not read, and roundMInt and bitwidthMInt as section 11 reads them.
-  rule noWidthSig("MINT.integer") => hsig(ListItem("INT.Int"), "MINT.MInt")
-  rule noWidthSig(H) => noWidthSigOf(hookSig(H)) [owise]
+  // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt, roundMInt and bitwidthMInt as
+  // section 11 reads them (Int2MInt's row since FEED3), each place by its sort hook.
+  rule noWidthSig(H) => noWidthSigOf(hookSig(H))
   rule noWidthSigOf(msig(Ds:List, D:String)) => hsig(Ds, D)
   rule noWidthSigOf(G) => G [owise]
   rule noWidthDecl(Sy, At, H, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)

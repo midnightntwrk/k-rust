@@ -27,4 +27,4 @@ hexadecimal digits of one case only (t838-7-hex-lowercase-only-taken) loses c(s2
 '''
 
 [[end]]
-finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\u007F\\u00E9\\/\"")))', 'Lbld{}()']
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\x7f\\u00E9\\/\"")))', 'Lbld{}()']
