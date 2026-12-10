@@ -32,7 +32,7 @@
 #   model. The run reaches cat(..) at the start; kore.k reads it at rule t35-set-concat-shared-item-stated
 #   (decNoneStated) and rule t836-map-concat-no-value-no-model (section 12, decHead's concatenation,
 #   decStated).
-#   What this control kills. t35-set-concat-stated-unread: the shared item read as the unsorted no value
+#   What this control tells (it counts toward no kill: a nomodel end is P3's, RULED.toml). t35-set-concat-stated-unread: the shared item read as the unsorted no value
 #   (decNone), cat(..) empty whatever the text writes of its one value; r at an argument with no value has
 #   none (kk:t10-fn-innermost (2)), the start denotes nothing, done of the empty set
 #   (kk:t07-undefined-initial-term), {}.

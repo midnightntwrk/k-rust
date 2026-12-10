@@ -1441,7 +1441,7 @@ t465-empty-beside-total-unread = ["hooks"]
 t746-in-same-term-existence-unread = ["ml-meaning"]
 t11-negated-free-variable-bound = ["equations"]
 t34-hook-sibling-set-order-read = ["collections"]
-# KRULES (DEEPREVIEW K140, K136, K141, K142, K146): each edit reinstates the rule before its fix; killers inside the boundary are written for three (c5903, c5904, c5901), the rest listed as missing.
+# KRULES (DEEPREVIEW K140, K136, K141, K142, K146): each edit reinstates the rule before its fix; no killer counts for any (listed as missing); c5903, c5904 and c5901 tell three apart, at ends that count toward no kill (two nomodel, one against an incomplete mutant end).
 t405-rat-hooks-foreign = ["hooks"]
 t475-string2json-no-value-unsorted = ["hooks"]
 t35-set-concat-stated-unread = ["collections"]

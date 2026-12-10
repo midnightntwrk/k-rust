@@ -32,7 +32,7 @@ No reading parts the end: t475 and t465 are settled, no functional{}() is declar
 kk:t397-functional-attribute-alone is not read), and the no model holds whatever the rules do, so
 kk:t03-applied-rule-blocks's readings and d's count (c1304's open points) change nothing. The strict
 end is the no model.
-What this control kills. t475-string2json-no-value-unsorted: String2JSON's no value read as the unsorted
+What this control tells (it counts toward no kill: a nomodel end is P3's, RULED.toml). t475-string2json-no-value-unsorted: String2JSON's no value read as the unsorted
 hNoValue, which hookNoValueIn never reads beside s2j's one value; (1) then gives go no successor and
 (2) steps to d, c1304's end {d}.
 '''

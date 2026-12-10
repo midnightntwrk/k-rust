@@ -20,8 +20,12 @@ What every reading states. f() is exactly one element of IOInt (kk:t465-total-wi
 one-value sentence; no sentence names which); every Int and every IOError is an IOInt
 (kk:t770-io-result-error-sorts (1)-(3)). st and a are constructors, apart, so (1) and (2) apply at
 st(v) exactly where v is an injected Int, respectively an injected IOError (kk:t02-step-successors), and
-nothing applies at a. No sentence states the injections' images apart or not, so a model may hold v in
-both.
+nothing applies at a. No sentence states the two injections' images apart: t770 (1) states the
+inclusions and that each injection keeps its elements apart (two different Ints are two different
+IOInts, likewise IOErrors), and (2) parts IOError's constructors from one another, but no sentence of
+t770, of kk:t401-inj-ctor-distinct (a constructor against an injection) or of the text parts an injected
+Int from an injected IOError, Int and IOError having no subsort in common. So a model may hold v in both,
+and the first final below is no unsatisfiable case.
 The open point. Whether t770's either-or sentence (domains.md:2505-2506) exhausts IOInt's carrier is
 t770's open point, the registry's parameter io-result-sort-membership, decided at the default
 inclusive. Here both readings have models, and they part the finals: under exhaustive f()'s value is an

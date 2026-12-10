@@ -26,7 +26,8 @@ unwritable, its part written "kk:t356-list-off-range (1)"). Not a ticket: no rea
 the value, and the run ends there (no rule applies to r).
 What this control tells. LIST.make within its range is a t356 writer as LIST.range within the list is
 (kore.k section 12's unwrAt): kore.k answered the ticket KK-WAVE0-S2-LIST-UNWRITTEN here before KRULES,
-and the mutation t356-list-make-in-range-ticket restores that answer.
+and the mutation t356-list-make-in-range-ticket restores that answer. This control tells it apart and
+counts toward no kill: the mutant's unsupported end is declared incomplete, never different (FLOW.toml).
 '''
 
 [[end]]
