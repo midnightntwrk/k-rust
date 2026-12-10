@@ -481,7 +481,7 @@ pub(crate) fn run_session(
         if baselines_only {
             crate::results::StoredRuns::Dropped
         } else {
-            crate::results::StoredRuns::Kept
+            crate::results::StoredRuns::Searched
         },
     );
     // Once per command: the definition exclusion every document this run writes names.
