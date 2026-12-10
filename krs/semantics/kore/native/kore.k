@@ -1393,19 +1393,24 @@ module KORE-NATIVE
   rule keptAxioms(Ec, ListItem(_) L) => keptAxioms(Ec, L) [owise]   // no axiom sentence: none reaches it
 
   // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
-  // c's application first or second, c a symbol whose declaration carries unit{}(e{}()) for any e
-  // (unitMark), d any symbol, the Xi and Yj pairwise different element variables.
-  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+  // c's application first or second, c a symbol whose declaration carries unit{}(e{}()) (unitMark)
+  // and is of no shape of (2) (i) (erratumMark, below), d any symbol, the Xi and Yj pairwise
+  // different element variables. Each application's mark is voided at its own symbol before the
+  // join, so a sentence whose one marked symbol is of (i)'s shape is of the form where the other is
+  // marked and not of (i)'s shape (that one is c), and of no form otherwise; there t100Of gives "",
+  // and the sentence stays in the theory as the fact it states.
+  rule [t100-erratum-no-confusion-apart]: erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
                   `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
-    => t100Of(unitMark(Sy, At, F) |M unitMark(Sy, At, G))
+    => t100Of(erratumMark(Sy, At, F) |M erratumMark(Sy, At, G))
     requires Vs ==K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
   // kk:t100-ctor-unit [ruling.kore] (4)(b): axiom{} \implies{S}(\and{S}(c{}(X1, .., Xn), c{}(Y1, .., Yn)),
   // c{}(\and{S1}(X1, Y1), .., \and{Sn}(Xn, Yn))), each inner pair strictly in the order written
-  // (orderedAnds), c carrying unit{}(e{}()), the variables pairwise different element variables.
-  rule erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
+  // (orderedAnds), c carrying unit{}(e{}()) and of no shape of (2) (i) (erratumMark), the variables
+  // pairwise different element variables.
+  rule [t100-erratum-no-confusion-same]: erratumOf(errCx(Sy, At, _), axiom { Vs:KoreSortVars } \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
                   `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
-    => t100Of(unitMark(Sy, At, F))
+    => t100Of(erratumMark(Sy, At, F))
     requires Vs ==K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
              andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
   // t100 (4)'s parametric variant, (a)'s or (b)'s sentence but for the axiom's sort parameters
@@ -1421,7 +1426,7 @@ module KORE-NATIVE
   // today) at (S, S) : S, S passing kk:t405-hook-attribute [ruling.kore] (2)'s test (c1Sym, section
   // 12) and no cell collection's sort by its (5)'s reader's test (instanceSort), stated apart as t35
   // states it.
-  rule erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
+  rule [t35-erratum-set-concat-idem]: erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
                   `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(K:KoreId, S), `kore'Patterns`(`kore'ElemVar`(K, S), .KorePatterns))) ,
                   `kore'ElemVar`(K, S) ) _:KoreAttrs)
     => "kk:t35-set-concat-overlap"
@@ -1449,7 +1454,7 @@ module KORE-NATIVE
   // test (instanceSort): Y hooked SET.Set, MAP.Map or LIST.List, C the element's argument sort for
   // SET.Set and LIST.List and its second for MAP.Map (t446 (1)'s conditions; a List collection's
   // since 2026-11-30, kk:t813-list-cell-collection [ruling.kore] (3), rule t405-cell-test-list).
-  rule erratumOf(errCx(Sy, At, Cs), axiom { Vs:KoreSortVars } \or { Y:KoreSort } ( `kore'Patterns`(
+  rule [t446-erratum-cell-nojunk]: erratumOf(errCx(Sy, At, Cs), axiom { Vs:KoreSortVars } \or { Y:KoreSort } ( `kore'Patterns`(
                   \exists { Y } ( `kore'ElemVar`(V:KoreId, C:KoreSort) , `kore'App`(I:KoreSymbolId, `kore'Sorts`(C, `kore'Sorts`(Y, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(V, C), .KorePatterns)) ),
                   `kore'Patterns`(\bottom { Y } ( ), .KorePatterns)) ) _:KoreAttrs)
     => "kk:t446-cell-collection-nojunk-erratum"
@@ -1504,6 +1509,25 @@ module KORE-NATIVE
   rule t100Of(markNamed)   => "kk:t100-ctor-unit"
   rule t100Of(markUnnamed) => ticketUnitUndeclared()
   rule t100Of(markNone)    => ""
+  // t100 (4)'s errata are of a symbol whose unit{}() is of no shape of (2) (i) (k-rust-a8's ruling
+  // of 2026-12-11, lane ERRATA2B; t100 (4) as now written). Their ground is the unit law: each is
+  // false beside it in every model of the K text ((3), (4)). At a shape of (2) (i) no form of the
+  // law is a well-sorted sentence and the attribute states nothing, so no law stands there for a
+  // written sentence to contradict, and kompile's no-confusion axioms at c are the facts they
+  // state. erratumMark is unitMark but at such a symbol, where it is markNone. The shape is
+  // unitOf's, the one classification every reader of the unit law reads (unitSplit, rule
+  // [t100-unit-shape-no-form], "the unit law" below), over the closed subsort relation of the
+  // axioms of $MODULE's scope as written, which judge puts into the errata context under
+  // unitSubKey before any sentence is left out (theoryHeld writes the step's own, over the axioms
+  // kept). The two relations are one but where a sentence left out (an erratum, or a rewrite axiom
+  // whose alias expansion stops) carries an attribute subsort{A, B}(), which no sentence of an
+  // erratum's form kompile writes carries. Alternative (MUTATIONS.toml t100-erratum-any-shape): the
+  // errata at a symbol carrying unit{}(e()) of any shape, t100 (4) before this ruling.
+  syntax UnitMark ::= erratumMark(Map, Map, KoreSymbolId) [function, total, symbol(erratumMark)]   // symbols, attributes
+                    | voidMark(UnitMark, UnitLaw)          [function, total, symbol(voidMark)]
+  rule erratumMark(Sy, At, F:KoreSymbolId) => voidMark(unitMark(Sy, At, F), unitOf(Sy, At, F))
+  rule [t100-erratum-unit-void]: voidMark(_:UnitMark, unitVoid) => markNone
+  rule voidMark(M:UnitMark, _) => M [owise]
   // The theory read is unsupported where some axiom has t100's form at symbols whose unit
   // attributes name nothing (above): erratumOf gives a ticket there, not an id, and the sentence
   // is neither left out by an entry nor read. (No rule builds that ticket since a8's ruling of
@@ -1735,8 +1759,11 @@ module KORE-NATIVE
   // written. Until T100ALIAS the errata were found among the axioms as written, before any alias was
   // expanded (k-rust-a8's ruling of 2026-11-27, which 00dc47dfde supersedes): mutation
   // judge-filter-before-expand.
+  // The errata context carries the closed subsort relation of the scope's axioms as written
+  // (unitSubKey), which t100 (2)'s shape test reads at erratumMark (above); an alias expands no
+  // attribute, so the relation is the expanded axioms' too.
   rule <k> judge(sig(So, Sy, Ax, C), Cm, Ad, Cs)
-        => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, At, Cs)) </k>
+        => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
        <attrs> At => At:Map [ cellsKey <- Cs ] </attrs>   // the cell declarations, for c1Sym's cell test (cellsIn, section 12)
