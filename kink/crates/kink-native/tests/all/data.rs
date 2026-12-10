@@ -1210,9 +1210,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "instance_normal",
                 "b1a96645c05d2e8ba7f9b464e149867b37cfe18ae4c331cc721f1875a69cd2ce"
             ),
+            // AGREE-PRUNE: `excluded` now calls `coverage::note_tie_matched` when
+            // `gives_subject_back` excludes a self-returning equation or when `may_unify` /
+            // `matching_refutes` notes a `PathFact` or answers an `open_point`, which only
+            // records read-only telemetry into the active coverage sink and never changes
+            // exclusion or data judgements: the pin is re-recorded.
             (
                 "excluded",
-                "e43481424fde52cadaecba6a6223d5f0e6ed8ee4f7cdecdfce5942d2f9a019cd"
+                "4fdf5a43b3e4e544eebee376ca8248bbd54a0f431a6265f54e88b89804af8f18"
             ),
             (
                 "gives_subject_back",
@@ -1222,9 +1227,17 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "holds_collection",
                 "b07ac88df47aa8fb0ac64dbc394fc0fc5b66fa1705c1b8a25d076a214a465e8a"
             ),
+            // AGREE-PRUNE: `ground_defined` (which spans `equation_cases_covered`),
+            // `application_owes_nothing`, `ceil_term_walk`, `ceil_term_node`,
+            // `apply_ceil_equation`, `value_production_ceil_equations`, and
+            // `irreducible_application_is_defined` now call `Term::ceil_free()` (rather than
+            // `.attributes().ceil_free()`), `Symbol::note_definedness_trusted()`, and
+            // `coverage::note_tie_matched()`, which only record read-only telemetry into the
+            // active coverage sink and never change any definedness or data judgement: the pins
+            // are re-recorded.
             (
                 "ground_defined",
-                "1a8c89d22d54052476b0c4fac374a50187f8bae46d02ad801cb1cdd7fcf6eaa9"
+                "0ec2432bd014f1de207a93fdf671adc17f4fab8377da439b8fc39ef1251d002d"
             ),
             (
                 "only_top",
@@ -1232,7 +1245,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "application_owes_nothing",
-                "f55e305892913440881b894225e6c9a72517caa0fa500362524f6d778d3edffb"
+                "2ea17685a6cc120323f98d29959962ca1146c9183723a272ec61268351448e3b"
             ),
             (
                 "ceil_term",
@@ -1240,7 +1253,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_walk",
-                "70e84d8f96acf3b89be87fa1ea0bbee5484f2466c7506620ab5c74c4d25d32d8"
+                "f1a06025acc2aed5f4b89a4d01d6928b260b2aeb17c0d1ae57c18c3dc4aedc20"
             ),
             // ACNOMODEL-2 (529a569e04): a Map or Set key pair not shown apart, one key applying an
             // unhooked symbol with an algebraic law, now stops the walk (DeferredOutcome::
@@ -1260,15 +1273,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             // re-recorded.
             (
                 "ceil_term_node",
-                "cce4d32fa225eda2082f14f0ce61b2a6583af2dd9fc9f4da60ae40a7e9f08073"
+                "03b1f8fd8d1966f189c3d536cfd2d1b8ae4fc716f04f9e4e7552ec0554c49626"
             ),
             (
                 "apply_ceil_equation",
-                "ce4e0f00edf4d2dae6566ee214ed19b6591b5da3e80658ad2f55a9c8e9483906"
+                "f90e67d50adbefe8b83c9af7b8967482e1930e2daf77d29c23c3880702f28d97"
             ),
             (
                 "value_production_ceil_equations",
-                "fd1b4408bf3c2ea3db3b1ac94fbc8df03edac9c2639da981e1eb7b0ed91e68b9"
+                "a923f8456c0a3746289aef727a7497f01151f89649cc11d31bf09f3c53e0bf50"
             ),
             (
                 "ceil_theory_condition",
@@ -1280,7 +1293,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "irreducible_application_is_defined",
-                "24ec376a66deab2ec7c63dee11135af5cc1032c2147b2e42cac96d215eeca9eb"
+                "486c80e162fcf7aee4bdceda65dd41abfd9b2a84a9917f5b10bbbbf5377ed772"
             ),
             (
                 "is_value_production",
@@ -1290,9 +1303,12 @@ fn the_data_judgement_kink_reads_is_pinned() {
                 "selector_domain",
                 "2d64355a28e2020a6a2b3ece5928a3bf09da2fc2a5dda29a99e1941babedb3bb"
             ),
+            // AGREE-PRUNE: `Selectors::checked` now also stores the three proving axiom ids
+            // (`axiom_ids`) on `Selector` for read-only coverage telemetry; it changes no
+            // selector, definedness, or data judgement: the pin is re-recorded.
             (
                 "selector_checked",
-                "dc833e53943204cd85e78fb751c6f4cc1270f6b2341f028ab1773013e9b1c358"
+                "a32b646c413a03bf4ad581aac96ab7b987c163a342a9c91a297bb02a75885ffc"
             ),
             (
                 "map_lookup_domain",

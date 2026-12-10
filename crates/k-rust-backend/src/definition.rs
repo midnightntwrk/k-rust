@@ -779,7 +779,10 @@ fn denotes_one_element(term: &Term) -> bool {
         TermKind::Injection { term, .. } => denotes_one_element(term),
         TermKind::Application {
             symbol, arguments, ..
-        } => !symbol.attributes.owes_definedness() && arguments.iter().all(denotes_one_element),
+        } if !symbol.attributes.owes_definedness() => {
+            symbol.note_definedness_trusted();
+            arguments.iter().all(denotes_one_element)
+        }
         _ => false,
     }
 }
@@ -6479,10 +6482,14 @@ impl BackendDefinition {
             // alone has its definedness from kk:t397's reading, asked before this route
             // (`definedness::apply_ceil_equation`), and from no reading of kk:t491.
             && !symbol.attributes.one_value_rests_on_functional_axiom()
-            && (!symbol.attributes.owes_definedness()
-                || crate::open_point::rests_on_load_reading(
+            && (if !symbol.attributes.owes_definedness() {
+                symbol.note_definedness_trusted();
+                true
+            } else {
+                crate::open_point::rests_on_load_reading(
                     crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
-                ))
+                )
+            })
     }
 
     /// Whether the definition declares `symbol` a `value-production`: an application of it that
@@ -8641,6 +8648,318 @@ impl BackendDefinition {
         &self.load_record
     }
 
+    /// Whether the load record has no load-time diagnostics that exclude every run
+    /// (contradicted claims, allowance refusals, unsupported hooks, short-circuit readings).
+    pub fn load_record_clean(&self) -> bool {
+        self.load_record.is_empty()
+    }
+
+    /// Exhaustive comparison of load-time global analyses and symbol attributes between `self`
+    /// and `other` for agreement pruning.
+    ///
+    /// Returns `Some(definedness_changed_symbols)` when every global load-time analysis (sorts,
+    /// subsort graph, overloads, finite sort constructors, `value_claims` gate verdicts, open rule
+    /// orders, order-point heads, anywhere steps, console reach, predicate-theory completeness,
+    /// Exhaustive load-time comparison between `self` (baseline) and `other` (mutant) for sound
+    /// agreement pruning. Destructures every field of [`BackendDefinition`] so any new load-time
+    /// analysis fails to compile here until explicitly classified.
+    ///
+    /// Returns `Some(definedness_changed)` when every load-time analysis, catalog, auxiliary
+    /// theory (`ceil`, `simplification`, `predicate_simplification`, `function_theory`
+    /// `[smt-lemma]` rules, `non_fn_indexed`, `equated_constructor_terms`), and non-definedness
+    /// symbol attribute is identical, with `definedness_changed` listing the exact set of
+    /// `HeadRole::Function` symbols whose definedness/one-value claims were monotonically weakened.
+    /// Returns `None` if anything else differs.
+    pub fn load_analysis_diff(&self, other: &Self) -> Option<BTreeSet<String>> {
+        let Self {
+            identity: _,
+            main_module: mm_a,
+            modules: mods_a,
+            sorts: sorts_a,
+            symbols: syms_a,
+            symbol_labels: sl_a,
+            aliases: al_a,
+            sort_graph: sg_a,
+            overloads: ov_a,
+            axioms: _,
+            top_cell_initializer: tci_a,
+            left_out_errata: loe_a,
+            classified_axioms: _,
+            passed_silences: ps_a,
+            open_rule_orders: oro_a,
+            order_point_heads: oph_a,
+            claims: _,
+            reachability_claims: _,
+            rewrite_theory: _,
+            function_theory: _,
+            simplification_theory: _,
+            predicate_simplification_theory: _,
+            predicate_theory_by_connective: _,
+            ceil_theory: _,
+            value_productions: vp_a,
+            load_readings: lr_a,
+            impure_symbols: imp_a,
+            console_reach: cr_a,
+            selector_contracts: _,
+            map_observations: _,
+            list_observations: _,
+            product_observations: _,
+            unread_cells: _,
+            finite_sort_constructors: fsc_a,
+            builtin_domain_kinds: bdk_a,
+            kvar_sorts: _,
+            inhabited_sorts: is_a,
+            value_claims: vc_a,
+            all_value_claims: _,
+            discharge_counts: dc_a,
+            load_record: lrec_a,
+            load_provided_hooks: lph_a,
+            term_equation_in_predicate_theory: teipt_a,
+            declares_claims: dcl_a,
+            ceil_claim_heads: cch_a,
+            unlicensed_ceil_axioms: uca_a,
+            anywhere_steps: as_a,
+            #[cfg(feature = "check-normal-forms")]
+                normal_form_catalog: _,
+            deepest: deep_a,
+            hooks: hooks_a,
+        } = self;
+        let Self {
+            identity: _,
+            main_module: mm_b,
+            modules: mods_b,
+            sorts: sorts_b,
+            symbols: syms_b,
+            symbol_labels: sl_b,
+            aliases: al_b,
+            sort_graph: sg_b,
+            overloads: ov_b,
+            axioms: _,
+            top_cell_initializer: tci_b,
+            left_out_errata: loe_b,
+            classified_axioms: _,
+            passed_silences: ps_b,
+            open_rule_orders: oro_b,
+            order_point_heads: oph_b,
+            claims: _,
+            reachability_claims: _,
+            rewrite_theory: _,
+            function_theory: _,
+            simplification_theory: _,
+            predicate_simplification_theory: _,
+            predicate_theory_by_connective: _,
+            ceil_theory: _,
+            value_productions: vp_b,
+            load_readings: lr_b,
+            impure_symbols: imp_b,
+            console_reach: cr_b,
+            selector_contracts: _,
+            map_observations: _,
+            list_observations: _,
+            product_observations: _,
+            unread_cells: _,
+            finite_sort_constructors: fsc_b,
+            builtin_domain_kinds: bdk_b,
+            kvar_sorts: _,
+            inhabited_sorts: is_b,
+            value_claims: vc_b,
+            all_value_claims: _,
+            discharge_counts: dc_b,
+            load_record: lrec_b,
+            load_provided_hooks: lph_b,
+            term_equation_in_predicate_theory: teipt_b,
+            declares_claims: dcl_b,
+            ceil_claim_heads: cch_b,
+            unlicensed_ceil_axioms: uca_b,
+            anywhere_steps: as_b,
+            #[cfg(feature = "check-normal-forms")]
+                normal_form_catalog: _,
+            deepest: deep_b,
+            hooks: hooks_b,
+        } = other;
+        if mm_a != mm_b
+            || mods_a != mods_b
+            || syms_a.len() != syms_b.len()
+            || sorts_a != sorts_b
+            || sg_a != sg_b
+            || ov_a != ov_b
+            || fsc_a != fsc_b
+            || bdk_a != bdk_b
+            || !vc_a.same_gate_as(vc_b)
+            || oro_a != oro_b
+            || oph_a != oph_b
+            || as_a != as_b
+            || cr_a != cr_b
+            || teipt_a != teipt_b
+            || lr_a != lr_b
+            || lph_a != lph_b
+            || lrec_a != lrec_b
+            || dc_a != dc_b
+            || !hooks_a.same_as(hooks_b)
+            || sl_a != sl_b
+            || vp_a != vp_b
+            || imp_a != imp_b
+            || tci_a != tci_b
+            || loe_a != loe_b
+            || ps_a != ps_b
+            || al_a != al_b
+            || dcl_a != dcl_b
+            || cch_a != cch_b
+            || uca_a != uca_b
+            || deep_a != deep_b
+            || self.kvar_sorts() != other.kvar_sorts()
+            || is_a.get_or_init(|| inhabited_sorts(self))
+                != is_b.get_or_init(|| inhabited_sorts(other))
+            || self.selectors() != other.selectors()
+            || self.products() != other.products()
+            || self.unread_cells() != other.unread_cells()
+            || !theories_equal_for_prune(self.ceil_theory(), other.ceil_theory())
+            || !theories_equal_for_prune(
+                self.simplification_theory(),
+                other.simplification_theory(),
+            )
+            || !predicate_theories_equal_for_prune(
+                self.predicate_simplification_theory(),
+                other.predicate_simplification_theory(),
+            )
+        {
+            return None;
+        }
+        // Map and list observation catalogs consult `has_one_value(OneValue::Exactly)` on hook
+        // symbols (e.g. `MAP.in_keys` / `LIST.size`), which depends on the active `ReadingScope`
+        // when `functional_axiom_alone` holds. Compute them without mutating either definition's
+        // lazy `OnceLock` (so calling `load_analysis_diff` outside a `ReadingScope` can never
+        // poison `map_observations` / `list_observations`), and compare them under both `Strict`
+        // (withholding) and `Default` reading modes.
+        let obs_equal = crate::coverage::suspend(|| {
+            let strict_maps_eq = crate::open_point::reading_free(|| {
+                self.compute_map_observations_for_prune()
+                    == other.compute_map_observations_for_prune()
+            });
+            let default_maps_eq = crate::open_point::read_apart(
+                crate::open_point::ReadingMode::Default,
+                || {
+                    self.compute_map_observations_for_prune()
+                        == other.compute_map_observations_for_prune()
+                },
+            )
+            .0;
+            let strict_lists_eq = crate::open_point::reading_free(|| {
+                self.compute_list_observations_for_prune()
+                    == other.compute_list_observations_for_prune()
+            });
+            let default_lists_eq = crate::open_point::read_apart(
+                crate::open_point::ReadingMode::Default,
+                || {
+                    self.compute_list_observations_for_prune()
+                        == other.compute_list_observations_for_prune()
+                },
+            )
+            .0;
+            strict_maps_eq && default_maps_eq && strict_lists_eq && default_lists_eq
+        });
+        if !obs_equal {
+            return None;
+        }
+        // `SmtPrelude::scoped` collects `[smt-lemma]` equations from `function_theory` (as well as
+        // `simplification_theory`, already compared above). Any change to a `[smt-lemma]` function
+        // equation — including dropped, reading-dependent, or open-literal lemmas that may become
+        // translatable or newly asserted on the mutant — must fail closed.
+        fn smt_lemma_fn_rules(
+            def: &BackendDefinition,
+        ) -> BTreeMap<(TermIndex, u64), Vec<&RewriteRule>> {
+            let mut out = BTreeMap::new();
+            for (index, groups) in def.function_theory() {
+                for (&priority, rules) in groups {
+                    let lemmas: Vec<&RewriteRule> = rules
+                        .iter()
+                        .map(AsRef::as_ref)
+                        .filter(|r| r.attributes.smt_lemma)
+                        .collect();
+                    if !lemmas.is_empty() {
+                        out.insert((index.clone(), priority), lemmas);
+                    }
+                }
+            }
+            out
+        }
+        let base_smt_lemmas = smt_lemma_fn_rules(self);
+        let mut_smt_lemmas = smt_lemma_fn_rules(other);
+        if base_smt_lemmas.len() != mut_smt_lemmas.len()
+            || !base_smt_lemmas.iter().all(|(key, left_rules)| {
+                mut_smt_lemmas.get(key).is_some_and(|right_rules| {
+                    left_rules.len() == right_rules.len()
+                        && left_rules
+                            .iter()
+                            .zip(right_rules.iter())
+                            .all(|(l, r)| l.eq_for_prune(r, false))
+                })
+            })
+        {
+            return None;
+        }
+        // `rewrite::step::introduced_count` checks whether non-function indices (`Variable`,
+        // `And`, `Injection`, and free-constructor/unhooked-plain heads) have any equation in
+        // `function_theory` or `simplification_theory`.
+        let non_fn_indexed = |def: &Self| -> BTreeSet<TermIndex> {
+            let mut out = BTreeSet::new();
+            for theory in [def.function_theory(), def.simplification_theory()] {
+                for (index, groups) in theory {
+                    if !groups.values().any(|rules| !rules.is_empty()) {
+                        continue;
+                    }
+                    let relevant = match index {
+                        TermIndex::Variable | TermIndex::And | TermIndex::Injection => true,
+                        TermIndex::Symbol(name) => def.symbols.get(name).is_some_and(|sym| {
+                            matches!(
+                                sym.attributes.head_role(),
+                                HeadRole::FreeConstructor | HeadRole::Plain
+                            )
+                        }),
+                        _ => false,
+                    };
+                    if relevant {
+                        out.insert(index.clone());
+                    }
+                }
+            }
+            out
+        };
+        if non_fn_indexed(self) != non_fn_indexed(other) {
+            return None;
+        }
+        #[cfg(feature = "z3")]
+        {
+            let base_eq = crate::smt::equated_constructor_terms(self);
+            let mut_eq = crate::smt::equated_constructor_terms(other);
+            if base_eq.len() != mut_eq.len()
+                || !base_eq
+                    .iter()
+                    .all(|a| mut_eq.iter().any(|b| a.eq_ignoring_symbol_attrs(b)))
+            {
+                return None;
+            }
+        }
+        let mut definedness_changed = BTreeSet::new();
+        for (name, left) in &self.symbols {
+            let right = other.symbols.get(name)?;
+            if left.sort_variables != right.sort_variables
+                || left.argument_sorts != right.argument_sorts
+                || left.result_sort != right.result_sort
+            {
+                return None;
+            }
+            match left.attributes.diff_for_prune(&right.attributes) {
+                crate::term::SymbolAttrPruneDiff::Identical => {}
+                crate::term::SymbolAttrPruneDiff::DefinednessClaimOnly => {
+                    definedness_changed.insert(name.to_string());
+                }
+                crate::term::SymbolAttrPruneDiff::Other => return None,
+            }
+        }
+        Some(definedness_changed)
+    }
+
     /// The provided hooks this definition's load evaluated, each by its hook-table entry's name
     /// (`crate::provided_hooks`), which every proof on it reports with its own
     /// ([`crate::proof::ProofResult::provided_hooks`]): the load's verdicts hold of the providers
@@ -10289,6 +10608,35 @@ pub(crate) fn has_domain_in(
     kind: DomainKind,
 ) -> bool {
     domain_kind_in(sorts, sort) == Some(kind)
+}
+
+fn theories_equal_for_prune(left: &Theory, right: &Theory) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    left.iter().zip(right.iter()).all(|((lk, lg), (rk, rg))| {
+        lk == rk
+            && lg.len() == rg.len()
+            && lg.iter().zip(rg.iter()).all(|((lp, lr), (rp, rr))| {
+                lp == rp
+                    && lr.len() == rr.len()
+                    && lr
+                        .iter()
+                        .zip(rr.iter())
+                        .all(|(a, b)| a.eq_for_prune(b, false))
+            })
+    })
+}
+
+fn predicate_theories_equal_for_prune(left: &PredicateTheory, right: &PredicateTheory) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    left.iter().zip(right.iter()).all(|((lp, lr), (rp, rr))| {
+        lp == rp
+            && lr.len() == rr.len()
+            && lr.iter().zip(rr.iter()).all(|(a, b)| a.eq_for_prune(b))
+    })
 }
 
 /// The least fixed point described at [`BackendDefinition::sort_is_inhabited`]; each round

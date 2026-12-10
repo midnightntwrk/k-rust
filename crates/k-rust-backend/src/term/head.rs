@@ -286,7 +286,13 @@ impl NormalEvidence {
             Source::AsWritten
             | Source::Certified
             | Source::InstanceNormal
-            | Source::ScannedPattern => symbol.attributes.has_rigid_normal_forms(),
+            | Source::ScannedPattern => {
+                let ok = symbol.attributes.has_rigid_normal_forms();
+                if ok {
+                    symbol.note_definedness_trusted();
+                }
+                ok
+            }
         }
     }
 
@@ -1917,6 +1923,9 @@ impl UnvaluedHead {
             _ => return None,
         };
         let case = Self::against(&head.attributes, &constructor.attributes)?;
+        if matches!(case, Self::TotalNoEquation | Self::TotalSilentHook) {
+            head.note_definedness_trusted();
+        }
         Some((head.name.clone(), case, constructor.name.clone()))
     }
 }

@@ -1840,7 +1840,7 @@ impl TranslationState {
             // one over an operand that owes a domain is approximate (GAP K29).
             if operands
                 .iter()
-                .any(|operand| !operand.attributes().ceil_free())
+                .any(|operand| !operand.ceil_free())
             {
                 self.approximate(Exactness::Approximate);
             }
@@ -1882,7 +1882,7 @@ impl TranslationState {
     /// sites = ["TranslationState::operand_domain", "TranslationState::atom_with_domains"]
     /// ```
     fn operand_domain(&mut self, term: &Term) -> Result<Option<SExpr>, TranslationError> {
-        if term.attributes().ceil_free() || self.stated_defined.contains(term) {
+        if term.ceil_free() || self.stated_defined.contains(term) {
             return Ok(None);
         }
         let opaque = self.opaque_domain_reads;
@@ -1932,7 +1932,7 @@ impl TranslationState {
             // reading.
             Predicate::Ceil(term) | Predicate::Defined(term)
                 if term.attributes().constructor_like
-                    && (term.attributes().ceil_free()
+                    && (term.ceil_free()
                         || !holds_zero_sign_keys(term)
                         || crate::open_point::decides_symbolically(
                             crate::open_point::OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
@@ -3032,7 +3032,7 @@ fn stated_definedness(conjunction: &[Predicate], stated: &mut Vec<Term>) {
     for predicate in conjunction {
         match predicate {
             Predicate::Ceil(term) | Predicate::Defined(term) => {
-                if !term.attributes().ceil_free() {
+                if !term.ceil_free() {
                     stated.push(term.clone());
                 }
             }
@@ -3264,6 +3264,9 @@ pub struct SmtPrelude {
     /// ([`ScopedPrelude`]), each once: stated by the default prelude, left out of the prelude
     /// that holds in every reading.
     reading_dependent_lemmas: Vec<String>,
+    /// The `UNIQUE_ID`s of every `smt-lemma` stated in this prelude (replayed into `tie_matched`
+    /// whenever Z3 answers a query under this prelude).
+    stated_lemma_ids: Vec<String>,
     congruence: Option<Arc<CongruencePolicy>>,
     /// The sorts named `SortInt` and `SortBool` that the definition does not declare with the
     /// hooks `INT.Int` and `BOOL.Bool`, and the bit-vector-read `SortMInt` sorts where it does
@@ -3309,7 +3312,7 @@ struct ReadablePart {
 /// A simplification is no such equation: it is a claim about the function, and equates nothing
 /// by itself (kk:t217), so a term it equates with a function's value keeps its count open.
 #[cfg(feature = "z3")]
-fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> {
+pub(crate) fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> {
     let theory = definition.function_theory();
     let mut equated = FxHashSet::default();
     for index in theory.keys() {
@@ -3353,6 +3356,7 @@ fn equated_constructor_terms(definition: &BackendDefinition) -> FxHashSet<Term> 
             if let TermKind::Application { symbol, .. } = value.kind()
                 && symbol.attributes.one_value_rests_on_constructor_reading()
             {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 equated.insert(value.clone());
             }
         }
@@ -3616,14 +3620,22 @@ impl SmtPrelude {
         );
         let mut readings = BTreeSet::new();
         let mut reading_dependent_lemmas = Vec::<String>::new();
+        let mut default_lemma_ids = Vec::<String>::new();
+        let mut reading_free_lemma_ids = Vec::<String>::new();
         let mut reading_free = declarations.clone();
         for lemma in &assertions {
+            if !default_lemma_ids.contains(&lemma.unique_id) {
+                default_lemma_ids.push(lemma.unique_id.clone());
+            }
             if lemma.rests_on.rests {
                 readings.extend(lemma.rests_on.readings.iter().copied());
                 if !reading_dependent_lemmas.contains(&lemma.unique_id) {
                     reading_dependent_lemmas.push(lemma.unique_id.clone());
                 }
             } else {
+                if !reading_free_lemma_ids.contains(&lemma.unique_id) {
+                    reading_free_lemma_ids.push(lemma.unique_id.clone());
+                }
                 reading_free.push(lemma.assertion.clone());
             }
         }
@@ -3633,12 +3645,13 @@ impl SmtPrelude {
         #[cfg(feature = "z3")]
         let equated = Arc::new(equated_constructor_terms(definition));
         let unhooked = unhooked_builtin_sorts(definition);
-        let prelude = |declarations| Self {
+        let prelude = |declarations, stated_lemma_ids| Self {
             declarations,
             smtlib_names: smtlib_names.clone(),
             user_script: false,
             dropped_lemmas: dropped_lemmas.clone(),
             reading_dependent_lemmas: reading_dependent_lemmas.clone(),
+            stated_lemma_ids,
             congruence: congruence.clone(),
             unhooked_builtin_sorts: unhooked.clone(),
             #[cfg(any(feature = "z3", test))]
@@ -3646,9 +3659,10 @@ impl SmtPrelude {
             #[cfg(feature = "z3")]
             equated: equated.clone(),
         };
-        let reading_free = (!reading_dependent_lemmas.is_empty()).then(|| prelude(reading_free));
+        let reading_free = (!reading_dependent_lemmas.is_empty())
+            .then(|| prelude(reading_free, reading_free_lemma_ids));
         Ok(ScopedPrelude {
-            default: prelude(declarations),
+            default: prelude(declarations, default_lemma_ids),
             readings: readings.into_iter().collect(),
             reading_free,
         })
@@ -3676,6 +3690,11 @@ impl SmtPrelude {
     /// which only the default prelude states ([`ScopedPrelude`]).
     pub fn reading_dependent_lemmas(&self) -> &[String] {
         &self.reading_dependent_lemmas
+    }
+
+    #[cfg(feature = "z3")]
+    pub(crate) fn stated_lemma_ids(&self) -> &[String] {
+        &self.stated_lemma_ids
     }
 
     pub fn declarations(&self) -> &[String] {
@@ -4366,7 +4385,7 @@ fn left_out_operand(
         }
     }
     order.into_iter().find_map(|term| {
-        if term.attributes().ceil_free() || term.attributes().constructor_like {
+        if term.ceil_free() || term.attributes().constructor_like {
             return None;
         }
         let ceil = Predicate::Ceil(term.clone());
@@ -6265,7 +6284,7 @@ mod tests {
                 .to_string()
         };
         let zero_set = set(&["0.0", "-0.0"]);
-        assert!(zero_set.attributes().constructor_like && !zero_set.attributes().ceil_free());
+        assert!(zero_set.attributes().constructor_like && !zero_set.ceil_free());
         let zeros = Predicate::Ceil(zero_set);
         let reading_free = [
             (Predicate::Ceil(set(&["0.0", "1.0"])), "true"),

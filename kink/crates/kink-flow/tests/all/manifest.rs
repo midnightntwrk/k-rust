@@ -929,6 +929,29 @@ fn run_determinacy_is_a_boolean_and_leaves_the_projections_as_they_are() {
     );
 }
 
+/// `[run] executed_cells_only` (README "Kills under each projection"): `false` without the key, a
+/// boolean only, beside the other `[run]` keys.
+#[test]
+fn run_executed_cells_only_is_a_boolean() {
+    assert!(!decode(SPEC).unwrap().run_executed_cells_only);
+    let on = decode(&format!(
+        "{SPEC}[run]\ndeterminacy = true\nexecuted_cells_only = true\n"
+    ))
+    .unwrap();
+    assert!(on.run_executed_cells_only);
+    assert!(on.run_determinacy);
+    assert!(
+        !decode(&format!("{SPEC}[run]\nexecuted_cells_only = false\n"))
+            .unwrap()
+            .run_executed_cells_only
+    );
+    assert_error(
+        &format!("{SPEC}[run]\nexecuted_cells_only = 1\n"),
+        "run.executed_cells_only",
+        "expected a boolean",
+    );
+}
+
 #[test]
 fn projection_errors_name_the_key() {
     let p = "[[projection]]\nname = \"p\"\n";

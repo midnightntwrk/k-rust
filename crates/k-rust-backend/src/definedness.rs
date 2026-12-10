@@ -256,7 +256,8 @@ fn literals_apart(definition: &BackendDefinition, predicate: &Predicate) -> bool
 /// evaluation runs with coverage suspended: it is not part of the walk whose applied equations
 /// the caller reads.
 fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
-    let (value, applied) = crate::coverage::suspend(|| definition.ground_evaluation(term))?;
+    let (res, _, _) = crate::coverage::collect_tie(|| definition.ground_evaluation(term));
+    let (value, applied) = res?;
     let literal = match value.kind() {
         TermKind::Injection { term, .. } => term,
         _ => &value,
@@ -525,7 +526,7 @@ impl BackendDefinition {
         if !attributes.variables.is_empty() {
             return false;
         }
-        if attributes.ceil_free() {
+        if term.ceil_free() {
             return true;
         }
         crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
@@ -1443,7 +1444,7 @@ impl BackendDefinition {
         Some(match requires {
             [] => Predicate::False,
             [Predicate::Equals(condition, truth)]
-                if condition.attributes().ceil_free()
+                if condition.ceil_free()
                     && self.domain_value(condition.sort(), "true").ok().as_ref() == Some(truth) =>
             {
                 Predicate::Equals(
@@ -1530,6 +1531,7 @@ impl BackendDefinition {
                 .cloned()
                 .collect();
             for rule in &rules {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 if rule
                     .ensures
                     .iter()
@@ -1557,12 +1559,12 @@ impl BackendDefinition {
                 // not exclude: whether it states its value here rests on
                 // equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise).
                 if catch_all
-                    && rule
-                        .computed_attributes
-                        .nonexecutable_siblings
-                        .as_ref()
-                        .is_some_and(|siblings| siblings.may_match(self, application))
+                    && let Some(siblings) = rule.computed_attributes.nonexecutable_siblings.as_ref()
+                    && siblings.may_match(self, application)
                 {
+                    for sibling in &siblings.rules {
+                        crate::coverage::note_tie_matched(&sibling.attributes.unique_id);
+                    }
                     return None;
                 }
                 let pairs = arguments.iter().cloned().zip(patterns.iter().cloned());
@@ -1759,8 +1761,7 @@ impl BackendDefinition {
                         crate::confluence::conditions::literal_value_of(self, assumed, leaf)
                     })
                     .or_else(|| {
-                        leaf.attributes()
-                            .ceil_free()
+                        leaf.ceil_free()
                             .then(|| crate::confluence::conditions::ground_value_of(self, leaf))
                             .flatten()
                     })
@@ -1820,7 +1821,7 @@ impl BackendDefinition {
     /// the two values `true` and `false` and no other (kk:t405-hook-attribute (12), D at Bool).
     fn splittable_leaf(&self, known: &[Predicate], leaf: &Term) -> bool {
         crate::confluence::conditions::one_element_without_reading(leaf)
-            && (leaf.attributes().ceil_free()
+            && (leaf.ceil_free()
                 || ceil_term(self, leaf).is_ok_and(|obligations| {
                     obligations.iter().all(|obligation| {
                         *obligation == Predicate::True
@@ -2622,7 +2623,7 @@ fn left_side_aliases(
                     .or_else(|| conjuncts.first())
                     .copied();
                 if let Some(representative) = representative
-                    && representative.attributes().ceil_free()
+                    && representative.ceil_free()
                     && !holds_set_variable(term)
                     && let Some(count) = representative_count_owing(representative)
                 {
@@ -2685,6 +2686,7 @@ fn representative_count_owing(term: &Term) -> Option<crate::term::ConstructorCou
             let node = if symbol.attributes.one_value_rests_on_constructor_reading() {
                 ConstructorCountAsks::of_symbol(&symbol.attributes)
             } else if symbol.attributes.at_most_one_value() {
+                symbol.note_definedness_trusted();
                 ConstructorCountAsks::default()
             } else {
                 return None;
@@ -2929,13 +2931,16 @@ pub fn application_owes_nothing(definition: &BackendDefinition, term: &Term) -> 
     else {
         return true;
     };
-    !symbol.attributes.owes_definedness_at(sort_arguments)
-        || crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
-            crate::open_point::reading_free(|| {
-                crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
-            })
+    if !symbol.attributes.owes_definedness_at(sort_arguments) {
+        symbol.note_definedness_trusted();
+        return true;
+    }
+    crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
+        crate::open_point::reading_free(|| {
+            crate::instance_normal::with_scan_memo(|| apply_ceil_equation(definition, term))
         })
-        .is_some_and(|obligations| only_top(&obligations))
+    })
+    .is_some_and(|obligations| only_top(&obligations))
 }
 
 /// The definedness walk without the `ceil_free` shortcut at any depth: the reference the
@@ -3009,7 +3014,7 @@ fn ceil_term_walk(
         };
         #[cfg(test)]
         WALKED_TERMS.set(WALKED_TERMS.get() + 1);
-        if at_ceil_free == AtCeilFree::Skip && term.attributes().ceil_free() {
+        if at_ceil_free == AtCeilFree::Skip && term.ceil_free() {
             #[cfg(debug_assertions)]
             check_ceil_free(definition, term);
             continue;
@@ -3248,7 +3253,7 @@ fn check_passed_over<T>(
                 }
                 item.every_term(|term| {
                     assert!(
-                        term.attributes().ceil_free(),
+                        term.ceil_free(),
                         "the walk passes over an item that is not ceil_free: {term:?}"
                     );
                     check_ceil_free(definition, term);
@@ -3367,6 +3372,8 @@ fn ceil_term_node<'a>(
                     apply_ceil_equation(definition, term)
                         .unwrap_or_else(|| vec![Predicate::Ceil(term.clone())]),
                 );
+            } else {
+                symbol.note_definedness_trusted();
             }
             // Applications are strict in their arguments. Keep this knowledge explicit
             // even when the parent's ceil is opaque to predicate simplification and SMT.
@@ -3737,7 +3744,7 @@ pub(crate) fn ceil_implied(term: &Term, subject: &Term, carried: &[Predicate]) -
     fn holds(within: &Term, term: &Term) -> bool {
         within == term
             || (!matches!(within.kind(), TermKind::And(..))
-                && (!within.attributes().ceil_free()
+                && (!within.ceil_free()
                     || within.attributes().rests_on_element_value_reading())
                 && crate::term::immediate_children(within.kind())
                     .into_iter()
@@ -4762,6 +4769,7 @@ pub(crate) fn apply_ceil_equation(
         && symbol.attributes.one_value_rests_on_functional_axiom()
         && functional_axiom_asked()
     {
+        symbol.note_definedness_trusted();
         return Some(Vec::new());
     }
     if let Some(exists) = crate::observation::selector_domain(definition, term) {
@@ -5545,18 +5553,22 @@ fn claim_binding_at_one_element(term: &Term, symbolically: bool) -> bool {
             sort_arguments,
             arguments,
         } => {
+            let has_one = if symbolically {
+                symbol
+                    .attributes
+                    .has_at_most_one_value_at_symbolically(sort_arguments)
+            } else {
+                symbol
+                    .attributes
+                    .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
+            };
+            if has_one {
+                symbol.note_definedness_trusted();
+            }
             arguments
                 .iter()
                 .all(|argument| claim_binding_at_one_element(argument, symbolically))
-                && if symbolically {
-                    symbol
-                        .attributes
-                        .has_at_most_one_value_at_symbolically(sort_arguments)
-                } else {
-                    symbol
-                        .attributes
-                        .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
-                }
+                && has_one
         }
         TermKind::And(..) | TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. } => {
             false
@@ -5784,6 +5796,7 @@ fn int_bound(
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(written))) if written == operator)
             && candidate.argument_sorts == [operand.sort(), operand.sort()]
     })?;
+    comparison_symbol.note_definedness_trusted();
     let literal = definition.domain_value(operand.sort(), bound).ok()?;
     let arguments = if bound_first {
         vec![literal, operand.clone()]
@@ -5914,11 +5927,13 @@ fn value_production_ceil_equations(
         // reading `residue` in a default-mode run, which records it, and otherwise leaves the
         // existence opaque, as an undecided matching does (`crate::literal`).
         if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return None;
         }
         // k-rust's own ceil equation of a power states an open point's reading
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
         if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return None;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
@@ -5926,19 +5941,23 @@ fn value_production_ceil_equations(
             EquationInstances::NotMatched(_) => continue,
             EquationInstances::Undecided | EquationInstances::LiteralCandidate(_) => {
                 crate::coverage::note_offered(&rule.attributes.unique_id);
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 return None;
             }
             EquationInstances::Matched(instances) => instances,
         };
         crate::coverage::note_offered(&rule.attributes.unique_id);
         let RuleRhs::Predicates(predicates) = &rule.rhs else {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return None;
         };
         if !rule.computed_attributes.unbound_result_variables.is_empty() {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return None;
         }
         for instance in instances {
             let Instance::Usable(substitution) = instance else {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 return None;
             };
             // The instance's `requires`, with the definedness of its terms stated: it holds only
@@ -5948,6 +5967,7 @@ fn value_production_ceil_equations(
                 .instantiate(&substitution)
                 .with_definedness(definition, &[])
             else {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 return None;
             };
             let requires = simplified_ceil_condition(definition, requires);
@@ -5965,6 +5985,7 @@ fn value_production_ceil_equations(
                     .answer(truth == Truth::True)
                     .is_some_and(|(_, answer)| answer != crate::open_point::Answer::Read)
             {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 return None;
             }
             match truth {
@@ -5972,7 +5993,10 @@ fn value_production_ceil_equations(
                 // The instance applies, and states its condition of the K text only under the
                 // readings the equation rests on (`RuleAttributes::frontend_readings`): taken and
                 // recorded in a default-mode run; elsewhere the existence is left opaque.
-                Truth::True if rule.attributes.readings_withheld() => return None,
+                Truth::True if rule.attributes.readings_withheld() => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    return None;
+                }
                 Truth::True => {
                     #[expect(
                         clippy::disallowed_methods,
@@ -5990,7 +6014,10 @@ fn value_production_ceil_equations(
                             .collect(),
                     );
                 }
-                Truth::Unknown => return None,
+                Truth::Unknown => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    return None;
+                }
             }
         }
     }
@@ -6294,9 +6321,12 @@ pub(crate) fn ceil_equations_stating_defined(
     term: &Term,
 ) -> Vec<Arc<RewriteRule>> {
     let mut found = ceil_equations_stating_defined_as_written(definition, term);
-    let simplified = crate::path_facts::discarded(|| {
+    for rule in &found {
+        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+    }
+    let (simplified, _, _) = crate::path_facts::discarded(|| {
         crate::diagnostic::discarded(|| {
-            crate::coverage::suspend(|| {
+            crate::coverage::collect_tie(|| {
                 crate::evaluation::with_evaluation(crate::evaluation::EvaluationMode::Proof, || {
                     crate::open_point::reading_free(|| {
                         crate::instance_normal::with_scan_memo(|| {
@@ -6418,7 +6448,7 @@ pub(crate) fn conditional_ceil_lemmas(
                 .filter(|(variable, _)| variable.kind == VariableKind::Element)
                 .map(|(_, value)| value);
             for value in bound.chain(crate::deferred::children(term)) {
-                if !value.attributes().ceil_free() && stated.insert(value.clone()) {
+                if !value.ceil_free() && stated.insert(value.clone()) {
                     requires.push(Predicate::Ceil(value.clone()));
                 }
             }
@@ -6552,7 +6582,7 @@ fn stated_condition_definedness(
 fn predicates_are_ceil_free(predicates: &[Predicate]) -> bool {
     predicates.iter().all(|predicate| {
         let mut free = true;
-        predicate.visit_terms(&mut |term| free &= term.attributes().ceil_free());
+        predicate.visit_terms(&mut |term| free &= term.ceil_free());
         free
     })
 }
@@ -6613,7 +6643,7 @@ fn knowledge_with_term_facts<'a, E>(
     pattern: &'a Pattern,
     term_facts: impl FnOnce(&Term) -> Result<Vec<Predicate>, E>,
 ) -> Result<Cow<'a, [Predicate]>, E> {
-    if pattern.term.attributes().ceil_free() && predicates_are_ceil_free(&pattern.constraints) {
+    if pattern.term.ceil_free() && predicates_are_ceil_free(&pattern.constraints) {
         return Ok(Cow::Borrowed(&pattern.constraints));
     }
     // The obligations of an atom are consequences of the atom, so where they cannot be stated
@@ -7414,8 +7444,8 @@ mod tests {
                 };
                 let partial = chain("partial");
                 let wrap = chain("link");
-                assert!(!partial.attributes().ceil_free());
-                assert!(wrap.attributes().ceil_free());
+                assert!(!partial.ceil_free());
+                assert!(wrap.ceil_free());
                 let mut expected = Vec::with_capacity(LEVELS);
                 let mut level = &partial;
                 while let TermKind::Application { arguments, .. } = level.kind() {
@@ -13262,6 +13292,9 @@ pub(crate) mod pair_cache {
         outside: bool,
         pairs: Vec<Predicate>,
         asks: Asks,
+        coverage_open: bool,
+        tie_matched: Vec<String>,
+        definedness_trusted: Vec<String>,
     }
 
     /// A collection node's cached pairs, one entry per key ([`Entry`]), the latest few.
@@ -13324,11 +13357,17 @@ pub(crate) mod pair_cache {
         }
     }
 
-    /// [`compute`], with its asks where they are the only answers it gave.
+    /// [`compute`], with its asks where they are the only answers it gave, plus coverage
+    /// telemetry captured during the walk.
+    #[allow(clippy::type_complexity)]
     fn captured(
         definition: &BackendDefinition,
         keys: &[&Term],
-    ) -> (Result<Vec<Predicate>, AlgebraicPair>, Option<Asks>) {
+    ) -> (
+        Result<Vec<Predicate>, AlgebraicPair>,
+        Option<Asks>,
+        (bool, Vec<String>, Vec<String>),
+    ) {
         let restore = Restore {
             outer: Some(CAPTURE.replace(Some(Capture {
                 asks: Vec::new(),
@@ -13336,6 +13375,7 @@ pub(crate) mod pair_cache {
             }))),
             was: CAPTURING.replace(true),
         };
+        let telemetry = crate::coverage::TelemetryCapture::start();
         let before = counters();
         let result = compute(definition, keys);
         let total = moved(&counters(), &before);
@@ -13345,8 +13385,9 @@ pub(crate) mod pair_cache {
                 .filter(|capture| capture.attributed == total)
                 .map(|capture| capture.asks.clone())
         });
+        let captured_telemetry = telemetry.finish();
         drop(restore);
-        (result, asks)
+        (result, asks, captured_telemetry)
     }
 
     /// Ask the recorded points again, in order; whether each answer is the recorded one.
@@ -13372,6 +13413,7 @@ pub(crate) mod pair_cache {
         let scope = crate::open_point::answer_scope();
         let outside = crate::open_point::outside_scopes_collected();
         let memo = term.pair_memo();
+        let collecting = crate::coverage::collecting_telemetry();
         let found = memo.0.lock().ok().and_then(|entries| {
             entries
                 .iter()
@@ -13379,6 +13421,7 @@ pub(crate) mod pair_cache {
                     entry.definition == definition_id
                         && entry.outside == outside
                         && entry.scope == scope
+                        && (entry.coverage_open || !collecting)
                 })
                 .cloned()
         });
@@ -13386,6 +13429,10 @@ pub(crate) mod pair_cache {
             if replay(&entry.asks) {
                 if mode == Mode::Check {
                     check(definition, &keys(), &entry);
+                }
+                if collecting {
+                    crate::coverage::note_tie_matched_many(&entry.tie_matched);
+                    crate::coverage::note_definedness_trusted_many(&entry.definedness_trusted);
                 }
                 return Ok(entry.pairs.clone());
             }
@@ -13395,7 +13442,8 @@ pub(crate) mod pair_cache {
             );
             return compute(definition, &keys());
         }
-        let (result, asks) = captured(definition, &keys());
+        let (result, asks, (coverage_open, tie_matched, definedness_trusted)) =
+            captured(definition, &keys());
         if let (Ok(pairs), Some(asks)) = (&result, asks)
             && let Ok(mut entries) = memo.0.lock()
         {
@@ -13408,6 +13456,9 @@ pub(crate) mod pair_cache {
                 outside,
                 pairs: pairs.clone(),
                 asks,
+                coverage_open,
+                tie_matched,
+                definedness_trusted,
             }));
         }
         result
@@ -13415,7 +13466,7 @@ pub(crate) mod pair_cache {
 
     /// `KRUST_CEIL_PAIR_CACHE=check`: the hit's pairs and asks are those a computation now gives.
     fn check(definition: &BackendDefinition, keys: &[&Term], entry: &Entry) {
-        let (result, asks) = captured(definition, keys);
+        let (result, asks, _) = captured(definition, keys);
         assert_eq!(
             result.as_ref().ok(),
             Some(&entry.pairs),

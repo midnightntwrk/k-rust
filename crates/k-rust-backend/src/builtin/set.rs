@@ -45,7 +45,7 @@ pub(super) fn evaluate(
     // set has pairwise distinct elements, so only other sets are asked, and their elements'
     // summary says whether two adjacent ones are equal (`Term::repeated_set_element`).
     if let Some(repeat) = arguments.iter().find(|argument| {
-        !argument.attributes().ceil_free() && argument.repeated_set_element().is_some()
+        !argument.ceil_free() && argument.repeated_set_element().is_some()
     }) {
         // At a sort where the repeat's value is the open point hook-at-declared-sort
         // (`SetSortKind`), the argument is `\bottom` under the reading `hook-carries`, and the

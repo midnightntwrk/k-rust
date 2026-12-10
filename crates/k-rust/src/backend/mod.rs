@@ -1018,6 +1018,16 @@ pub struct ExecuteRequest {
     /// (docs/compatibility.md, "Committed transitions").
     #[serde(default)]
     pub collect_committed: bool,
+    /// With [`Self::collect_coverage`], also collect agreement pruning's telemetry (wire
+    /// `collectPruneTelemetry`): [`RunCoverageOutput::tie_matched`] and
+    /// [`RunCoverageOutput::definedness_trusted`], with [`RunCoverageOutput::prune_telemetry`]
+    /// saying whether it is complete. Off by default, and ignored without `collect_coverage`.
+    /// Off, the run is the run without the telemetry; on, the run serves a stored verdict
+    /// only where it can replay the telemetry the verdict's evaluation recorded, and checks its
+    /// speculative consultations in a capture of their own, which changes the work it does but
+    /// not its result.
+    #[serde(default)]
+    pub collect_prune_telemetry: bool,
     /// With [`Self::collect_coverage`], also report [`RunCoverageOutput::windows`] up to this
     /// length `d` (wire `collectWindows`, a positive integer): every sequence of at most `d`
     /// rewrite rules some path committed to as consecutive steps. Absent by default; a request
@@ -1182,6 +1192,7 @@ impl ExecuteRequest {
             cancelled_result: CancelledResultOutput::Partial,
             match_states: None,
             collect_committed: false,
+            collect_prune_telemetry: false,
             collect_windows: None,
             reading_mode: wire::ReadingModeArg::Default,
             start_readings: Vec::new(),
@@ -1976,6 +1987,15 @@ pub struct RunCoverageOutput<K = Value> {
     pub windows: Option<Vec<Vec<String>>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equation_edges: Vec<EquationEdgeOutput>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tie_matched: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub definedness_trusted: Vec<String>,
+    /// Whether the run collected agreement pruning's telemetry
+    /// ([`ExecuteRequest::collect_prune_telemetry`]) and it is complete: only then do
+    /// `tie_matched` and `definedness_trusted` say what the run relied on. Absent when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prune_telemetry: bool,
 }
 
 /// One equation application's parent ([`RunCoverageOutput::equation_edges`]): `child`, an
@@ -3534,6 +3554,12 @@ pub struct Backend {
     solvers: std::collections::BTreeMap<String, Z3Solver>,
     #[cfg(feature = "z3-inference")]
     smt_prelude: Option<String>,
+    /// Whether the operation about to select a solver is a run that collects agreement
+    /// pruning's telemetry ([`ExecuteRequest::collect_prune_telemetry`]): its solver's prelude
+    /// must then have been built under that telemetry (`Z3Solver::has_prelude_telemetry`), and
+    /// one built without it is built again under it. Set only around such a run.
+    #[cfg(feature = "z3-inference")]
+    prune_telemetry_solver: bool,
 }
 
 impl Backend {
@@ -3772,6 +3798,8 @@ impl Backend {
             solvers: Default::default(),
             #[cfg(feature = "z3-inference")]
             smt_prelude: _smt_prelude,
+            #[cfg(feature = "z3-inference")]
+            prune_telemetry_solver: false,
         };
         backend.with_solver(None, |_, _| Ok::<_, BackendError>(()))?;
         Ok(backend)
@@ -4389,7 +4417,12 @@ impl Backend {
         }
         let mut patterns = vec![&syntax];
         patterns.extend(match_request.iter().flat_map(StateMatchRequest::patterns));
-        self.with_solver_on(definition, &patterns, |definition, solver| {
+        #[cfg(feature = "z3-inference")]
+        {
+            self.prune_telemetry_solver =
+                request.collect_coverage && request.collect_prune_telemetry;
+        }
+        let answer = self.with_solver_on(definition, &patterns, |definition, solver| {
             let watch = watch?;
             definition
                 .validate_executable_pattern(&syntax)
@@ -4480,6 +4513,7 @@ impl Backend {
                 discard_stopped: request.cancelled_result == CancelledResultOutput::Error,
                 match_states,
                 collect_committed: request.collect_committed,
+                collect_prune_telemetry: request.collect_prune_telemetry,
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
                 // The readings the state's content rests on, as its builder passed them: none
@@ -4543,7 +4577,12 @@ impl Backend {
                 asked,
                 result,
             )
-        })
+        });
+        #[cfg(feature = "z3-inference")]
+        {
+            self.prune_telemetry_solver = false;
+        }
+        answer
     }
 
     /// The search runs a program ([`EvaluationMode::Execution`]): it lists the items of `keys_list`,
@@ -5611,16 +5650,30 @@ impl Backend {
         E: From<BackendError> + From<StopCause>,
     {
         let module = definition.main_module().to_string();
+        // A run collecting agreement pruning's telemetry needs a prelude built under it; the
+        // solver built for other operations is replaced by one that was.
+        let telemetry = self.prune_telemetry_solver;
+        if telemetry
+            && self
+                .solvers
+                .get(&module)
+                .is_some_and(|solver| !solver.has_prelude_telemetry())
+        {
+            self.solvers.remove(&module);
+        }
         if !self.solvers.contains_key(&module) {
             let options = Z3Options {
                 budget: self.options.smt_budget,
                 retry_limit: self.options.smt_retry_limit,
             };
-            let solver = if let Some(prelude) = self.smt_prelude.as_deref() {
-                Z3Solver::with_options_and_prelude(&definition, options, Some(prelude))
-            } else {
-                Z3Solver::with_options(&definition, options)
-            }
+            let smt_prelude = self.smt_prelude.as_deref();
+            let solver = k_rust_backend::coverage::with_prune_telemetry(telemetry, || {
+                if let Some(prelude) = smt_prelude {
+                    Z3Solver::with_options_and_prelude(&definition, options, Some(prelude))
+                } else {
+                    Z3Solver::with_options(&definition, options)
+                }
+            })
             .map_err(kinded(
                 "could not initialize Z3",
                 BackendErrorKind::SolverInit,

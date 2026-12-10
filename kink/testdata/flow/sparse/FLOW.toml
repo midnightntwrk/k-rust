@@ -1,0 +1,102 @@
+# kink-flow corpus manifest for the sparse fixture (AGREEPRUNE2): three programs per operation,
+# each of which runs that operation's rule alone.
+[spec]
+entry = "sparse.k"
+main_module = "SPARSE"
+syntax_module = "SPARSE-SYNTAX"
+
+[[program]]
+id = "inc-a"
+text = "inc(3)"
+
+[[program]]
+id = "inc-b"
+text = "inc(-7)"
+
+[[program]]
+id = "inc-c"
+text = "inc(0)"
+
+[[program]]
+id = "dec-a"
+text = "dec(3)"
+
+[[program]]
+id = "dec-b"
+text = "dec(-7)"
+
+[[program]]
+id = "dec-c"
+text = "dec(0)"
+
+[[program]]
+id = "dbl-a"
+text = "dbl(3)"
+
+[[program]]
+id = "dbl-b"
+text = "dbl(-7)"
+
+[[program]]
+id = "dbl-c"
+text = "dbl(0)"
+
+[[program]]
+id = "half-a"
+text = "half(9)"
+
+[[program]]
+id = "half-b"
+text = "half(-7)"
+
+[[program]]
+id = "half-c"
+text = "half(0)"
+
+[[program]]
+id = "neg-a"
+text = "neg(3)"
+
+[[program]]
+id = "neg-b"
+text = "neg(-7)"
+
+[[program]]
+id = "neg-c"
+text = "neg(0)"
+
+[[program]]
+id = "sq-a"
+text = "sq(3)"
+
+[[program]]
+id = "sq-b"
+text = "sq(-7)"
+
+[[program]]
+id = "sq-c"
+text = "sq(0)"
+
+[[program]]
+id = "clamp-a"
+text = "clamp(3)"
+
+[[program]]
+id = "clamp-b"
+text = "clamp(-7)"
+
+[[program]]
+id = "clamp-c"
+text = "clamp(0)"
+
+[[program]]
+id = "sign-a"
+text = "sign(3)"
+
+[[program]]
+id = "sign-b"
+text = "sign(-7)"
+
+[[program]]
+id = "sign-c"
+text = "sign(0)"

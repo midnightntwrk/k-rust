@@ -346,6 +346,12 @@ pub struct RunCoverage {
     pub bindings: Option<RunBindings>,
     pub windows: Option<BTreeSet<Vec<String>>>,
     pub equation_edges: BTreeSet<(String, String)>,
+    pub tie_matched: BTreeSet<String>,
+    pub definedness_trusted: BTreeSet<String>,
+    /// Whether the run asked for agreement pruning's telemetry
+    /// (`rewrite::ExecutionOptions::collect_prune_telemetry`): only then do `tie_matched` and
+    /// `definedness_trusted` say what it relied on; otherwise they are empty and say nothing.
+    pub prune_telemetry: bool,
     pub(crate) roots: BTreeSet<String>,
 }
 
@@ -361,6 +367,12 @@ struct Sink {
     /// The children of each parent ([`RunCoverage::equation_edges`]), by parent: a lookup by two
     /// borrowed ids, so that an edge already held allocates nothing.
     edges: FxHashMap<String, FxHashSet<String>>,
+    /// Axioms matched or applied inside speculative same-priority tie checks (`note_tie`) or
+    /// SMT function summaries, kept apart from `matched`/`applied`.
+    tie_matched: FxHashSet<String>,
+    /// Non-constructor symbols whose `total`/`functional` (`!owes_definedness` / one-value)
+    /// attribute the run relied on to discharge an obligation without reducing them.
+    definedness_trusted: FxHashSet<String>,
     /// The ids reported to `applied` with no parent ([`RunCoverage::roots`]).
     roots: FxHashSet<String>,
 }
@@ -391,6 +403,9 @@ impl Sink {
         self.matched.extend(inner.matched.iter().cloned());
         self.offered.extend(inner.offered.iter().cloned());
         self.committed.extend(inner.committed.iter().cloned());
+        self.tie_matched.extend(inner.tie_matched.iter().cloned());
+        self.definedness_trusted
+            .extend(inner.definedness_trusted.iter().cloned());
         for (parent, children) in &inner.edges {
             for child in children {
                 add_edge(&mut self.edges, parent, child);
@@ -437,6 +452,11 @@ impl Sink {
             bindings: None,
             windows: None,
             equation_edges,
+            tie_matched: self.tie_matched.into_iter().collect(),
+            definedness_trusted: self.definedness_trusted.into_iter().collect(),
+            // Set by the run that asked for it, once its telemetry is known complete
+            // (`rewrite::execute`).
+            prune_telemetry: false,
             roots: self.roots.into_iter().collect(),
         }
     }
@@ -477,6 +497,22 @@ fn add_edge(edges: &mut FxHashMap<String, FxHashSet<String>>, parent: &str, chil
 thread_local! {
     /// Whether reports are collected now: a collection is open and no [`suspend`] is in effect.
     static OPEN: Cell<bool> = const { Cell::new(false) };
+    /// Whether the run collecting now asked for agreement pruning's telemetry
+    /// ([`with_prune_telemetry`]): the speculative consultations ([`RunCoverage::tie_matched`])
+    /// and the definedness claims ([`RunCoverage::definedness_trusted`]) it relied on. Off, no
+    /// site notes them, captures them or reads whether they were captured, so a collection that
+    /// does not ask runs as one did before they existed: a verdict or value stored outside a
+    /// collection is served inside it as before, and a speculative check is suspended as before.
+    static PRUNE_TELEMETRY: Cell<bool> = const { Cell::new(false) };
+    /// Whether, under [`with_prune_telemetry`], a collection relied on something whose telemetry
+    /// was not recorded ([`note_telemetry_incomplete`]): the run's telemetry is then incomplete
+    /// and it says so ([`RunCoverage::prune_telemetry`] stays false).
+    static TELEMETRY_INCOMPLETE: Cell<bool> = const { Cell::new(false) };
+    /// Whether speculative tie-check capture ([`collect_tie`]) is active and no [`suspend`] is in effect.
+    static TIE_ACTIVE: Cell<bool> = const { Cell::new(false) };
+    /// What the innermost [`collect_tie`] scope has received: `(tie_matched, definedness_trusted)`.
+    static TIE_SINK: RefCell<Option<(FxHashSet<String>, FxHashSet<String>)>> =
+        const { RefCell::new(None) };
     /// Whether the innermost open collection offers.
     static OFFERING: Cell<bool> = const { Cell::new(false) };
     /// Whether the innermost open collection reports committed successors.
@@ -487,6 +523,225 @@ thread_local! {
     /// equation, if any, is the parent of an equation reported applied now
     /// ([`RunCoverage::equation_edges`]). A collection opens with a scope of no equation.
     static PARENTS: RefCell<Vec<Option<String>>> = const { RefCell::new(Vec::new()) };
+    /// Whether any [`TelemetryCapture`] frame is currently active on this thread.
+    static TELEMETRY_CAPTURING: Cell<bool> = const { Cell::new(false) };
+    /// Active [`TelemetryCapture`] frames (`(tie_matched, definedness_trusted)`).
+    static TELEMETRY_CAPTURES: RefCell<Vec<(FxHashSet<String>, FxHashSet<String>)>> =
+        const { RefCell::new(Vec::new()) };
+    /// Whether an append-only telemetry log (`UnspecifiedValues`) is open on this thread.
+    static TELEMETRY_LOG_ACTIVE: Cell<bool> = const { Cell::new(false) };
+    /// Append-only telemetry log `(depth, tie_ids, def_syms, tie_mark_water, def_mark_water)` for
+    /// marker/since slicing. `*_mark_water` records the highest marker length taken so adjacent
+    /// dedup never suppresses the first event after a marker boundary.
+    static TELEMETRY_LOG: RefCell<TelemetryLog> =
+        const { RefCell::new((0, Vec::new(), Vec::new(), 0, 0)) };
+}
+
+/// The append-only telemetry log's state: `(depth, tie_ids, def_syms, tie_mark_water,
+/// def_mark_water)` (`TELEMETRY_LOG`).
+type TelemetryLog = (usize, Vec<String>, Vec<String>, usize, usize);
+
+/// Snapshot position in the append-only telemetry log (mirroring `path_facts::Marker`).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct TelemetryMarker {
+    tie_len: usize,
+    def_len: usize,
+    open: bool,
+}
+
+/// Opens a reference-counted scope on the append-only telemetry log (used by `UnspecifiedValues`).
+pub(crate) fn telemetry_log_enter() {
+    TELEMETRY_LOG.with_borrow_mut(|log| {
+        log.0 += 1;
+        TELEMETRY_LOG_ACTIVE.set(true);
+    });
+}
+
+/// Closes a scope on the append-only telemetry log, clearing it when the outermost scope closes.
+pub(crate) fn telemetry_log_leave() {
+    TELEMETRY_LOG.with_borrow_mut(|log| {
+        log.0 = log.0.saturating_sub(1);
+        if log.0 == 0 {
+            log.1.clear();
+            log.2.clear();
+            log.3 = 0;
+            log.4 = 0;
+            TELEMETRY_LOG_ACTIVE.set(false);
+        }
+    });
+}
+
+/// Runs `action` with the append-only telemetry log set aside (restored on unwind).
+pub(crate) fn telemetry_log_aside<T>(action: impl FnOnce() -> T) -> T {
+    struct Restore(bool, (usize, Vec<String>, Vec<String>, usize, usize));
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TELEMETRY_LOG_ACTIVE.set(self.0);
+            let outer = std::mem::take(&mut self.1);
+            TELEMETRY_LOG.with_borrow_mut(|log| *log = outer);
+        }
+    }
+    let outer = TELEMETRY_LOG.with_borrow_mut(std::mem::take);
+    let _restore = Restore(TELEMETRY_LOG_ACTIVE.replace(false), outer);
+    action()
+}
+
+/// Current position in the append-only telemetry log plus whether both coverage and the telemetry
+/// log are open here (fails closed when the log has not yet been entered).
+pub(crate) fn telemetry_marker() -> TelemetryMarker {
+    let active = TELEMETRY_LOG_ACTIVE.get();
+    let open = collecting_telemetry() && active;
+    if !active {
+        return TelemetryMarker {
+            tie_len: 0,
+            def_len: 0,
+            open: false,
+        };
+    }
+    TELEMETRY_LOG.with_borrow_mut(|log| {
+        let tie_len = log.1.len();
+        let def_len = log.2.len();
+        log.3 = tie_len;
+        log.4 = def_len;
+        TelemetryMarker {
+            tie_len,
+            def_len,
+            open,
+        }
+    })
+}
+
+/// Sorted, deduplicated `(coverage_open, tie_matched, definedness_trusted)` recorded since `marker`.
+/// Fails closed (`coverage_open = false`) if the log or coverage was not active at marker or now.
+pub(crate) fn telemetry_since(marker: TelemetryMarker) -> (bool, Vec<String>, Vec<String>) {
+    if !marker.open || !TELEMETRY_LOG_ACTIVE.get() || !collecting_telemetry() {
+        return (false, Vec::new(), Vec::new());
+    }
+    TELEMETRY_LOG.with_borrow(|log| {
+        let mut tie: Vec<String> = if marker.tie_len <= log.1.len() {
+            log.1[marker.tie_len..].to_vec()
+        } else {
+            Vec::new()
+        };
+        tie.sort();
+        tie.dedup();
+        let mut def: Vec<String> = if marker.def_len <= log.2.len() {
+            log.2[marker.def_len..].to_vec()
+        } else {
+            Vec::new()
+        };
+        def.sort();
+        def.dedup();
+        (true, tie, def)
+    })
+}
+
+/// RAII capture of `(tie_matched, definedness_trusted)` reported during a memoized computation
+/// (`ConditionMemo`, `HOOK_VALUES`, `Z3Solver::typed_cache`) so subsequent cache hits replay the
+/// exact axioms and definedness-trusted symbols relied on by the computation.
+///
+/// Zero-cost (no allocation, single `Cell<bool>` read) when no coverage collection is active.
+pub(crate) struct TelemetryCapture {
+    active: bool,
+}
+
+impl TelemetryCapture {
+    /// Start capturing telemetry if a collection that asked for it is open
+    /// ([`collecting_telemetry`]).
+    #[inline]
+    pub(crate) fn start() -> Self {
+        if !collecting_telemetry() {
+            return Self { active: false };
+        }
+        TELEMETRY_CAPTURES.with_borrow_mut(|stack| {
+            stack.push((FxHashSet::default(), FxHashSet::default()));
+        });
+        TELEMETRY_CAPTURING.set(true);
+        Self { active: true }
+    }
+
+    /// Close this capture frame and return `(was_active, tie_matched, definedness_trusted)`.
+    /// Any enclosing capture frame receives the captured entries as well.
+    pub(crate) fn finish(mut self) -> (bool, Vec<String>, Vec<String>) {
+        if !self.active {
+            return (false, Vec::new(), Vec::new());
+        }
+        self.active = false;
+        let (tie, def) = TELEMETRY_CAPTURES.with_borrow_mut(|stack| {
+            let popped = stack.pop().unwrap_or_default();
+            if let Some((parent_tie, parent_def)) = stack.last_mut() {
+                parent_tie.extend(popped.0.iter().cloned());
+                parent_def.extend(popped.1.iter().cloned());
+            } else {
+                TELEMETRY_CAPTURING.set(false);
+            }
+            popped
+        });
+        let mut tie_ids: Vec<String> = tie.into_iter().collect();
+        tie_ids.sort();
+        let mut def_syms: Vec<String> = def.into_iter().collect();
+        def_syms.sort();
+        (true, tie_ids, def_syms)
+    }
+}
+
+impl Drop for TelemetryCapture {
+    fn drop(&mut self) {
+        if self.active {
+            self.active = false;
+            TELEMETRY_CAPTURES.with_borrow_mut(|stack| {
+                let popped = stack.pop();
+                if let (Some((t, d)), Some((pt, pd))) = (popped, stack.last_mut()) {
+                    pt.extend(t);
+                    pd.extend(d);
+                } else if stack.is_empty() {
+                    TELEMETRY_CAPTURING.set(false);
+                }
+            });
+        }
+    }
+}
+
+#[inline]
+fn capture_tie_id(id: &str) {
+    if !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TELEMETRY_CAPTURING.get() {
+        TELEMETRY_CAPTURES.with_borrow_mut(|stack| {
+            if let Some((tie, _)) = stack.last_mut() {
+                insert(tie, id);
+            }
+        });
+    }
+    if TELEMETRY_LOG_ACTIVE.get() {
+        TELEMETRY_LOG.with_borrow_mut(|log| {
+            if log.1.len() == log.3 || log.1.last().map(String::as_str) != Some(id) {
+                log.1.push(id.to_owned());
+            }
+        });
+    }
+}
+
+#[inline]
+fn capture_def_sym(sym: &str) {
+    if !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TELEMETRY_CAPTURING.get() {
+        TELEMETRY_CAPTURES.with_borrow_mut(|stack| {
+            if let Some((_, def)) = stack.last_mut() {
+                insert(def, sym);
+            }
+        });
+    }
+    if TELEMETRY_LOG_ACTIVE.get() {
+        TELEMETRY_LOG.with_borrow_mut(|log| {
+            if log.2.len() == log.4 || log.2.last().map(String::as_str) != Some(sym) {
+                log.2.push(sym.to_owned());
+            }
+        });
+    }
 }
 
 /// An open scope of [`RunCoverage::equation_edges`]: while it is open, an equation reported
@@ -600,6 +855,7 @@ pub(crate) fn collect_all<T>(
     /// Restores the flags and the outer sinks on every exit, and hands the inner ones back.
     struct Restore {
         was_open: bool,
+        was_tie: bool,
         was_offering: bool,
         was_committing: bool,
         outer: Option<Sink>,
@@ -616,6 +872,15 @@ pub(crate) fn collect_all<T>(
                 PARENTS.with_borrow(|parents| {
                     SINK.with_borrow_mut(|sink| sink.absorb(&inner, innermost(parents)));
                 });
+            } else if self.was_tie {
+                TIE_SINK.with_borrow_mut(|tie| {
+                    if let Some((tie_matched, def_trusted)) = tie.as_mut() {
+                        tie_matched.extend(inner.applied.keys().cloned());
+                        tie_matched.extend(inner.matched.iter().cloned());
+                        tie_matched.extend(inner.tie_matched.iter().cloned());
+                        def_trusted.extend(inner.definedness_trusted.iter().cloned());
+                    }
+                });
             }
             let inner_conditions = conditions::replace(self.outer_conditions.take().flatten());
             let inner_guards = guards::replace(self.outer_guards.take().flatten());
@@ -626,6 +891,7 @@ pub(crate) fn collect_all<T>(
     impl Drop for Restore {
         fn drop(&mut self) {
             OPEN.set(self.was_open);
+            TIE_ACTIVE.set(self.was_tie);
             OFFERING.set(self.was_offering);
             COMMITTING.set(self.was_committing);
             if let Some(outer) = self.outer.take() {
@@ -646,6 +912,7 @@ pub(crate) fn collect_all<T>(
 
     let restore = Restore {
         was_open: OPEN.replace(true),
+        was_tie: TIE_ACTIVE.replace(false),
         was_offering: OFFERING.replace(offering),
         was_committing: COMMITTING.replace(committing),
         outer: Some(SINK.take()),
@@ -682,6 +949,9 @@ pub(crate) fn replay(coverage: &RunCoverage) {
         bindings: _,
         windows: _,
         equation_edges,
+        tie_matched,
+        definedness_trusted,
+        prune_telemetry: _,
         roots,
     } = coverage;
     // The stored edges are the evaluation's own; the ids it reported with no parent are the
@@ -699,8 +969,43 @@ pub(crate) fn replay(coverage: &RunCoverage) {
                 for id in roots {
                     sink.child(parent, id);
                 }
+                if PRUNE_TELEMETRY.get() {
+                    for id in tie_matched {
+                        insert(&mut sink.tie_matched, id);
+                    }
+                    for sym in definedness_trusted {
+                        insert(&mut sink.definedness_trusted, sym);
+                    }
+                }
             });
         });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for id in applied.iter().chain(matched).chain(tie_matched) {
+                capture_tie_id(id);
+            }
+            for sym in definedness_trusted {
+                capture_def_sym(sym);
+            }
+        }
+    } else if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((tie_set, def_set)) = tie.as_mut() {
+                for id in applied.iter().chain(matched).chain(tie_matched) {
+                    insert(tie_set, id);
+                }
+                for sym in definedness_trusted {
+                    insert(def_set, sym);
+                }
+            }
+        });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for id in applied.iter().chain(matched).chain(tie_matched) {
+                capture_tie_id(id);
+            }
+            for sym in definedness_trusted {
+                capture_def_sym(sym);
+            }
+        }
     }
     for id in matched {
         note_matched(id);
@@ -711,24 +1016,257 @@ pub(crate) fn replay(coverage: &RunCoverage) {
 }
 
 /// Run `action` with no report collected: caller code that runs inside an execution, such as
-/// the legacy effect observer, is not part of the run. The flag is restored afterwards, also
-/// when `action` unwinds.
+/// the legacy effect observer, is not part of the run. Both normal and tie-check collection flags
+/// are cleared and restored afterwards, also when `action` unwinds.
 pub(crate) fn suspend<T>(action: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
+    struct Restore(
+        bool,
+        bool,
+        bool,
+        Vec<(FxHashSet<String>, FxHashSet<String>)>,
+    );
     impl Drop for Restore {
         fn drop(&mut self) {
             OPEN.set(self.0);
+            TIE_ACTIVE.set(self.1);
+            TELEMETRY_CAPTURING.set(self.2);
+            let outer = std::mem::take(&mut self.3);
+            TELEMETRY_CAPTURES.with(|stack| {
+                *stack.borrow_mut() = outer;
+            });
         }
     }
-    let _restore = Restore(OPEN.replace(false));
+    let outer_captures = TELEMETRY_CAPTURES.with(|stack| std::mem::take(&mut *stack.borrow_mut()));
+    let _restore = Restore(
+        OPEN.replace(false),
+        TIE_ACTIVE.replace(false),
+        TELEMETRY_CAPTURING.replace(false),
+        outer_captures,
+    );
+    telemetry_log_aside(action)
+}
+
+/// Run `action` as a speculative same-priority tie check (`note_tie`): normal coverage sets
+/// (`applied`, `matched`, `offered`, `committed`, `guards`, `conditions`, `bindings`,
+/// `equation_edges`) are suspended, while any axioms matched/applied and any symbols whose
+/// definedness was trusted inside `action` are captured into `RunCoverage::tie_matched` and
+/// `RunCoverage::definedness_trusted` (and returned sorted for `SiblingMemo` replay).
+/// When neither normal nor tie collection is open (e.g., inside an outer [`suspend`]), this
+/// simply runs `action` without collecting anything.
+pub(crate) fn collect_tie<T>(action: impl FnOnce() -> T) -> (T, Vec<String>, Vec<String>) {
+    // Without telemetry the check is suspended, as every site of it was before telemetry
+    // existed: nothing it reports reaches the collection.
+    if !collecting_telemetry() {
+        return (suspend(action), Vec::new(), Vec::new());
+    }
+    struct Restore {
+        was_open: bool,
+        was_tie: bool,
+        outer: Option<Option<(FxHashSet<String>, FxHashSet<String>)>>,
+    }
+    impl Restore {
+        fn close(mut self) -> (Vec<String>, Vec<String>) {
+            let outer = self.outer.take().flatten();
+            let inner = TIE_SINK.replace(outer).unwrap_or_default();
+            if self.was_tie {
+                TIE_SINK.with_borrow_mut(|tie| {
+                    if let Some((outer_tie, outer_def)) = tie.as_mut() {
+                        outer_tie.extend(inner.0.iter().cloned());
+                        outer_def.extend(inner.1.iter().cloned());
+                    }
+                });
+            } else if self.was_open {
+                SINK.with_borrow_mut(|sink| {
+                    sink.tie_matched.extend(inner.0.iter().cloned());
+                    sink.definedness_trusted.extend(inner.1.iter().cloned());
+                });
+            }
+            let mut tie_ids: Vec<String> = inner.0.into_iter().collect();
+            tie_ids.sort();
+            let mut def_syms: Vec<String> = inner.1.into_iter().collect();
+            def_syms.sort();
+            (tie_ids, def_syms)
+        }
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OPEN.set(self.was_open);
+            TIE_ACTIVE.set(self.was_tie);
+            if let Some(outer) = self.outer.take() {
+                TIE_SINK.set(outer);
+            }
+        }
+    }
+    let restore = Restore {
+        was_open: OPEN.replace(false),
+        was_tie: TIE_ACTIVE.replace(true),
+        outer: Some(TIE_SINK.replace(Some((FxHashSet::default(), FxHashSet::default())))),
+    };
+    let result = action();
+    let (tie_ids, def_syms) = restore.close();
+    (result, tie_ids, def_syms)
+}
+
+/// Whether either normal coverage collection or speculative tie-check capture is currently open.
+/// A tie-check capture opens only under [`with_prune_telemetry`], so without it this is whether a
+/// collection is open.
+#[inline]
+pub(crate) fn collecting_any() -> bool {
+    OPEN.get() || TIE_ACTIVE.get()
+}
+
+/// Whether a collection that asked for agreement pruning's telemetry is open
+/// ([`with_prune_telemetry`]): the one condition under which a site notes, captures or replays
+/// [`RunCoverage::tie_matched`] and [`RunCoverage::definedness_trusted`], and under which a
+/// stored verdict or value that recorded none is not served (it could not replay them).
+#[inline]
+pub(crate) fn collecting_telemetry() -> bool {
+    PRUNE_TELEMETRY.get() && collecting_any()
+}
+
+/// Run `action` with agreement pruning's telemetry asked for (`on`) or not, restoring the
+/// setting afterwards, also when `action` unwinds. A run asks for it around its collection
+/// (`rewrite::ExecutionOptions::collect_prune_telemetry`), and nested collections inherit it; a
+/// solver built under it records its prelude's telemetry (`smt::Z3Solver`). The scope starts
+/// with nothing noted incomplete ([`telemetry_complete`]).
+pub fn with_prune_telemetry<T>(on: bool, action: impl FnOnce() -> T) -> T {
+    struct Restore(bool, bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PRUNE_TELEMETRY.set(self.0);
+            TELEMETRY_INCOMPLETE.set(self.1);
+        }
+    }
+    let _restore = Restore(
+        PRUNE_TELEMETRY.replace(on),
+        TELEMETRY_INCOMPLETE.replace(false),
+    );
     action()
 }
 
-/// Whether a collection is open and no [`suspend`] is in effect, so that the work done now is
-/// reported to it.
+/// Whether agreement pruning's telemetry is asked for here ([`with_prune_telemetry`]), whether
+/// or not a collection is open.
 #[inline]
-pub(crate) fn collecting() -> bool {
-    OPEN.get()
+pub(crate) fn prune_telemetry_asked() -> bool {
+    PRUNE_TELEMETRY.get()
+}
+
+/// Report that the open collection relied on something whose telemetry was not recorded (a
+/// solver whose prelude was built without it): the telemetry of the innermost
+/// [`with_prune_telemetry`] scope is incomplete, so no prune may rest on it.
+pub(crate) fn note_telemetry_incomplete() {
+    if collecting_telemetry() {
+        TELEMETRY_INCOMPLETE.set(true);
+    }
+}
+
+/// Whether nothing in the innermost [`with_prune_telemetry`] scope was reported incomplete so
+/// far ([`note_telemetry_incomplete`]).
+pub(crate) fn telemetry_complete() -> bool {
+    !TELEMETRY_INCOMPLETE.get()
+}
+
+/// Report that an axiom `id` was consulted speculatively (e.g. `note_tie` replay or SMT summary).
+#[inline]
+pub(crate) fn note_tie_matched(id: &str) {
+    if !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((set, _)) = tie.as_mut() {
+                insert(set, id);
+            }
+        });
+        capture_tie_id(id);
+    } else if OPEN.get() {
+        SINK.with_borrow_mut(|sink| insert(&mut sink.tie_matched, id));
+        capture_tie_id(id);
+    }
+}
+
+/// Replay a batch of `tie_matched` axiom ids into the active coverage or tie-check sink.
+pub(crate) fn note_tie_matched_many(ids: &[String]) {
+    if ids.is_empty() || !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((set, _)) = tie.as_mut() {
+                for id in ids {
+                    insert(set, id);
+                }
+            }
+        });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for id in ids {
+                capture_tie_id(id);
+            }
+        }
+    } else if OPEN.get() {
+        SINK.with_borrow_mut(|sink| {
+            for id in ids {
+                insert(&mut sink.tie_matched, id);
+            }
+        });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for id in ids {
+                capture_tie_id(id);
+            }
+        }
+    }
+}
+
+/// Report that the run relied on the `total`/`functional` (`!owes_definedness` / one-value)
+/// claim of the non-constructor symbol `symbol`.
+#[inline]
+pub(crate) fn note_definedness_trusted(symbol: &str) {
+    if !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((_, set)) = tie.as_mut() {
+                insert(set, symbol);
+            }
+        });
+        capture_def_sym(symbol);
+    } else if OPEN.get() {
+        SINK.with_borrow_mut(|sink| insert(&mut sink.definedness_trusted, symbol));
+        capture_def_sym(symbol);
+    }
+}
+
+/// Replay a batch of `definedness_trusted` symbol names into the active coverage or tie-check sink.
+pub(crate) fn note_definedness_trusted_many(symbols: &[String]) {
+    if symbols.is_empty() || !PRUNE_TELEMETRY.get() {
+        return;
+    }
+    if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((_, set)) = tie.as_mut() {
+                for sym in symbols {
+                    insert(set, sym);
+                }
+            }
+        });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for sym in symbols {
+                capture_def_sym(sym);
+            }
+        }
+    } else if OPEN.get() {
+        SINK.with_borrow_mut(|sink| {
+            for sym in symbols {
+                insert(&mut sink.definedness_trusted, sym);
+            }
+        });
+        if TELEMETRY_CAPTURING.get() || TELEMETRY_LOG_ACTIVE.get() {
+            for sym in symbols {
+                capture_def_sym(sym);
+            }
+        }
+    }
 }
 
 /// Report that an instance of the axiom `id` was used ([`RunCoverage::applied`]), once more
@@ -743,6 +1281,14 @@ pub(crate) fn note_applied(id: &str) {
                 sink.child(innermost(parents), id);
             });
         });
+        capture_tie_id(id);
+    } else if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((set, _)) = tie.as_mut() {
+                insert(set, id);
+            }
+        });
+        capture_tie_id(id);
     }
 }
 
@@ -1022,6 +1568,14 @@ fn isolate_counted<T>(evaluation: impl FnOnce() -> T) -> (T, bool) {
 pub(crate) fn note_matched(id: &str) {
     if OPEN.get() {
         SINK.with_borrow_mut(|sink| insert(&mut sink.matched, id));
+        capture_tie_id(id);
+    } else if TIE_ACTIVE.get() {
+        TIE_SINK.with_borrow_mut(|tie| {
+            if let Some((set, _)) = tie.as_mut() {
+                insert(set, id);
+            }
+        });
+        capture_tie_id(id);
     }
 }
 

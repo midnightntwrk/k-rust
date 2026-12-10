@@ -427,6 +427,93 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
     );
 }
 
+/// `[run] executed_cells_only`: a projection judged on the cells run is killed by tier 1's
+/// first-kill rule over the programs of its domain in C up to the cut and its preferred killers
+/// judged under it, and otherwise not judged (`None`), never a survival: neither an agreement on
+/// every cell up to the cut, nor a kill past it, nor an unjudged program before a kill decides.
+#[test]
+fn a_projection_judged_on_the_cells_run_is_killed_or_not_judged() {
+    let judged = |pairs: &[(usize, Verdict)]| pairs.iter().cloned().collect::<BTreeMap<_, _>>();
+    // O: 0..4; C: 3, 0, 1, 2; the projection's domain: 0, 1, 2.
+    let c = [3, 0, 1, 2];
+    let o = [0, 1, 2];
+    assert_eq!(ExecutedCut::of(&[], Some(&c)), None);
+    assert_eq!(
+        ExecutedCut::of(&[1, 0], Some(&c)),
+        Some(ExecutedCut { at: Some(1) })
+    );
+    assert_eq!(ExecutedCut::of(&[1], None), Some(ExecutedCut { at: None }));
+    let at = |at| ExecutedCut { at: Some(at) };
+    // Cut at 1 (C position 2): the cells 0 and 1; a kill at 1 after 0 agrees.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Agree), (1, Verdict::Killed)]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        Some(1)
+    );
+    // Every cell up to the cut agrees: not judged, not survived.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Agree), (1, Verdict::Agree)]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        None
+    );
+    // A kill past the cut (2) is not read, whatever the stores held.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[
+                (0, Verdict::Agree),
+                (1, Verdict::Agree),
+                (2, Verdict::Killed)
+            ]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        None
+    );
+    // A kill at 1 with 0 not judged decides nothing.
+    assert_eq!(
+        executed_killer(&o, &judged(&[(1, Verdict::Killed)]), Some(&c), &[], at(2)),
+        None
+    );
+    // A recorded killer run alone, past the cut or with C unknown, kills while it kills.
+    assert_eq!(
+        executed_killer(&o, &judged(&[(2, Verdict::Killed)]), Some(&c), &[2], at(0)),
+        Some(2)
+    );
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(2, Verdict::Killed)]),
+            None,
+            &[2],
+            ExecutedCut { at: None }
+        ),
+        Some(2)
+    );
+    // C unknown and no recorded killer: nothing is judged.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Killed)]),
+            None,
+            &[],
+            ExecutedCut { at: None }
+        ),
+        None
+    );
+}
+
 #[test]
 fn tier_one_follows_the_record() {
     let record = |outcome| OutcomeRecord {
@@ -452,6 +539,7 @@ fn tier_one_follows_the_record() {
         extent: kink_campaign::Extent::Complete,
         request: None,
         stops: None,
+        pruned: false,
     };
     let killed = |c| (c, record(CachedOutcome::Killed));
     let agree = |c| (c, record(CachedOutcome::Agree));
@@ -1218,27 +1306,30 @@ mod jobs {
             !finishes.iter().any(|(t, id, _)| *t == 1 && id == "add"),
             "{finishes:?}"
         );
-        assert!(not_started >= 1, "add, after the kills");
+        // `mul-squares-right-sub-off-by-one` drops LHS variable `X` (growing `unread_variables`),
+        // so agreement pruning conservatively leaves `add` unpruned and rest-cancelling skips it
+        // once `sub`/`inline` kill ahead.
+        assert_eq!(not_started, 1, "add was cancelled before starting after kill");
         assert!(
             kills.contains(&(1, 1)),
             "the earliest kill ahead is sub's: {kills:?}"
         );
         assert!(
-            adopted.0 >= 4 && adopted.1 == 0,
-            "sub, and the survivor's three: {adopted:?}"
+            adopted.0 >= 3 && adopted.1 == 0,
+            "sub, and the survivor's two unpruned rest programs: {adopted:?}"
         );
         assert_eq!(dropped, 0);
         assert!(most <= budget, "{most} runs drawn at once");
         assert_eq!(parallel.0, serial.0);
         assert_eq!(parallel.1, serial.1);
         assert_eq!(parallel.2, serial.2);
-        // `--full`: the rest of the first slice (here every program) is made ahead.
+        // `--full`: the rest of the first slice (here every unpruned program) is made ahead.
         let _ = fs::remove_file(&lock);
         let serial = cold_listed(&manifest, 1, ScheduleMode::Full, list);
         let _ = fs::remove_file(&lock);
         let parallel = cold_listed(&manifest, 8, ScheduleMode::Full, list);
         let (adopted, _, _, kills, _, most) = ahead_counters();
-        assert!(adopted.0 >= 6, "two rows past their first: {adopted:?}");
+        assert!(adopted.0 >= 4, "two rows past their first: {adopted:?}");
         assert!(kills.is_empty(), "no kill stops a full row: {kills:?}");
         assert!(most <= budget, "{most} runs drawn at once");
         assert_eq!(parallel.0, serial.0);
@@ -1279,9 +1370,10 @@ mod jobs {
         SETTLE_BEFORE_TAKE.with(|settles| settles.borrow_mut().clear());
         LEAD_RUNS.with(|runs| runs.set(None));
         let (adopted, dropped, _, _, _, _) = ahead_counters();
+        // `sub` is pruned on `add-swaps-operands`, so only `inline` waits at turn 2.
         assert!(
-            dropped >= 2,
-            "inline and sub waited at their turn: {dropped}"
+            dropped >= 1,
+            "inline waited at its turn: {dropped}"
         );
         assert!(adopted.1 >= 1, "nested, in flight at its turn: {adopted:?}");
         assert_eq!(parallel.0, serial.0);
@@ -1366,8 +1458,9 @@ mod jobs {
         assert_eq!(parallel.0, serial.0);
         assert_eq!(parallel.1, serial.1);
         assert_eq!(parallel.2, serial.2);
-        // The records of a mutation's programs, by program.
-        let recorded = |files: &BTreeMap<PathBuf, Value>, mutation: &str| {
+        // The records of a mutation's programs, by program: those of a run (`pruned` false), or
+        // those agreement pruning wrote for a program it proved agrees (`pruned` true).
+        let recorded = |files: &BTreeMap<PathBuf, Value>, mutation: &str, pruned: bool| {
             files
                 .values()
                 .filter(|file| {
@@ -1375,18 +1468,25 @@ mod jobs {
                         && file["mutation_id"] == mutation
                 })
                 .flat_map(|file| file["records"].as_object().into_iter().flatten())
+                .filter(|(_, record)| record.get("pruned").is_some() == pruned)
                 .filter_map(|(_, record)| record["program_id"].as_str().map(str::to_owned))
                 .collect::<BTreeSet<_>>()
         };
-        let killed = recorded(&parallel.1, "mul-squares-right-sub-off-by-one");
+        let killed = recorded(&parallel.1, "mul-squares-right-sub-off-by-one", false);
         assert!(
             killed.contains("sub") && !killed.contains("inline"),
             "{killed:?}"
         );
-        let survived = recorded(&parallel.1, "add-swaps-operands");
+        let survived = recorded(&parallel.1, "add-swaps-operands", false);
         assert!(
-            survived.contains("inline") && survived.contains("sub"),
-            "made by the call itself: {survived:?}"
+            survived.contains("inline") && !survived.contains("sub"),
+            "inline made by the call itself; sub pruned: {survived:?}"
+        );
+        let proved = recorded(&parallel.1, "add-swaps-operands", true);
+        assert_eq!(
+            proved,
+            BTreeSet::from(["sub".to_owned()]),
+            "sub's pruned record"
         );
         // A second `--jobs` run on what the first wrote.
         let parallel_warm = warm_listed(&manifest, 8, ScheduleMode::FirstKill, list);
@@ -1710,7 +1810,13 @@ mod jobs {
         let kept = outcome_records(&cache_files(&cache));
         let all = outcome_records(&whole.1);
         let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
-        assert_eq!(kept.len(), completed);
+        // A pruned record is written when its row's pruned programs are known, outside the
+        // slices; every other record is a completed slice's.
+        let pruned = kept
+            .values()
+            .filter(|record| record.get("pruned").is_some())
+            .count();
+        assert_eq!(kept.len() - pruned, completed);
         assert!(completed > 0);
         for (key, record) in &kept {
             assert_eq!(all.get(key), Some(record), "{key:?}");
@@ -1722,9 +1828,10 @@ mod jobs {
         untimed(&mut restarted);
         let rerun = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
         assert_eq!(rerun + completed, first_writes.iter().sum::<usize>());
+        // The restart reads the completed cells and the pruned ones from the cache.
         assert_eq!(
             restarted["outcome_cache"]["programs_from_cache"],
-            json!(completed)
+            json!(completed + pruned)
         );
         let verdicts = |document: &Value| {
             document["mutations"]
@@ -1808,7 +1915,11 @@ mod jobs {
         // Cold and with no lock, every row's live programs are its canonical call's, one slice
         // each: stop after the first slice of the first surviving row that runs several.
         let rows = whole.0["mutations"].as_array().unwrap();
-        let live = |row: &Value| row["executed"].as_array().map_or(0, Vec::len);
+        let live = |row: &Value| {
+            row["executed"].as_array().map_or(0, |entries| {
+                entries.iter().filter(|e| e["pruned"] != true).count()
+            })
+        };
         let target = rows
             .iter()
             .position(|row| row["status"] == "survived" && live(row) > 1)
@@ -1845,7 +1956,13 @@ mod jobs {
         let kept = outcome_records(&cache_files(&cache));
         let all = outcome_records(&whole.1);
         let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
-        assert_eq!(kept.len(), completed);
+        // A pruned record is written when its row's pruned programs are known, outside the
+        // slices; every other record is a completed slice's.
+        let pruned = kept
+            .values()
+            .filter(|record| record.get("pruned").is_some())
+            .count();
+        assert_eq!(kept.len() - pruned, completed);
         assert!(completed > 0);
         for (key, record) in &kept {
             assert_eq!(all.get(key), Some(record), "{key:?}");
@@ -1882,7 +1999,7 @@ mod jobs {
 fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
     let restated = |row: Value| {
         let mut row = row;
-        session::on_selection(&mut row);
+        session::on_selection(&mut row, "selection");
         row
     };
     let ran = json!([{"program": "p", "outcome": "unknown", "cause": "stack-stop"}]);
@@ -1899,9 +2016,14 @@ fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
         }));
         assert_eq!(row["status"], UNDECIDED_ON_SELECTION, "{row:#}");
         assert_eq!(row["selected_status"], status);
+        assert_eq!(row["undecided_at"], "undecided at the selection floor");
         assert_eq!(row["reason"], "work-budget");
         assert_eq!(row["projections"][0]["status"], UNDECIDED_ON_SELECTION);
         assert_eq!(row["projections"][0]["selected_status"], status);
+        assert_eq!(
+            row["projections"][0]["undecided_at"],
+            "undecided at the selection floor"
+        );
         assert_eq!(row["projections"][1]["status"], NOT_KILLED_ON_SELECTION);
         assert_eq!(row["projections"][2]["status"], "killed");
         assert!(row["projections"][2].get("selected_status").is_none());
@@ -1957,8 +2079,15 @@ fn universal_candidate_rank_orders_all_six_tiers_even_when_global_and_is_heredit
         polls,
         complete,
         matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        matches_valid: true,
         applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
         parsed_productions: prods.iter().map(|&s| s.to_owned()).collect(),
+        has_ticket: false,
+        open_horizon: false,
+        tie_matched: Some(BTreeSet::new()),
+        tie_matched_unmapped: false,
+        definedness_trusted: Some(BTreeSet::new()),
+        has_short_circuit_readings: false,
     };
     let candidates = vec![
         // Tier 5: unrelated, fast
@@ -2050,8 +2179,15 @@ fn requires_edits_interleave_applied_and_refuted_rarer_bucket_first_consistently
         polls: Some(polls),
         complete: true,
         matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        matches_valid: true,
         applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
         parsed_productions: BTreeSet::new(),
+        has_ticket: false,
+        open_horizon: false,
+        tie_matched: Some(BTreeSet::new()),
+        tie_matched_unmapped: false,
+        definedness_trusted: Some(BTreeSet::new()),
+        has_short_circuit_readings: false,
     };
     // 4 applied programs, 2 refuted (matched \ applied) programs, 1 rest program.
     let candidates = vec![
@@ -2317,5 +2453,155 @@ fn infrastructure_detail_surfaces_on_executed_entries_and_mutant_scope_failures(
             Some(&live.mutant.evidence[0]),
         ),
         "the mutant's run failed (`time-limit`)"
+    );
+}
+
+#[test]
+fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
+    // 1. `pruned_entry` slot map matches `report::slots_value` (no null difference/cause fields).
+    let entry = super::entries::pruned_entry("p1", &["exit-stop", "whole-term"]);
+    assert_eq!(entry["pruned"], json!(true));
+    assert_eq!(entry["outcome"], json!("agree"));
+    assert_eq!(
+        entry["slots"],
+        json!({
+            "exit-stop": { "outcome": "agree" },
+            "whole-term": { "outcome": "agree" },
+        })
+    );
+
+    // 2. Malformed `coverage.sentences` or non-string `definedness_trusted` fail closed in `comparable`.
+    // Each coverage is sealed as a live run writes it (`results::prune_seal`, C6), so each case
+    // fails closed for its own reason; the seal's own cases follow the first.
+    let make_unsealed_row = |coverage: Value| {
+        let digest = Sha256Digest::parse(&"1".repeat(64)).unwrap();
+        crate::results::ProgramRow {
+            row: json!({
+                "id": "p1",
+                "class": "comparable",
+                "expectation": { "verdict": "holds" },
+                "ends": [{ "class": "normal" }],
+            }),
+            record: Some(json!({
+                "class": "comparable",
+                "run_sha256": "abc",
+                "polls": 10,
+                "parsed_productions": [],
+                "coverage": coverage,
+            })),
+            digest: Some(digest),
+            inputs: None,
+            test: None,
+            live: None,
+            failed: false,
+            clock_stopped: false,
+        }
+    };
+    let make_row = |mut coverage: Value| {
+        if let Some(seal) = crate::results::prune_seal(&coverage) {
+            coverage["prune_seal"] = json!(seal);
+        }
+        make_unsealed_row(coverage)
+    };
+    let plan = kink_campaign::PrunePlan::Eligible {
+        dirty_sentences: BTreeSet::new(),
+        withdrawn_symbols: BTreeSet::new(),
+    };
+    let valid = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        super::comparable(0, "p1", &valid)
+            .unwrap()
+            .pruned_by(&plan),
+        "well-formed complete candidate should be prunable"
+    );
+    let well_formed = json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": false,
+    });
+    assert!(
+        !super::comparable(0, "p1", &make_unsealed_row(well_formed.clone()))
+            .unwrap()
+            .pruned_by(&plan),
+        "an unsealed coverage must fail closed"
+    );
+    let mut resealed = well_formed;
+    resealed["prune_seal"] = json!("0".repeat(64));
+    assert!(
+        !super::comparable(0, "p1", &make_unsealed_row(resealed))
+            .unwrap()
+            .pruned_by(&plan),
+        "a coverage whose seal is not the seal of its members must fail closed"
+    );
+    let with_sc = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": true,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &with_sc)
+            .unwrap()
+            .pruned_by(&plan),
+        "short_circuit_readings present must fail closed"
+    );
+    let missing_sc = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+    }));
+    assert!(
+        !super::comparable(0, "p1", &missing_sc)
+            .unwrap()
+            .pruned_by(&plan),
+        "missing has_short_circuit_readings must fail closed"
+    );
+    let bad_sentences = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": "not-a-number"}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": [],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &bad_sentences)
+            .unwrap()
+            .pruned_by(&plan),
+        "malformed coverage.sentences must fail closed"
+    );
+    let bad_trusted = make_row(json!({
+        "complete": true,
+        "sentences": [],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": [123],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &bad_trusted)
+            .unwrap()
+            .pruned_by(&plan),
+        "non-string definedness_trusted must fail closed"
     );
 }

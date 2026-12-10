@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5783-closecouple-nojunk-element-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Sorts T and E and SL, SL hooked as SET.Set over E (unit, element sel : E -> SL, concat
+#   scat); a constant a at E, constants c, d and e at SL, st : SL -> T and done : T, each with its
+#   one-value axiom and no attribute; E's no-junk sentence \or{E}(a, \bottom), a its one generator; the
+#   apart sentences \not(\and(c, d)) and \not(\and(e, d)) at SL; and the rewrite axiom st(c) => done at T.
+#   The start is st(e).
+#   The theory. A disjunction denotes the union of its operands' denotations
+#   (introduction-to-matching-logic.tex:732-736) and an axiom holds where it denotes the whole carrier, so
+#   every element of E is a's, and E has exactly one element. SL's elements are exactly the finite sets of
+#   E's elements (kk:t34-collection-values, settled), so SL has exactly two, the empty set and E itself.
+#   c, d and e have one value each; c's and e's are both apart from d's (the apart sentences), so in a
+#   carrier of two elements they are the same one. In every model st(e) is st(c), the rewrite axiom
+#   applies at the start, and done is final. A model: E = {u}, SL = {{}, {u}}, c = e = {}, d = {u},
+#   T = {st({}), st({u}), done} pairwise apart. The end is {done}.
+#   Why it is a CLOSECOUPLE control. The no-junk sentence applies none of the fact's symbols (st, c, e)
+#   and is written at E alone, a sort no term of the fact or of a sentence the closure reads reaches: it
+#   bears on the fact only through SL's carrier, which follows E's. A closure that does not follow a
+#   collection sort's element sorts sets the no-junk sentence aside (rule [t423-condnf-nojunk-apart]),
+#   takes the split on whether st(e) meets st(c), and answers the conditioned list of st(e) where it does
+#   not and done where it does, a wrong end at a text with a model (kore.k at main e1fab83898 answered it,
+#   measured by kink-flow --baselines-only). With the closure closed under collection coupling (rule
+#   [t423-condnf-closure-couple]) SL is in the closure, E with it, and the no-junk sentence meets it.
+
+[inputs]
+DEF = { "$file" = "c5783-closecouple-nojunk-element-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5783-CLOSECOUPLE-NOJUNK-ELEMENT-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

@@ -241,23 +241,26 @@ domain = ["parity"]
         "{err}"
     );
 
-    // `[owed]` and `[ruled]` refuse `scope = "compare"` programs.
-    write(
-        &dir.join("LIST.toml"),
+    // `[owed]` and `[ruled]` refuse `scope = "compare"` programs, written as an id or as a
+    // `{ program, why }` entry.
+    for list in [
         "source = \"test\"\nprograms = [\"parity\"]\n",
-    );
-    for section in ["owed", "ruled"] {
-        let err = FlowManifest::decode(
-            &format!(
-                "{SPEC}{IMPL}\n[[program]]\nid = \"core\"\ntext = \"1\"\n\
-                 [[program]]\nid = \"parity\"\ntext = \"2\"\nscope = \"compare\"\n\
-                 [{section}]\nprograms = \"LIST.toml\"\n"
-            ),
-            &dir,
-        )
-        .unwrap_err();
-        assert_eq!(err.key, format!("{section}.programs"));
-        assert!(err.message.contains("scope = \"compare\""), "{err}");
+        "source = \"test\"\nprograms = [{ program = \"parity\", why = \"ticket-value\" }]\n",
+    ] {
+        write(&dir.join("LIST.toml"), list);
+        for section in ["owed", "ruled"] {
+            let err = FlowManifest::decode(
+                &format!(
+                    "{SPEC}{IMPL}\n[[program]]\nid = \"core\"\ntext = \"1\"\n\
+                     [[program]]\nid = \"parity\"\ntext = \"2\"\nscope = \"compare\"\n\
+                     [{section}]\nprograms = \"LIST.toml\"\n"
+                ),
+                &dir,
+            )
+            .unwrap_err();
+            assert_eq!(err.key, format!("{section}.programs"));
+            assert!(err.message.contains("scope = \"compare\""), "{err}");
+        }
     }
 
     // `[[pattern]] programs` refuses `scope = "compare"` programs.
@@ -793,6 +796,107 @@ views = [{ name = "out", required = true }]
         .find(|r| r["program"] == "parity-five")
         .unwrap();
     assert_eq!(parity_row["views"][0]["verdict"], "different", "{parity_row:#}");
+}
+
+/// The chain runs that resolve a behavioral domain under a selection take the floor of polls the
+/// mutants take: the selection's own by default, the corpus's under `--poll-floor corpus` (read
+/// from the left-out programs' stored records, and refused, naming them, where one is absent),
+/// or the number `--poll-floor N` gives. The run document names it (`domain_poll_floor`) beside
+/// the mutants' (`poll_floor`, `poll_floor_over`).
+#[test]
+fn a_selections_domain_floor_is_the_mutants_floor() {
+    let dir = scratch("domain-floor");
+    copy_dir(&flow("compare-explain"), &dir);
+    write(
+        &dir.join("PATTERNS.toml"),
+        "[[pattern]]\nid = \"out-any\"\npattern = \"<T> <k> .K </k> <out> _:Int </out> </T>\"\n",
+    );
+    write(
+        &dir.join("FLOW.toml"),
+        r#"[spec]
+entry = "explain.k"
+main_module = "COMPARE-EXPLAIN"
+syntax_module = "COMPARE-EXPLAIN-SYNTAX"
+
+[[patterns]]
+files = "PATTERNS.toml"
+
+[[projection]]
+name = "out"
+compare = ["out"]
+domain = { hits = ["out-any"] }
+
+[[program]]
+id = "three"
+text = "print 3 ;"
+
+[[program]]
+id = "seven"
+text = "print 7 ;"
+
+[[program]]
+id = "parity-five"
+text = "print 5 ;"
+scope = "compare"
+
+[[implementation]]
+name = "seven"
+command = ["sh", "leg.sh"]
+given = "inputs"
+views = [{ name = "out", required = true }]
+"#,
+    );
+    let files = || CommandFiles {
+        mutations: Some(dir.join("MUTATIONS.toml")),
+        ..CommandFiles::default()
+    };
+    let floors = |document: &Value| {
+        (
+            document["domain_poll_floor"]["poll_floor"].clone(),
+            document["domain_poll_floor"]["poll_floor_over"].clone(),
+            document["poll_floor"].clone(),
+            document["poll_floor_over"].clone(),
+        )
+    };
+    // Cold: `seven` has no stored record, so the corpus's floor is refused before anything runs.
+    let (refused, exit) = run_cmd(
+        &dir,
+        "run",
+        files(),
+        &["--full", "--program", "three", "--poll-floor", "corpus"],
+    );
+    assert_eq!(exit, 2, "{refused:#}");
+    let detail = refused.to_string();
+    assert!(detail.contains("--poll-floor corpus") && detail.contains("seven"), "{refused:#}");
+    assert!(!detail.contains("parity-five"), "a compare-scoped program is no floor's: {refused:#}");
+    assert!(!dir.join(".kink-flow/results").exists(), "{refused:#}");
+    // The corpus's run: both floors are the corpus's.
+    let (full, exit) = run_cmd(&dir, "run", files(), &[]);
+    assert_eq!(exit, 0, "{full:#}");
+    let (domain, domain_over, mutants, mutants_over) = floors(&full);
+    assert_eq!((&domain_over, &mutants_over), (&"corpus".into(), &"corpus".into()), "{full:#}");
+    assert_eq!(domain, mutants, "{full:#}");
+    let corpus_floor = mutants;
+    // A selection: its own, the corpus's, or a given floor, the same for both bounds.
+    for (option, over) in [
+        (None, "selection"),
+        (Some("corpus"), "corpus"),
+        (Some("7"), "given"),
+    ] {
+        let mut args = vec!["--full", "--program", "three"];
+        args.extend(option.map(|value| ["--poll-floor", value]).into_iter().flatten());
+        let (document, exit) = run_cmd(&dir, "run", files(), &args);
+        assert_eq!(exit, 0, "{document:#}");
+        let (domain, domain_over, mutants, mutants_over) = floors(&document);
+        assert_eq!(domain_over, over, "{document:#}");
+        assert_eq!(mutants_over, over, "{document:#}");
+        assert_eq!(domain, mutants, "{document:#}");
+        match option {
+            Some("7") => assert_eq!(mutants, 7, "{document:#}"),
+            Some(_) => assert_eq!(mutants, corpus_floor, "{document:#}"),
+            None => assert!(mutants.as_u64() <= corpus_floor.as_u64(), "{document:#}"),
+        }
+    }
 }
 
 /// When `[stop]` has per-program `stop_count` overrides (including on a `scope = "compare"`

@@ -1090,7 +1090,7 @@ impl Plan {
         let mut guarded = BTreeSet::new();
         for node in &self.nodes {
             if let Value::Input(term) = &node.value
-                && !term.attributes().ceil_free()
+                && !term.ceil_free()
                 && guarded.insert(term.clone())
             {
                 let domain = match state.translate_predicate(&Predicate::Ceil(term.clone())) {

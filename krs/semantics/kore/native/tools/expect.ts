@@ -177,6 +177,16 @@
 // the document, so nothing else is lost. The program keeps counting for coverage. A document is
 // listed only where FLOW.toml runs it (OWED_DIRS, and for texts and malformed programs their strict
 // document), and never beside OWED (a finals end is no nomodel end; `--check` refuses an overlap).
+// TICKET_VALUE (KILLDOC; a8 through kink, 2026-12-10, from P3CUT4): RULED also lists each document of a
+// program outside the boundary (native/BOUNDARY.toml) that states a finals end and no refused end, tagged
+// why = "ticket-value" (a P3_BESIDE document is tagged "p3"; kink reads neither tag). Argument: outside,
+// kore.k owes no value, so the document accepts its finals end, unsupported(_) and open(_) (BOUNDARY), and
+// a different value is a defect at any text (the boundary's guard). That is the boundary rule applied to
+// mutants: a mutant whose answer the document refutes is killed, also where the baseline answers a ticket,
+// which no difference from it shows (kink's ticket rule); one whose answer the document accepts is not,
+// whatever the baseline answers, since an unsupported or open answer outside is owed nothing. A document
+// that states no finals end states no value for a mutant's value to contradict, so it is not listed. The
+// ids are kink's, as OWED's; a document under readings is listed where FLOW.toml runs it, as P3_BESIDE's.
 // P3_RECORD (DECISIONS.md, 2026-12-09, "No-model answers are kept"; OBLIGATIONS.md, "P3 expectations";
 // tracker 2.1, 3.11 Q13): a control's end.toml may hold `[[p3]]` records, each the claim that the text's
 // theory has no model under one run, apart from the end kore.k must answer: `nomodel`, the entries it
@@ -1531,25 +1541,41 @@ function inFlow(p: Program): boolean {
   if (p.id.startsWith(`${CONTROLS_DIR}/`)) return /^kore-k(\..+)?\.toml$/.test(p.document);
   return OWED_DIRS.some((d) => p.id.startsWith(`${d}/`)) && p.document === STRICT_DOCUMENT;
 }
+// Why a document is listed: "p3", a P3_BESIDE document; "ticket-value", an outside document that
+// states a finals end (TICKET_VALUE); undefined where it is not listed.
+type RuledWhy = "p3" | "ticket-value";
+function ruledWhy(p: Program): RuledWhy | undefined {
+  if (!inFlow(p)) return undefined;
+  if (p.p3Ids !== undefined) return "p3";
+  if (p.boundary?.verdict === "outside" && p.end.refused === undefined && p.end.finals !== undefined) return "ticket-value";
+  return undefined;
+}
 function ruledByRuling(p: Program): boolean {
-  return p.p3Ids !== undefined && inFlow(p);
+  return ruledWhy(p) !== undefined;
 }
 function ruledFile(progs: Program[]): string {
   const toml = (s: string): string => JSON.stringify(s);
-  const ids = progs.filter(ruledByRuling).map(owedId).sort();
+  const listed = progs.flatMap((p) => {
+    const why = ruledWhy(p);
+    return why === undefined ? [] : [{ id: owedId(p), why }];
+  }).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const ids = listed.map((l) => l.id);
   if (new Set(ids).size !== ids.length) throw new Refusal(`${RULED_FILE}: a program listed twice`);
   const owed = new Set(progs.filter((p) => owesValue(p) && OWED_DIRS.some((d) => p.id.startsWith(`${d}/`))).map(owedId));
   const both = ids.filter((id) => owed.has(id));
-  if (both.length > 0) throw new Refusal(`${RULED_FILE}: ${both[0]} is listed in ${OWED_FILE} too (a finals end is no nomodel end)`);
+  if (both.length > 0) throw new Refusal(`${RULED_FILE}: ${both[0]} is listed in ${OWED_FILE} too (an owed value is one value)`);
+  const count = (why: RuledWhy): number => listed.filter((l) => l.why === why).length;
   return [
-    `# The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c): each P3_BESIDE document, a nomodel`,
-    `# end beside its [[p3]] record, whose accepted answers are equally sound. kink kills a mutant on one only where`,
-    `# the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").`,
-    `# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: ${ids.length}.`,
+    `# The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c, KILLDOC): kink kills a mutant on one only`,
+    `# where the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").`,
+    `# why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.`,
+    `# why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that`,
+    `# value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.`,
+    `# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: ${ids.length} (p3 ${count("p3")}, ticket-value ${count("ticket-value")}).`,
     ``,
-    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record)")}`,
+    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)")}`,
     `programs = [`,
-    ...ids.map((id) => `  ${toml(id)},`),
+    ...listed.map((l) => `  { program = ${toml(l.id)}, why = ${toml(l.why)} },`),
     `]`,
   ].join("\n") + "\n";
 }
@@ -1983,6 +2009,24 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   for (const [name, p, want] of ruledCases) {
     const got = ruledByRuling(p as Program);
     report(got === want, `RULED: ${name}`, String(got), String(want));
+  }
+  // TICKET_VALUE: an outside document FLOW.toml runs that states a finals end is listed "ticket-value"; an
+  // inside one, an outside one with a refused end or none of finals, and a legacy case's are not.
+  const end = (e: Partial<End>): End => e as End;
+  const outside = { verdict: "outside" } as Boundary;
+  const inside = { verdict: "inside" } as Boundary;
+  const ticketValueCases: [string, Partial<Program>, RuledWhy | undefined][] = [
+    ["an outside control with a finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [] }) }, "ticket-value"],
+    ["an outside entry's strict document with a finals end", { id: "texts/t1", document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [] }) }, "ticket-value"],
+    ["an inside control with a finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: inside, end: end({ finals: [] }) }, undefined],
+    ["an outside control with a refused end beside", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [], refused: "kk:a" }) }, undefined],
+    ["an outside control with no finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: outside, end: end({ open: ["kk:a"] }) }, undefined],
+    ["an outside legacy case with a finals end", { id: `${CASES_DIR}/k1`, document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [] }) }, undefined],
+    ["a P3_BESIDE document", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, p3Ids: ["kk:a"], boundary: outside, end: end({ nomodel: ["kk:a"] }) }, "p3"],
+  ];
+  for (const [name, p, want] of ticketValueCases) {
+    const got = ruledWhy(p as Program);
+    report(got === want, `TICKET_VALUE: ${name}`, String(got), String(want));
   }
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
@@ -2449,7 +2493,8 @@ function main(): number {
   const owing = progs.filter(owesValue);
   const legacyOwing = owing.filter((p) => p.id.startsWith(`${CASES_DIR}/`)).length;
   process.stdout.write(`owed: ${owing.length - legacyOwing} programs of FLOW.toml (${OWED_FILE}); ${legacyOwing} legacy cases meet the same test, listed nowhere (LEGACY-FLOW.toml judges no mutant)\n`);
-  process.stdout.write(`ruled: ${progs.filter(ruledByRuling).length} programs of FLOW.toml (${RULED_FILE}), judged by their ruling\n`);
+  const ruledBy = (why: RuledWhy): number => progs.filter((p) => ruledWhy(p) === why).length;
+  process.stdout.write(`ruled: ${progs.filter(ruledByRuling).length} programs of FLOW.toml (${RULED_FILE}), judged by their ruling: p3 ${ruledBy("p3")}, ticket-value ${ruledBy("ticket-value")}\n`);
   // P3_BESIDE: a nomodel end with no [[p3]] record is compared exactly; it needs a record first.
   const unrecorded = progs.filter((p) => p.end.nomodel !== undefined && p.p3Ids === undefined);
   for (const p of unrecorded) {
