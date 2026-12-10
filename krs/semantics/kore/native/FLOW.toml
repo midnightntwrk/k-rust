@@ -2206,6 +2206,21 @@ subjects = ["reference-k-direct", "llvm-direct"]
 # waiver of this family stands. N1B (2026-12-10) reads an infinite dividend by a zero, t143's
 # zero-divisor, by its decided signed-limits (c5661) and at two formats by t145's some-value (c5665).
 
+# N1B2 (2026-12-10): t90-uncomputed-literal-ticketed, the probe of rule
+# t141-thin-format-literal-one-value, is a live mutation again. Only a reason argued from the text may
+# retire a mutant: equivalent on every text, unreachable, or its rule gone. An undecided run is no such
+# reason. Its killers are undecided at the flow's budget: on c5666 the mutant's run passes
+# work_factor = 4 (more than 4 x the baseline's 76629 polls), and on c5663 the run reads an operand a
+# short-circuiting backend may skip. Under a scratch copy of this flow with work_factor = 40, c5666
+# kills it: the mutant answers KK-WAVE0-S2-FLOAT-FORMAT against the owed {c(1.0p1x8)}, in 1161 ms of
+# wall time against the baseline's 1275 ms. So the polls the ticket path takes are many and cheap, not
+# a cost cliff in time.
+[[waiver]]
+check = "mutation"
+mutation = "t90-uncomputed-literal-ticketed"
+cites = "kk:t141-float-thin-formats"
+reason = "undecided at c5666 by the work budget: the mutant's run passes 4 x the baseline's polls, its work_factor; with work_factor = 40 c5666 kills it (the format's ticket KK-WAVE0-S2-FLOAT-FORMAT against the owed {c(1.0p1x8)}). c5663 is undecided by a short-circuit reading. The corpus-wide campaign judges it; a kill makes this waiver lapse."
+
 # ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
 # _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
 # function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their

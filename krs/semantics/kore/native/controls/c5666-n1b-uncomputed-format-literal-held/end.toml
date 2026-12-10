@@ -27,7 +27,7 @@ What kore.k answers: c's argument is one element by the literal's one-value fact
 and the \dv is held as written: {c(1.0p1x8)}.
 What this control tells. It pins that a literal of a format kore.k does not compute stays as written
 where it is only held: no hook asks its value, so the format's ticket does not bear. A reader that
-asks the datum for the one-value fact (kore.k before N1B) gives no end; one that
+asks the datum for the one-value fact (t90-uncomputed-literal-ticketed) gives no end; one that
 respells it in a computed format's spelling names another \dv.
 '''
 
