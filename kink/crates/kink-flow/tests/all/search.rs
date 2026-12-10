@@ -2093,8 +2093,10 @@ note = "right-hand side"
             edit(&mut record["coverage"]);
             fs::write(&path, serde_json::to_string(&record).unwrap()).unwrap();
         };
+        // A seal that is not the seal of what the record holds. (A record without a seal does not
+        // answer a pruning command at all: its baseline runs again, `record_holds_prune_telemetry`.)
         tamper("inc-a", &|coverage| {
-            coverage.as_object_mut().unwrap().remove("prune_seal");
+            coverage["prune_seal"] = json!("0".repeat(64));
         });
         tamper("inc-b", &|coverage| {
             assert_ne!(coverage["tie_matched"], json!([]));
@@ -2117,6 +2119,18 @@ note = "right-hand side"
         );
         assert_eq!(pruned_cells(&document), 18, "{row:#}");
         assert_eq!(row["status"], "killed", "{row:#}");
+
+        // A record without a seal does not answer a pruning command: the program's baseline runs
+        // again, and its record is written anew with the seal of what it holds.
+        tamper("inc-a", &|coverage| {
+            coverage.as_object_mut().unwrap().remove("prune_seal");
+        });
+        run_full("dec-by-two");
+        let path = record_path(&manifest_path, &first, "inc-a");
+        let record: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let seal = kink_flow::results::prune_seal(&record["coverage"]);
+        assert!(seal.is_some(), "{record:#}");
+        assert_eq!(record["coverage"]["prune_seal"], json!(seal), "{record:#}");
     }
 }
 
