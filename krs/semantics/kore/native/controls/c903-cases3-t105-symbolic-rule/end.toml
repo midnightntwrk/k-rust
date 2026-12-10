@@ -5,7 +5,8 @@
 module = "C903-CASES3-T105-SYMBOLIC-RULE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
+shaped text keeps the hand-written sentences, and the derivation below uses them and two of the added
+facts, a's and c's one-to-one axioms, at the step.
 Absence read (KSHAPE3): "no axiom ... that the attribute brings" is a claim about the attributes,
 which the shaping leaves so; the added facts (a and c one-to-one, b apart from c, SortS{}'s no-junk)
 are kompile's constructor axioms and bring no matching restriction.
@@ -22,9 +23,11 @@ the text holds no axiom beside the rule's that the attribute brings (reason (2))
 of the two axioms a(X) => X and c(X) => X as written without their attributes (reason (3)), and
 neither attribute keeps its rule from applying at a ground term.
 The step. At a(c(b)) the a-rule matches, X being c(b), and the c-rule does not (a c-term is no a-term,
-by the apart axiom): a(c(b)) steps to c(b), one element by c's one-value axiom (kk:t02-step-successors
-[ruling.kore] (2) and (3)). At c(b) the c-rule matches, X being b, and the a-rule does not: c(b) steps
-to b. At b neither left side matches, by the apart axioms, so b is final
+by the apart axiom): the start's element s steps to every element v with s in a(v)
+(kk:t02-step-successors [ruling.kore] (2) and (3)). c(b) is one element by c's one-value axiom, and a's
+added one-to-one axiom puts s in a(v and c(b)) at every such v, which is empty unless v is c(b)'s
+element: a(c(b)) steps to c(b) alone. At c(b) the c-rule matches, X being b, and the a-rule does not; in the same way, by b's
+one-value axiom and c's added one-to-one axiom, c(b) steps to b alone. At b neither left side matches, by the apart axioms, so b is final
 (kk:t06-final-configuration).
 The end: the one final b. No unsettled entry bears: the end is the same in every model.
 '''

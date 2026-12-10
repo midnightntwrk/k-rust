@@ -16,7 +16,9 @@
 #   The end under the registry's decided default no-value (parameter rangemap-off-domain,
 #   kcore/open-points.toml): fr's application has no value, so r at it has none; the start denotes
 #   nothing, and the end is done of the empty set (kk:t07-undefined-initial-term); no rewrite axiom is
-#   written. It reaches t355-rest-taken's find_range edit and kills it (a ticket).
+#   written. It reaches t355-rest-taken's find_range edit and kills it by value: the residual
+#   find_range application stands in the mutant's one final where the default gives done of the empty set
+#   (evRangeRest, since COLLRESID2; a ticket before).
 
 [inputs]
 DEF = { "$file" = "c1410-rangebuf-t355-find-range-off-domain.kore" }

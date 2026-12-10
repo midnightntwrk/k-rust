@@ -746,64 +746,52 @@ impl Search<'_, '_> {
         pruned: &[usize],
         live: Option<(&[usize], &MutantPlan)>,
     ) -> Result<MutantReport, CampaignFailure> {
-        let infra = matches!(
-            live,
-            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
-        );
-        let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
-        let cached = if infra { &[][..] } else { cached };
-        let pruned = if any_failure { &[][..] } else { pruned };
-        let slot_count = self.slot_names().len();
-        let mut tests = cached
+        let cached_runs = cached
             .iter()
-            .map(|(c, record)| TestPlan {
-                test_id: self.candidates[*c].id.to_owned(),
-                run: record.test_run(),
-            })
+            .map(|(c, record)| (self.candidates[*c].id.to_owned(), record.test_run()))
             .collect::<Vec<_>>();
-        let mut ids = cached
+        let pruned_ids = pruned
             .iter()
-            .map(|(c, _)| self.candidates[*c].id.to_owned())
+            .map(|c| self.candidates[*c].id.to_owned())
             .collect::<Vec<_>>();
-        for &c in pruned {
-            let id = self.candidates[c].id.to_owned();
-            tests.push(TestPlan {
-                test_id: id.clone(),
-                run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
-            });
-            ids.push(id);
-        }
-        let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
-            Some((order, plan)) => {
-                tests.extend(plan.tests.iter().cloned());
-                ids.extend(self.ids(order).into_iter().map(str::to_owned));
-                (
-                    plan.mutant_failure,
-                    plan.mutant_id,
-                    plan.claims.clone(),
-                    plan.inconsistent_pairs.clone(),
-                )
-            }
-            None => (None, MutantId(0), Withdrawal::default(), Vec::new()),
-        };
+        let live_ids = live.map(|(order, _)| {
+            self.ids(order)
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        });
+        let live_ref = live_ids.as_deref().zip(live.map(|(_, plan)| plan));
+        assemble_plan_report(
+            &cached_runs,
+            &pruned_ids,
+            live_ref,
+            self.slot_names().len(),
+            self.schedule,
+        )
+    }
+
+    /// Folds a mutant-scope failure with no executed tests over an explicit non-empty list of
+    /// program ids (used when a grammar or selection row has an empty comparable `order`).
+    pub(super) fn assemble_scope_failure(
+        &self,
+        ids: &[String],
+        failure: MutantScopeFailure,
+    ) -> Result<MutantReport, CampaignFailure> {
         let plan = MutantPlan {
             selection: None,
-            mutant_id,
-            tests,
-            mutant_failure,
-            claims,
-            inconsistent_pairs,
+            mutant_id: MutantId(0),
+            tests: Vec::new(),
+            mutant_failure: Some(failure),
+            claims: Withdrawal::default(),
+            inconsistent_pairs: Vec::new(),
         };
-        let manifest = ids
-            .into_iter()
-            .map(|test_id| ManifestTest {
-                test_id,
-                // Under `[observe]` the observation slot follows the end slots, and under `[run]
-                // determinacy` the determinacy slot every other.
-                slot_count,
-            })
-            .collect::<Vec<_>>();
-        derive_mutant_report(&plan, &manifest, self.schedule)
+        assemble_plan_report(
+            &[],
+            &[],
+            Some((ids, &plan)),
+            self.slot_names().len(),
+            self.schedule,
+        )
     }
 
     /// Admits `generation` without executing tests, reusing any `PreparedMutant` already built by
@@ -1876,4 +1864,67 @@ pub(super) fn owed_of(outcome: CachedOutcome, notes: Option<&kink_campaign::RunN
         }
         _ => Value::Null,
     }
+}
+
+/// Pure assembly core of [`Search::assemble_with_pruned`].
+pub(super) fn assemble_plan_report(
+    cached: &[(String, TestRun)],
+    pruned: &[String],
+    live: Option<(&[String], &MutantPlan)>,
+    slot_count: usize,
+    schedule: ScheduleMode,
+) -> Result<MutantReport, CampaignFailure> {
+    let infra = matches!(
+        live,
+        Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
+    );
+    let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
+    let cached = if infra { &[][..] } else { cached };
+    let pruned = if any_failure { &[][..] } else { pruned };
+    let mut tests = cached
+        .iter()
+        .map(|(id, run)| TestPlan {
+            test_id: id.clone(),
+            run: run.clone(),
+        })
+        .collect::<Vec<_>>();
+    let mut ids = cached.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+    for id in pruned {
+        tests.push(TestPlan {
+            test_id: id.clone(),
+            run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
+        });
+        ids.push(id.clone());
+    }
+    let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
+        Some((order, plan)) => {
+            tests.extend(plan.tests.iter().cloned());
+            ids.extend(order.iter().cloned());
+            (
+                plan.mutant_failure,
+                plan.mutant_id,
+                plan.claims.clone(),
+                plan.inconsistent_pairs.clone(),
+            )
+        }
+        None => (None, MutantId(0), Withdrawal::default(), Vec::new()),
+    };
+    let plan = MutantPlan {
+        selection: None,
+        mutant_id,
+        tests,
+        mutant_failure,
+        claims,
+        inconsistent_pairs,
+    };
+    let manifest = ids
+        .into_iter()
+        .map(|test_id| ManifestTest {
+            test_id,
+            // Under `[observe]` the observation slot follows the end slots, and under `[run]
+            // determinacy` the determinacy slot every other.
+            slot_count,
+        })
+        .collect::<Vec<_>>();
+    derive_mutant_report(&plan, &manifest, schedule)
 }

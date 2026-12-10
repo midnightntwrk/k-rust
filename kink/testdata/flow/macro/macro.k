@@ -1,7 +1,7 @@
 // Flow fixture (F-16): a specification with a macro. kompile emits the macro rule to
-// `macros_kore` as a bare sentence, which kink-native's `equivalent_compilation` cannot parse
-// as a definition (corpus-scale residue CS-T08), so a mutant that compiles equal to the
-// baseline is the runner's mutant-scope `Infrastructure` failure (status error) on every host.
+// `macros_kore` as a bare sentence, which kink-native's `equivalent_compilation` parses via
+// `parse_macros`, so a mutant that compiles equal to the baseline classifies as
+// `equivalent-compilation`.
 module MACRO-SYNTAX
   imports INT-SYNTAX
   syntax Exp ::= Int
