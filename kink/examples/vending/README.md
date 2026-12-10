@@ -274,14 +274,14 @@ compare = ["credit", "vended"]
   {"id": "buy-forgets-count", "status": "killed",
    "killed_by": ["cases/exact.toml", "cases/slug.toml"],
    "projections": [{"name": "session", "status": "survived", "killer": null},
-                   {"name": "till", "status": "killed", "killer": "cases/exact.toml"}]},
+                   {"name": "till", "status": "killed", "killer": "cases/slug.toml"}]},
   {"id": "refund-needs-credit", "status": "killed", "killed_by": ["cases/exact.toml"],
    "projections": [{"name": "session", "status": "killed", "killer": "cases/exact.toml"},
                    {"name": "till", "status": "survived", "killer": null}]},
   {"id": "buy-needs-surplus", "status": "killed",
    "killed_by": ["cases/exact.toml", "cases/slug.toml"],
    "projections": [{"name": "session", "status": "killed", "killer": "cases/exact.toml"},
-                   {"name": "till", "status": "killed", "killer": "cases/exact.toml"}]},
+                   {"name": "till", "status": "killed", "killer": "cases/slug.toml"}]},
   {"id": "buy-guard-dropped", "status": "killed",
    "killed_by": ["cases/short.toml", "cases/slug.toml"],
    "projections": [{"name": "session", "status": "killed", "killer": "cases/short.toml"},
@@ -302,7 +302,7 @@ compare = ["credit", "vended"]
 
 Row by row, from the edit and the cases:
 
-- `buy-forgets-count` leaves `<vended>` at 0 after a sale. Every session still ends where it did, so `session` agrees on every case of its domain (survived), and `till` sees `<vended>` 0 against 1 in `cases/exact.toml` (killed).
+- `buy-forgets-count` leaves `<vended>` at 0 after a sale. Every session still ends where it did, so `session` agrees on every case of its domain (survived), and `till` sees `<vended>` 0 where the specification counts the sale, in `cases/exact.toml` and in `cases/slug.toml`, which `till`'s search tries first (killed by `cases/slug.toml`).
 - `refund-needs-credit` gives a refund of no credit no rule, so `cases/exact.toml` (`refund` at a credit of 0) ends at `refund`. That end is of neither declared class, a gap, and since the flow declares a `finished` end a gap is a rejection: the specification accepts the session and the mutant rejects it (killed under `session`). Its credit and items sold are those of the specification's end, so `till` survives.
 - `buy-needs-surplus` and `buy-guard-dropped` move both the acceptance and the till: killed under both.
 - `refund-keeps-credit` survives: the only refund of the corpus is of a credit of 0, where clearing the credit and keeping it agree. It states no `expect` and no waiver names it, so it is unaccounted, and that is why the run exits 1 (kink-flow's README, "Every survivor is accounted for"). To account for it, kill it with a case, mark it equivalent with `expect = "survive"`, or waive it with a citation. Step 5 finds a case that kills it.

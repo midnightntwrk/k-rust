@@ -856,6 +856,14 @@ impl<'a> BaselineRunner<'a> {
         *self.owed.borrow_mut() = programs;
     }
 
+    /// Stores each live baseline run slimmed to what a later call's reuse reads (kink-campaign
+    /// `BaselineSession::set_slim_store`): `run`'s kill search, which keeps every program's run
+    /// for the command's life and reads of a reused run no guard or binding of its coverage. A
+    /// record is written from the live run, which its call gets whole.
+    pub fn slim_store(&self) {
+        self.session.borrow_mut().set_slim_store();
+    }
+
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth

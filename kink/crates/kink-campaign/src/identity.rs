@@ -354,8 +354,8 @@ pub const OUTSIDE_IDENTITY: [Outside; 45] = [
         krate: "kink-flow",
         constant: "RULED_PROGRAMS_DOMAIN",
         reason: "the domain of the tier-1 context's digest of the programs judged by their ruling \
-                 (`ruled`, Q37c): every command recomputes it from the flow's `[ruled]` list and \
-                 its results (digest.rs with_ruled), and the context holding it is compared \
+                 (`ruled`, a8's ruling Q37c): every command recomputes it from the flow's \
+                 `[ruled]` list (digest.rs with_ruled), and the context holding it is compared \
                  whole, so a change of the set misses every record",
     },
     Outside {

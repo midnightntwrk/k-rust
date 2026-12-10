@@ -2216,6 +2216,19 @@ impl AdaptedExecution {
         self.coverage.as_ref()
     }
 
+    /// This execution without its run coverage ([`Self::coverage`] `None`), for a store that keeps
+    /// a run past the reading of its coverage (kink-campaign's `BaselineSession`, whose reuse of a
+    /// stored baseline run judges its leaves, effects and facts and reads the coverage the run
+    /// already gave as a `crate::coverage::TestCoverage`). Nothing of the execution's judgment
+    /// reads the run coverage: only [`crate::coverage::TestCoverage::of_execution`] does, once, on
+    /// the live run. The coverage is about half of what a kept run holds (guards with their terms
+    /// and bindings over thousands of compiled ids).
+    #[must_use]
+    pub fn without_coverage(mut self) -> Self {
+        self.coverage = None;
+        self
+    }
+
     /// k-rust's run-level facts (re-pin adoption A-1): its lists of open values read,
     /// contradicted claims, allowance refusals, unsupported hooks and short-circuit readings, and
     /// its count of undecided solver answers; empty for a timed-out run.

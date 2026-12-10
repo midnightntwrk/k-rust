@@ -1731,9 +1731,13 @@ mod kink_tier {
             fs::remove_file(&lock).unwrap();
             let (first, _) = coverage_of(&manifest, false, Derived::Flips(&list));
             let flip = first["families"]["flips"]["items"][0].clone();
+            // The search tries `three` first (the flip's condition holds on its baseline and
+            // fails on `zero`'s, and the applied side leads), so it distinguishes the flip
+            // before `zero` runs: no run of this call is stopped. The recorded killer below is
+            // what makes the clock stop one.
             assert_eq!(
                 (&flip["status"], &flip["killer"], &flip["timed_out"][0]),
-                (&json!("distinguished"), &json!("three"), &json!("zero")),
+                (&json!("distinguished"), &json!("three"), &json!(null)),
                 "{flip:#}"
             );
             let written = fs::read_to_string(&lock).unwrap();

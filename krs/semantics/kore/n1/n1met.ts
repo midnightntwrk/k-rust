@@ -19,7 +19,9 @@
 //   - n1/N1.json (rows' `entries`, the entries whose claims rule the row) and n1/REAL-CENSUS.json
 //     (per construct, how many inside reference outputs use it): the construct-to-point mapping;
 //   - n1/NO-CONSTRUCT.toml: the entries whose point no construct of a kompiled text carries, each
-//     with its reason (README.md, "N1: open points met").
+//     with its reason (README.md, "N1: open points met");
+//   - n1/SAME-POINT.toml: the K-level entries whose point another entry states at the KORE level, each
+//     with its reason; the KORE-level entry's claims join the point's reach (README.md, ibid.).
 // No KORE or K is read, printed or compared: ends are classified by their TOML keys, kore.k's answer
 // by the run document's `facts.kind`, and ids are compared whole. A point's id and a reading id are
 // composed from the registry row's fields (`kk:` + entry [+ `/` + point] + `#` + reading), never cut
@@ -120,6 +122,29 @@ function noConstruct(openEntries: Set<string>): Map<string, string> {
   return out
 }
 
+/**
+ * n1/SAME-POINT.toml: per K-level entry, the entries that state its point at the KORE level (a K/KORE
+ * twin the alias fold does not cover: both entries are points of their own, each with its row). Their
+ * claims join the point's reach; nothing else of the point moves (its decision, its witnesses).
+ */
+function samePoint(openEntries: Set<string>): Map<string, string[]> {
+  const rows = readToml<{ tie?: { entry: string; kore_level: string; reason: string }[] }>(join(HERE, 'SAME-POINT.toml')).tie ?? []
+  const out = new Map<string, string[]>()
+  for (const r of rows) {
+    if (typeof r.entry !== 'string' || typeof r.kore_level !== 'string' || typeof r.reason !== 'string' || r.reason.trim() === '') {
+      throw new Error(`SAME-POINT.toml: a tie needs an entry, a kore_level and a reason (${JSON.stringify(r)})`)
+    }
+    if (!openEntries.has(r.entry)) throw new Error(`SAME-POINT.toml: ${r.entry} is the entry of no open point`)
+    const dir = r.kore_level.startsWith('kk:') ? r.kore_level.slice('kk:'.length) : ''
+    if (dir === '' || !existsSync(join(PACKAGE, 'texts', dir, 'entry.toml'))) throw new Error(`SAME-POINT.toml: ${r.kore_level} is no entry`)
+    if (r.kore_level === r.entry) throw new Error(`SAME-POINT.toml: ${r.entry} is tied to itself`)
+    const ks = out.get(r.entry) ?? []
+    if (ks.includes(r.kore_level)) throw new Error(`SAME-POINT.toml: ${r.entry} and ${r.kore_level} are tied twice`)
+    out.set(r.entry, [...ks, r.kore_level])
+  }
+  return out
+}
+
 /** A point's reach and constructs are those of the claims of every entry that states it, given as the
  *  point's own entry first and then its aliasing entries (the same point, read at their texts). Whether
  *  NO-CONSTRUCT.toml lists the point is read of its own entry. */
@@ -128,9 +153,10 @@ function reachOf(listed: Map<string, string>): { reach: (entries: string[]) => R
   const census = JSON.parse(readFileSync(join(HERE, 'REAL-CENSUS.json'), 'utf8')) as { constructs: Record<string, { definitions: number; insideDefinitions: number }>; source?: Json }
   const claims = new Map<string, string[]>()
   for (const r of n1.rows) for (const e of r.entries) (claims.get(`kk:${e}`) ?? claims.set(`kk:${e}`, []).get(`kk:${e}`)!).push(r.id)
-  // A row group the census does not count (declaration rows `d:`, validity rows `v-`) maps nothing:
-  // a claim on it says nothing of whether real output reaches the point. The census's groups are
-  // read from the prefixes of its own construct ids (`g-`, `a:`, `h:`, `r:`), as corpusn.ts writes them.
+  // A row group the census does not count (validity rows `v-`) maps nothing: a claim on it says
+  // nothing of whether real output reaches the point. The census's groups are read from the prefixes
+  // of its own construct ids (`g-`, `a:`, `h:`, `r:`, and since N1D2 `d:` and `s:`), as corpusn.ts
+  // writes them.
   const group = (id: string) => (id.startsWith('g-') ? 'g-' : id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : id)
   const censused = new Set(Object.keys(census.constructs).map(group))
   const claimsOf = (es: string[]) => [...new Set(es.flatMap(e => claims.get(e) ?? []))]
@@ -244,6 +270,10 @@ function main(): void {
   // The entries that state a point: its own and its aliasing entries. A strict open set names the point
   // where it names any of them.
   const entriesOf = (p: Point) => [p.entry, ...p.aliases]
+  // The entries whose claims give a point's reach: those that state it, then the KORE-level entries
+  // SAME-POINT.toml ties its own entry to (reach only: they name no point in a strict open set).
+  const twins = samePoint(new Set(points.map(p => p.entry)))
+  const reachEntriesOf = (p: Point) => [...entriesOf(p), ...(twins.get(p.entry) ?? [])]
 
   // The witnesses of each point.
   const strictOpen = strictOpenPrograms(entries)
@@ -273,7 +303,7 @@ function main(): void {
   // Each point's row.
   type Row = Obj & { id: string; reach: Reach; inDenominator: boolean; decided: boolean; taken: string | null; witnessed: number; met: boolean; unmet: string[] }
   const rows: Row[] = points.map(p => {
-    const r = reach(entriesOf(p))
+    const r = reach(reachEntriesOf(p))
     const decided = p.status === 'decided'
     const taken = p.parameter === null ? null : labelsOf.has(p.parameter) ? 'defaults' : exempt.has(p.parameter) ? `exempt:${exempt.get(p.parameter)}` : null
     const ws = witnessesOf.get(p.id) ?? []
@@ -286,8 +316,9 @@ function main(): void {
     const fired = good.map(w => firedAt(p, w))
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
-      reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(entriesOf(p)).slice(0, 5),
-      ...(r === 'no-construct' ? { noConstruct: listed.get(p.entry)!, claimsReach: claimsReach(entriesOf(p)) } : {}),
+      ...(twins.has(p.entry) ? { koreLevel: twins.get(p.entry)! } : {}),
+      reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(reachEntriesOf(p)).slice(0, 5),
+      ...(r === 'no-construct' ? { noConstruct: listed.get(p.entry)!, claimsReach: claimsReach(reachEntriesOf(p)) } : {}),
       decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
       witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
       witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),

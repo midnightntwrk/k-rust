@@ -1801,6 +1801,12 @@ pub struct BaselineSession<'v> {
     /// The live mutant runs the session keeps or was given ([`Self::fork`],
     /// [`Self::adopt_mutant_runs`]); empty and unread in every other session.
     mutants: MutantRuns,
+    /// Whether a stored baseline run keeps only what a reuse reads ([`Self::set_slim_store`],
+    /// [`Executed::slim`]); false: the whole run.
+    slim: bool,
+    /// The load exclusions every stored run of this session's loads shares
+    /// ([`Self::shared_load`]): the facts of one definition, stored once, not once per run.
+    load: Option<Arc<DefinitionExclusions>>,
 }
 
 /// Mutant runs made on another session (kink-flow `run --jobs`: a worker thread's fork of the
@@ -2055,6 +2061,34 @@ impl<'v> BaselineSession<'v> {
             depth: std::num::NonZeroUsize::MIN,
             capture: None,
             mutants: MutantRuns::default(),
+            slim: false,
+            load: None,
+        }
+    }
+
+    /// Stores each baseline run of the session from here on slimmed to what a reuse reads
+    /// ([`Executed::slim`]), its own and those it adopts ([`Self::adopt`]): kink-flow `run`'s kill
+    /// search, which keeps a run per program of the corpus for the command's life (a kept run held
+    /// about 23 MB, nearly all of it the run's coverage, so a corpus of 1494 programs held about
+    /// 35 GB). The run a call makes live is given whole to that call; only the stored copy is
+    /// slimmed, so a reuse may give a coverage without guards and bindings, and a caller whose
+    /// reuses read those must not ask for it. A fork ([`Self::fork`]) stores as its session does.
+    pub const fn set_slim_store(&mut self) {
+        self.slim = true;
+    }
+
+    /// The shared copy of `load`, the exclusion facts of the load a run was made on: the one
+    /// this session already holds when it is equal, else a new one, which later runs then share.
+    /// Equal facts judge alike, so sharing them changes no judgement; it stores a definition's
+    /// facts once instead of once per stored run.
+    fn shared_load(&mut self, load: &DefinitionExclusions) -> Arc<DefinitionExclusions> {
+        match &self.load {
+            Some(shared) if **shared == *load => Arc::clone(shared),
+            _ => {
+                let shared = Arc::new(load.clone());
+                self.load = Some(Arc::clone(&shared));
+                shared
+            }
         }
     }
 
@@ -2085,6 +2119,8 @@ impl<'v> BaselineSession<'v> {
                 keep: true,
                 ..MutantRuns::default()
             },
+            slim: self.slim,
+            load: self.load.clone(),
         }
     }
 
@@ -2385,9 +2421,19 @@ impl<'v> BaselineSession<'v> {
         );
         self.live += other.live;
         self.reused += other.reused;
-        for stored in other.runs {
-            if !self.runs.iter().any(|run| run.key == stored.key) {
-                self.runs.push(stored);
+        for StoredBaseline { key, run } in other.runs {
+            if !self.runs.iter().any(|stored| stored.key == key) {
+                // A worker's runs (kink-flow `run --jobs`'s baseline pass) are stored as this
+                // session stores its own: slimmed under a slim store, on the shared load facts.
+                let run = if self.slim { run.slim() } else { run };
+                let run = match run {
+                    StoredRun::Executed { executed, load } => StoredRun::Executed {
+                        executed,
+                        load: self.shared_load(&load),
+                    },
+                    excluded @ StoredRun::Excluded { .. } => excluded,
+                };
+                self.runs.push(StoredBaseline { key, run });
             }
         }
     }
@@ -2523,6 +2569,7 @@ impl<'v> BaselineSession<'v> {
         self.record_baseline(&cache, false);
         self.live += 1;
         // A run of an excluded load is never stored for reuse: only its exclusion is.
+        let executed = if self.slim { executed.slim() } else { executed };
         let run = match runtime.exclusions.definition_exclusion() {
             Some(exclusion) => StoredRun::Excluded {
                 exclusion,
@@ -2530,7 +2577,7 @@ impl<'v> BaselineSession<'v> {
             },
             None => StoredRun::Executed {
                 executed: Arc::new(executed),
-                load: Arc::new(runtime.exclusions.clone()),
+                load: self.shared_load(&runtime.exclusions),
             },
         };
         self.runs.push(StoredBaseline { key, run });
@@ -6222,6 +6269,70 @@ struct Executed {
     /// answer of a mutant's probe under a stop set, whatever ended the request; empty for every
     /// other run.
     marks: Vec<AdaptedMark>,
+}
+
+impl StoredRun {
+    /// This stored run as a slim store keeps it ([`Executed::slim`]); a run another session still
+    /// shares is kept whole, as that session stored it.
+    fn slim(self) -> Self {
+        match self {
+            Self::Executed { executed, load } => Self::Executed {
+                executed: Arc::try_unwrap(executed)
+                    .map_or_else(|shared| shared, |run| Arc::new(run.slim())),
+                load,
+            },
+            Self::Excluded { exclusion, cache } => Self::Excluded {
+                exclusion,
+                cache: Arc::new(Arc::unwrap_or_clone(cache).slim()),
+            },
+        }
+    }
+}
+
+impl RunCache {
+    /// This cache as a slim store keeps it ([`Executed::slim`]).
+    fn slim(self) -> Self {
+        Self {
+            stepped: self.stepped.map(|stepped| SteppedExecution {
+                adapted: stepped.adapted.without_coverage(),
+                ..stepped
+            }),
+            coverage: self.coverage.map(TestCoverage::without_guards_and_bindings),
+            ..self
+        }
+    }
+}
+
+impl Executed {
+    /// This run as a slim store keeps it ([`BaselineSession::set_slim_store`]): its execution
+    /// (and its stepped execution's) without the run coverage
+    /// ([`AdaptedExecution::without_coverage`]), and its test coverage without guards and
+    /// bindings ([`TestCoverage::without_guards_and_bindings`]). A reuse judges the execution's
+    /// leaves, effects and facts again ([`Runtime::judge_on`]), none of which this drops; reads
+    /// the test coverage's compiled ids, sentences and the rest for the mutants' selection; and
+    /// gives the recording, polls and stepped states as they are. The run coverage is read only
+    /// to make the test coverage and the recording, both made from the live run before it is
+    /// stored.
+    fn slim(self) -> Self {
+        let Self {
+            execution,
+            pattern_failure,
+            cache,
+            undecided,
+            observed,
+            values,
+            marks,
+        } = self;
+        Self {
+            execution: execution.map(AdaptedExecution::without_coverage),
+            pattern_failure,
+            cache: cache.slim(),
+            undecided,
+            observed,
+            values,
+            marks,
+        }
+    }
 }
 
 /// One mark of a mutant's request, judged ([`Runtime::judge_marks`]).

@@ -719,6 +719,20 @@ fn unobserved_complete(leaf: &BaselineLeaf) -> bool {
 }
 
 impl TestCoverage {
+    /// This coverage without the guard outcomes and the bindings ([`Self::guards`] empty,
+    /// [`Self::bindings`] `None`): what kink-campaign's `BaselineSession` keeps of a stored
+    /// baseline run when its caller asks for a slim store (kink-flow `run`'s mutant search). Both
+    /// carry terms per fired axiom, and are most of the coverage a run holds; neither is in
+    /// [`Self::value`], and neither a mutant's selection nor its judgment reads them: they are
+    /// read from a program's result record (kink-flow `coverage`, `query`), which is written from
+    /// the live run with its whole coverage.
+    #[must_use]
+    pub fn without_guards_and_bindings(mut self) -> Self {
+        self.guards = BTreeMap::new();
+        self.bindings = None;
+        self
+    }
+
     /// The coverage of a result or stepped run (for a stepped run, its `adapted` leaves), from
     /// k-rust's run coverage, which every adapter run carries. An execution without it has no
     /// coverage signal ([`Self::failed`]).
