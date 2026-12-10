@@ -205,7 +205,8 @@ function arguedKind(dir: string, doc: string): { kind: string | null; how: strin
     if (doc === 'kore-k.toml') {
       // CONTROL_DEFAULT_END: the strict document takes [default_end] where the control states one.
       // P3_BESIDE: a nomodel end with a [[p3]] record under the same run ("default" or "strict") also
-      // accepts done(_) and unsupported(_), whose answers stand beside the record as information.
+      // accepts done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _), whose answers stand
+      // beside the record as information.
       const under = isObj(t.default_end) ? 'default' : 'strict'
       const end = isObj(t.default_end) ? t.default_end : blocks.find(x => x.readings === undefined || (Array.isArray(x.readings) && x.readings.length === 0))
       const kind = KIND_OF_KEY[endKey(end) ?? ''] ?? null
@@ -404,10 +405,11 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const refusedOnValue = programs.filter(p => p.run === 'refused' && p.argued !== null && VALUE_KINDS.has(p.argued)).map(n4Item)
 
   // P3_BESIDE (stateview.ts's p3Answer): a nomodel end beside its [[p3]] record that kink judges holds is
-  // "agrees" where every end is nomodel, "beside" where some end is finals, a ticket or an open set (information: the
+  // "agrees" where every end is nomodel, "beside" where some end is finals, a ticket, an open set, undetermined or
+  // unwritable (information: the
   // P2 answer stands beside the P3 record, neither N3 nor N4), "other" for another kind kink accepts there.
   const p3AnswerOf = (p: Program): string => p.verdict !== 'holds' ? `not-holds:${p.verdict}`
-    : p.run === 'nomodel' ? 'agrees' : p.run !== null && p.run.split('|').some(k => k === 'finals' || k === 'ticket' || k === 'open-point') ? 'beside' : p.run === null ? 'unclassified' : 'other'
+    : p.run === 'nomodel' ? 'agrees' : p.run !== null && p.run.split('|').some(k => k === 'finals' || k === 'ticket' || k === 'open-point' || k === 'undetermined' || k === 'unwritable') ? 'beside' : p.run === null ? 'unclassified' : 'other'
   const p3 = programs.filter(p => p.p3Beside)
   const spec = isObj(run.spec) ? run.spec : {}
   const report: Obj = {
