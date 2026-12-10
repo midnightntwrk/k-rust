@@ -22,7 +22,7 @@
 //! What the checker reads, each sentence of the scope once:
 //!
 //! - repairs ([`Repair`]): a sentence [`super::errata::matching_in`] names (t35, t100, t446), read as
-//!   its aliases expand it ([`super::errata::matching_expanded_in`]; kk:t100-ctor-unit (4) as the
+//!   its aliases expand it ([`super::errata::matching_with_stop`]; kk:t100-ctor-unit (4) as the
 //!   owner's ruling of 2026-12-01 states it: an alias application is read as what it denotes),
 //!   is set aside: it states nothing and contradicts nothing. So is the named pattern of t493 at
 //!   same-head anywhere equations (below). An axiom whose expansion stops is matched as written,
@@ -225,10 +225,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::alias_expansion::{Aliases, Stop};
+use super::alias_expansion::Stop;
 use super::ast::VariableKind;
 use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
-use super::errata::{Declarations, Erratum, matching_expanded_in};
+use super::errata::{Declarations, Erratum, matching_with_stop};
 use super::form_rewrites::{OVERLOAD_VS_NO_CONFUSION, equated_sites, overload_equation_declared};
 use super::query::{applied_symbols, attribute, sentence_attributes};
 use super::stated_facts::{
@@ -864,9 +864,6 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         return reading;
     }
     let declarations = Declarations::indexed(definition);
-    // The aliases of the scope, through which each axiom is matched against the errata
-    // (kk:t100-ctor-unit (4) as the owner's ruling of 2026-12-01 states it).
-    let aliases = Aliases::declared_in(scope.iter().copied());
 
     // The symbol declarations of the scope.
     let mut symbols: Vec<Declared<'_>> = Vec::new();
@@ -946,7 +943,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 set_aside.insert(position);
                 not_theory.insert(position);
             } else if let Some(erratum) = {
-                let (erratum, stop) = matching_expanded_in(&declarations, &aliases, sentence);
+                let (erratum, stop) = matching_with_stop(&declarations, sentence);
                 if let Some(stop) = stop {
                     let (clause, symbols) = match stop {
                         Stop::Recursive(alias) => (Clause::RecursiveAliasApplied, vec![alias]),

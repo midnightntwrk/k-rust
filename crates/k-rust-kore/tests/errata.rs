@@ -528,3 +528,33 @@ fn a_kompiled_text_with_a_cell_set_collection_has_one_erratum_of_each_form() {
         matches!(pattern.as_ref(), Pattern::Or { sort: written, .. } if *written == sort("SortXCellSet"))
     );
 }
+
+/// The forms are matched on the sentence as its aliases expand it (kk:t100-ctor-unit (4) as the
+/// owner's ruling of 2026-12-01 states it), by `matching` itself, so every reader of the errata
+/// reads them so.
+#[test]
+fn the_forms_are_matched_through_aliases() {
+    let text = "[]
+module M
+  sort SortS{} []
+  symbol e{}() : SortS{} []
+  symbol x{}() : SortS{} []
+  symbol c{}(SortS{}, SortS{}) : SortS{} [unit{}(e{}())]
+  alias ax{}(SortS{}) : SortS{} where ax{}(Y:SortS{}) := x{}() []
+  alias cee{}(SortS{}) : SortS{} where cee{}(Y:SortS{}) := c{}(e{}(), e{}()) []
+  alias rec{}(SortS{}) : SortS{} where rec{}(Y:SortS{}) := rec{}(Y:SortS{}) []
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), ax{}(x{}()))) [label{}(\"spelled\")]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), cee{}(Z:SortS{}))) [label{}(\"expands-off-form\")]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), rec{}(Z:SortS{}))) [label{}(\"recursive-as-written\")]
+endmodule []
+";
+    let definition = parse_definition(text).unwrap();
+    assert_eq!(
+        verdicts(&definition),
+        vec![
+            ("spelled".to_owned(), Some(Erratum::T100)),
+            ("expands-off-form".to_owned(), None),
+            ("recursive-as-written".to_owned(), Some(Erratum::T100)),
+        ]
+    );
+}

@@ -7,7 +7,7 @@
 //! compares the expansion with an erratum's form: a sentence that expands to the form is of it,
 //! whether or not it spells it with an alias, since otherwise one sentence would leave or stay in
 //! the theory by its notation. The same reading holds of every erratum a form defines
-//! (k-rust-a8, BOUNDALIAS): [`super::errata::matching_expanded_in`] reads it.
+//! (k-rust-a8, BOUNDALIAS): [`super::errata::matching_in`] reads it.
 //!
 //! The expansion is the one the native kore.k computes (its section 15, `expand`), with the same
 //! stops:

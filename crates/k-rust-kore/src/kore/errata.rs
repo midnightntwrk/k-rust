@@ -78,6 +78,12 @@ impl Erratum {
 /// the order the outer one pairs the applications: exchanging the outer conjuncts and every inner
 /// pair together is a renaming of the form, and exchanging one alone is not the form. The axiom's
 /// own attributes, `constructor{}()` among them, are not part of the match.
+///
+/// The sentence is compared with each form as its aliases expand it ([`matching_with_stop`]):
+/// kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it
+/// (00dc47dfde), reads an alias application in the sentence as what it denotes, so a sentence
+/// that expands to a form is of it, whether or not it spells it with an alias, and one that spells
+/// a form through an alias expanding to another is not.
 #[must_use]
 pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum> {
     matching_in(&Declarations::scanning(definition), sentence)
@@ -87,6 +93,11 @@ pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum>
 /// same forms, for a reader that asks of many sentences of one definition.
 #[must_use]
 pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Erratum> {
+    matching_with_stop(declarations, sentence).0
+}
+
+/// The forms matched on `sentence` as written, before any alias is expanded.
+fn matching_written(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Erratum> {
     if unit_no_confusion(declarations, sentence) {
         Some(Erratum::T100)
     } else if idempotent_set_concatenation(declarations, sentence) {
@@ -98,8 +109,9 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
     }
 }
 
-/// [`matching_in`] read on `sentence` as its aliases expand it ([`Aliases::expand`]): the erratum
-/// whose form the expanded sentence has, if any, and the stop where the expansion has none.
+/// [`matching_in`] with the stop of the sentence's alias expansion, where it has one: the erratum
+/// whose form the sentence expanded by the aliases of `declarations`' definition
+/// ([`Aliases::expand`]) has, if any, and the stop where the expansion does not end.
 ///
 /// kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it
 /// (00dc47dfde): an alias application in the sentence is read as what it denotes, so the sentence
@@ -110,9 +122,8 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
 /// written and finds the errata among the axioms so kept; the stop is returned beside it, for the
 /// caller to report.
 #[must_use]
-pub fn matching_expanded_in(
+pub fn matching_with_stop(
     declarations: &Declarations<'_>,
-    aliases: &Aliases<'_>,
     sentence: &Sentence,
 ) -> (Option<Erratum>, Option<Stop>) {
     let Sentence::Axiom {
@@ -121,19 +132,46 @@ pub fn matching_expanded_in(
         attributes,
     } = sentence
     else {
-        return (matching_in(declarations, sentence), None);
+        return (matching_written(declarations, sentence), None);
     };
-    match aliases.expand(pattern) {
-        Expansion::Unchanged => (matching_in(declarations, sentence), None),
+    if declarations.aliases.is_empty() {
+        return (matching_written(declarations, sentence), None);
+    }
+    match declarations.aliases.expand(pattern) {
+        Expansion::Unchanged => (matching_written(declarations, sentence), None),
         Expansion::Expanded(expanded) => {
             let expanded = Sentence::Axiom {
                 parameters: parameters.clone(),
                 pattern: Box::new(expanded),
                 attributes: attributes.clone(),
             };
-            (matching_in(declarations, &expanded), None)
+            (matching_written(declarations, &expanded), None)
         }
-        Expansion::Stops(stop) => (matching_in(declarations, sentence), Some(stop)),
+        Expansion::Stops(stop) => (matching_written(declarations, sentence), Some(stop)),
+    }
+}
+
+/// `sentence` as its aliases expand it, where it is an axiom that applies an alias and the
+/// expansion ends; `None` where the sentence is read as written (see [`matching_with_stop`]).
+fn expanded_axiom(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Sentence> {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        attributes,
+    } = sentence
+    else {
+        return None;
+    };
+    if declarations.aliases.is_empty() {
+        return None;
+    }
+    match declarations.aliases.expand(pattern) {
+        Expansion::Expanded(expanded) => Some(Sentence::Axiom {
+            parameters: parameters.clone(),
+            pattern: Box::new(expanded),
+            attributes: attributes.clone(),
+        }),
+        Expansion::Unchanged | Expansion::Stops(_) => None,
     }
 }
 
@@ -177,6 +215,8 @@ pub fn set_concatenation_idempotency<'d>(
     declarations: &Declarations<'d>,
     sentence: &Sentence,
 ) -> Option<&'d str> {
+    let expanded = expanded_axiom(declarations, sentence);
+    let sentence = expanded.as_ref().unwrap_or(sentence);
     let Sentence::Axiom {
         parameters,
         pattern,
@@ -335,6 +375,10 @@ pub struct Declarations<'a> {
     /// Each declared name with its one declaration, or `None` when it is declared more than
     /// once; absent when the definition is scanned at each question instead.
     index: Option<HashMap<&'a str, Option<Declaration<'a>>>>,
+    /// The aliases the definition declares, through which each sentence is matched. An alias's
+    /// name is unique in a valid definition (kore-syntax.md, definition condition 3), so those of
+    /// the whole definition are those of any module's scope.
+    aliases: Aliases<'a>,
 }
 
 impl<'a> Declarations<'a> {
@@ -352,6 +396,7 @@ impl<'a> Declarations<'a> {
         Self {
             definition,
             index: Some(index),
+            aliases: Aliases::declared_in(&definition.modules),
         }
     }
 
@@ -361,6 +406,7 @@ impl<'a> Declarations<'a> {
         Self {
             definition,
             index: None,
+            aliases: Aliases::declared_in(&definition.modules),
         }
     }
 
@@ -413,6 +459,8 @@ pub fn unit_no_confusion_under_sort_parameters(
     declarations: &Declarations<'_>,
     sentence: &Sentence,
 ) -> bool {
+    let expanded = expanded_axiom(declarations, sentence);
+    let sentence = expanded.as_ref().unwrap_or(sentence);
     unit_no_confusion_pattern(declarations, sentence)
         .is_some_and(|parameters| !parameters.is_empty())
 }
