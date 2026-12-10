@@ -27,7 +27,7 @@
 # differs by meaning from the strict end) cannot be met by construction. There is also no sentence for
 # a labelled rule of kore.k to take. So the point is exempt from both the witness and the taken clause.
 # It must instead show that another reading moves an end, through a mutation killer. The row names
-# `killer`, a program whose strict end names the point's entry (n1met.ts fails otherwise), and
+# `killer`, a program whose strict open set names the point's entry (n1met.ts fails otherwise), and
 # `mutation`, the native/MUTATIONS.toml mutation taking that reading, once one is written.
 # n1met.ts counts the point met only when native/kink.lock records that mutation killed at that
 # program. Until then the point is unmet, with the kill owed. A program resting on the decision is no

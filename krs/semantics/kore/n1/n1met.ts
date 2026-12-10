@@ -398,7 +398,8 @@ function main(): void {
     if (it.kind === 'default-adds-nothing') {
       if (p.allReadingIds.every(r => p.readingIds.includes(r))) throw new Error(`INERT.toml: ${p.id} is listed default-adds-nothing, but it has no reading beside its decision`)
       const k = strictByProgram.get(it.killer!)
-      if (k === undefined || !differsAt(p, k)) throw new Error(`INERT.toml: ${p.id}'s killer ${it.killer} is no program whose strict end names the entry`)
+      // The killer's strict open set names the entry: an exact strict end names no point, so it is no killer's.
+      if (k === undefined || !entriesOf(p).some(e => k.strict.includes(e))) throw new Error(`INERT.toml: ${p.id}'s killer ${it.killer} is no program whose strict open set names the entry`)
       if (it.mutation === undefined) { killOwed.set(p.id, `default-adds-nothing: another reading's move is owed a mutation killed at ${it.killer} (INERT.toml names no mutation)`); continue }
       if (!mutationIds.has(it.mutation)) throw new Error(`INERT.toml: ${p.id}'s mutation ${it.mutation} is no mutation of native/MUTATIONS.toml`)
       const v = kills.get(it.mutation)
