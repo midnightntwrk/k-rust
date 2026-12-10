@@ -190,7 +190,25 @@
 //! one way (F3, or `injective{}()` unless a same-head equation repairs it; its own equations
 //! equate it, so `constructor{}()` states nothing, kk:t396-ctor-attribute-alone's constructors
 //! unless equated) and its being apart from its sort's other constructor-like and evaluated
-//! symbols and injected subsorts (F2 only: t401 leaves anywhere productions out). A fact of
+//! symbols and injected subsorts: a written F2 sentence (t401 leaves anywhere productions out),
+//! or kk:t818-kore-anywhere-apart's decided default, congruence-apart, where the symbol has
+//! neither `function{}()` nor `constructor{}()` and heads the left side of an equation that
+//! carries the axiom attribute `anywhere{}()`. That default states the symbol's terms one
+//! element with another's where the congruence the anywhere equations generate relates them,
+//! and apart where it does not; it is read where t818 (7) rules the pair:
+//!
+//! - apart from a constructor of its sort (marked, with no `unit`, `idem` or overload), or an
+//!   injected subsort's elements (not `SortK`, on no cycle), outside the symbol's root class:
+//!   the closure of its head under the root heads of the two sides of each anywhere equation
+//!   and each written overload equation. No pair is apart so where an anywhere side may be any
+//!   term: one with no head, or rooted at a function, hooked, macro or alias symbol, an
+//!   overloaded symbol, or one carrying `unit` or `idem`;
+//! - its one way, and apart from a constructor of its root class, where every anywhere
+//!   equation carries the attribute and is built from variables, domain values and those
+//!   symbols alone, with no requires: the congruence then rules every such pair.
+//!
+//! [`BoundaryReading::t818`] counts each. Two evaluated anywhere symbols are not read as
+//! partners. A fact of
 //! these neither written nor stated is [`Clause::EvaluatedFactUnstated`] (Unjudged): whether a
 //! run meets the symbol at an argument its equations leave is a property of the start and the
 //! run. A symbol of no argument with an equation whose premise is `\top` is evaluated at every
@@ -459,6 +477,22 @@ pub struct BoundaryReading {
     /// The pairs of a constructor-like symbol and a subsort of its sort that
     /// kk:t401-inj-ctor-distinct (1) alone states apart.
     pub apart_by_t401: usize,
+    /// The facts of evaluated anywhere symbols that kk:t818-kore-anywhere-apart's decided
+    /// default (congruence-apart) alone states.
+    pub t818: T818Counts,
+}
+
+/// What kk:t818-kore-anywhere-apart's decided default alone states in a text, counted.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct T818Counts {
+    /// The pairs of an evaluated anywhere symbol and a constructor of its sort or an injected
+    /// subsort whose root heads are in different classes of the anywhere equations.
+    pub apart_by_class: usize,
+    /// The pairs of such a symbol and a constructor of its root class, ruled by the
+    /// congruence the anywhere equations generate (every equation in t818 (7)'s first scope).
+    pub apart_by_congruence: usize,
+    /// The symbols whose one way the congruence rules so.
+    pub one_way: usize,
 }
 
 impl BoundaryReading {
@@ -865,6 +899,15 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     let mut evaluated_everywhere: BTreeSet<&str> = BTreeSet::new();
     // The equations of evaluated symbols, as their head and right side, with their position.
     let mut evaluations: Vec<(&str, usize, &str, &Pattern)> = Vec::new();
+    // kk:t818-kore-anywhere-apart: the anywhere symbols heading the left side of an equation
+    // that carries the axiom attribute `anywhere{}()`; each anywhere equation axiom, with
+    // whether it carries that attribute; the root heads of the two sides of each anywhere
+    // equation, the right `None` where it has no head; and those of each overload equation
+    // kompile writes, which join the root classes.
+    let mut t818_keyed: BTreeSet<&str> = BTreeSet::new();
+    let mut anywhere_axioms: Vec<(&Pattern, bool)> = Vec::new();
+    let mut anywhere_sides: Vec<(&str, Option<&str>)> = Vec::new();
+    let mut overload_edges: Vec<(Option<&str>, Option<&str>)> = Vec::new();
     for module in &scope {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::Axiom { pattern, .. } = sentence else {
@@ -919,6 +962,11 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 if let Some((f, g)) = pair {
                     overloads.push((module.name.as_str(), index, f, g, is_equation));
                 }
+                if is_equation {
+                    for (left, right) in spine_equations(pattern) {
+                        overload_edges.push((head(left), head(right)));
+                    }
+                }
                 // The overload equation kompile writes is a written fact (Q21(a): it has a model
                 // beside the written facts); a contradiction with an apart statement is checked
                 // below.
@@ -937,8 +985,14 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                         Pattern::Implies { left, .. } => all_top(left),
                         _ => false,
                     };
+                    let keyed = has(attributes, ANYWHERE);
+                    anywhere_axioms.push((pattern, keyed));
                     for (left, right) in &equations {
                         let Some(symbol) = head(left) else { continue };
+                        if keyed {
+                            t818_keyed.insert(symbol);
+                        }
+                        anywhere_sides.push((symbol, head(right)));
                         anywhere_evaluated.insert(symbol);
                         evaluations.push((module.name.as_str(), index, symbol, right));
                         if unconditional {
@@ -1452,6 +1506,91 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         }
     }
 
+    // kk:t818-kore-anywhere-apart under its decided default, congruence-apart: at a symbol with
+    // neither `function{}()` nor `constructor{}()` heading the left side of an equation that
+    // carries `anywhere{}()`, two ground terms built from it and its sort's constructors are one
+    // element where the congruence the anywhere equations generate relates them, and share no
+    // element where it does not. So the default states the symbol's one way and its apartness
+    // from each constructor wherever t818 (7) rules the pair, in two ways:
+    //   - by root class. The congruence changes a term's root head only by an equation applied
+    //     at the root, so a term's class holds only terms whose root head is in R, the closure
+    //     of its own head under "the other side's root, of an equation one side of which has
+    //     this root"; terms whose root heads are in different classes are apart, whatever
+    //     functions below the roots compute. R is unbounded, and no pair is apart by it, where
+    //     some anywhere side may be any term: one with no head (a variable, a connective), or
+    //     one rooted at a function, hooked, macro or alias symbol, at an overloaded symbol, or
+    //     at a symbol carrying `unit` or `idem`, whose laws take the head away. The written
+    //     overload equations join the closure (t818 (7)); with them, and with every anywhere
+    //     equation keyed or not, R can only grow, so a disjoint pair stays apart. An
+    //     injection's image is apart from the symbol's class where the injection is in it not
+    //     (t818 (7), Q3, with kk:t401-inj-ctor-distinct: the sort is not `SortK`, the pair is on
+    //     no cycle);
+    //   - by the congruence itself, where every anywhere equation carries `anywhere{}()` and is
+    //     built, its premise's `\in` patterns included, from variables, domain values and the
+    //     scope's symbols alone (t818 (7)'s first scope: no function, hooked, overloaded or
+    //     law-carrying symbol below or at a root, and no requires): then which terms the
+    //     congruence relates is fixed by the equations alone, so every pair of the symbol's
+    //     terms (its one way) and every pair with a constructor's term is ruled, the pairs of
+    //     one root class included. Whether kore.k decides a pair the congruence's word problem
+    //     leaves hard is kore.k's matter, not the text's.
+    // Two evaluated anywhere symbols are not read as partners: the convention speaks of terms
+    // built from one such symbol and the constructors.
+    let declared_of = |name: &str| symbols.iter().find(|declared| declared.name == name);
+    let unbounded_root = |root: Option<&str>| match root {
+        None => true,
+        Some(name) => {
+            function.contains(name)
+                || overload_arguments.contains(name)
+                || declared_of(name).is_some_and(|declared| {
+                    has(declared.attributes, UNIT)
+                        || has(declared.attributes, "idem")
+                        || NOT_CONSTRUCTOR_MARKS
+                            .iter()
+                            .filter(|mark| **mark != SORT_INJECTION)
+                            .any(|mark| has(declared.attributes, mark))
+                })
+        }
+    };
+    let t818_bounded = !anywhere_sides
+        .iter()
+        .any(|(left, right)| unbounded_root(Some(left)) || unbounded_root(*right));
+    let root_edges: Vec<(Option<&str>, Option<&str>)> = anywhere_sides
+        .iter()
+        .map(|(left, right)| (Some(*left), *right))
+        .chain(overload_edges.iter().copied())
+        .collect();
+    let in_t818_scope = |declared: &Declared<'_>| {
+        t818_keyed.contains(declared.name) && !has(declared.attributes, CONSTRUCTOR)
+    };
+    // A partner of the symbol in t818's scope: one of its sort's constructors (marked
+    // `constructor{}()`, heading no anywhere equation), with no `unit` or `idem` law and no
+    // overload.
+    let t818_partner = |other: &Declared<'_>| {
+        has(other.attributes, CONSTRUCTOR)
+            && !anywhere_evaluated.contains(other.name)
+            && !has(other.attributes, UNIT)
+            && !has(other.attributes, "idem")
+            && !overload_arguments.contains(other.name)
+    };
+    // The symbols an equation t818 (7)'s first scope rules is built from: the partners with
+    // no law at all, and the symbols in t818's scope.
+    let scope_symbols: BTreeSet<&str> = symbols
+        .iter()
+        .filter(|declared| {
+            (t818_partner(declared) && !LAW_MARKS.iter().any(|law| has(declared.attributes, law)))
+                || (in_t818_scope(declared)
+                    && !LAW_MARKS.iter().any(|law| has(declared.attributes, law))
+                    && !has(declared.attributes, UNIT)
+                    && !overload_arguments.contains(declared.name))
+        })
+        .map(|declared| declared.name)
+        .collect();
+    let t818_ruled = !anywhere_axioms.is_empty()
+        && anywhere_axioms
+            .iter()
+            .all(|(pattern, keyed)| *keyed && congruence_ruled(pattern, &scope_symbols));
+    let (mut apart_by_t818_class, mut apart_by_t818_congruence, mut one_way_by_t818) = (0, 0, 0);
+
     // The facts of an evaluated anywhere symbol, at the arguments its equations leave.
     let evaluated: Vec<&Declared<'_>> = symbols
         .iter()
@@ -1478,42 +1617,74 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         // `injective{}()` states one way unless a same-head anywhere equation repairs it; the
         // symbol's own equations equate it, so `constructor{}()` (kk:t396-ctor-attribute-alone,
         // constructors unless equated) states nothing.
+        let t818_here = in_t818_scope(declared);
         if declared.arity > 0
             && !(facts.one_way(declared.name)
                 || parametric_one_ways.contains(declared.name)
                 || (has(attributes, INJECTIVE) && !same_head.contains(declared.name)))
         {
-            unstated(Fact::OneWay, Vec::new());
+            if t818_here && t818_ruled {
+                one_way_by_t818 += 1;
+            } else {
+                unstated(Fact::OneWay, Vec::new());
+            }
         }
         let sort = declared.result_sort;
-        let mut unapart: Vec<String> = constructor_like
-            .iter()
-            .map(|other| other.name)
-            .chain(
-                evaluated
-                    .iter()
-                    .map(|other| other.name)
-                    .skip_while(|other| *other != declared.name)
-                    .skip(1),
-            )
-            .filter(|other| {
-                same_sort(&symbols, declared.name, other)
-                    && !overload_linked.contains(&(declared.name, *other))
-                    && !facts.apart(declared.name, other)
-            })
-            .map(str::to_owned)
-            .collect();
+        let class = (t818_here && t818_bounded).then(|| root_class(&root_edges, declared.name));
+        let mut unapart: Vec<String> = Vec::new();
+        for other in constructor_like.iter().copied().chain(
+            evaluated
+                .iter()
+                .copied()
+                .skip_while(|other| other.name != declared.name)
+                .skip(1),
+        ) {
+            if !same_sort(&symbols, declared.name, other.name)
+                || overload_linked.contains(&(declared.name, other.name))
+                || facts.apart(declared.name, other.name)
+            {
+                continue;
+            }
+            if t818_here && t818_partner(other) {
+                if class
+                    .as_ref()
+                    .is_some_and(|class| !class.contains(other.name))
+                {
+                    apart_by_t818_class += 1;
+                    continue;
+                }
+                if t818_ruled && scope_symbols.contains(other.name) {
+                    apart_by_t818_congruence += 1;
+                    continue;
+                }
+            }
+            unapart.push(other.name.to_owned());
+        }
         if !facts.apart(declared.name, injection_name) {
-            unapart.extend(
-                relation
-                    .below(sort)
-                    .map(|sub| injection_at(injection_name, sub, sort)),
-            );
+            for sub in relation.below(sort) {
+                let on_cycle = sub == sort || relation.holds(sort, sub);
+                if !on_cycle
+                    && !is_sort_k(sort)
+                    && class
+                        .as_ref()
+                        .is_some_and(|class| !class.contains(injection_name))
+                {
+                    apart_by_t818_class += 1;
+                    continue;
+                }
+                unapart.push(injection_at(injection_name, sub, sort));
+            }
         }
         if !unapart.is_empty() {
             unstated(Fact::Apart, unapart);
         }
     }
+
+    reading.t818 = T818Counts {
+        apart_by_class: apart_by_t818_class,
+        apart_by_congruence: apart_by_t818_congruence,
+        one_way: one_way_by_t818,
+    };
 
     // The right sides of evaluated symbols' equations.
     let mut many_valued: BTreeSet<(&str, usize)> = BTreeSet::new();
@@ -1555,6 +1726,82 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     order(&mut reading.outside);
     order(&mut reading.unjudged);
     reading
+}
+
+/// Whether an anywhere equation axiom is in kk:t818-kore-anywhere-apart (7)'s first scope: its
+/// sides, and the patterns its premise's `\in` conjuncts match, are built from variables,
+/// domain values and `scope` symbols alone (an `\and` with `\top` read as its other operand),
+/// and its premise is `\top`, `\in` conjuncts and `\and`s of them (no requires).
+fn congruence_ruled(pattern: &Pattern, scope: &BTreeSet<&str>) -> bool {
+    fn term(pattern: &Pattern, scope: &BTreeSet<&str>) -> bool {
+        match pattern {
+            Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+            Pattern::DomainValue { .. } => true,
+            Pattern::Application { symbol, arguments } => {
+                symbol.sort_parameters.is_empty()
+                    && scope.contains(symbol.name.as_str())
+                    && arguments.iter().all(|argument| term(argument, scope))
+            }
+            Pattern::And { arguments, .. } => {
+                let mut rest = arguments
+                    .iter()
+                    .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+                matches!((rest.next(), rest.next()), (Some(only), None) if term(only, scope))
+            }
+            _ => false,
+        }
+    }
+    fn premise(pattern: &Pattern, scope: &BTreeSet<&str>) -> bool {
+        match pattern {
+            Pattern::Top { .. } => true,
+            Pattern::And { arguments, .. } => {
+                arguments.iter().all(|operand| premise(operand, scope))
+            }
+            Pattern::In { left, right, .. } => {
+                matches!(left.as_ref(), Pattern::Variable(variable) if variable.kind == VariableKind::Element)
+                    && term(right, scope)
+            }
+            _ => false,
+        }
+    }
+    fn conclusion(pattern: &Pattern, scope: &BTreeSet<&str>) -> bool {
+        match pattern {
+            Pattern::Top { .. } => true,
+            Pattern::And { arguments, .. } => {
+                arguments.iter().all(|operand| conclusion(operand, scope))
+            }
+            Pattern::Equals { left, right, .. } => term(left, scope) && term(right, scope),
+            _ => false,
+        }
+    }
+    match pattern {
+        Pattern::Implies { left, right, .. } => premise(left, scope) && conclusion(right, scope),
+        other => conclusion(other, scope),
+    }
+}
+
+/// The root class of `root` (kk:t818-kore-anywhere-apart (7)): `root`, and with each head in
+/// the class the root of the other side of each equation in `edges` one side of which has
+/// that root.
+fn root_class<'a>(
+    edges: &[(Option<&'a str>, Option<&'a str>)],
+    root: &'a str,
+) -> BTreeSet<&'a str> {
+    let mut class = BTreeSet::from([root]);
+    let mut work = vec![root];
+    while let Some(name) = work.pop() {
+        for (left, right) in edges {
+            let (Some(left), Some(right)) = (*left, *right) else {
+                continue;
+            };
+            for (from, to) in [(left, right), (right, left)] {
+                if from == name && class.insert(to) {
+                    work.push(to);
+                }
+            }
+        }
+    }
+    class
 }
 
 /// Whether `pattern` is `\top`, or an `\and` of `\top`s: a premise that holds everywhere.

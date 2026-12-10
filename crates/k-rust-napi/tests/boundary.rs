@@ -28,7 +28,10 @@ fn an_unstated_fact_is_outside_and_named() {
             }],
             "repairs": [],
             "scope": ["M"],
-            "conventions": { "subsortPairs": 0, "apartByT401": 0 },
+            "conventions": {
+                "subsortPairs": 0, "apartByT401": 0,
+                "t818": { "apartByClass": 0, "apartByCongruence": 0, "oneWay": 0 },
+            },
         })
     );
 }

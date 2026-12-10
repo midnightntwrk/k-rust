@@ -657,13 +657,16 @@ endmodule []"#
 
 /// The definedness of g(1) where the non-executable g(1) = 5 may apply beside the owise g(_) = 0.
 ///
-/// A deferred atom `Defined(g(1))` (the operand an `#if` discards, which is never evaluated) is
-/// decided only by bounded steps; the one equation step there selects the owise equation and
-/// declines, so the atom stays open, in both modes: no reading is taken. Where the sibling cannot
-/// apply (g(2)) the step decides the atom. A rule condition `\ceil(g(1))` is an ordinary
-/// condition: its evaluation meets the owise equation in the scan, and a strict run stops at
-/// equation-nonexecutable-beside-owise, while a default-mode run takes `in-order`, records it,
-/// and evaluates g(1) by the sibling, so the condition holds and the run steps to b
+/// A deferred atom `Defined(g(1))` (the operand an `#if` discards) is not decided by the bounded
+/// steps: the one equation step there selects the owise equation and declines. Its subject is
+/// ground, so it is evaluated (`simplify::ground_value_defined`), which meets the owise point as
+/// a rule condition does: a default-mode scope takes `in-order`, records it, and the value `5`
+/// establishes the atom; a strict scope takes no reading, so the atom stays open and nothing is
+/// recorded. Where the sibling cannot apply (g(2)) the step decides the atom, taking no reading.
+/// A rule condition `\ceil(g(1))` is an ordinary condition: its evaluation meets the owise
+/// equation in the scan, and a strict run stops at equation-nonexecutable-beside-owise, while a
+/// default-mode run takes `in-order`, records it, and evaluates g(1) by the sibling, so the
+/// condition holds and the run steps to b
 /// ([`assert_takes_in_order_value`]); at g(2) the run steps to b in both modes, taking no
 /// reading of the owise point. Its end `b`, which the rule wrote, owes its count (T400-END): a
 /// strict run stops there, its state `b`, open at the pair of [`END_COUNT`] ([`end_point`]; no
@@ -673,7 +676,7 @@ endmodule []"#
 /// `\ceil(g(1))` over `Int` reads no constructor's count): a strict run naming `in-order` steps
 /// past `c` and stops at the end `b` on the pair alone.
 #[test]
-fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
+fn a_deferred_decision_over_the_owise_application_takes_the_reading_its_evaluation_rests_on() {
     let at_one = deferred_definition("1");
     let at_two = deferred_definition("2");
     let atom = |definition: &BackendDefinition, argument: &str| {
@@ -683,20 +686,32 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         ))
     };
     for mode in MODES {
-        let _scope = ReadingScope::enter(mode);
+        let scope = ReadingScope::enter(mode);
         let open = atom(&at_one, "1");
-        assert_eq!(
-            simplify_predicate_with_solver(
-                &at_one,
-                &open,
-                &[],
-                SimplificationOptions::default(),
-                &NoSolver
-            )
-            .expect("not stopped"),
-            open,
-            "{mode:?}"
-        );
+        let decided = simplify_predicate_with_solver(
+            &at_one,
+            &open,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .expect("not stopped");
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        if mode == ReadingMode::Default {
+            assert_eq!(decided, Predicate::True, "{mode:?}");
+            assert_eq!(
+                readings,
+                [("equation-nonexecutable-beside-owise", "in-order")],
+                "{mode:?}"
+            );
+        } else {
+            assert_eq!(decided, open, "{mode:?}");
+            assert_eq!(readings, [], "{mode:?}");
+        }
         assert_eq!(
             simplify_predicate_with_solver(
                 &at_two,
