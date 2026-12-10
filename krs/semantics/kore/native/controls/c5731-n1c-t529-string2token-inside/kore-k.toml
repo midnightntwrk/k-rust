@@ -6,6 +6,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   N1C (2026-12-10): c1261-str2tok-t529-hooked-values's conversion into Int, K-shaped, so that a program
 #   inside the boundary witnesses kk:t529-string2token-hooked-sort's decision (c1261's text is unmarked).
+#   Since Q22 (a8, 2026-12-12) t529 is p3-only and owes no witness (../../n1/INERT.toml), and the control
+#   stands as an owed value end inside the boundary.
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
 #   the functional axiom of the total function s2n); the derivation below uses the hand-written
 #   sentences and those axioms.
@@ -31,11 +33,15 @@
 #   The end. go's rule has no requires and no competitor; go steps to c(7, s2n("abc")), a c-term no rule
 #   rewrites, final (kk:t06-final-configuration): a final holding an application whose value the text
 #   names none of is a complete answer (../SCHEMA.md 2.3).
-#   The strict end. Under no-model the text has no model, an end other than the finals above; under
-#   rest the text holds only what holds under both, so neither that finals list nor no model is the
-#   end in every model of the text. t529's readings move the end, so it is open on
-#   kk:t529-string2token-hooked-sort. Mutations t529-no-model-taken and t529-rest-taken take those
-#   readings.
+#   The strict end. Under no-model the text has no model. Under rest the models of the text are the
+#   union of each interpretation's: the no-model interpretations add none, so every model under rest
+#   is one under unnamed-element, and the finals above hold in each (t529's rest consequence; a8,
+#   2026-12-12, DEEPREVIEW Q22 (b)). A value end holds in models only (OBLIGATIONS.md T3), so t529's
+#   readings part only on whether the text has a model. That is P3's question: t529 is p3-only
+#   (../../n1/INERT.toml), and the strict end is not open on it. The mutation t529-no-model-taken takes
+#   no-model, and its nomodel answer is false here, since the text has a model under the default.
+#   t529-rest-taken is retired (MUTATIONS.toml, KTIDY), since rest's end is the default's. Until Q22
+#   the strict set held t529, and the defaults held string-to-token-no-element.
 #   The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
 #   selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
 #   and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
