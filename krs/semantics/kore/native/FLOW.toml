@@ -2705,7 +2705,7 @@ check = "mutation"
 mutation = "c10reads2-nojunk-onepoint-depth1"
 cites = "kk:t745-propositional-connectives-quantifiers"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and a ticket is never a kill."
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and before Q30 a ticket was never a kill. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4872, which tells the mutant apart by its ticket (MUTATIONS.toml), is owed (OWED.toml): where its baseline gives {b} it kills the mutant and this waiver lapses (not run since Q30; DEEPREVIEW K079)."
 
 # FEED1 (2026-12-10, k-rust-a8's ruling: the stops of the deep stall map of the legacy cases at
 # 833ee8f2bc feed minimal controls, each an N3 debt under a waiver, kore.k not changed here).

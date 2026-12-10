@@ -30,8 +30,11 @@ where n and o both bear under outside-order, so an edit that changes which of th
 (f(a) = g(a) by o alone gives p(g(a), g(a))) is told from the default by value too. The mutation
 t214-outside-order-taken does not reach outside-order's end here (AUDIT3, krust krun of its own
 kcompile, answer.ts): at f(a) it meets n's b with o's g(a), and whether g(a) is b is a fact no
-sentence states and kore.k does not split on, so it answers KK-WAVE0-L3-UNSTATED, a ticket and no
-kill; the mutation stays owed a value killer (READINGS-BASELINE.toml [code_mutant]). The alternatives
+sentence states and kore.k does not split on, so it answers KK-WAVE0-L3-UNSTATED, a ticket, no
+kill by value; the mutation stays owed a value killer (READINGS-BASELINE.toml [code_mutant]), but
+since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079). The alternatives
 of t13 and t03 move the in-order end as at c4050 (closure-none: finals []; t03's
 undefined-rhs-does-not-block: d final where g(a) is none).
 The strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and

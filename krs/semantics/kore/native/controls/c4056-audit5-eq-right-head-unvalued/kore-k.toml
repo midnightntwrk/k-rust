@@ -26,8 +26,10 @@
 #   \and(g(X), \top), which denotes what g(X) does; before READAND addEquality read no application there
 #   and the mutant gave this end (AUDIT5). Since READAND it holds g(X) = f(X0) under X0 is X, whose X0
 #   g's argument does not bind, and answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust 48414cea98
-#   krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill. The control
-#   pins kore.k's residual end and kills nothing.
+#   krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill by value. The control
+#   pins kore.k's residual end; since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+#   kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+#   (not run since Q30; DEEPREVIEW K079).
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects r.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
