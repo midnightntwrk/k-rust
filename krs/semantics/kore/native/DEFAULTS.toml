@@ -1911,12 +1911,13 @@ labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
 # T770's row (io-result-sort-membership, inclusive) is removed (N1B2). Its one label,
 # t770-io-result-inclusive (kore.k section 18, read by wholeNoModel), was deleted by P3CUT2 (d187d7ef06)
-# with the whole-text no-model code. kk:t770-io-result-error-sorts's readings part only on whether the
-# text has a model: exhaustive closes IOInt and IOString, so a constructor added at them leaves none
-# under kk:t401-inj-ctor-distinct. That question is P3's, and no rule of kore.k reads the point now.
-# kore.k adds no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals.
-# The point is decided and untaken until a labelled rule or an exemption class for P3-only points
-# takes it.
+# with the whole-text no-model code. exhaustive closes IOInt and IOString, so a constructor added at
+# them leaves no model under kk:t401-inj-ctor-distinct; that question is P3's. The readings also part a
+# value where both have models: a ground IOInt term whose value no sentence names, at an IOInt left
+# unclosed, may denote an element beyond the injections under inclusive and not under exhaustive (n1
+# README, "t770 is not p3-only", DEEPREVIEW K027). No rule of kore.k reads the point now; kore.k adds
+# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. The point is
+# decided and untaken (an unmet N1 point) until a labelled rule or an exemption takes it.
 
 # JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
