@@ -26,8 +26,33 @@ default's one-element fact: under unconstrained and distinct-texts a \dv of K ma
 or several, and the final's one value is not stated (the missing fact's answer,
 KK-WAVE0-L3-UNSTATED; mutations t440-unconstrained-taken and t440-distinct-texts-taken). The apart
 fact is not needed: no rule's left side is matched against a token.
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). t440's
+readings move the end: under unconstrained and distinct-texts \dv{K}("k1") may denote no element, and
+in such a model c(k1, k2) denotes nothing, go's rule gives go no successor
+(kk:t02-step-successors), and whether go is then final is kk:t03-applied-rule-blocks's point ({}
+under applied-blocks, {go} under undefined-rhs-does-not-block); where a \dv denotes several elements
+the c-term denotes several, and the finals are not the one written above. So the strict end is open
+on kk:t440-hookless-token-dv and kk:t03-applied-rule-blocks.
+The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+constructor-term-value-count) c's written one-value axiom is stated; under
+kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+attribute states one value at every argument; under kk:t493-injective-attribute-alone's
+unique-output the functional pattern is stated for c. Under at-least-one, stated-laws-only and a
+reading of t493 that states no value count, together, c's one-value axiom keeps its at-least part
+alone and c(k1, k2) may denote two elements, which go's step reaches alone in one model and both in
+another, so no pattern list gives the finals in every model (as at
+c1334-float-host-min-round-exact). The three part the end only together: t397, t400 and t493 join
+the open set.
+Under the registry's decided readings (rows hookless-token-literal, distinct-elements;
+constructor-term-value-count, one-value; functional-attribute-meaning, functional-axiom) the
+[default_end] is the end above, at which every \dv has one element and t03's point is not met.
 '''
 
 [[end]]
-defaults = { hookless-token-literal = "distinct-elements" }
+open = ["kk:t440-hookless-token-dv", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { hookless-token-literal = "distinct-elements", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortK{}}("k1"), \dv{SortK{}}("k2"))''']

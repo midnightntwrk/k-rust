@@ -5,7 +5,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1549; inside 846, outside 433, unjudged 270.
+# Programs: 1568; inside 865, outside 433, unjudged 270.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8031,6 +8031,34 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c5700-n1c-t171-substr-empty-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5701-n1c-t176-count-empty-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5702-n1c-t733-count-overlap-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5710-n1c-t143-neg-infinity-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5711-n1c-t143-float2int-infinity-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5712-n1c-t143-nan-sign-after-negation-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5713-n1c-t837-add-nan-inside"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c5720-feed1-t503-union-rule-rhs"
 verdict = "inside"
 
@@ -8044,6 +8072,54 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c5723-feed2-map-entry-eq-arg-inj"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5730-n1c-t766-junk-token-apart"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5731-n1c-t529-string2token-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5732-n1c-t495-described-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5750-n1c-t409-plus-numeral-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5752-n1c-t801-function-one-way-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5770-n1c-t451-choice-inspected"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5771-n1c-t710-unnamed-cycle-ground"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5772-n1c-t711-unnamed-cycle-inj-ground"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5773-n1c-t197-overload-covered-match"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5774-n1c-t407-least-member-vs-injection"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5775-n1c-t330-ctor-over-function-injection"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5777-n1c-t330-ctor-over-function-mark-oneway"
 verdict = "inside"
 
 [[program]]

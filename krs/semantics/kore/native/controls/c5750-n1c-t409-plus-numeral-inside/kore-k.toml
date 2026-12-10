@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5750-n1c-t409-plus-numeral-inside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): c1731-kdv4-t409-plus-numeral's text, K-shaped, so that a program inside the
+#   boundary witnesses kk:t409-priority-not-numeral's decision (c1731 states no no-junk axiom and is
+#   unjudged).
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses the hand-written sentences and the constructors' one-value and apart axioms.
+#   The text: at the one sort SortS{}, the constructors a, b and c; the rewrite axioms r = a => b with
+#   priority{}("+5") and q = a => c with no priority attribute. The start is a.
+#   The numbers. q has 50 (kk:t02-step-successors [ruling.kore] (1): no attribute, 50). r's argument
+#   "+5" is not one or more of the digits 0 to 9 and nothing else, so r is of
+#   kk:t409-priority-not-numeral's form, and q stands beside it at SortS, so its point bears
+#   ([ruling.kore], "Where it bears"): its readings part (unread-is-50 gives r 50, as-integer 5,
+#   unstated every natural number). The registry decides it: parameter priority-not-a-numeral, policy
+#   nonnegative-numeral-else-unstated, which picks as-integer where the argument is a sign followed by
+#   digits whose integer is non-negative (the row's reason: priorities start at 0 and go up, a priority
+#   being any non-negative integer, so priority("+5") means the place priority("5") names). "+5" is a
+#   plus sign and the digit 5, whose integer 5 is non-negative: r has 5.
+#   The step. 5 is below q's 50, so r restricts q at a (t02 (1): a rule applies only where no rule of a
+#   smaller number at its sort applies, and r applies at a): a's one successor is b. No left side holds
+#   b (a and b are apart constructors), so b is final (kk:t06-final-configuration): the end {b}, as at r
+#   with priority{}("5").
+#   The alternatives part from it: under unstated at "+5" (mutation t409-unstated-taken-signed) r has a
+#   natural number no sentence names, whose classes against 50 end {b}, {b, c} and {c}; under
+#   unread-is-50 r and q tie at 50, the end {b, c}.
+#   The value count of b (as at c1731). Under kk:t400-ctor-functional's at-least-one b's functional
+#   axiom stands for its at-least part alone, so b may denote two elements, and no pattern list gives the
+#   finals in every model. So the strict end is open on kk:t409-priority-not-numeral and on t400, and
+#   {b} is the default-mode end under the policy (its pick as-integer at "+5") and t400's one-value.
+
+[inputs]
+DEF = { "$file" = "c5750-n1c-t409-plus-numeral-inside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5750-N1C-T409-PLUS-NUMERAL-INSIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

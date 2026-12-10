@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5702-n1c-t733-count-overlap-inside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): c1470-kdgaps-t733-count-overlap's step, K-shaped, so that a program inside the
+#   boundary witnesses kk:t733-string-count-overlap's decision (c1470's text is unmarked).
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+#   the functional axiom of the total function cnt); the derivation below uses only the hand-written
+#   sentences, which the shaped text keeps, and c's marks.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cnt
+#   declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, function{}() and total{}();
+#   constructors go and c of two arguments at N; and the one rewrite axiom go => c(cnt("aaa", "aa"),
+#   cnt("aabaa", "aa")). The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)): T is String's domain and N Int's by their sort hooks, and cnt passes t405 (2)'s test at the
+#   sorts K's text states STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855). Each
+#   literal is a \dv{T} of Basic Latin letters standing for themselves (t405 (12)).
+#   The value of cnt("aabaa", "aa"). "aa" occurs in "aabaa" at 0 and at 3 and nowhere else, and the two
+#   share no character: kk:t732-string-count-replace-ordinary's settled statement, the number of indices
+#   at which the needle occurs, 2, which every reading of t733 gives too. The needle overlaps itself
+#   without two of its occurrences overlapping in this haystack, so the point is not t733's.
+#   The value of cnt("aaa", "aa"). "aa" occurs in "aaa" at 0 and at 1, and the two occurrences share the
+#   character at 1: kk:t733-string-count-overlap's point. Its readings part: every-index (the prose
+#   1848-1849 with the total declaration, each index at which "aa" occurs one time it occurs) gives 2, and
+#   left-to-right (the equations 1896-1899, resuming past each occurrence found) gives 1. Under every
+#   reading the application is exactly one integer (t733 (1); user_manual.md:546-551), so go's right side
+#   is defined in every model and no reading of kk:t03-applied-rule-blocks bears.
+#   The strict end. go's rule has no requires and no competitor; go's one successor is c(n, 2), a c-term
+#   no rule rewrites, final (kk:t06-final-configuration). every-index gives {c(2, 2)} and left-to-right
+#   {c(1, 2)}, apart since c is a constructor, injective by its marks; so the end is open on
+#   kk:t733-string-count-overlap.
+#   The end under the registry's decision (row string-count-overlapping-occurrences, default
+#   left-to-right, kcore/open-points.toml): countAllOccurrences stands beside replace and replaceAll, and
+#   its one use is replaceAll's count (1917), whose occurrences the settled kk:t785-replace-overlap reads
+#   left to right, so the count counts those occurrences. In "aaa" the search finds "aa" at 0, resumes
+#   past it at index 2, and finds none in "a", so cnt("aaa", "aa") is 1: the end is {c(1, 2)}.
+#   What this control tells. t733-every-index-taken gives {c(2, 2)}, and t733-rest-taken leaves the
+#   residual {c(cnt("aaa", "aa"), 2)}; neither is the end under left-to-right.
+#   The count of the c-term (as at c1470; a8's t400 parting test 3(a) and 5, 2026-11-30). Under
+#   kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part alone, so c(1, 2)
+#   may denote two elements, and no pattern list gives the finals in every model; t400 joins the open
+#   set. Under one-value, the registry's decided default, the default end is {c(1, 2)}.
+
+[inputs]
+DEF = { "$file" = "c5702-n1c-t733-count-overlap-inside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5702-N1C-T733-COUNT-OVERLAP-INSIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

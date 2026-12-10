@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c96-alias-recursive-unread.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -34,6 +35,7 @@
 #   KK-WAVE0-S2-ALIAS-REC here, and an edit that let the unread axiom not bear would end {b}.
 #   least-fixpoint has no mutant: t481-least-fixpoint-taken, which gave the ticket back, is retired by
 #   construction (AUDIT2, a8 2026-12-01; native/UNMUTATED.toml records the reading).
+#   Under least-fixpoint the end is {b} and under undefined there is none: the readings part the end. The strict end is open on t481 and the [default_end] is the refusal under KCore's decided default (N1C2, a8 2026-12-10: a refusal is a decided end, as at native/controls/c185-t409-rule-orders-differ); before N1C2 the strict block carried the default.
 
 [inputs]
 DEF = { "$file" = "c96-alias-recursive-unread.kore" }

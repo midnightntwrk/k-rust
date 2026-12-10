@@ -1,0 +1,25 @@
+[]
+module C5730-N1C-T766-JUNK-TOKEN-APART
+  sort SortS{} []
+  // K is declared with hasDomainValues and no hook: the written form of a token sort with no hook
+  sort SortK{} [hasDomainValues{}()]
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // s2t is STRING.string2token into K, by its hook
+  hooked-symbol Lbls2t{}(SortT{}) : SortK{} [function{}(), total{}(), hook{}("STRING.string2token"), functional{}()]
+  // f is a total function of K with no equation
+  symbol Lblf{}() : SortK{} [function{}(), total{}(), functional{}()]
+  // no element is both a conversion of a string into K and f's value
+  axiom{} \not{SortK{}} (\and{SortK{}} (Lbls2t{}(X0:SortT{}), Lblf{}())) []
+  // go steps to c of f's value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}), Lblc{}(Y0:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lbls2t{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lblf{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, Lblc{}(X0:SortK{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

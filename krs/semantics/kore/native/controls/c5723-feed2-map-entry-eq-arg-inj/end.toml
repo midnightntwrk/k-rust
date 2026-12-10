@@ -35,8 +35,9 @@ under t397's and t400's decided defaults. No other unsettled entry bears.
 What this control tells (lane FEED2, k-rust-a8's request of 2026-12-10). c5721 states the equation's Map
 argument pattern with KItem variables; c24 writes its key and value as Int variables under KItem's
 injection. This control holds the shape c24 writes, so a fix of the KK-WAVE0-S2-UNBOUND-VAR answer is
-judged on it too. The expectation is waived in FLOW.toml as c5721's is, until kore.k matches such a
-pattern.
+judged on it too. Before N3S2 it answered KK-WAVE0-S2-UNBOUND-VAR, as c5721 did; since N3S2 binds an
+equation premise's \in at a collection pattern by t38's splits (rule t38-eq-premise-each-split), both
+reach b(7), and neither is waived.
 '''
 
 [[end]]

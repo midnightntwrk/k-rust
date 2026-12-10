@@ -1,0 +1,31 @@
+[]
+module C5770-N1C-T451-CHOICE-INSPECTED
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; T is Set's domain by its sort hook, its element it at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblit{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // t and u are constructors
+  symbol Lblt{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblu{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // cat, it, nil and ch are SET.concat, SET.element, SET.unit and SET.choice by their hooks; their
+  // names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblit{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblch{}(SortT{}) : SortKItem{} [function{}(), hook{}("SET.choice")]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  // t of the integer 9 steps to u
+  axiom{} \rewrites{SortS{}} (Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9"))), Lblu{}()) []
+  // kompile's axioms for these declarations, written by hand (kompileShape leaves a text with an
+  // injection unshaped): one value, one-to-one and apart for t and u, and the no-junk axioms of S
+  // and KItem
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblt{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblt{}(X0:SortKItem{}), Lblt{}(Y0:SortKItem{})), Lblt{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblt{}(X0:SortKItem{}), Lblu{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblu{}())) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortKItem{}, Lblt{}(X0:SortKItem{})), Lblu{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(Val:SortN{}, inj{SortN{}, SortKItem{}}(Val:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+endmodule []

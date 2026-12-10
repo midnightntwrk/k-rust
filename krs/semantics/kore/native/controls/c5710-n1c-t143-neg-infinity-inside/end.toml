@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c5710-n1c-t143-neg-infinity-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5710-N1C-T143-NEG-INFINITY-INSIDE"
+argument = '''
+N1C (2026-12-10): c810-kdfloat7-t143-infinity-rest's step, K-shaped, so that a program inside the
+boundary witnesses kk:t143-float-special-operands's point neg-infinity (c810's text is unmarked).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axioms of the total functions neg and abs); the derivation below uses the hand-written
+sentences and those functional axioms.
+The text: a sort F declared with hook{}("FLOAT.Float"); neg and abs declared with hook{}("FLOAT.neg")
+and ("FLOAT.abs"), functions and total, at the sorts K's text declares --Float and absFloat
+(domains.md:1562, 1608); constructors go and c of two arguments; and the one rewrite axiom
+go => c(neg(Infinity), abs(-Infinityf)), each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The tokens. Infinity is a token of binary64 and -Infinityf one of binary32 (domains.md:1496, the
+suffix naming the format, 1484-1490). Under both of kk:t144-float-comparisons's readings each names
+one value of its format in each interpretation (ends: the value above, or below, every other; rest:
+some value of the format), so each \dv is one element whichever reading holds; which value is not what
+this end turns on.
+neg(Infinity) and abs(-Infinityf). kk:t143-float-special-operands's points neg-infinity and
+abs-infinity: no sentence states the negation or the absolute value of an infinity (t143, "The
+infinities"). The registry decides them neg-infinity and abs-infinity (rows float-neg-infinity,
+float-abs-infinity): --Float of a token is the datum the token of the other sign of its format writes,
+and absFloat of either token the datum the token Infinity of its format writes, statements of the
+tokens that hold whichever value t144's readings give them. So neg(Infinity) is the token -Infinity
+of binary64 and abs(-Infinityf) the token Infinity of binary32, each written in its one spelling.
+go's rule has no requires and no competitor, and c-terms are no left side, so the end is
+{c(-Infinityp53x11, Infinityp24x8)} (kk:t06-final-configuration).
+The strict end. Under the reading rest at either point (mutations t143-neg-infinity-rest-taken,
+t143-abs-infinity-rest-taken) the application is one datum no sentence names (the functional axioms
+state one value), standing unnamed in the c-term, an end other than the one above. So the strict end
+is open on kk:t143-float-special-operands. The count of the c-term (as at c810; a8's t400 parting test
+3(a) and 5, 2026-11-30): under kk:t400-ctor-functional's at-least-one c's functional axiom keeps its
+at-least part alone, so the c-term may denote two elements and no pattern list gives the finals in
+every model; t400 joins the open set. Under the registry's decided readings (rows float-neg-infinity,
+neg-infinity; float-abs-infinity, abs-infinity; constructor-term-value-count, one-value) the default
+end is the one above.
+'''
+
+[[end]]
+open = ["kk:t143-float-special-operands", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { float-neg-infinity = "neg-infinity", float-abs-infinity = "abs-infinity", constructor-term-value-count = "one-value" }
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("Infinityp24x8"))']

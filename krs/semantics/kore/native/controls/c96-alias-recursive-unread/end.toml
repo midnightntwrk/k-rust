@@ -35,8 +35,12 @@ The end: refused("kk:t481-recursive-alias"). Before KDALSET kore.k answered the 
 KK-WAVE0-S2-ALIAS-REC here, and an edit that let the unread axiom not bear would end {b}.
 least-fixpoint has no mutant: t481-least-fixpoint-taken, which gave the ticket back, is retired by
 construction (AUDIT2, a8 2026-12-01; native/UNMUTATED.toml records the reading).
+Under least-fixpoint the end is {b} and under undefined there is none: the readings part the end. The strict end is open on t481 and the [default_end] is the refusal under KCore's decided default (N1C2, a8 2026-12-10: a refusal is a decided end, as at native/controls/c185-t409-rule-orders-differ); before N1C2 the strict block carried the default.
 '''
 
 [[end]]
-defaults = {recursive-alias-application = "undefined"}
+open = ["kk:t481-recursive-alias"]
+
+[default_end]
 refused = "kk:t481-recursive-alias"
+defaults = { recursive-alias-application = "undefined" }
