@@ -395,9 +395,16 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     : (p.run === 'ticket' || p.run === 'open-point') ? `${p.run}${p.verdict === 'waived' ? ' (waived)' : ''}`
     : `${p.verdict}: run ${p.run ?? 'none'}`)
 
-  // N4: documents, anywhere, whose run gives a value other than the argued value end.
+  // N4: documents, anywhere, whose run gives a value other than the argued end (OBLIGATIONS N4: "a
+  // value that differs from the argued end, anywhere"). The argued end may itself be a ticket, an open
+  // set or a refusal: a value where one of those is argued is a value the document does not argue. A
+  // run of several ends counts where one of them is a value. (Until MAINRUN2 the argued end had to be a
+  // value kind and the run a single value kind, so a finals answer to an argued ticket, open set or
+  // refusal fell in neither N3 nor N4; `n4.valueArguedOnly` keeps that count beside the fixed one.)
+  const runHasValue = (p: Program) => p.run !== null && p.run.split('|').some(k => VALUE_KINDS.has(k))
   const wrong = programs.filter(p => (p.verdict === 'does-not-hold' || p.verdict === 'waived')
-    && p.argued !== null && VALUE_KINDS.has(p.argued) && p.run !== null && VALUE_KINDS.has(p.run))
+    && p.argued !== null && runHasValue(p))
+  const wrongValueArguedOnly = wrong.filter(p => VALUE_KINDS.has(p.argued!) && VALUE_KINDS.has(p.run!))
   // A waived document's waiver (FLOW.toml [[waiver]] check = "expectation"): its class is the reason's
   // leading word (`precision`, `survivor`, ...), as the waivers write it, so a reader sees why kink accepts it.
   const waivers = new Map<string, string>()
@@ -420,6 +427,8 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const n4All = wrong.filter(p => !n4Vacuous.includes(p) && !n4SameKind.includes(p))
   const n4 = n4All.filter(p => p.verdict === 'does-not-hold')
   const n4Waived = n4All.filter(p => p.verdict === 'waived')
+  const n4OldAll = n4All.filter(p => wrongValueArguedOnly.includes(p))
+  const n4Added = n4All.filter(p => !wrongValueArguedOnly.includes(p))
   const refusedOnValue = programs.filter(p => p.run === 'refused' && p.argued !== null && VALUE_KINDS.has(p.argued)).map(n4Item)
 
   // P3_BESIDE (stateview.ts's p3Answer): a nomodel end beside its [[p3]] record that kink judges holds is
@@ -473,8 +482,9 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
       unjudgedAlike: { count: n3Unjudged.length, byTicket: count(n3Unjudged, p => p.run === 'ticket' ? (p.point ?? '?') : 'open(_)') },
     },
     n4: {
-      definition: 'documents anywhere (inside or outside, default or reading runs) whose argued end is a value (finals, nomodel, unwritable, undetermined) and whose run gives a different value (does-not-hold, or waived)',
+      definition: 'documents anywhere (inside or outside, default or reading runs) whose run gives a value (finals, nomodel, unwritable, undetermined; in a run of several ends, one of them) other than the argued end, whatever its kind (does-not-hold, or waived)',
       count: n4.length, items: n4.map(n4Item),
+      valueArguedOnly: { note: 'the rule before MAINRUN2: the argued end a value kind and the run a single value kind; the fixed rule adds the rest', count: n4OldAll.filter(p => p.verdict === 'does-not-hold').length, waived: n4OldAll.filter(p => p.verdict === 'waived').length, added: { count: n4Added.filter(p => p.verdict === 'does-not-hold').length, waived: n4Added.filter(p => p.verdict === 'waived').length, items: n4Added.map(n4Item) } },
       waived: { note: 'value differences FLOW.toml waives, with the waiver reason\'s leading word', count: n4Waived.length, byClass: count(n4Waived, p => waiverClass(p) ?? '?'), items: n4Waived.map(n4Item) },
       nomodelAgainstNomodel: { note: 'argued nomodel, run nomodel, kink does-not-hold: the same claim (no model), not a different value; the cause of the refuted match is not classified', count: n4SameKind.length, items: n4SameKind.map(n4Item) },
       vacuousUnderT3: { note: 'argued nomodel, run finals: sound under T3 when the text has no model (OBLIGATIONS T3 Consequence); P3HARNESS judges these by projection', count: n4Vacuous.length, items: n4Vacuous.map(n4Item) },
@@ -492,6 +502,7 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
     `  owed partition: ` + Object.entries(owedPartition).map(([k, v]) => `${k} ${v}`).join(', ') + `; using a real construct ${owedAll.filter(usesReal).length} of ${owedAll.length}`,
     ...n3Clusters.slice(0, 15).map(c => `  ${String(c.programs).padStart(4)}  ${c.ticket}${c.waived > 0 ? ` (${c.waived} waived)` : ''}`),
     `N4: ${n4.length} does-not-hold value differences; apart: ${n4Waived.length} waived (` + Object.entries(count(n4Waived, p => waiverClass(p) ?? '?')).map(([k, v]) => `${k} ${v}`).join(', ') + `), ${n4SameKind.length} nomodel against nomodel, ${n4Vacuous.length} argued nomodel / run finals, ${refusedOnValue.length} refused where a value is argued`,
+    `  before MAINRUN2's rule (argued end a value kind): ${n4OldAll.filter(p => p.verdict === 'does-not-hold').length} does-not-hold, ${n4OldAll.filter(p => p.verdict === 'waived').length} waived; the fixed rule adds ${n4Added.filter(p => p.verdict === 'does-not-hold').length} does-not-hold, ${n4Added.filter(p => p.verdict === 'waived').length} waived`,
     ...n4.map(p => `  ${p.id} [${p.boundary}] argued ${p.argued}, run ${p.run}`),
     ...n4Waived.map(p => `  waived: ${p.id} [${p.boundary}] argued ${p.argued}, run ${p.run} (${waiverClass(p)})`),
     ...n4SameKind.map(p => `  nomodel against nomodel (does-not-hold, cause not classified): ${p.id} [${p.boundary}]`),

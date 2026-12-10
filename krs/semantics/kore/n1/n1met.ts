@@ -213,8 +213,18 @@ const strictBlock = (end: Json | undefined): Obj | undefined => {
 const idsOf = (v: Json | undefined): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 type StrictOpen = { program: string; document: string; strict: string[]; defaults: string[]; readings: string[]; defaultKind: string | null
+  /** An entry's `[ruling.kore.default_end] readings` table (SCHEMA.md 2.3: `{ <parameter> = "<reading>", ... }`),
+   *  as [parameter, reading] pairs. Until MAINRUN2 the table was read as a list of reading ids (`readings`
+   *  above, which only the list spelling fills), so no entry text was ever found to rest on a decision. */
+  readingPairs: [string, string][]
   /** The reading ids under which a [[p3]] record with under = "reading" says the text has no model. */
   p3Readings: string[] }
+
+/** The default end rests on point p's decision through its readings: a reading id it lists that is a
+ *  decided one of p, or a `readings` table naming p's parameter at a decided reading of p. */
+const restsByReadings = (p: { id: string; parameter: string | null; readingIds: string[] }, s: StrictOpen): boolean =>
+  p.readingIds.some(r => s.readings.includes(r))
+  || (p.parameter !== null && s.readingPairs.some(([k, v]) => k === p.parameter && p.readingIds.includes(`${p.id}#${v}`)))
 
 /** Every program whose strict end is `open`, with what its default end names. */
 function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
@@ -233,7 +243,7 @@ function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
       .map(r => `${r.point as string}#${r.reading as string}`)
     out.push({
       program: `native/controls/${c}`, document: `native/controls/${c}/kore-k.toml`, strict: idsOf(s.open),
-      defaults: d !== undefined && isObj(d.defaults) ? Object.keys(d.defaults) : [], readings: [], defaultKind: endKind(d), p3Readings,
+      defaults: d !== undefined && isObj(d.defaults) ? Object.keys(d.defaults) : [], readings: [], readingPairs: [], defaultKind: endKind(d), p3Readings,
     })
   }
   for (const [e, t] of entries) {
@@ -241,7 +251,9 @@ function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
     if (!isObj(k?.end) || k!.end!.open === undefined) continue
     const d = isObj(k!.default_end) ? k!.default_end : undefined
     const dir = `texts/${e.slice('kk:'.length)}`
-    out.push({ program: dir, document: `${dir}/kore-k.toml`, strict: idsOf(k!.end!.open), defaults: [], readings: d !== undefined ? idsOf(d.readings) : [], defaultKind: endKind(d), p3Readings: [] })
+    out.push({ program: dir, document: `${dir}/kore-k.toml`, strict: idsOf(k!.end!.open), defaults: [], readings: d !== undefined ? idsOf(d.readings) : [],
+      readingPairs: d !== undefined && isObj(d.readings) ? Object.entries(d.readings).filter((x): x is [string, string] => typeof x[1] === 'string') : [],
+      defaultKind: endKind(d), p3Readings: [] })
   }
   return out
 }
@@ -315,7 +327,7 @@ function main(): void {
     for (const s of strictOpen) {
       if (!entriesOf(p).some(e => s.strict.includes(e))) continue
       const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
-        : p.readingIds.some(r => s.readings.includes(r)) ? 'readings' : null
+        : restsByReadings(p, s) ? 'readings' : null
       if (how === null) continue
       ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, how })
     }
@@ -392,7 +404,7 @@ function main(): void {
       // does not count, by its boundary, its run or its argued kind).
       ...(needsWitness && good.length === 0 ? { near: strictOpen.flatMap(s => {
         const names = entriesOf(p).some(e => s.strict.includes(e))
-        const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || p.readingIds.some(r => s.readings.includes(r))
+        const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || restsByReadings(p, s)
         if (!names && !rests) return []
         const w = { boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document) }
         const fails = [...(names ? [] : ['strict set lacks the entry']), ...(rests ? [] : ['default end does not rest on the decision']),
