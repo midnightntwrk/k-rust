@@ -6,7 +6,7 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The added sentences state nothing of KItem's \dv and no value of sconcat, so t440's readings part
-#   the end as below (KSHAPE2).
+#   sconcat's value as below (KSHAPE2), but not the end (The end, below; DEEPREVIEW K106).
 #   KK-GUARDED-FACT's unsettled control: the disjointness the guard needs rests on what two hookless
 #   literals denote, kk:t440-hookless-token-dv's open point, so the guard does not fire on its own.
 #   The text: KItem declared with hasDomainValues{}() and no hook{}(); T with hook{}("SET.Set"), its
@@ -27,15 +27,20 @@
 #   sconcat's value is the union where the two share no item (kk:t35-set-concat-overlap [ruling]) and
 #   none where they share one; so the start is c({k1, k2}) under distinct-elements, and has no value where
 #   k1 and k2 are one element (a reading of every-string-one-element or unconstrained), or where one of
-#   them is empty (item at no element is empty, so c of it denotes nothing: kk:t10-fn-innermost (2)). The
-#   readings part in the end: finals [c(sconcat(item(k1), item(k2)))] under distinct-elements, none in
-#   the models where the two share an element or one denotes nothing.
-#   The end. The point is t440's, which the registry decides: parameter hookless-token-literal, default
-#   distinct-elements (t440 [default]), which kore.k computes in every run since TOKENSLICE (its choice
-#   rule t440-distinct-elements, DEFAULTS.toml). Under it k1 and k2 are two different elements, each one
-#   element, so the guard's pair is apart, sconcat has its value, and the end is the one final
-#   c(sconcat(item(\dv{KItem}("k1")), item(\dv{KItem}("k2")))), "k1" before "k2" in ../SCHEMA.md 2.3's
-#   order. Before TOKENSLICE this document's end was open on kk:t440-hookless-token-dv, with an
+#   them is empty (item at no element is empty, so c of it denotes nothing: kk:t10-fn-innermost (2)).
+#   The end. No rule applies, so in every model the finals are exactly the states the start denotes
+#   (kk:t06-final-configuration). The one pattern c(sconcat(item(\dv{KItem}("k1")), item(\dv{KItem}("k2")))),
+#   the start held as written, denotes them in every model under every reading of t440. Where sconcat has
+#   its value, the pattern denotes c of it. Where sconcat has none, the pattern denotes nothing and the
+#   finals are none, since a final that holds an application carries its definedness pointwise
+#   (k-rust-a8's EXISTLOSS correction). So t440's readings part the application's value, not the end,
+#   and the end is that one final under every reading, "k1" before "k2" in ../SCHEMA.md 2.3's order. It
+#   rests on no default, so it names none (lane STRICTSWEEP3, DEEPREVIEW K106; a8's ruling of
+#   2026-12-11: a defaults key is one the end rests on). It formerly named hookless-token-literal =
+#   distinct-elements, t440's decided default, which kore.k computes in every run since TOKENSLICE
+#   (rule t440-distinct-elements, DEFAULTS.toml). Under that default k1 and k2 are two different
+#   elements, so the guard's pair is apart and sconcat has its value: c of {k1, k2}, which the same
+#   pattern denotes. Before TOKENSLICE this document's end was open on kk:t440-hookless-token-dv, with an
 #   expectation waiver in FLOW.toml for kore.k's gate ticket KK-WAVE0-S2-DV; both are gone.
 
 [inputs]

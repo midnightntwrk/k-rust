@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5873-strictsweep3-t143-floor-infinity-held.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane STRICTSWEEP3: a witness of kk:t143-float-special-operands's point floor-infinity with no step, so
+#   that no count parts the end (c1560-float-floor-infinity witnessed it until a8's joint-bearing ruling of
+#   2026-12-11 took t143 out of its open set; its step writes the c-term, and its strict end stays open on
+#   the count).
+#   The text: a sort F declared with hook{}("FLOAT.Float"); floor declared with hook{}("FLOAT.floor") at
+#   (F) : F, function{}() and total{}(), with the functional axiom kompile writes for a symbol declared
+#   total, as K's text declares floorFloat (domains.md:1610); a constructor c of one argument at F,
+#   K-shaped (its one-value, one-to-one and no-junk axioms); and no rewrite axiom. The start is
+#   c(floor(Infinity)), Infinity a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to
+#   (3)): F is Float's domain by its sort hook, and floor passes t405 (2)'s test at the sorts K's text
+#   states FLOAT.floor at, (Float) : Float.
+#   No rule applies, so in every model the finals are exactly the states the start denotes
+#   (kk:t06-final-configuration).
+#   The token. Infinity has no suffix, so it is a token of binary64 (domains.md:1484-1490, 1496), one
+#   element under each reading of kk:t144-float-comparisons. Which value it names is t144's point
+#   float-infinity-token-order, decided ends: the value above every other value of binary64.
+#   The default-mode end. Under t143's decided signed-limits (parameter float-floor-infinity) an infinite
+#   operand of floorFloat gives itself, so floor(Infinity) is the value the token Infinity names under
+#   ends. The end is {c(Infinity)}, the [default_end] below, the token written in its one spelling
+#   Infinityp53x11.
+#   The strict end (DEEPREVIEW Q23 (a); ../SCHEMA.md 2.3, "Which list an assignment gives"). floor is
+#   total, so floor(Infinity) has a value under every reading, and its functional axiom makes that value
+#   one element. The next lowest integer (1583-1584) supplies no datum at an infinity, so the text states
+#   none (t143's reason), and t143's readings part there: signed-limits gives the operand,
+#   nan-and-negative-zero a NaN, and rest the value an interpretation gives. Th_∅ names no value, and the
+#   most decided list it fixes is [c(floor(Infinity))], the start held as written, which denotes the
+#   finals in every model under every reading. So no point of t143 or of t144 parts the end, and the
+#   strict end is that list, exact.
+#   c is the one counted symbol (native/tools/countopen.ts): no step writes it, and the start holds it at
+#   the top, below no function, so neither rule 1 nor rule 2 asks its count.
+#   The two ends differ by meaning (EXACT_STRICT_DEFAULT). Under nan-and-negative-zero floor(Infinity) is a
+#   NaN, and the strict list then denotes c of it, which c(Infinity) is not, a NaN being no infinity and c
+#   one-to-one.
+#   The default end rests on each key its defaults names:
+#   - float-floor-infinity: under nan-and-negative-zero the end is c of a NaN in every model, and under
+#     rest it is c of another value in some, so {c(Infinity)} fails there.
+#   - float-infinity-token-order: signed-limits gives an infinite operand back, and that the token Infinity
+#     names the infinity is t144's point (a8's ruling Q25, 2026-12-11, at c4524). Under t144's rest the
+#     token names a value that the interpretation gives, in some model a finite one such as 2.5, and then
+#     floor of it is no longer that value (2.0), while c(Infinity) is c of 2.5. So {c(Infinity)} fails
+#     there.
+#   So the control witnesses both points (n1/README.md, "N1: open points met", clause 3).
+#   What this control tells. A kore.k that gives floorFloat a NaN at an infinity (the mutant
+#   t143-floor-infinity-nan-and-negative-zero-taken) ends at c of a NaN, or at a ticket, and one that
+#   leaves the value unnamed (t143-floor-infinity-rest-taken) at c(floor(Infinity)), not at c(Infinity).
+
+[inputs]
+DEF = { "$file" = "c5873-strictsweep3-t143-floor-infinity-held.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5873-STRICTSWEEP3-T143-FLOOR-INFINITY-HELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
