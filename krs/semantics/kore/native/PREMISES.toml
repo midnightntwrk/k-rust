@@ -1447,3 +1447,5 @@ t30-kept-unwritable-passed = ["final"]
 t141-thin-format-pair-matched = ["numbers"]
 t399-inj-link-written-pair-taken = ["conventions"]
 t405-no-width-non-function-rest = ["hooks"]
+# KRULES (a8's ruling on DEEPREVIEW Q35, (c)): the edit drops the guard; no control has the case (listed as missing).
+t454-census-parted-width-unread = ["numbers"]

@@ -10291,3 +10291,11 @@ misunderstanding = '''KRULES (kore.k section 16, rule [t405-no-width-function-on
   file = "kore.k"
   find = '''  rule [t405-no-width-function-only]: noWidthFn(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => fnAttr(At, F)'''
   replace = '''  rule [t405-no-width-function-only]: noWidthFn(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => true'''
+
+[[mutation]]
+id = "t454-census-parted-width-unread"
+misunderstanding = '''KRULES (kore.k section 16, rule [t454-census-parted-width]; a8's ruling on DEEPREVIEW Q35, (c)): an instance of an MInt variant or MINT hook at SortMInt{X}, X's name writing no width and MInt literals of two suffixes at SortMInt{X}, is read at each application's own argument literal's width. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2), (4) (an instance is tested by its sorts, and getMInt{X} has one signature; a sort at which literals of two suffixes sit is not ruled) with t800 (8), t829 (9) and kk:t427-mint-literal-width (4): the ticket KK-WAVE0-S2-MINT-WIDTH. The edit drops the guard. Killer: none; no control holds the case (KRULES; listed as missing). [premise: numbers]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
+  replace = '''    => false andBool nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''

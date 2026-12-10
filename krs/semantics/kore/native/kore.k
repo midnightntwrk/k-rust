@@ -30453,6 +30453,22 @@ module KORE-NATIVE
               atWidthIn(cxAt(Cx), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),   // atWidthIn: MINTCENSUS, section 11
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  // An instance one of whose sort arguments X writes no width by its name and has MInt literals of
+  // two suffixes at SortMInt{X} (the census's rwUnruled, MINTCENSUS): t454 [ruling.kore] (4) gives X a
+  // width at each suffix and rules no instance there, t800 (8), t829 (9) and kk:t427-mint-literal-width
+  // (4) leave it open, and t454 (2) tests an instance by its sorts, so a width per application is no
+  // sentence's (a8's ruling on DEEPREVIEW Q35, (c)): ticketMIntWidth, before any value is read
+  // (KRULES). PARAM2's getMInt and updateMInt read the same test (listMIntParamAt, below).
+  rule [t454-instance-width-unruled]: mintParamAt(Cx, _, `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(_:KorePatterns))
+    => evStop(unsupported(ticketMIntWidth()))
+    requires instUnruled(cxAt(Cx), Ss) [priority(45)]
+  syntax Bool ::= instUnruled(Map, KoreSorts)   [function, total, symbol(instUnruled)]
+                | paramUnruled(Map, KoreSort)   [function, total, symbol(paramUnruled)]
+  rule instUnruled(_, .KoreSorts) => false
+  rule instUnruled(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => paramUnruled(At, S) orBool instUnruled(At, Ss)
+  rule [t454-census-parted-width]: paramUnruled(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
+    => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled
+  rule paramUnruled(_, _) => false [owise]
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E
   rule mintParamAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: mintParamApp admits none
@@ -30485,7 +30501,9 @@ module KORE-NATIVE
   // value is section 12's (KDLIST: listAt, listVal, mGetAt, mUpdAt, with kk:t456-list-mint-variants-
   // off-range's rules and decided policy unchanged). The index's width and unsigned reading are its
   // literal's (t454 reason (6), kk:t427-mint-literal-width (4)); nothing is read from the instance's
-  // sort beyond the test, as at a declaration without sort parameters. Neither hook's value writes the
+  // sort beyond the test, as at a declaration without sort parameters, save that an instance at an X
+  // with MInt literals of two suffixes answers ticketMIntWidth (a8's ruling on DEEPREVIEW Q35, (c);
+  // rule t454-instance-width-unruled). Neither hook's value writes the
   // symbol: getMInt's is an item of the list, updateMInt's the list's own term. Not read here, each
   // keeping the gate's ticketParam: an instance that fails the test (kk:t207-hook-result-sort's point),
   // another number of sort arguments (paramCount), and the symbol in a left side.
@@ -30526,6 +30544,8 @@ module KORE-NATIVE
   rule listMIntParamAt("LIST.sizeMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps))
     requires F in_keys(cxSy(Cx))
+  rule listMIntParamAt(H, Cx, _, _, _, _:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) => evStop(unsupported(ticketMIntWidth()))
+    requires (H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt") andBool instUnruled(cxAt(Cx), Ss) [priority(45)]   // Q35 (c), at mintParamAt's rule t454-instance-width-unruled
   rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) => collAt(H, Cx, Sg, Stk, Th, F, Ps) [owise]
 
   // ---------------------------------------------------------------- PARAM5, PARAM6: a MINT hook at an instance of no width
