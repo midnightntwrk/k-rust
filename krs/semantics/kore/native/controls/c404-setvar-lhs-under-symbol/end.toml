@@ -28,8 +28,11 @@ What kore.k computes. Since KDALSET (kore.k section 2a, rule [t411-model-conditi
 left side whose set variable occurrences are reached through symbol applications and \and alone is
 read as the rule with each occurrence a fresh element variable, c(x1, x2) => b, which the matcher
 reads as any rule. Before it the answer was the construct ticket KK-SETVAR-LHS. Taken outside the
-step (t411's outside-step, mutation t411-outside-step-taken-positive) r gives no step and c(a, b)
-is final; with the occurrences linked (mutation t411-set-variable-occurrences-linked) r's left side
+step and dropped (mutation t411-outside-step-taken-positive), r gives no step and the mutant answers
+c(a, b) final. Under t411's reading outside-step, r still holds at every valuation, so at
+@X = {a's element} it requires c(a, a) to have a successor in b, and the closure at SortS{}, formed
+over no rule, lets nothing step: the text has no model under that reading (k-rust-a8's Q46,
+2026-12-11); with the occurrences linked (mutation t411-set-variable-occurrences-linked) r's left side
 is c(x, x), which binds one variable to the apart a and b, and r gives c(a, b) no step to b.
 The end: {b}.
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
@@ -39,7 +42,7 @@ A rewrite axiom's right side writes the b term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
-The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds another end where r is no rule of the step), joins the open set, as ENDCHECK converted c118 and c187.
+The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds no model where r is no rule of the step), joins the open set, as ENDCHECK converted c118 and c187.
 '''
 
 [[end]]

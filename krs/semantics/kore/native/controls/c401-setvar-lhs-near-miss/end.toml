@@ -16,12 +16,19 @@ is a rule of the step, a step an instance of it at some valuation, @X included.
 The step. r's left side at @X = V is c's element met with V, never more than c's set, whatever V
 holds: no valuation's left side holds a's element, a and c being stated apart. So a has no step,
 and a is final (kk:t06-final-configuration).
-The end does not rest on that decision: under t411's other reading, outside-step, r is no rule of
-the step, no rule applies to a, and a is final as well.
-The end: {Lbla{}()}. A reading that let the set variable widen the left side (the conjunction read
+The end rests on that decision. Under t411's other reading, outside-step, r is no rule of the step
+but still holds at every valuation (t411 reason (2)), so at @X = {c's element} it requires c to have
+a successor in b. The closure at SortS{} is formed over K's rules there, of which there are none, so it
+lets nothing step and denies that successor: the text has no model (k-rust-a8's Q46, 2026-12-11).
+The two readings give different ends, so the strict end is open on t411 (SCHEMA.md 2.3); the default
+end, under model-condition, is {Lbla{}()} (DEEPREVIEW K123, K05-04). A reading that let the set variable widen the left side (the conjunction read
 as its set variable alone, which at the whole carrier holds every element) would step a to b and
 end {b}.
 '''
 
 [[end]]
+open = ["kk:t411-rewrite-free-set-variable"]
+
+[default_end]
 finals = ["Lbla{}()"]
+defaults = { rewrite-free-set-variable = "model-condition" }

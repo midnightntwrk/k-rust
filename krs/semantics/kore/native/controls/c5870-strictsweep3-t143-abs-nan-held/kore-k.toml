@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5870-strictsweep3-t143-abs-nan-held.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane STRICTSWEEP3: a witness of kk:t143-float-special-operands's point abs-nan with no step, so that
+#   no count parts the end (c1766-kdfollowb-t143-abs-nan witnessed it until a8's joint-bearing ruling of
+#   2026-12-11 took t143 out of its open set; its step writes the c-term, and its strict end stays open on
+#   the count).
+#   The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); abs declared with
+#   hook{}("FLOAT.abs") at (F) : F and isNaN with hook{}("FLOAT.isNaN") at (F) : B, each function{}() and
+#   total{}(), with the functional axiom kompile writes for a symbol declared total, as K's text declares
+#   absFloat and isNaN (domains.md:1608, 1544); a constructor c of one argument at B, K-shaped (its
+#   one-value, one-to-one and no-junk axioms); and no rewrite axiom. The start is c(isNaN(abs(NaN))), NaN a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): F is Float's domain and B
+#   Bool's by their sort hooks, and abs and isNaN pass t405 (2)'s test at the sorts K's text states
+#   FLOAT.abs and FLOAT.isNaN at.
+#   No rule applies, so in every model the finals are exactly the states the start denotes
+#   (kk:t06-final-configuration).
+#   The literal. NaN has no suffix, so it names a NaN of binary64 (kk:t90-float-literal-forms (3)).
+#   The default-mode end. Under t143's decided abs-nan (parameter float-abs-nan) absFloat at a NaN is a NaN
+#   of the operand's format, binary64, which NaN datum not said (t143 (c) of absFloat). isNaN is true at
+#   every NaN, whichever datum it is, so isNaN(abs(NaN)) is true. The end is {c(true)}, the [default_end]
+#   below.
+#   The strict end (DEEPREVIEW Q23 (a); ../SCHEMA.md 2.3, "Which list an assignment gives"). abs is total,
+#   so abs(NaN) has a value under every reading, and its functional axiom makes that value one element;
+#   isNaN is total as well, so isNaN(abs(NaN)) is one Bool in every model. No sentence states absFloat's
+#   value at a NaN, which is no number (t143 (c) of absFloat), and t143's readings part there: abs-nan
+#   gives a NaN, and rest gives the value an interpretation gives, a NaN in some models and a number in
+#   others. So isNaN(abs(NaN)) is true in some models and false in others. Th_∅ names no value, and the
+#   most decided list it fixes is [c(isNaN(abs(NaN)))], the start held as written, which denotes the
+#   finals in every model under every reading. So no point of t143 parts the end, and the strict end is
+#   that list, exact.
+#   c is the one counted symbol (native/tools/countopen.ts): no step writes it, and the start holds it at
+#   the top, below no function, so neither rule 1 nor rule 2 asks its count.
+#   The two ends differ by meaning (EXACT_STRICT_DEFAULT). Under rest, in a model where abs(NaN) is a
+#   number, isNaN of it is false, and the strict list denotes c(false), which c(true) is not, the two Bools
+#   being two elements and c one-to-one.
+#   The default end rests on float-abs-nan, the one key its defaults names: under rest {c(true)} fails in
+#   such a model. It rests on no other decision. Whatever NaN datum or data the literal NaN names
+#   (kk:t90-float-literal-forms's points nan-literal-identity and nan-literal-sign), abs-nan gives a NaN
+#   there, and isNaN is true at it. So the control witnesses abs-nan (n1/README.md, "N1: open points met",
+#   clause 3).
+#   What this control tells. A kore.k that leaves absFloat unnamed at a NaN (the mutant
+#   t143-abs-nan-rest-taken) ends at c(isNaN(abs(NaN))), or at a ticket, not at c(true).
+
+[inputs]
+DEF = { "$file" = "c5870-strictsweep3-t143-abs-nan-held.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5870-STRICTSWEEP3-T143-ABS-NAN-HELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

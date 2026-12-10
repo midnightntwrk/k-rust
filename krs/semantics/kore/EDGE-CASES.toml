@@ -459,7 +459,7 @@ trigger = "Native kore.k gaining FLOAT and STRING.string2float (native/HOOK-PLAN
 
 [[edge]]
 id = "t471-float2string-spelling"
-subject = "Float2String(Float) (total): one string of Float's syntax per Float, which the text names none of (t14's shape), with String2Float of it the Float itself, so injective (the two zeros, 1.0 and 1.0f, two NaN data get two strings; the suffix names the format); ordinary values and infinities have such a string under both of t90's readings; at the zeros and NaN the round trip asks every datum of a format to be some literal's value (a model shown at the zeros, not at NaN)."
+subject = "Float2String(Float) (total): one string of Float's syntax per Float, which the text names none of (t14's shape), with String2Float of it the Float itself, so injective (the two zeros, 1.0 and 1.0f get two strings; the suffix names the format); ordinary values and infinities have such a string under both of t90's readings; at the zeros and NaN the round trip asks every datum of a format to be some literal's value, which with t90 (3) leaves each format one NaN datum, its NaN literal's element (a model shown at the zeros and at NaN; Q47)."
 found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its Float2String point"
 ruling = "kk:t471-float2string-spelling"
 reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.float2string is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."

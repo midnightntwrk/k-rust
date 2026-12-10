@@ -692,7 +692,7 @@ strict = false
 "kk:t818-kore-anywhere-apart#written-only" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "no-mutant" }
 "kk:t819-float-root-off-domain#exact-value-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "no-mutant" }
 "kk:t819-float-root-off-domain#operand-sign" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["no-mutant", "no-citing-rule"] }
-"kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = ["kill-unrecorded", "no-citing-rule"] }
+"kk:t824-float-log-tan-asin-acos-operands#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t824-float-log-tan-asin-acos-operands#unnamed-or-none" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t825-float-exponent-subnormal#exponent-emin" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }
 "kk:t825-float-exponent-subnormal#exponent-leading-bit" = { status = "uncovered", waits_on = "FLOATSLICE", gap = "kill-unrecorded" }

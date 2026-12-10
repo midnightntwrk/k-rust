@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c401-setvar-lhs-near-miss.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -15,9 +16,12 @@
 #   The step. r's left side at @X = V is c's element met with V, never more than c's set, whatever V
 #   holds: no valuation's left side holds a's element, a and c being stated apart. So a has no step,
 #   and a is final (kk:t06-final-configuration).
-#   The end does not rest on that decision: under t411's other reading, outside-step, r is no rule of
-#   the step, no rule applies to a, and a is final as well.
-#   The end: {Lbla{}()}. A reading that let the set variable widen the left side (the conjunction read
+#   The end rests on that decision. Under t411's other reading, outside-step, r is no rule of the step
+#   but still holds at every valuation (t411 reason (2)), so at @X = {c's element} it requires c to have
+#   a successor in b. The closure at SortS{} is formed over K's rules there, of which there are none, so it
+#   lets nothing step and denies that successor: the text has no model (k-rust-a8's Q46, 2026-12-11).
+#   The two readings give different ends, so the strict end is open on t411 (SCHEMA.md 2.3); the default
+#   end, under model-condition, is {Lbla{}()} (DEEPREVIEW K123, K05-04). A reading that let the set variable widen the left side (the conjunction read
 #   as its set variable alone, which at the whole carrier holds every element) would step a to b and
 #   end {b}.
 

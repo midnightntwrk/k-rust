@@ -148,6 +148,8 @@ t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
 t423-condnf-nojunk-inj-passed-taken = ["ends"]
+# N3S6: a final's predicates written as the split spelled them, not in the canonical form its state is.
+t423-condnf-pred-canon-dropped = ["order"]
 # CARRIERBOUND: the apart count (cbPick, read by FORCEDEQ's pigeonhole since P3CUT2 retired rule
 # t842-carrier-bound-nomodel) counting the valued patterns with no written apartness.
 t842-carrier-bound-apart-dropped-taken = ["ends"]
@@ -249,6 +251,8 @@ t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
 t100-unit-shape-no-form-law-cell = ["defaults"]
+t100-erratum-any-shape = ["errata"]
+t406-shape-no-form-law-cell = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
@@ -654,6 +658,8 @@ t451-greatest-first-taken-lists = ["defaults"]
 t451-lists-in-kore-order = ["silent"]
 t451-lists-refused-at-two = ["silent"]
 t451-values-refuses-when-one-value = ["defaults"]
+t451-choice-member-apart-taken = ["silent"]
+t451-choice-one-value-unread = ["silent"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
 "t407-overload-equal-covered-only-taken" = ["defaults"]
@@ -1133,8 +1139,8 @@ t141-isnan-unnamed-nan-unnamed = ["hooks"]
 t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
-# BOUNDALIAS (K005): an undeclared unit attribute read as adding no mark at t100 (4)'s erratum condition (KDSMALL2's reading, now a regression mutant).
-unit-undeclared-no-mark = ["errata"]
+# ERRATA2B (a8, 2026-12-11): an undeclared unit attribute read as marking its symbol at t100 (4)'s erratum condition (K005's reading, BOUNDALIAS to ERRATA2B).
+t100-undeclared-unit-marks = ["errata"]
 # KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
 # outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
 t815-not-valid-taken = ["defaults"]
