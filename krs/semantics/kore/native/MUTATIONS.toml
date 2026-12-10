@@ -4595,11 +4595,11 @@ misunderstanding = "A probe, no reading: each spelling of a token Infinity is it
 
 [[mutation]]
 id = "t144-infinity-token-number-rest-taken"
-misunderstanding = "kk:t144-float-comparisons's reading rest is taken at a match: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, finite ones among them, so whether it names the datum a number literal below its format's rounding threshold names is open per interpretation, against the registry's decided ends (parameter float-infinity-token-order: the token names its format's infinite value, which isInfiniteFloat, a function, domains.md:1541, tells from every finite datum; a8's ruling of 2026-11-30 (b)). The edit is at the rule t144-infinity-token-number-apart (kore.k, FLOATSLICE, fInfNum): the match is undecided, open on t144. native/controls/c2940-small3-t144-infinity-token-number-apart tells it apart, but by no value yet: {g} under the default; taken, KK-EQ-OPEN-SET-PARTIAL (krust krun of the mutant's own kcompile on mac-worker and answer.ts, SMALL3), kore.k writing no end open on a point met at a match. That is a ticket answer of the mutant, so by a8's OVERASK ruling no kill by meaning until kore.k writes such an end (as t741-unparsekore-rest-taken waits); c2939 gives its end under it"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at a match: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, finite ones among them, so whether it names the datum a number literal below its format's rounding threshold names is open per interpretation, against the registry's decided ends (parameter float-infinity-token-order: the token names its format's infinite value, which isInfiniteFloat, a function, domains.md:1541, tells from every finite datum; a8's ruling of 2026-11-30 (b)). The edit is at the rule t144-infinity-token-number-apart (kore.k, FLOATSLICE, fInfNum): the match is undecided. Under rest the finals differ between interpretations ({g}, {e, g} or {f, g} at c2940), so the strict end is t144's open point; kore.k writes no open end for a point met at a match without a fork, so the edit leaves the match undecided with the token's ticket, KK-WAVE0-S2-FLOAT-INFINITY (KTIDY, 2026-12-11: until then it named the open point through openAt, which kore.k answered as the ticket KK-EQ-OPEN-SET-PARTIAL; openAt is deleted). native/controls/c2940-small3-t144-infinity-token-number-apart kills it on an owed value: inside the boundary (native/BOUNDARY.toml, native/OWED.toml) its end is {g}, and a ticket against an owed value is a kill (DECISIONS.md, \"Mutation kills on owed values\", Q30). c2939 gives its end under it"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-token-number-apart]: fInfNum() => apart'''
-  replace = '''rule [t144-infinity-token-number-apart]: fInfNum() => undecided(openAt(SetItem("kk:t144-float-comparisons")))'''
+  replace = '''rule [t144-infinity-token-number-apart]: fInfNum() => undecided(unsupported(ticketFloatInfinity()))'''
 
 [[mutation]]
 id = "t90-out-of-range-literal-rest-taken"
@@ -4659,13 +4659,20 @@ misunderstanding = "kk:t529-string2token-hooked-sort's reading no-model is taken
   find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
   replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evNoModel'''
 
-[[mutation]]
-id = "t529-rest-taken"
-misunderstanding = "kk:t529-string2token-hooked-sort's reading rest is taken: the text does not choose, the value at a string that is no literal of the sort's token syntax being one unnamed element of the sort or the point having no model, per interpretation, so only what holds under both is a consequence, and off the literals nothing does (against the registry's decided default unnamed-element, parameter string-to-token-no-element). The edit is at the labelled rule t529-unnamed-element (kore.k section 17, STR2TOK, tokEv at hTokOff), whose right side becomes the point named open there, evStop(openAt(SetItem(\"kk:t529-string2token-hooked-sort\"))): the end under one interpretation is the finals, under the other no model, so the point parts the end. A residual of unknown definedness (hRest, as t207-free-off-sort-rest-taken writes a some-or-none rest) would not express the reading: with the one-value fact written the residual is one element, and its ends are the default's (measured: krust krun of that edit's kcompile on c1261 answered the default's end), so the no-model interpretation would be dropped. native/controls/c1261-str2tok-t529-hooked-values kills it: under the default go ends {c(7, 7, s2n(\"abc\"), true, s2b(\"maybe\"), x1, s2v(\"1x\"))}, the three off-literal applications unnamed values; taken, unsupported(\"KK-EQ-OPEN-SET-PARTIAL\"), the point named open with no fork run to its ends (krust krun of the mutant's own kcompile, answer.ts --expect: differs)"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evHookUnnamed'''
-  replace = '''rule [t529-unnamed-element]: tokEv(_, hTokOff) => evStop(openAt(SetItem("kk:t529-string2token-hooked-sort")))'''
+# t529-rest-taken is retired (KTIDY, 2026-12-11). It took kk:t529-string2token-hooked-sort's
+#   reading rest at the rule t529-unnamed-element: per interpretation the value of STRING.string2token
+#   off the sort's literals is one unnamed element of the sort, or the point has no model. Its edit
+#   named the point open there, evStop(openAt(SetItem("kk:t529-string2token-hooked-sort"))), which
+#   kore.k answered as the ticket KK-EQ-OPEN-SET-PARTIAL; openAt and that ticket are deleted, since no
+#   rule of kore.k builds openAt. By meaning the reading gives the default's end: an interpretation
+#   with no model adds no model to the text's, so every model of the text under rest has the unnamed
+#   element, and a value claims its finals in every model (OBLIGATIONS.md T3; DECISIONS.md, "Only
+#   `nomodel` claims anything about model existence"). The row's own note measured the same of a
+#   residual edit (hRest): its ends are the default's. So a faithful edit is equivalent, and an edit
+#   that stops at a ticket there only asks more (a8's OVERASK): its killer,
+#   native/controls/c1261-str2tok-t529-hooked-values, is outside the boundary (native/BOUNDARY.toml),
+#   where a ticket is no kill. The no-model reading alone stays t529-no-model-taken. Its PREMISES.toml
+#   row (defaults) went with it.
 
 [[mutation]]
 id = "t766-only-dvs-taken"
