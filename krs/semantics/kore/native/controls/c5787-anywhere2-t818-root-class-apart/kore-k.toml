@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5787-anywhere2-t818-root-class-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   ANYWHERE2 (2026-12-10): the inside witness of kk:t818-kore-anywhere-apart.
+#   The text: sorts S and T; constants a, b and c of S carrying constructor{}(); f at (S) : S carrying
+#   anywhere{}() and neither function{}() nor constructor{}(), as kompile declares an anywhere
+#   production; st at (S) : T and bad of T carrying constructor{}(). Written: the one-value sentence of
+#   each symbol, the one way of f and of st, the no confusion of a, b and c pairwise and of st and bad,
+#   the no junk of S (a, b, c and f's terms) and of T; the rewrite axiom st(a) => bad; and the anywhere
+#   rule f(a) => c as the equation kompile writes for one, \implies(\in(X0, a), f(X0) = \and(c, \top))
+#   carrying the axiom attribute anywhere{}(). No sentence states f's terms apart from a, b or c.
+#   The start is st(f(b)).
+#   The value. f(b) is one element of S (its one-value sentence). The equation's premise asks X0 = b in
+#   a, and a and b are apart (written), so it says nothing of f(b): f(b) denotes its own element.
+#   The step. The rule's left side holds where f(b) is a's element.
+#   - Under t818's congruence-apart, the registry's decided default (row kore-anywhere-apart): f carries
+#     no function{}() and no constructor{}() and heads the left side of an equation carrying
+#     anywhere{}(), so a ground term built from f and S's constructors is one element with another
+#     exactly where the congruence the anywhere equations generate relates them. That congruence
+#     changes a term's root head only by the equation applied at the root, whose sides are rooted at f
+#     and c: every term it relates to an f-term is rooted at f or c (t818 (7), f's root class {f, c}),
+#     so no a-term is related to f(b), and f(b) and a are apart. The left side does not hold, no other
+#     rewrite axiom is written, and the start is final (kk:t06-final-configuration): the end is
+#     {st(f(b))}.
+#   - Under t818's written-only, nothing states f(b) apart from a: the interpretation sending f(b) to a
+#     (and f(a) to c, f(c) to b) satisfies every written sentence, as does the term model modulo the
+#     congruence. Whether the step is taken is the unstated fact of kk:t423-unstated-fact-conditional-end,
+#     and the end is the conditioned list of bad and the start.
+#   Both readings have models (the entry's (6)). The strict end is open on kk:t818-kore-anywhere-apart;
+#   the default end, under congruence-apart, is the start.
+#   What this control tells. kore.k reads the anywhere equation (rule t818-anywhere-equation-read) and
+#   records f apart from a and b by root class (rule t818-root-class-apart); mutation
+#   t818-written-only-taken records no pair. c, inside f's root class, is not asked here.
+
+[inputs]
+DEF = { "$file" = "c5787-anywhere2-t818-root-class-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5787-ANYWHERE2-T818-ROOT-CLASS-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblst\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

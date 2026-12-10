@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 685.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 686.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 programs = [
@@ -595,6 +595,7 @@ programs = [
   "native/controls/c5777-n1c-t330-ctor-over-function-mark-oneway/kore-k.toml",
   "native/controls/c5785-p3cut5-t330-written-apart-decides/kore-k.toml",
   "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml",
+  "native/controls/c5787-anywhere2-t818-root-class-apart/kore-k.toml",
   "native/controls/c5795-n3s4-t469-nonpair-range-element/kore-k.toml",
   "native/controls/c580-collslice-list-range-push/kore-k.toml",
   "native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml",
