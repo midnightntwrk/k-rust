@@ -2180,11 +2180,11 @@ endmodule
             ("leaf-req-sc-flip", "leaf-pos", "I >Int 0", "I >=Int 0"),
             // 2. `requires` edit on `[function, total]` `leaf2Fn` with `[owise]` sibling,
             //    transitive caller `mid2Fn`, and `Map` usage (`p_map_neg`): strips `total` from
-            //    both `leaf2Fn` and `mid2Fn` without flipping short-circuit flags. Unaffected
-            //    programs (`p_plain`, `p_other_zero`) must be pruned; `p_mid2_*` and `p_map_neg`
-            //    must run live.
+            //    both `leaf2Fn` and `mid2Fn` without flipping short-circuit flags. It withdraws
+            //    claims, so it prunes nothing (C2 fails closed) and every program runs live.
             ("leaf2-req-weaken", "leaf2-pos", "I >Int 0", "I >=Int 0"),
-            // 3. Pure RHS edit on `otherFn` `[owise]` sibling.
+            // 3. Pure RHS edit on `otherFn` `[owise]` sibling: withdraws `total` from `otherFn`,
+            //    so it prunes nothing (C2 fails closed).
             ("other-ow-rhs", "other-ow", "I +Int 2", "I +Int 3"),
             // 4. Guard weakening on rewrite rule `r-guarded`.
             ("guarded-weaken", "r-guarded", "I >Int 0", "I >=Int 0"),
@@ -2228,13 +2228,19 @@ endmodule
         pruned_programs("leaf-req-sc-flip").is_empty(),
         "short-circuit flip must fail closed with 0 pruned programs"
     );
-    for (mut_id, expected_pruned) in [
-        ("leaf2-req-weaken", "p_plain"),
-        ("leaf2-req-weaken", "p_other_zero"),
-        ("other-ow-rhs", "p_plain"),
-        ("guarded-weaken", "p_plain"),
-        ("plain-rhs", "p_other_zero"),
-    ] {
+    // C2 fails closed: a mutant that withdraws a claim prunes nothing, whatever its programs'
+    // recorded `definedness_trusted` says, since not every reader of a claim records it.
+    // An edit of a `total` function's equation withdraws `total` from it (and from its callers),
+    // so `other-ow-rhs` prunes nothing either.
+    for mut_id in ["leaf2-req-weaken", "other-ow-rhs"] {
+        assert!(
+            pruned_programs(mut_id).is_empty(),
+            "{mut_id}: a mutant that withdraws `total` must fail closed with 0 pruned programs: {:#}",
+            mutation(&pruned_doc, mut_id)
+        );
+    }
+    for (mut_id, expected_pruned) in [("guarded-weaken", "p_plain"), ("plain-rhs", "p_other_zero")]
+    {
         let pruned = pruned_programs(mut_id);
         assert!(
             pruned.iter().any(|p| p == expected_pruned),

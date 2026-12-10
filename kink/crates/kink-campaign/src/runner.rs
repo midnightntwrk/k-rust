@@ -4896,7 +4896,9 @@ fn prepare_mutant(
             has_observation,
         )
     } else {
-        crate::selection::PrunePlan::Ineligible
+        crate::selection::PrunePlan::Ineligible(
+            "the mutant's runs are not shared, or the baseline's load is unavailable",
+        )
     };
     let prepared = MutantRuns::shareable(&runtime).then(|| {
         Arc::new(PreparedMutant {
@@ -10626,7 +10628,7 @@ mod tests {
                     runtime: Runtime::prepare(&campaign, &total_side).unwrap_or_else(|_| panic!()),
                     ground_witness: edit.clone(),
                     edit,
-                    prune_plan: crate::selection::PrunePlan::Ineligible,
+                    prune_plan: crate::selection::PrunePlan::default(),
                     prepared: None,
                 };
                 let mut observations = BaselineObservations {

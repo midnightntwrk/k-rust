@@ -87,13 +87,15 @@
 //! Agreement pruning ([`PrunePlan`]) is the one place where coverage decides an outcome: a pruned
 //! program is folded as `Agree` without running the mutant. It does not read the sets above as a
 //! witness of the edit. It reads k-rust's `matched` with `tie_matched` (the matches made in
-//! speculative same-priority checks and SMT summaries) and `definedness_trusted`, and it is
-//! eligible only for edits under which a rule the run never matched cannot take a step the
-//! baseline did not take: an edit confined to a `requires`, a right-hand side or an `ensures`,
-//! a deletion, or an `owise` sibling whose only change is the premise its edited competitors
-//! induce. It refuses every left-hand side edit (which could match where the old rule did not),
-//! every attribute edit (which could move the rule in its site's trial order, where an undecided
-//! match blocks lower priority groups and `offered` is not collected), and every added rule.
+//! speculative same-priority checks and SMT summaries), and it is eligible only for edits under
+//! which a rule the run never matched cannot take a step the baseline did not take: an edit
+//! confined to a `requires`, a right-hand side or an `ensures`, a deletion, or an `owise` sibling
+//! whose only change is the premise its edited competitors induce. It refuses every left-hand side
+//! edit (which could match where the old rule did not), every attribute edit (which could move the
+//! rule in its site's trial order, where an undecided match blocks lower priority groups and
+//! `offered` is not collected), every added rule, and every mutant that withdraws a claim: a
+//! run's `definedness_trusted` names only the definedness claims an instrumented reader noted, so
+//! it cannot show that the run relied on none of them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1143,11 +1145,11 @@ fn collect_module_changed<'s>(
 ///
 /// When [`Self::Eligible`] is returned, any comparable ground baseline program `P` whose baseline
 /// run was complete, had no ticket (`!has_ticket`), had no open observation horizon, recorded
-/// complete `tie_matched` (with no unmapped tie ids) and `definedness_trusted` telemetry, satisfies
-/// `(P.matches ∪ P.tie_matched) ∩ dirty_sentences == ∅`, and satisfies
-/// `P.definedness_trusted ∩ withdrawn_symbols == ∅` executes the exact same rewrite and equation
-/// trace on the mutant and must agree.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// complete `tie_matched` (with no unmapped tie ids) and `definedness_trusted` telemetry, and
+/// satisfies `(P.matches ∪ P.tie_matched) ∩ dirty_sentences == ∅` executes the exact same rewrite
+/// and equation trace on the mutant and must agree. An eligible mutant withdraws no claim, so it
+/// runs on the baseline's definedness facts.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PrunePlan {
     Eligible {
         /// Baseline sentences that a prunable program must not have matched or tie-matched:
@@ -1156,13 +1158,20 @@ pub enum PrunePlan {
         /// flagged by `DefinitionExclusions` short-circuit analysis.
         dirty_sentences: BTreeSet<SentenceRef>,
         /// KORE symbol names whose `total`/`functional` claims were withdrawn (or that dropped
-        /// out of `data_heads` on the mutant). A prunable program must not have relied on any of
-        /// these in `definedness_trusted` (which also covers irreducible leaf symbols).
+        /// out of `data_heads` on the mutant). Always empty while [`Self::of`] refuses every
+        /// mutant that withdraws a claim (C2); [`Self::prunes`] still reads it against
+        /// `definedness_trusted`, for a plan built by hand.
         withdrawn_symbols: BTreeSet<String>,
     },
-    /// Pruning is disabled for this mutant (fallback: run all candidates normally).
-    #[default]
-    Ineligible,
+    /// Pruning is disabled for this mutant (fallback: run all candidates normally), for the
+    /// reason given: the first gate of [`Self::of`] the mutant failed.
+    Ineligible(&'static str),
+}
+
+impl Default for PrunePlan {
+    fn default() -> Self {
+        Self::Ineligible("no plan was computed")
+    }
 }
 
 impl PrunePlan {
@@ -1233,7 +1242,16 @@ impl PrunePlan {
         //    may be withdrawn. Non-definedness withdrawals (`injective`, `smt-hook`, `smtlib`,
         //    `smt-lemma`, `simplification`) alter semantics outside recorded rule coverage.
         if !ground_reading_is_as_written(claims.withdrawn.iter().map(|c| c.key.as_str())) {
-            return Self::Ineligible;
+            return Self::Ineligible("a claim other than a definedness claim is withdrawn");
+        }
+        // Fail closed on every withdrawn claim (C2). A run records the `total` and `functional`
+        // claims it relies on (`definedness_trusted`) only where a reader notes them, and the
+        // readers of a symbol's definedness are not all instrumented, nor are the load-time facts
+        // derived from it; so no recorded run can show that it relied on no withdrawn claim. A
+        // mutant that withdraws none runs on the baseline's claims, and its plan needs no such
+        // record. Making the record complete by construction is filed (AGREEPRUNE2, C2 (a)).
+        if !claims.withdrawn.is_empty() {
+            return Self::Ineligible("the mutant withdraws a claim");
         }
 
         // 2. Definition & load-time analysis gate (exhaustive diff of all exclusions, load-time
@@ -1241,10 +1259,10 @@ impl PrunePlan {
         if !baseline_exclusions.monotone_for_prune(mutant_exclusions)
             || !mutant_def.load_record_clean()
         {
-            return Self::Ineligible;
+            return Self::Ineligible("the load-time analysis differs");
         }
         let Some(mut withdrawn_symbols) = baseline_def.load_analysis_diff(mutant_def) else {
-            return Self::Ineligible;
+            return Self::Ineligible("the load-time analysis differs");
         };
 
         // 3. Strict edit classification (`baseline` vs `as_written`) and claim-free pipeline parity.
@@ -1259,7 +1277,9 @@ impl PrunePlan {
             )
             || left.macros_kore != cf_art.macros_kore
         {
-            return Self::Ineligible;
+            return Self::Ineligible(
+                "the edit is not a requires, right-hand side or ensures edit of a rule",
+            );
         }
         let baseline_ids: BTreeSet<String> = left.sentence_provenance.keys().cloned().collect();
         let side_ids: BTreeSet<String> = right.sentence_provenance.keys().cloned().collect();
@@ -1283,7 +1303,9 @@ impl PrunePlan {
         let (Ok(left_parsed), Ok(right_parsed)) =
             (baseline.parsed_definition(), as_written.parsed_definition())
         else {
-            return Self::Ineligible;
+            return Self::Ineligible(
+                "the edit is not a requires, right-hand side or ensures edit of a rule",
+            );
         };
         let side_authors = RuleAuthors::of(as_written);
         let baseline_of = sentences_of(baseline_authors);
@@ -1297,7 +1319,9 @@ impl PrunePlan {
             &baseline_of,
             &side_of,
         ) else {
-            return Self::Ineligible;
+            return Self::Ineligible(
+                "the edit is not a requires, right-hand side or ensures edit of a rule",
+            );
         };
 
         // 4. Verify backend-level invariants on paired edits, deleted equations, and induced owise
@@ -1310,7 +1334,7 @@ impl PrunePlan {
         // removed axiom the backend holds anywhere else could change a run that records nothing
         // of it.
         if removed.iter().any(|id| !base_rules.contains_key(id.as_str())) {
-            return Self::Ineligible;
+            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
         }
 
         // Map claim-free mutant SentenceRef sets -> unique_ids (fallback when claim stripping
@@ -1351,17 +1375,17 @@ impl PrunePlan {
 
         for (old_id, new_id, sentences) in &kore_analysis.paired_edits {
             let Some(old_list) = base_rules.get(old_id.as_str()) else {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             };
             if old_list.len() != 1 {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
             let old_rule = old_list[0];
             let Some(new_rule) = lookup_mutant_rule(new_id, sentences) else {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             };
             if !old_rule.pre_matched_monotone_for_prune(new_rule) {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
             if !old_rule.lhs.eq_ignoring_symbol_attrs(&new_rule.lhs) {
                 if !same_as_written {
@@ -1369,7 +1393,7 @@ impl PrunePlan {
                         Some(map) => map,
                         None => {
                             let Ok(cf_parsed) = claim_free.parsed_definition() else {
-                                return Self::Ineligible;
+                                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                             };
                             let mut map = BTreeMap::new();
                             for module in &cf_parsed.modules {
@@ -1383,7 +1407,7 @@ impl PrunePlan {
                                     {
                                         let ax = changed_from_axiom(parameters, pattern, attributes);
                                         if map.insert(uid.to_owned(), ax).is_some() {
-                                            return Self::Ineligible;
+                                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                                         }
                                     }
                                 }
@@ -1408,7 +1432,7 @@ impl PrunePlan {
                                     {
                                         let ax = changed_from_axiom(parameters, pattern, attributes);
                                         if map.insert(uid.to_owned(), ax).is_some() {
-                                            return Self::Ineligible;
+                                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                                         }
                                     }
                                 }
@@ -1418,30 +1442,30 @@ impl PrunePlan {
                         }
                     };
                     let Some(old_ax) = base_axioms.get(old_id.as_str()) else {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     };
                     let Some(cf_ax) = cf_axioms.get(new_rule.attributes.unique_id.as_str()) else {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     };
                     if old_ax.rewrite != cf_ax.rewrite
                         || old_ax.parameters != cf_ax.parameters
                         || has_disallowed_prune_attr(cf_ax)
                     {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     let (Some(old_u), Some(cf_u)) = (
                         prune_unaliased(&strip_owise_not(old_ax)),
                         prune_unaliased(&strip_owise_not(cf_ax)),
                     ) else {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     };
                     let (Some((_, _, old_rest)), Some((_, _, cf_rest))) =
                         (parts(&old_u), parts(&cf_u))
                     else {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     };
                     if old_rest != cf_rest {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                 }
             }
@@ -1449,7 +1473,7 @@ impl PrunePlan {
             if paired_old_to_mut_id.insert(old_id.as_str(), mut_uid).is_some()
                 || !paired_mut_ids.insert(mut_uid)
             {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
         }
 
@@ -1460,27 +1484,27 @@ impl PrunePlan {
         // and add `sentences` to `dirty_sentences`.
         if !kore_analysis.induced_owise.is_empty() {
             if kore_analysis.edited_eq_heads.is_empty() {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
             for (old_id, new_id, head, sentences) in &kore_analysis.induced_owise {
                 if !kore_analysis.edited_eq_heads.contains(head) {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
                 let Some(old_list) = base_rules.get(old_id.as_str()) else {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 };
                 if old_list.len() != 1 {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
                 let old_rule = old_list[0];
                 let Some(new_rule) = lookup_mutant_rule(new_id, sentences) else {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 };
                 if old_rule.requires.eq_ignoring_symbol_attrs(&new_rule.requires) {
                     if !old_rule.eq_for_prune(new_rule, true)
                         || !old_rule.pre_matched_monotone_for_prune(new_rule)
                     {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     if !old_rule.eq_for_prune(new_rule, false) {
                         dirty_sentences.extend(sentences.iter().cloned());
@@ -1492,7 +1516,7 @@ impl PrunePlan {
                         || old_rule.existentials != new_rule.existentials
                         || !old_rule.pre_matched_monotone_for_prune(new_rule)
                     {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     dirty_sentences.extend(sentences.iter().cloned());
                 }
@@ -1500,7 +1524,7 @@ impl PrunePlan {
                 if paired_old_to_mut_id.insert(old_id.as_str(), mut_uid).is_some()
                     || !paired_mut_ids.insert(mut_uid)
                 {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
             }
         }
@@ -1515,18 +1539,18 @@ impl PrunePlan {
         for head in &kore_analysis.edited_eq_heads {
             let key = TermIndex::Symbol(head.as_str().into());
             let Some(base_groups) = baseline_def.function_theory().get(&key) else {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             };
             let mut_groups = mutant_def.function_theory().get(&key);
             let still_has_eq =
                 mut_groups.is_some_and(|g| g.values().any(|rules| !rules.is_empty()));
             if kore_analysis.deleted_eq_heads.contains(head) && !still_has_eq {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
             if let Some(mg) = mut_groups {
                 for prio in mg.keys() {
                     if !base_groups.contains_key(prio) {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                 }
             }
@@ -1541,15 +1565,15 @@ impl PrunePlan {
                 let mut_rules_in_prio = mut_groups.and_then(|mg| mg.get(prio));
                 if kept_base.is_empty() {
                     if mut_rules_in_prio.is_some_and(|rules| !rules.is_empty()) {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     continue;
                 }
                 let Some(mut_rules_in_prio) = mut_rules_in_prio else {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 };
                 if kept_base.len() != mut_rules_in_prio.len() {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
                 for (b_rule, m_rule) in kept_base.into_iter().zip(mut_rules_in_prio.iter()) {
                     let b_id = b_rule.attributes.unique_id.as_str();
@@ -1557,17 +1581,17 @@ impl PrunePlan {
                         if m_rule.attributes.unique_id != expected_mut_id
                             || !matched_paired_old_ids.insert(b_id)
                         {
-                            return Self::Ineligible;
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                         }
                     } else {
                         if !b_rule.eq_for_prune(m_rule, true)
                             || !b_rule.pre_matched_monotone_for_prune(m_rule)
                         {
-                            return Self::Ineligible;
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                         }
                         if !b_rule.eq_for_prune(m_rule, false) {
                             let Some(refs) = baseline_of(b_id) else {
-                                return Self::Ineligible;
+                                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                             };
                             dirty_sentences.extend(refs);
                         }
@@ -1587,7 +1611,7 @@ impl PrunePlan {
                 .collect();
             for key in mutant_def.function_theory().keys() {
                 if !edited_keys.contains(key) && !baseline_def.function_theory().contains_key(key) {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
             }
             for (key, base_groups) in baseline_def.function_theory() {
@@ -1595,22 +1619,22 @@ impl PrunePlan {
                     continue;
                 }
                 let Some(mut_groups) = mutant_def.function_theory().get(key) else {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 };
                 if base_groups.len() != mut_groups.len() {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
                 for ((bp, br), (mp, mr)) in base_groups.iter().zip(mut_groups.iter()) {
                     if bp != mp || br.len() != mr.len() {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     for (a, b) in br.iter().zip(mr.iter()) {
                         if !a.eq_for_prune(b, true) || !a.pre_matched_monotone_for_prune(b) {
-                            return Self::Ineligible;
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                         }
                         if !a.eq_for_prune(b, false) {
                             let Some(refs) = baseline_of(a.attributes.unique_id.as_str()) else {
-                                return Self::Ineligible;
+                                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                             };
                             dirty_sentences.extend(refs);
                         }
@@ -1626,7 +1650,7 @@ impl PrunePlan {
         // its `UNIQUE_ID`).
         for key in mutant_def.rewrite_theory().keys() {
             if !baseline_def.rewrite_theory().contains_key(key) {
-                return Self::Ineligible;
+                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
         }
         for (key, base_groups) in baseline_def.rewrite_theory() {
@@ -1634,7 +1658,7 @@ impl PrunePlan {
             if let Some(mg) = mut_groups {
                 for prio in mg.keys() {
                     if !base_groups.contains_key(prio) {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                 }
             }
@@ -1649,19 +1673,19 @@ impl PrunePlan {
                 let mut_entries = mut_groups.and_then(|mg| mg.get(prio));
                 if kept_base.is_empty() {
                     if mut_entries.is_some_and(|entries| !entries.is_empty()) {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     continue;
                 }
                 let Some(mut_entries) = mut_entries else {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 };
                 if kept_base.len() != mut_entries.len() {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
                 for (b_entry, m_entry) in kept_base.into_iter().zip(mut_entries.iter()) {
                     if b_entry.index != m_entry.index {
-                        return Self::Ineligible;
+                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                     }
                     let b_rule = b_entry.rule.as_ref();
                     let m_rule = m_entry.rule.as_ref();
@@ -1670,17 +1694,17 @@ impl PrunePlan {
                         if m_rule.attributes.unique_id != expected_mut_id
                             || !matched_paired_old_ids.insert(b_id)
                         {
-                            return Self::Ineligible;
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                         }
                     } else {
                         if !b_rule.eq_for_prune(m_rule, true)
                             || !b_rule.pre_matched_monotone_for_prune(m_rule)
                         {
-                            return Self::Ineligible;
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                         }
                         if !b_rule.eq_for_prune(m_rule, false) {
                             let Some(refs) = baseline_of(b_id) else {
-                                return Self::Ineligible;
+                                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                             };
                             dirty_sentences.extend(refs);
                         }
@@ -1692,7 +1716,7 @@ impl PrunePlan {
         // Every paired edit and induced `owise` rule must have been matched in its exact original
         // `(TermIndex, priority)` bucket (no theory migration, duplication, or silent drop).
         if matched_paired_old_ids.len() != paired_old_to_mut_id.len() {
-            return Self::Ineligible;
+            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
         }
 
         // 5. Collect withdrawn `preserves-definedness` rules and any symbol that lost `data_heads`
@@ -1709,7 +1733,7 @@ impl PrunePlan {
                 .next()
                 .is_some()
         {
-            return Self::Ineligible;
+            return Self::Ineligible("the freezers or data facts differ");
         }
         for claim in &claims.withdrawn {
             match claim.key.as_str() {
@@ -1718,16 +1742,16 @@ impl PrunePlan {
                     SentenceOrigin::Baseline(r) => {
                         dirty_sentences.insert(r.clone());
                     }
-                    _ => return Self::Ineligible,
+                    _ => return Self::Ineligible("a non-definedness claim is withdrawn"),
                 },
-                _ => return Self::Ineligible,
+                _ => return Self::Ineligible("a non-definedness claim is withdrawn"),
             }
         }
         let mutant_data_heads: BTreeSet<&str> = mutant_data.head_names().collect();
         for base_head in baseline_data.head_names() {
             if !mutant_data_heads.contains(base_head) {
                 if has_observation {
-                    return Self::Ineligible;
+                    return Self::Ineligible("the freezers or data facts differ");
                 }
                 withdrawn_symbols.insert(base_head.to_owned());
             }
@@ -1778,13 +1802,13 @@ impl PrunePlan {
         };
         for cause in &mutant_exclusions.short_circuit_causes {
             let Some(uid) = cause.rule.id.as_deref() else {
-                return Self::Ineligible;
+                return Self::Ineligible("an edited rule is newly short-circuit flagged");
             };
             if base_sc_causes.contains(&(uid, cause.effect)) {
                 continue;
             }
             if !mark_sc_rule_dirty(uid) {
-                return Self::Ineligible;
+                return Self::Ineligible("an edited rule is newly short-circuit flagged");
             }
         }
         for uid in &mutant_exclusions.short_circuit_rules {
@@ -1792,8 +1816,13 @@ impl PrunePlan {
                 continue;
             }
             if !mark_sc_rule_dirty(uid) {
-                return Self::Ineligible;
+                return Self::Ineligible("an edited rule is newly short-circuit flagged");
             }
+        }
+        // Fail closed (C2): a symbol whose definedness differs on the mutant, by its load-time
+        // analysis or by leaving the data heads, is a withdrawn claim by another route.
+        if !withdrawn_symbols.is_empty() {
+            return Self::Ineligible("the mutant withdraws the definedness of a symbol");
         }
 
         Self::Eligible {
@@ -3255,7 +3284,7 @@ mod tests {
         assert!(!plan.prunes(&empty, None, false, Some(&empty_syms), false));
         assert!(!plan.prunes(&empty, Some(&empty), false, None, false));
         // Ineligible plan never prunes.
-        assert!(!PrunePlan::Ineligible.prunes(
+        assert!(!PrunePlan::default().prunes(
             &empty,
             Some(&empty),
             false,
