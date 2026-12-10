@@ -526,8 +526,8 @@ struct Requested<'a> {
     /// when the caller asks for state matches ([`ExecutionAdapter::execute_result_probed`]).
     matching: Option<&'a StateMatchRequest>,
     /// Whether the request collects agreement pruning's telemetry (k-rust
-    /// `collect_prune_telemetry`), when `run.bindings` asks for the fired instances' records and
-    /// the tables ask for it ([`DefinitionTables::with_prune_telemetry`]).
+    /// `collect_prune_telemetry`): every run of an adapter that asks for it
+    /// ([`ExecutionAdapter::with_prune_telemetry`]).
     prune_telemetry: bool,
 }
 
@@ -2603,7 +2603,6 @@ pub struct DefinitionTables {
     built: Option<BuiltTables>,
     bindings: Option<BindingCollection>,
     depth: Option<NonZeroUsize>,
-    prune_telemetry: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -2622,7 +2621,6 @@ impl DefinitionTables {
             built: None,
             bindings: None,
             depth: None,
-            prune_telemetry: false,
         }
     }
 
@@ -2645,15 +2643,6 @@ impl DefinitionTables {
         self
     }
 
-    /// These tables with a result run that asks for bindings also collecting agreement pruning's
-    /// telemetry when `on` (k-rust `collect_prune_telemetry`, [`RunCoverage::prune_telemetry`]).
-    /// A run that does not collect it is the run that existed before it did.
-    #[must_use]
-    pub const fn with_prune_telemetry(mut self, on: bool) -> Self {
-        self.prune_telemetry = on;
-        self
-    }
-
     /// The tables of `backend`'s definition, built on the first call, with the binding
     /// collection and the depth these tables hold.
     fn of(
@@ -2664,7 +2653,6 @@ impl DefinitionTables {
             &BuiltTables,
             Option<&BindingCollection>,
             Option<NonZeroUsize>,
-            bool,
         ),
         ExecutionAdapterFailure,
     > {
@@ -2682,7 +2670,6 @@ impl DefinitionTables {
             self.built.as_ref().expect("built above"),
             self.bindings.as_ref(),
             self.depth,
-            self.prune_telemetry,
         ))
     }
 }
@@ -2694,6 +2681,9 @@ pub struct ExecutionAdapter {
     /// The reading mode every request of this adapter sends ([`READING_MODE`] unless a caller
     /// asks for another, [`Self::with_reading_mode`]).
     reading_mode: ReadingModeArg,
+    /// Whether every run of this adapter collects agreement pruning's telemetry
+    /// ([`Self::with_prune_telemetry`]); false unless a caller asks.
+    prune_telemetry: bool,
 }
 
 impl ExecutionAdapter {
@@ -2710,6 +2700,7 @@ impl ExecutionAdapter {
         Self {
             profile,
             reading_mode: READING_MODE,
+            prune_telemetry: false,
         }
     }
 
@@ -2722,6 +2713,26 @@ impl ExecutionAdapter {
         Self {
             reading_mode: mode,
             ..self
+        }
+    }
+
+    /// This adapter with every run, a result run and a stepped run alike, also collecting
+    /// agreement pruning's telemetry when `on` (k-rust `collect_prune_telemetry`,
+    /// [`RunCoverage::prune_telemetry`]): the baseline's runs of a flow that prunes, whose
+    /// coverage pruning reads. Off, each run is the run without it, and its result is the same.
+    #[must_use]
+    pub const fn with_prune_telemetry(self, on: bool) -> Self {
+        Self {
+            prune_telemetry: on,
+            ..self
+        }
+    }
+
+    /// The stepped run's request ([`STEPPED`]) as this adapter sends it.
+    const fn stepped(&self) -> Requested<'static> {
+        Requested {
+            prune_telemetry: self.prune_telemetry,
+            ..STEPPED
         }
     }
 
@@ -2982,7 +2993,7 @@ impl ExecutionAdapter {
             return unmarked(Err(failure));
         }
         let condition = condition.filter(|_| !stop.is_none());
-        let (built, bindings, depth, prune_telemetry) = match tables.of(backend) {
+        let (built, bindings, depth) = match tables.of(backend) {
             Ok(tables) => tables,
             Err(failure) => return unmarked(Err(failure)),
         };
@@ -2998,7 +3009,7 @@ impl ExecutionAdapter {
             bindings: bindings.filter(|_| run.bindings),
             depth: depth.filter(|_| run.bindings),
             matching,
-            prune_telemetry: prune_telemetry && run.bindings,
+            prune_telemetry: self.prune_telemetry,
         };
         let checked = stops_listed(requested, backend.capabilities())
             .and_then(|()| guards_order_free(requested, backend.capabilities()))
@@ -3238,7 +3249,7 @@ impl ExecutionAdapter {
             backend,
             start,
             budget,
-            STEPPED,
+            self.stepped(),
             self.reading_mode,
             |backend, request| {
                 backend.execute_observed_kore(ObservedRequest {
@@ -3323,7 +3334,7 @@ impl ExecutionAdapter {
             backend,
             start,
             budget,
-            STEPPED,
+            self.stepped(),
             self.reading_mode,
             Backend::execute_kore,
         )?;

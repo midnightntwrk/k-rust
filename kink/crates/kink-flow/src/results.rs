@@ -1807,7 +1807,10 @@ impl<'a> BaselineRunner<'a> {
             Ok(loaded) => loaded,
             Err(e) => return self.error(format!("{refused}; no diagnostic run: {e}")),
         };
-        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        // Its coverage is recorded as a baseline's, with agreement pruning's telemetry under
+        // `[run] prune` (kink-native `ExecutionAdapter::with_prune_telemetry`).
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD)
+            .with_prune_telemetry(self.manifest.run_prune);
         // The campaign's request: with a stop, the staged run to the program's count.
         let execution = match self.stop.execute_result(
             &adapter,
@@ -2677,11 +2680,13 @@ pub fn record_answers(record: &Value, depth: std::num::NonZeroUsize) -> bool {
 }
 
 /// Whether a stored record answers a command that prunes: it holds no coverage, which a new run
-/// of the same key would not hold either, or its coverage holds agreement pruning's telemetry
-/// (its `prune_seal`, which only a run that collected the telemetry completely writes).
+/// of the same key would not hold either; or an incomplete one, which pruning never reads; or
+/// its coverage holds agreement pruning's telemetry (its `prune_seal`, which only a run that
+/// collected the telemetry completely writes).
 pub fn record_holds_prune_telemetry(record: &Value) -> bool {
     let coverage = &record["coverage"];
     !coverage.is_object()
+        || coverage["complete"] != true
         || coverage
             .get("prune_seal")
             .is_some_and(|seal| !seal.is_null())
