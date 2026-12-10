@@ -34,6 +34,11 @@ A rewrite axiom whose left side's head the run reaches writes u; under readings 
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTFORM; ../SCHEMA.md 2.3, "Which list an
+assignment gives") the readings of t469 and t716 (least-first's t(0)) name what the unnamed list [t(ch(M))] leaves unnamed, and that list
+holds in every model of each: were the count settled, the strict end would be that list, exact, beside
+the [default_end] below (EXACT_STRICT_DEFAULT). While the count holds the end open, whether those
+points leave the open set is a8's question (lane STRICTFORM's report).
 '''
 
 [[end]]

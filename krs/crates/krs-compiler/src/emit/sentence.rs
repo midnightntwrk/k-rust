@@ -374,6 +374,11 @@ fn emit_production_attribute(
             writer.push(operation.spec().k_hook);
             writer.push(")");
         }
+        ProductionAttribute::TokenHook { operation, .. } => {
+            writer.push("hook(");
+            writer.push(operation.spec().k_hook);
+            writer.push(")");
+        }
         ProductionAttribute::Alias { recursive, .. } => {
             writer.push(if *recursive { "alias-rec" } else { "alias" });
         }
