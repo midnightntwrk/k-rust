@@ -2650,26 +2650,18 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # CellCell below its Map cell collection's sort. P3CUT takes those checks out of kore.k's run. On the
 # merge of main both controls hold, so kink-flow reported the waivers lapsed and they are removed.
 
+# KILLDOC (2026-12-10): c10reads-nojunk-onepoint-self and t396nj-dv-plain-kept had the waivers below
+# too, as survivors at a ticket baseline. With c5670 and c5671 listed in RULED.toml (why =
+# "ticket-value"), kink judges them by their documents, which refute each mutant's value: run --full
+# on those two programs kills each (killed_by c5670, c5671), so kink-flow reported both waivers lapsed
+# and they are removed.
+
 # P3CUT4 (2026-12-10): the four mutants of the no-junk set-aside's read-sentence classifier, read only
 # through njReadsAt inside the split gate (rule [t423-condnf-nojunk-generated]). Wherever one changes
 # the answer the head's gate holds the no-junk sentence as bearing and answers the ticket
 # KK-WAVE0-L3-UNSTATED, and kink kills no mutant on a program whose baseline is a ticket: reason class
 # ticket-baseline. Before P3CUT (whole-text no-model checks) and P3CUT4 (the apart rule's model tests)
 # their killers were nomodel controls, whose ends now accept a value (OBLIGATIONS.md T3).
-[[waiver]]
-check = "mutation"
-mutation = "c10reads-nojunk-onepoint-self"
-cites = "kk:t746-definedness-equality-membership"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only adds an acceptance to the set-aside's classifier, so wherever it changes the answer it turns the head's ticket into a value. At native/controls/c5670-p3cut4-gen-self-in-exists (an outside soundness control with a model) the mutant, applied to kore.k by hand, answers the split's conditioned list {a /\\ not b, c /\\ ceil(a /\\ b)}, which the document refutes (does-not-hold; its default end is {a}); the head answers the ticket there, so kink cannot kill it."
-
-[[waiver]]
-check = "mutation"
-mutation = "t396nj-dv-plain-kept"
-cites = "kk:t815-dv-outside-domain"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only adds an acceptance to the set-aside's classifier (a \\dv at a restricted sort with no domain values classed kept), so wherever it changes the answer it turns the head's ticket into a value. At native/controls/c5671-p3cut4-gen-dv-plain (an outside soundness control with a model) the mutant, applied to kore.k by hand, answers the split's conditioned list {a /\\ not b, c /\\ ceil(a /\\ b)}, which the document refutes (does-not-hold; its default end is {a}); the head answers the ticket there, so kink cannot kill it."
-
 [[waiver]]
 check = "mutation"
 mutation = "kdc2051-cell-inj-any"
