@@ -1326,6 +1326,14 @@ misunderstanding = "an injection applied at S in a sentence kore.k reads is take
   find = "rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)\n    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)"
   replace = "rule [t423-condnf-nojunk-inj]: njInjAt(_:KoreSort, _:SymDecl, _:KoreSorts)\n    => false"
 
+[[mutation]]
+id = "t423-condnf-pred-canon-dropped"
+misunderstanding = "a final's predicates are written as the split spelled them, so where the state stood otherwise than its canonical form when the split was made (a Set's operands in the start's written order), W2's \\ceil of the meet holds the state as written beside the final's canonical state: one set spelled two ways, no fixed point of CONDNF's normal form (../SCHEMA.md 2.3), against the order premise. The edit is canonPred's rule at an application (kore.k section 5b): the application kept as written. kink compares the answer as kore.k writes it: on the scratch probe of native/controls/c5770-n1c-t451-choice-inspected with KItem's no-junk sentence dropped, kore.k reaches c5770's end and the mutant the two finals with t(ch(cat(it(9), it(10)))) inside the \\ceil (kink-flow run --full, N3S6: distinguish). c5770 kills it once kore.k reaches its end there (lane SENTCLASS); until then both answer KK-EQ-SILENT and it rests on a mutation waiver (FLOW.toml, while_waived c5770). No other program of the corpus tells them apart (the 115 programs with two or more finals keep their answers under the rule, kink-flow run --baselines-only against main, N3S6)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule canonPred(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Qs:KorePatterns)) => canonState(canonP(Sy, At, `kore'App`(F, Ss, Qs)), `kore'App`(F, Ss, Qs))'''
+  replace = '''  rule canonPred(_, _, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Qs:KorePatterns)) => `kore'App`(F, Ss, Qs)'''
+
 # t192-nojunk-one-collapse-unread is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the
 # non-ground pre-gate), which read the stated sentences, the rules, the attributes and the symbols,
@@ -4829,6 +4837,22 @@ misunderstanding = "values at a map refuses naming kk:t451-collection-member-ord
   file = "kore.k"
   find = '''rule valuesOut(Cx, R:KoreSort, _, kSame, Vs) => collOut(Cx, collList, R, Vs)'''
   replace = '''rule valuesOut(_, _, _, kSame, _) => evStop(refused(memberOrder()))'''
+
+[[mutation]]
+id = "t451-choice-member-apart-taken"
+misunderstanding = "SET.choice's unnamed application ch(C) at a collection of two or more is read apart from each of C's members, as if it were a value of its own beside them (against kk:t451-collection-member-order (1): choice gives a member of the collection, so in every model ch(C) is one of C's members, and which one t451's decided default value-order names none of, (2) and (4)). The edit is the labelled rule t451-choice-member-open (kore.k section 4): a member matched by the other side answers apart rather than open. native/controls/c5770-n1c-t451-choice-inspected tells it apart: t(inj 9) => u at t(ch({9, 10})); taken, t(inj 9) is apart from the start and the run ends {t(ch(cat(it(10), it(9))))}, one final, against the default's conditioned pair; kore.k answers KK-EQ-SILENT there (the split gate's no-junk test, FLOW.toml's expectation waiver, whose reaches carries the kill). Measured by kink-flow run --full (N3S6): killed by c5770, and on the scratch probe of c5770 with KItem's no-junk sentence dropped, where kore.k reaches c5770's end, a value against a value; c424, c425, c780, c781 and c793 agree."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t451-choice-member-open]: chVerdict(N) => undecided(silentAnswer()) requires N =/=Int 0'''
+  replace = '''  rule [t451-choice-member-open]: chVerdict(N) => apart requires N =/=Int 0'''
+
+[[mutation]]
+id = "t451-choice-one-value-unread"
+misunderstanding = "SET.choice's (MAP.choice's) one value at a collection with a member is not read, as if a hooked symbol declared with function{}() alone, as kompile declares choice, stated nothing of its application's definedness (against kk:t451-collection-member-order (1) and (4): choice gives a member, the same at every occurrence, and under the decided default value-order a finite collection with a member has a least one to give). The edit is chGuardBy's rule (kore.k section 12, read by rule t451-choice-one-value): the head's Why stays oneValueWhy's, KK-WAVE0-L3-UNSTATED where the symbol has no functional{}(). Measured by kink-flow run --full (N3S6): at c5770 both answer KK-EQ-SILENT (the split gate comes first); on the scratch probe of c5770 with KItem's no-junk sentence dropped, where kore.k reaches c5770's end, the mutant's run takes the step's missing-fact answer and kink leaves it unknown (a short-circuit reading of the stepped rule's dropStated operand); c424, c425, c780, c781 and c793 agree. Wherever the fact is asked the mutant answers a ticket, never another value, so it rests on a mutation waiver (FLOW.toml)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule chGuardBy(_, itemsOk(L)) => noWhy requires size(L) >Int 0'''
+  replace = '''  rule chGuardBy(W, itemsOk(_)) => W'''
 
 [[mutation]]
 id = "t197-distinct-taken"

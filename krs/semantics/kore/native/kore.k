@@ -6459,8 +6459,8 @@ module KORE-NATIVE
   // facts changes neither, since neither reads ch's head against Q's. Taken only where every member
   // is matched with the empty valuation or apart from Q (chDecided); elsewhere the heads rules answer
   // as before (an unnamed value's ticket). A choice against a choice is left to them too.
-  // Alternative (MUTATIONS.toml t451-choice-member-unread): the members not read, so the heads
-  // rules' unnamed value answers.
+  // Alternative (MUTATIONS.toml t451-choice-member-apart-taken): ch(C) read apart from every
+  // member, as if the unnamed application were a value of its own.
   syntax Bool    ::= chHead(Facts, KorePattern)                [function, total, symbol(chHead)]
                    | chHookAt(Bool, Map, Map, KoreSymbolId)    [function, total, symbol(chHookAt)]   // F hooked SET.choice or MAP.choice, at c1Sym's signature
                    | chPair(Facts, KorePattern, KorePattern)   [function, total, symbol(chPair)]
