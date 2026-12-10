@@ -16,7 +16,11 @@
 #   two floats" names the larger value, which both operands have, and so names neither of them, nor its
 #   format. No sentence orders two data of one value, nor prefers a format. maxFloat and minFloat are
 #   functions, so each application is one datum of the two, the text naming none (../SCHEMA.md 2.2, "A
-#   value the text leaves open"; t821 has no open point and no [ruling.kore]). So each application is
+#   value the text leaves open"; t821 has no open point and no [ruling.kore]). In this KORE text, where
+#   max and min are function{}() and not total{}(), the hook convention carries that as the disjunction of
+#   the application's equalities to its two operands, one element (kk:t405-hook-attribute
+#   [ruling.kore] (2), a value K's text states to be one of named data; a8, 2026-12-12, Q19). So each
+#   application is
 #   exactly one element, which the text names none of (../SCHEMA.md 2.3, "A value the text names none
 #   of"), and c of them is one element under the count's default below, final
 #   (kk:t06-final-configuration): the end holds the applications themselves, each operand in its one
