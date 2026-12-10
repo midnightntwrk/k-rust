@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c290-kkcollq-map-inclusion-updateall.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -27,6 +28,23 @@
 #   inclusion of the keys alone (c1-map-inclusion-keys-only: incl(1|->2, (1|->5)(3|->4)) true) and one under
 #   which M1's value wins at a shared key (c1-map-update-all-first-wins: upd((1|->2)(3|->4), (3|->5)(6|->7))
 #   would be (1|->2)(3|->4)(6|->7)).
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+#   "Which list an assignment gives"; native/tools/countopen.ts, rule 2). No rule applies, so in every
+#   model the finals are exactly the states the start denotes. An application denotes the union of its
+#   values at the elements its arguments denote, so at an argument where each counted term (a term of a
+#   symbol kk:t400-ctor-functional's reader's test selects) occurs once, the value above holds pointwise
+#   whatever the count: under at-least-one a term may denote two elements, and the value at each is the
+#   value stated, with that element in it. At arguments 1, 2, 3, 4, 6, 7 (of 8, counted from 1) a counted term occurs
+#   twice below a function whose value turns on which elements its arguments denote (a membership, a key,
+#   a set's members, a difference or a listing's order); there the value above holds only where the two
+#   occurrences are one element, as under kk:t400-ctor-functional's one-value or
+#   kk:t397-functional-attribute-alone's functional-axiom, and under the other readings of the two (with
+#   kk:t493-injective-attribute-alone's other than unique-output) it varies from model to model, so Th_∅
+#   names none. The most decided list Th_∅ fixes is then the start with those arguments as written and the
+#   others evaluated: the strict end below, exact. Naming the values there alone parts nothing, so the
+#   count is in no open set, and the [default_end], the values above under the registry's decided
+#   defaults (constructor-term-value-count, functional-attribute-meaning), stands beside it and differs
+#   from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c290-kkcollq-map-inclusion-updateall.kore" }

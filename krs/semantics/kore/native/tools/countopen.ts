@@ -39,20 +39,28 @@
 //   - Rule 1b, at a strict open end: under another reading of its open points a rule the default run
 //     does not apply may apply. A counted term that a rewrite axiom writes whose left side's head the
 //     run can reach (the start's head, and the heads of the right sides of rules it can reach) is then
-//     at the end, and asks the same ids.
+//     at the end, and asks the same ids. The rule reads the stated strict end's form and asks nothing at
+//     an exact end. That is right only where the argument shows the rule applies under no assignment of
+//     any open point (STRICTSWEEP2, 2026-12-11, at c2130 and c2133: the left side is apart from the start
+//     under every reading, the constructors being one way under each reading of t396 by its reason (4)).
+//     There no point bears, the count included, and the strict end is the start held as written.
 //   - Bounded (no id): a constant some symbol's unit{}() names. The unit laws give it one element under
 //     every reading (a8, T400REGEN, 2026-11-30, at c98: with U = {e1, e2} the two laws put c(e1, e2)
 //     within {e2} and within {e1}, so it is empty, which t400 (2)'s at-least-one forbids).
 //   - The held start (rule 2; K104, K095; a8's ruling (B) of 2026-12-02 at c291, a993ed801d). Where the
 //     text has no rewrite axiom, the run applies no rule: the finals are exactly the states the start
-//     denotes, and the start as written is one list right under every assignment. Where the stated end
-//     is not the start as written, and the start holds a counted term below a function whose value turns
-//     on which elements its arguments denote (a Set, Map, RangeMap or KEQUAL hook, LIST.in, or an
-//     unhooked function{}() symbol), the values hold only where that term is one element. Whether that
-//     parts the end is NAMING_PARTS's question (below), ruled (a), false: the strict end is the held
-//     start pattern beside the default-mode end the file states, which needs lane STRICTFORM's exact
-//     strict form (until then a993ed801d's argument paragraph naming E5-SCHEMA-EXACT-STRICT-DEFAULT,
-//     as at c291).
+//     denotes, and the start as written is one list right under every assignment. An application
+//     denotes the union of its values at the elements its arguments denote, so a value the end states
+//     holds pointwise wherever each counted term occurs once (STRICTSWEEP2, 2026-12-11). Where the stated
+//     end is not the start as written, and within one argument of the start's head (the whole start
+//     where the head is a function) one counted term occurs twice, below a function whose value turns on
+//     which elements its arguments denote (a Set, Map, RangeMap or KEQUAL hook, LIST.in, or an unhooked
+//     function{}() symbol), the values hold only where the two occurrences are one element. Whether that
+//     parts the end is NAMING_PARTS's question (below), ruled (a), false: the strict end is the start
+//     with those arguments held as written, exact, beside a [default_end] of the values
+//     (EXACT_STRICT_DEFAULT, lane STRICTFORM; ruling (B) at c291, whose ticket
+//     E5-SCHEMA-EXACT-STRICT-DEFAULT the form settled). --check fails a held control whose strict block
+//     states the values with no [default_end] beside it.
 //   - Exemptions (EXEMPT below): none at the sweep.
 // What the criterion does not reach: a start-written counted term whose being one element a rule's
 // left side or condition asks of two occurrences after a step. It is no syntactic fact of the text,
@@ -60,7 +68,8 @@
 //
 // Output: one line per owed control the criterion names, `<id> <kind> strict=<form> missing=<ids>
 // terms=<symbols>`; kind `count` (rules 1, 1b) or `held` (rule 2). --check exits 1 where a `count`
-// control's strict end lacks an id (and, with --naming-parts, a `held` one's); 0 otherwise; 2 on a
+// control's strict end lacks an id, and where a `held` one's strict end is bare finals with no
+// [default_end] (with --naming-parts, where a `held` one's lacks an id); 0 otherwise; 2 on a
 // usage error or a file the binding does not read. --self-test runs SELF_CASES under both settings of
 // the switch.
 
@@ -77,7 +86,6 @@ const OWED = path.join(nativeDir, "OWED.toml");
 export const T397 = "kk:t397-functional-attribute-alone";
 export const T400 = "kk:t400-ctor-functional";
 export const T493 = "kk:t493-injective-attribute-alone";
-export const HELD_TICKET = "E5-SCHEMA-EXACT-STRICT-DEFAULT";
 
 // Controls the criterion names whose argument rules the count out, each with the reason. Keyed by
 // the control's directory name.
@@ -170,7 +178,7 @@ export interface Verdict {
   terms: string[];          // the counted symbols that ask
   reachedOnly: string[];    // those rule 1b alone names
   readers: string[];        // rule 2: the functions whose application holds a counted term
-  ticketNamed: boolean;     // the argument names HELD_TICKET
+  exactBeside: boolean;     // rule 2: a [default_end] stands beside the strict block
   exempt?: string;
 }
 
@@ -220,15 +228,35 @@ function comparingFunctions(d: P): Set<string> {
   return out;
 }
 
-// The counted symbols applied below a function's application in a pattern.
-function countedUnderFunction(p: P, counted: Map<string, string[]>, functions: Set<string>, above: string[], out: Set<string> = new Set(), readers: Set<string> = new Set()): Set<string> {
+// The counted terms of a pattern, by their structure, each with how often it occurs and the functions
+// its occurrences stand below.
+type Occ = { name: string; n: number; readers: Set<string> };
+function countedOccurrences(p: P, counted: Map<string, string[]>, functions: Set<string>, above: string[], out: Map<string, Occ> = new Map()): Map<string, Occ> {
   const head = p?.tag === "App" ? p.name : p?.tag === "LeftAssoc" || p?.tag === "RightAssoc" ? p.symbol : null;
-  if (head !== null && above.length > 0 && counted.has(head)) {
-    out.add(head);
-    for (const f of above) readers.add(f);
+  if (head !== null && counted.has(head)) {
+    const k = canon(p);
+    const o = out.get(k) ?? { name: head, n: 0, readers: new Set<string>() };
+    o.n++;
+    for (const f of above) o.readers.add(f);
+    out.set(k, o);
   }
   const next = head !== null && functions.has(head) ? [...above, head] : above;
-  for (const c of children(p)) countedUnderFunction(c, counted, functions, next, out, readers);
+  for (const c of children(p)) countedOccurrences(c, counted, functions, next, out);
+  return out;
+}
+
+// Rule 2's counted symbols: within one argument of the start's head (the whole start where the head is
+// a function), a counted term that occurs twice, below a comparing function.
+function countedRepeatedUnderFunction(start: P, counted: Map<string, string[]>, functions: Set<string>, readers: Set<string>): Set<string> {
+  const out = new Set<string>();
+  const parts = start?.tag === "App" && !functions.has(start.name) ? start.args : [start];
+  for (const part of parts) {
+    for (const o of countedOccurrences(part, counted, functions, []).values()) {
+      if (o.n < 2 || o.readers.size === 0) continue;
+      out.add(o.name);
+      for (const f of o.readers) readers.add(f);
+    }
+  }
   return out;
 }
 
@@ -243,9 +271,9 @@ function rewriteRight(axiom: P): P | null {
 // the held start pattern is such an unnamed list, and the values under the defaults name what it leaves
 // unnamed. false is a8's ruling (a) of Q23 (2026-12-11; with ruling (B) of 2026-12-02 at c291): a strict
 // end is the most decided list Th_∅ fixes, so naming alone parts nothing, a held control's strict end
-// is its held start pattern, and it owes no id. That end is an exact strict finals list beside a more
-// decided default end, a form SCHEMA 2.3 gets from lane STRICTFORM; until then --check reports held
-// controls and fails none of them. true (the reading (a) set aside, kept for comparison): the values
+// holds the start as written where the count parts the values, and it owes no id. That end is an
+// exact strict finals list beside a more decided default end (EXACT_STRICT_DEFAULT, lane STRICTFORM),
+// and --check fails a held control that states the values as its strict end. true (the reading (a) set aside, kept for comparison): the values
 // part it at the three ids, and a held control's strict end must be open on them. Rule 1 does not turn
 // on it: a counted term a step writes makes the finals differ from model to model, a difference of
 // models, not of naming (Q10 stands: the end opens). --naming-parts sets it to true for one run.
@@ -277,8 +305,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const strictForm = ["finals", "open", "nomodel", "refused", "unsupported", "unwritable", "undetermined"].find((k) => k in strict) ?? "none";
   const named: string[] = strictForm === "open" ? (Array.isArray(strict.open) ? strict.open : [strict.open]) : [];
   const finals: P[] = (end.default_end?.finals ?? strict.finals ?? []).map((f: string) => binding.parseKore(f).kore.term);
-  const argument: string = typeof end.argument === "string" ? end.argument : "";
-  const ticketNamed = argument.includes(HELD_TICKET);
+  const exactBeside = strictForm === "finals" && end.default_end !== undefined;
   const heldAsWritten = finals.length === 1 && canon(finals[0]) === startKey;
 
   const required = new Set<string>();
@@ -334,7 +361,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     // as an argument, at any depth, of a function's application (an unhooked symbol carrying
     // function{}(), or a hooked symbol), whose value then turns on that term's elements.
     const readers = new Set<string>();
-    for (const name of countedUnderFunction(startP, counted, functions, [], new Set(), readers)) {
+    for (const name of countedRepeatedUnderFunction(startP, counted, functions, readers)) {
       terms.add(name);
       for (const i of counted.get(name)!) required.add(i);
     }
@@ -343,7 +370,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const req = [...required].sort();
   const kind: Verdict["kind"] = req.length === 0 ? "none" : stepped ? "count" : "held";
   const missing = kind === "count" || (kind === "held" && namingParts) ? req.filter((i) => !named.includes(i)) : [];
-  const v: Verdict = { id, namingParts, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), readers: readersOf, ticketNamed };
+  const v: Verdict = { id, namingParts, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), readers: readersOf, exactBeside };
   if (EXEMPT[id] !== undefined) v.exempt = EXEMPT[id];
   return v;
 }
@@ -352,7 +379,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
 export function fails(v: Verdict): boolean {
   if (v.exempt !== undefined) return false;
   if (v.kind === "count") return v.missing.length > 0;
-  if (v.kind === "held") return v.namingParts && v.missing.length > 0;
+  if (v.kind === "held") return v.namingParts ? v.missing.length > 0 : v.strictForm === "finals" && !v.exactBeside;
   return false;
 }
 
@@ -405,14 +432,19 @@ export const SELF_CASES: SelfCase[] = [
     start: "Lblst{}(Lbla{}())", end: endOf({ open: "kk:t999-other" }, ["Lblst{}(Lbla{}())"]), kind: "count", required: ALL3, fails: true,
   },
   {
-    name: "rule 2: no rule, a counted term below a function, values as bare finals without the ticket",
-    text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}) : SortS{} [function{}()]"]),
-    start: "Lblr{}(Lblf{}(Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }), kind: "held", required: ALL3, fails: false, fails_naming: true,
+    name: "rule 2: no rule, one counted term twice below a function, values as bare finals",
+    text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, `symbol Lblj{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]"]),
+    start: "Lblr{}(Lblf{}(Lblk{}(), Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }), kind: "held", required: ALL3, fails: true, fails_naming: true,
   },
   {
-    name: "rule 2: the same with the ticket's paragraph",
-    text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}) : SortS{} [function{}()]"]),
-    start: "Lblr{}(Lblf{}(Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }, undefined, `the ticket ${HELD_TICKET}`), kind: "held", required: ALL3, fails: false, fails_naming: true,
+    name: "rule 2: the same, the start held as the strict end beside the values (EXACT_STRICT_DEFAULT)",
+    text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, `symbol Lblj{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]"]),
+    start: "Lblr{}(Lblf{}(Lblk{}(), Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblf{}(Lblk{}(), Lblk{}()))"] }, ["Lblr{}(Lblk{}())"]), kind: "held", required: ALL3, fails: false, fails_naming: true,
+  },
+  {
+    name: "rule 2: two counted terms once each below a function hold pointwise",
+    text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, `symbol Lblj{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]"]),
+    start: "Lblr{}(Lblf{}(Lblk{}(), Lblj{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }), kind: "none", required: [], fails: false,
   },
   {
     name: "rule 2: a counted term at the top only, no function reading it",
@@ -487,11 +519,11 @@ function main(): void {
     const bad = fails(v);
     if (bad) failed++;
     if (!json && (!check || bad)) {
-      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.kind === "held" ? ` ticket=${v.ticketNamed}` : ""}${v.exempt ? " exempt" : ""}\n`);
+      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.kind === "held" ? ` exact=${v.exactBeside}` : ""}${v.exempt ? " exempt" : ""}\n`);
     }
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
-  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held (their strict form awaits lane STRICTFORM); ${failed} fail\n`);
+  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${failed} fail\n`);
   if (check && failed > 0) process.exit(1);
 }
 
