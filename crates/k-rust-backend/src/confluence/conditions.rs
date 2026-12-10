@@ -138,11 +138,14 @@
 //!   number of elements: `\not(K <Int 5)` beside `K <Int 3` required true, and `\equals(K, L)`
 //!   beside `L <Int K` required true (what `K ==Int L` required true simplifies to);
 //! - **disjunctions**: a conjunct `\or(d1, ..., dk)`, `a orBool b` or `a orElseBool b` required
-//!   true, or `a andBool b` or `a andThenBool b` required false (not under `\not`), holds only
-//!   where one of its disjuncts holds (`a` or `b` true, respectively false), so the conjunction is
-//!   refuted when, for every choice of one disjunct per such conjunct, the choices with the other
-//!   conjuncts are refuted by the rules above; at most three such conjuncts and 16 choices are
-//!   split, beyond that the disjunctions are not read;
+//!   true, or `a andBool b` or `a andThenBool b` required false (through `notBool`, not under
+//!   `\not`), holds only where one of its disjuncts holds (`a` or `b` true, respectively false).
+//!   Both 1-level splitting and breadth-first recursive flattening (up to 16 leaves per conjunct)
+//!   are tried, and each chosen branch is checked as it is and with [`with_conjunction_operands`]
+//!   (so DNF branches such as `(c >= 48 && c <= 57) || (c >= 65 && c <= 90)` unpack their inner
+//!   conjunctions). The conjunction is refuted when, for every choice of one disjunct per such
+//!   conjunct, the choices with the other conjuncts are refuted by the rules above; at most three
+//!   such conjuncts and 16 choices are split, beyond that the disjunctions are not read;
 //! - **nested conjunctions**: a conjunct requiring `a andBool b` or `a andThenBool b` true, or
 //!   `a orBool b` or `a orElseBool b` false (through `notBool`, not under `\not`), holds only
 //!   where both operands are defined and have that value (the strict connectives are total on
@@ -529,11 +532,14 @@ fn peel_injections(several: bool, left: &Term, right: &Term) -> (Term, Term) {
 const DISJUNCTIONS: usize = 3;
 const DISJUNCT_CASES: usize = 16;
 
-/// The disjuncts of a conjunct that holds only where one of them does: an ML `\or`, or a
-/// connective required true or false not under `\not` (`a orBool b` or `a orElseBool b`
-/// required true holds only where `a` or `b` is `true`; `a andBool b` or `a andThenBool b`
-/// required false, also written `notBool (a andBool b)`, only where one is `false`).
-fn disjuncts(definition: &BackendDefinition, conjunct: &Predicate) -> Option<Vec<Predicate>> {
+/// One step of splitting a disjunctive conjunct: an ML `\or`, or a connective required true or
+/// false not under `\not` (`a orBool b` or `a orElseBool b` required true holds only where `a` or
+/// `b` is `true`; `a andBool b` or `a andThenBool b` required false, also written
+/// `notBool (a andBool b)`, only where one is `false`).
+fn split_disjunction_once(
+    definition: &BackendDefinition,
+    conjunct: &Predicate,
+) -> Option<Vec<Predicate>> {
     if let Predicate::Or(items) = conjunct {
         return Some(items.to_vec());
     }
@@ -561,6 +567,26 @@ fn disjuncts(definition: &BackendDefinition, conjunct: &Predicate) -> Option<Vec
         Some(Predicate::Equals(operand.clone(), literal))
     };
     Some(vec![side(left)?, side(right)?])
+}
+
+/// Breadth-first recursive flattening of a 1-level disjunction's leaves up to [`DISJUNCT_CASES`].
+/// Whenever flattening a child would exceed [`DISJUNCT_CASES`], that child is kept un-split as a
+/// single leaf.
+fn flatten_disjuncts(definition: &BackendDefinition, initial: Vec<Predicate>) -> Vec<Predicate> {
+    let mut queue = std::collections::VecDeque::from(initial);
+    let mut leaves = Vec::new();
+    while let Some(item) = queue.pop_front() {
+        let Some(children) = split_disjunction_once(definition, &item) else {
+            leaves.push(item);
+            continue;
+        };
+        if leaves.len() + queue.len() + children.len() <= DISJUNCT_CASES {
+            queue.extend(children);
+        } else {
+            leaves.push(item);
+        }
+    }
+    leaves
 }
 
 /// The operands a conjunct states by itself: for `a andBool b` or `a andThenBool b` required true,
@@ -703,44 +729,80 @@ pub(crate) fn defined_comparison_conjuncts(
 
 /// Whether the conjuncts are contradictory by cases: for at most [`DISJUNCTIONS`] disjunctive
 /// conjuncts and [`DISJUNCT_CASES`] combinations of their disjuncts, every combination with the
-/// other conjuncts is contradictory ([`contradictory_without_cases`]). A disjunctive conjunct
-/// holds only where one of its disjuncts does, so the conjunction holds only where one of the
-/// combinations does.
+/// other conjuncts is contradictory ([`contradictory_without_cases`], or with its nested
+/// conjunctions expanded via [`with_conjunction_operands`]). A disjunctive conjunct holds only
+/// where one of its disjuncts does, so the conjunction holds only where one of the combinations
+/// does. Tries 1-level [`split_disjunction_once`] first (ensuring strict monotonicity: a large
+/// sub-disjunction contradicted as a whole beside `\not(...)` is never lost to deeper splitting),
+/// then falls back to recursively flattened [`flatten_disjuncts`] when flattening deepens at least
+/// one disjunctive conjunct.
 fn cases_contradictory(
     definition: &BackendDefinition,
     memberships: &Memberships,
     conjuncts: &[Predicate],
 ) -> bool {
-    let mut split = Vec::new();
+    let mut shallow = Vec::new();
     let mut rest = Vec::new();
     for conjunct in conjuncts {
-        match disjuncts(definition, conjunct) {
-            Some(disjuncts) if split.len() < DISJUNCTIONS => split.push(disjuncts),
-            _ => rest.push(conjunct.clone()),
+        if shallow.len() < DISJUNCTIONS
+            && let Some(items) = split_disjunction_once(definition, conjunct)
+        {
+            shallow.push(items);
+        } else {
+            rest.push(conjunct.clone());
         }
     }
-    let cases = split.iter().map(Vec::len).product::<usize>();
+    if shallow.is_empty() {
+        return false;
+    }
+    if cases_refuted(definition, memberships, &shallow, &rest) {
+        return true;
+    }
+    let deep = shallow
+        .iter()
+        .map(|items| flatten_disjuncts(definition, items.clone()))
+        .collect::<Vec<_>>();
+    deep != shallow && cases_refuted(definition, memberships, &deep, &rest)
+}
+
+fn cases_refuted(
+    definition: &BackendDefinition,
+    memberships: &Memberships,
+    split: &[Vec<Predicate>],
+    rest: &[Predicate],
+) -> bool {
+    let Some(cases) = split
+        .iter()
+        .try_fold(1_usize, |acc, items| acc.checked_mul(items.len()))
+    else {
+        return false;
+    };
     if split.is_empty() || cases > DISJUNCT_CASES {
         return false;
     }
     let misread = super::switches::active().misread_disjunction;
     let mut refuted = 0;
     for case in 0..cases {
-        let mut conjunction = rest.clone();
+        let mut conjunction = rest.to_vec();
         let mut index = case;
-        for disjuncts in &split {
+        for disjuncts in split {
             let mut chosen = BTreeSet::new();
             super::flatten(disjuncts[index % disjuncts.len()].clone(), &mut chosen);
             conjunction.extend(chosen);
             index /= disjuncts.len();
         }
-        if conjunction.contains(&Predicate::False)
+        let refuted_case = conjunction.contains(&Predicate::False)
             || contradictory_without_cases(definition, memberships, &conjunction)
-        {
+            || with_conjunction_operands(definition, &conjunction).is_some_and(|expanded| {
+                contradictory_without_cases(definition, memberships, &expanded)
+            });
+        if refuted_case {
             refuted += 1;
             if misread {
                 return true;
             }
+        } else if !misread {
+            return false;
         }
     }
     refuted == cases
