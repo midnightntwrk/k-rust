@@ -9682,7 +9682,7 @@ replace = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) and
 # the point's other reading, or a reading no entry gives, at the one rule that reads the point.
 [[mutation]]
 id = "t844-nan-no-value-taken"
-misunderstanding = "kk:t844-float-root-special-operands's reading nan-no-value is taken at its point nan-operand: rootFloat has no value at a NaN and N >= 1, the root read as a root of numbers and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-root-nan-operand): a NaN of the operand's format, which datum not said. The edit is at the rule t844-nan-propagates (kore.k, fRoot). native/controls/c3932-floatnan3-root-nan-rest kills it: under the default rt(NaN, 2) is an element and c(X) => d gives {d}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+misunderstanding = "kk:t844-float-root-special-operands's reading nan-no-value is taken at its point nan-operand: rootFloat has no value at a NaN and N >= 1, the root read as a root of numbers and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-root-nan-operand): a NaN of the operand's format, which datum not said. The edit is at the rule t844-nan-propagates (kore.k, fRoot). native/controls/c3932-floatnan3-root-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default rt(NaN, 2) is an element and the c-term steps to d, {d}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t844-nan-propagates]: fRoot(fNaN(P, E), N) => hNaNAny(P, E) requires N >=Int 1'''
@@ -9718,7 +9718,7 @@ misunderstanding = "A probe, no reading: maxFloat and minFloat at an infinity an
 
 [[mutation]]
 id = "t847-nan-no-value-taken"
-misunderstanding = "kk:t847-float-round-special-operands's reading nan-no-value is taken at its point nan-operand: roundFloat has no value at a NaN and a format of positive fields, the operand read as a number and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-round-nan-operand): a NaN of the target format, which datum not said. The edit is at the rule t847-nan-propagates (kore.k, fRoundAt). native/controls/c3931-floatnan3-round-nan-rest kills it: under the default rnd(NaN, 24, 8) is an element and c(X) => d gives {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+misunderstanding = "kk:t847-float-round-special-operands's reading nan-no-value is taken at its point nan-operand: roundFloat has no value at a NaN and a format of positive fields, the operand read as a number and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-round-nan-operand): a NaN of the target format, which datum not said. The edit is at the rule t847-nan-propagates (kore.k, fRoundAt). native/controls/c3931-floatnan3-round-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default rnd(NaN, 24, 8) is an element and the c-term steps to d, {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t847-nan-propagates]: fRoundAt(fldHost, fNaN(_, _), P, E) => hNaNAny(P, E)'''
@@ -9734,7 +9734,7 @@ misunderstanding = "kk:t847-float-round-special-operands's reading unnamed-or-no
 
 [[mutation]]
 id = "t848-nan-no-value-taken"
-misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading nan-no-value is taken at its point nan-operand: logFloat, tanFloat, asinFloat and acosFloat have no value at the NaN of binary64, the functions read as functions of numbers, against the registry's decided default nan-propagates (parameter float-transcendental-nan-operand): a NaN of binary64, which datum not said. The edit is at the rule t848-nan-propagates (kore.k, fPart). native/controls/c3683-floatnan2-log-nan-rest kills it: under the default log(NaN) is an element and c(X) => d gives {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading nan-no-value is taken at its point nan-operand: logFloat, tanFloat, asinFloat and acosFloat have no value at the NaN of binary64, the functions read as functions of numbers, against the registry's decided default nan-propagates (parameter float-transcendental-nan-operand): a NaN of binary64, which datum not said. The edit is at the rule t848-nan-propagates (kore.k, fPart). native/controls/c3683-floatnan2-log-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default log(NaN) is an element and the c-term steps to d, {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t848-nan-propagates]: fPart(_, fNaN(53, 11)) => hNaNAny(53, 11)'''
@@ -9742,7 +9742,7 @@ misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading n
 
 [[mutation]]
 id = "t848-log-infinity-rest-taken"
-misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading unnamed-or-none is taken at its point log-infinity: logFloat(Infinity) of binary64 is per interpretation no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-log-infinity, under t144's ends): the logarithm tends to the top end, Infinity. The edit is at the rule t848-log-infinity-limit (kore.k, fPartOf). native/controls/c4751-floatsup7-log-infinity-rest kills it: under the default log(Infinity) is an element and c(X) => d gives {d}; taken, d under the application's \\ceil [premise: defaults]"
+misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading unnamed-or-none is taken at its point log-infinity: logFloat(Infinity) of binary64 is per interpretation no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-log-infinity, under t144's ends): the logarithm tends to the top end, Infinity. The edit is at the rule t848-log-infinity-limit (kore.k, fPartOf). native/controls/c4751-floatsup7-log-infinity-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default log(Infinity) is an element and the c-term steps to d, {d}; taken, d under the application's \\ceil [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t848-log-infinity-limit]: fPartOf(fxLog, fInf(false, 53, 11)) => hInf(false, 53, 11)'''

@@ -925,7 +925,7 @@ labels = ["KORE-NATIVE.t849-infinite-divisor-signed-zero"]
 # N1B (kore.k, fRoot): rootFloat at a NaN and N >= 1 is a NaN of the operand's format whose datum no
 # sentence names (hNaNAny), and at Infinity and N >= 1, or -Infinity and an odd N >= 1, the infinity of
 # the operand's sign and format (hInf). Alternatives: nan-no-value, t844-nan-no-value-taken, killed by
-# native/controls/c3932-floatnan3-root-nan-rest; unnamed-or-none, t844-infinite-operand-rest-taken,
+# native/controls/c5668-n1b-special-operand-rows-consumed (and c3932); unnamed-or-none, t844-infinite-operand-rest-taken,
 # killed by native/controls/c5660-n1b-root-infinite-operand.
 [[default]]
 entry = "kk:t844-float-root-special-operands"
@@ -966,8 +966,9 @@ labels = ["KORE-NATIVE.t846-infinite-operand-order-extends"]
 # NaN of the target format whose datum no sentence names (hNaNAny), and at an infinity the target
 # format's infinity of the operand's sign (hInf), whether or not the host computes the target.
 # Alternatives: nan-no-value, t847-nan-no-value-taken, killed by
-# native/controls/c3931-floatnan3-round-nan-rest; unnamed-or-none, t847-infinity-rest-taken, killed by
-# native/controls/c5663-n1b-round-infinite-operand.
+# native/controls/c5668-n1b-special-operand-rows-consumed (and c3931); unnamed-or-none,
+# t847-infinity-rest-taken, killed by native/controls/c5663-n1b-round-infinite-operand. c5664 reads the
+# NaN at a target the host does not compute.
 [[default]]
 entry = "kk:t847-float-round-special-operands"
 parameter = "float-round-nan-operand"
@@ -984,9 +985,9 @@ labels = ["KORE-NATIVE.t847-infinity-kept", "KORE-NATIVE.t847-infinity-kept-unho
 
 # N1B (kore.k, fPart and fPartOf): logFloat, tanFloat, asinFloat and acosFloat at the NaN of binary64
 # are a NaN of binary64 whose datum no sentence names (hNaNAny), and logFloat(Infinity) of binary64 is
-# Infinity (hInf). Alternatives: nan-no-value, t848-nan-no-value-taken, killed by
-# native/controls/c3683-floatnan2-log-nan-rest; unnamed-or-none, t848-log-infinity-rest-taken, killed
-# by native/controls/c4751-floatsup7-log-infinity-rest.
+# Infinity (hInf). Alternatives: nan-no-value, t848-nan-no-value-taken, and unnamed-or-none,
+# t848-log-infinity-rest-taken, each killed by native/controls/c5668-n1b-special-operand-rows-consumed
+# (and c3683, c4751).
 [[default]]
 entry = "kk:t848-float-log-tan-asin-acos-special-operands"
 parameter = "float-transcendental-nan-operand"
