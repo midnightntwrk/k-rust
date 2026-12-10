@@ -23,9 +23,9 @@ kk:t359-rangemap-remove-absent (2) reads it; t359's points are at absent ranges,
 is read from the sentence, not a point) is M less the keys 1 and 2: 1 unbound (9), 3 bound to 1.
 (10) ([0, 1) r|-> 1) [ [1, 2) <- 1 ] binds 0 and 1 to 1 (kk:t565-rangemap-lookup-update (4)) from
 two contiguous pairs of one value, built by an update, not a concatenation. Whether it is one pair is
-of the kind kk:t736-rangemap-keys-size (4) leaves open (merged gives size 1, as-written 2); t736 (5)
-and t565 (4) say the update's case is "not ruled here", while the registry's row
-rangemap-adjacent-keys-and-size, whose entry is t736, decides it, naming the update.
+kk:t736-rangemap-keys-size (4)'s point, which states the update's case with the concatenation's
+(a8, 2026-12-11, Q16): merged gives size 1, as-written, which stores R as its own pair, 2. The
+registry's row rangemap-adjacent-keys-and-size, whose entry is t736, decides it.
 (11) t736 (3), under every reading: ([0, 1) r|-> 1) ([1, 2) r|-> 2), contiguous pairs of different
 values, has size 2.
 The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading: open on

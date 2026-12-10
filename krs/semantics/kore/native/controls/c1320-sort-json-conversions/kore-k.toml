@@ -21,8 +21,9 @@
 #   of its hook at the library's signature. The text's SortJSON{} is K's JSON sort, and K's sentences of
 #   that sort reach it (t798 [ruling.kore] (5)). Each JSON constructor carries two marks, its KORE name and
 #   its symbol'Kywd', and both name one production of JSON-SYNTAX, so it is that production under every
-#   reading of kk:t790-hook-constant-recognition (its rest: at a symbol whose two marks name one constant
-#   the values are those stated; at JSON no stated value turns on which constructor is which, t790 (9)).
+#   reading of kk:t790-hook-constant-recognition (t790 (4), which (9) carries to JSON's productions: where
+#   the two marks name one production every reading agrees; at JSON whether JSON2String has a value turns on
+#   which production a symbol is recognised as, t790 (9), and here the marks agree).
 #   The text adds no constructor of its own to JSON and declares every production json.md:23-27 gives it,
 #   so its JSON is the unextended sort (t798 reason (3) and [ruling.kore] (5)), which
 #   kk:t475-json-string-conversions reads, and not the extended one its (7) sets aside. "k" stands as a
