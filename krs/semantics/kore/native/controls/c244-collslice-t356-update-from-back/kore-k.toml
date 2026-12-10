@@ -22,8 +22,9 @@
 #   The end, under the default. upd's application has no value, so r at an argument with no value has
 #   none (kk:t10-fn-innermost (2), as at c230 and c243): the start denotes nothing, and the end is done of
 #   the empty set (kk:t07-undefined-initial-term). Under from-back-update
-#   the start is r(cat(el(k(1)), el(k(9))), k(0), 0), one final; under rest kore.k answers a ticket. So
-#   the control kills t356-from-back-update-taken and t356-rest-taken.
+#   the start is r(cat(el(k(1)), el(k(9))), k(0), 0), one final; under rest kore.k holds the
+#   application as a residual in one final (evCollRest, since COLLRESID; a ticket before). So the control
+#   kills, by value, t356-from-back-update-taken and t356-rest-taken.
 #   The strict end. Since from-back-update and rest move the end, the strict end is open on
 #   kk:t356-list-off-range, and the default end {} follows from the registry's decided reading (row
 #   list-off-range, no-value, kcore/open-points.toml).
