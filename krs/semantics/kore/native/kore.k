@@ -1388,8 +1388,10 @@ module KORE-NATIVE
   syntax List   ::= keptAxioms(ErrCx, List)        [function, total, symbol(keptAxioms)]   // a List of axiom sentences
                   | cellDecls(List)                [function, total, symbol(cellDecls)]    // a List of KoreSentence
   rule keptAxioms(_, .List) => .List
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
+  // The labels errata-kept, errata-left-out and errata-ticket name, for tools/errata-differential.ts,
+  // the one evaluation each axiom gets of keptAxioms (kept or left out) and of errataCheck (a ticket).
+  rule [errata-kept]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
+  rule [errata-left-out]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
   rule keptAxioms(Ec, ListItem(_) L) => keptAxioms(Ec, L) [owise]   // no axiom sentence: none reaches it
 
   // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
@@ -1512,7 +1514,7 @@ module KORE-NATIVE
   syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
   rule errataTicket(T) => T ==String ticketUnitUndeclared()
   rule errataCheck(_, .List) => pass
-  rule errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
+  rule [errata-ticket]: errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
     requires errataTicket(erratumOf(Ec, S))
   rule errataCheck(Ec, ListItem(_) L) => errataCheck(Ec, L) [owise]
 
@@ -26462,11 +26464,11 @@ module KORE-NATIVE
        <sorts> So </sorts>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
-  rule <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
+  rule [start-read-expanded]: <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
+  rule [start-read-stopped]: <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
 
   // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
   // right side is a string literal alone leaves the module no theory whichever way 4c goes

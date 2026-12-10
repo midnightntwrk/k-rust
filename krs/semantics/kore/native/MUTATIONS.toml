@@ -1990,8 +1990,8 @@ id = "kerr-errata-read"
 misunderstanding = "the written sentences of an erratum entry's form are read as facts, as any other sentence (against kk:t100-ctor-unit [ruling.kore] (4) and kk:t35-set-concat-overlap [ruling.kore] (4): each is a sentence the K text does not state, left out by the entry's id and form, and reading it is a mutation a case kills). native/controls/c99-kerr-t100-unit-unruled kills it by value: its end is the conditioned list of plus(x, x) cut by x and .E under their meet (kore.k answers the interim KK-WAVE0-L3-UNSTATED there under a FLOW waiver); taken, kore.txt:28 read states plus apart from x, which meets the unit law at x (one element by :30), and the mutant answers nomodel(kk:t100-ctor-unit), a no model against the end's finals. native/controls/c101-kerr-t35-left-out does not kill it by meaning: taken, t35's idempotency axiom read applies the hooked cat and the mutant answers the ticket KK-WAVE0-S2-HOOK-EQ against the end {r(cat(el(a), el(b)))}. Both measured by AUDIT7 (2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
-  replace = '''rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+  find = '''rule [errata-left-out]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
+  replace = '''rule [errata-left-out]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""'''
 
 [[mutation]]
 id = "t446-list-collection-taken-back"
