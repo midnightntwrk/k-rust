@@ -13915,8 +13915,9 @@ module KORE-NATIVE
   //     t836}); a and b, constructors heading no equation, are apart under each reading of t396
   //     (native/controls/c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel). Rule
   //     [acfix-law-variants-apart-no-model];
-  //   - otherwise the ticket KK-EQ-CONVLAW-LHS, never one variant's value; a fork or a settled no
-  //     model a variant meets stands as worseEv ranks it.
+  //   - otherwise the ticket KK-EQ-CONVLAW-LHS, never one variant's value; a fork a variant meets
+  //     stands as worseEv ranks it, and a settled no model one does where f's equations have one
+  //     number (lawStopsBy, below).
   // Not read, and the ticket (lawBy): a law symbol carrying assoc{}() or idem{}(), or of another
   // declaration than c : S, S -> S, applied in the arguments' values or being f (their law-equal
   // terms are not enumerated here: assoc's rebracketings, idem's c(t, t) = t under its premise); a
@@ -13970,6 +13971,7 @@ module KORE-NATIVE
                 | lawEvs(Ctx, Map, List, KoreSymbolId, List, List) [function, total, symbol(lawEvs)]   // .., the tuples, f's equations
                 | lawVals(Facts, List)                           [function, total, symbol(lawVals)]
   syntax EvRes ::= lawStops(List, EvRes)                         [function, total, symbol(lawStops)]
+                 | lawStopsBy(Bool, List, EvRes)                [function, total, symbol(lawStopsBy)]   // one number, the answers, the stops
   syntax String ::= ticketEqConvLaw()                            [function, total, symbol(ticketEqConvLaw)]
   rule ticketEqConvLaw() => "KK-EQ-CONVLAW-LHS"
   rule [acfix-law-at-lhs]: lawSymsOf(Cx, F:KoreSymbolId, Es, H:Bool)
@@ -14008,7 +14010,7 @@ module KORE-NATIVE
   syntax List ::= lawRun(Ctx, Map, List, KoreSymbolId, List, List)  [function, total, symbol(lawRun)]   // .., the tuples, f's equations
   syntax EvRes ::= lawJoinOf(Bool, Facts, KorePatterns, List)      [function, total, symbol(lawJoinOf)] // one number, the facts, the arguments, the answers
   rule lawRun(Cx, Sg, Stk, F:KoreSymbolId, Wss, Es) => lawEvs(Cx, Sg, Stk lawApps(F, Wss), F, Wss, Es)
-  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStops(Rs, evNoMember))
+  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStopsBy(B, Rs, evNoMember))
   // The variants: every argument tuple law-equal to Vs by comm's law at the law symbols Ls, Vs first.
   rule lawVariants(Ls, F:KoreSymbolId, Vs:KorePatterns) => lawTops(F in Ls, lawVarsAll(Ls, Vs))
   rule lawVars(Ls, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => lawAppVars(Ls, G, Ss, lawVarsAll(Ls, Ps))
@@ -14057,6 +14059,18 @@ module KORE-NATIVE
   rule lawLeafOkAll(Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lawLeafOk(Ls, P) andBool lawLeafOkAll(Ls, Ps)
   // The answers combined: a fork first; then two apart values (the no model); then one answer of
   // every variant; else the ticket, beside the stops met (worseEv: a settled no model stands).
+  // Which stops stand (DEEPREVIEW K135, K28-01). With one number (lawOneNumOf) every variant's
+  // least applying member is the element's, unrestricted by kk:t12-eq-priority-owise's A_p (no
+  // sibling has a smaller number), so a settled no model one variant meets holds at the element.
+  // With several numbers it does not: A_p takes a sibling as restricting wherever its premise holds
+  // under some matching, and a law-equal term is such a matching, so a variant's least applying
+  // number can lie above the element's and its no model be about an equation A_p removes there.
+  // Only a fork stands then (a request for a reading, whatever number is the element's); every
+  // other variant answer falls under the ticket KK-EQ-CONVLAW-LHS (lawJoin's owise rule).
+  rule lawStopsBy(true, Rs, A) => lawStops(Rs, A)
+  rule lawStopsBy(false, .List, A) => A
+  rule [t12-law-variant-stops-forks-only]: lawStopsBy(false, ListItem(R:EvRes) Rs, A) => lawStopsBy(false, Rs, #if isNeeds(R) #then worseEv(A, R) #else A #fi)
+  rule lawStopsBy(false, ListItem(_) Rs, A) => lawStopsBy(false, Rs, A) [owise]
   rule lawStops(.List, A) => A
   rule lawStops(ListItem(R:EvRes) Rs, A) => lawStops(Rs, #if isValue(R) #then A #else worseEv(A, R) #fi)
   rule lawStops(ListItem(_) Rs, A) => lawStops(Rs, A) [owise]
@@ -14471,8 +14485,9 @@ module KORE-NATIVE
   // formed by t214's other reading). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
   // the empty value as before): an empty value by any other producer (an ensures, an inner
   // application with no value), and a one value or an element from any basis but a written
-  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function; t836 (6)
-  // leaves a no value beside t465's one value to t465, and an entry that supplies only a count of
+  // sentence (kk:t400-ctor-functional's default; total{}(), kk:t465-total-with-function, is read
+  // below, rule [t465-empty-beside-total-function], the no model t465's since t836 (6)
+  // leaves a no value beside t465's one value to t465; and an entry that supplies only a count of
   // values, as t400, is never named, at most recorded where its readings differ on the count the
   // route uses); since SINGLESB2 clause (c) also reads
   // functional{}() alone under t397's decided default (attrOne, below; a8's ruling (4)).
@@ -14489,6 +14504,20 @@ module KORE-NATIVE
                 | writtenOne(Facts, KoreSymbolId)                [function, total, symbol(writtenOne)]
   rule emptyAt(true, Cx, Sg, Stk, _, Ms:List, evNoModel) => emptyTieBy(anyRhsNothing(Ms) andThenBool anyWrittenSome(Cx, Sg, Stk, Ms))
   rule emptyAt(true, Cx, _, _, F:KoreSymbolId, Ms:List, vals(.List)) => emptyOneBy(allRhsNothing(Ms) andBool (writtenOne(cxFa(Cx), F) orBool attrOne(cxFa(Cx), F)))
+    requires notBool emptyTotalAt(Cx, F)
+  // Clause (c)'s shape where the one value is total{}() beside function{}() and no written sentence
+  // (DEEPREVIEW K135, K28-03): kk:t465-total-with-function states exactly one value at every
+  // argument, under every reading of kk:t397-functional-attribute-alone, whether or not functional{}()
+  // is also written, and kk:t836-written-facts-no-denotation (6) leaves a no value beside that one
+  // value to t465. The members of the least number state the application empty by their right
+  // sides' form (an applying equation is a sentence, kk:t128-eq-rhs-bottom), so no model has it, and
+  // the no model is t465's alone, as the hook path names it ([hooknv-total-unwritten]). Otherwise
+  // the value stays empty, as below.
+  rule [t465-empty-beside-total-function]: emptyAt(true, Cx, _, _, F:KoreSymbolId, Ms:List, vals(.List))
+    => #if allRhsNothing(Ms) #then evNoModelAt(SetItem(totalWithFnEntry())) #else vals(.List) #fi
+    requires emptyTotalAt(Cx, F)
+  syntax Bool ::= emptyTotalAt(Ctx, KoreSymbolId) [function, total, symbol(emptyTotalAt)]
+  rule emptyTotalAt(Cx, F:KoreSymbolId) => notBool writtenOne(cxFa(Cx), F) andBool totalFunction(cxSy(Cx), cxAt(Cx), F)
   rule emptyAt(_, _, _, _, _, _, E) => E [owise]
   rule [t836-empty-tie-no-model]: emptyTieBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))
   rule emptyTieBy(false) => evNoModel
@@ -15251,17 +15280,51 @@ module KORE-NATIVE
   rule jdAny(.List) => jFails
   rule jdAny(ListItem(P:PJ) L) => jOr(jdOf(P), jdAny(L))
   rule jdAny(_) => jStop(evStop(unsupported(ticketHookLhs()))) [owise]   // an item that is no PJ: none reaches it
+  // A negated premise with a free variable the valuation leaves unbound (DEEPREVIEW K137, K29-03).
+  // An equation applies where its premise holds at some valuation of its variables
+  // (kk:t11-eq-applies; kk:t750-element-variable (3): a free element variable ranges over every
+  // element of its sort). Judging P binds such a variable Y at the one element an \in conjunct's
+  // match gives (bindIns), which is sound where P's verdict is the premise's: P holds at that
+  // valuation, or fails at every one. Under \not (an \implies antecedent, an \iff operand) the
+  // polarity turns: P holding at Y = a makes \not P fail at a alone, and at another element b,
+  // where \in(X0, c(b)) is empty, \not P holds, so the premise holds at some valuation. Where P has
+  // such a variable the negation is not judged: the variable's ticket, as at a variable nothing
+  // binds (formTicket, KK-WAVE0-S2-UNBOUND-VAR). An \exists-bound variable (exWit) is in scope and
+  // is read as before.
+  syntax Jd ::= jNotAt(Map, KorePattern, Jd) [function, total, symbol(jNotAt)]   // the valuation, P, P's verdict
+              | jNotBy(List, Jd)             [function, total, symbol(jNotBy)]   // P's variables the valuation leaves unbound
+  syntax List ::= unboundOf(Map, List) [function, total, symbol(unboundOf)]
+  rule jNotAt(Th, P:KorePattern, J) => jNotBy(unboundOf(Th, freeVarList(P, .Set)), J)
+  // P's free variables as freeVars gives them, listed (each occurrence once per place).
+  syntax List ::= freeVarList(KorePattern, Set)          [function, total, symbol(freeVarList)]
+                | freeVarListAt(VarAt, KorePattern, Set) [function, total, symbol(freeVarListAt)]
+                | freeVarListAll(List, Set)              [function, total, symbol(freeVarListAll)]
+  rule freeVarList(P:KorePattern, B) => freeVarListAt(varAt(P), P, B)
+  rule freeVarListAt(isVar(X:KItem, _), P:KorePattern, B) => ListItem(P) requires notBool X in B
+  rule freeVarListAt(isVar(X:KItem, _), _, B) => .List requires X in B
+  rule freeVarListAt(bindsVar(X:KItem, _), P:KorePattern, B) => freeVarListAll(subPatterns(P), B |Set SetItem(X))
+  rule freeVarListAt(notVar, P:KorePattern, B) => freeVarListAll(subPatterns(P), B)
+  rule freeVarListAll(.List, _) => .List
+  rule freeVarListAll(ListItem(P:KorePattern) L, B) => freeVarList(P, B) freeVarListAll(L, B)
+  rule freeVarListAll(ListItem(_) L, B) => freeVarListAll(L, B) [owise]
+  rule jNotBy(.List, J) => jNot(J)
+  rule [t11-negated-free-variable-unbound]: jNotBy(ListItem(V:KorePattern) _, _) => jStop(evStop(unsupported(formTicket(V, ticketEqS1()))))
+  rule jNotBy(_, J) => jNot(J) [owise]
+  rule unboundOf(_, .List) => .List
+  rule unboundOf(Th, ListItem(`kore'ElemVar`(X:KoreId, S:KoreSort)) L)
+    => #if `kore'ElemVar`(X, S) in_keys(Th) orBool exWit(`kore'ElemVar`(X, S)) in_keys(Th) #then .List #else ListItem(`kore'ElemVar`(X, S)) #fi unboundOf(Th, L)
+  rule unboundOf(Th, ListItem(_) L) => unboundOf(Th, L) [owise]
   rule jdg(_, _, _, _, \top { _:KoreSort } ( )) => jHolds
   rule jdg(_, _, _, _, \bottom { _:KoreSort } ( )) => jFails
   rule jdg(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns )) => jdOf(conj(Cx, Sg, Stk, Th, conjOf(\and { S } ( Ps ))))
   rule jdg(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => jdgOr(Cx, Sg, Stk, Th, Ps)
-  rule jdg(Cx, Sg, Stk, Th, \not { _:KoreSort } ( P:KorePattern )) => jNot(jdg(Cx, Sg, Stk, Th, P))
+  rule jdg(Cx, Sg, Stk, Th, \not { _:KoreSort } ( P:KorePattern )) => jNotAt(Th, P, jdg(Cx, Sg, Stk, Th, P))
   rule jdg(Cx, Sg, Stk, Th, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => jOr(jNot(jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q))
+    => jOr(jNotAt(Th, P, jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q))
   rule jdg(Cx, Sg, Stk, Th, \equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
     => sameSets(cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
   rule jdg(Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => inSets(cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
+    => inSetsAt(isElemVar(P), cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
   rule jdg(Cx, Sg, Stk, Th, \ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => ceilOf(cxFa(Cx), ev(Cx, Sg, Stk, Th, P))
   rule jdg(Cx, Sg, Stk, Th, \floor { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => jdgFloor(isPred(P), Cx, Sg, Stk, Th, S1, S2, P)
   rule jdg(Cx, Sg, Stk, Th, \iff { S:KoreSort } ( P:KorePattern , Q:KorePattern ))
@@ -15328,7 +15391,7 @@ module KORE-NATIVE
   rule witAt(Fa, V:KorePattern, W:KorePattern)
     => someIn(Fa, W) ==K noWhy andBool termsValuesWhy(Fa, ListItem(V) ListItem(W)) ==K noWhy andBool match(Fa, V, W) ==K apart
   rule jdgIff(true, Cx, Sg, Stk, Th, \iff { _:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => jAnd(jOr(jNot(jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q)), jOr(jNot(jdg(Cx, Sg, Stk, Th, Q)), jdg(Cx, Sg, Stk, Th, P)))
+    => jAnd(jOr(jNotAt(Th, P, jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q)), jOr(jNotAt(Th, Q, jdg(Cx, Sg, Stk, Th, Q)), jdg(Cx, Sg, Stk, Th, P)))
   rule jdgIff(_, _, _, _, _, P:KorePattern) => jStop(evStop(unsupported(formTicket(P, ticketEqS1())))) [owise]
   rule jdgForall(true, Cx, Sg, Stk, Th, B:KorePattern, _) => jdg(Cx, Sg, Stk, Th, B)
   rule jdgForall(false, _, _, _, _, _, P:KorePattern) => jStop(evStop(unsupported(formTicket(P, ticketEqS1()))))
@@ -15363,6 +15426,19 @@ module KORE-NATIVE
   rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
   rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
+  // \in(P, Q) is \ceil(\and(P, Q)) (kk:t746-definedness-equality-membership (1)): where both sides
+  // evaluate to one term V it is \ceil(V), which holds exactly where V denotes an element, so V's
+  // existence is read (someIn), as ceilOf reads it, and not V ==K V alone, which is \equals's answer
+  // (one pattern denotes one set, empty or not; DEEPREVIEW K137, K29-01). An element variable as P
+  // is left to inSets: its value is the element the valuation gives, whose own existence its
+  // binding carries (looseOf), so \in(X, Q) at Q's value Th[X] holds.
+  syntax Jd ::= inSetsAt(Bool, Facts, EvRes, EvRes) [function, total, symbol(inSetsAt)]   // P an element variable, ..
+  syntax Bool ::= isElemVar(KorePattern) [function, total, symbol(isElemVar)]
+  rule isElemVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule isElemVar(_) => false [owise]
+  rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))
+    requires V1 ==K V2
+  rule inSetsAt(_, Fa, E1, E2) => inSets(Fa, E1, E2) [owise]
   rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
     requires V1 =/=K V2
   // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
@@ -16609,8 +16685,22 @@ module KORE-NATIVE
   rule hbSib(At, Sy, Vs, Ts:KorePatterns, P:KorePattern, ListItem(R:Map) L)
     => hbOr(hbAnd(hbPred(At, Sy, R, P), hbArgsEq(Vs, hbTerms(At, Sy, R, Ts))), hbSib(At, Sy, Vs, Ts, P, L))
   rule hbSib(_, _, _, _, _, ListItem(_) _) => hNone [owise]
-  rule hbArgsEq(hbVals(A), hbVals(B)) => hBool(A ==K B)
+  rule hbArgsEq(hbVals(A), hbVals(B)) => hBool(hbValsEq(A, B))
   rule hbArgsEq(_, _) => hNone [owise]
+  // Two argument tuples are one where each pair of values is one element (DEEPREVIEW K139, K32-03):
+  // kk:t12-eq-priority-owise's A_p reads the arguments through \in, so by what they denote. A Set value
+  // is a finite set of items, whatever the order they are written in (kk:t34-collection-values
+  // [ruling]; kk:t35-set-concat-overlap [ruling]), so two hSet values are one where their items are, as
+  // rule [t34-hook-eq-set-values] compares them; a list's order counts (t34 (3)), and every other value
+  // is one by its form. A set's items are hInt and hBool alone (hbList's SET.element rules), so no
+  // nested set is compared by form.
+  syntax Bool ::= hbValsEq(List, List) [function, total, symbol(hbValsEq)]
+                | hbValEq(HVal, HVal)  [function, total, symbol(hbValEq)]
+  rule hbValsEq(.List, .List) => true
+  rule hbValsEq(ListItem(X:HVal) A, ListItem(Y:HVal) B) => hbValEq(X, Y) andBool hbValsEq(A, B)
+  rule hbValsEq(_, _) => false [owise]
+  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => listSet(A) ==K listSet(B)
+  rule hbValEq(X:HVal, Y:HVal) => X ==K Y [owise]
   rule hbOr(hBool(true), _) => hBool(true)
   rule hbOr(hBool(false), hBool(B)) => hBool(B)
   rule hbOr(hNone, hBool(true)) => hBool(true)

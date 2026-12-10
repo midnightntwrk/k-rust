@@ -10143,3 +10143,43 @@ misunderstanding = '''KRULES (kore.k section 5a test (3), rule [t405-dv-decoded-
   file = "kore.k"
   find = '''    => S ==K S2 andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(L2)))'''
   replace = '''    => S ==K S2 andBool L ==K L2'''
+
+[[mutation]]
+id = "t12-law-variant-no-model-kept"
+misunderstanding = '''KRULES (kore.k section 6, lawJoinOf, rule [t12-law-variant-stops-forks-only]; DEEPREVIEW K135, K28-01): a settled no model one comm-law variant meets stands over KK-EQ-CONVLAW-LHS even where f's equations have several numbers. Against kk:t12-eq-priority-owise [ruling.kore] (A_p: a sibling of smaller number restricts wherever its premise holds under some matching) with kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a law-equal term is such a matching, so a variant's least applying number can lie above the element's and its no model be about an equation A_p removes there (the probe f(c(b, a)) with e1 at 10 applying at c(a, b) and e2 = \bottom at 50 at c(b, a) ends the value {a}, not nomodel{t836}). The edit folds every variant's stop, as before. Killer: none; the fixed kore.k answers the ticket at the probe, not its argued end, so no witness control is written (KRULES; listed as missing). [premise: equations]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStopsBy(B, Rs, evNoMember))'''
+  replace = '''  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStops(Rs, evNoMember))'''
+
+[[mutation]]
+id = "t465-empty-beside-total-unread"
+misunderstanding = '''KRULES (kore.k section 6, emptyAt, rule [t465-empty-beside-total-function]; DEEPREVIEW K135, K28-03): clause (c)'s empty value at a symbol with function{}() and total{}() and no written one-value sentence is read by functional{}() alone, so it answers nomodel{t836} where functional{}() is written and the ticket KK-EQ-NO-MODEL where it is not. Against kk:t465-total-with-function (the one value under every reading of kk:t397-functional-attribute-alone, the no model its own) and kk:t836-written-facts-no-denotation (6), which leaves a no value beside t465's one value to t465: the end is nomodel{t465} in both modes. The edit makes emptyTotalAt false. Killer: none written in KRULES, and none owed: the witness shape (a symbol with function{}(), functional{}() and total{}(), its one written equation giving it no value, as at native/controls/c4464-singlesb2-t836-c-functional-attribute) is outside the boundary (native/tools/boundary.ts: many-valued-right-side at the equation's right side). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule emptyTotalAt(Cx, F:KoreSymbolId) => notBool writtenOne(cxFa(Cx), F) andBool totalFunction(cxSy(Cx), cxAt(Cx), F)'''
+  replace = '''  rule emptyTotalAt(_, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t746-in-same-term-existence-unread"
+misunderstanding = '''KRULES (kore.k section 7, inSetsAt, rule [t746-in-same-term-defined]; DEEPREVIEW K137, K29-01): a premise \in(P, Q), P no variable, whose two sides evaluate to one term V holds outright, as \equals would. Against kk:t746-definedness-equality-membership (1): \in(P, Q) is \ceil(\and(P, Q)), here \ceil(V), which holds exactly where V denotes an element; at a head kk:t400-ctor-functional's test leaves out, with no one-value fact, that existence is not given and the premise is the unstated ticket's. The edit answers jHolds at one term. Killer: none; the fixed kore.k answers the ticket there, not a value, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))'''
+  replace = '''  rule [t746-in-same-term-defined]: inSetsAt(false, _, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => jHolds'''
+
+[[mutation]]
+id = "t11-negated-free-variable-bound"
+misunderstanding = '''KRULES (kore.k section 7, jNotAt, rule [t11-negated-free-variable-unbound]; DEEPREVIEW K137, K29-03): a free variable of an equation's premise first met by an \in conjunct under \not (an \implies antecedent, an \iff operand) is bound at that conjunct's match, so \not(\and(\in(X0, c(Y)), P(Y))) is judged false at Y = a. Against kk:t11-eq-applies (the premise holds at some valuation) and kk:t750-element-variable (3) (a free element variable ranges over every element of its sort): at Y = b apart from a, \in(c(a), c(b)) is empty and the \not holds, so the equation applies. The edit judges the negation at the inner binding, as before. Killer: none; the fixed kore.k answers KK-WAVE0-S2-UNBOUND-VAR there, not the applying equation's value, so no witness control is written (KRULES; listed as missing). [premise: equations]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t11-negated-free-variable-unbound]: jNotBy(ListItem(V:KorePattern) _, _) => jStop(evStop(unsupported(formTicket(V, ticketEqS1()))))'''
+  replace = '''  rule [t11-negated-free-variable-unbound]: jNotBy(ListItem(_:KorePattern) _, J) => jNot(J)'''
+
+[[mutation]]
+id = "t34-hook-sibling-set-order-read"
+misunderstanding = '''KRULES (kore.k section 9, hbArgsEq, rule [t34-hook-sibling-set-values]; DEEPREVIEW K139, K32-03): a smaller-numbered sibling's Set argument is compared with the restricted sentence's by its items in written order, so concat(elem(2), elem(1)) is read as another argument than concat(elem(1), elem(2)), the priority restriction is lost and the sentence is decided false (nomodel kk:t340-hook-eq-values where F is applied). Against kk:t12-eq-priority-owise [ruling.kore] (A_p reads the arguments through \in) with kk:t34-collection-values [ruling] (a set does not depend on the order its items are written): the two denote one element in every model, A_p holds and the sentence states nothing there. The edit compares hSet values by form. Killer: none; the fixed kore.k answers the restricted sentence's kept sibling (open or F's ticket), not a value, so no witness control is written (KRULES; listed as missing). [premise: collections]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => listSet(A) ==K listSet(B)'''
+  replace = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => A ==K B'''
