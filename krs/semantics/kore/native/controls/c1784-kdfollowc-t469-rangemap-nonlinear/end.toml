@@ -57,8 +57,8 @@ What this control tells. Under t469's reading injective-word (mutation
 t469-injective-attribute-injective-word-taken: the attribute states r|->'s injectivity whatever
 sentences stand) kore.k reads the one-way fact from the attribute, m1 and m2 are apart, and the run
 ends {g(m1, m2)}, this end (measured by krust krun of the mutant's own kcompile, FOLLOWC). Since
-T469APART kore.k reaches the same end, so the control does not tell that mutant apart (it rests on a
-mutation waiver, FLOW.toml); before, the mutant differed from what kore.k reached, a ticket against
+T469APART kore.k reaches the same end, so the control does not tell that mutant apart (it rested on a
+mutation waiver, FLOW.toml, until N3S4's c5795-n3s4-t469-nonpair-range-element killed it); before, the mutant differed from what kore.k reached, a ticket against
 finals, not two readings parting. The readings of injective-attribute give one end here, and
 with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
 has no value at an empty or reversed range and (1) makes it injective at the proper ones (a Range
