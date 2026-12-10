@@ -2,7 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c93's, with one more alias and its rewrite axiom at SortT{} changed. Two sorts SortS{} and
@@ -12,8 +12,9 @@
 #   rec{}(X:SortT{}, Y:SortT{}), declared binary, and the rewrite axiom
 #   \left-assoc{}(rec(c)) => cap(Y:SortT{}). The start is a.
 #   The chain. \left-assoc{}(foo(P1)) at a binary head foo stands for its operand P1, of P1's sort
-#   (kk:t691-assoc-chain (1)(e)); (1)(d) gives this at every binary head and (3)(a) treats a symbol and an
-#   alias alike, so the alias rec, declared binary, is such a head. The chain of one operand has no
+#   (kk:t691-assoc-chain (1)(e)); t691's statement opens settled at a binary head with one or more
+#   arguments ((1)(d) gives (a)-(c), two or more operands, at every binary head), and (3)(a) treats a
+#   symbol and an alias alike, so the alias rec, declared binary, is such a head. The chain of one operand has no
 #   application of rec, so \left-assoc{}(rec(c)) stands for c, and rec is applied nowhere in the text but
 #   in its own right side.
 #   Validity. cap's left side is one variable of the declared sort, rec's two; each right side is of the
@@ -51,4 +52,4 @@ MODULE = "C1921-KDT691ALIAS-ASSOC-ONE-OPERAND-ALIAS-UNAPPLIED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

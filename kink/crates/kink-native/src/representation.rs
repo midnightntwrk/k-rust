@@ -196,7 +196,7 @@ const MACROS_MODULE: &str = "MACROS";
 /// another one is refused. A text whose first character is `[` cannot be a sentence list (every
 /// sentence starts with a keyword); it is read as a whole KORE definition, the earlier API form,
 /// which k-rust never emits. Every sentence either parse yields is scanned.
-fn parse_macros(text: &str) -> Result<Definition, ParseError> {
+pub(crate) fn parse_macros(text: &str) -> Result<Definition, ParseError> {
     if text.trim_start().starts_with('[') {
         return parse_definition(text);
     }

@@ -14,11 +14,11 @@ hook = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list
 reason = """
 What is stated, under every reading.
 (1) choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). So at a collection with a member, choice is one of its elements or keys, the same at every occurrence, and the text does not say which.
-(2) keys_list(M) holds all the keys of M and values(M) all its values (domains.md:346, 362); Set2List(S) is a list whose set is S, in an arbitrary order, the same for equal sets (domains.md:1051-1059), and has a value at every set (total, domains.md:1069).
+(2) keys_list(M) holds all the keys of M and values(M) all its values (domains.md:346, 362), each key once and a value once per key that holds it, values being of length size(M) (kk:t451-collection-member-order (3), which finds the text fixes the multiplicity); Set2List(S) is a list whose set is S, in an arbitrary order, the same for equal sets (domains.md:1051-1059), and has a value at every set (total, domains.md:1069).
 What is open.
-(3) The order of Set2List, keys_list and values, how values is ordered against keys_list, whether keys_list repeats a key, and which member choice gives at a collection of two or more are kk:t451-collection-member-order's point, not this entry's.
+(3) The order of Set2List, keys_list and values, how values is ordered against keys_list, and which member choice gives at a collection of two or more are kk:t451-collection-member-order's point, not this entry's.
 (4) choice of an empty collection. The sentences of (1) fit a collection with a member only. The module writes no #False for the empty collection and does not declare choice total (domains.md:393, 804). So the text states neither a value of choice(.Set) and choice(.Map) nor that they have none: the reading that there is no value because there is nothing to choose needs a sentence saying so, and so does the reading that there is one.
-(5) Whether values lists a value two keys share once or once per key is kk:t451-collection-member-order's point too.
+(5) Whether keys_list repeats a key, and whether values lists a value two keys share once or once per key, are not open: kk:t451-collection-member-order (3) answers them from the text (since 004ed96455), as (2) states.
 So this entry's one open point is (4). empty-no-value and empty-some-value each fix it; rest leaves it open."""
 
 [[ruling.basis]]

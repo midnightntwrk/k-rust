@@ -48,7 +48,8 @@ use k_rust::native::{RunnableArtifact, load_runnable_artifact};
 use k_rust::{
     backend::{
         Backend, BackendOptions, ExecuteRequest, ImplicationRequest, ObservedRequest,
-        PatternRequest, ProveRequest, SearchPatternRequest, SearchRequest, deserialize_request,
+        PatternRequest, ProveRequest, SearchPatternRequest, SearchRequest, SimplifyRequest,
+        deserialize_request,
     },
     builtin::embedded,
     definition::checks::check_definition,
@@ -275,7 +276,7 @@ impl NativeBackend {
 
     #[napi]
     pub fn simplify(&self, options: String) -> Result<String> {
-        let request = read_request::<PatternRequest>(&options)?;
+        let request = read_request::<SimplifyRequest>(&options)?;
         self.lock()?.simplify_json(request).map_err(napi_error)
     }
 

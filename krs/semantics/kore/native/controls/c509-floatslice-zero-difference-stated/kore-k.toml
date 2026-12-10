@@ -13,11 +13,17 @@
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   0.0 is binary64's positive zero (no suffix, 1485-1486; kk:t290-float-literal-neg-zero, decided
 #   written-sign). domains.md:1553 states its own instance: 0.0 -Float 0.0 is positive zero, at this
-#   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). The end
-#   does not rest on t290's decided reading: 1553 writes the instance with the literal 0.0 itself, so
-#   under t290's rest, where 0.0 names one zero of binary64 in each interpretation, the same at both
-#   occurrences, the sentence still states the difference positive zero. So under the defaults below the
-#   end is {c(0.0p53x11)}.
+#   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). The
+#   element c(sub(0.0, 0.0)) reaches is the same under every reading of t290: 1553 writes the instance
+#   with the literal 0.0 itself, so under t290's rest, where 0.0 names one zero of binary64 in each
+#   interpretation, the same at both occurrences, the difference is still positive zero. The end as
+#   written spells that element with the literal 0.0p53x11, whose datum is t290's: ends compare by
+#   meaning, T3's done clause asking that the finals denote the final elements in every model, and
+#   under the rest that literal may denote the other zero. So t290 parts the strict end, and its
+#   decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+#   native/controls/c1562-float-max-min-zero and c2519-floatzero-t814-one-zero-twice (a8, 2026-12-11,
+#   DEEPREVIEW Q10 (a), K090 C003-01; before, this paragraph said the end did not rest on t290's
+#   decided reading). Under the defaults below the end is {c(0.0p53x11)}.
 #   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
 #   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
 #   a symbol sentence at a sort other than SortK with none of the attributes it excludes (sub, a hooked
@@ -34,8 +40,8 @@
 #   kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional pattern
 #   for c (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is that at-most part,
 #   and t493's other readings state an injectivity or nothing, and no value count, so the two-element
-#   model stands under them. The three points part the end only together, so the strict end is open on
-#   {t397, t400, t493}: the at-most part of c stands under t397's functional-axiom, t400's one-value, or
+#   model stands under them. The three points part the end only together, so with t290 (above) the
+#   strict end is open on {t290, t397, t400, t493}: the at-most part of c stands under t397's functional-axiom, t400's one-value, or
 #   t493's unique-output (the functional pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set
 #   {t397, t400} is superseded here). The count is asked at the end, where the c-term is final (C1); sub's value is 1553's and
 #   needs none.

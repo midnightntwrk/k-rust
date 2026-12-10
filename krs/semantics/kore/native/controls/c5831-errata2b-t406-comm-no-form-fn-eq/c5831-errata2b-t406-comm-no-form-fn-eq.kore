@@ -1,0 +1,22 @@
+[]
+module C5831-ERRATA2B-T406-COMM-NO-FORM-FN-EQ
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblok{}() : SortC{} []
+  // f carries comm{}() at (A, B) : C, A, B and C unrelated: no two argument sorts have a sort at or
+  // below both, so no form of the commutativity law is well sorted (t406 (5) (i), Q29)
+  symbol Lblf{}(SortA{}, SortB{}) : SortC{} [comm{}(), function{}()]
+  // a, b and ok denote exactly one element each
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblok{}())) []
+  // no junk: A is a, B is b, C is ok
+  axiom{} \or{SortA{}} (Lbla{}(), \bottom{SortA{}}()) []
+  axiom{} \or{SortB{}} (Lblb{}(), \bottom{SortB{}}()) []
+  axiom{} \or{SortC{}} (Lblok{}(), \bottom{SortC{}}()) []
+  // e: f(X, Y) = ok
+  axiom{R} \implies{R} (\top{R} (), \equals{SortC{}, R} (Lblf{}(X:SortA{}, Y:SortB{}), \and{SortC{}} (Lblok{}(), \top{SortC{}} ()))) []
+endmodule []

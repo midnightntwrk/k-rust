@@ -11,27 +11,24 @@ the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(
 rewrite axiom go => c(sdiv(\dv{M{Eight}}("-7p8"), \dv{M{Eight}}("2p8"))). No name is read
 (kk:t405-hook-attribute [ruling.kore] (1)).
 The literals (kk:t427-mint-literal-width (2), (3)). 2p8 is the machine integer 2 under both
-readings. -7p8 is out of range under one account of "value" (a negative unsigned reading): t427's
-point, decided by the registry (parameter mint-literal-out-of-range, default residue), the machine
-integer whose unsigned value is -7 modulo 2^8, 249, whose signed reading is -7. Any MInt whose signed
-reading is negative has its top bit set, so every literal that names one is out of range under one
-account, and this end rests on the residue default.
+readings. -7p8 has -2^7 <= -7 < 0, a half-range literal, which t427 (9) leaves to another entry (not
+its out-of-range point (5)). kk:t810-mint-carrier (settled, d2fe22cba4) names it under every reading
+of t427: the machine integer whose signed reading is -7, unsigned 249 (DEEPREVIEW K105; N1WIT,
+2026-12-11; until N1WIT this end rested on t427's residue default).
 The value. /sMInt is the quotient of the operands interpreted as signed integers
 (domains.md:2982), and kk:t828-mint-signed-division-negative (settled) states it at a nonzero divisor
 and a negative signed reading: the integer quotient rounded towards zero (t-division), as the signs /
 and % carry it in K's text. -7 by 2 is -3.5, towards zero -3, so sdiv(-7p8, 2p8) is the machine
 integer whose signed reading is -3 (t828 point 1, there built as (--MInt 7p8) /sMInt 2p8), the bits
 11111101, unsigned 253, written "253p8" as c1100 writes a value with its top bit set: a half-range
-literal, which the residue default spells too.
+literal, which t810 names too.
 The step. go is go's left side, and c of that value denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 element by the apart axiom, so it is final (kk:t06-final-configuration).
-The open set. Under t427's no-value -7p8 denotes nothing, the rewrite's right side has no value and go
-takes no step; under residue it is the end above: so the strict end is open on
-kk:t427-mint-literal-width. And as at c347 (T400REGEN), c is no constructor, so under
+The open set. As at c347 (T400REGEN), c is no constructor, so under
 kk:t400-ctor-functional's at-least-one c's written one-value axiom keeps its at-least part alone and
-c(253p8) may denote two elements: the strict end is open on t400 too. Under the registry's decided
-defaults, residue and one-value, the end is {c(253p8)}, the [default_end] below (until t828 this
+c(253p8) may denote two elements: the strict end is open on t400. Under the registry's decided
+default one-value the end is {c(253p8)}, the [default_end] below (until t828 this
 control's one block was the ticket under the residue default alone, the earlier shape).
 What kore.k answers. Since kdmintwidth2 it applies MINT.sdiv at a negative signed reading as t828
 states (rule t828-mint-signed-division-negative: towards zero, the residue modulo 2^N; the least value
@@ -41,8 +38,8 @@ t828-floor-division-taken).
 '''
 
 [[end]]
-open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+open = ["kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("253p8"))''']
-defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }
+defaults = { constructor-term-value-count = "one-value" }

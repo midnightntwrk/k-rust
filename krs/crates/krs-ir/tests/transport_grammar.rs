@@ -1472,6 +1472,15 @@ fn registry() -> HostBuiltinRegistry {
                 + krs_ir::BuiltinOperator::ALL.len()
                 + krs_ir::ListNotation::ALL.len(),
         ),
+        token_operations: filler(
+            list_offset
+                + ListOperation::ALL.len()
+                + krs_ir::SetOperation::ALL.len()
+                + krs_ir::MlConnective::ALL.len()
+                + krs_ir::BuiltinOperator::ALL.len()
+                + krs_ir::ListNotation::ALL.len()
+                + krs_ir::CollectionMethod::ALL.len(),
+        ),
     }
 }
 

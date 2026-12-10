@@ -2,7 +2,7 @@
 
 [[mutation]]
 id = "plus-in-a-group"
-note = "compiles equal to the baseline; with a macro in the specification the equivalence check fails (infrastructure)"
+note = "compiles equal to the baseline; with a macro in the specification the equivalence check classifies it as equivalent-compilation"
 
   [[mutation.edit]]
   rule = "MACRO.plus"

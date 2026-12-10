@@ -3933,19 +3933,9 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
     match backend.simplify_kore_reading(None, &syntax, Admission::Verified, mode)? {
         // The simplification took no reading of a parameter a step depends on (strict mode, or
         // an undecided parameter): no simplified form is the answer, so nothing is written.
-        k_rust_backend::open_point::RequestAnswer::Open(points) => Err(match points.single() {
-            Some(point) => format!(
-                "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
-                parameter = point.parameter_name()
-            ),
-            None if points.is_joint() => format!(
-                "the simplification stopped at a step needing a reading of every one of {points}, taking no reading of any (open-point halt open({points}))"
-            ),
-            None => format!(
-                "the simplification stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
-            ),
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            Err(k_rust::backend::simplification::open_halt_message(points).into())
         }
-        .into()),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             // The output is the pattern alone, so the readings it rests on go to the readings
             // report (`--report-readings`), and a reading that is not decided is also a warning,

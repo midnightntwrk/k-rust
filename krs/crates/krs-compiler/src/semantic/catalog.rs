@@ -15,6 +15,9 @@ pub(super) struct ProductionSignature {
     pub(super) fields: Vec<(ProductionFieldId, SemanticSortRef)>,
     /// Whether this is a `#[k::token]` production, whose result sort is a token sort.
     pub(super) token: bool,
+    /// Whether this production was declared inside a `#[k::spec_module]` rather than
+    /// a definition module.
+    pub(super) in_spec_module: bool,
     /// Sort parameters of a parametric production, in declaration order
     /// (KF-027); empty for every other production.
     pub(super) parameters: Vec<krs_ir_levels::SortParameterId>,
@@ -168,11 +171,29 @@ pub(super) fn semantic_is_subsort(
 pub(super) fn build_production_catalog(
     descriptors: &[&Descriptor],
 ) -> Result<BTreeMap<StableItemId, ProductionSignature>, DescriptorLoweringError> {
+    let mut spec_paths = BTreeMap::<&krs_ir::PackageId, Vec<&[String]>>::new();
+    for descriptor in descriptors {
+        if let DescriptorPayload::Grammar(grammar) = descriptor.payload()
+            && matches!(grammar.as_ref(), GrammarDescriptor::SpecModule { .. })
+        {
+            spec_paths
+                .entry(descriptor.id().package())
+                .or_default()
+                .push(descriptor.id().module_path());
+        }
+    }
     let mut catalog = BTreeMap::new();
     for descriptor in descriptors {
         let DescriptorPayload::Grammar(grammar) = descriptor.payload() else {
             continue;
         };
+        let in_spec_module = spec_paths
+            .get(descriptor.id().package())
+            .is_some_and(|paths| {
+                paths
+                    .iter()
+                    .any(|path| descriptor.id().module_path().starts_with(path))
+            });
         let productions: Vec<&DescriptorProduction> = match grammar.as_ref() {
             GrammarDescriptor::Production(production) => vec![production],
             GrammarDescriptor::Tokens { productions } => productions.iter().collect(),
@@ -201,6 +222,7 @@ pub(super) fn build_production_catalog(
                             production.owner,
                             krs_ir::DescriptorProductionOwner::TokenSort { .. }
                         ),
+                        in_spec_module,
                         parameters: production
                             .parameters
                             .iter()

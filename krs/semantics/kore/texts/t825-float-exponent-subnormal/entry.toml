@@ -61,12 +61,6 @@ source = "manual"
 locator = "docs/user_manual.md:546-548 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
 
-[default]
-parameter = "float-exponent-subnormal"
-reading = "exponent-emin"
-decided_by = "KCore"
-reason = "Row float-exponent-value decides that exponentFloat gives the exponent the representation records, the e of a datum's value 1.f times 2^e, not the biased field (kk:t728-float-exponent). The representation K describes writes a datum with the precision's leading 1 optional (domains.md:1487-1488): a subnormal datum is written 0.f times 2^emin, with no leading 1 (kk:t825-float-exponent-subnormal (2)). So the exponent the representation records there is emin, -1022 at binary64 and -126 at binary32: exponent-emin. The exponent code shared by the subnormal data then records emin, as every other code records its normal values' exponent. exponent-leading-bit renormalizes the value as 1.g times 2^e' with e' below emin, an exponent the representation records in no field and the format has no datum of. That is a property of the real number, not of the Float's exponent bits, which are what the sentence retrieves (1524). field gives 0, the bits spelled as an integer, the reading row float-exponent-value already set aside. Two subnormal data then share exponentFloat with each other and with the least normal datum; their significands tell them apart, as at any exponent. The row float-exponent-value cites C's ilogb and Java's getExponent at normal data; at subnormals they part (ilogb gives the leading bit, getExponent and LLVM give -1023, the field less its bias, which no K sentence writes). LLVM's -1023 (PROBE16, case 009) is a departure, as evidence only."
-
 [[reading]]
 name = "field"
 statement = "kk:t728-float-exponent's reading field at a subnormal datum: exponentFloat gives the integer the exponent bits spell, and a subnormal datum's exponent field is the all-zeros code, so the value is 0."
@@ -91,6 +85,12 @@ value = "some"
 [[note]]
 implementation = "llvm"
 text = "K 7.1.337's LLVM backend gives -1023 at exponentFloat(4.9406564584124654e-324) and -1022 at exponentFloat(2.2250738585072014e-308), binary64's least normal datum (PROBE16, cases 009 and 008: crates/k-rust/tests/fixtures/reference/hooks/README.md, the PROBE16 table; evidence-probe16-cases.llvm.out lines 8-9): at the subnormal datum, the all-zeros code less the bias, which is no reading's value ((5)); at the normal datum, the value of exponent-emin and exponent-leading-bit alike. Haskell was not run and krust has no hook there (the same table)."
+
+[default]
+parameter = "float-exponent-subnormal"
+reading = "exponent-emin"
+decided_by = "KCore"
+reason = "Row float-exponent-value decides that exponentFloat gives the exponent the representation records, the e of a datum's value 1.f times 2^e, not the biased field (kk:t728-float-exponent). The representation K describes writes a datum with the precision's leading 1 optional (domains.md:1487-1488): a subnormal datum is written 0.f times 2^emin, with no leading 1 (kk:t825-float-exponent-subnormal (2)). So the exponent the representation records there is emin, -1022 at binary64 and -126 at binary32: exponent-emin. The exponent code shared by the subnormal data then records emin, as every other code records its normal values' exponent. exponent-leading-bit renormalizes the value as 1.g times 2^e' with e' below emin, an exponent the representation records in no field and the format has no datum of. That is a property of the real number, not of the Float's exponent bits, which are what the sentence retrieves (1524). field gives 0, the bits spelled as an integer, the reading row float-exponent-value already set aside. Two subnormal data then share exponentFloat with each other and with the least normal datum; their significands tell them apart, as at any exponent. The row float-exponent-value cites C's ilogb and Java's getExponent at normal data; at subnormals they part (ilogb gives the leading bit, getExponent and LLVM give -1023, the field less its bias, which no K sentence writes). LLVM's -1023 (PROBE16, case 009) is a departure, as evidence only."
 
 [rules]
 hook = ["FLOAT.exponent"]

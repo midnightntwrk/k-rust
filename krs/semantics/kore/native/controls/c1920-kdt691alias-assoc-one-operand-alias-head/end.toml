@@ -10,8 +10,9 @@ pal(S, S) : S where pal(X:S, Y:S) := p(X:S, Y:S), declared binary. Two rewrite a
 go => r(\left-assoc{}(pal(b))) and r(\right-assoc{}(pal(b))) => done. The start is go.
 What the chains stand for. \left-assoc{}(foo(P1)) and \right-assoc{}(foo(P1)) at a binary head foo
 each stand for the operand P1, of P1's sort, which need not be one of foo's sorts
-(kk:t691-assoc-chain (1)(e)). (1)(d) gives this at every binary head, and (3)(a) records a symbol
-and an alias of another arity alike as unstated, so an alias declared binary is such a head; the
+(kk:t691-assoc-chain (1)(e)). t691's statement opens settled at a binary head with one or more
+arguments ((1)(d) gives (a)-(c), two or more operands, at every binary head), and (3)(a) records a
+symbol and an alias of another arity alike as unstated, so an alias declared binary is such a head; the
 fold of one operand has no application of the head, so the alias pal is applied nowhere in either
 chain. Each chain stands for b, of sort T.
 Validity. Every sort and symbol named is declared; pal's left side is two variables of its declared

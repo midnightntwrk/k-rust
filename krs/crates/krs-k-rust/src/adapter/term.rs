@@ -395,8 +395,13 @@ impl Adapter<'_> {
         let mut child_path = path.to_vec();
         child_path.push(0);
         let operand = self.term(argument, module, sentence_index, child_path, context)?;
-        let operand = match (argument.kind(), operand.into_parts()) {
+        let strip_projection = matches!(
+            operation,
+            GeneratedOperation::SortPredicate(_) | GeneratedOperation::SortProjection(_)
+        );
+        let operand = match (strip_projection, argument.kind(), operand.into_parts()) {
             (
+                true,
                 DefinitionTermKind::Map(_)
                 | DefinitionTermKind::List(_)
                 | DefinitionTermKind::Set(_),
@@ -405,12 +410,23 @@ impl Adapter<'_> {
                     mut arguments,
                 },
             ) if label.name.starts_with("project:") && arguments.len() == 1 => arguments.remove(0),
-            (_, operand) => operand.into(),
+            (_, _, operand) => operand.into(),
         };
-        let sort = std::mem::take(&mut self.sort(operation.sort(), origin)?.name);
         let label = match operation {
-            GeneratedOperation::SortPredicate(_) => format!("is{sort}"),
-            GeneratedOperation::SortProjection(_) => format!("project:{sort}"),
+            GeneratedOperation::SortPredicate(_) => {
+                let sort = std::mem::take(&mut self.sort(operation.sort(), origin)?.name);
+                format!("is{sort}")
+            }
+            GeneratedOperation::SortProjection(_) => {
+                let sort = std::mem::take(&mut self.sort(operation.sort(), origin)?.name);
+                format!("project:{sort}")
+            }
+            GeneratedOperation::TokenToString(_) => {
+                krs_ir::TokenOperation::ToString.spec().id_k_label.to_owned()
+            }
+            GeneratedOperation::TokenFromString(_) => {
+                krs_ir::TokenOperation::FromString.spec().id_k_label.to_owned()
+            }
         };
         Ok(NativeTerm::apply(label, vec![operand]))
     }

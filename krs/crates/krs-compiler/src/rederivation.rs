@@ -487,6 +487,7 @@ pub struct IndexedProduction {
 #[derive(Clone, Debug, Default)]
 pub struct KLabelIndex {
     productions: BTreeMap<String, IndexedProduction>,
+    token_conversions: BTreeMap<String, (krs_ir::TokenOperation, SemanticSortRef)>,
     sorts: BTreeMap<String, SemanticSortRef>,
     sort_names: BTreeMap<SemanticSortRef, String>,
     cells: BTreeMap<String, SemanticId>,
@@ -553,6 +554,12 @@ impl KLabelIndex {
                 );
             }
         }
+        for (label, operation, sort) in lowering.token_conversions() {
+            index.token_conversions.insert(
+                label.to_owned(),
+                (operation, SemanticSortRef::Declared(sort.clone())),
+            );
+        }
         for (cell, symbol) in lowering.fixed_cells() {
             let name = renderer
                 .cell_name(symbol)
@@ -566,6 +573,14 @@ impl KLabelIndex {
     #[must_use]
     pub fn production(&self, label: &str) -> Option<&IndexedProduction> {
         self.productions.get(label)
+    }
+
+    /// The synthesized token conversion whose K label is `label`, if any.
+    #[must_use]
+    pub fn token_conversion(&self, label: &str) -> Option<(krs_ir::TokenOperation, &SemanticSortRef)> {
+        self.token_conversions
+            .get(label)
+            .map(|(operation, sort)| (*operation, sort))
     }
 
     /// The sort the baseline's K names `name`.

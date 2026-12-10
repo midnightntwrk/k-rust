@@ -13989,173 +13989,171 @@ mod tests {
                 },
             );
         }
+    }
 
-        #[test]
-        fn infrastructure_detail_captures_adapter_bridge_and_segment_refusals() {
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::Backend(
-                    "short-circuit failure".into()
-                )),
-                "backend error: short-circuit failure"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::Backend("   ".into())),
-                "backend error"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::InvalidState(
-                    "ill-sorted".into()
-                )),
-                "invalid initial state: ill-sorted"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::UninhabitedVariable(
-                    k_rust::kore::ast::Variable {
-                        kind: k_rust::kore::ast::VariableKind::Element,
-                        name: "VarX".into(),
-                        sort: k_rust::kore::ast::Sort::Application {
-                            name: "SortInt".into(),
-                            arguments: Vec::new(),
-                        },
-                    }
-                )),
-                "uninhabited variable: VarX:SortInt{}"
-            );
-            assert!(
-                adapter_failure_detail(&ExecutionAdapterFailure::SolverProfileMismatch)
-                    .contains("solver profile mismatch")
-            );
-            let refused = SegmentRefused {
-                size: 4 * 1024 * 1024,
-            };
-            let bridge_msg = bridge_failure_detail(&BridgeFailure::HostStackRefused(refused));
-            assert!(
-                bridge_msg.contains("4194304"),
-                "expected byte count in bridge refusal detail: {bridge_msg}"
-            );
-            assert_eq!(
-                bridge_failure_detail(&BridgeFailure::NoLeaves),
-                "execution returned no leaves"
-            );
-            assert_eq!(
-                bridge_failure_detail(&BridgeFailure::UndecodableState(String::new())),
-                "undecodable leaf state"
-            );
+    #[test]
+    fn infrastructure_detail_captures_adapter_bridge_and_segment_refusals() {
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::Backend(
+                "short-circuit failure".into()
+            )),
+            "backend error: short-circuit failure"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::Backend("   ".into())),
+            "backend error"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::InvalidState("ill-sorted".into())),
+            "invalid initial state: ill-sorted"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::UninhabitedVariable(
+                k_rust::kore::ast::Variable {
+                    kind: k_rust::kore::ast::VariableKind::Element,
+                    name: "VarX".into(),
+                    sort: k_rust::kore::ast::Sort::Application {
+                        name: "SortInt".into(),
+                        arguments: Vec::new(),
+                    },
+                }
+            )),
+            "uninhabited variable: VarX:SortInt{}"
+        );
+        assert!(
+            adapter_failure_detail(&ExecutionAdapterFailure::SolverProfileMismatch)
+                .contains("solver profile mismatch")
+        );
+        let refused = SegmentRefused {
+            size: 4 * 1024 * 1024,
+        };
+        let bridge_msg = bridge_failure_detail(&BridgeFailure::HostStackRefused(refused));
+        assert!(
+            bridge_msg.contains("4194304"),
+            "expected byte count in bridge refusal detail: {bridge_msg}"
+        );
+        assert_eq!(
+            bridge_failure_detail(&BridgeFailure::NoLeaves),
+            "execution returned no leaves"
+        );
+        assert_eq!(
+            bridge_failure_detail(&BridgeFailure::UndecodableState(String::new())),
+            "undecodable leaf state"
+        );
 
-            // `record_infrastructure_detail` preserves primary failure detail rather than
-            // overwriting it when a follow-up cross-judgement also fails.
-            let mut combined_notes = RunNotes {
-                infrastructure_detail: Some("backend error: primary failure".into()),
+        // `record_infrastructure_detail` preserves primary failure detail rather than
+        // overwriting it when a follow-up cross-judgement also fails.
+        let mut combined_notes = RunNotes {
+            infrastructure_detail: Some("backend error: primary failure".into()),
+            ..RunNotes::default()
+        };
+        record_infrastructure_detail(
+            &mut combined_notes,
+            "judging baseline ends under mutant: stack refused",
+        );
+        assert_eq!(
+            combined_notes.infrastructure_detail.as_deref(),
+            Some(
+                "backend error: primary failure; judging baseline ends under mutant: stack refused"
+            )
+        );
+
+        // `admit` classifies a baseline `ExecutionFailureKind::Infrastructure` as
+        // `BaselineAdmission::Error`, and `baseline_infrastructure_failure` surfaces the
+        // detail under `CampaignFailureKind::BaselineError`.
+        let test = TestCase {
+            id: "t".into(),
+            initial_state: input_test_support::app("Lblinit", vec![]),
+            oracles: vec![],
+            start_readings: Vec::new(),
+        };
+        let baseline_failed = TestEvidence {
+            test_id: "t".into(),
+            run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
+            notes: RunNotes {
+                infrastructure_detail: Some("backend error: baseline stack refused".into()),
                 ..RunNotes::default()
-            };
-            record_infrastructure_detail(
-                &mut combined_notes,
-                "judging baseline ends under mutant: stack refused",
-            );
-            assert_eq!(
-                combined_notes.infrastructure_detail.as_deref(),
-                Some(
-                    "backend error: primary failure; judging baseline ends under mutant: stack refused"
-                )
-            );
-
-            // `admit` classifies a baseline `ExecutionFailureKind::Infrastructure` as
-            // `BaselineAdmission::Error`, and `baseline_infrastructure_failure` surfaces the
-            // detail under `CampaignFailureKind::BaselineError`.
-            let test = TestCase {
-                id: "t".into(),
-                initial_state: input_test_support::app("Lblinit", vec![]),
-                oracles: vec![],
-                start_readings: Vec::new(),
-            };
-            let baseline_failed = TestEvidence {
-                test_id: "t".into(),
-                run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
-                notes: RunNotes {
-                    infrastructure_detail: Some("backend error: baseline stack refused".into()),
-                    ..RunNotes::default()
-                },
-                ends: BTreeSet::new(),
-                undefined_steps: false,
-                one_sided_ends: BTreeSet::new(),
-                stop_ends: BTreeSet::new(),
-                end_readings: BTreeMap::new(),
-                payloads: BTreeMap::new(),
-            };
-            let admission = admit(
-                std::slice::from_ref(&test),
+            },
+            ends: BTreeSet::new(),
+            undefined_steps: false,
+            one_sided_ends: BTreeSet::new(),
+            stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
+            payloads: BTreeMap::new(),
+        };
+        let admission = admit(
+            std::slice::from_ref(&test),
+            std::slice::from_ref(&baseline_failed),
+        );
+        assert_eq!(admission, BaselineAdmission::Error);
+        let failure =
+            baseline_infrastructure_failure(admission, std::slice::from_ref(&baseline_failed))
+                .expect("baseline Infrastructure failure must surface its detail");
+        assert_eq!(failure.kind(), CampaignFailureKind::BaselineError);
+        assert_eq!(
+            failure.to_string(),
+            "BaselineError: the baseline run of test t failed with an infrastructure error: backend error: baseline stack refused"
+        );
+        assert!(
+            baseline_infrastructure_failure(
+                BaselineAdmission::OracleFailed,
                 std::slice::from_ref(&baseline_failed),
-            );
-            assert_eq!(admission, BaselineAdmission::Error);
-            let failure =
-                baseline_infrastructure_failure(admission, std::slice::from_ref(&baseline_failed))
-                    .expect("baseline Infrastructure failure must surface its detail");
-            assert_eq!(failure.kind(), CampaignFailureKind::BaselineError);
-            assert_eq!(
-                failure.to_string(),
-                "BaselineError: the baseline run of test t failed with an infrastructure error: backend error: baseline stack refused"
-            );
-            assert!(
-                baseline_infrastructure_failure(
-                    BaselineAdmission::OracleFailed,
-                    std::slice::from_ref(&baseline_failed),
-                )
-                .is_none()
-            );
-            assert_eq!(
-                baseline_error("selecting module `M`: boom").kind(),
-                CampaignFailureKind::BaselineError
-            );
-            assert!(
-                baseline_error("selecting module `M`: boom")
-                    .to_string()
-                    .ends_with(": selecting module `M`: boom")
-            );
-            assert_eq!(
-                baseline_error("   ").to_string(),
-                "BaselineError: baseline admission did not produce trustworthy evidence"
-            );
+            )
+            .is_none()
+        );
+        assert_eq!(
+            baseline_error("selecting module `M`: boom").kind(),
+            CampaignFailureKind::BaselineError
+        );
+        assert!(
+            baseline_error("selecting module `M`: boom")
+                .to_string()
+                .ends_with(": selecting module `M`: boom")
+        );
+        assert_eq!(
+            baseline_error("   ").to_string(),
+            "BaselineError: baseline admission did not produce trustworthy evidence"
+        );
 
-            // `replace_patterns` records `SegmentRefused` detail on `RunNotes`.
-            let mut evidence = TestEvidence {
-                test_id: "t".into(),
-                run: SideRun::Sides { sides: vec![] },
-                notes: RunNotes::default(),
-                ends: BTreeSet::new(),
-                undefined_steps: false,
-                one_sided_ends: BTreeSet::new(),
-                stop_ends: BTreeSet::new(),
-                end_readings: BTreeMap::new(),
-                payloads: BTreeMap::new(),
-            };
-            let failed_patterns = StepSides {
-                sides: Err(refused),
-                smt_unknowns: 0,
-                unjudged: false,
-            };
-            replace_patterns(&test, &mut evidence, Some(&failed_patterns));
-            assert_eq!(
-                evidence.run,
-                SideRun::Failed(ExecutionFailureKind::Infrastructure)
-            );
-            let detail = evidence
-                .notes
-                .infrastructure_detail
-                .as_deref()
-                .expect("replace_patterns must record infrastructure_detail");
-            assert!(
-                detail.contains("judging pattern slots") && detail.contains("4194304"),
-                "unexpected detail: {detail}"
-            );
+        // `replace_patterns` records `SegmentRefused` detail on `RunNotes`.
+        let mut evidence = TestEvidence {
+            test_id: "t".into(),
+            run: SideRun::Sides { sides: vec![] },
+            notes: RunNotes::default(),
+            ends: BTreeSet::new(),
+            undefined_steps: false,
+            one_sided_ends: BTreeSet::new(),
+            stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
+            payloads: BTreeMap::new(),
+        };
+        let failed_patterns = StepSides {
+            sides: Err(refused),
+            smt_unknowns: 0,
+            unjudged: false,
+        };
+        replace_patterns(&test, &mut evidence, Some(&failed_patterns));
+        assert_eq!(
+            evidence.run,
+            SideRun::Failed(ExecutionFailureKind::Infrastructure)
+        );
+        let detail = evidence
+            .notes
+            .infrastructure_detail
+            .as_deref()
+            .expect("replace_patterns must record infrastructure_detail");
+        assert!(
+            detail.contains("judging pattern slots") && detail.contains("4194304"),
+            "unexpected detail: {detail}"
+        );
 
-            // Diagnostic-only guarantee: `CampaignReport::baseline_row` ignores
-            // `notes.infrastructure_detail`.
-            let mut without_detail = evidence.clone();
-            without_detail.notes.infrastructure_detail = None;
-            assert_eq!(
-                crate::CampaignReport::baseline_row(&evidence),
-                crate::CampaignReport::baseline_row(&without_detail)
-            );
-        }
+        // Diagnostic-only guarantee: `CampaignReport::baseline_row` ignores
+        // `notes.infrastructure_detail`.
+        let mut without_detail = evidence.clone();
+        without_detail.notes.infrastructure_detail = None;
+        assert_eq!(
+            crate::CampaignReport::baseline_row(&evidence),
+            crate::CampaignReport::baseline_row(&without_detail)
+        );
     }
 }

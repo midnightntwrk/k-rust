@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1415-range5-t716-choice-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane RANGE5: RANGEMAP.choice at a range map binding two keys, declared as K's library declares it
@@ -32,6 +31,12 @@
 #   value-order; here the application is such a pattern, as at t716's rest every interpretation gives a
 #   value.)
 #   The end: the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))). Under t716-least-first-taken it is t(0).
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set this argument stated: under every reading of t469's
+#   choice-key-or-range and of t716, ch(M) is one element of M's keys or ranges, and no rewrite axiom
+#   inspects it, so the one list [t(ch(M))] fixes the end in every model, least-first's t(0) included;
+#   naming a value alone parts nothing, so the strict end is that final, the default-mode end as well, and
+#   it is not repeated.
 
 [inputs]
 DEF = { "$file" = "c1415-range5-t716-choice-rest.kore" }

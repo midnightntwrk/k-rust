@@ -466,20 +466,30 @@ impl FlipPlan {
                     digest: String::new(),
                 },
             };
-            let outcome = flip.sentences.iter().try_for_each(|&sentence| {
+            let mut detail = None;
+            for &sentence in &flip.sentences {
                 let (sentence, edits) =
-                    speller.sentence(modules, family, atom, sentence, flip.operator)?;
-                flipped.sentences.push(sentence);
-                flipped.edits.extend(edits);
-                Ok(())
-            });
-            flipped.status = match outcome {
-                Err(detail) => FlipStatus::Refused {
-                    reason: NOT_JUDGED.to_owned(),
-                    next: Some(NEXT_NOT_JUDGED.to_owned()),
-                    detail,
-                },
-                Ok(()) => judge(&flipped.mutation(), checks, manifest, loaded),
+                    speller.sentence(modules, family, atom, sentence, flip.operator);
+                if let Some(sentence) = sentence {
+                    flipped.sentences.push(sentence);
+                }
+                match edits {
+                    Ok(edits) => flipped.edits.extend(edits),
+                    Err(error) => {
+                        detail.get_or_insert(error);
+                    }
+                }
+            }
+            flipped.status = match detail {
+                Some(detail) => {
+                    flipped.edits.clear();
+                    FlipStatus::Refused {
+                        reason: NOT_JUDGED.to_owned(),
+                        next: Some(NEXT_NOT_JUDGED.to_owned()),
+                        detail,
+                    }
+                }
+                None => judge(&flipped.mutation(), checks, manifest, loaded),
             };
             derived.flips.push(flipped);
         }
@@ -744,9 +754,10 @@ struct Speller<'a, 'checks> {
     /// The Definition IR nodes of each semantic node.
     definition_keys: BTreeMap<&'a SourceMapKey, Vec<&'a SourceMapKey>>,
     emitted_rules: BTreeMap<&'a SourceMapKey, (&'a SourceMapKey, &'a EmittedRule)>,
-    /// The K text of each rule of the specification kink-flow loaded, by its stored label: the
-    /// text in which an edit's `find` must occur once.
-    texts: Vec<(String, String)>,
+    /// The K text of each rule of the specification kink-flow loaded, by `(module, stored_label)`:
+    /// the text in which an edit's `find` must occur once, or `None` when kink-flow loaded the
+    /// rule but could not slice its source span.
+    texts: Vec<(String, String, Option<String>)>,
     /// The sentence of each rule of the specification kink-flow loaded, by its stored label.
     sentences: BTreeMap<(String, String), SentenceRef>,
 }
@@ -769,7 +780,7 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         let sentences = rule_addresses(loaded);
         let texts = rules
             .into_iter()
-            .filter_map(|rule| Some((rule.label?, rule.text?)))
+            .filter_map(|rule| Some((rule.at.module, rule.label?, rule.text)))
             .collect();
         Self {
             checks,
@@ -811,6 +822,14 @@ impl<'a, 'checks> Speller<'a, 'checks> {
     }
 
     /// The flipped sentence `index` of `family` and its edits, or why the flip cannot be spelled.
+    ///
+    /// Even when spelling fails after the sentence is located in `definition.k`, the resolved
+    /// `FlipSentence` metadata (label, module, baseline address, and any rendered occurrences) is
+    /// still returned so refused flips keep their `rules` and Rust-spelled condition text.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One pass over a sentence's occurrences, each failure kept beside the sentence."
+    )]
     fn sentence(
         &self,
         modules: &[SemanticModule],
@@ -818,17 +837,22 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         atom: &GuardAtom,
         index: usize,
         operator: FlipOperator,
-    ) -> Result<(FlipSentence, Vec<EditSpec>), String> {
+    ) -> (Option<FlipSentence>, Result<Vec<EditSpec>, String>) {
         let sentence = &family.sentences[index];
-        let (def_key, range, rule) = self.emitted(sentence).ok_or_else(|| {
-            format!(
-                "the sentence `{}` is not rendered in definition.k",
-                sentence.rule.item_name()
-            )
-        })?;
+        let Some((def_key, range, rule)) = self.emitted(sentence) else {
+            return (
+                None,
+                Err(format!(
+                    "the sentence `{}` is not rendered in definition.k",
+                    sentence.rule.item_name()
+                )),
+            );
+        };
+        let at = rule_address(&self.sentences, rule).cloned();
         let mut edits = Vec::new();
         let mut occurrences = Vec::new();
         let mut occurrence_keys = BTreeSet::new();
+        let mut error = None;
         for occurrence in atom
             .occurrences
             .iter()
@@ -837,10 +861,13 @@ impl<'a, 'checks> Speller<'a, 'checks> {
             occurrence_keys.insert(&occurrence.key);
             let nodes = self.rendered(&range, &occurrence.key);
             if nodes.is_empty() {
-                return Err(format!(
-                    "an occurrence of the atom in `{}` is not rendered in definition.k",
-                    rule.label
-                ));
+                error.get_or_insert_with(|| {
+                    format!(
+                        "an occurrence of the atom in `{}` is not rendered in definition.k",
+                        rule.label
+                    )
+                });
+                continue;
             }
             match (operator, &atom.kind) {
                 (FlipOperator::Flip, _) => {
@@ -850,31 +877,40 @@ impl<'a, 'checks> Speller<'a, 'checks> {
                     }
                 }
                 (FlipOperator::BitFlip, AtomKind::Bit { bit, .. }) => {
-                    let term = semantic_rule(modules, sentence)
+                    occurrences.extend(nodes.iter().cloned());
+                    let Some(term) = semantic_rule(modules, sentence)
                         .and_then(|rule| find_term(rule, &occurrence.key))
-                        .ok_or_else(|| {
+                    else {
+                        error.get_or_insert_with(|| {
                             format!("an occurrence of the bit in `{}` is not found", rule.label)
-                        })?;
-                    let (token, value) = toggled(term, *bit).ok_or_else(|| {
-                        format!(
-                            "`{}` in `{}` holds no constant a bit flip can toggle",
-                            self.text(&nodes[0]),
-                            rule.label
-                        )
-                    })?;
+                        });
+                        continue;
+                    };
+                    let Some((token, value)) = toggled(term, *bit) else {
+                        error.get_or_insert_with(|| {
+                            format!(
+                                "`{}` in `{}` holds no constant a bit flip can toggle",
+                                self.text(&nodes[0]),
+                                rule.label
+                            )
+                        });
+                        continue;
+                    };
                     let token_nodes = self.rendered(&range, token.origin().key());
                     let [token_node] = token_nodes.as_slice() else {
-                        return Err(format!(
-                            "the constant `{}` in `{}` is not rendered once in definition.k",
-                            self.text(&nodes[0]),
-                            rule.label
-                        ));
+                        error.get_or_insert_with(|| {
+                            format!(
+                                "the constant `{}` in `{}` is not rendered once in definition.k",
+                                self.text(&nodes[0]),
+                                rule.label
+                            )
+                        });
+                        continue;
                     };
                     edits.push((token_node.clone(), value.to_string()));
-                    occurrences.extend(nodes);
                 }
                 (FlipOperator::BitFlip, AtomKind::Boolean { .. }) => {
-                    return Err("a bit flip of a Boolean atom".to_owned());
+                    error.get_or_insert_with(|| "a bit flip of a Boolean atom".to_owned());
                 }
             }
         }
@@ -882,32 +918,28 @@ impl<'a, 'checks> Speller<'a, 'checks> {
         edits.dedup();
         occurrences.sort_by_key(|node| (node.start, node.end));
         occurrences.dedup();
-        let specs = if operator == FlipOperator::Flip
-            && let Some(rederived) = self.rederive_definedness_edits(
-                def_key,
-                &range,
-                rule,
-                &occurrence_keys,
-                &edits,
-            )?
-        {
-            rederived
-        } else {
-            vec![self.edit(&range, rule, &edits)?]
+        let flipped_sentence = FlipSentence {
+            label: rule.label.clone(),
+            module: rule.module.clone(),
+            at,
+            item: rule.item.clone(),
+            file: rule.file.clone(),
+            line: rule.line,
+            occurrences,
         };
-        let at = rule_address(&self.sentences, rule).cloned();
-        Ok((
-            FlipSentence {
-                label: rule.label.clone(),
-                module: rule.module.clone(),
-                at,
-                item: rule.item.clone(),
-                file: rule.file.clone(),
-                line: rule.line,
-                occurrences,
-            },
-            specs,
-        ))
+        if let Some(detail) = error {
+            return (Some(flipped_sentence), Err(detail));
+        }
+        let specs = if operator == FlipOperator::Flip {
+            match self.rederive_definedness_edits(def_key, &range, rule, &occurrence_keys, &edits) {
+                Ok(Some(rederived)) => Ok(rederived),
+                Ok(None) => self.edit(&range, rule, &edits).map(|spec| vec![spec]),
+                Err(detail) => Err(detail),
+            }
+        } else {
+            self.edit(&range, rule, &edits).map(|spec| vec![spec])
+        };
+        (Some(flipped_sentence), specs)
     }
 
     /// Re-derives KRS's definedness guards for a Boolean flip of `def_key` when flipping
@@ -1249,14 +1281,7 @@ impl<'a, 'checks> Speller<'a, 'checks> {
     }
 
     fn rule_text(&self, rule: &EmittedRule) -> Result<&str, String> {
-        self.texts
-            .iter()
-            .find(|(label, _)| {
-                kink_flow::label_match(label, &rule.module, &rule.label)
-                    == Some(kink_flow::mutation::LabelMatch::Exact)
-            })
-            .map(|(_, text)| text.as_str())
-            .ok_or_else(|| format!("kink-flow reads no rule labelled `{}`", rule.label))
+        lookup_rule_text(&self.texts, &rule.module, &rule.label)
     }
 
     /// Finds the baseline `DefinednessJoin` corresponding to the semantic join key `join_sem_key`.
@@ -1696,18 +1721,30 @@ pub(crate) fn derived_list(
         let mut text = None;
         let mut placed = true;
         for sentence in &flip.sentences {
+            let nodes = matches!(flip.atom, FlipAtom::Boolean { .. })
+                .then(|| names.condition_nodes(&sentence.label));
+            if let Some(nodes) = &nodes
+                && text.is_none()
+            {
+                for range in &sentence.occurrences {
+                    if let Some(found) = nodes
+                        .get(&(range.start, range.end))
+                        .and_then(|node| node.text.clone())
+                    {
+                        text = Some(found);
+                        break;
+                    }
+                }
+            }
             let Some(at) = &sentence.at else {
                 placed = false;
-                break;
+                continue;
             };
             match flip.atom {
                 FlipAtom::Boolean { .. } => {
-                    let nodes = names.condition_nodes(&sentence.label);
+                    let nodes = nodes.as_ref().expect("computed for boolean flips");
                     for range in &sentence.occurrences {
                         let node = nodes.get(&(range.start, range.end));
-                        if text.is_none() {
-                            text = node.and_then(|node| node.text.clone());
-                        }
                         occurrences.push(Occurrence {
                             sentence: at.clone(),
                             reach: Reach::Operand {
@@ -1772,6 +1809,31 @@ fn judgement(flip: &DerivedFlip) -> kink_flow::flips::Judged {
     }
 }
 
+/// Resolves the sliced K source text of `(module, label)` from kink-flow's loaded rule texts,
+/// matching the exact module and preferring any sliced `Some(text)` entry over an unsliced `None`.
+fn lookup_rule_text<'a>(
+    texts: &'a [(String, String, Option<String>)],
+    module: &str,
+    label: &str,
+) -> Result<&'a str, String> {
+    let mut matches = texts
+        .iter()
+        .filter(|(entry_module, entry_label, _)| {
+            entry_module == module
+                && kink_flow::label_match(entry_label, module, label)
+                    == Some(kink_flow::mutation::LabelMatch::Exact)
+        })
+        .peekable();
+    if matches.peek().is_none() {
+        return Err(format!("kink-flow reads no rule labelled `{label}`"));
+    }
+    matches
+        .find_map(|(_, _, text)| text.as_deref())
+        .ok_or_else(|| {
+            format!("kink-flow read rule `{label}` but could not slice its source text")
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1801,5 +1863,103 @@ mod tests {
         assert!(!only_claim_helpers(&[helper_1, None], &manifest));
         assert!(!only_claim_helpers(&[Some(("N", "helper_1"))], &manifest));
         assert!(!only_claim_helpers(&[], &manifest));
+    }
+
+    #[test]
+    fn derived_list_preserves_occurrences_and_sentences_on_refused_flips() {
+        let at = SentenceRef {
+            module: "M".into(),
+            index: 7,
+        };
+        let derived = DerivedFlips {
+            families: 1,
+            flips: vec![DerivedFlip {
+                id: "flip--escape--StringEqual".into(),
+                operator: "flip",
+                atom: FlipAtom::Boolean {
+                    head: "StringEqual".into(),
+                },
+                whole: true,
+                sentences: vec![FlipSentence {
+                    label: "m--escape".into(),
+                    module: "M".into(),
+                    at: Some(at.clone()),
+                    item: Some("crate::escape".into()),
+                    file: Some("src/lib.rs".into()),
+                    line: Some(12),
+                    occurrences: vec![std::ops::Range { start: 10, end: 20 }],
+                }],
+                edits: Vec::new(),
+                status: FlipStatus::Refused {
+                    reason: NOT_JUDGED.to_owned(),
+                    next: Some(NEXT_NOT_JUDGED.to_owned()),
+                    detail: "kink-flow read rule `m--escape` but could not slice its source text"
+                        .into(),
+                },
+            }],
+            not_generated: Vec::new(),
+        };
+        let obligations = DerivedList {
+            entries: vec![DerivedEntry {
+                id: "flip--escape--StringEqual".into(),
+                operator: "flip".into(),
+                text: "StringEqual".into(),
+                atom: json!({"kind": "boolean", "head": "StringEqual"}),
+                occurrences: Vec::new(),
+                sentences: Some(vec![at.clone()]),
+                judged: (),
+            }],
+            not_generated: Vec::new(),
+            none: None,
+        };
+        let names = super::super::guards::GuardNames::empty();
+        let list = derived_list(&derived, &names, &obligations);
+        assert_eq!(list.entries.len(), 1);
+        let entry = &list.entries[0];
+        assert_eq!(entry.occurrences.len(), 1);
+        assert_eq!(entry.occurrences[0].sentence, at);
+        assert_eq!(entry.sentences, Some(vec![at]));
+        match &entry.judged {
+            kink_flow::flips::Judged::Refused { reason, detail, .. } => {
+                assert_eq!(reason, "not-judged");
+                assert!(detail.contains("could not slice its source text"));
+            }
+            other @ kink_flow::flips::Judged::Admitted { .. } => {
+                panic!("expected Refused, got {other:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn lookup_rule_text_matches_module_and_prefers_sliced_text() {
+        let texts = vec![
+            ("OTHER".into(), "shared".into(), None),
+            ("TARGET".into(), "shared".into(), None),
+            (
+                "TARGET".into(),
+                "TARGET.shared".into(),
+                Some("rule shared => 1".into()),
+            ),
+            ("ONLY_NONE".into(), "missing_span".into(), None),
+        ];
+        assert_eq!(
+            lookup_rule_text(&texts, "TARGET", "shared").unwrap(),
+            "rule shared => 1"
+        );
+        assert!(
+            lookup_rule_text(&texts, "OTHER", "shared")
+                .unwrap_err()
+                .contains("could not slice its source text")
+        );
+        assert!(
+            lookup_rule_text(&texts, "ABSENT", "shared")
+                .unwrap_err()
+                .contains("reads no rule labelled `shared`")
+        );
+        assert!(
+            lookup_rule_text(&texts, "ONLY_NONE", "missing_span")
+                .unwrap_err()
+                .contains("could not slice its source text")
+        );
     }
 }

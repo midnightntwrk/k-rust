@@ -48,9 +48,6 @@ source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:325-327 (K 7.1.337)"
 quote = "1. In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
 
-[rules]
-grammar = ['\left-assoc', '\right-assoc']
-
 [[note]]
 implementation = "haskell"
 text = "Measured 2026-11-30 with K 7.1.337's kore-parser (0.1.155) on a definition with sorts S and U, constants a : S and u : U, and cat(S, S) : S. \\left-assoc{}(cat{}(a{}())) and \\right-assoc{}(cat{}(a{}())) verify and print (--print-pattern-json) as the application a. \\left-assoc{}(cat{}(u{}())) and \\right-assoc{}(cat{}(u{}())) verify as u, of sort U. The control cat{}(a{}()), without the sugar, fails verification: Expected 2 operands, but got 1. \\left-assoc{}(cat{}()) is refused at parse: unexpected token TokenRightParen. Reason (2b) weighs this."
@@ -58,3 +55,6 @@ text = "Measured 2026-11-30 with K 7.1.337's kore-parser (0.1.155) on a definiti
 [[note]]
 implementation = "llvm"
 text = "K 7.1.337's LLVM backend's printer writes the one-operand form for the operand itself: at native/controls/c901-cases3-t34-set-values it prints the final whose value is r(el(b)) as r(\\left-assoc{}(cat(el(b)))) (record32's compare at main abee0a85a2), and c580-collslice-list-range-push's answer shows the same spelling. Unmeasured at no operand. Reason (2b) weighs this."
+
+[rules]
+grammar = ['\left-assoc', '\right-assoc']

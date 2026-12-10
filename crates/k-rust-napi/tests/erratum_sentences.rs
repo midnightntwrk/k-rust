@@ -18,6 +18,8 @@ use k_rust::kore::{
 const SET_CONCAT_OVERLAP: &str = "kk:t35-set-concat-overlap";
 const CTOR_UNIT: &str = "kk:t100-ctor-unit";
 const CELL_COLLECTION_NO_JUNK: &str = "kk:t446-cell-collection-nojunk-erratum";
+/// The held-open sentence of kk:t207-hook-result-sort [ruling.kore] (3) (`errata::held_open`).
+const HELD_OPEN: &str = "kk:t207-hook-result-sort";
 
 const ERRATA: &str = include_str!("../../k-rust-kore/tests/fixtures/errata.kore");
 const CELL_COLLECTION: &str =
@@ -77,16 +79,20 @@ fn checked_labels<'a>(definition: &'a Definition, found: &[Found]) -> Vec<&'a st
 #[test]
 fn the_idempotent_set_concatenation_cases_are_reported_at_their_indexes() {
     let found = found(ERRATA, "ERRATA");
-    assert!(found.iter().all(|found| found.entry == SET_CONCAT_OVERLAP));
     let definition = parse_definition(ERRATA).unwrap();
     assert_eq!(
         checked_labels(&definition, &found),
-        ["t35", "renamed-with-attributes"]
+        ["t35", "renamed-with-attributes", "cell-collection"]
+    );
+    // The cell Set collection's is t207 (3)'s held-open sentence, the other two t35's erratum.
+    assert_eq!(
+        found.iter().map(|found| found.entry).collect::<Vec<_>>(),
+        [SET_CONCAT_OVERLAP, SET_CONCAT_OVERLAP, HELD_OPEN]
     );
 }
 
 #[test]
-fn the_set_and_map_cell_collection_no_junk_sentences_are_reported_at_their_indexes() {
+fn the_set_map_and_list_cell_collection_no_junk_sentences_are_reported_at_their_indexes() {
     let found = found(CELL_COLLECTION, "CELL-COLLECTION-NOJUNK");
     assert!(
         found
@@ -96,12 +102,13 @@ fn the_set_and_map_cell_collection_no_junk_sentences_are_reported_at_their_index
     let definition = parse_definition(CELL_COLLECTION).unwrap();
     assert_eq!(
         checked_labels(&definition, &found),
-        ["set-collection", "map-collection"]
+        ["set-collection", "map-collection", "list-collection"]
     );
 }
 
-/// The kompiled text of a definition with a cell Set collection has one sentence of each form,
-/// both in the main module: the modules it imports hold neither. The places are not pinned by
+/// The kompiled text of a definition with a cell Set collection has one sentence of each erratum
+/// form, and the held-open idempotency sentence at the cell Set collection, all in the main module:
+/// the modules it imports hold none. The places are not pinned by
 /// number, since the recorded text's sentence order is the catalogue's to change; [`checked`]
 /// checks that each reported index holds the sentence its text reads back as.
 #[test]
@@ -114,6 +121,7 @@ fn a_kompiled_text_reports_both_forms_in_its_main_module_and_none_in_its_imports
             .collect::<Vec<_>>(),
         [
             (SET_CONCAT_OVERLAP, "CASE"),
+            (HELD_OPEN, "CASE"),
             (CELL_COLLECTION_NO_JUNK, "CASE")
         ]
     );
@@ -121,12 +129,17 @@ fn a_kompiled_text_reports_both_forms_in_its_main_module_and_none_in_its_imports
     assert_eq!(self::found(KOMPILED, "K"), []);
 }
 
-/// krust's recorded text of the same definition holds no idempotent set concatenation axiom. It
-/// was recorded before krust's emission left the cell collection's no-junk sentence out, so it
-/// may still hold that one, and only it; a recut at the current krust holds neither.
+/// krust's recorded text of the same definition holds no idempotent set concatenation axiom that
+/// is an erratum. It was recorded before krust's emission left the cell collection's no-junk
+/// sentence out, so it may still hold that one, and only it; a recut at the current krust holds
+/// neither. The held-open sentence at the cell Set collection is no erratum, and krust's emission
+/// writes it.
 #[test]
 fn krusts_recorded_text_of_the_same_definition_holds_at_most_the_no_junk_sentence() {
-    let found = found(KRUST, "CASE");
+    let found: Vec<Found> = found(KRUST, "CASE")
+        .into_iter()
+        .filter(|found| found.entry != HELD_OPEN)
+        .collect();
     assert!(
         found
             .iter()
@@ -151,7 +164,7 @@ fn an_importing_module_reports_its_imports_sentences() {
         "{CELL_COLLECTION}\nmodule IMPORTER\n  import CELL-COLLECTION-NOJUNK []\nendmodule []\nmodule OUTER\n  import IMPORTER []\nendmodule []\n"
     );
     let direct = found(CELL_COLLECTION, "CELL-COLLECTION-NOJUNK");
-    assert_eq!(direct.len(), 2);
+    assert_eq!(direct.len(), 3);
     assert_eq!(places(&found(&text, "IMPORTER")), places(&direct));
     assert_eq!(places(&found(&text, "OUTER")), places(&direct));
     assert_eq!(

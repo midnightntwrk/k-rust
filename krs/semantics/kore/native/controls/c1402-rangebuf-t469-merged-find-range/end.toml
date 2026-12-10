@@ -26,10 +26,20 @@ give different ends: open on kk:t469-rangemap-element-choice-writings.
 The end under the registry's decided default merged (parameter rangemap-contiguous-split-writing,
 kcore/open-points.toml): the one final r([0, 2), [1, 2), [0, 3)), no rewrite axiom being written. It
 kills t469-contiguous-split-writing-as-written-taken and t469-contiguous-split-writing-rest-taken.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTSWEEP2; ../SCHEMA.md 2.3, "Which list
+an assignment gives"), superseding the open set above. No rule applies, so in every model the finals are
+exactly the states the start denotes, and a final that holds an application carries its definedness
+pointwise (k-rust-a8's EXISTLOSS correction; native/controls/c1414-range5-t469-choice-empty). So the
+start with the first and third find_range applications (the split writings) held as written denotes the end in every model under every reading of kk:t469-rangemap-element-choice-writings, its
+other arguments being values every reading states. The readings name values (or no value) that list
+leaves unnamed, and no two of them name one element by different spellings (Q10's case), so naming
+alone parts nothing: kk:t469-rangemap-element-choice-writings moves the end under no assignment and leaves the open set. The strict end
+is that list, exact, and the [default_end] below, under the decided reading, stands beside it and differs
+from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = "kk:t469-rangemap-element-choice-writings"
+finals = ['''Lblr{}(Lblfr{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblfr{}(Lblrcat{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))''']
 
 [default_end]
 finals = ['''Lblr{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))))''']

@@ -240,8 +240,18 @@ impl<'a> Context<'a> {
                             .names
                             .insert(p.symbol().id(), p.symbol().emitted_name());
                         for attribute in p.attributes() {
-                            if let ProductionAttribute::Hook { operation, .. } = attribute {
-                                context.hooks.insert(p.symbol().id(), enum_name(operation));
+                            match attribute {
+                                ProductionAttribute::Hook { operation, .. } => {
+                                    context.hooks.insert(p.symbol().id(), enum_name(operation));
+                                }
+                                ProductionAttribute::TokenHook { operation, .. } => {
+                                    let name = match operation {
+                                        krs_ir::TokenOperation::ToString => "token_to_string",
+                                        krs_ir::TokenOperation::FromString => "token_from_string",
+                                    };
+                                    context.hooks.insert(p.symbol().id(), name.to_owned());
+                                }
+                                _ => {}
                             }
                         }
                     }
@@ -319,6 +329,12 @@ impl<'a> Context<'a> {
                             }
                             krs_ir::GeneratedOperation::SortProjection(sort) => {
                                 ("sort_projection", sort)
+                            }
+                            krs_ir::GeneratedOperation::TokenToString(sort) => {
+                                ("token_to_string", sort)
+                            }
+                            krs_ir::GeneratedOperation::TokenFromString(sort) => {
+                                ("token_from_string", sort)
                             }
                         };
                         fact["generated"] = json!(name);

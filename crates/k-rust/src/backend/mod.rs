@@ -2979,6 +2979,57 @@ impl PatternRequest {
     }
 }
 
+/// A request of [`Backend::simplify_json`] (the bindings' `simplify`): a [`PatternRequest`]'s
+/// fields, and the reading mode the simplification answers in, where the request names one.
+///
+/// Absent (`readingMode` not written), the simplification is a plain one, which opens no
+/// reading scope ([`Backend::simplify_kore`]): a decision that rests on a reading of an open
+/// parameter is withheld there (ruling a8 (b), 2026-12-04: withholding is never a wrong value),
+/// except where work in no scope is answered as a default-mode run (hook-at-declared-sort), whose
+/// readings the answer lists. Named, it is a request in that mode
+/// ([`Backend::simplify_kore_reading`], as `krust kore simplify` and the RPC `simplify` answer
+/// one): `default` takes a decided parameter's default where a step depends on one and lists
+/// every reading taken, those of the definition's load included; where it takes no reading of
+/// a parameter a step depends on (`strict`, or an undecided parameter) the request fails naming
+/// that open point.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SimplifyRequest {
+    /// A KORE JSON envelope on the wire ([`deserialize_kore_pattern`]).
+    #[serde(deserialize_with = "deserialize_kore_pattern")]
+    pub state: KorePattern,
+    #[serde(default)]
+    pub module_name: Option<String>,
+    #[serde(default)]
+    pub reading_mode: Option<wire::ReadingModeArg>,
+    #[serde(default = "default_backend_schema_version")]
+    pub schema_version: u32,
+}
+
+impl SimplifyRequest {
+    /// A plain simplification of `state` in the default module.
+    pub fn new(state: KorePattern) -> Self {
+        PatternRequest::new(state).into()
+    }
+}
+
+impl From<PatternRequest> for SimplifyRequest {
+    /// The plain simplification of the request's pattern, which names no reading mode.
+    fn from(request: PatternRequest) -> Self {
+        let PatternRequest {
+            state,
+            module_name,
+            schema_version,
+        } = request;
+        Self {
+            state,
+            module_name,
+            reading_mode: None,
+            schema_version,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ImplicationRequest {
@@ -5211,13 +5262,23 @@ impl Backend {
     }
 
     /// Simplify the request's pattern, as [`Self::simplify_kore`] does with
-    /// [`Admission::Unverified`], and write the answer as a [`SimplifyOutput`] in JSON text: the
-    /// simplified pattern as KORE JSON, `state`, beside the readings it rests on, inside the
-    /// operation, on the stack it runs on.
+    /// [`Admission::Unverified`], or, where the request names a reading mode, as
+    /// [`Self::simplify_kore_reading`] does in that mode ([`SimplifyRequest`]), and write the
+    /// answer as a [`SimplifyOutput`] in JSON text: the simplified pattern as KORE JSON, `state`,
+    /// beside the readings it rests on, inside the operation, on the stack it runs on.
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
-    pub fn simplify_json(&mut self, request: PatternRequest) -> Result<String, BackendError> {
-        self.simplify_with(request, |simplified| {
+    ///
+    /// # Errors
+    ///
+    /// Besides the failures of the plain simplification, a request in a reading mode fails where
+    /// its simplification took no reading of a parameter a step depends on
+    /// ([`simplification::open_halt_message`]).
+    pub fn simplify_json(
+        &mut self,
+        request: impl Into<SimplifyRequest>,
+    ) -> Result<String, BackendError> {
+        self.simplify_with(request.into(), |simplified| {
             serialize_wire(&SimplifyOutput {
                 state: encode_pattern(&simplified.value)?,
                 picks: picks_output(simplified.readings.iter().copied()),
@@ -5232,7 +5293,7 @@ impl Backend {
 
     fn simplify_with<T>(
         &mut self,
-        request: PatternRequest,
+        request: SimplifyRequest,
         finish: impl FnOnce(simplification::Simplified<KorePattern>) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         validate_backend_schema_version(request.schema_version)?;
@@ -5241,7 +5302,23 @@ impl Backend {
         // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
         let _proof = EvaluationScope::enter(EvaluationMode::Proof);
         let definition = self.associate_request(module, [&mut syntax])?;
-        self.simplify_associated(definition, &syntax, Admission::Unverified, finish)
+        let Some(mode) = request.reading_mode else {
+            return self.simplify_associated(definition, &syntax, Admission::Unverified, finish);
+        };
+        self.simplify_associated_reading(
+            definition,
+            &syntax,
+            Admission::Unverified,
+            mode.into(),
+            |answer| match answer {
+                k_rust_backend::open_point::RequestAnswer::Open(points) => {
+                    Err(BackendError::new(simplification::open_halt_message(points)))
+                }
+                k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
+                    finish(simplification::Simplified { value, readings })
+                }
+            },
+        )
     }
 
     /// Decide whether the request's antecedent implies its consequent, as [`Self::implies_kore`]

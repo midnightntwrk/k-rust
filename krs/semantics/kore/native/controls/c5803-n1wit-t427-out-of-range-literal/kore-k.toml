@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5803-n1wit-t427-out-of-range-literal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1WIT (2026-12-11): the inside witness of kk:t427-mint-literal-width, c4203-audit9-t427-literal-stands's
+#   point on a K-shaped text. Until N1WIT, t427 was counted witnessed by c1100, c1244, c3596 and c750, whose
+#   literals are half-range and which kk:t810-mint-carrier names, so none rested on t427 (DEEPREVIEW K105).
+#   The text: MInt{S0} hooked MINT.MInt with one sort parameter, as kompile 7.1.337 writes it
+#   (cases/c1341-mint-result-width's text, 5554); Sort8 declared with nat{}("8"), as kompile writes a width
+#   sort (c1341's text, 7446, at 64); constructors go and c at (MInt{Sort8}) : S with their one-value,
+#   one-to-one, apart and no-junk axioms; and the rewrite axiom go => c(\dv{SortMInt{Sort8{}}}("300p8")) in
+#   kompile's form, the rule K's text writes as rule <k> go => c(#token("300p8", "MInt{8}")) </k>, whose
+#   token string kompile writes as the \dv's (DEEPREVIEW Q5 at #token("5p8", "MInt{64}")). The start is go.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The width. Sort8's name and its nat{}() each write 8 (kk:t800-mint-kore-width (2), (4)), and the
+#   literal's suffix writes 8: the marks and the suffix agree, so neither t800's point nor
+#   kk:t829-mint-literal-suffix-against-marks's arises (t829's point needs a suffix other than the
+#   marks' width).
+#   The literal (kk:t427-mint-literal-width (2), (3)). The \dv's string is MInt's token, width 8 and
+#   integer 300. 300 >= 2^8, so 300 is the value of no machine integer of 8 bits under either reading of
+#   "value": t427's point, its (5). It is no half-range literal, so kk:t810-mint-carrier (settled), which
+#   names a literal vpN only where -2^(N-1) <= v < 2^N, does not name it. Its readings part what it denotes:
+#   - residue (the registry's decided default, row mint-literal-out-of-range): the machine integer of 8 bits
+#     whose unsigned value is 300 modulo 2^8 = 44, one element, the one 44p8 names (t810);
+#   - no-value: the \dv denotes nothing;
+#   - rest: in each interpretation the \dv denotes one element of MInt{8} or none.
+#   The step and the ends.
+#   - Under residue c(44p8) is one element (c's one-value axiom), go's left side is go with no requires
+#     (kk:t01-rule-applies), so go steps to it and to no other (kk:t02-step-successors); no left side meets a
+#     c-term (the apart axiom), so it is final (kk:t06-final-configuration): {c(44p8)}.
+#   - Under no-value c of the empty set denotes nothing (kk:t10-fn-innermost), so the rule's right side has
+#     no value: under kk:t03-applied-rule-blocks's applied-blocks go has no successor and is not final, the
+#     end [], and under its undefined-rhs-does-not-block go is final, [go]. So t03 bears here, under no-value.
+#   - Under rest the \dv denotes 44p8 in some models, another element (0p8, say) in others, and nothing in
+#     others: c(44p8) and c(0p8) are apart (c's one-to-one axiom, t810's distinct machine integers), so
+#     the finals differ across the text's models.
+#   The strict end. t427's readings fix different lists ({c(44p8)}, [] or [go]) or none, and t03 parts the
+#   end under no-value: open on t427 and t03 (DEEPREVIEW Q10 and Q23: no one list holds under every
+#   assignment). The final's count is open on {t397, t400, t493} as in c5724-feed3-t526-int2mint-width-instance
+#   (T400-END; ENDS493D): c carries injective{}() without function{}(), and c(44p8) stands under
+#   kk:t397-functional-attribute-alone's functional-axiom and kk:t400-ctor-functional's one-value, their
+#   decided defaults. No other unsettled entry bears.
+#   The default end. Under the registry's defaults, residue (with t397's and t400's), the end is
+#   {c(44p8)}. It differs by meaning from the strict end, open, because of t427: no-value gives [] or [go],
+#   so the default end rests on residue, and this program is t427's witness under the N1 witness clause as
+#   Q23 amends it (DECISIONS.md, 2026-12-11).
+#   What this control tells. kore.k's rule t427-mint-literal-residue reads the literal's residue; mutations
+#   t427-no-value-taken and t427-rest-taken take the other readings there.
+
+[inputs]
+DEF = { "$file" = "c5803-n1wit-t427-out-of-range-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5803-N1WIT-T427-OUT-OF-RANGE-LITERAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"44p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

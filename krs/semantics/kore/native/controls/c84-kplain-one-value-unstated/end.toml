@@ -1,6 +1,7 @@
 # The end the native kore.k must give the control c84-kplain-one-value-unstated (README.md,
-# "Controls"; INTEG-E, KPLAIN's silence control for the one-value fact; since KD-T400 the killer of
-# t400-at-least-one-taken): the module whose theory is read, the end, and the argument for it from
+# "Controls"; INTEG-E, KPLAIN's silence control for the one-value fact; since KD-T400 it tells
+# t400-at-least-one-taken apart by a ticket, which its ticket-value document accepts, so no kill;
+# DEEPREVIEW R003b-02): the module whose theory is read, the end, and the argument for it from
 # the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
 # kore-k.toml beside it from this file.
 module = "C84-KPLAIN-ONE-VALUE-UNSTATED"

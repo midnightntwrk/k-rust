@@ -55,8 +55,10 @@ f(a) = c. e50's right side is in kompile's form \and(g(X), \top), which denotes 
 before READAND addEquality read no application there, and the mutant gave this end (AUDIT5). Since
 READAND it reads g(X) through the conjunction and holds g(X) = f(X0) under X0 is X, a premise g's
 argument X does not bind X0 by: the mutant answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust
-48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill.
-The control pins kore.k's end and kills nothing.
+48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket,
+no kill by value. The control pins kore.k's end; since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079).
 '''
 
 [[end]]

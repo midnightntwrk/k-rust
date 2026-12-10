@@ -21,7 +21,7 @@ no-confusion, constructors-for-sort and constructors-unless-equated (the default
 element is built both by a and by d. e is then a's and not a's: written facts leave d's application no
 allowed denotation beside what t396 supplies.
 The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
-end) and the naming line by role (T400UNNAME, k-rust-a8 with KCore, 2026-12-05). No route reaches the
+end) and the naming line by role (kk:t836-written-facts-no-denotation's naming line, read with its narrowing's elements as k-rust-a8's Q43 rules, 2026-12-11: an element a count every reading of an entry states; T400UNNAME before). No route reaches the
 no model with written sentences alone: they leave the model S = {u}, a = {u}, d = {} or d = {u}. Every
 route needs t396, the supplier of the apart fact of a and d, named; it also supplies d's element, a
 count of values. The route uses only the at-least part of that count, and every reading of t396
@@ -29,7 +29,7 @@ gives it at a nullary d; no at-most part is read (none is stated under any readi
 needs none), so no count differs between readings and nothing is recorded: kk:t400-ctor-functional
 is neither named nor recorded, as at native/controls/c5101-probe2-onto-c-unvalued (CATFLIP). The
 construct is kk:t836-written-facts-no-denotation's (written facts leave an application no allowed
-denotation; the no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
+denotation; the no-junk no model is t836's clause (i), its element d's count every reading of t396 states, t396 (5), as t836's narrowing admits it (Q43)), as at
 native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel. So the end is nomodel{t396, t836},
 strict and default alike.
 What this tells (WTONTO2). The whole-text check rule [wtonto2-nojunk-default-apart-term] reads a d

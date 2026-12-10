@@ -24,8 +24,8 @@ key 0 to 1, m2 the one binding 0 to 2. Neither empty-range-element nor the split
 is met. m1 and m2 bind one key to two different values (1 and 2, two Int values, injected one to one
 into KItem, kk:t399-inj-coherence-convention (3)), so they are two different range maps in every
 model, whatever the attribute injective states: injective-word adds that different arguments share
-no value, which (1) already gives here, and injectivity-unless-equated and injective-gloss add
-nothing.
+no value, which (1) already gives here, as does injectivity-unless-equated under rule 5 (T469R5,
+k-rust-a8's ruling of 2026-12-11), and injective-gloss adds nothing.
 The end. g(X, X) holds an element of S only where both arguments are one element X denotes
 (kk:t17-nonlinear), and m1 and m2 are two, so the rule does not apply to g(m1, m2), and no other rule
 exists: under every reading the start is final (kk:t06-final-configuration) and the end is
@@ -40,7 +40,8 @@ below.
 Before T469APART (FLOW.toml then waived the expectation). kore.k reads a one-way fact from injective{}()
 at a function symbol only at one that carries no hook and heads no no-claim equation (rule
 t801-unless-equated-one-way, kk:t801-injective-function-symbol's default); at r|-> t469's default
-injectivity-unless-equated says the attribute states nothing beyond r|->'s equations, which the hook
+injectivity-unless-equated said then (before rule 5) that the attribute states nothing beyond r|->'s
+equations, which the hook
 convention adds at every proper range (kk:t405-hook-attribute [ruling.kore] (2)), and kore.k does not
 read those equations' consequence that r|-> is one way at proper ranges from the hook (as at _|->_
 and SetItem, t801 reason (6)). So the fact is missing to kore.k, though the theory states it, and
@@ -58,7 +59,9 @@ t469-injective-attribute-injective-word-taken: the attribute states r|->'s injec
 sentences stand) kore.k reads the one-way fact from the attribute, m1 and m2 are apart, and the run
 ends {g(m1, m2)}, this end (measured by krust krun of the mutant's own kcompile, FOLLOWC). Since
 T469APART kore.k reaches the same end, so the control does not tell that mutant apart (it rested on a
-mutation waiver, FLOW.toml, until N3S4's c5795-n3s4-t469-nonpair-range-element killed it); before, the mutant differed from what kore.k reached, a ticket against
+mutation waiver, FLOW.toml, until N3S4's c5795-n3s4-t469-nonpair-range-element killed it; since
+T469R5 its edit is the default's rule and it is retired, and t469-injective-attribute-injective-gloss-taken,
+its hook operand back to "" alone, agrees here too); before, the mutant differed from what kore.k reached, a ticket against
 finals, not two readings parting. The readings of injective-attribute give one end here, and
 with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
 has no value at an empty or reversed range and (1) makes it injective at the proper ones (a Range

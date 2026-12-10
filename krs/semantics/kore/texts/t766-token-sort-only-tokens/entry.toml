@@ -60,11 +60,11 @@ answer = '''Every element of KConfigVar is a token of it. At the KORE level the 
 consequence = "A claim shown at every token of the sort holds at every element of it, a variable of the sort and the value of a total function no equation covers included; which tokens there are stays kk:t443-hookless-token-beyond-regex's point, and what each domain value denotes kk:t440-hookless-token-dv's."
 value = "not-a-value"
 
-[rules]
-attribute = ["token"]
-
 [default]
 parameter = "hookless-token-sort-inhabitants"
 reading = "inhabited-includes-dvs"
 decided_by = "KCore"
 reason = '''user_manual.md:610-612 says a token sort will be inhabited by domain values and must declare no constructors: its tokens are among its elements, and constructor terms are not (kk:t766-token-sort-only-tokens (1)-(3)). A token sort also takes the elements of its subsorts, as every S2 is an S (11_casts/README.md:165-168): the manual's token-subsort example shows that without the token attribute on the subsort production NameWithUnderbar's argument is #token("foo", "#LowerId"), a token of the subsort (user_manual.md:695-699). only-dvs would have to identify each such injected token with one of the sort's own tokens, which no sentence states (kk:t19-token-sort-pred (5) leaves it open), while inhabited-includes-dvs keeps both sentences as written. So every token of the sort is an element of it, different texts denote different elements (kk:t440-hookless-token-dv's distinct-elements), and nothing is said of other elements.'''
+
+[rules]
+attribute = ["token"]

@@ -9,8 +9,9 @@ at L = k(1), k(2).
 The text: c1023's (S, KItem; N hooked INT.Int; L hooked LIST.List with concat cat, element el at KItem
 and unit nil; M{W} hooked MINT.MInt and a sort Sixtyfour with no attribute; q and k constructors,
 K-shaped; gm hooked LIST.getMInt at (L, M{Sixtyfour}) : KItem and um hooked LIST.updateMInt, each
-function{}() and not total, as K's text declares them, domains.md:969, 979). No name is read, and no
-width is read from the sort argument (kk:t454-sort-parametric-hook-signature, unruled there).
+function{}() and not total, as K's text declares them, domains.md:969, 979). No name is read: a
+literal marks its sort's width, so 2p64 makes Sixtyfour write 64
+(kk:t454-sort-parametric-hook-signature (6), kk:t427-mint-literal-width (4)).
 2p64 is an MInt literal of width 64 whose integer 2 has 0 <= 2 < 2^63 (kk:t427-mint-literal-width
 (2)): under every reading of t427's point the machine integer of 64 bits whose unsigned value is 2.
 Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).

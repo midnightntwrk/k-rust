@@ -321,6 +321,9 @@ impl Adapter<'_> {
             DefinitionProductionAttribute::Hook { operation, .. } => {
                 attributes.insert("hook", json!(operation.spec().k_hook));
             }
+            DefinitionProductionAttribute::TokenHook { operation, .. } => {
+                attributes.insert("hook", json!(operation.spec().k_hook));
+            }
             DefinitionProductionAttribute::Alias { recursive, .. } => {
                 attributes.insert(if *recursive { "alias-rec" } else { "alias" }, json!(""));
             }

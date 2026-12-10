@@ -28,7 +28,9 @@ rel33b, landing in kcore/open-points.toml with e1). fl's application has no valu
 argument with no value has none (kk:t10-fn-innermost (2)): the start denotes nothing, and the end is
 done of the empty set (kk:t07-undefined-initial-term). The application sits in the start, so no
 kk:t03-applied-rule-blocks default is leaned on. It kills a mutant that gives fillList a value at a
-negative length, the ticket of rest or L unchanged alike.
+negative length, L unchanged among them, and one that reads rest there (t799-rest-taken), by value:
+its one final holds the residual fillList application (evCollRest, since COLLRESID; the ticket of rest
+before).
 '''
 
 [[end]]

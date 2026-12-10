@@ -43,11 +43,17 @@ c-term is final (C1); i2f's values are t143's and need none.
 What this control tells. A reader that takes Int2Float's zero for one whose sign no sentence names
 (as kore.k did before KDFLOATZERO, with its ticket KK-WAVE0-S2-FLOAT-UNNAMED) writes the unnamed
 applications i2f(0, 53, 11) and i2f(0, 24, 8) in the c-term (mutation t143-int2float-zero-unnamed-taken).
+The spelling of the end (a8, 2026-12-11, DEEPREVIEW Q10 (a), K090 C003-01). Ends compare by
+meaning: T3's done clause asks that the finals denote the final elements in every model. The end
+writes the zero it reaches with a zero literal, whose datum is kk:t290-float-literal-neg-zero's point:
+under t290's rest that literal may denote the other zero of its format, so t290 parts the strict end,
+and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t290-float-literal-neg-zero", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", float-zero-literal-sign = "written-sign" }
 finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p24x8"))']

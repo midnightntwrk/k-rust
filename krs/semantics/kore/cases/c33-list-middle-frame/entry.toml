@@ -2,7 +2,7 @@ id = "c33-list-middle-frame"
 kind = "case"
 family = "collections"
 subject = "A List pattern with elements on both sides of its frame: ListItem(X) L ListItem(Y) takes the first and the last element and binds the middle to L."
-rests_on = ["kk:t01-rule-applies", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t38-collection-patterns", "kk:t02-step-successors", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
+rests_on = ["kk:t01-rule-applies", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t38-collection-patterns", "kk:t02-step-successors", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t400-ctor-functional", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -36,10 +36,11 @@ The start (kk:t439-kompiled-start). t439 states the start as the constructor pat
 What the end turns on. P holds a sequence the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t397-functional-attribute-alone [ruling.kore] (1), reason (6)); nothing read here bounds dotk. Every reading of kk:t396-ctor-attribute-alone gives each kseq(x, k) and dotk at least one element, and states no upper bound (its reason (5)).
 - Under kk:t397-functional-attribute-alone's reading functional-axiom the sequence is one element, and so are the start and P: the end is P alone.
 - Under t397's stated-laws-only the theory fixes no list of patterns as the end: where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them. So t397 bears.
+- kk:t400-ctor-functional bears as well (a8, 2026-12-11, DEEPREVIEW K021 from P01-01; t400 [ruling.kore] (2) since 7830b2e9b9). kseq and dotk carry constructor{}(), and under t400's one-value the at-most-one value reaches them by kk:t396-ctor-attribute-alone's reason (4) bridge whatever t397 reads (t400 [ruling.kore] (2); t396 reason (5)); under its at-least-one it does not. So with t397 at stated-laws-only, one-value makes the sequence one element and gives the end under functional-axiom, P alone, and at-least-one leaves the two-element model above, where no list holds: two assignments that differ only at t400's point give different sets of ends (SCHEMA.md 2.3, "Where a point bears").
 - kk:t03-applied-rule-blocks does not bear: its readings part only where a right side has no value, and the one right side has a value at the start under every reading of the other ids. Nor does kk:t396-ctor-attribute-alone: every apartness used is written (c's and r's no-confusion axioms and the cells', read through project:S's equation) or is the lists' and integers' settled distinctness above, and its readings agree on at least one element and state no upper bound. Nor does kk:t104-kseq-attributes, no reading of which adds a sentence to the written theory (t104 [ruling.kore]).
 - kk:t439-kompiled-start bears: the final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter, C quantified, under counter-unstated (t439 [ruling.kore] (6)).
-So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings. The list is stated by its settled value (kk:t34-collection-values), with no reading chosen for it.
-The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the two, functional-axiom and initializer-value: P alone, with kompile's symbol names, its list as the right-nested concatenation of ListItem(2) and ListItem(3), and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t439-kompiled-start, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings. The list is stated by its settled value (kk:t34-collection-values), with no reading chosen for it.
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the three, functional-axiom, one-value and initializer-value: P alone, with kompile's symbol names, its list as the right-nested concatenation of ListItem(2) and ListItem(3), and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -57,11 +58,11 @@ locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/a8f5510e246f10a485ae91b
 quote = '''hooked-symbol Lbl'Unds'List'Unds'{}(SortList{}, SortList{}) : SortList{} [element{}(LblListItem{}()), function{}(), functional{}(), hook{}("LIST.concat"), ... total{}(), unit{}(Lbl'Stop'List{}()), update{}(LblList'Coln'set{}())]'''
 
 [ruling.kore.end]
-open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t439-kompiled-start"]
 
 [ruling.kore.default_end]
 finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblr'LParUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int'Unds'List{}(\dv{SortInt{}}("1"),\dv{SortInt{}}("4"),Lbl'Unds'List'Unds'{}(LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))),LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")))))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
-readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
+readings = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
 
 [[disposition]]
 implementation = "haskell"

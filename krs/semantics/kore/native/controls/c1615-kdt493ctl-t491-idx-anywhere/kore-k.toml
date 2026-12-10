@@ -21,13 +21,14 @@
 #   functional axiom and those of a, cons, nil and inj, that no sentence names: the equation's premise
 #   needs its second argument in nil, and cons(..) and nil are apart by the written axiom
 #   (kk:t491-anywhere-production-value [ruling.kore] (2)). So is-value holds in the written text, and
-#   t491's own point does not bear ([ruling.kore] open names only kk:t493-injective-attribute-alone).
+#   t491's own point does not bear ([ruling.kore] open names kk:t493-injective-attribute-alone and
+#   kk:t818-kore-anywhere-apart, which part whether the text has a model and what it states of the
+#   application's apartness, not whether it is a value).
 #   The attributes. idx carries injective{}() and not function{}(), so kk:t493-injective-attribute-alone's
 #   readings reach it (its reason (9)); no written sentence states idx's injectivity (t491's [[observe]]
 #   absent Lblidx{}(Y0..)), so the reading decides whether the theory holds one (t493 reason (7)).
-#   - Under unique-output (the registry's default, parameter injective-attribute-meaning) the attribute
-#     states idx's functional pattern, which is written already, and no injectivity; under attribute-only
-#     it states nothing. Either way the theory has the models of its written sentences (t493
+#   - Under unique-output the attribute states idx's functional pattern, which is written already, and
+#     no injectivity; under attribute-only it states nothing. Either way the theory has the models of its written sentences (t493
 #     [ruling.kore] (3)): the step at go() has a right side with exactly one element, so it applies in
 #     every model (kk:t02-step-successors), and done(e0) is final: the only rule's left side is go(), and
 #     done and go are apart (kk:t06-final-configuration). The end is the finals done(idx(a, cons(inj(1),
@@ -42,18 +43,31 @@
 #     argument is empty by the cons-nil axiom, so it is empty (t100-ctor-unit [ruling.kore] (3)'s steps).
 #     The theory has no model: the end is nomodel("kk:t493-injective-attribute-alone"), as t493's reading
 #     injectivity-axiom answers of this kompiled text. That rests on the equation being a sentence of the
-#     theory (t493 [ruling.kore] (3)): it is a written axiom, and its axiom attribute anywhere{}() is ruled
-#     by no entry; under K's meaning of anywhere on a rule, that the rule applies wherever it matches
-#     (t491 [ruling.kore] (3)), it matches idx(e0, nil).
-#   - Under injectivity-unless-equated (a8's ruling of 2026-11-29, KCore's rel44b, the registry's new
-#     default): injective{}() states the symbol's no confusion with itself, except where a sentence of
-#     the theory, written or added by a convention, that is no claim (a simplification equates nothing,
-#     kk:t217-simp-ens) equates a pattern headed by the symbol with another pattern of its sort; there it
-#     states nothing beyond those sentences, kk:t396-ctor-attribute-alone (10)'s criterion with its side
-#     condition widened (the reading's statement). The test is of the sentences, not of the run. The anywhere equation equates idx(X0, X1) with VarE, a pattern of Exp, so the attribute states
-#     no injectivity of idx; it states no one value either, and idx's is written. The theory has the
-#     models of its written sentences, and the end is the finals done(idx(a, cons(inj(1), nil))), as
-#     under unique-output.
+#     theory (t493 [ruling.kore] (3)): it is a written axiom, and its axiom attribute anywhere{}() is
+#     kk:t818-kore-anywhere-apart's point, under neither of whose readings it is less than a sentence
+#     (congruence-apart adds K's apartness modulo the equation; written-only adds nothing); under K's
+#     meaning of anywhere on a rule, that the rule applies wherever it matches (t491 [ruling.kore] (3)),
+#     it matches idx(e0, nil).
+#   - Under injectivity-unless-equated (the registry's default, parameter injective-attribute-meaning;
+#     a8's ruling of 2026-11-29, KCore's rel44b; narrowed to rule 5's named patterns by k-rust-a8,
+#     2026-12-09, Q23, its pattern (b) widened by DEEPREVIEW Q8 (a), 2026-12-11): injective{}() states
+#     the symbol's no confusion with itself except at rule 5's named patterns, a unit cell, a law cell,
+#     and an anywhere symbol that heads both sides of one of its anywhere equations or the left side of
+#     one whose right side is a bare variable (pattern (b)); there it states nothing beyond the
+#     sentences (the reading's statement). idx carries anywhere{}(), and its one anywhere equation
+#     (kore.txt:462-479) is idx(X0, X1) = \and(VarE, \top) under the premise: its right side, read up to
+#     \and(_, \top), is the bare element variable VarE. So idx is pattern (b), and the attribute states
+#     no injectivity of idx; it states no one value either (the reading states no value count), and
+#     idx's is written. The theory has the models of its written sentences, and the end is the finals
+#     done(idx(a, cons(inj(1), nil))), as under unique-output (t493's answer under the reading: "the
+#     attribute states nothing of idx beyond the sentences, and the text has a model there"). The
+#     criterion before rule 5, under which the equation withheld the fact because idx heads its left
+#     side, is withdrawn (DEEPREVIEW K024); the end it gave is the same.
+#   - kk:t818-kore-anywhere-apart does not part the end. Under its congruence-apart (the default of its
+#     row) idx(a, cons(inj(1), nil)) shares no element with any other ground term the equation's
+#     congruence does not relate to it; under written-only nothing more is stated. Under each, e0 is
+#     one element, the step at go() applies in every model, and done(e0) is final, so the finals are the
+#     same under both (t491 [ruling.kore] (3); DEEPREVIEW K053).
 #   So t493's point bears: injectivity-axiom gives no model, the other three the one final. The text
 #   separates injectivity-axiom from unique-output, attribute-only and injectivity-unless-equated, and
 #   not those three from each other (idx's functional axiom is written). The strict end is open on

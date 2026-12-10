@@ -541,7 +541,11 @@ impl SemanticTheory {
                                 ItemKind::ContextAlias,
                             )?;
                         }
-                        if matches!(attribute, ProductionAttribute::Private { .. }) {
+                        if matches!(
+                            attribute,
+                            ProductionAttribute::Private { .. }
+                                | ProductionAttribute::TokenHook { .. }
+                        ) {
                             return Err(
                                 SemanticValidationError::DefinitionOnlyProductionAttribute(
                                     Box::new(production.id.clone()),
@@ -679,6 +683,7 @@ impl SemanticTheory {
             &sorts,
             productions,
         )?;
+        crate::ir_validation::validate_semantic_token_operations(&self.modules)?;
         Ok(())
     }
 }

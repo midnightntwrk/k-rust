@@ -17,19 +17,18 @@
 #   marks 2, the numeral Sort2's name and nat write, so every reading of kk:t800-mint-kore-width's point
 #   gives one width (its (4)).
 #   The literal. 2p2 has width 2 and integer 2, with 2^(2-1) <= 2 < 2^2: one of the half-range literals
-#   kk:t427-mint-literal-width (9) leaves unruled; the registry's row of t427, mint-literal-out-of-range,
-#   decides residue: the machine integer of 2 bits whose unsigned value is 2, its top bit 1, its signed
-#   value -2.
+#   kk:t427-mint-literal-width (9) leaves to another entry; kk:t810-mint-carrier (settled, d2fe22cba4)
+#   names it, under every reading of t427: the machine integer of 2 bits whose unsigned value is 2, its
+#   top bit 1, its signed value -2. So t427 does not bear (DEEPREVIEW K105, C024-01; N1WIT, 2026-12-11).
 #   Let L123 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequence k(1), k(2), k(3)
 #   (kk:t34-collection-values). The start is q(k(0), um{Sort2}(L123, 2p2, k(9))).
 #   The point. The update's sentence names no reading of an MInt index (domains.md:974-975); at an index
 #   whose top bit is 1 the unsigned value 2 and the signed value -2 differ, so the point is open (t456
 #   (7)): unsigned-index sets index 2, the value k(1), k(2), k(9); no-value gives none; rest leaves the
 #   choice open.
-#   The strict end. The readings of t456 give different ends, and so does the literal's element, which
-#   t427 leaves unruled: open on kk:t427-mint-literal-width and kk:t456-list-mint-variants-off-range.
-#   The end under the registry's decided defaults: residue for the literal, and the policy
-#   unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
+#   The strict end. The readings of t456 give different ends: open on
+#   kk:t456-list-mint-variants-off-range.
+#   The end under the registry's decided default, the policy unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
 #   index, read unsigned, lies in the list is unsigned-index. um{Sort2}'s value is L123 with k(9) at index
 #   2; q at values is one element, a constructor term. One final, the List value in SCHEMA 2.3's sequence
 #   normal form; no rewrite axiom, so the run ends at the start's value. It kills

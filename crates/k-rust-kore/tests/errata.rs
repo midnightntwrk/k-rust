@@ -63,6 +63,30 @@ fn a_cell_collections_idem_axiom_is_not_the_erratum() {
     assert_eq!(verdict.1, None);
 }
 
+/// The same sentence at a cell Set collection's sort is kk:t207-hook-result-sort [ruling.kore]
+/// (3)'s held-open sentence, its first form, held out of the theory under t207's id. The library
+/// Set sort's is t35's erratum. `held_open` reads the first form only: (3)'s second form, the same
+/// sentence at a `SET.concat` signature passing neither t405 (2)'s test nor the first form's
+/// (`sort-not-hooked-set`, `element-not-at-kitem` here), is held open by t207 too, and is not read
+/// yet.
+#[test]
+fn a_cell_set_collections_idem_axiom_is_held_open() {
+    use k_rust_kore::kore::errata::{Declarations, HeldOpen, held_open};
+    let definition = definition();
+    let declarations = Declarations::indexed(&definition);
+    let held = definition.modules[0]
+        .sentences
+        .iter()
+        .filter(|sentence| held_open(&declarations, sentence).is_some())
+        .map(|sentence| attribute_string(sentence_attributes(sentence), "label").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(held, ["cell-collection"]);
+    assert_eq!(
+        HeldOpen::T207CellSetIdempotence.id(),
+        "kk:t207-hook-result-sort"
+    );
+}
+
 /// At a sort K's text does not state the nilpotence at, the axiom is not the erratum: `f` hooked
 /// `SET.concat` at a sort without the `SET.Set` hook (kk:t207 (7)'s open point), and a `SET.Set`
 /// sort whose element is declared at a sort other than `SortKItem{}` (outside t405 (2)).
@@ -291,7 +315,7 @@ fn binder_and_body(sentence: &mut Sentence) -> (&mut Variable, &mut Pattern) {
 }
 
 #[test]
-fn the_set_and_map_cell_collection_forms_match_and_nothing_else_in_the_fixture() {
+fn the_set_map_and_list_cell_collection_forms_match_and_nothing_else_in_the_fixture() {
     let definition = cell_collection_definition();
     let verdicts = verdicts(&definition);
     let matched = verdicts
@@ -304,6 +328,7 @@ fn the_set_and_map_cell_collection_forms_match_and_nothing_else_in_the_fixture()
         [
             ("set-collection", Some(Erratum::T446)),
             ("map-collection", Some(Erratum::T446)),
+            ("list-collection", Some(Erratum::T446)),
         ]
     );
     assert_eq!(Erratum::T446.id(), "kk:t446-cell-collection-nojunk-erratum");
@@ -463,16 +488,16 @@ fn an_optional_cells_no_junk_is_not_the_erratum() {
     assert_eq!(matching(&definition, &sentence), None);
 }
 
-/// A `List` cell collection's no-junk is not the erratum (t446 (4)): t405 (5)'s test is stated at
-/// `SET.Set` and `MAP.Map` only, and leaves `LIST.List` to kk:t207-hook-result-sort. The sort is
-/// a collection that holds the `<item>` cells all the same: its parts, read as a `Set`'s, pass,
-/// with the instance sort `ItemCell`, while the t405 (5) test itself does not hold of it.
+/// A `List` cell collection's no-junk is the erratum (t446 [ruling.kore] (1), since f6a79f93bb):
+/// t405 (5)'s reader's test tells a `List` collection's sort (t813), with the instance sort
+/// `ItemCell`, though (5)'s convention, which [`cell_collection_sort`] asks after, is stated at
+/// `SET.Set` and `MAP.Map` only.
 #[test]
-fn a_list_cell_collections_no_junk_is_not_the_erratum() {
+fn a_list_cell_collections_no_junk_is_the_erratum() {
     let definition = cell_collection_definition();
     assert_eq!(
         matching(&definition, &labelled(&definition, "list-collection")),
-        None
+        Some(Erratum::T446)
     );
     let parts = cell_collection_parts(&definition, "SortItemCellList").unwrap();
     assert_eq!(parts.hook, CellCollectionHook::List);
@@ -481,7 +506,7 @@ fn a_list_cell_collections_no_junk_is_not_the_erratum() {
     assert!(!cell_collection_sort(&definition, "SortItemCellList"));
     assert_eq!(
         cell_collection_instance_sort(&definition, "SortItemCellList"),
-        None
+        Some(&sort("SortItemCell"))
     );
     let list = collections(&definition)
         .into_iter()
@@ -527,4 +552,174 @@ fn a_kompiled_text_with_a_cell_set_collection_has_one_erratum_of_each_form() {
     assert!(
         matches!(pattern.as_ref(), Pattern::Or { sort: written, .. } if *written == sort("SortXCellSet"))
     );
+}
+
+/// The forms are matched on the sentence as its aliases expand it (kk:t100-ctor-unit (4) as the
+/// owner's ruling of 2026-12-01 states it), by `matching` itself, so every reader of the errata
+/// reads them so.
+#[test]
+fn the_forms_are_matched_through_aliases() {
+    let text = "[]
+module M
+  sort SortS{} []
+  symbol e{}() : SortS{} []
+  symbol x{}() : SortS{} []
+  symbol c{}(SortS{}, SortS{}) : SortS{} [unit{}(e{}())]
+  alias ax{}(SortS{}) : SortS{} where ax{}(Y:SortS{}) := x{}() []
+  alias cee{}(SortS{}) : SortS{} where cee{}(Y:SortS{}) := c{}(e{}(), e{}()) []
+  alias rec{}(SortS{}) : SortS{} where rec{}(Y:SortS{}) := rec{}(Y:SortS{}) []
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), ax{}(x{}()))) [label{}(\"spelled\")]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), cee{}(Z:SortS{}))) [label{}(\"expands-off-form\")]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), rec{}(Z:SortS{}))) [label{}(\"recursive-as-written\")]
+endmodule []
+";
+    let definition = parse_definition(text).unwrap();
+    assert_eq!(
+        verdicts(&definition),
+        vec![
+            ("spelled".to_owned(), Some(Erratum::T100)),
+            ("expands-off-form".to_owned(), None),
+            ("recursive-as-written".to_owned(), Some(Erratum::T100)),
+        ]
+    );
+}
+
+/// kk:t100-ctor-unit (4)'s errata apply at (2)'s form and at (2) (ii) shapes, not at a (2) (i)
+/// shape, where no form of the unit law is a well-sorted sentence and the attribute states
+/// nothing (k-rust-a8's ruling of 2026-12-11). `c`'s declaration is `declaration`, `e` is
+/// `unit`, beside sorts `SortS`, `SortT`, `SortU` and `extra`; the two sentences are (4)(a) at
+/// `c` and `d`, and (4)(b) at `c`.
+fn unit_shape_text(declaration: &str, unit: &str, extra: &str) -> Definition {
+    let text = format!(
+        "[]
+module M
+  sort SortS{{}} []
+  sort SortT{{}} []
+  sort SortU{{}} []
+  {declaration}
+  {unit}
+  symbol d{{}}() : SortT{{}} []
+  {extra}
+  axiom{{}} \\not{{SortT{{}}}}(\\and{{SortT{{}}}}(c{{}}(X0:SortU{{}}, X1:SortU{{}}), d{{}}())) [label{{}}(\"a\")]
+  axiom{{}} \\implies{{SortT{{}}}}(\\and{{SortT{{}}}}(c{{}}(X0:SortU{{}}, X1:SortU{{}}), c{{}}(Y0:SortU{{}}, Y1:SortU{{}})), c{{}}(\\and{{SortU{{}}}}(X0:SortU{{}}, Y0:SortU{{}}), \\and{{SortU{{}}}}(X1:SortU{{}}, Y1:SortU{{}}))) [label{{}}(\"b\")]
+endmodule []
+"
+    );
+    parse_definition(&text).unwrap_or_else(|error| panic!("{error}\n{text}"))
+}
+
+fn unit_shape_errata(definition: &Definition) -> Vec<String> {
+    verdicts(definition)
+        .into_iter()
+        .filter(|(_, erratum)| *erratum == Some(Erratum::T100))
+        .map(|(label, _)| label)
+        .collect()
+}
+
+#[test]
+fn t100_errata_are_not_read_at_a_unit_shape_of_2_i() {
+    use k_rust_kore::kore::errata::Declarations;
+    use k_rust_kore::kore::unit_law::{UnitShape, unit_shape};
+    let declaration = "symbol c{}(SortU{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}())]";
+    let unit = "symbol e{}() : SortT{} []";
+    // c : U, U -> T with e : T, no subsort between U and T (c5152's shape): no argument takes
+    // the operand, so no form of the law is well sorted. The axioms stand.
+    let void = unit_shape_text(declaration, unit, "");
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&void), "c"),
+        Some(UnitShape::Void)
+    );
+    assert!(unit_shape_errata(&void).is_empty());
+    // With T < U, c(inj{T, U}(K:T), inj{T, U}(e())) = K:T is well sorted: (2) (ii), the law open,
+    // and the errata apply.
+    let below = unit_shape_text(
+        declaration,
+        unit,
+        "axiom{R} \\top{R}() [subsort{SortT{}, SortU{}}(), label{}(\"s\")]",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&below), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(unit_shape_errata(&below), ["a", "b"]);
+    // Through a chain of the closed relation, T < S < U.
+    let chain = unit_shape_text(
+        declaration,
+        unit,
+        "axiom{R} \\top{R}() [subsort{SortT{}, SortS{}}(), label{}(\"s1\")]
+  axiom{R} \\top{R}() [subsort{SortS{}, SortU{}}(), label{}(\"s2\")]",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&chain), "c"),
+        Some(UnitShape::Other)
+    );
+    // c : U, U -> U with e : T, T not below U (c5153's shape): the unit fits no argument.
+    let unit_off = unit_shape_text(
+        "symbol c{}(SortU{}, SortU{}) : SortU{} [constructor{}(), unit{}(e{}())]",
+        unit,
+        "",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&unit_off), "c"),
+        Some(UnitShape::Void)
+    );
+    assert!(unit_shape_errata(&unit_off).is_empty());
+    // c : T, U -> T with e : U (c1343's shape, (ii)): the errata apply.
+    let one_law = unit_shape_text(
+        "symbol c{}(SortT{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}())]",
+        "symbol e{}() : SortU{} []",
+        "",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&one_law), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(unit_shape_errata(&one_law), ["a", "b"]);
+    // An e declared with an argument: its sort is not read, so it decides nothing, and the
+    // operand alone fits no argument: (i).
+    let unread_unit = unit_shape_text(declaration, "symbol e{}(SortT{}) : SortT{} []", "");
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&unread_unit), "c"),
+        Some(UnitShape::Void)
+    );
+    // Two unit attributes: no shape the test places, the errata apply.
+    let two = unit_shape_text(
+        "symbol c{}(SortU{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}()), unit{}(d{}())]",
+        unit,
+        "",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&two), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(unit_shape_errata(&two), ["a", "b"]);
+    // An e declared nowhere: no sentence applies it, so no form of the law can be written, a
+    // (2) (i) shape (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing K005). The
+    // axioms stand.
+    let undeclared = unit_shape_text(declaration, "", "");
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&undeclared), "c"),
+        Some(UnitShape::Void)
+    );
+    assert!(unit_shape_errata(&undeclared).is_empty());
+    // The subsort relation is read over the scope a reader names: T < U is written in M, so read
+    // over M's scope the shape is (ii)'s, and over a scope without M it is (i)'s.
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&below).with_subsort_scope(["M"]), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&below).with_subsort_scope(["N"]), "c"),
+        Some(UnitShape::Void)
+    );
+    // (2)'s own form.
+    let law = unit_shape_text(
+        "symbol c{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(e{}())]",
+        unit,
+        "",
+    );
+    assert!(matches!(
+        unit_shape(&Declarations::indexed(&law), "c"),
+        Some(UnitShape::Law { unit: "e", .. })
+    ));
 }

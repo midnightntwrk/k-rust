@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2150-minthost-t560-min-max.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   MINTHOST: the four min/max hooks at kk:t560-mint-min-max's worked points, and the signed against
@@ -29,11 +30,11 @@
 #   - P = pw(3p8, 5p8): kk:t561-mint-pow (settled), the machine integer congruent modulo 2^8 to 3^5 = 243,
 #     in range: the eight bits 11110011, unsigned 243, signed 243 - 256 = -13 (2's complement,
 #     kk:t497-mint-bitwise (1)). Against 0p8 the readings part as at t560's second and third points (M
-#     there, ~MInt 0p8, needs ~MInt, which kore.k does not read yet, or the literal 255p8, t427's point):
+#     there, ~MInt 0p8, needs ~MInt, which kore.k does not read yet, or the half-range literal 255p8, which kk:t810-mint-carrier names):
 #     signed, -13 < 0, so sn(P, 0p8) is P and sx(P, 0p8) is 0p8; unsigned, 243 > 0, so ux(P, 0p8) is P and
 #     un(P, 0p8) is 0p8. Each is read back through MInt2Signed or MInt2Unsigned (kk:t521-mint-to-int):
 #     sv(sn(P, 0p8)) = -13, uv(sx(P, 0p8)) = 0, uv(ux(P, 0p8)) = 243, uv(un(P, 0p8)) = 0. No MInt whose
-#     top bit is 1 is written in the end, so the end leans on no spelling of one (t427's point).
+#     top bit is 1 is written in the end.
 #   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each MInt result has
 #   top bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)); each Int is its numeral.
 #   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
@@ -43,17 +44,25 @@
 #   outer hook as the \dv it writes, "<unsigned>p<width>" (mintDv), and reads that \dv back with the
 #   literal reader (hookApp's argsOf, litOf, mintIn). P is written \dv{M{Eight}}("243p8"), and
 #   2^7 <= 243 < 2^8: a half-range literal, of which t427 (9) says "only one of the two readings of
-#   "value" gives v: this entry does not rule those literals"; the registry's default
-#   (mint-literal-out-of-range, residue) settles it, through rule t427-mint-literal-residue. The width is
-#   not what is at stake: mintIn's guard reads only the width and v, and the width is 8 whichever place
-#   gives it (the suffix; Eight writes none by name), so reading it from the sort would change nothing.
-#   Every spelling of an 8-bit machine integer whose top bit is 1 is a half-range literal, so under one
-#   representation of a value no spelling avoids the default. The text's end does not rest on t427: P is
-#   a value, not a literal. So t427-no-value-taken and t427-rest-taken would move this control's last
+#   "value" gives v: this entry does not rule those literals". kk:t810-mint-carrier (settled, d2fe22cba4)
+#   names it under every reading of t427, the machine integer whose unsigned reading is 243, and kore.k
+#   reads it through rule t427-mint-literal-residue, which covers half-range literals as well (DEEPREVIEW
+#   K105, C025a-01; N1WIT, 2026-12-11: until N1WIT this paragraph credited the registry's t427 default).
+#   The width is not what is at stake: mintIn's guard reads only the width and v, and the width is 8
+#   whichever place gives it (the suffix; Eight writes none by name), so reading it from the sort would
+#   change nothing. The text's end does not rest on t427: P is a value, not a literal, and its spelling is
+#   t810's. So t427-no-value-taken and t427-rest-taken would move this control's last
 #   four places only through kore.k's own re-read of P: such a kill is no evidence about t560's min and
 #   max, nor about t427's point (whose killers are c341 and c340).
 #   A reading swapped between the signed and the unsigned hooks (smax read as umax) gives 243 against 0
 #   at the eighth place.
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2150-minthost-t560-min-max.kore" }

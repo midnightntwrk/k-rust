@@ -1938,3 +1938,279 @@ fn a_moved_map_remainder_needs_the_cell_s_replaced_content() {
         Err(SemanticLevel::error(ValidationError::InvalidCellFraming))
     );
 }
+
+#[test]
+fn token_to_string_requires_exact_argument_sort() {
+    let id_sort = SemanticSortRef::Builtin(BuiltinSort::Id);
+    let str_sort = SemanticSortRef::Builtin(BuiltinSort::String);
+    let bad_arg = SemanticTerm::token(testing::origin("arg"), str_sort.clone(), "abc").unwrap();
+    let bad_term = SemanticTerm::application(
+        testing::origin("call"),
+        str_sort,
+        ApplicationRef::Generated(krs_ir::GeneratedOperation::TokenToString(id_sort)),
+        vec![bad_arg],
+    );
+    let result = validate_term::<SemanticLevel>(
+        &bad_term,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeSet::new(),
+        &mut BTreeSet::new(),
+    );
+    assert_eq!(
+        result,
+        Err(SemanticValidationError::GeneratedApplicationSignature)
+    );
+}
+
+#[test]
+fn token_hook_and_semantic_token_ops_reject_non_token_and_spec_only_sorts() {
+    let sort_id = SymbolId::new("sort.plain").unwrap();
+    let sort_ref = DefinitionSortRef::declared(sort_id.clone());
+    let str_ref = DefinitionSortRef::Builtin(BuiltinSort::String);
+    let hook_attrs = vec![
+        ProductionAttribute::Function {
+            origin: testing::origin("fn"),
+        },
+        ProductionAttribute::Total {
+            origin: testing::origin("total"),
+        },
+        ProductionAttribute::TokenHook {
+            origin: testing::origin("tok-hook"),
+            operation: krs_ir::TokenOperation::ToString,
+        },
+    ];
+    let hook_items = vec![GrammarProductionItem::non_terminal(
+        testing::origin("arg"),
+        ProductionFieldId::new("arg").unwrap(),
+        sort_ref.clone(),
+    )];
+    let token_attrs = vec![ProductionAttribute::Token {
+        origin: testing::origin("tok-attr"),
+        lexical_precedence: None,
+    }];
+    let token_items = vec![GrammarProductionItem::regex_terminal(
+        testing::origin("regex"),
+        None,
+        "[a-z]+",
+        None,
+    )
+    .unwrap()];
+    // 1. Non-token sort (no `[token]` production at all) is rejected.
+    assert_eq!(
+        validate_token_hook_sorts::<DefinitionLevel>(
+            vec![(
+                false,
+                ProductionView {
+                    result_sort: &str_ref,
+                    items: &hook_items,
+                    attributes: &hook_attrs,
+                },
+            )]
+            .into_iter(),
+            &BTreeMap::new(),
+        ),
+        Err(DefinitionValidationError::InvalidFunctionProduction)
+    );
+    // 2. Sort whose only `[token]` production lives in a spec module (`is_spec = true`) is rejected.
+    assert_eq!(
+        validate_token_hook_sorts::<DefinitionLevel>(
+            vec![
+                (
+                    true,
+                    ProductionView {
+                        result_sort: &sort_ref,
+                        items: &token_items,
+                        attributes: &token_attrs,
+                    },
+                ),
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &str_ref,
+                        items: &hook_items,
+                        attributes: &hook_attrs,
+                    },
+                ),
+            ]
+            .into_iter(),
+            &BTreeMap::new(),
+        ),
+        Err(DefinitionValidationError::InvalidFunctionProduction)
+    );
+    // 3. Sort with a definition-module `[token]` production (`is_spec = false`) passes.
+    assert_eq!(
+        validate_token_hook_sorts::<DefinitionLevel>(
+            vec![
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &sort_ref,
+                        items: &token_items,
+                        attributes: &token_attrs,
+                    },
+                ),
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &str_ref,
+                        items: &hook_items,
+                        attributes: &hook_attrs,
+                    },
+                ),
+            ]
+            .into_iter(),
+            &BTreeMap::new(),
+        ),
+        Ok(())
+    );
+    // 4. `TokenOperation::ToString` on a `[token]` sort with a strict subsort is rejected,
+    //    while `TokenOperation::FromString` remains valid.
+    let sub_ref = DefinitionSortRef::declared(SymbolId::new("sort.sub").unwrap());
+    let subsort_parents = BTreeMap::from([(sub_ref, vec![sort_ref.clone()])]);
+    assert_eq!(
+        validate_token_hook_sorts::<DefinitionLevel>(
+            vec![
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &sort_ref,
+                        items: &token_items,
+                        attributes: &token_attrs,
+                    },
+                ),
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &str_ref,
+                        items: &hook_items,
+                        attributes: &hook_attrs,
+                    },
+                ),
+            ]
+            .into_iter(),
+            &subsort_parents,
+        ),
+        Err(DefinitionValidationError::InvalidFunctionProduction)
+    );
+    let from_hook_attrs = vec![
+        ProductionAttribute::Function {
+            origin: testing::origin("fn"),
+        },
+        ProductionAttribute::Total {
+            origin: testing::origin("total"),
+        },
+        ProductionAttribute::TokenHook {
+            origin: testing::origin("tok-from-hook"),
+            operation: krs_ir::TokenOperation::FromString,
+        },
+    ];
+    let from_hook_items = vec![GrammarProductionItem::non_terminal(
+        testing::origin("arg"),
+        ProductionFieldId::new("arg").unwrap(),
+        str_ref.clone(),
+    )];
+    assert_eq!(
+        validate_token_hook_sorts::<DefinitionLevel>(
+            vec![
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &sort_ref,
+                        items: &token_items,
+                        attributes: &token_attrs,
+                    },
+                ),
+                (
+                    false,
+                    ProductionView {
+                        result_sort: &sort_ref,
+                        items: &from_hook_items,
+                        attributes: &from_hook_attrs,
+                    },
+                ),
+            ]
+            .into_iter(),
+            &subsort_parents,
+        ),
+        Ok(())
+    );
+    // 5. Semantic/Definition `GeneratedOperation::TokenToString` on a sort with strict subsorts
+    //    is rejected directly in `validate_term`.
+    let id_sort = SemanticSortRef::Builtin(BuiltinSort::Id);
+    let str_sem = SemanticSortRef::Builtin(BuiltinSort::String);
+    let sub_id = SemanticSortRef::declared(testing::item("M", "SubId", ItemKind::Sort));
+    let id_parents = BTreeMap::from([(sub_id, vec![id_sort.clone()])]);
+    let id_to_str = SemanticTerm::application(
+        testing::origin("call"),
+        str_sem,
+        ApplicationRef::Generated(krs_ir::GeneratedOperation::TokenToString(id_sort.clone())),
+        vec![SemanticTerm::token(testing::origin("id-val"), id_sort, "foo").unwrap()],
+    );
+    assert_eq!(
+        validate_term::<SemanticLevel>(
+            &id_to_str,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            &id_parents,
+            &BTreeSet::new(),
+            &mut BTreeSet::new(),
+        ),
+        Err(SemanticValidationError::GeneratedApplicationSignature)
+    );
+}
+
+#[test]
+fn semantic_token_operations_reject_non_token_declared_sort() {
+    let sort_id = testing::item("M", "Plain", ItemKind::Sort);
+    let sort_ref = SemanticSortRef::declared(sort_id.clone());
+    let str_ref = SemanticSortRef::Builtin(BuiltinSort::String);
+    let str_lit = SemanticTerm::token(testing::origin("lit"), str_ref, "hello").unwrap();
+    let bad_from = SemanticTerm::application(
+        testing::origin("from"),
+        sort_ref.clone(),
+        ApplicationRef::Generated(krs_ir::GeneratedOperation::TokenFromString(sort_ref.clone())),
+        vec![str_lit.clone()],
+    );
+    let rewrite = SemanticTerm::rewrite(
+        testing::origin("rw"),
+        sort_ref.clone(),
+        SemanticTerm::variable(
+            testing::origin("lhs"),
+            sort_ref.clone(),
+            SemanticId::new("x").unwrap(),
+        ),
+        bad_from,
+    )
+    .unwrap();
+    let rule = crate::SemanticRule::new(
+        testing::origin("rule"),
+        testing::item("M", "r", ItemKind::Rule),
+        SentenceKind::Transition,
+        vec![crate::SemanticVariable::new(
+            SemanticId::new("x").unwrap(),
+            sort_ref,
+        )],
+        rewrite,
+    )
+    .unwrap();
+    let module = crate::SemanticModule::new(
+        testing::origin("mod"),
+        krs_ir::ModuleId::new("TEST-M").unwrap(),
+        Vec::new(),
+        vec![crate::SemanticSort::new(testing::origin("sort"), sort_id)],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        None,
+        vec![rule],
+    );
+    assert_eq!(
+        validate_semantic_token_operations(&[module]),
+        Err(SemanticValidationError::GeneratedApplicationSignature)
+    );
+}

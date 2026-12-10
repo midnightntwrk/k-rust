@@ -17,12 +17,15 @@
 #   place of it, so below the rounding threshold T = 2^1024 - 2^970 and nearer MAX than any other datum:
 #   by t90 (2) and (3) it names MAX, a finite datum, under every reading of t90's points (it is not of
 #   out-of-range-literal). Infinity and Infinityd have one sign and one format, binary64 (no suffix and d
-#   both name it, domains.md:1484-1490), so by t90 (3) on the second production (domains.md:1496) and
-#   domains.md:1541 they name one datum, binary64's infinite value of the positive sign, in every
-#   interpretation (a8's ruling of 2026-11-30, KK-WAVE0-S2-FLOAT-INFINITY's token part).
+#   both name it, domains.md:1484-1490). Which value such a token (domains.md:1496) names is
+#   kk:t144-float-comparisons's point float-infinity-token-order (t144 (6); a8's ruling Q25,
+#   2026-12-11, which struck kk:t90-float-literal-forms (3)'s reading of the production as naming the
+#   infinite value of its sign and format, this sentence's basis before, from a8's ruling of
+#   2026-11-30, KK-WAVE0-S2-FLOAT-INFINITY's token part). Under t144's ends both name binary64's value
+#   above every other, one datum.
 #   go steps to d(Infinity), which has a value, so go is no final. From d(Infinity) an axiom applies
 #   where its d-term and that term are one element; d is a constructor, so where the two arguments are
-#   one datum. d(Infinityd) => g applies.
+#   one datum. Under ends d(Infinityd) => g applies.
 #   Under kk:t144-float-comparisons's decided ends (registry parameter float-infinity-token-order):
 #   Infinity names the value above every other Float value, an infinite value of binary64, and 1 and
 #   MAX are finite: isInfiniteFloat, a function (domains.md:1541), tells the token's datum from each, so
@@ -30,14 +33,25 @@
 #   T is apart; a8's ruling (b)). g is a constructor and no left side; the end is {g}.
 #   Under t144's reading rest, the text's own column: the token names some value of its format per
 #   interpretation, finite ones among them, so whether it names 1 or MAX is open per interpretation, and
-#   the finals are {g}, {e, g} or {f, g}. The ends differ, so the strict end is t144's open point, and the
+#   the finals are {g}, {e, g} or {f, g} where Infinity and Infinityd name one datum, which under rest,
+#   since Q25 struck t90 (3)'s pairing, no sentence states either; other lists where they do not. The ends differ, so the strict end is t144's open point, and the
 #   end in default mode is ends's {g}, the [default_end] below. The rule at go is the only one there and
 #   its right side has a value under each reading, so kk:t03-applied-rule-blocks's question does not
 #   arise.
 #   What this control tells. A token against a number of its format, MAX included, is apart. A kore.k
-#   that takes t144's rest at the match (mutation t144-infinity-token-number-rest-taken) leaves the pair
-#   open on t144 instead of {g}; one that leaves it undecided answers KK-WAVE0-S2-FLOAT-INFINITY, as
-#   kore.k did before SMALL3.
+#   that takes t144's rest at the match (mutation t144-infinity-token-number-rest-taken) leaves the match
+#   undecided and answers the token's ticket KK-WAVE0-S2-FLOAT-INFINITY instead of {g}, as kore.k did
+#   before SMALL3: kore.k writes no open end for a point met at a match without a fork (KTIDY,
+#   2026-12-11; until then the mutant named the open point through openAt, which kore.k answered as the
+#   ticket KK-EQ-OPEN-SET-PARTIAL).
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1 and 1b).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d, e, f and g.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the g term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   A rewrite axiom whose left side's head the run reaches writes d, e and f; under readings of the open points above at which that rule applies, such a term is at the end.
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2940-small3-t144-infinity-token-number-apart.kore" }

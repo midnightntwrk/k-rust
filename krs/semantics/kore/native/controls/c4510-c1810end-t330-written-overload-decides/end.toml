@@ -48,9 +48,15 @@ No open point bears.
   finals inf, under both readings.
 - kk:t493-injective-attribute-alone, kk:t396-ctor-attribute-alone and
   kk:t397-functional-attribute-alone. capGas carries injective{}() and functional{}(), inf and z
-  constructor{}(). capGas's injectivity and one value are written (:18, :17) and hold in M; under
-  t493's default injectivity-unless-equated the overload axiom, a no-claim sentence whose left side
-  capGas heads, equates capGas's terms, and the attribute states nothing beyond the sentences. inf
+  constructor{}(). capGas's injectivity and one value are written (:18, :17) and hold in M. Under
+  t493's default injectivity-unless-equated, as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; t493's
+  reading statement), capGas is none of the named patterns: it carries no unit{}(), assoc{}(), comm{}()
+  or idem{}() (no unit cell or law cell), and though it carries anywhere{}() no anywhere equation is
+  written with it on both sides; at an overload axiom's left side the attribute keeps its fact. So the
+  default states capGas's injectivity, which :18 already writes, and M satisfies it. (Rule 5, a8
+  2026-12-11, DEEPREVIEW K024 R006a-03: before, this said the overload axiom, a no-claim sentence whose
+  left side capGas heads, equates capGas's terms and the attribute states nothing beyond the
+  sentences, the withdrawn criterion; no value moves, the injectivity being written.) inf
   and z are each the one constructor of their sort, and capGas carries no constructor{}(), so no
   reading of t396 states capGas apart from inf; the no junk constructors-for-sort states (every
   element of Gas inf's, of N z's) holds in M, whose carriers are inf's and z's sets. M satisfies each

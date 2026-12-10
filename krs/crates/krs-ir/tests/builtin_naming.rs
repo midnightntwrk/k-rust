@@ -132,6 +132,9 @@ const BUILTIN_OPERATIONS: &[Production] = &[
     production("String2Int(_)_STRING-COMMON_Int_String", Some("String2Int"), None, Some("STRING.string2int"), "STRING-COMMON", ("string", "to_int")),
     production("Bool2String(_)_STRING-COMMON_String_Bool", Some("Bool2String"), None, None, "STRING-COMMON", ("string", "from_bool")),
     production("String2Bool(_)_STRING-COMMON_Bool_String", Some("String2Bool"), None, None, "STRING-COMMON", ("string", "to_bool")),
+    production("replaceAll(_,_,_)_STRING-COMMON_String_String_String_String", Some("replaceAll"), None, Some("STRING.replaceAll"), "STRING-COMMON", ("string", "replace_all")),
+    production("String2Base(_,_)_STRING-COMMON_Int_String_Int", Some("String2Base"), None, Some("STRING.string2base"), "STRING-COMMON", ("string", "to_int_base")),
+    production("Base2String(_,_)_STRING-COMMON_String_Int_Int", Some("Base2String"), None, Some("STRING.base2string"), "STRING-COMMON", ("string", "from_int_base")),
     production("String2Bytes(_)_BYTES-HOOKED_Bytes_String", Some("String2Bytes"), None, Some("BYTES.string2bytes"), "BYTES-HOOKED", ("bytes", "from_string")),
     production("Bytes2String(_)_BYTES-HOOKED_String_Bytes", Some("Bytes2String"), None, Some("BYTES.bytes2string"), "BYTES-HOOKED", ("bytes", "to_string")),
     production("_==K_", Some("==K"), Some("_==K_"), Some("KEQUAL.eq"), "K-EQUAL-SYNTAX", ("kequal", "eq")),
@@ -407,9 +410,16 @@ fn drop_sort_word(identifier: &str) -> &str {
     identifier
 }
 
-/// (c): `A2B` with an optional suffix, where A and B are sort words.
+/// (c): `A2B` with an optional suffix, where A and B are sort words (or `Base`,
+/// K's shorthand for radix-encoded `Int` in `Base2String` and `String2Base`).
 fn conversion(identifier: &str, module: &str) -> Option<String> {
     let (from, rest) = identifier.split_once('2')?;
+    if from == "Base" && rest == "String" && sort_module("String") == module {
+        return Some("from_int_base".to_owned());
+    }
+    if from == "String" && rest == "Base" && sort_module("String") == module {
+        return Some("to_int_base".to_owned());
+    }
     let from = SORT_WORDS.iter().find(|word| **word == from)?;
     let to = SORT_WORDS.iter().find(|word| rest.starts_with(*word))?;
     let suffix = &rest[to.len()..];

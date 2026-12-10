@@ -29,6 +29,7 @@ fn catalog() -> BTreeMap<StableItemId, ProductionSignature> {
         result_sort: SemanticSortRef::Declared(item("Stmt")),
         fields: Vec::new(),
         token: false,
+        in_spec_module: false,
         parameters: Vec::new(),
         function,
         cons_list_empty: None,

@@ -39,7 +39,7 @@ use crate::{
     query::{QueryOptions, pattern_list_refused},
     report::{ReportOptions, render},
     results::cache_directory,
-    search::{RunMode, RunOptions, TryKiller, mutation_list_refused},
+    search::{Candidates, RunMode, RunOptions, TryKiller, mutation_list_refused},
 };
 use kink_campaign::ScheduleMode;
 use kink_corpus::cli::DEFINITION_STACK_BYTES;
@@ -772,6 +772,19 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "--programs-from SUMMARY",
         "with --full: also run the mutants on each program a saved compare --summary document \
          lists under its unexplained and open differences, the cells compare --explain lacks",
+    ),
+    option(
+        "--candidates FILE",
+        "with --full and --no-sweep: run each mutation FILE lists (its [[mutation]] tables, each \
+         an id and its candidates, program ids) on its own candidates alone, after one admission \
+         and the baselines of every listed program; a mutation none of them kills is \
+         not-killed-by-candidates (undecided-on-selection where a run did not decide), and the \
+         lock is read, never written; refused with --only, --program, --programs-from, --try, \
+         --from, --locked, --verify and --baselines-only",
+    ),
+    option(
+        "--no-sweep",
+        "with --candidates: run no program a mutation's list leaves out",
     ),
     option(
         "--poll-floor corpus|N",
@@ -1665,7 +1678,17 @@ impl FlowCommand {
                     if !mutations.exists() {
                         return Err(not_found(&mutations));
                     }
-                    only_listed(&mutations, &options.only)?;
+                    only_listed(&mutations, &options.only).map_err(|error| {
+                        // The ids are the candidate list's, not the command line's.
+                        match &options.candidates {
+                            Some(listed) => error.replacen(
+                                "--only",
+                                &format!("--candidates {} lists", listed.path.display()),
+                                1,
+                            ),
+                            None => error,
+                        }
+                    })?;
                     mutations
                 };
                 Ok(Self::Run {
@@ -3084,8 +3107,51 @@ fn only_listed(mutations: &Path, only: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `run --candidates FILE`'s list, read once every other option is ([`Candidates::read`]): it
+/// is a selection of programs per mutation, so it takes `--full` and `--no-sweep` (no program off
+/// a mutation's list runs on it) and no other choice of mutations, programs or killers.
+fn candidates_options(
+    path: &Path,
+    options: &RunOptions,
+    mode: RunMode,
+    no_sweep: bool,
+) -> Result<Candidates, String> {
+    let conflict = [
+        (mode != RunMode::Search, "--verify or --baselines-only"),
+        (!options.only.is_empty(), "--only"),
+        (!options.try_killers.is_empty(), "--try"),
+        (!options.programs.is_empty(), "--program"),
+        (options.programs_from.is_some(), "--programs-from"),
+        (!options.from.is_empty(), "--from"),
+        (options.locked, "--locked"),
+    ]
+    .into_iter()
+    .find_map(|(given, option)| given.then_some(option));
+    if let Some(option) = conflict {
+        return Err(format!(
+            "--candidates chooses each mutation's programs and the mutations run: drop {option}"
+        ));
+    }
+    if options.schedule != ScheduleMode::Full {
+        return Err(
+            "--candidates selects the cells of run --full, each mutation's own: give --full"
+                .to_owned(),
+        );
+    }
+    if !no_sweep {
+        return Err(
+            "--candidates runs each mutation on its list and never sweeps the corpus: give \
+             --no-sweep"
+                .to_owned(),
+        );
+    }
+    Candidates::read(path)
+}
+
 fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bool), String> {
     let mut options = RunOptions::default();
+    let mut candidates: Option<PathBuf> = None;
+    let mut no_sweep = false;
     let mut mode = RunMode::Search;
     let mut progress = false;
     let mut output = None;
@@ -3169,11 +3235,30 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
             "--poll-floor" if options.poll_floor.is_none() => {
                 options.poll_floor = Some(poll_floor_value(args.next())?);
             }
+            "--candidates" if candidates.is_none() => {
+                let file = args.next().ok_or("--candidates needs a file")?;
+                candidates = Some(PathBuf::from(file));
+            }
+            "--no-sweep" if !no_sweep => no_sweep = true,
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if let Some(path) = candidates {
+        options.candidates = Some(candidates_options(&path, &options, mode, no_sweep)?);
+        // The listed mutations are the run's: as `--only`, so a grammar set's id selects its rows.
+        options.only = options
+            .candidates
+            .iter()
+            .flat_map(|listed| listed.rows.keys().cloned())
+            .collect();
+    } else if no_sweep {
+        return Err(
+            "--no-sweep runs each mutation on its candidate list alone: give --candidates FILE"
+                .to_owned(),
+        );
     }
     // The floor of a run of the whole corpus is the corpus's, and its rows are the lock's, so
     // only a selection's floor is the option's to set.

@@ -1136,13 +1136,14 @@ mod kink_tier {
     /// mutant runs no test in the live call.
     const EXECUTED_CONFLICT: &[(&str, &str)] = &[("sum", "distinguish")];
 
-    /// A mutant-scope infrastructure failure next to a cached kill gives the status a cold full
-    /// run gives (error, reason infrastructure), not a corpus error: the cached kill leaves the
-    /// row and the counts, as a cached agreement does, and nothing is written.
+    /// An equivalent-compilation mutant next to a forged cached kill in `--full` mode is the
+    /// corpus error `outcome-conflict` (nothing written, run stops); the
+    /// `Infrastructure`-dominates-cache path is covered directly in
+    /// `search::tests::assemble_infrastructure_failure_drops_cached_records`.
     #[test]
     #[ignore = "kink"]
-    fn an_infrastructure_failure_next_to_a_cached_kill_is_the_cold_status() {
-        let dir = fixture("macro", "infrastructure");
+    fn an_equivalent_mutant_next_to_a_cached_kill_is_an_outcome_conflict() {
+        let dir = fixture("macro", "equivalent-conflict");
         let manifest = dir.join("FLOW.toml");
         let mutations = dir.join("MUTATIONS.toml");
         let (cold, _) = run_as(
@@ -1152,6 +1153,10 @@ mod kink_tier {
             ScheduleMode::FirstKill,
             RunMode::Search,
             MemoUse::On,
+        );
+        assert_eq!(
+            mutation(&cold, "plus-in-a-group")["reason"],
+            "equivalent-compilation"
         );
         forge_kill(
             &manifest,
@@ -1170,29 +1175,14 @@ mod kink_tier {
             RunMode::Search,
             MemoUse::On,
         );
-        assert!(ok, "no corpus error: {document:#}");
-        let fresh = fixture("macro", "infrastructure-cold");
-        let (cold_full, _) = run_as(
-            &fresh.join("FLOW.toml"),
-            &fresh.join("MUTATIONS.toml"),
-            &only,
-            ScheduleMode::Full,
-            RunMode::Search,
-            MemoUse::On,
-        );
+        assert!(!ok, "expected outcome-conflict: {document:#}");
         let row = mutation(&document, "plus-in-a-group");
-        let cold_row = mutation(&cold_full, "plus-in-a-group");
-        assert_eq!(row["reason"], "infrastructure", "{row:#}");
-        for key in ["status", "reason", "killed_by", "killer"] {
-            assert_eq!(row[key], cold_row[key], "{key}");
-        }
+        assert_eq!(row["status"], "error");
+        assert_eq!(row["reason"], "outcome-conflict", "{row:#}");
         assert_eq!(
             calls(&document, "plus-in-a-group"),
             vec![strings(&["seven"])]
         );
-        assert_eq!(timeless(&row["executed"]), timeless(&cold_row["executed"]));
-        assert_eq!(document["outcome_cache"]["programs_from_cache"], 0);
-        assert_eq!(document["outcome_cache"]["mutations_from_cache"], 0);
         assert_eq!(document["outcome_cache"]["records_written"], 0);
         assert_eq!(
             fs::read_to_string(outcome_file(&manifest, &cold, "plus-in-a-group")).unwrap(),

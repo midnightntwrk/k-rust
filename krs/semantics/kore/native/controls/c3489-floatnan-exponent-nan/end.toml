@@ -11,15 +11,16 @@ symbol declared total (the text's line 12: every expo-term denotes exactly one e
 go and c of one argument, K-shaped; and the one rewrite axiom go => c(expo(NaN)), NaN a \dv of F. No
 name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 The literal. NaN names one NaN of binary64 (kk:t90-float-literal-forms (3)).
-The value of expo(NaN). No sentence of K's text states exponentFloat's value at a NaN:
-kk:t728-float-exponent (6) lists a NaN as not ruled under either of its readings, and the one sentence
-(1524) names none there (k-rust-a8's ruling of 2026-11-30: t728 (3) is not read beyond its own
-words). So only the declaration constrains the application, and this text writes expo's one-value
-fact, the functional axiom above: expo(NaN) is exactly one integer, which no sentence names
-(kk:t296-total-silent-hook, settled): the application standing for it (kore.k's rule
-t296-exponent-nan-declared, decided by section 9's declSilentEv at the written fact). No open point
-bears there: t728's readings name no value at a NaN, and which NaN the literal names does not move an
-integer no sentence names. c is a constructor and nothing applies to c-terms, so the end is
+The value of expo(NaN), by kk:t728-float-exponent (6) (a8, 2026-12-11, DEEPREVIEW Q18). Under
+t728's reading exponent, the registry's decided default (float-exponent-value), a NaN records no e,
+and the reading names no value there. So only the declaration constrains the application, and this
+text writes expo's one-value fact, the functional axiom above: expo(NaN) is exactly one integer,
+which no sentence names (kk:t296-total-silent-hook, settled): the application standing for it
+(kore.k's rule t296-exponent-nan-declared, decided by section 9's declSilentEv at the written fact).
+Under t728's reading field, every NaN of binary64 has the all-ones field, so expo(NaN) is 2047
+(t405 [ruling.kore] (2) states it), and the application denotes 2047 in every model. So the pattern
+c(expo(NaN)) denotes the reached element under both readings, and t728 parts no end here. Which NaN
+the literal names moves neither value. c is a constructor and nothing applies to c-terms, so the end is
 {c(expo(NaN))} under the count's default below.
 The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
 constructor that kk:t400-ctor-functional's test selects is open on its count). The test

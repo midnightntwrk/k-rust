@@ -50,10 +50,11 @@ stated-laws-only is argued, not measured: with t801-injective-gloss-taken and
 t397-stated-laws-only-taken together kore.k answers unsupported(KK-EQ-SILENT) (k(a) with no stated
 value, kk:t13-fn-no-equation's rest), a ticket, not an end (lane STRUCT2, 2026-11-30).
 The end under the decisions. Under injectivity-unless-equated (t801's registry default since KCore's
-rel53, parameter injective-function-symbol-meaning) the attribute states k's no confusion except where
-a sentence of the theory heads an equation with k. None does: no written axiom is an equation with k
-on its left side (the one-value axioms of a and b and k's functional axiom, \exists y. y = k(x), give
-no value, the reading's statement), and no convention adds one (k carries no hook and no unit). So k is
+rel53, parameter injective-function-symbol-meaning) the attribute states k's no confusion except at
+rule 5's named patterns that stand at a function symbol, a unit cell and a law cell (k-rust-a8,
+2026-12-09, Q23; DEEPREVIEW K024). k is neither: it carries no unit{}(), assoc{}(), comm{}() or
+idem{}() (and no written axiom is an equation with k on its left side, which the criterion before
+rule 5 asked; the end is the same under both). So k is
 one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists: the start is final
 (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end] below. Its `defaults`
 name t801's parameter alone, the strict end's one id: the apartness of k(a) and k(b) comes from k's

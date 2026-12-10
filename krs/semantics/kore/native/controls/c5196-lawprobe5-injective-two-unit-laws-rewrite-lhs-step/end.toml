@@ -17,16 +17,21 @@ The written laws. a has an element u and e an element z (:13, :12). :20 at K := 
 {u}, and :21 at K := u makes c(z, u) the set {u} (introduction-to-matching-logic.tex:880-885): c(a(), e())
 and c(e(), a()) are both a's set {u}, so r's left side and the start denote one set.
 a apart from e. Every reading of kk:t396-ctor-attribute-alone states a and e apart: both carry
-constructor{}(), they are of one sort, and no sentence equates either (neither heads a left side, so the
-default constructors-unless-equated withholds nothing; no sentence equates an a-term or an e-term with
+constructor{}(), they are of one sort, and no sentence equates either (neither is a unit cell or a law
+cell, rule 5's patterns, so the default constructors-unless-equated withholds nothing; no sentence equates an a-term or an e-term with
 another term or a variable, so stated-laws-only's pairwise criterion withholds nothing; no-confusion and
 constructors-for-sort state it whatever stands). So u and z differ under every reading, and t396 bears on
 no route below.
 Under t493's default injectivity-unless-equated (DEFAULTS.toml row, injective-attribute-meaning). Its
-statement: the attribute states c's no confusion with itself, two applications at different arguments
-sharing no element, except where a sentence of the theory equates the symbol's terms, which its criterion
-reads as c heading the left side of a no-claim equation. :20's and :21's left sides are the variable K,
-which heads nothing, and no other equation is written, so the reading states c one way. c(u, z) and c(z, u)
+statement, as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23): the attribute states c's no confusion with
+itself, two applications at different arguments sharing no element, except at rule 5's named patterns, a
+unit cell (a), an anywhere symbol heading both sides of one of its anywhere equations (b), and a law cell
+(c); everywhere else a written sentence holds beside it, and where the two contradict the text has no
+model. c carries injective{}() alone (:8): no unit{}(), assoc{}(), comm{}(), idem{}() or anywhere{}(), so
+it is none of the three, whichever side of :20 and :21 it stands on, and the reading states c one way.
+(Rule 5, a8 2026-12-11, DEEPREVIEW K024 R006a-03: before, this paragraph read the statement's exception
+by the withdrawn criterion, c heading the left side of a no-claim equation, and found it unmet because
+:20's and :21's left sides are the variable K; the fact and the end are the same.) c(u, z) and c(z, u)
 are applications at different arguments (u and z differ), and both are {u}: no model, whatever the start.
 The same under injectivity-axiom.
 Under attribute-only and unique-output, which state no injectivity: a model S = {u, z}, a = {u},
@@ -46,8 +51,10 @@ apartness. So the default end is nomodel {kk:t493-injective-attribute-alone,
 kk:t836-written-facts-no-denotation}, t493's reading recorded among the defaults.
 What this probes. The suspicion: kore.k's matcher at r's left side meets c(a(), e()) against the start's
 c(e(), a()), one head, and decomposes by c's one way (injectiveOneWay, rule
-[t493-unless-equated-one-way], guard notBool equatedSym(c): the criterion marks only a left side's head,
-rule [t493-unless-equated-equation], and both laws' left sides are the variable K), then meets a()
+[t493-unless-equated-one-way], guards notBool equatedSym(c) and notBool sameHeadSym(c): since Q23
+equatedSym marks only the unit and law cells and sameHeadSym only a same-head anywhere symbol, and c is
+none of them; when LAWPROBE5 was written the criterion marked a left side's head, rule
+[t493-unless-equated-equation], and both laws' left sides being the variable K, c passed then too), then meets a()
 against e(), apart by rule [t396-apart], deciding a no match where the default end is nomodel.
 Measured (LAWPROBE5, FLOW.toml's waiver): kore.k answers the off-form ticket KK-EQ-OFF-FORM before the
 matcher decides (c is no constructor and heads no equation, and :20 and :21 apply it in sentences no

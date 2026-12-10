@@ -16,7 +16,10 @@
 #   have, and so names neither of them: max(-0.0, 0.0) is a zero of binary64 whose sign is unstated. No
 #   sentence orders the two zeros (t814 (4), (6)). maxFloat is a function, so the application is one datum
 #   of the two, the text naming none (../SCHEMA.md 2.2, "A value the text leaves open"; t814 has no open
-#   point and no [ruling.kore]). So max(-0.0, 0.0) is exactly one element, which the text names none of
+#   point and no [ruling.kore]). In this KORE text, where max is function{}() and not total{}(), the
+#   hook convention carries that as max(-0.0, 0.0) = -0.0 or max(-0.0, 0.0) = 0.0, one element
+#   (kk:t405-hook-attribute [ruling.kore] (2), a value K's text states to be one of named data; a8,
+#   2026-12-11, Q19). So max(-0.0, 0.0) is exactly one element, which the text names none of
 #   (../SCHEMA.md 2.3, "A value the text names none of"), and c of it is one element, final
 #   (kk:t06-final-configuration): the end holds the application itself, each operand in its one spelling,
 #   as c1561 holds floor(0.5) and c1337 mx(1, 1). Before KDFLOATZERO, with t523 (5) leaving the pair
@@ -32,6 +35,13 @@
 #   takes the two for one datum and writes the first operand, -0.0; a reader that drops
 #   the zero guard and asks the host (mutation t523-zero-called) writes the host's zero, a sign no sentence
 #   states.
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1562-float-max-min-zero.kore" }

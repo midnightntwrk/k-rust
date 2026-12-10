@@ -19,10 +19,20 @@ kcore/open-points.toml): "a partial function only defined on" maps whose ranges 
 (kk:t30-hooks-strict; its total{}() states one value at each element, and its argument denotes
 none), and r has none. The start denotes nothing, and the end is done of the empty set
 (kk:t07-undefined-initial-term); no rewrite axiom is written. It kills t355-rest-taken.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTSWEEP2; ../SCHEMA.md 2.3, "Which list
+an assignment gives"), superseding the open set above. No rule applies, so in every model the finals are
+exactly the states the start denotes, and a final that holds an application carries its definedness
+pointwise (k-rust-a8's EXISTLOSS correction; native/controls/c1414-range5-t469-choice-empty). So the
+start with its one argument held as written denotes the end in every model under every reading of kk:t355-rangemap-off-domain, its
+other arguments being values every reading states. The readings name values (or no value) that list
+leaves unnamed, and no two of them name one element by different spellings (Q10's case), so naming
+alone parts nothing: kk:t355-rangemap-off-domain moves the end under no assignment and leaves the open set. The strict end
+is that list, exact, and the [default_end] below, under the decided reading, stands beside it and differs
+from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = "kk:t355-rangemap-off-domain"
+finals = ['''Lblr{}(Lbllod{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9"))))''']
 
 [default_end]
 finals = []

@@ -77,7 +77,8 @@ pub(super) fn declared_type_table(
                 || registry.resolve_list_operation(type_id).is_some()
                 || registry.resolve_set_operation(type_id).is_some()
                 || registry.resolve_ml_connective(type_id).is_some()
-                || registry.resolve_operator(type_id).is_some())
+                || registry.resolve_operator(type_id).is_some()
+                || registry.resolve_token_operation(type_id).is_some())
         {
             return Err(CollectionError::new(
                 CollectionErrorKind::DeclarationBuiltinCollision,
@@ -3572,6 +3573,10 @@ fn resolve_application_reference(
             builtins.and_then(|registry| registry.resolve_collection_method(type_id))
         {
             DescriptorApplicationRef::CollectionMethod(method)
+        } else if let Some(operation) =
+            builtins.and_then(|registry| registry.resolve_token_operation(type_id))
+        {
+            DescriptorApplicationRef::Token(operation)
         } else {
             return Err(CollectionError::new(
                 CollectionErrorKind::UnresolvedTypeReference,
@@ -3647,8 +3652,10 @@ mod tests {
     const OPERATOR_OFFSET: usize = ML_OFFSET + krs_ir::MlConnective::ALL.len();
     const LIST_NOTATION_OFFSET: usize = OPERATOR_OFFSET + krs_ir::BuiltinOperator::ALL.len();
     const COLLECTION_METHOD_OFFSET: usize = LIST_NOTATION_OFFSET + krs_ir::ListNotation::ALL.len();
+    const TOKEN_OPERATION_OFFSET: usize =
+        COLLECTION_METHOD_OFFSET + krs_ir::CollectionMethod::ALL.len();
     const _: () =
-        assert!(COLLECTION_METHOD_OFFSET + krs_ir::CollectionMethod::ALL.len() <= MARKER_COUNT);
+        assert!(TOKEN_OPERATION_OFFSET + krs_ir::TokenOperation::ALL.len() <= MARKER_COUNT);
 
     fn keys<const N: usize>(offset: usize) -> [HostTypeKey; N] {
         let table = marker_table();
@@ -3690,6 +3697,7 @@ mod tests {
             operators: keys(OPERATOR_OFFSET),
             list_notation: keys(LIST_NOTATION_OFFSET),
             collection_methods: keys(COLLECTION_METHOD_OFFSET),
+            token_operations: keys(TOKEN_OPERATION_OFFSET),
         }
     }
 

@@ -27,8 +27,10 @@ root = ".."
 
 # Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer, and
 # each answer kind of the L0 vocabulary has one end (README.md, "The interface", (e)).
-# - answerFinished: done(_), open(_) and nomodel(_). An open answer is a named silence of the
-#   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
+# - answerFinished: done(_), open(_), nomodel(_), unwritable(_, _) and undetermined(_). An open
+#   answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled entry
+#   rules, an unwritable answer a value of a sort the signature names no symbol to write, an
+#   undetermined answer finals the text's models disagree on; coverage, no refusal.
 # - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
 # - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
 #   Declared incomplete (kink-flow's README, "Incomplete ends"): a run ending there states that
@@ -202,17 +204,22 @@ programs = "OWED.toml"
 # Programs judged by their ruling (kink-flow's README, "Programs judged by their ruling"; tracker Q37c;
 # DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel` claims anything about model
 # existence"): RULED.toml lists each P3_BESIDE document, a nomodel end beside its [[p3]] record. On
-# such a text every answer the document accepts is vacuously sound (T3) and nothing is owed (T4), so a
-# mutant whose answer differs from the baseline's and is still accepted detects nothing: kink kills
-# there only where the mutant's ends do not meet the document (refused, or nomodel naming an id outside
-# the record). The programs still count for coverage. tools/expect.ts (rule RULED) writes the list;
-# `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
-# KILLDOC (2026-12-10, from P3CUT4): RULED.toml also lists, tagged why = "ticket-value", each document
-# outside the boundary (BOUNDARY.toml) that states a finals end: it accepts that value, unsupported(_)
-# and open(_), and refutes every other value. That is the boundary rule applied to mutants: a mutant
-# whose value the document refutes is killed, also where the baseline answers a ticket, which no
-# difference from it shows (c5670, c5671); one whose answer the document accepts is not. The P3_BESIDE
-# rows are tagged why = "p3"; kink reads neither tag.
+# such a text every answer the document accepts is sound (T3: its model-quantified claims vacuously,
+# and its arguments held by tools/expect.ts's ACCEPTED_ANSWERS to the clauses that are not, DEEPREVIEW
+# Q2) and nothing is owed (T4), so a mutant whose answer differs from the baseline's and is still
+# accepted detects nothing: kink kills there only where the mutant's ends do not meet the document
+# (refused, nomodel naming an id outside the record, a ticket that is no TICKETS.toml row, an
+# undetermined at another entry, an open set naming a decided id, an unwritable on a text whose
+# collection sorts lack no role's symbol). The programs still count for coverage. tools/expect.ts (rule
+# RULED) writes the list; `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
+# KILLDOC (2026-12-10, from P3CUT4; RULEDFIX 2026-12-11 for undetermined and unwritable): RULED.toml also
+# lists, tagged why = "ticket-value", each document outside the boundary (BOUNDARY.toml) whose end is
+# value-bearing (finals, undetermined or unwritable: each claims something of Fin that a done(Fs)
+# contradicts): it accepts that end, unsupported(_) and an open(S) of open points the registry leaves
+# undecided (none today: every point is decided), and refutes every other value and open set. That is
+# the boundary rule applied to mutants: a mutant whose value the document refutes is killed, also where
+# the baseline answers a ticket, which no difference from it shows (c5670, c5671); one whose answer the
+# document accepts is not. The P3_BESIDE rows are tagged why = "p3"; kink reads neither tag.
 [ruled]
 programs = "RULED.toml"
 
@@ -436,10 +443,14 @@ reason = "the text declares inj and inj2 with sortInjection{}(), so which of the
 # their conditioned lists and are no longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k
 # plus answer.ts --expect, UNSTG2). The t493 criterion mutants each was written for
 # (t493-injectivity-axiom-taken at c1660, t493-criterion-premise-unread at c1750,
-# t493-criterion-and-unread at c1751, t493-criterion-forall-unread at c1754) are killed by value
-# there again: taken, k is one way, the closure reads no one-way symbol, and each answers {k(b)}
+# t493-criterion-and-unread at c1751, t493-criterion-forall-unread at c1754) were killed by value
+# there again: taken, k is one way, the closure reads no one-way symbol, and each answered {k(b)}
 # against the conditioned list (measured once each, UNSTG3, mac-worker scratch branches
-# m-unstg3-t493a/p/n/f plus answer.ts --expect); their mutation waivers are removed. (Batch 2's
+# m-unstg3-t493a/p/n/f plus answer.ts --expect); their mutation waivers were removed. Since rule 5
+# (Q23) none is killed there: the default states k one way too, so the controls' ends are {k(b)}
+# under the default and the mutants alike, and the three criterion mutants' reader (equatedBy) feeds
+# only the overload family test (ovlEqTag), not the facts (the waiver of t493-criterion-forall-unread below;
+# c1660/end.toml). (Batch 2's
 # READAND2 renamed the c1751 edit measured there t493-criterion-operand-and-unread and wrote a new
 # t493-criterion-and-unread, owed a value killer; COLAND3's merge removes the renamed edit's waiver
 # with the others, c1751 reaching its list.)
@@ -895,12 +906,20 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 # and now stand on their own arguments. N3S4 (2026-12-10): t469-injective-attribute-injective-word-taken's
 # waiver went: native/controls/c5795-n3s4-t469-nonpair-range-element (a Range element that is no
 # RangeMap:Range pair, inside the boundary) kills it as a waived program (kink-flow run --full).
+# N3S5 (2026-12-10): kore.k reaches c5795's end, so c5795 kills that mutant as an unwaived program
+# (its value against the mutant's), and t423-condnf-unread-split-taken agrees with kore.k there; the
+# waiver below keeps its argument, with the gate now supplying only the one-way facts a hook states.
+# T469R5 (2026-12-11, k-rust-a8's ruling on DEEPREVIEW Q11): under rule 5 injective{}() states r|->'s
+# one way at every argument, kore.k reads it (rule t801-unless-equated-one-way), and N3S5's
+# elemNoOneWay is removed; t469-injective-attribute-injective-word-taken, now the default's rule, is
+# retired, and t469-injective-attribute-injective-gloss-taken (the hook operand as before) is killed at
+# c5795, owed, by its ticket against the end {g(E, m1)}.
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-unread-split-taken"
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "no unwaived killer by construction: the mutant splits exactly where kore.k keeps a ticket, so wherever the two part kore.k's answer is a ticket, which no control's end states. Until T469APART c1784's waived expectation carried this waiver (while_waived): taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; since T469APART kore.k reads the fact (r|->'s one way at two ground elements at proper Int ranges, rule t469-element-proper-range-one-way), the verdict at c1784 is apart under both, c1784's expectation waiver is gone, and the mutant's other unread sources (a hooked symbol whose fact kore.k still does not read, such as r|->'s apart fact against .RangeMap at g(X, X) against g([0, 1) r|-> 1, .RangeMap), or a sentence no reader takes) likewise leave kore.k a ticket wherever the two part"
+reason = "no unwaived killer by construction: the mutant splits exactly where kore.k keeps a ticket, so wherever the two part kore.k's answer is a ticket, which no control's end states. Until T469APART c1784's waived expectation carried this waiver (while_waived): taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; since T469APART kore.k reads the fact (r|->'s one way at two ground elements at proper Int ranges, rule t469-element-proper-range-one-way), the verdict at c1784 is apart under both, c1784's expectation waiver is gone, and the mutant's other unread sources (a hooked symbol whose fact kore.k still does not read, such as r|->'s apart fact against .RangeMap at g(X, X) against g([0, 1) r|-> 1, .RangeMap), or a sentence no reader takes) likewise leave kore.k a ticket wherever the two part. N3S5 left r|->'s one way out of the supply at a pair with an element at a range written with a constructor of the text's own (elemNoOneWay); since T469R5 the attribute states it there under rule 5 and kore.k reads it (rule t801-unless-equated-one-way), elemNoOneWay is removed, and at native/controls/c5795-n3s4-t469-nonpair-range-element the matcher takes the two range maps apart, so no split is asked under either: where the rule still keeps the ticket the verdict rests on a fact a hook states and kore.k does not read, or on a sentence no reader takes, so a killer is a control whose end that fact decides, at which kore.k answers a ticket"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops (c1275, c1277, c1279, c1281,
@@ -1049,7 +1068,9 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # nonzero divisor and none at 0 (rules t31-hook-eq-int-division, t31-hook-eq-int-div-zero-fails), and
 # a polynomial sentence on a grid of d + 1 integers per variable (rule t340-hook-eq-int-degree-bound):
 # c3950 reaches nomodel(kk:t31-int-division, kk:t340-hook-eq-values) and c3951
-# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect).
+# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect). Since Q39
+# (k-rust-a8, 2026-12-11) c3950's end is nomodel(kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation):
+# the zero divisor's no model is t836 (c)'s hook form, t31 its premise.
 
 # c3950's shape with quot at INT.tdiv replaced by len at STRING.length (HOOKSUP3): len(S) = plus(len(S), 1)
 # under STRING.length and INT.add is false at every string, so the text has no model
@@ -1321,8 +1342,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # Under the krust pin 48414cea98 (FLOATSUP2) c1565, c4094 and c1002 halt at the host's FLOAT.pow, which
 # that krust does not evaluate (unsupported hook): no answer, not comparable, never does-not-hold; c1565
 # and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
-# (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
-# their waivers state. Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
+# (FLOATPOW, ab32be57b4). c1567 and c1569 answered -RAT2FLOAT, and c3937 and c3938 -FLOAT-POINT-UNREAD,
+# as their waivers stated; all four waivers are gone, c3937's and c3938's since FLOATSUP (above: both
+# equal their default ends), c1569's and c1567's since FLOATSUP5 (above and here).
+# Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
 # FLOAT.rat2float inside the range on its host and writes the rational 0's positive zero in K.
 
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
@@ -1433,7 +1456,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # c1339-worseev-t493-equated-and-form had an expectation waiver here at KK-EQ-OFF-FORM (AUDIT4): kore.k
 # read neither p's nor r's form \and(\equals(..), \top). Since READAND (eqBody, at classify) a stated
 # body \and(\equals(A, B), \top) is the equality it denotes, and c1339 reaches its [default_end]
-# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone.
+# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone. Since rule 5
+# (DEEPREVIEW K024 R006a-02) c1339's and c4140's [default_end] is nomodel [kk:t493-injective-attribute-alone],
+# their ends P3's (RULED.toml p3); c4140 no longer kills readand-sentence-equality-unread or
+# readand-and-top-left-unread (MUTATIONS.toml).
 
 # N3S3 (2026-12-10; k-rust-a8's ruling on c4141: the HOOK-EQ guard is P3):
 # native/controls/c4141-readand-hook-eq-right-and-top had an expectation waiver here (ticket
@@ -2248,7 +2274,9 @@ reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at
 # answer their ends ({found}, {found}, the conditioned list twice) and need no waiver: no cycle through a
 # unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
 # Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
-# precision, not wrong values.
+# precision, not wrong values. UNITSPLIT (2026-12-11, a8's ruling on Q4): c5152 and c5153 are of
+# kk:t100-ctor-unit [ruling.kore] (2) (i)'s shape, where the attribute states nothing (unitVoid), and
+# kore.k reaches their default end {other} (kink-flow baselines hold); c5154 keeps its ticket.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
@@ -2362,7 +2390,8 @@ reason = "precision; LAWPROBE3 (a): c5177's text with g : S -> S (constructor{}(
 # LAWPROBE4 (2026-12-04; a8, lane LAWREAD): the matcher's decided no-match branches read for law-carrying symbols.
 # Of the branches read (match's two-head rule through apartAt and headsApart, argsDone's apartBelow through oneWayAt),
 # the attribute-and-default apart verdicts rest on [t396-apart] and [t396-one-way] (guard: notBool equatedSym, which
-# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and a written equation's LEFT side head), t493's and t801's
+# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and then a written equation's LEFT side head, which rule 5,
+# Q23, no longer marks), t493's and t801's
 # one-way rules (the same guard), or [t401-inj-ctor-apart] (guard: t401Selected's attributes only, comm and assoc in
 # scope by t401 reason (5): their laws relate c-terms to c-terms only); a written apart sentence decides too. Not
 # read for this question: ovlOutsideApart, [t332-terms-only], [t469-element-apart-argument], matchOther's inj-inj
@@ -2678,7 +2707,7 @@ check = "mutation"
 mutation = "c10reads2-nojunk-onepoint-depth1"
 cites = "kk:t745-propositional-connectives-quantifiers"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and a ticket is never a kill."
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and before Q30 a ticket was never a kill. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4872, which tells the mutant apart by its ticket (MUTATIONS.toml), is owed (OWED.toml): where its baseline gives {b} it kills the mutant and this waiver lapses (not run since Q30; DEEPREVIEW K079)."
 
 # FEED1 (2026-12-10, k-rust-a8's ruling: the stops of the deep stall map of the legacy cases at
 # 833ee8f2bc feed minimal controls, each an N3 debt under a waiver, kore.k not changed here).
@@ -2702,24 +2731,63 @@ reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t451-collection-member-order"
+ticket = "KK-EQ-SILENT"
+reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument). Until N3S6 kore.k answered KK-WAVE0-L3-UNSTATED at the step (ch's one value unread). Since N3S6 it reads ch's one value at a collection with a member (rule t451-choice-one-value) and the member against the left side (rule t451-choice-member-match: open), and the split gate's no-junk test keeps the ticket: KItem's no-junk sentence is in the fact's closure (it applies inj and is written at ch's result sort) and [t423-condnf-nojunk-generated] does not pass it (KItem has a sort below, and ch is no generator), so kore.k answers KK-EQ-SILENT (kink-flow run --baselines-only, N3S6). The sentence does not bear (end.toml's argument: models M9 and M10 of every written sentence, one of each answer); the set-aside that reads so is lane SENTCLASS's. With that sentence dropped from the text, kore.k reaches the end (a scratch probe, N3S6)"
+
+# N3S6 (2026-12-11): two mutations of N3S6's rules with no killer yet. t423-condnf-pred-canon-dropped
+# writes a final's predicates as the split spelled them; it is told apart only where a split is made
+# at a state spelled otherwise than its canonical form, which c5770 is once kore.k reaches its end
+# there (the scratch probe with KItem's no-junk sentence dropped distinguishes it, kink-flow run
+# --full). t451-choice-one-value-unread drops ch's one value, where kore.k then answers the unstated
+# fact's ticket, never another value.
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-pred-canon-dropped"
+while_waived = ["native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "depends on c5770's waived expectation: kore.k and the mutant both answer KK-EQ-SILENT there (the split gate's no-junk test comes before any final is written), and no other program of the corpus makes a split at a state spelled otherwise than its canonical form (the 115 programs with two or more finals and the 10 that declare SET.choice or MAP.choice keep their answers under the rule, kink-flow run --baselines-only against main, N3S6). Once c5770 reaches its end the mutant's second final holds the meet with the start as written and kore.k's the canonical state, a value against a value (measured on the scratch probe: distinguish)"
+
+[[waiver]]
+check = "mutation"
+mutation = "t451-choice-one-value-unread"
 cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument); kore.k answers the unstated fact's ticket at the step without writing the split (c2131's RANGEMAP choice form holds)"
+reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770 both answer KK-EQ-SILENT (the split gate's ticket comes first), and at the scratch probe with KItem's no-junk sentence dropped, where kore.k reaches c5770's end, the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6). A ticket against kore.k's waived ticket at c5770 becomes a ticket against a value once SENTCLASS's set-aside lands, still no kill"
+
+# DEEPREVIEW K145 (2026-12-11, V-K48-1): native/controls/c5786-n1e-t444-unsigned-negative-length-bound's
+# end is the conditioned list (end.toml's argument), and kore.k, without N1E's name-keyed rules,
+# answers KK-WAVE0-S2-DV-MATCH there (kink-flow run --baselines-only): new N3 debt.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-DV-MATCH"
+reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
 
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
 # ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5795-n3s4-t469-nonpair-range-element/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t469-rangemap-element-choice-writings"
-ticket = "KK-RANGE-NONPAIR-ELEMENT"
-reason = "N3S4: g(X, X) => b at g(elem(j(1), 1), [0, 1) r|-> 1), j a constructor of Range of the text's own, inside the boundary (kompile_shape): under t469's injectivity-unless-equated and t468's rest the theory decides neither whether elem(j(1), 1) and [0, 1) r|-> 1 share an element nor whether the first has one, and the end is the conditioned pair (end.toml's argument); kore.k answers the unstated fact's ticket (measured; the rule keeping it is not traced). The work is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT). The mutation t423-condnf-unread-split-taken, which splits where kore.k keeps this ticket, reaches the argued end (kink-flow run --full, N3S4)"
+# N3S5 (2026-12-10): native/controls/c5795-n3s4-t469-nonpair-range-element had an expectation waiver
+# here at KK-WAVE0-L3-UNSTATED (ticket KK-RANGE-NONPAIR-ELEMENT). The split gate ([t423-condnf-read])
+# supplied r|->'s one-way fact at a pair with an element at a range written with a constructor of the
+# text's own, where no hook sentence and, under t469's default, no attribute states it; it now leaves
+# that fact out where every r|-> application of the match is ground and such an element or at a
+# proper range (elemNoOneWay), and c5795 reaches its conditioned pair (kink-flow run --baselines-only);
+# the waiver is gone. T469R5 (2026-12-11): under rule 5 the attribute states that fact, kore.k reads
+# it (rule t801-unless-equated-one-way), elemNoOneWay is removed, and c5795 reaches its end {g(E, m1)}.
 
 # P3CUT5 (2026-12-10): native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml's expectation
 # waiver (ticket KK-OVL-FN-NOCONF) lapsed: the guard that answered the ticket at a constructor
 # overloading a function with a written no-confusion established only that the text keeps a model
 # (P3), and is cut; kore.k gives the overload equality's value there and reaches c5775's end {fin}.
+
+# FEED3 (2026-12-10): cases/c1341-mint-result-width, inside the boundary with a value end, ended
+# unsupported("KK-WAVE0-S2-PARAM") at main e1fab83898, at Int2MInt applied at MInt{64}; its minimal
+# shape is native/controls/c5724-feed3-t526-int2mint-width-instance. No waiver: kore.k reads
+# MINT.integer at a width (section 11's msig row, rule t526-int-to-mint-residue) and reaches c5724's
+# end c(5p64) and c5725's c(44p8).

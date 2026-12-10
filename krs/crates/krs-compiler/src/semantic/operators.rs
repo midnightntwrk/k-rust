@@ -355,8 +355,9 @@ impl StructuredTermBuilder<'_> {
             DescriptorTerm::Application {
                 reference,
                 arguments,
+                instance,
                 ..
-            } => self.application_sort(reference, arguments),
+            } => self.application_sort(reference, arguments, instance),
             DescriptorTerm::Wildcard { .. }
             | DescriptorTerm::KeptRest { .. }
             | DescriptorTerm::Cell { .. }
@@ -391,6 +392,7 @@ impl StructuredTermBuilder<'_> {
         &self,
         reference: &DescriptorApplicationReference,
         arguments: &krs_ir::Arguments<krs_ir::DescriptorStage>,
+        instance: &[krs_ir::DescriptorSortReference],
     ) -> Option<SemanticSortRef> {
         match &reference.application {
             DescriptorApplicationRef::Declared(id) => self
@@ -430,6 +432,12 @@ impl StructuredTermBuilder<'_> {
             DescriptorApplicationRef::Ml(_) | DescriptorApplicationRef::ListNotation(_) => None,
             DescriptorApplicationRef::CollectionMethod(method) => {
                 self.method_result_sort(reference, *method)
+            }
+            DescriptorApplicationRef::Token(krs_ir::TokenOperation::ToString) => {
+                Some(SemanticSortRef::Builtin(BuiltinSort::String))
+            }
+            DescriptorApplicationRef::Token(krs_ir::TokenOperation::FromString) => {
+                instance.first().map(|sort| semantic_sort_ref(&sort.sort))
             }
             DescriptorApplicationRef::Operator(operator) => {
                 if let Some(result) = operator.uniform_result() {

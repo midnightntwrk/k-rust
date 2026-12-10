@@ -1130,18 +1130,18 @@ pub fn cell_collection_sort(definition: &Definition, name: &str) -> bool {
 }
 
 /// The instance sort `C` of the cell collection whose sort is declared as `name`
-/// ([`CellCollectionParts::instance_sort`]), where that sort passes [`cell_collection_sort`]'s
-/// test; `None` elsewhere.
+/// ([`CellCollectionParts::instance_sort`]), where that sort passes kk:t405-hook-attribute
+/// [ruling.kore] (5)'s reader's test, which tells a `SET.Set`, `MAP.Map` or `LIST.List` cell
+/// collection's sort (t813's `List` collection among them); `None` elsewhere. Unlike
+/// [`cell_collection_sort`], which asks where (5)'s convention is stated (at `SET.Set` and
+/// `MAP.Map` only), it admits a `List` collection: kk:t446-cell-collection-nojunk-erratum
+/// [ruling.kore] (1) reads it at all three.
 #[must_use]
 pub fn cell_collection_instance_sort<'a>(
     definition: &'a Definition,
     name: &str,
 ) -> Option<&'a Sort> {
-    let parts = cell_collection_parts(definition, name)?;
-    if parts.hook == CellCollectionHook::List {
-        return None;
-    }
-    parts.instance_sort()
+    cell_collection_parts(definition, name)?.instance_sort()
 }
 
 fn symbol_name(sentence: &Sentence) -> Option<&str> {

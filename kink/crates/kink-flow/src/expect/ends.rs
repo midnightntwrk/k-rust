@@ -21,9 +21,13 @@
 //! `` `<answer>`(..) ``, which no rule parses). Its text is composed by the one composition of a
 //! cell's text (`cells_text`), which an implementation's answer is read with too
 //! ([`EndMatcher::read_cell`]), and lowered as a written pattern is, so the refusals below apply
-//! to it; unlike an answer's, its contents may hold variables, since it is a pattern. A table
-//! states nothing else: a `requires` is written in the string form. A cell the configuration does
-//! not declare is refused before any text is composed, naming the declared cells.
+//! to it; unlike an answer's, its contents may hold variables, since it is a pattern. A table may
+//! also state `requires`, the K text of a condition on those variables (`{ cells = { answer =
+//! "open(S)" }, requires = ".." }`, [`EndPattern::Guarded`]), written after the cells, a line
+//! break and `requires`, so that a condition built by the same printer as the contents needs no
+//! composed text either; such a pattern is symbolic ("Ground ends"). A table states nothing else.
+//! A cell the configuration does not declare is refused before any text is composed, naming the
+//! declared cells.
 //!
 //! The patterns are lowered by the same lowering a query pattern is ([`Lowering`]), in the
 //! specification's main module, with the expectation's own `imports` beside it (as a pattern
@@ -140,6 +144,9 @@ pub const IMPORTS: &str = "imports";
 /// The key of a table element of `ends`, which states cells by K name and content
 /// ([`EndPattern::Cells`]).
 pub const CELLS: &str = "cells";
+/// The key of a table element of `ends` that states the pattern's condition beside its cells
+/// ([`EndPattern::Guarded`]).
+pub const REQUIRES: &str = "requires";
 /// The K name of the cell whose content every recorded end erases.
 const GENERATED_COUNTER_CELL: &str = "generatedCounter";
 /// The format of the difference an unmet expectation of a K flow carries: the end that matches
@@ -161,6 +168,14 @@ pub enum EndPattern {
     /// the pattern that states each cell, `<cell> content </cell>`, and leaves every other cell
     /// out, as a written pattern leaves out a cell it does not write (`cells_text`).
     Cells(BTreeMap<String, String>),
+    /// Cells by K name and content, as [`Self::Cells`], and the K text of a condition
+    /// (`{ cells = { answer = "open(S)" }, requires = ".." }`): the pattern of those cells with
+    /// `requires` and that text after them, so a content's variables are constrained by a
+    /// condition built by the same printer as the content.
+    Guarded {
+        cells: BTreeMap<String, String>,
+        requires: String,
+    },
 }
 
 impl EndPattern {
@@ -170,6 +185,7 @@ impl EndPattern {
         match self {
             Self::Text(text) => json!(text),
             Self::Cells(cells) => json!({ CELLS: cells }),
+            Self::Guarded { cells, requires } => json!({ CELLS: cells, REQUIRES: requires }),
         }
     }
 }
@@ -254,7 +270,10 @@ fn end_patterns(value: &TomlValue, key: &str) -> Result<Vec<EndPattern>, Admissi
                 }
                 EndPattern::Text(text.clone())
             }
-            TomlValue::Table(table) => EndPattern::Cells(cells_element(table, &at, &refused)?),
+            TomlValue::Table(table) => match cells_element(table, &at, &refused)? {
+                (cells, None) => EndPattern::Cells(cells),
+                (cells, Some(requires)) => EndPattern::Guarded { cells, requires },
+            },
             other => {
                 return Err(refused(format!(
                     "{at}: expected a string or a table of `{CELLS}`, found {}",
@@ -265,7 +284,9 @@ fn end_patterns(value: &TomlValue, key: &str) -> Result<Vec<EndPattern>, Admissi
         if seen.contains(&pattern) {
             return Err(refused(match &pattern {
                 EndPattern::Text(text) => format!("{at}: `{text}` is listed twice"),
-                EndPattern::Cells(_) => format!("{at}: the table is listed twice"),
+                EndPattern::Cells(_) | EndPattern::Guarded { .. } => {
+                    format!("{at}: the table is listed twice")
+                }
             }));
         }
         seen.insert(pattern.clone());
@@ -274,21 +295,37 @@ fn end_patterns(value: &TomlValue, key: &str) -> Result<Vec<EndPattern>, Admissi
     Ok(patterns)
 }
 
-/// The cells of a table element of `ends` at `at` (`.ends[i]`): its one key `cells`, a nonempty
-/// table of each cell's K name and the nonempty K text of its content. A table element states
-/// nothing else: a pattern with a `requires`, or written otherwise, is a string.
+/// The cells of a table element of `ends` at `at` (`.ends[i]`): its key `cells`, a nonempty
+/// table of each cell's K name and the nonempty K text of its content, and the nonempty K text of
+/// its optional `requires`. A table element states nothing else: a pattern written otherwise is
+/// a string.
 fn cells_element(
     table: &Table,
     at: &str,
     refused: &impl Fn(String) -> AdmissionRefusal,
-) -> Result<BTreeMap<String, String>, AdmissionRefusal> {
-    if let Some(other) = table.keys().find(|name| *name != CELLS) {
+) -> Result<(BTreeMap<String, String>, Option<String>), AdmissionRefusal> {
+    if let Some(other) = table.keys().find(|name| *name != CELLS && *name != REQUIRES) {
         return Err(refused(format!(
             "{at}.{other}: a table element of `{ENDS}` states only `{CELLS}`, cells by name and \
-             content; a pattern with a `requires`, or written otherwise, is written in the string \
-             form, as a rule's left-hand side"
+             content, and `{REQUIRES}`, their condition; a pattern written otherwise is written in \
+             the string form, as a rule's left-hand side"
         )));
     }
+    let requires = match table.get(REQUIRES) {
+        None => None,
+        Some(value) => {
+            let text = value.as_str().ok_or_else(|| {
+                refused(format!(
+                    "{at}.{REQUIRES}: expected the K text of the condition, found {}",
+                    value.type_str()
+                ))
+            })?;
+            if text.trim().is_empty() {
+                return Err(refused(format!("{at}.{REQUIRES}: an empty text")));
+            }
+            Some(text.to_owned())
+        }
+    };
     let cells = table.get(CELLS).ok_or_else(|| {
         refused(format!(
             "{at}: states no `{CELLS}`: a table element of `{ENDS}` states cells by name and \
@@ -306,7 +343,7 @@ fn cells_element(
             "{at}.{CELLS}: an empty table states no cell"
         )));
     }
-    cells
+    let cells = cells
         .iter()
         .map(|(cell, content)| {
             let text = content.as_str().ok_or_else(|| {
@@ -320,7 +357,8 @@ fn cells_element(
             }
             Ok((cell.clone(), text.to_owned()))
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    Ok((cells, requires))
 }
 
 /// `expect`, the expectation a K flow checks at `key`, read as K patterns (module
@@ -489,7 +527,7 @@ impl EndMatcher {
     ) -> Result<LoweredPattern, Unlowered> {
         match pattern {
             EndPattern::Text(text) => self.lower(imports, text).map_err(Unlowered::Pattern),
-            EndPattern::Cells(cells) => {
+            EndPattern::Cells(cells) | EndPattern::Guarded { cells, .. } => {
                 // Each name is checked before it is written into the pattern's text. The
                 // counter's cell goes on to the lowering, which refuses a pattern stating its
                 // content with the reason.
@@ -507,11 +545,15 @@ impl EndMatcher {
                             .join(", ")
                     )));
                 }
+                let requires = match pattern {
+                    EndPattern::Guarded { requires, .. } => Some(requires.as_str()),
+                    _ => None,
+                };
                 let cells = cells
                     .iter()
                     .map(|(cell, text)| (cell.as_str(), text.as_str()))
                     .collect::<Vec<_>>();
-                self.lower_cells(imports, &cells, false)
+                self.lower_cells_with(imports, &cells, requires, false)
                     .map_err(Unlowered::Pattern)
             }
         }
@@ -1139,7 +1181,24 @@ impl EndMatcher {
         cells: &[(&str, &str)],
         ground: bool,
     ) -> Result<LoweredPattern, String> {
-        let lowered = self.lower(imports, &cells_text(cells.iter().copied()))?;
+        self.lower_cells_with(imports, cells, None, ground)
+    }
+
+    /// [`Self::lower_cells`] with a table element's `requires`, where it states one, written after
+    /// the cells (`cells_text`, a line break, `requires` and the condition's text).
+    fn lower_cells_with(
+        &mut self,
+        imports: &[String],
+        cells: &[(&str, &str)],
+        requires: Option<&str>,
+        ground: bool,
+    ) -> Result<LoweredPattern, String> {
+        let mut text = cells_text(cells.iter().copied());
+        if let Some(requires) = requires {
+            text.push_str("\nrequires ");
+            text.push_str(requires);
+        }
+        let lowered = self.lower(imports, &text)?;
         for (cell, _) in cells {
             let content = stated_once(&lowered, cell)?;
             if ground {

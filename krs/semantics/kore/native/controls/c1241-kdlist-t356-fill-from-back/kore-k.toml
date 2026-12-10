@@ -26,7 +26,8 @@
 #   (kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
 #   (kk:t07-undefined-initial-term). The application sits in the start, so no kk:t03-applied-rule-blocks
 #   default is leaned on. It kills t356-fill-from-back-taken (a final q(cat(el(k(1)), el(k(0))), ...))
-#   and t356-fill-rest-taken (the hook ticket). Kept apart from c1240 (updateList at the same window):
+#   and t356-fill-rest-taken (one final holding the residual fillList application, evCollRest, since
+#   COLLRESID; the hook ticket before). Kept apart from c1240 (updateList at the same window):
 #   each ends {} under the default.
 
 [inputs]

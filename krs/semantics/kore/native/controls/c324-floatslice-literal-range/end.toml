@@ -18,8 +18,8 @@ Under the reading rest the datum is named by no sentence. By kk:t296-total-silen
 declared total, has exactly one value there, and none states which: the unnamed application, the end
 {c(abs(1.0e39f))}.
 Under the reading overflow-to-infinity the literal names binary32's positive infinity (the reading's
-answer at 2^128 at binary32, Infinityf; 10^39 is above T likewise), the datum the token Infinityf
-writes (the reading's consequence: ==K the Infinity literal of its sign and format). abs at an
+answer at 2^128 at binary32, Infinityf; 10^39 is above T likewise; whether the token Infinityf names
+that infinity is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11, on which the end below does not turn). abs at an
 infinity is kk:t143-float-special-operands's point abs-infinity: under its reading abs-infinity,
 absFloat of either infinity is the datum the token Infinity of the operand's format writes, so
 abs(1.0e39f) is Infinityf, written in its one spelling Infinityp24x8; under t143's rest it is one

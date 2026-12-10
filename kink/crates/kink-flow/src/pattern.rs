@@ -1510,12 +1510,19 @@ pub const PATTERN_SOURCE: &str = "pattern";
 /// The source attributes of a pattern's text, as `krun` gives a command-line pattern.
 fn pattern_attributes(contents: &str) -> Attributes {
     let (mut end_line, mut end_column) = (1_u32, 1_u32);
-    for character in contents.chars() {
-        if character == '\n' {
+    let mut index = 0;
+    while index < contents.len() {
+        if let Some(terminator) = k_rust::lines::terminator_at(contents, index) {
             end_line += 1;
             end_column = 1;
+            index += terminator.len();
         } else {
+            let character = contents[index..]
+                .chars()
+                .next()
+                .expect("index is within contents");
             end_column += 1;
+            index += character.len_utf8();
         }
     }
     let mut attributes = Attributes::default();

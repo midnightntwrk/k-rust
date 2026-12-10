@@ -2400,10 +2400,15 @@ impl Facts {
                 }
             })
             .collect::<Vec<_>>();
-        // The cases a mutant runs on: the ones that count (`run`'s O: comparable, and no run
-        // refuting its own expectation, `crate::results::counts`; a baseline at a ticket counts,
-        // and its cells are unknown by kink-campaign's ticket rule). Every other case (including
-        // `scope = "compare"`) has no cell of the kill matrix, which reads it as no discharge.
+        // The cases a mutant runs on, the kill matrix's programs (`crate::report::matrix`): the
+        // ones that count (`run`'s O: comparable, and no run refuting its own expectation,
+        // `crate::results::counts`; a baseline at a ticket counts, and its cells are unknown by
+        // kink-campaign's ticket rule; a program judged by its ruling counts, its cell the waived
+        // phase's), and the ones whose waiver holds at its `reaches`, which count towards no
+        // obligation yet kill (`crate::results::kills_waived`; their cell is the waived phase's
+        // too, and `--full` reads one its row's `killed_by` names as a discharger). Every other
+        // case (including `scope = "compare"`) has no cell of the kill matrix, which reads it as
+        // no discharge.
         let comparable = cases
             .iter()
             .enumerate()
@@ -2412,7 +2417,9 @@ impl Facts {
                     && rows
                         .iter()
                         .find(|row| row["id"] == case.as_str())
-                        .is_some_and(crate::results::counts)
+                        .is_some_and(|row| {
+                            crate::results::counts(row) || crate::results::kills_waived(row)
+                        })
             })
             .collect::<Vec<_>>();
         // The cases whose entry states that they must be rejected before they run (PJ-32): no

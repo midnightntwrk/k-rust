@@ -279,6 +279,7 @@ pub(crate) fn checked(production: &SemanticProduction) -> bool {
             matches!(
                 attribute,
                 ProductionAttribute::Hook { .. }
+                    | ProductionAttribute::TokenHook { .. }
                     | ProductionAttribute::RawHook { .. }
                     | ProductionAttribute::ProjectHook { .. }
                     | ProductionAttribute::SmtHook { .. }
@@ -388,6 +389,7 @@ fn is_constructor(production: &SemanticProduction) -> bool {
                 attribute,
                 ProductionAttribute::Function { .. }
                     | ProductionAttribute::Hook { .. }
+                    | ProductionAttribute::TokenHook { .. }
                     | ProductionAttribute::RawHook { .. }
                     | ProductionAttribute::ProjectHook { .. }
                     | ProductionAttribute::Alias { .. }
@@ -1982,6 +1984,14 @@ impl<'r> GuardReader<'r> {
                     ApplicationRef::Generated(GeneratedOperation::SortProjection(_)) => {
                         return None;
                     }
+                    ApplicationRef::Generated(GeneratedOperation::TokenToString(sort)) => (
+                        format!("token_to_string:{sort:?}"),
+                        "token::to_string".to_owned(),
+                    ),
+                    ApplicationRef::Generated(GeneratedOperation::TokenFromString(sort)) => (
+                        format!("token_from_string:{sort:?}"),
+                        format!("token::from_string::<{}>", sort_name(sort)),
+                    ),
                 };
                 let before = self.obligations.len();
                 let (keys, texts) = self.canonical_list(arguments.iter())?;

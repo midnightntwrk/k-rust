@@ -25,24 +25,28 @@ is \top, so the sentence states true there: two values of one application, and t
 (kk:t340-hook-eq-values, settled, form no-model, (1) and (2)).
 The quot sentence. quot(3, 0) has no value (kk:t31-int-division, settled: no value at a zero divisor),
 while 3 denotes one element; an equality holds where its two sides denote one set of elements
-(\equals), so the sentence, stated at its one valuation, is false there and the text has no model by
-t31's absence (k-rust-a8's ruling on c3950). It is not false by two values: one side has none.
+(\equals), so the sentence, stated at its one valuation, is false there and the text has no model. That is
+kk:t836-written-facts-no-denotation's clause (c) in its hook form, the element given by the written
+equality's other side (t836 reason (6), "Through a hook"; k-rust-a8's Q39, 2026-12-11): t31 states only
+the absence, and is the premise, recorded and not named. It is not false by two values: one side has none.
 Two entries each state that the text has no model, so the id set is their union (k-rust-a8,
 NOMODELSET, 2026-12-02 06:50). The run's step does not bear.
-The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). No unsettled entry bears.
+The end: nomodel("kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"). No unsettled entry bears.
 What this control kills. keqread-ground-value-unread (MUTATIONS.toml: KEQUAL's ground sentences left
 unread) keeps the eqk sentence undecided; the quot sentence still leaves no model, so it answers
 nomodel("kk:t31-int-division") alone, a different decided id set: a kill by value. The quot sentence is
-there for that: without it the mutant answers a ticket, which kills nothing.
+there for that: without it the mutant answers a ticket, which kills nothing (measured before P3CUT2).
+Since P3CUT2 kore.k answers nomodel("kk:t340-hook-eq-values"), the eqk sentence's, which stands beside the
+[[p3]] record (expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11).
 '''
 
 [[end]]
-nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]
+nomodel = ["kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"]
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t31-int-division", "kk:t340-hook-eq-values"]
+nomodel = ["kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"]
 under = "strict"
 evidence = "argued"

@@ -746,64 +746,52 @@ impl Search<'_, '_> {
         pruned: &[usize],
         live: Option<(&[usize], &MutantPlan)>,
     ) -> Result<MutantReport, CampaignFailure> {
-        let infra = matches!(
-            live,
-            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
-        );
-        let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
-        let cached = if infra { &[][..] } else { cached };
-        let pruned = if any_failure { &[][..] } else { pruned };
-        let slot_count = self.slot_names().len();
-        let mut tests = cached
+        let cached_runs = cached
             .iter()
-            .map(|(c, record)| TestPlan {
-                test_id: self.candidates[*c].id.to_owned(),
-                run: record.test_run(),
-            })
+            .map(|(c, record)| (self.candidates[*c].id.to_owned(), record.test_run()))
             .collect::<Vec<_>>();
-        let mut ids = cached
+        let pruned_ids = pruned
             .iter()
-            .map(|(c, _)| self.candidates[*c].id.to_owned())
+            .map(|c| self.candidates[*c].id.to_owned())
             .collect::<Vec<_>>();
-        for &c in pruned {
-            let id = self.candidates[c].id.to_owned();
-            tests.push(TestPlan {
-                test_id: id.clone(),
-                run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
-            });
-            ids.push(id);
-        }
-        let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
-            Some((order, plan)) => {
-                tests.extend(plan.tests.iter().cloned());
-                ids.extend(self.ids(order).into_iter().map(str::to_owned));
-                (
-                    plan.mutant_failure,
-                    plan.mutant_id,
-                    plan.claims.clone(),
-                    plan.inconsistent_pairs.clone(),
-                )
-            }
-            None => (None, MutantId(0), Withdrawal::default(), Vec::new()),
-        };
+        let live_ids = live.map(|(order, _)| {
+            self.ids(order)
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        });
+        let live_ref = live_ids.as_deref().zip(live.map(|(_, plan)| plan));
+        assemble_plan_report(
+            &cached_runs,
+            &pruned_ids,
+            live_ref,
+            self.slot_names().len(),
+            self.schedule,
+        )
+    }
+
+    /// Folds a mutant-scope failure with no executed tests over an explicit non-empty list of
+    /// program ids (used when a grammar or selection row has an empty comparable `order`).
+    pub(super) fn assemble_scope_failure(
+        &self,
+        ids: &[String],
+        failure: MutantScopeFailure,
+    ) -> Result<MutantReport, CampaignFailure> {
         let plan = MutantPlan {
             selection: None,
-            mutant_id,
-            tests,
-            mutant_failure,
-            claims,
-            inconsistent_pairs,
+            mutant_id: MutantId(0),
+            tests: Vec::new(),
+            mutant_failure: Some(failure),
+            claims: Withdrawal::default(),
+            inconsistent_pairs: Vec::new(),
         };
-        let manifest = ids
-            .into_iter()
-            .map(|test_id| ManifestTest {
-                test_id,
-                // Under `[observe]` the observation slot follows the end slots, and under `[run]
-                // determinacy` the determinacy slot every other.
-                slot_count,
-            })
-            .collect::<Vec<_>>();
-        derive_mutant_report(&plan, &manifest, self.schedule)
+        assemble_plan_report(
+            &[],
+            &[],
+            Some((ids, &plan)),
+            self.slot_names().len(),
+            self.schedule,
+        )
     }
 
     /// Admits `generation` without executing tests, reusing any `PreparedMutant` already built by
@@ -941,13 +929,34 @@ impl Search<'_, '_> {
             // The waived programs ([`Search::waived_from`]) are in no O.
             (None, None) => (0..self.waived_from)
                 .filter(|c| !self.excluded.contains(c))
-                .filter(|c| {
-                    self.selection
-                        .as_ref()
-                        .is_none_or(|selection| selection.candidates.contains(c))
-                })
+                .filter(|&c| self.selected_candidate(c))
                 .collect(),
         }
+    }
+
+    /// Whether the candidate `c` may run: every candidate, or under a selection of programs a
+    /// selected one ([`Selection::candidates`]), under `--candidates` one of the list of the
+    /// mutation [`Search::row`] names ([`Selection::per_row`]; outside a row, the union).
+    pub(super) fn selected_candidate(&self, c: usize) -> bool {
+        let Some(selection) = self.selection.as_ref() else {
+            return true;
+        };
+        if !selection.candidates.contains(&c) {
+            return false;
+        }
+        match (&selection.per_row, self.row.borrow().as_deref()) {
+            (Some(per_row), Some(id)) => per_row.get(id).is_some_and(|listed| listed.contains(&c)),
+            _ => true,
+        }
+    }
+
+    /// `f` with [`Search::row`] naming the mutation `id`, then restored: a call guessed or
+    /// compiled ahead for a later row reads that row's candidates, not the current row's.
+    pub(super) fn at_row<T>(&self, id: &str, f: impl FnOnce() -> T) -> T {
+        let previous = self.row.replace(Some(id.to_owned()));
+        let value = f();
+        self.row.replace(previous);
+        value
     }
 
     /// The search order C of `order` for a compiled edit and resolved edit targets: ranked
@@ -978,11 +987,7 @@ impl Search<'_, '_> {
             // A waived program is run only by the waived phase ([`Search::waived_kill`]).
             .filter(|c| *c < self.waived_from)
             .filter(|c| !self.excluded.contains(c))
-            .filter(|c| {
-                self.selection
-                    .as_ref()
-                    .is_none_or(|selection| selection.candidates.contains(c))
-            })
+            .filter(|&c| self.selected_candidate(c))
     }
 
     /// The `--try` killer hint of mutation `id` as a candidate, when it names a comparable
@@ -1019,9 +1024,13 @@ impl Search<'_, '_> {
     /// Whether the program `id` may be judged: every program, or under a selection of programs
     /// ([`Search::selection`]) a selected one.
     pub(super) fn selects(&self, id: &str) -> bool {
-        self.selection
-            .as_ref()
-            .is_none_or(|selection| selection.ids.iter().any(|selected| selected == id))
+        self.selection.as_ref().is_none_or(|selection| {
+            selection.ids.iter().any(|selected| selected == id)
+                && (selection.per_row.is_none()
+                    || self
+                        .position(id)
+                        .is_some_and(|c| self.selected_candidate(c)))
+        })
     }
 
     /// What tier 1 decides for the mutation `id` from its valid `records` ([`tier1_decision`]),
@@ -1519,6 +1528,18 @@ impl Search<'_, '_> {
         mutation: &Mutation,
         resolution: &Result<ResolvedMutation, InvalidMutation>,
     ) -> Vec<Patch> {
+        // The compile is for `mutation`'s row, so its O is that row's (`--candidates`).
+        self.at_row(&mutation.id, || {
+            self.live_compiles_at_row(mutation, resolution)
+        })
+    }
+
+    /// [`Search::live_compiles`], with [`Search::row`] naming `mutation`.
+    fn live_compiles_at_row(
+        &self,
+        mutation: &Mutation,
+        resolution: &Result<ResolvedMutation, InvalidMutation>,
+    ) -> Vec<Patch> {
         let Ok(resolved) = resolution else {
             return Vec::new();
         };
@@ -1876,4 +1897,67 @@ pub(super) fn owed_of(outcome: CachedOutcome, notes: Option<&kink_campaign::RunN
         }
         _ => Value::Null,
     }
+}
+
+/// Pure assembly core of [`Search::assemble_with_pruned`].
+pub(super) fn assemble_plan_report(
+    cached: &[(String, TestRun)],
+    pruned: &[String],
+    live: Option<(&[String], &MutantPlan)>,
+    slot_count: usize,
+    schedule: ScheduleMode,
+) -> Result<MutantReport, CampaignFailure> {
+    let infra = matches!(
+        live,
+        Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
+    );
+    let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
+    let cached = if infra { &[][..] } else { cached };
+    let pruned = if any_failure { &[][..] } else { pruned };
+    let mut tests = cached
+        .iter()
+        .map(|(id, run)| TestPlan {
+            test_id: id.clone(),
+            run: run.clone(),
+        })
+        .collect::<Vec<_>>();
+    let mut ids = cached.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+    for id in pruned {
+        tests.push(TestPlan {
+            test_id: id.clone(),
+            run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
+        });
+        ids.push(id.clone());
+    }
+    let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
+        Some((order, plan)) => {
+            tests.extend(plan.tests.iter().cloned());
+            ids.extend(order.iter().cloned());
+            (
+                plan.mutant_failure,
+                plan.mutant_id,
+                plan.claims.clone(),
+                plan.inconsistent_pairs.clone(),
+            )
+        }
+        None => (None, MutantId(0), Withdrawal::default(), Vec::new()),
+    };
+    let plan = MutantPlan {
+        selection: None,
+        mutant_id,
+        tests,
+        mutant_failure,
+        claims,
+        inconsistent_pairs,
+    };
+    let manifest = ids
+        .into_iter()
+        .map(|test_id| ManifestTest {
+            test_id,
+            // Under `[observe]` the observation slot follows the end slots, and under `[run]
+            // determinacy` the determinacy slot every other.
+            slot_count,
+        })
+        .collect::<Vec<_>>();
+    derive_mutant_report(&plan, &manifest, schedule)
 }

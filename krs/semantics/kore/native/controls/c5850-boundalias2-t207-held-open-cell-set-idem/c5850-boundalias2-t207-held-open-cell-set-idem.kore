@@ -1,0 +1,18 @@
+[]
+module C5850-BOUNDALIAS2-T207-HELD-OPEN-CELL-SET-IDEM
+  sort SortS{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XS is Set's domain by its sort hook; its element symbol xitem is declared at the instance sort
+  // XCell, not at KItem; its name says nothing
+  hooked-sort SortXS{} [concat{}(Lblxconcat{}()), element{}(Lblxitem{}()), hook{}("SET.Set"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}()
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXS{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblxunit{}() : SortXS{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblxitem{}(SortXCell{}) : SortXS{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblxconcat{}(SortXS{}, SortXS{}) : SortXS{} [function{}(), hook{}("SET.concat"), idem{}()]
+  // the idempotency axiom kompile writes for a concatenation carrying idem{}() (t261-cell-nojunk-finite/kore.txt:146's form)
+  axiom{R} \equals{SortXS{}, R}(Lblxconcat{}(K:SortXS{}, K:SortXS{}), K:SortXS{}) [idem{}()]
+endmodule []

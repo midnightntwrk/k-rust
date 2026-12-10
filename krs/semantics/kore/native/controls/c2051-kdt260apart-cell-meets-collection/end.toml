@@ -38,7 +38,8 @@ Under apart a cell's injection into KItem is the injection into KItem of no coll
 axiom of XCell < XS with the triangle at XCell < XS < KItem states that inj{XCell,KItem}(x(1)) is
 inj{XS,KItem}(s), which the reading denies, so the text has no model (t260's reading apart, its answer),
 the clash being the triangle's instance that kk:t399-inj-coherence-convention puts in the theory:
-nomodel(kk:t399-inj-coherence-convention) (mutation t260-apart-taken).
+nomodel(kk:t399-inj-coherence-convention) (no mutation takes apart since P3CUT2 retired
+t260-apart-taken: its only effect is this no model, P3's).
 The strict end. The readings part here, so it is open on kk:t260-cell-collection-subsort, and the
 default end above follows from the registry's decided reading (row cell-below-its-collection,
 one-cell-collection, kcore/open-points.toml).

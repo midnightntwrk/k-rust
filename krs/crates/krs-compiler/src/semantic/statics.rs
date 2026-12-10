@@ -1125,7 +1125,14 @@ impl<'m> Expansion<'_, 'm, '_> {
                     return Err(computes(match application {
                         ApplicationRef::Declared(_) => "a function's application",
                         ApplicationRef::Builtin(_) => "a builtin function's application",
-                        ApplicationRef::Generated(_) => "a sort test",
+                        ApplicationRef::Generated(
+                            krs_ir::GeneratedOperation::SortPredicate(_)
+                            | krs_ir::GeneratedOperation::SortProjection(_),
+                        ) => "a sort test",
+                        ApplicationRef::Generated(
+                            krs_ir::GeneratedOperation::TokenToString(_)
+                            | krs_ir::GeneratedOperation::TokenFromString(_),
+                        ) => "a token conversion",
                     }));
                 }
                 self.instantiate_children(result, bindings)

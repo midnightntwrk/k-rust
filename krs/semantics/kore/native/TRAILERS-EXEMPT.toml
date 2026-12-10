@@ -1,0 +1,90 @@
+# Commits the trailer check (native/tools/rulinghash.ts --trailers) does not hold to the `Ruling hash
+# OLD -> NEW` line: each moves an entry's narrow ruling hash without one, and was written before the
+# rule it would break. One [[exempt]] row per commit: `commit`, its full id, and `reason`. A row
+# whose commit this repository does not hold is an error (exit 2). Rows are added by the coordinator
+# only, for commits written before a rule; a commit after its rule adds the trailer instead.
+
+# DRINTAKE's commits written before the trailer rule landed (55be0a2852, 2026-12-11).
+
+[[exempt]]
+commit = "101342e8f0e13bd06bf478ab25aa8f6006cab3ad"
+reason = "DRINTAKE, written before the trailer rule (55be0a2852)"
+
+[[exempt]]
+commit = "1eac20332beb7e0878bd8498170ab9ce25c551eb"
+reason = "DRINTAKE, written before the trailer rule (55be0a2852)"
+
+[[exempt]]
+commit = "b528f80c759b3af4bcb264a16700accd14638903"
+reason = "DRINTAKE, written before the trailer rule (55be0a2852)"
+
+[[exempt]]
+commit = "be67c02813e45028c7add73fef09c7c4bee67550"
+reason = "DRINTAKE, written before the trailer rule (55be0a2852)"
+
+[[exempt]]
+commit = "cd2a9b52a462a64069227cc8d5fe554f1c588820"
+reason = "DRINTAKE, written before the trailer rule (55be0a2852)"
+
+# Commits that change an unsettled entry's reason, written before an unsettled entry's narrow hash
+# kept its reason (RULEHASH part 2, 2026-12-11), and so under no rule that asked for the line.
+
+[[exempt]]
+commit = "42bde82ae4473d33b22a64f4ed41d4f36de55927"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "442207c59af0001e20bce3ec738d836736c395f5"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "47d7e70f6b5ec65d82ea1427c891a2187c7a8e94"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "5659dd9ff6c944d043a3715bb7f9a2b1bc456cc9"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "5a4daa66ea2ea07f01ea9f6c6ab32e77cf48df6a"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "a18f838a598dcdb28ad84b1c4bd3fffbb9891398"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "b13ff451e6432e13764bcbf639fa25211c6d50cd"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "b506de4db5d06c040549e23851deadfcf917b5c9"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "bd99a142aa9d5ecf77a948c6b13fa1ddd1c0e0d0"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "d18836d33ea10f74ba179828fadb2259f1639042"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "d9939ba8e0eb13aa7002c11dc46877b6b70d38cb"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "e6e8f2329b89e862727b5faf3513a2476b422ba4"
+reason = "DRINTAKE's pre-rewrite copy of 13b68cb5696d2af5586dd4e9a6331f85b79d14f2 (identical tree, which carries the trailers), carried in by STRICTSWEEP's earlier merge of drintake"
+
+[[exempt]]
+commit = "ab038173ee0930b5b30ca6d278ccddd9794d2173"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2): its trailer matched the recipe in force when written"
+
+[[exempt]]
+commit = "3fc67c7d5c15a9decf970af8ca0526c31391ca71"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2a): its trailer matched the recipe in force when written"
+
+[[exempt]]
+commit = "2583313c439cd2438673e07ccf8d2a68c44bd7ef"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2a): its trailer matched the recipe in force when written"

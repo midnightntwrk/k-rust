@@ -1,8 +1,7 @@
 # The end the native kore.k must give the control c5795-n3s4-t469-nonpair-range-element (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
-# rulings. Written by hand (lane N3S4); it has no catalogue entry. native/tools/expect.ts writes
-# kore-k.toml beside it from this file. kore.k answers a ticket here (FLOW.toml waives the
-# expectation, the work ticket KK-RANGE-NONPAIR-ELEMENT, TICKETS.toml).
+# rulings. Written by hand (lane N3S4; its default end re-argued by lane T469R5 under rule 5); it
+# has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C5795-N3S4-T469-NONPAIR-RANGE-ELEMENT"
 argument = '''
 The text: c1784-kdfollowc-t469-rangemap-nonlinear's (Int N and RangeMap R by their sort hooks, Range by
@@ -19,58 +18,76 @@ it is the range map binding the key 0 to 1 ((1)). E is r|-> at j(1), a Range ele
 K's text builds (kk:t761-library-constructor-sorts (5), settled): K's text states RANGEMAP's values only
 at ranges [a, b) (kk:t565-rangemap-lookup-update), the hook gives its operation at every argument at
 which K's text states its value and nothing else (kk:t405-hook-attribute A), so no sentence states E's
-value, and whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)),
-decided rest (row random-and-uuid-results): no value or one, each interpretation's. elem is declared
-function{}() alone, so no sentence gives E a value either (no total{}(), no one-value axiom).
+value: r|->'s sentence speaks of "the range of keys" on the left (domains.md:521-522), and K's text
+states no key of j(1), so it states neither a value of E nor its absence. Whether E has one is
+kk:t468-rand-uuid-results's point, which kk:t850-rangemap-foreign-range-results takes at r|->, updateRng
+and removeRng at a Range element no production builds (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW
+Q26, option (b)), decided rest by its row rangemap-foreign-range-results: no value or one, each
+interpretation's. elem is declared function{}() alone, so no sentence gives E a value either (no
+total{}(), no one-value axiom), and function{}() gives E at most one. This end is argued so that it
+holds whether E has a value or none.
 The point. Whether E and m1 share an element is what g(X, X) asks at the start (X met twice,
-kk:t17-nonlinear). Under t469's decided default injectivity-unless-equated (row
-rangemap-element-injective) injective{}() states nothing of r|-> beyond the equations the hook
-convention adds, which stand at proper ranges only (kk:t405-hook-attribute [ruling.kore] (2)); so at
-j(1) it states nothing, and the theory decides neither E = m1 nor their being apart: a model may give
-E the value m1 or another one. Under injective-word the attribute makes r|-> one way at every argument,
-j(1) and [0, 1) are apart (the written apart axiom), so E and m1 share no element. The readings part
-here, which is where TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT places them.
-The end under the decided defaults (injectivity-unless-equated, rest). The start g(E, m1) is one element
-where E has a value and none where it has none. Where it is one element it is within \exists X. g(X, X)
-or shares no element with it, and the theory decides neither (kk:t423-unstated-fact-conditional-end
-(6)(ii), the left side's variable bound by \exists as in ../SCHEMA.md 2.3): where it shares none, no rule
-applies and the start is final, cut by the left side (W1); where it is within it, the start steps to b
-under \ceil(\and(g(E, m1), \exists X. g(X, X))) (W2), and b is final, no left side holding b. Where E
-has no value the start denotes nothing, and so does each of the two finals (g(E, m1) has no element, so
-neither the cut state nor the \ceil holds): the two finals are the end in every model of the defaults.
-The binder is written \exists{SortS{}}, the state's sort, as at c1990-cutvar-var-cut-steps; the
-normal form renames the variable, as kore.k's end writer does. b's final also carries \ceil(E), E's
-definedness: the meet's \ceil already entails it (g is strict, so g(E, m1) has an element only where E
-has one), so the conjunct changes no denotation, and it is written because kore.k's end writer states
-a residual of unknown definedness's \ceil beside the meet (measured: the mutation
-t423-condnf-unread-split-taken, which takes the split here, writes exactly these two finals; kink-flow
-run --full, N3S4).
-The strict end. Under injective-word E and m1 are apart and the one final is g(E, m1), whose element
-exists only where E has one. t468's readings part the end too: closure-none gives E no value, so the
-start denotes nothing and there is no final; any-member gives E one value, and whether it is m1 stays
-open (the two finals, E defined); rest gives one value or none per interpretation (the two finals
-above). Open on kk:t469-rangemap-element-choice-writings and kk:t468-rand-uuid-results.
-What kore.k reaches. kore.k answers unsupported("KK-WAVE0-L3-UNSTATED") here (kink-flow run
---baselines-only, N3S4, on the merge of main f8cf5e3224). Which rule keeps the ticket is not traced; the
-reading of j(1) at the Range place is rule t761-range-foreign-element's (a constructor of the text's
-own), and the ticket is the unstated fact's, met at the question whether E and m1 share an element.
-The split gate keeps it: the mutation t423-condnf-unread-split-taken, which splits where that gate
-keeps the ticket, reaches the two finals above (kink-flow run --full, N3S4). The work that would reach
-the end, reading such an element with the reading's one-way and apart facts so that the split rests on
-the reading, is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT); until it is built FLOW.toml waives
-the expectation.
-What this control tells. Under t469-injective-attribute-injective-word-taken (injective-word: r|-> one
-way at every argument) the run ends {g(E, m1)}, injective-word's end above, against the two finals of
-the default, while kore.k reaches its waived ticket: a waived program's kill (kink-flow run --full,
-N3S4), so that mutation's waiver went.
+kk:t17-nonlinear). t469's decided default injectivity-unless-equated (row rangemap-element-injective)
+withholds the attribute's injectivity only at rule 5's named patterns (k-rust-a8, 2026-12-09, Q23: a
+unit cell, an anywhere symbol heading its anywhere equation, a law cell), the sites where the text's own
+sentences contradict it; elem carries no unit{}(), assoc{}(), comm{}(), idem{}() or anywhere{}(), and no
+sentence of the text or of the hook convention (kk:t405-hook-attribute [ruling.kore] (2), which gives
+r|->'s values at proper ranges only) equates elem at different arguments. So injective{}() states elem
+one way at every argument, j(1) included (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q11, lane
+T469R5): E and m1 are elem at the arguments (j(1), 1) and ([0, 1), 1), and j(1) and [0, 1) are apart by
+the written axiom that no RangeMap:Range pair is a j-term, so E and m1 share no element. Under
+injective-word the same holds. Under injective-gloss the attribute adds nothing beyond function{}(), the
+theory decides neither E = m1 nor their being apart, and a model may give E the value m1 or another one.
+The readings part here, and only between the gloss and the other two.
+The end under the decided default (injectivity-unless-equated). g(X, X) and g(E, m1) share an element
+only where some element X denotes is both E's and m1's (g one way, its written axiom), and E and m1 share
+none, so no rule applies to the start, and no other rule exists: the start is final
+(kk:t06-final-configuration) and the end is {g(E, m1)}. Where E has no value, g(E, m1) denotes nothing
+(g is strict), and so does that final: the end is {g(E, m1)} in every model, whether E has a value or
+not, so it rests on no reading of t850's point; defaults below names t850's decided rest because the
+strict end is open on t850.
+The strict end. Under injective-gloss the end is t423's conditioned pair (kk:t423-unstated-fact-conditional-end
+(6)(ii)): where g(E, m1) is within \exists X. g(X, X), b under \ceil(\and(g(E, m1), \exists X. g(X, X)))
+(W2), and g(E, m1) cut by the left side, \and(g(E, m1), \not(\exists X. g(X, X))) (W1); in a model where
+E = m1 the first holds b and the second nothing, so it differs from {g(E, m1)} by meaning (SCHEMA.md
+2.3; a8's Q10, ends compare by meaning). The end is open on t469, and on t850, which decides whether E
+has a value (closure-none: none; any-member: one; rest: either, per interpretation); under each
+reading of t469 the finals above hold whichever way E's definedness goes (under closure-none they denote
+nothing), so t850 parts no end argued here, and it is named as the point E's definedness is. Before Q26 the strict end named
+kk:t468-rand-uuid-results in t850's place, through kk:t405-hook-attribute (14), whose scope is a hook
+no sentence describes; r|-> is described, though not at j(1). Before T469R5 this control was argued under t469's earlier criterion, which had
+the attribute state nothing beyond the hook's equations (the gloss's end was then the default end);
+that criterion is withdrawn.
+What kore.k reaches. The matcher compares X's two values E and m1: one head, elem, whose one-way fact
+kore.k reads from injective{}() (rule t801-unless-equated-one-way, kore.k section 3, whose hook operand
+admits RANGEMAP.elementRng since T469R5), and arguments j(1) and [0, 1) apart by the written axiom, so
+the two are apart, no rule applies, and the run ends {g(E, m1)} (kink-flow run --baselines-only,
+T469R5). From N3S4 to N3S5 kore.k answered unsupported("KK-WAVE0-L3-UNSTATED"): it read no one-way fact
+at the hooked elem, and the split gate (rule t423-condnf-read) supplied it, so the ticket stood. From
+N3S5 to T469R5 the gate left the fact out at such a pair (elemNoOneWay, removed by T469R5), and kore.k
+reached the gloss's conditioned pair.
+What this control tells. Under t469-injective-attribute-injective-gloss-taken (the hook operand of
+rule t801-unless-equated-one-way back to "" alone) kore.k reads no one-way fact of elem, the split gate
+supplies it and keeps the ticket, and the run ends unsupported("KK-WAVE0-L3-UNSTATED") against
+{g(E, m1)}: c5795 is owed, so a ticket kills it (kink-flow run --full --only, T469R5). N3S5's
+elemNoOneWay, with which kore.k reached the gloss's conditioned pair, declared functions of its own,
+which a mutation edit cannot put back. t469-injective-attribute-injective-word-taken,
+the mutant before, is retired: its edit is the default's rule. t423-condnf-unread-split-taken agrees with
+kore.k here: the matcher decides apart, and no split is asked.
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b,
+merged by T469R5 over its rewritten argument). The default run applies no rule, but under another reading of the strict end's open points (injective-gloss) g(X, X) => b may apply, and its right side writes b.
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects b.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the strict end, and it is open on them, beside the ids named above; this supersedes any sentence above that names a smaller open set.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t469-rangemap-element-choice-writings", "kk:t468-rand-uuid-results"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t469-rangemap-element-choice-writings", "kk:t493-injective-attribute-alone", "kk:t850-rangemap-foreign-range-results"]
 
 [default_end]
 finals = [
-  '''\and{SortS{}}(Lblb{}(), \ceil{SortR{}, SortS{}}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \exists{SortS{}}(X:SortR{}, Lblg{}(X:SortR{}, X:SortR{})))))''',
-  '''\and{SortS{}}(Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \not{SortS{}}(\exists{SortS{}}(X:SortR{}, Lblg{}(X:SortR{}, X:SortR{}))))''',
+  '''Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))''',
 ]
-defaults = { rangemap-element-injective = "injectivity-unless-equated", random-and-uuid-results = "rest" }
+defaults = { rangemap-element-injective = "injectivity-unless-equated", rangemap-foreign-range-results = "rest", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

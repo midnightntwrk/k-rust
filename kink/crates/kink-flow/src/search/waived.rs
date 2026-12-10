@@ -95,6 +95,18 @@ pub(super) enum WaivedVerdict {
     Beside,
 }
 
+/// Whether the determinacy slot of `run` (`crate::report::DETERMINACY_SLOT`, by its place in
+/// `slots`, every slot's name) distinguishes; false where the flow has no such slot.
+fn determinacy_distinguishes(slots: &[&str], run: &TestRun) -> bool {
+    let TestRun::Compared(outcomes) = run else {
+        return false;
+    };
+    slots
+        .iter()
+        .position(|slot| *slot == crate::report::DETERMINACY_SLOT)
+        .is_some_and(|at| outcomes.get(at) == Some(&OracleOutcome::Distinguish))
+}
+
 /// What the waived phase of a row gave ([`Search::waived_kill`]).
 pub(super) struct WaivedPhase {
     /// The waived programs' valid records the phase decided from, with no run.
@@ -214,11 +226,7 @@ impl Search<'_, '_> {
     /// selected counting programs alone.
     pub(super) fn waived_order(&self) -> Vec<usize> {
         (self.waived_from..self.candidates.len())
-            .filter(|c| {
-                self.selection
-                    .as_ref()
-                    .is_none_or(|selection| selection.candidates.contains(c))
-            })
+            .filter(|&c| self.selected_candidate(c))
             .collect()
     }
 
@@ -262,6 +270,13 @@ impl Search<'_, '_> {
     ) -> WaivedVerdict {
         let differs = matches!(run, TestRun::Compared(outcomes)
             if outcomes.contains(&OracleOutcome::Distinguish));
+        // A determinacy kill on a program judged by its ruling (a8's ruling on DEEPREVIEW Q3,
+        // 2026-12-11): a mutant whose run reads a host-chosen open value where the baseline
+        // reads none makes the answer depend on the host, not on the input, a defect of the run
+        // whatever the document says of answers, so it kills as on any other program.
+        if self.ruled(c) && determinacy_distinguishes(&self.slot_names(), run) {
+            return WaivedVerdict::Kills;
+        }
         self.waived_verdict_under(c, differs, ends, Some(&self.spec.result))
     }
 
@@ -665,5 +680,24 @@ mod tests {
         for decided in [WaivedVerdict::Kills, WaivedVerdict::Beside] {
             assert_eq!(ruled_fold(&differs, decided), None);
         }
+    }
+
+    /// DEEPREVIEW Q3: the determinacy slot is read by its name. It distinguishes only where the
+    /// flow has the slot and its outcome is `distinguish`; an end slot's difference is not one,
+    /// and a run with no comparison has none. A ruled cell it distinguishes is a kill, which the
+    /// fold reads as it is (no undecided cell).
+    #[test]
+    fn a_ruled_cell_reads_the_determinacy_slot_by_name() {
+        use OracleOutcome::{Agree, Distinguish, Unknown};
+        let slots = ["end", crate::report::DETERMINACY_SLOT];
+        let open = TestRun::Compared(vec![Unknown, Distinguish]);
+        assert!(determinacy_distinguishes(&slots, &open));
+        assert!(!determinacy_distinguishes(
+            &slots,
+            &TestRun::Compared(vec![Distinguish, Agree])
+        ));
+        assert!(!determinacy_distinguishes(&["end", "observations"], &open));
+        assert!(!determinacy_distinguishes(&slots, &TestRun::SkippedAfterKill));
+        assert_eq!(ruled_fold(&plan(open), WaivedVerdict::Kills), None);
     }
 }

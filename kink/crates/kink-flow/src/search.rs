@@ -524,6 +524,13 @@ pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
 /// decided. Not in [`STATUSES`], and counted only in a document with a selection.
 pub const UNDECIDED_ON_SELECTION: &str = "undecided-on-selection";
 
+/// The status of a mutation that no program of its candidate list kills, where `run --full
+/// --candidates FILE --no-sweep` runs each mutation on its own candidates ([`Candidates`]): as a
+/// [`NOT_KILLED_ON_SELECTION`] row, a program left out might kill it, so it is no survivor, its
+/// kill check is not run and its expectation is not checked. The row names its `candidates`. Not
+/// in [`STATUSES`], and counted only in a document of such a run.
+pub const NOT_KILLED_BY_CANDIDATES: &str = "not-killed-by-candidates";
+
 /// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program and whose selection
 /// holds no waived program the waived phase judges (`search::waived`): no selected program has a
 /// result that can kill, so the mutant ran on none.
@@ -562,6 +569,122 @@ pub struct TryKiller {
     pub mutation: Option<String>,
     /// Program id to try first.
     pub program: String,
+}
+
+/// `run --candidates FILE --no-sweep`'s list: for each mutation id, the programs its mutant runs
+/// on, and no other ([`RunOptions::candidates`]). The run is the run of a selection of programs
+/// (`--program`), the union of every list, each mutation's O and waived phase narrowed to its own
+/// list ([`Selection`]); so it makes one admission, and the baselines of the union alone.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Candidates {
+    /// The file the list was read from, which the document's head names.
+    pub path: PathBuf,
+    /// Each mutation's candidate programs, in the file's order, by mutation id (a written
+    /// mutation's, a generated grammar set's, or a row of one).
+    pub rows: BTreeMap<String, Vec<String>>,
+}
+
+impl Candidates {
+    /// The list at `path`, a TOML file of `[[mutation]]` tables, each with `id` (a mutation's id)
+    /// and `candidates` (program ids, possibly none), and optionally the reasoning that chose
+    /// them, which the run does not read: `why` and `equivalent` (strings) and `missing` (a table
+    /// of `start`, `rule` and `end` strings: a killer not yet written). Any other key, a repeated
+    /// id or a repeated program of one list refuses it.
+    pub fn read(path: &Path) -> Result<Self, String> {
+        let at = |detail: String| format!("--candidates {}: {detail}", path.display());
+        let text = std::fs::read_to_string(path).map_err(|error| at(error.to_string()))?;
+        let table: toml::Table = toml::from_str(&text).map_err(|error| at(error.to_string()))?;
+        if let Some(key) = table.keys().find(|key| *key != "mutation") {
+            return Err(at(format!(
+                "unexpected key `{key}` (only [[mutation]] tables)"
+            )));
+        }
+        let entries = match table.get("mutation") {
+            None => return Err(at("it lists no mutation".to_owned())),
+            Some(toml::Value::Array(entries)) => entries,
+            Some(_) => return Err(at("`mutation` is not an array of tables".to_owned())),
+        };
+        let string = |entry: &toml::Table, key: &str, n: usize| match entry.get(key) {
+            Some(toml::Value::String(value)) => Ok(Some(value.clone())),
+            None => Ok(None),
+            Some(_) => Err(at(format!("mutation {n}: `{key}` is not a string"))),
+        };
+        let mut rows = BTreeMap::new();
+        for (n, entry) in entries.iter().enumerate() {
+            let n = n + 1;
+            let toml::Value::Table(entry) = entry else {
+                return Err(at(format!("mutation {n} is not a table")));
+            };
+            if let Some(key) = entry.keys().find(|key| {
+                !matches!(
+                    key.as_str(),
+                    "id" | "candidates" | "why" | "equivalent" | "missing"
+                )
+            }) {
+                return Err(at(format!("mutation {n}: unexpected key `{key}`")));
+            }
+            let id = string(entry, "id", n)?
+                .filter(|id| !id.is_empty())
+                .ok_or_else(|| at(format!("mutation {n} has no id")))?;
+            string(entry, "why", n)?;
+            string(entry, "equivalent", n)?;
+            match entry.get("missing") {
+                None => {}
+                Some(toml::Value::Table(missing)) => {
+                    for (key, value) in missing {
+                        if !matches!(key.as_str(), "start" | "rule" | "end") || !value.is_str() {
+                            return Err(at(format!(
+                                "mutation {id}: `missing` holds start, rule and end strings only, \
+                                 not `{key}`"
+                            )));
+                        }
+                    }
+                }
+                Some(_) => return Err(at(format!("mutation {id}: `missing` is not a table"))),
+            }
+            let Some(toml::Value::Array(listed)) = entry.get("candidates") else {
+                return Err(at(format!(
+                    "mutation {id}: `candidates` is not an array of program ids"
+                )));
+            };
+            let mut programs: Vec<String> = Vec::with_capacity(listed.len());
+            for program in listed {
+                let Some(program) = program.as_str() else {
+                    return Err(at(format!(
+                        "mutation {id}: `candidates` is not an array of program ids"
+                    )));
+                };
+                if programs.iter().any(|seen| seen == program) {
+                    return Err(at(format!(
+                        "mutation {id} lists the program {program} twice"
+                    )));
+                }
+                programs.push(program.to_owned());
+            }
+            if rows.insert(id.clone(), programs).is_some() {
+                return Err(at(format!("the mutation {id} is listed twice")));
+            }
+        }
+        if rows.is_empty() {
+            return Err(at("it lists no mutation".to_owned()));
+        }
+        Ok(Self {
+            path: path.to_path_buf(),
+            rows,
+        })
+    }
+
+    /// Every program some mutation's list names, each once (by mutation id, then list order).
+    #[must_use]
+    pub fn programs(&self) -> Vec<String> {
+        let mut seen = BTreeSet::new();
+        self.rows
+            .values()
+            .flatten()
+            .filter(|program| seen.insert(program.as_str()))
+            .cloned()
+            .collect()
+    }
 }
 
 /// Options of the `run` command.
@@ -622,6 +745,11 @@ pub struct RunOptions {
     /// `--poll-floor corpus|N`, with a selection only: the floor `P_max` of each mutant's bound of
     /// polls (module documentation, "A selection of programs"). `None`: the selection's own.
     pub poll_floor: Option<PollFloor>,
+    /// `--candidates FILE --no-sweep`, with [`ScheduleMode::Full`] only: each listed mutation runs
+    /// on its own candidate programs alone ([`Candidates`]). The union of the lists is the run's
+    /// selection of programs ([`RunOptions::selects_programs`]), and the listed ids are its `only`
+    /// (the command line fills it, and [`run_front`] where it is empty).
+    pub candidates: Option<Candidates>,
 }
 
 /// `run --poll-floor`: over what a selection's floor of polls `P_max` is taken, in place of the
@@ -650,10 +778,11 @@ impl PollFloor {
 }
 
 impl RunOptions {
-    /// Whether the run selects programs ([`RunOptions::programs`], [`RunOptions::programs_from`]).
+    /// Whether the run selects programs ([`RunOptions::programs`], [`RunOptions::programs_from`],
+    /// [`RunOptions::candidates`]).
     #[must_use]
     pub fn selects_programs(&self) -> bool {
-        !self.programs.is_empty() || self.programs_from.is_some()
+        !self.programs.is_empty() || self.programs_from.is_some() || self.candidates.is_some()
     }
 }
 
@@ -677,6 +806,7 @@ impl Default for RunOptions {
             programs_from: None,
             try_killers: Vec::new(),
             poll_floor: None,
+            candidates: None,
         }
     }
 }
@@ -976,6 +1106,10 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
 struct Selection {
     /// The selected programs that are candidates, by candidate index.
     candidates: BTreeSet<usize>,
+    /// Under `--candidates`, each mutation's own candidates, by mutation id, as candidate indices
+    /// ([`Candidates`]): the mutation being searched ([`Search::row`]) runs on these alone.
+    /// `None` for `--program` and `--programs-from`, whose selection is every mutation's.
+    per_row: Option<BTreeMap<String, BTreeSet<usize>>>,
     /// Every selected program's id, in corpus order.
     ids: Vec<String>,
     /// Every program of the corpus left out of the selection, by id: the run is that of a corpus
@@ -1065,6 +1199,18 @@ struct Search<'a, 's> {
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
     floor: u64,
+    /// Whether `--poll-floor N` explicitly supplied [`Self::floor`].
+    floor_given: bool,
+    /// Whether any `run_alone` call in this session ran with [`kink_campaign::WorkBudget::Unbounded`]
+    /// because the selection had no comparable baseline to calibrate a poll floor.
+    alone_unbounded: bool,
+    /// Whether the row currently being searched ran `run_alone` with no calibrated poll floor.
+    row_alone_unbounded: bool,
+    /// The mutation whose programs O and the waived phase hold now, under `--candidates`
+    /// ([`Selection::per_row`]): the row being searched, or, while a call is guessed for a later
+    /// row ([`Search::lead_job`], [`Search::live_compiles`]), that row ([`Search::at_row`]).
+    /// `None` outside a row: the selection's union.
+    row: std::cell::RefCell<Option<String>>,
     /// Each candidate's test case with the specification's oracles, assembled on first use.
     tests: Vec<Option<TestCase>>,
     mode: RunMode,

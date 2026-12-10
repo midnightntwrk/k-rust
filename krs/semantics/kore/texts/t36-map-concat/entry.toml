@@ -3,7 +3,7 @@ kind = "text"
 family = "collections"
 subject = "The value of _Map_: the union of two maps with disjoint keys, independent of the order of its arguments, and no value where the maps have a key in common."
 retro = ["A4"]
-rests_on = ["kk:t31-int-division"]
+rests_on = ["kk:t31-int-division", "kk:t34-collection-values", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:240 (K 7.1.337)", quote = "syntax Map ::= Map Map [left, function, hook(MAP.concat), symbol(_Map_), assoc, comm, unit(.Map), element(_|->_), index(0), format(%1%n%2)]" }

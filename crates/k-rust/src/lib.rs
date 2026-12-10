@@ -16,7 +16,7 @@ pub mod inner;
 pub mod kast;
 pub mod kompile;
 pub mod krun;
-mod lines;
+pub mod lines;
 pub mod llvm_wrap;
 /// The backend crate the facade [`backend`] is built on, with the features this build of
 /// `k_rust` enables.

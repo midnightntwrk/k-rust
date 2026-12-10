@@ -102,6 +102,7 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
             programs_from: None,
             try_killers: Vec::new(),
             poll_floor: None,
+            candidates: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),

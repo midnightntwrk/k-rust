@@ -19,15 +19,20 @@ one (kk:t35-set-concat-overlap [ruling]; its point SetItem(1) SetItem(1): no val
 The sentence. Its left side, concat(elem(1), elem(1)), is two sets with the item 1 in common: no value.
 Its right side, elem(1), is the set of 1, one element. An equality holds where its two sides denote one set
 of elements (kk:t11-eq-applies), and here one denotes none and the other one element, so the sentence is
-false, in every model: the text has no model. That is kk:t35-set-concat-overlap's own no model: its
-[ruling.kore] (3) is this argument at K = SetItem(x) ("the left side of the axiom has no value while the
-right side has one, and the equality fails"), and (4): a sentence of that meaning in another form than the
-erratum's (here a ground instance, not \equals(f(K, K), K) at a variable) stays in the theory with its own
-no model. It is not two values of one application (kk:t340-hook-eq-values): the left side has none.
-The end: no model, nomodel(kk:t35-set-concat-overlap). No unsettled entry bears.
+false, in every model: the text has no model. The no model is
+kk:t836-written-facts-no-denotation's, clause (c) in its hook form with the element given by the written
+equality's other side (t836 reason (6), "Through a hook"; k-rust-a8's Q39, 2026-12-11): K's text states
+concat to have no value there, and the written equality states it to be elem(1)'s set, which has an
+element. t35 states only the no value; it is the premise, recorded and not named. t35's own no model
+([ruling.kore] (3)) is at its erratum form \equals(f(K, K), K) and the forms logically equivalent to it
+((4)), and a ground instance is neither (contrast native/controls/c102-kerr-t35-implies-kept). It is not
+two values of one application (kk:t340-hook-eq-values): the left side has none.
+The end: no model, nomodel(kk:t836-written-facts-no-denotation). No unsettled entry bears.
 kore.k reads the ground sentence by the hooks (hbKeep, section 9, HOOKEQSET: hbList's set values, rule
 t35-hook-eq-set-overlap-void, then t35-hook-eq-set-void-fails and its mirror, the equality held once per
-applied operand) and answers nomodel before the start is read (hookVoidBy, section 5).
+applied operand) and marks concat's list (hookEqVoid, whose no model is t836's); it computes no such no
+model since P3CUT2 and answers unsupported(KK-WAVE0-S2-HOOK-EQ), which stands beside the [[p3]] record
+(expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11).
 What this control kills. t35-set-overlap-defined-taken (MUTATIONS.toml) gives two sets with an item in
 common their union, so the sentence holds, is dropped, and the run goes on to b(1, elem(2)) and
 b(2, elem(1)) where the text has no model. t35-set-void-named-t340-taken names the failure t340's, a
@@ -35,12 +40,12 @@ different id set.
 '''
 
 [[end]]
-nomodel = ["kk:t35-set-concat-overlap"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t35-set-concat-overlap"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
 under = "strict"
 evidence = "argued"

@@ -1,0 +1,27 @@
+[]
+module C5724-FEED3-T526-INT2MINT-WIDTH-INSTANCE
+  sort SortS{} []
+  // Int, and MInt at a sort parameter, by their sort hooks, as kompile 7.1.337 writes them
+  // (cases/c1341-mint-result-width, definition.kompile-7.1.337-haskell.kore:5554)
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortMInt{SortS0} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the width sort of MInt{64}, which carries its width (c1341's text, 7446)
+  sort Sort64{} [nat{}("64")]
+  // Int2MInt, MINT.integer by its hook, declared at {Width} as the library declares it (domains.md:2926;
+  // c1341's text, 6667-6680, without the location attributes)
+  hooked-symbol LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(SortInt{}) : SortMInt{SortWidth} [function{}(), functional{}(), hook{}("MINT.integer"), smt-hook{}("int2bv"), total{}()]
+  axiom{SortWidth, R} \exists{R} (Val:SortMInt{SortWidth}, \equals{SortMInt{SortWidth}, R} (Val:SortMInt{SortWidth}, LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(K0:SortInt{}))) [functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortMInt{Sort64{}}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortMInt{Sort64{}}), Lblc{}(Y0:SortMInt{Sort64{}})), Lblc{}(\and{SortMInt{Sort64{}}} (X0:SortMInt{Sort64{}}, Y0:SortMInt{Sort64{}}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(Y0:SortMInt{Sort64{}}))) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortMInt{Sort64{}}, Lblc{}(X0:SortMInt{Sort64{}})), \bottom{SortS{}}()) [constructor{}()]
+  // rule go => c(Int2MInt(5)), at MInt{64}, in kompile's form of a rewrite axiom (c1341's
+  // kore.txt:243-248, without the cells)
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(), \top{SortS{}}()),
+      \and{SortS{}} (Lblc{}(LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}}(\dv{SortInt{}}("5"))), \top{SortS{}}()))
+  []
+endmodule []

@@ -45,6 +45,8 @@ mod hookless_literals;
 mod issue_4114_overload;
 #[path = "backend/json_valid.rs"]
 mod json_valid;
+#[path = "backend/kequal_value_count.rs"]
+mod kequal_value_count;
 #[path = "backend/left_side_key.rs"]
 mod left_side_key;
 #[path = "backend/list_shared_subject_variables.rs"]

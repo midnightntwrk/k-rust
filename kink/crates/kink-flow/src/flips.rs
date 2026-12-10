@@ -334,6 +334,9 @@ pub(crate) fn retain_in_scope<J>(
     entry
         .occurrences
         .retain(|occurrence| scope.excludes_at(spec, &occurrence.sentence).is_none());
+    if let Some(sentences) = &mut entry.sentences {
+        sentences.retain(|sentence| scope.excludes_at(spec, sentence).is_none());
+    }
 }
 
 /// The `not_generated` value of `entry` where all of its intended edits change sentences
@@ -591,13 +594,20 @@ pub fn fill_from_row(item: &mut Value, row: &Value) {
 /// occurrences' values; every verdict field null and no run.
 #[must_use]
 pub fn item_value(entry: &DerivedEntry, occurrences: Vec<Value>) -> Value {
+    let seeded_sentences = entry
+        .sentences
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .map(|sentence| json!({"module": sentence.module, "index": sentence.index}))
+        .collect::<Vec<_>>();
     json!({
         "id": entry.id,
         "operator": entry.operator,
         "text": entry.text,
         "atom": entry.atom,
         "occurrences": occurrences,
-        "sentences": [],
+        "sentences": seeded_sentences,
         "status": null,
         "kink_status": null,
         "judge": null,

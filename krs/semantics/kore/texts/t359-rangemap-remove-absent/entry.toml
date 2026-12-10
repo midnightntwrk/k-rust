@@ -1,7 +1,7 @@
 id = "t359-rangemap-remove-absent"
 kind = "text"
 family = "collections"
-subject = "Removal from a range map at a range no part of which is present: M [ R <- undef ] and removeAll(M, S), here ([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))). Neither symbol is total, and each sentence speaks of a range all or part of which is present."
+subject = "Removal from a range map at a range no part of which is present: M [ R <- undef ] and removeAll(M, S), here ([0, 2) r|-> 1) [ [5, 7) <- undef ] and removeAll([0, 2) r|-> 1, SetItem([5, 7))). Neither symbol is total, and each operation's sentences speak of every range, present or not, removing the part of it that is present (reasons (2), (3))."
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:579 (K 7.1.337)", quote = '''syntax RangeMap ::= RangeMap "[" Range "<-" "undef" "]" [function, hook(RANGEMAP.removeRng), symbol(_r[_<-undef])]''' }
@@ -82,4 +82,4 @@ text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RA
 
 [[note]]
 implementation = "kore.k"
-text = "no-value and rest, struck 2026-11-28 (no K sentence reads either, and no implementation measured behaves as no-value), are no readings and take no reading id. no-value is worth keeping only as a probe mutant of native/kore.k, a removal with no value at a range none of which is present, killed by a control whose end is the map unchanged; it can be built once COLLSLICE gives kore.k a rule that computes the RANGEMAP removals (today no RANGEMAP hook passes h1Sym)."
+text = "no-value and rest, struck 2026-11-28 (no K sentence reads either, and no implementation measured behaves as no-value), are no readings and take no reading id. no-value is worth keeping only as a probe mutant of native/kore.k, a removal with no value at a range none of which is present, killed by a control whose end is the map unchanged. kore.k computes the RANGEMAP removals since lanes RANGE3 and RANGE4 (rules t359-remove and t359-remove-all, reached through kore.k section 12's cSigOf and collAt path, not h1Sym), and native/controls/c1407-rangebuf-t359-remove holds this entry's point and observes the removal's value, so the probe can be built and c1407 would kill it; it is not built (native/MUTATIONS.toml holds no t359 mutant)."

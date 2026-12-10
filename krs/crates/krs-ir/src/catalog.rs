@@ -1723,6 +1723,45 @@ macro_rules! __krs_builtin_operation_catalog {
                 result_sort: Bool,
                 functional: true
             }
+            /// `replaceAll(haystack, needle, replacement)` (`STRING.replaceAll`).
+            StringReplaceAll {
+                rust_module: string,
+                rust_name: replace_all,
+                description: "replace all string occurrences",
+                k_label: "replaceAll(_,_,_)_STRING-COMMON_String_String_String_String",
+                k_hook: Some("STRING.replaceAll"),
+                k_module: "STRING",
+                k_notation: $crate::BuiltinOperationNotation::Call { name: "replaceAll" },
+                argument_sorts: [String, String, String],
+                result_sort: String,
+                functional: true
+            }
+            /// `String2Base(s, base)` (`STRING.string2base`), partial on invalid radix or digits.
+            StringToIntBase {
+                rust_module: string,
+                rust_name: to_int_base,
+                description: "radix string to integer",
+                k_label: "String2Base(_,_)_STRING-COMMON_Int_String_Int",
+                k_hook: Some("STRING.string2base"),
+                k_module: "STRING",
+                k_notation: $crate::BuiltinOperationNotation::Call { name: "String2Base" },
+                argument_sorts: [String, Int],
+                result_sort: Int,
+                functional: true
+            }
+            /// `Base2String(n, base)` (`STRING.base2string`), partial on radix outside `2..=36`.
+            StringFromIntBase {
+                rust_module: string,
+                rust_name: from_int_base,
+                description: "integer to radix string",
+                k_label: "Base2String(_,_)_STRING-COMMON_String_Int_Int",
+                k_hook: Some("STRING.base2string"),
+                k_module: "STRING",
+                k_notation: $crate::BuiltinOperationNotation::Call { name: "Base2String" },
+                argument_sorts: [Int, Int],
+                result_sort: String,
+                functional: true
+            }
             /// `String2Bytes` (`BYTES.string2bytes`): one byte per code point, each below 256, as
             /// amendment AM-1 of k-rust's `docs/amendments.md` reads `domains.md`.
             BytesFromString {
@@ -2548,6 +2587,7 @@ impl BuiltinOperation {
                 | Self::StringLength
                 | Self::StringFromInt
                 | Self::StringFromBool
+                | Self::StringReplaceAll
                 | Self::KEqualEq
                 | Self::KEqualNe
         )
@@ -2849,6 +2889,10 @@ impl BuiltinOperation {
             operand: 0,
             texts: &["true", "false"],
         }];
+        const RADIX: [DomainFact; 2] = [
+            DomainFact::AtMost(DomainTerm::Int(2), DomainTerm::Operand(1)),
+            DomainFact::AtMost(DomainTerm::Operand(1), DomainTerm::Int(36)),
+        ];
         match self {
             Self::IntTDiv | Self::IntTMod | Self::IntEDiv | Self::IntMod => {
                 OperationDomain::Where(&NONZERO_DIVISOR)
@@ -2871,8 +2915,12 @@ impl BuiltinOperation {
             Self::StringChr => OperationDomain::Where(&CODE_POINT),
             Self::StringOrd => OperationDomain::Where(&ONE_CODE_POINT),
             Self::StringToBool => OperationDomain::Where(&BOOLEAN_TEXT),
+            Self::StringFromIntBase => OperationDomain::Where(&RADIX),
             Self::StringToInt => OperationDomain::Untested(
                 "defined on a decimal integer's text only, which no builtin tests",
+            ),
+            Self::StringToIntBase => OperationDomain::Untested(
+                "defined on a radix integer's text with base in 2..=36 only, which no builtin tests",
             ),
             Self::BytesFromIntNoLen | Self::BytesFromString => OperationDomain::Untested(
                 "defined by the prelude's equations, whose domain KRS does not restate",
@@ -3817,6 +3865,126 @@ impl CollectionApplication for SetOperation {
         SetOperation::facade_marker(self)
     }
 }
+
+/// Per-operation facts for a total conversion between an unhooked `[token]` sort and `String`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TokenOperationSpec {
+    /// Rust module under `k::builtin`.
+    pub rust_module: &'static str,
+    /// Rust marker name under `k::builtin::token`.
+    pub rust_name: &'static str,
+    /// Author-facing description used in diagnostics.
+    pub description: &'static str,
+    /// K hook name (`STRING.token2string` or `STRING.string2token`).
+    pub k_hook: &'static str,
+    /// Pinned KORE/K symbol name when specialized to `BuiltinSort::Id`.
+    pub id_k_label: &'static str,
+    /// K surface function name when specialized to `BuiltinSort::Id`.
+    pub id_k_name: &'static str,
+    /// Pinned K prelude module providing the `Id` operation (`ID`).
+    pub id_k_module: &'static str,
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __krs_token_operation_catalog {
+    ($callback:path) => {
+        $callback! {
+            rust_module: token;
+            /// Convert an unhooked `[token]` sort value to its `String` text (`STRING.token2string`).
+            ToString {
+                rust_name: to_string,
+                description: "token to string conversion",
+                k_hook: "STRING.token2string",
+                id_k_label: "Id2String(_)_ID-COMMON_String_Id",
+                id_k_name: "Id2String",
+                id_k_module: "ID"
+            }
+            /// Construct an unhooked `[token]` sort value from a `String` (`STRING.string2token`).
+            FromString {
+                rust_name: from_string,
+                description: "string to token conversion",
+                k_hook: "STRING.string2token",
+                id_k_label: "String2Id(_)_ID-COMMON_Id_String",
+                id_k_name: "String2Id",
+                id_k_module: "ID"
+            }
+        }
+    };
+}
+
+macro_rules! define_token_operations {
+    (
+        rust_module: $module:ident;
+        $(
+            $(#[$meta:meta])*
+            $variant:ident {
+                rust_name: $name:ident,
+                description: $description:literal,
+                k_hook: $k_hook:literal,
+                id_k_label: $id_k_label:literal,
+                id_k_name: $id_k_name:literal,
+                id_k_module: $id_k_module:literal
+            }
+        )*
+    ) => {
+        /// Total conversions between an unhooked `[token]` sort (`Id` or `#[k::token]` struct)
+        /// and K's `String` sort (`STRING.token2string` and `STRING.string2token`).
+        #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+        #[serde(rename_all = "snake_case")]
+        pub enum TokenOperation {
+            $($(#[$meta])* $variant,)*
+        }
+
+        impl TokenOperation {
+            /// Complete token-conversion catalog in stable order.
+            pub const ALL: [Self; [$(stringify!($variant)),*].len()] = [$(Self::$variant),*];
+
+            /// Returns the pinned token-conversion specification.
+            #[must_use]
+            pub const fn spec(self) -> &'static TokenOperationSpec {
+                match self {
+                    $(Self::$variant => {
+                        const SPEC: TokenOperationSpec = TokenOperationSpec {
+                            rust_module: stringify!($module),
+                            rust_name: stringify!($name),
+                            description: $description,
+                            k_hook: $k_hook,
+                            id_k_label: $id_k_label,
+                            id_k_name: $id_k_name,
+                            id_k_module: $id_k_module,
+                        };
+                        &SPEC
+                    },)*
+                }
+            }
+
+            /// Returns the Rust facade marker path.
+            #[must_use]
+            pub const fn facade_marker(self) -> FacadeMarker {
+                let spec = self.spec();
+                FacadeMarker {
+                    module: spec.rust_module,
+                    name: spec.rust_name,
+                }
+            }
+
+            /// Both `STRING.token2string` and `STRING.string2token` are total in K.
+            #[must_use]
+            pub const fn is_total(self) -> bool {
+                true
+            }
+
+            /// Both token conversions are total over their sorts.
+            #[must_use]
+            pub const fn domain(self) -> OperationDomain {
+                OperationDomain::Total
+            }
+        }
+    };
+}
+
+__krs_token_operation_catalog!(define_token_operations);
 
 /// A collection sort whose operations a collection method can denote: K's
 /// `Map`, `List` and `Set`.

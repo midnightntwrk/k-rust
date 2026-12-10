@@ -1965,6 +1965,7 @@ impl<'a> TermBuilder<'a> {
         )?;
         let cfg = self.cfg;
         let facade = self.facade;
+        let imports = self.lexical_import_items();
         let owner = application.head();
         let types = instance.iter().map(krs_syntax::TermSort::ty);
         let check_fn = format_ident!(
@@ -1978,6 +1979,7 @@ impl<'a> TermBuilder<'a> {
             #[doc(hidden)]
             #[allow(dead_code)]
             fn #check_fn() {
+                #imports
                 let _: ::core::marker::PhantomData<#owner<#(#types),*>>;
             }
         });
@@ -2001,6 +2003,7 @@ impl<'a> TermBuilder<'a> {
                 #(#cfg)*
                 #[doc(hidden)]
                 fn #key_fn() -> ::core::any::TypeId {
+                    #imports
                     ::core::any::TypeId::of::<#generated>()
                 }
             });
@@ -2037,6 +2040,7 @@ impl<'a> TermBuilder<'a> {
         let label = format!("`{alias}` is a `k::Term<..>` alias; did you mean `{marker}`?");
         let cfg = self.cfg;
         let facade = self.facade;
+        let imports = self.lexical_import_items();
         let ty = sort.ty();
         let check_fn = format_ident!(
             "__krs_rule_instance_marker_{:016x}_{}",
@@ -2055,6 +2059,7 @@ impl<'a> TermBuilder<'a> {
             #[doc(hidden)]
             #[allow(dead_code)]
             fn #check_fn() {
+                #imports
                 #[diagnostic::on_unimplemented(message = #message, label = #label)]
                 trait __KrsTurbofishSortMarker {}
                 impl __KrsTurbofishSortMarker for #facade::__KrsTurbofishMarker {}

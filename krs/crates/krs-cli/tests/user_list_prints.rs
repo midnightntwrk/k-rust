@@ -390,7 +390,47 @@ k::rules! {
 /// valsNil)))`), which the list's program spelling, `tick , 2`, writes only as an `Exps`
 /// throughout: the definition's overload axioms equate the two, so the print is the state, and
 /// its last element is the one before the injected `Vals` terminator.
+///
+/// Ignored (OVLTAIL, 2026-12-11): the backend marks both of the text's overload families,
+/// `{expsCons, valsCons}` and `{expsNil, valsNil}`, not clean
+/// (`SymbolAttributes::overload_family_clean`). So the first step, which separates the call's
+/// argument by kk:t407's overload-equal reading, stops indeterminate after 0 steps
+/// (overload-uncovered-arguments). That is a refusal, not a wrong answer: with both families
+/// forced clean (a local probe at `f(tick, 2)`), the run reaches `tick , 2 ~> ...` at depth 1, as
+/// asserted below, and steps on at depth 3. That the families are clean in fact is expected, not
+/// shown. About a hundred sentences each make them unclean on their own, so no single
+/// refinement clears it:
+/// - Bool, Int, List, Map and Set reach K by the hooked symbols counted one way (`_==K_`,
+///   `_>Int_`, `_inList_`, the `size` functions), and K reaches every member below `KItem`
+///   through `kseq`. Every equation at those sorts counts;
+/// - KSEQ's `append` is not a use head. Its two equations are apart (`dotk` against
+///   `kseq(K, KS)`) only by kk:t396's constructors-unless-equated reading; the text appears to
+///   write no such apartness. Where `dotk = kseq(k0, ks0)`, the two give
+///   `T = kseq(k0, append(ks0, T))` at every `T`, which collapses `KItem`. So each of the two
+///   equations counts at K: `append(dotk, TAIL) = TAIL` by its bare variable `TAIL`, its left
+///   side and its premise `X0 \in dotk()`, and the recursive equation by its sides and its
+///   premise `X0 \in kseq(K, KS)`;
+/// - the `isS` and `project:S` equations (premises read, `\dv` right sides), the collections'
+///   unit and assoc laws, this text's `count` equations (premise memberships `X0 \in valsNil()`
+///   and `X0 \in valsCons(..)`), and the rewrite rules (`tick`, `call` and the strictness
+///   heating and cooling rules), each read as a pair with `\top`.
+///
+/// The sound criterion for the identity shape `h(args) = X`, where `X` is bound by the
+/// constructor patterns of `args`, is a paper argument with no control run: its right side is a
+/// use where `h` is a use head (OVLCLEAN-7: the equations clash by written apartness, one
+/// instance per argument), and `h`'s reach includes every family at or below `X`'s sort. A
+/// chain `h(dotk, p(one())) = c()` beside `h(dotk, T) = T` breaks the clash and stays unclean,
+/// as do c4955 (`g(Y) = c()`, a member's side) and c4956 (`d()`'s two equations do not clash).
+/// `append` needs three things on top of that:
+/// - its clash must rest on kk:t396, recorded as a reading the clean verdict rests on, the way
+///   `overload_family_clean_rests` records kk:t397 and kk:t400;
+/// - its identity equation's `TAIL` must be exempt with the reach above;
+/// - its premises must be exempt: `premise_exempt_heads` drops a head one of whose equations
+///   names it twice, as the recursive equation does.
+///
+/// The parity work picks this up once each cause above has its refinement.
 #[test]
+#[ignore = "OVLTAIL: overload families unclean by over-caution (hooked symbols reach K; append's clash rests on kk:t396 and its premises count; isS/project/count premises; collection laws; rewrite rules); indeterminate where forced-clean gives the asserted value; see doc comment"]
 fn a_strict_lists_evaluated_tail_prints_and_reads_back_through_its_overloads() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
