@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c5906-krules2-t13-walked-link-one-value (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5906-KRULES2-T13-WALKED-LINK-ONE-VALUE"
+argument = '''
+The text: go, d, a and c(S) at SortS{}, constructors with kompile's marks and axioms (one value each,
+no confusion, c one-to-one, S's no junk); f and g functions of S, f with its functional axiom written,
+g with no one-value fact and no equation; f's one equation f(X0) = g(X0) at X0 = a, a bare right side;
+the rewrite axioms go => c(f(a)) and c(X) => d. The start is go.
+The value of f(a). f's equation applies at a (its premise X0 = a holds, kk:t11-eq-applies) and states
+f(a) = g(a) (introduction-to-matching-logic.tex:880-885): f(a) and g(a) are one set in every model.
+f's functional axiom states that f(a) is exactly one element. So g(a) is that one element, which no
+sentence names: g(a) is a member of kk:t13-fn-no-equation's C linked to a member a one-value fact
+covers, and every such member has exactly one value (t13 [ruling.kore], "Where a one-value fact ...
+covers a member, every member linked to it has exactly one value"), the point of
+kk:t14-total-no-equation, never open. No reading of t13 bears: its readings part only members no
+one-value fact covers or links to.
+The step. go's rule gives c(f(a)), one element (c one value, f(a) one element), whose value is c of
+that element; c(X) => d applies at it with X that element, and gives d. d's own rules: none applies (d
+is apart from go and from every c-term), so d is final (kk:t06-final-configuration). The end {d}. The
+count readings (kk:t397-functional-attribute-alone, kk:t400-ctor-functional,
+kk:t493-injective-attribute-alone) do not part it: where the c term written by go's rule denotes two
+elements, each steps to d, and d is one element under every reading.
+What this control tells. kore.k reads the link along the walk (kore.k section 7, memberVal's linkPush
+and settledAt, rule [t13-link-walked-one-value]: k-rust-a8, 2026-12-11, DEEPREVIEW Q42 (b), K29-02):
+g(a) is the residual marked defined, naming no value, so c(X) => d drops it and the end is {d}.
+Before KRULES2 g(a) was [t13-rest]'s residual of unknown definedness, and the step that drops it
+wrote its definedness as the end's condition (rule t13-rest-dropped, as at c2080-dropres-residual-dropped):
+d under \ceil(g(a)). The mutation t13-link-walked-dropped-taken, that answer again, differs from {d}:
+this control kills it by value.
+'''
+
+[[end]]
+finals = ["Lbld{}()"]

@@ -1128,6 +1128,30 @@ misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an appl
   replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => residual(F, Vs, resUnnamed)"
 
 [[mutation]]
+id = "t13-link-walked-dropped-taken"
+misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-walked-one-value]; k-rust-a8, 2026-12-11, DEEPREVIEW Q42 (b), K29-02): a member of kk:t13-fn-no-equation's C reached along the walk through the bare right side of a member a one-value fact covers is read as [t13-rest]'s residual of unknown definedness, as if no link covered it. Against t13 [ruling.kore] ("Where a one-value fact ... covers a member, every member linked to it has exactly one value"): the applying equation states the two members one set, and the covered one is one element. The edit marks the linked residual resUnknown in place of resUnnamed, kore.k's answer before KRULES2. native/controls/c5906-krules2-t13-walked-link-one-value kills it by value: go => c(f(a)), c(X) => d, f(a) = g(a) with f's functional axiom written and g uncovered; the end {d}; taken, the dropped residual's definedness becomes the end's condition (rule t13-rest-dropped), d under \ceil(g(a)).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t13-link-walked-one-value]: linkedBy(false, false, F:KoreSymbolId, Vs:KorePatterns) => residual(F, Vs, resUnnamed)'''
+  replace = '''rule [t13-link-walked-one-value]: linkedBy(false, false, F:KoreSymbolId, Vs:KorePatterns) => residual(F, Vs, resUnknown)'''
+
+[[mutation]]
+id = "t13-link-cut-dropped-taken"
+misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-cut-one-value]; DEEPREVIEW Q42 (b)): at a cycle cut back to a covered application (a member X(Vs), neither covered nor marked, whose bare right side applies an application being evaluated that a one-value fact covers or a link marks), the cut member is read as adding nothing, so X(Vs) falls to [t13-rest]'s residual of unknown definedness. Against t13 [ruling.kore]: the member states X(Vs) equal to the covered application, so X(Vs) has exactly one value. The edit takes the cut as at an uncovered target (memberValBy at true, evNoMember). Killer: none counts (listed as missing): the cut is reached only where the covered application re-enters X under a context (f(a) = s(g(a)), g(a) = f(a)), and no control inside the boundary holds that shape yet.'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t13-link-cut-one-value]: memberValCut(true, _, _, Stk, _, _) => cutLinked(topOf(Stk))'''
+  replace = '''rule [t13-link-cut-one-value]: memberValCut(true, Cx, Sg, Stk, Th, Q:KorePattern) => memberValBy(true, Cx, Sg, Stk, Th, Q)'''
+
+[[mutation]]
+id = "t13-link-unwalked-residual-taken"
+misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-unwalked-ticket]; DEEPREVIEW Q42 (b)): at [t13-rest], an application whose symbol is reached from a covered symbol through the heads of equations' bare right sides, a link the walk did not go along, keeps the residual of unknown definedness. Against Q42 (b): the application may be a member of t13's C linked to a covered one, which has exactly one value, and kore.k does not find the link (no backward matching), so it answers the ticket KK-EQ-LINK rather than a possibly wrong end. The edit keeps the residual. No value can tell it: where the residual is right it equals the baseline's value, and where it is wrong the baseline answers the ticket, an unsupported end; equivalent by value (a soundness gate, like KDRENAME4's ticket-only mutations). Killer: none counts (listed as missing).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t13-link-unwalked-ticket]: linkRestBy(true, _) => evStop(unsupported(ticketLinkUnwalked()))'''
+  replace = '''rule [t13-link-unwalked-ticket]: linkRestBy(true, E) => E'''
+
+[[mutation]]
 id = "t423-condnf-interim-taken"
 misunderstanding = "where a ground left side meets a state whose heads differ and the match rests on an inspected unnamed value (kk:t13-fn-no-equation's residual under rest, kk:t14-total-no-equation's unnamed value) or on the apart fact no sentence states (kk:t423-unstated-fact-conditional-end), the run has no end kore.k can write, and it answers the interim ticket of the verdict, KK-EQ-SILENT or KK-WAVE0-L3-UNSTATED (against t423, settled: the end is one finals list whose patterns carry the undecided match as a condition, the same in every model, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's ruling of 2026-11-28, which writes it: W1 the state cut by the left side, W2 the successor under \\ceil of the left side met with the state; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t423-condnf-verdict (kore.k section 5b), which makes no split. native/controls/c13-t13-uncovered and c24-self-equation (KK-EQ-SILENT against the one W1 final), c14-t14-silent (the same), c85-kplain-apart-unstated (KK-WAVE0-L3-UNSTATED against the one W1 final) and texts/t423-unstated-fact-conditional-end (KK-WAVE0-L3-UNSTATED against its two finals) kill it, krust krun of the mutant's own kcompile (KDCONDEND)"
   [[mutation.edit]]

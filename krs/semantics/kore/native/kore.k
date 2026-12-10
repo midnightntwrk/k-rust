@@ -12314,12 +12314,14 @@ module KORE-NATIVE
                   | ticketCycle()           [function, total, symbol(ticketCycle)]
                   | ticketOffForm()         [function, total, symbol(ticketOffForm)]
                   | ticketSilent()          [function, total, symbol(ticketSilent)]
+                  | ticketLinkUnwalked()    [function, total, symbol(ticketLinkUnwalked)]
                   | ticketEndsUndecided()   [function, total, symbol(ticketEndsUndecided)]
   rule ticketEqS1()          => "KK-EQ-S1"
   rule ticketNoModel()       => "KK-EQ-NO-MODEL"
   rule ticketCycle()         => "KK-EQ-CYCLE"
   rule ticketOffForm()       => "KK-EQ-OFF-FORM"
   rule ticketSilent()        => "KK-EQ-SILENT"
+  rule ticketLinkUnwalked()  => "KK-EQ-LINK"
   rule ticketEndsUndecided() => "KK-EQ-ENDS-UNDECIDED"
   // KK-INVARIANT-OFF-SORT (CASTS1, k-rust-a8's ruling 1 of 2026-12-04): an entry of the symbol map
   // (<symbols>, readSentences) that is no SymDecl, met by a reader whose result can carry a ticket
@@ -14597,7 +14599,7 @@ module KORE-NATIVE
   rule nonExecOnly(.List) => .List
   rule nonExecOnly(ListItem(E:EqAx) Es) => #if isNonExec(E) #then ListItem(E) nonExecOnly(Es) #else nonExecOnly(Es) #fi
   rule valued(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
-    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(nonExecInOrder(), Cx, Sg, Stk, F, Vs, Es))))
+    => settledAt(covLink(`kore'App`(F, .KoreSorts, Vs)) in Stk, Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(nonExecInOrder(), Cx, Sg, Stk, F, Vs, Es))))
   syntax EvRes ::= ordered(Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ordered)]
   rule ordered(true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => walk(Cx, Sg, Stk, F, Vs, Es, noLeast)
   rule ordered(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
@@ -14612,6 +14614,18 @@ module KORE-NATIVE
   rule oneOf(Cx, vals(L)) => onlyValue(Cx, distinct(L, .List))
   rule oneOf(_, E) => E requires notBool isValue(E)
   rule settled(Cx, F:KoreSymbolId, Vs:KorePatterns, evNoMember) => uncovered(Cx, F, Vs)
+  // A walked link (covLink on Stk, memberVal below): where the equations fix no value, the linked
+  // member's one value no sentence names (DEEPREVIEW Q42 (b)); a sentence kore.k does not read keeps its
+  // ticket, and the member's own one-value fact gives the unnamed application as before.
+  syntax EvRes ::= settledAt(Bool, Ctx, KoreSymbolId, KorePatterns, EvRes) [function, total, symbol(settledAt)]
+                 | linkedBy(Bool, Bool, KoreSymbolId, KorePatterns)       [function, total, symbol(linkedBy)]
+  rule settledAt(false, Cx, F:KoreSymbolId, Vs:KorePatterns, E) => settled(Cx, F, Vs, E)
+  rule settledAt(true, Cx, F:KoreSymbolId, Vs:KorePatterns, evNoMember)
+    => linkedBy(cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy, F, Vs)
+  rule settledAt(true, Cx, F:KoreSymbolId, Vs:KorePatterns, E) => settled(Cx, F, Vs, E) requires E =/=K evNoMember
+  rule linkedBy(true, _, _, _) => evStop(unsupported(ticketOffForm()))
+  rule linkedBy(false, true, F:KoreSymbolId, Vs:KorePatterns) => unnamedValue(F, Vs)
+  rule [t13-link-walked-one-value]: linkedBy(false, false, F:KoreSymbolId, Vs:KorePatterns) => residual(F, Vs, resUnnamed)
   // No value by the equations: no model where F's one value is stated; else no value, at a symbol
   // of kk:t801-injective-function-symbol's point too, whose default injectivity-unless-equated
   // states no value at any argument (section 3, "the decided defaults"; unique-output, an
@@ -15145,7 +15159,60 @@ module KORE-NATIVE
   rule meetJd(jStop(E)) => E
   rule meetJd(_) => evStop(unsupported(ticketEqS1())) [owise]
   rule memberVal(Cx, Sg, Stk, Th, Q:KorePattern)
-    => memberValBy(selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))), Cx, Sg, Stk, Th, Q)
+    => memberValAt(Cx, Sg, Stk, Th, Q, evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q)))
+  // The one value passed down a link (kk:t13-fn-no-equation [ruling.kore] :113; k-rust-a8, 2026-12-11,
+  // DEEPREVIEW Q42 (b), K29-02). Where a one-value fact covers a member f(Vs) of t13's C (oneValueWhy),
+  // every member linked to it has exactly one value: an equation of the least number that applies at a
+  // member states its equality with the member its bare right side applies, so the linked members are
+  // one set, and the covered one is one element. Linked here means along the walk, the members the
+  // evaluation reaches through bare right sides:
+  //   - walked: a member whose application is covered (its own fact, or a link mark) and whose bare
+  //     right side applies a function symbol g at argument values Ws marks g(Ws) as linked
+  //     (covLink, pushed on Stk beside the applications being evaluated; linkPush). Where g(Ws)'s own
+  //     equations then fix no value (settledAt), g(Ws) is the linked member's one value no sentence
+  //     names: the residual marked resUnnamed (residual, section 7; read as defined and as naming no
+  //     value), never [t13-rest]'s residual of unknown definedness (rule [t13-link-walked-one-value]).
+  //     Where g has its own one-value fact the point is t14's as before (unnamedValue).
+  //   - the cut: a member whose bare right side applies a covered application already being evaluated
+  //     (selfRef, a cycle back to it), at a member X(Vs) not covered and not marked, states X(Vs) equal
+  //     to that covered application: X(Vs) is one element no sentence names, the residual marked
+  //     resUnnamed (rule [t13-link-cut-one-value]). A cut at an uncovered target, or at a member that is
+  //     covered or marked (its own settle decides), adds nothing as before (memberValBy).
+  // Only a member's bare right side links (bareRhs: no context, an ensures of \top at most), never an
+  // argument, a premise or a right side under a context, which t13 puts outside its point.
+  // The limit (Q42 (b)): a link the walk does not go along, g(Ws) evaluated on its own beside a covered
+  // symbol's equation whose bare right side applies g, is not found by matching the equations backwards;
+  // [t13-rest] answers a ticket there instead of the residual (linkRest, below).
+  syntax EvRes ::= memberValAt(Ctx, Map, List, Map, KorePattern, EvArgs)      [function, total, symbol(memberValAt)]
+                 | memberValCut(Bool, Ctx, Map, List, Map, KorePattern)       [function, total, symbol(memberValCut)]
+                 | cutLinked(KItem)                                           [function, total, symbol(cutLinked)]
+  syntax KItem ::= covLink(KorePattern) [symbol(covLink)]   // a Stk item: this application is linked to a covered member
+                 | "noApp" [symbol(noApp)]   // no application: topOf and appAt where none stands
+  syntax Bool ::= linkCov(Ctx, List, KItem) [function, total, symbol(linkCov)]
+  syntax KItem ::= topOf(List) [function, total, symbol(topOf)]
+                 | appAt(KorePattern, EvArgs) [function, total, symbol(appAt)]
+  syntax List ::= linkPush(Ctx, List, KorePattern, EvArgs) [function, total, symbol(linkPush)]
+  rule topOf(_ ListItem(P:KorePattern)) => P
+  rule topOf(_) => noApp [owise]
+  rule appAt(`kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), argVals(Ws)) => `kore'App`(G, .KoreSorts, Ws)
+  rule appAt(_, _) => noApp [owise]
+  rule linkCov(Cx, Stk, `kore'App`(F:KoreSymbolId, .KoreSorts, Vs:KorePatterns))
+    => oneValueWhy(cxFa(Cx), F) ==K noWhy orBool covLink(`kore'App`(F, .KoreSorts, Vs)) in Stk
+  rule linkCov(_, _, _) => false [owise]
+  rule linkPush(Cx, Stk, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), argVals(Ws))
+    => Stk ListItem(covLink(`kore'App`(G, .KoreSorts, Ws)))
+    requires fnSym(cxSy(Cx), cxAt(Cx), G) andBool linkCov(Cx, Stk, topOf(Stk))
+  rule linkPush(_, Stk, _, _) => Stk [owise]
+  rule memberValAt(Cx, Sg, Stk, Th, Q:KorePattern, A:EvArgs)
+    => memberValCut(linkCov(Cx, Stk, appAt(bareRhs(Q), A)) andBool notBool linkCov(Cx, Stk, topOf(Stk)), Cx, Sg, Stk, Th, Q)
+    requires selfRef(Cx, Stk, bareRhs(Q), A)
+  rule memberValAt(Cx, Sg, Stk, Th, Q:KorePattern, A:EvArgs)
+    => memberValBy(false, Cx, Sg, linkPush(Cx, Stk, bareRhs(Q), A), Th, Q)
+    requires notBool selfRef(Cx, Stk, bareRhs(Q), A)
+  rule memberValCut(false, Cx, Sg, Stk, Th, Q:KorePattern) => memberValBy(true, Cx, Sg, Stk, Th, Q)
+  rule [t13-link-cut-one-value]: memberValCut(true, _, _, Stk, _, _) => cutLinked(topOf(Stk))
+  rule cutLinked(`kore'App`(X:KoreSymbolId, .KoreSorts, Vs:KorePatterns)) => residual(X, Vs, resUnnamed)
+  rule cutLinked(_) => evStop(unsupported(ticketUnbuilt())) [owise]   // the top of Stk is an application wherever a member is valued: no run reaches it
   // Dispatch by rule, not #if: a branch holding the context is never left for a backend to skip.
   syntax EvRes ::= memberValBy(Bool, Ctx, Map, List, Map, KorePattern) [function, total, symbol(memberValBy)]
   rule memberValBy(true, _, _, _, _, _) => evNoMember
@@ -15220,8 +15287,45 @@ module KORE-NATIVE
   // and any-member (the one unnamed element, t13-any-member-taken).
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
-    => uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
-                   symHas(cxAt(Cx), F, #token("functional", "KoreId")), symHas(cxAt(Cx), F, #token("total", "KoreId")))
+    => linkRest(Cx, F, uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
+                   symHas(cxAt(Cx), F, #token("functional", "KoreId")), symHas(cxAt(Cx), F, #token("total", "KoreId"))))
+  // [t13-rest]'s residual of unknown definedness where a link the walk did not go along may cover f
+  // (k-rust-a8, 2026-12-11, DEEPREVIEW Q42 (b), K29-02): f is reached from a symbol whose one-value fact
+  // is written (oneValueWhy) through the heads of its equations' bare right sides (the symbol-level
+  // test the ruling names, no matching; taken transitively, since a member linked to a covered one
+  // covers the members linked to it), so f's application may be a member of t13's C linked to a covered
+  // one, which has exactly one value, and the residual of unknown definedness would be a wrong end. It
+  // answers the ticket KK-EQ-LINK instead, giving up a plain final the residual got right (Q42's
+  // price). A walked link never reaches here (settledAt above). Only the equations' bare right sides
+  // are read: a covered symbol's written \equals that is no equation axiom is not (a limit).
+  syntax EvRes ::= linkRest(Ctx, KoreSymbolId, EvRes)  [function, total, symbol(linkRest)]
+                 | linkRestBy(Bool, EvRes)             [function, total, symbol(linkRestBy)]
+  rule linkRest(Cx, F:KoreSymbolId, evNeeds(pResid(P:KorePattern), ListItem(resUnknown)))
+    => linkRestBy(linkReach(Cx, F), evNeeds(pResid(P), ListItem(resUnknown)))
+  rule linkRest(_, _, E) => E [owise]
+  rule [t13-link-unwalked-ticket]: linkRestBy(true, _) => evStop(unsupported(ticketLinkUnwalked()))
+  rule linkRestBy(false, E) => E
+  syntax Bool ::= linkReach(Ctx, KoreSymbolId) [function, total, symbol(linkReach)]
+  syntax Set  ::= linkClose(Ctx, List, Set)    [function, total, symbol(linkClose)]   // to visit, seen
+  syntax List ::= linkRoots(Ctx, List)         [function, total, symbol(linkRoots)]
+                | bareHeads(Ctx, List)         [function, total, symbol(bareHeads)]
+                | bareHeadOf(Ctx, KorePattern) [function, total, symbol(bareHeadOf)]
+  syntax Map  ::= cxEqMap(Ctx)                 [function, total, symbol(cxEqMap)]
+  rule cxEqMap(ectx(_, E, _, _, _)) => E
+  rule linkReach(Cx, F:KoreSymbolId) => F in linkClose(Cx, linkRoots(Cx, keys_list(cxEqMap(Cx))), .Set)
+  rule linkRoots(_, .List) => .List
+  rule linkRoots(Cx, ListItem(S:KoreSymbolId) L)
+    => #if fnSym(cxSy(Cx), cxAt(Cx), S) andBool oneValueWhy(cxFa(Cx), S) ==K noWhy #then bareHeads(Cx, cxEqs(Cx, S)) #else .List #fi linkRoots(Cx, L)
+  rule linkRoots(Cx, ListItem(_) L) => linkRoots(Cx, L) [owise]
+  rule linkClose(_, .List, Sn) => Sn
+  rule linkClose(Cx, ListItem(G) W, Sn) => linkClose(Cx, W, Sn) requires G in Sn
+  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W bareHeads(Cx, cxEqs(Cx, G)), Sn SetItem(G)) requires notBool G in Sn
+  rule linkClose(Cx, ListItem(_) W, Sn) => linkClose(Cx, W, Sn) [owise]
+  rule bareHeads(_, .List) => .List
+  rule bareHeads(Cx, ListItem(eqn(_, _, _, _, Q:KorePattern, _)) L) => bareHeadOf(Cx, bareRhs(Q)) bareHeads(Cx, L)
+  rule bareHeads(Cx, ListItem(_) L) => bareHeads(Cx, L) [owise]
+  rule bareHeadOf(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns)) => ListItem(G) requires fnSym(cxSy(Cx), cxAt(Cx), G)
+  rule bareHeadOf(_, _) => .List [owise]
   // Each test is made, and the first that holds decides (dispatch by rule, not #if).
   syntax EvRes ::= uncoveredBy(KoreSymbolId, KorePatterns, Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
   rule uncoveredBy(_, _, true, _, _, _) => evStop(unsupported(ticketOffForm()))
