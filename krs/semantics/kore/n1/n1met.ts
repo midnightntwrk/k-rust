@@ -17,7 +17,9 @@
 //   - native/BOUNDARY.toml: each program's boundary verdict;
 //   - native/controls/*/end.toml: each control's strict [[end]] block and [default_end];
 //   - n1/N1.json (rows' `entries`, the entries whose claims rule the row) and n1/REAL-CENSUS.json
-//     (per construct, how many inside reference outputs use it): the construct-to-point mapping.
+//     (per construct, how many inside reference outputs use it): the construct-to-point mapping;
+//   - n1/NO-CONSTRUCT.toml: the entries whose point no construct of a kompiled text carries, each
+//     with its reason (README.md, "N1: open points met").
 // No KORE or K is read, printed or compared: ends are classified by their TOML keys, kore.k's answer
 // by the run document's `facts.kind`, and ids are compared whole. A point's id and a reading id are
 // composed from the registry row's fields (`kk:` + entry [+ `/` + point] + `#` + reading), never cut
@@ -102,11 +104,26 @@ function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
 // ---------------------------------------------------------------------------------------------------
 // Reach: the construct-to-point mapping.
 
-type Reach = 'claims-inside' | 'claims-outside-only' | 'claims-unused' | 'unmapped'
+type Reach = 'claims-inside' | 'claims-outside-only' | 'claims-unused' | 'unmapped' | 'no-construct'
+const REACHES: Reach[] = ['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused', 'no-construct']
 
-/** A point's reach and constructs are those of the claims of every entry that states it: its own and
- *  its aliasing entries' (the same point, read at their texts). */
-function reachOf(): { reach: (entries: string[]) => Reach; constructsOf: (entries: string[]) => string[]; source: Obj } {
+/** n1/NO-CONSTRUCT.toml: per entry, why no construct of a kompiled text carries its point. */
+function noConstruct(openEntries: Set<string>): Map<string, string> {
+  const rows = readToml<{ entry?: { id: string; reason: string }[] }>(join(HERE, 'NO-CONSTRUCT.toml')).entry ?? []
+  const out = new Map<string, string>()
+  for (const r of rows) {
+    if (typeof r.id !== 'string' || typeof r.reason !== 'string' || r.reason.trim() === '') throw new Error(`NO-CONSTRUCT.toml: an entry needs an id and a reason (${JSON.stringify(r)})`)
+    if (!openEntries.has(r.id)) throw new Error(`NO-CONSTRUCT.toml: ${r.id} is the entry of no open point`)
+    if (out.has(r.id)) throw new Error(`NO-CONSTRUCT.toml: ${r.id} is listed twice`)
+    out.set(r.id, r.reason)
+  }
+  return out
+}
+
+/** A point's reach and constructs are those of the claims of every entry that states it, given as the
+ *  point's own entry first and then its aliasing entries (the same point, read at their texts). Whether
+ *  NO-CONSTRUCT.toml lists the point is read of its own entry. */
+function reachOf(listed: Map<string, string>): { reach: (entries: string[]) => Reach; claimsReach: (entries: string[]) => Reach; constructsOf: (entries: string[]) => string[]; source: Obj } {
   const n1 = JSON.parse(readFileSync(join(HERE, 'N1.json'), 'utf8')) as { rows: { id: string; entries: string[] }[]; source?: Json }
   const census = JSON.parse(readFileSync(join(HERE, 'REAL-CENSUS.json'), 'utf8')) as { constructs: Record<string, { definitions: number; insideDefinitions: number }>; source?: Json }
   const claims = new Map<string, string[]>()
@@ -117,15 +134,18 @@ function reachOf(): { reach: (entries: string[]) => Reach; constructsOf: (entrie
   const group = (id: string) => (id.startsWith('g-') ? 'g-' : id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : id)
   const censused = new Set(Object.keys(census.constructs).map(group))
   const claimsOf = (es: string[]) => [...new Set(es.flatMap(e => claims.get(e) ?? []))]
-  const reach = (es: string[]): Reach => {
+  // What the entries' claims alone give, whether or not NO-CONSTRUCT.toml lists the point (reported
+  // beside the listing, so a listed entry whose claims reach inside outputs stays visible).
+  const claimsReach = (es: string[]): Reach => {
     const rows = claimsOf(es).filter(r => censused.has(group(r)))
     if (rows.length === 0) return 'unmapped'
     if (rows.some(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0)) return 'claims-inside'
     if (rows.some(r => (census.constructs[r]?.definitions ?? 0) > 0)) return 'claims-outside-only'
     return 'claims-unused'
   }
+  const reach = (es: string[]): Reach => (listed.has(es[0]) ? 'no-construct' : claimsReach(es))
   const constructsOf = (es: string[]) => claimsOf(es).filter(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0).sort()
-  return { reach, constructsOf, source: { n1: n1.source ?? null, census: census.source ?? null } }
+  return { reach, claimsReach, constructsOf, source: { n1: n1.source ?? null, census: census.source ?? null } }
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -201,7 +221,8 @@ function main(): void {
   const outFile = opt('--out')
 
   const { points, entries } = openPoints()
-  const { reach, constructsOf, source: reachSource } = reachOf()
+  const listed = noConstruct(new Set(points.map(p => p.entry)))
+  const { reach, claimsReach, constructsOf, source: reachSource } = reachOf(listed)
   const defaults = readToml<{ default: { parameter: string; labels: string[] }[] }>(join(NATIVE, 'DEFAULTS.toml')).default
   const labelsOf = new Map<string, string[]>()
   for (const d of defaults) labelsOf.set(d.parameter, [...(labelsOf.get(d.parameter) ?? []), ...d.labels])
@@ -266,6 +287,7 @@ function main(): void {
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
       reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(entriesOf(p)).slice(0, 5),
+      ...(r === 'no-construct' ? { noConstruct: listed.get(p.entry)!, claimsReach: claimsReach(entriesOf(p)) } : {}),
       decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
       witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
       witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
@@ -282,7 +304,7 @@ function main(): void {
     met: rs.filter(r => r.met).length,
   })
   const byReach: Obj = {}
-  for (const k of ['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused'] as Reach[]) byReach[k] = tier(rows.filter(r => r.reach === k)) as unknown as Json
+  for (const k of REACHES) byReach[k] = tier(rows.filter(r => r.reach === k)) as unknown as Json
 
   // Consistency of strict sets with default ends: a parameter a default end rests on whose entry the
   // strict open set does not name (the full dependency set, DECISIONS 12-10), and an id of a strict
@@ -342,7 +364,7 @@ function main(): void {
     },
     definition: {
       openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row; an unsettled entry whose readings all alias (same_as) one row\'s point states that point and is no point of its own',
-      denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted)',
+      denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted); an entry n1/NO-CONSTRUCT.toml lists is out of it (no-construct: no construct of a kompiled text carries its point, for the reason the table states)',
       met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds',
     },
     openPoints: {
@@ -371,7 +393,7 @@ function main(): void {
     `n1met: run ${basename(runFile)} (k-rust ${String(run.k_rust_revision ?? '?')})${cov === null ? '' : `; coverage ${cov.source.file} (${cov.programs.size} comparable programs)`}`,
     `open points: ${rows.length} (` + Object.entries((report.openPoints as Obj).byStatus as Obj).map(([k, v]) => `${k} ${v}`).join(', ') + `); aliasing entries folded into their target's point: ${points.reduce((a, p) => a + p.aliases.length, 0)}`
       + (points.some(p => p.aliases.length > 0) ? ` (${points.filter(p => p.aliases.length > 0).map(p => `${p.aliases.join(', ')} -> ${p.id}`).join('; ')})` : ''),
-    ...(['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused'] as Reach[]).map(k => `  ${k}: ${t(byReach[k] as never)}`),
+    ...REACHES.map(k => `  ${k}: ${t(byReach[k] as never)}`),
     `N1: ${n1.points - n1.met} unmet of ${n1.points} in the denominator (claims-inside + unmapped): ${t(n1)}`,
     ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
       + (r.witnessesAnywhere > 0 ? ` (witnesses elsewhere: ${Object.entries(r.witnessesBy as Obj).map(([k, v]) => `${k} ${String(v)}`).join(', ')})` : '')),

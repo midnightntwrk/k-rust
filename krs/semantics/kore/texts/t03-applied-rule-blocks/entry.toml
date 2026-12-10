@@ -162,3 +162,7 @@ parameter = "rule-blocks-with-undefined-result"
 reading = "applied-blocks"
 decided_by = "KCore"
 reason = "A competitor then blocks by its left side and conditions alone, so the priority guard never evaluates a right side (which may be partial) and NotApplies stays a decidable predicate of the configuration."
+
+[rules]
+grammar = ['\rewrites']
+attribute = ["priority"]

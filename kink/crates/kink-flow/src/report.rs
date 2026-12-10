@@ -2493,6 +2493,24 @@ pub fn waiver_fixes(mutations: &[Value]) -> Option<Value> {
     (!fixes.is_empty()).then(|| json!(fixes))
 }
 
+/// Each `(mutation, program)` of the rows' `member`, a list of program ids, as
+/// `[{mutation, program}]` in row order (the run document's `ruled.beside` for `ruled_beside`).
+#[must_use]
+pub fn row_pairs(mutations: &[Value], member: &str) -> Value {
+    json!(
+        mutations
+            .iter()
+            .flat_map(|row| {
+                row[member]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|program| json!({"mutation": row["id"], "program": program}))
+            })
+            .collect::<Vec<_>>()
+    )
+}
+
 /// The ids of the survivors among the document's mutation rows, in run order.
 pub fn survivors(mutations: &[Value]) -> Vec<Value> {
     mutations
@@ -2653,7 +2671,8 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// outcome other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error
 /// or a failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown`
 /// (its reparse, which runs nothing, left it undecided), or, for a waived program, whose
-/// `waiver_undecided` names it (a difference the ruling cannot judge): the cells where the
+/// `waiver_undecided` names it, and for a program judged by its ruling (`[ruled]`), whose
+/// `ruled_undecided` names it (a difference the ruling cannot judge): the cells where the
 /// program might kill and the run could not tell. A row with no cell (a mutation that does not
 /// resolve, an `unkillable` one, a corpus error, a mutant that failed as a whole) is in no list.
 /// Nothing reads it back.
@@ -2693,6 +2712,9 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                         && mutation["waiver_undecided"]
                             .as_array()
                             .is_some_and(|programs| programs.contains(id)))
+                        || mutation["ruled_undecided"]
+                            .as_array()
+                            .is_some_and(|programs| programs.contains(id))
                 }),
             });
             // Absent on a counting program's entry, so a flow with no waived program's matrix is
@@ -2777,11 +2799,13 @@ fn row_kill_cells(row: &Value, survive: bool) -> crate::prune::Reading {
             unknown.push(program.to_owned());
         }
     }
-    // A waived program's difference the ruling cannot judge (`waiver_undecided`) is no kill
-    // and no agreement: an unknown cell, as the kill matrix lists it ([`matrix`]).
+    // A waived program's difference the ruling cannot judge (`waiver_undecided`), and a ruled
+    // program's (`ruled_undecided`), is no kill and no agreement: an unknown cell, as the kill
+    // matrix lists it ([`matrix`]).
     for program in row["waiver_undecided"]
         .as_array()
         .into_iter()
+        .chain(row["ruled_undecided"].as_array())
         .flatten()
         .filter_map(Value::as_str)
     {
