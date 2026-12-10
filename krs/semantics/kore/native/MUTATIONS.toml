@@ -9578,3 +9578,37 @@ replace = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) and
 # (a8's projections decision of 2026-12-09; OBLIGATIONS.md T3, "Consequence"). P3CUT left that code
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
+
+[[mutation]]
+id = "t449-memset-run-host-dest-kept"
+misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memsetBytes inside its domain (count >= 1, the run inside dest, its end at the length included, kk:t449-memset-end-bound, settled; v in -128..127) read as dest unchanged, as if the run's bytes were not replaced. Against the description (domains.md:2158-2164): the count bytes from the index are each Int2Bytes(1, v, _), the one byte whose two's-complement value is v. Killer by value: native/controls/c307-bytesslice-memset-host, whose default end is c(65535) (the bytes 0x00, 0xff, 0xff read big-endian unsigned); the mutant answers c(0). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => hBytes(memsetBytes(D, I:Int, C:Int, V:Int))'''
+replace = '''    => hBytes(D)'''
+
+[[mutation]]
+id = "t477-bytes2hex-digits-reversed"
+misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t477-bytes2hex-digits-host]): Bytes2Hex at a Bytes with no hexadecimal letter digit read with the bytes in reverse order, as if the encoding began at the last byte. Against kk:t477-bytes2hex-letter-case (settled): each byte in order as two hexadecimal digits, the more significant first. Killer by value: native/controls/c308-bytesslice-t477-bytes2hex-host, whose default end is c("1234") (the bytes 0x12, 0x34); the mutant answers c("3412"). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hStr(Bytes2Hex(B))'''
+replace = '''hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hStr(Bytes2Hex(reverseBytes(B)))'''
+
+[[mutation]]
+id = "t839-right-only-first-generator"
+misunderstanding = '''N3S2 (kore.k section 2b, rhsValsOne under rule [t839-right-only-universal]): a rewrite axiom's right-only element variable Y read as some value, one successor in the sort, taken at the first generator of the sort's written no-junk sentence alone. Against kk:t839-rewrite-right-only-variable (settled; kk:t750-element-variable (3)): an axiom holds at every valuation, so each element of the left side has a successor at every value of Y, every element of the sort. Killer by value: texts/t839-rewrite-right-only-variable, whose end is {b} (a => Y over the carrier {a, b}); the mutant reads a => a alone, the run never ends, and it answers {}. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule rhsValsOne(Th, Y:KorePattern, ListItem(G) Gs) => ListItem(Th [ Y <- G ]) rhsValsOne(Th, Y, Gs)'''
+replace = '''  rule rhsValsOne(Th, Y:KorePattern, ListItem(G) _) => ListItem(Th [ Y <- G ])'''
+
+[[mutation]]
+id = "t839-rhs-exists-unconfined-unread"
+misunderstanding = '''N3S2 (kore.k section 2b, rule [t839-rhs-exists-unconfined]): a rewrite axiom's right side \exists{S}(X, B), X not free in B, left unread, as if the binder changed what B denotes. Against matching logic's semantics (introduction-to-matching-logic.tex:722-730; every carrier non-empty): the \exists denotes B's set at every valuation, as kk:t312-eq-exists-unconfined (3) states at an equation's right side. Killer: native/controls/c94-alias-capture-read (owed, inside the boundary), whose end is {} (c => cap(Y), cap(X) := \exists Y'. X, over SortT{}'s one element c); the mutant answers KK-WAVE0-S2-CONNECTIVE, a ticket where a value is owed (Q30). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern )) => exUnconf(B)
+    requires notBool `kore'ElemVar`(X, S) in freeVars(B, .Set)'''
+replace = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern )) => exUnconf(B)
+    requires false'''

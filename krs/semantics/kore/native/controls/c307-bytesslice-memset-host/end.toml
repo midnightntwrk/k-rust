@@ -40,11 +40,12 @@ functional-axiom, t400's one-value, or t493's unique-output (the functional patt
 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). The count is asked at the end, where c(65535) is
 final (C1); 65535 is the hooks' value and needs none.
 What kore.k reaches. That value is the host's BYTES.memset inside its domain (HOOK-PLAN.md section
-1, rule 5). krust, kore.k's host, does not evaluate BYTES.memset (its run halts at the application),
-so kore.k does not apply it and answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET; the expectation is waived in
-FLOW.toml until krust evaluates it.
-What this control tells. Once the waiver goes, a memset that took the run's end at the length as
-off the range (t449's no-value) ends {}, and a byte other than Int2Bytes(1, -1, _) moves the 65535.
+1, rule 5), which krust evaluates there, and kore.k applies it (rule t449-memset-run-host, N3S2):
+its default end is the [default_end] below. Until N3S2 krust did not evaluate BYTES.memset, and
+kore.k answered KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET under a FLOW.toml expectation waiver.
+What this control tells. A memset that took the run's end at the length as off the range (t449's
+no-value) ends {}, and a byte other than Int2Bytes(1, -1, _) moves the 65535: the mutation
+t449-memset-run-host-dest-kept (dest unchanged) answers c(0).
 '''
 
 [[end]]

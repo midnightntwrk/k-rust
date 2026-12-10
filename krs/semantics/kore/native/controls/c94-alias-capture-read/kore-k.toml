@@ -23,12 +23,15 @@
 #   is c, which has a successor: the run reaches no final configuration (kk:t06-final-configuration;
 #   a state seen again, with no final, as c1286's loop). The end: {}, done of the empty set.
 #   What kore.k reaches. Since SMALLI3 it renames the binder (rule t480-binder-renamed; before, the
-#   limit's ticket KK-WAVE0-S2-ALIAS-CAPTURE), reads the right side as \exists{SortT{}}(VarAliasBound0,
-#   Y), and answers the form ticket of an \exists in a rule's right side, KK-WAVE0-S2-CONNECTIVE (formTicket),
-#   waived in FLOW.toml.
+#   limit's ticket KK-WAVE0-S2-ALIAS-CAPTURE) and reads the right side as \exists{SortT{}}(VarAliasBound0,
+#   Y). Since N3S2 it reads that \exists, whose variable its body does not hold, as its body Y (rule
+#   t839-rhs-exists-unconfined), and the axiom c => Y, Y only in its right side, as one rule per
+#   nullary symbol of SortT{}'s written no-junk sentence, here c => c (rule t839-right-only-universal,
+#   kk:t839-rewrite-right-only-variable): c steps to c alone, and the end is {}. Before N3S2 it answered
+#   the form ticket of an \exists in a rule's right side, KK-WAVE0-S2-CONNECTIVE (formTicket), under a
+#   FLOW.toml expectation waiver.
 #   A variable that occurs only in a rewrite axiom's right side, as Y does in c => Y, is a construct of
-#   its own (k-rust-a8, 2026-12-01), ruled by kk:t839-rewrite-right-only-variable; the control stays
-#   waived on kore.k's current answer until kore.k reads it.
+#   its own (k-rust-a8, 2026-12-01), ruled by kk:t839-rewrite-right-only-variable.
 
 [inputs]
 DEF = { "$file" = "c94-alias-capture-read.kore" }
