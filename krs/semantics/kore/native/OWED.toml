@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 697.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 696.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables"
 programs = [
@@ -697,7 +697,6 @@ programs = [
   "native/controls/c993-kdundesc-t468-sext-rest/kore-k.toml",
   "native/controls/c994-kdundesc-described-unread-ticket/kore-k.toml",
   "native/controls/c995-kdworld-t468-time-rest/kore-k.toml",
-  "native/controls/c996-kdworld-t771-remove-unnamed/kore-k.toml",
   "native/controls/c997-kdworld-t296-total-unnamed/kore-k.toml",
   "native/controls/c998-kdworld-t778-free-unit/kore-k.toml",
   "texts/t839-rewrite-right-only-variable/kore-k.toml",
