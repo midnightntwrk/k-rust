@@ -30,7 +30,7 @@ that no sentence names, so the value is the application itself, an unnamed value
 (kk:t14-total-no-equation's shape), as at a total function no sentence covers (t296 (3)). Under
 no-model the text has no model there. Under rest the models are the union of each
 interpretation's, and the no-model interpretations add none, so every model under rest is one under
-unnamed-element (t529's rest consequence; a8, 2026-12-12, DEEPREVIEW Q22 (b); mutation
+unnamed-element (t529's rest consequence; a8, 2026-12-11, DEEPREVIEW Q22 (b); mutation
 t529-no-model-taken; t529-rest-taken is retired).
 The end. go steps to the one c-term of the seven values (kk:t02-step-successors [ruling.kore] (2)
 and (3)), final by the apart axiom (kk:t06-final-configuration): a final holding an application whose
@@ -40,7 +40,7 @@ side holds s2n("abc"), s2b("maybe") and s2v("1x"), three strings that are no lit
 sort they are converted into, where t529's readings differ ((4)). They differ only on whether the
 text has a model. Under no-model it has none. Under unnamed-element and rest, every model holds the
 finals above. A value end holds in models only (OBLIGATIONS.md T3), so the choice is P3's: t529 is
-p3-only (../../n1/INERT.toml; a8, 2026-12-12, Q22). Existence basis (e) (k-rust-a8's ruling of
+p3-only (../../n1/INERT.toml; a8, 2026-12-11, Q22). Existence basis (e) (k-rust-a8's ruling of
 2026-12-02 05:00: function{}() with total{}() gives exactly one value at every argument,
 kk:t465-total-with-function's settled point, reaching hooked symbols) is a premise the three
 readings share: each takes s2n, s2b and s2v as total functions (t529 (1)), and no-model's lack of a

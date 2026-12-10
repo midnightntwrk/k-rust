@@ -19,7 +19,7 @@ signs. maxFloat and minFloat are functions, so each application is one datum of 
 naming none (../SCHEMA.md 2.2, 2.3); in this KORE text, where max and min are function{}() and not
 total{}(), the hook convention carries that as the disjunction of the application's equalities to its
 two operands, one element (kk:t405-hook-attribute [ruling.kore] (2), a value K's text states to be
-one of named data; a8, 2026-12-12, Q19). c of them is one element, final
+one of named data; a8, 2026-12-11, Q19). c of them is one element, final
 (kk:t06-final-configuration): the end holds the applications themselves, each operand in its one
 spelling.
 What this control tells. A reader that takes the first operand (mutation

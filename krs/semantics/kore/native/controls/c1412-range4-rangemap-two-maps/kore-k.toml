@@ -24,7 +24,7 @@
 #   (10) ([0, 1) r|-> 1) [ [1, 2) <- 1 ] binds 0 and 1 to 1 (kk:t565-rangemap-lookup-update (4)) from
 #   two contiguous pairs of one value, built by an update, not a concatenation. Whether it is one pair is
 #   kk:t736-rangemap-keys-size (4)'s point, which states the update's case with the concatenation's
-#   (a8, 2026-12-12, Q16): merged gives size 1, as-written, which stores R as its own pair, 2. The
+#   (a8, 2026-12-11, Q16): merged gives size 1, as-written, which stores R as its own pair, 2. The
 #   registry's row rangemap-adjacent-keys-and-size, whose entry is t736, decides it.
 #   (11) t736 (3), under every reading: ([0, 1) r|-> 1) ([1, 2) r|-> 2), contiguous pairs of different
 #   values, has size 2.

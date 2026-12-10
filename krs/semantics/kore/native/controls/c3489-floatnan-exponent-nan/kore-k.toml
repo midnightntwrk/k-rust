@@ -11,7 +11,7 @@
 #   go and c of one argument, K-shaped; and the one rewrite axiom go => c(expo(NaN)), NaN a \dv of F. No
 #   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   The literal. NaN names one NaN of binary64 (kk:t90-float-literal-forms (3)).
-#   The value of expo(NaN), by kk:t728-float-exponent (6) (a8, 2026-12-12, DEEPREVIEW Q18). Under
+#   The value of expo(NaN), by kk:t728-float-exponent (6) (a8, 2026-12-11, DEEPREVIEW Q18). Under
 #   t728's reading exponent, the registry's decided default (float-exponent-value), a NaN records no e,
 #   and the reading names no value there. So only the declaration constrains the application, and this
 #   text writes expo's one-value fact, the functional axiom above: expo(NaN) is exactly one integer,

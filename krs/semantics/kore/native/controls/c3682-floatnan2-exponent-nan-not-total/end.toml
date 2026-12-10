@@ -11,7 +11,7 @@ not); go => c(expo(NaN)) and c(X) => d, NaN a \dv of F. No name is read (kk:t405
 [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of expo,
 so "no one-value fact is written" stands of expo.
-The value of expo(NaN), by kk:t728-float-exponent (6) (a8, 2026-12-12, DEEPREVIEW Q18). Under
+The value of expo(NaN), by kk:t728-float-exponent (6) (a8, 2026-12-11, DEEPREVIEW Q18). Under
 t728's reading field, every NaN of binary64 has the all-ones field, so K's text states 2047 there,
 and t405 [ruling.kore] (2) holds expo(NaN) = 2047 whatever the declaration. \ceil(expo(NaN)) then
 holds in every model, and the conditioned final below denotes d, the reached element, so t728 parts
