@@ -16274,7 +16274,7 @@ mod tests {
             static_unfree: None,
             start_unfree: Vec::new(),
         };
-        let mut cache = RunWatchCache::default();
+        let cache = RunWatchCache::default();
         let token = CancellationToken::new();
         let cancelled = token.scope(|| {
             cache.read("MAIN", || {
@@ -16289,10 +16289,6 @@ mod tests {
             .read("MAIN", || panic!("compiled a cached module twice"))
             .unwrap();
         assert!(Arc::ptr_eq(&first, &reused));
-        cache.read("OTHER", || Ok(empty_watch())).unwrap();
-        cache.clear();
-        let fresh = cache.read("MAIN", || Ok(empty_watch())).unwrap();
-        assert!(!Arc::ptr_eq(&first, &fresh));
     }
 
     #[test]

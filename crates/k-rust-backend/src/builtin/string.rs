@@ -913,10 +913,13 @@ const SCALAR_VALUES_ONLY: crate::open_point::ParameterReading =
 /// `total`, so no value is excluded there: a default-mode run takes `scalar-values-only`, records
 /// it and gives `\bottom`; a strict run stops there, and work that must hold in every reading
 /// leaves the application unevaluated (`super::absent_at_open_point`). At a symbol a definition
-/// declares `total` the declaration excludes `scalar-values-only`'s no value there, and the
-/// reading it leaves gives the application a value: it is left unevaluated, defined, nothing
-/// rests on the point, and no reading is taken or recorded and no run stops, in either mode
-/// (`super::at_open_points`'s total rule).
+/// declares `total` the declaration states one value there, which excludes no reading: it meets
+/// `scalar-values-only`'s no value (ruling REACH). A strict run stops at the point, and a
+/// default-mode run takes `scalar-values-only`, records it and gives `\bottom`, which the step
+/// that took it meets with the declaration's one value, so the text has no model there under
+/// the defaults (`super::at_open_points`). Work in no scope takes no reading: the application
+/// is left unevaluated, defined at defined arguments by the declaration, the one thing every
+/// model of the text gives it, and warned of nowhere.
 fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
