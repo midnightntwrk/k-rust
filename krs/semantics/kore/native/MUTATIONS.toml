@@ -4155,11 +4155,11 @@ misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-diviso
 
 [[mutation]]
 id = "t145-infinity-pair-rest-taken"
-misunderstanding = "kk:t145-float-arith-two-formats's point is taken at its reading rest at an infinity beside a number or an infinity of another format: Infinity +Float 1.0f is, per interpretation, some Float of a format the interpretation gives or none, the residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats: the one-format answer, a value at each of t849's points but an infinite dividend by a zero, its format unnamed). The edit is at the rule t145-infinity-pair-some-value (kore.k, FLOATINF). native/controls/c5655-floatinf3-unnamed-results-consumed kills it: under the default op(Infinity, 1.0f) is an element and c(X, Y) => d gives {d}; taken, the application is a residual and the end is d under its \\ceil. c5134 cannot tell the two: its end holds the application itself, whose definedness the pattern already carries."
+misunderstanding = "kk:t145-float-arith-two-formats's point is taken at its reading rest at an infinity beside a number or an infinity of another format: Infinity +Float 1.0f is, per interpretation, some Float of a format the interpretation gives or none, the residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats: the one-format answer, a value at each of t849's points and, since N1B, at t143's infinite dividend by a zero, its format unnamed). The edit is at the rule t145-infinity-pair-some-value (kore.k, FLOATINF). native/controls/c5655-floatinf3-unnamed-results-consumed kills it: under the default op(Infinity, 1.0f) is an element and c(X, Y) => d gives {d}; taken, the application is a residual and the end is d under its \\ceil. c5134 cannot tell the two: its end holds the application itself, whose definedness the pattern already carries. N1B (2026-12-10): the rule's guard at the zero divisor is gone, so the find is the unguarded rule."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hUnnamed requires P =/=K ipZeroDivisor'''
-  replace = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hRest requires P =/=K ipZeroDivisor'''
+  find = '''rule [t145-infinity-pair-some-value]: fArithInf(false, _, _, _, _) => hUnnamed'''
+  replace = '''rule [t145-infinity-pair-some-value]: fArithInf(false, _, _, _, _) => hRest'''
 
 [[mutation]]
 id = "t90-infinity-token-canonical-spelling-unread"
@@ -5282,6 +5282,14 @@ misunderstanding = "intersectSet(S1, S2) keeps the items of S1 that are not item
   file = "kore.k"
   find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, true, S1, S2), .List)'''
   replace = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)'''
+
+[[mutation]]
+id = "c1-set-union-as-concat"
+misunderstanding = "FEED2: S1 |Set S2 is the concatenation of the two sets, with no value where they have an item in common (kk:t35-set-concat-overlap's reading of SET.concat), against kk:t503-set-difference-intersection (settled, form hook-value) (3u): the union is the set of the items of either, each once, with a value at every two sets, those with an item in common included (the declaration is total, domains.md:748; domains.md:705-709 names |Set as the operation for adding an element that may already be present). The edit is at rule [t503-set-union] (kore.k section 12 (c)): where an item of S2 is one element with an item of S1 the value is none, else both sets' items. Expected killer, by value: native/controls/c5720-feed1-t503-union-rule-rhs (go(S) => r(S |Set SetItem(1)) from go(SetItem(1)), end the final r(SetItem(1)); taken, the right side has no value at the start)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S2, S1), S1)'''
+  replace = '''    => #if qSelect(Fa, qItemIn, true, S2, S1) ==K selOk(.List) #then selOut(Cx, collSet, R, selOk(S2), S1) #else vals(.List) #fi'''
 
 [[mutation]]
 id = "c1-set-inclusion-strict-at-equal"
@@ -7583,11 +7591,11 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
 
 [[mutation]]
 id = "t468-any-member-taken-fpart"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at a NaN literal (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9)), K declares the four functions and not total (domains.md:1614, 1617-1619) and kompile writes no one-value fact for them, so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-nan-declared (kore.k, FLOATNAN, fPart), which then answers hUnnamed whatever the declaration. native/controls/c3683-floatnan2-log-nan-rest kills it: under rest the conditioned final d where log(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): log, tan, asin and acos at a NaN are t848's point nan-operand, whose row float-transcendental-nan-operand decides nan-propagates (a NaN of binary64), so c3683's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN: no wrong value at c3683, apart only where a reader inspects isNaN of the application), carried by a FLOW.toml mutation waiver while c3683's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results [premise: defaults]"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at a NaN literal (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9)), K declares the four functions and not total (domains.md:1614, 1617-1619) and kompile writes no one-value fact for them, so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-nan-declared (kore.k, FLOATNAN, fPart), which then answers hUnnamed whatever the declaration. native/controls/c3683-floatnan2-log-nan-rest kills it: under rest the conditioned final d where log(NaN) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): log, tan, asin and acos at a NaN are t848's point nan-operand, whose row float-transcendental-nan-operand decides nan-propagates (a NaN of binary64), so c3683's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN: no wrong value at c3683, apart only where a reader inspects isNaN of the application), carried by a FLOW.toml mutation waiver while c3683's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results. N1B (2026-12-10): kore.k reads the row (rule t848-nan-propagates, a NaN of binary64), and t531-nan-declared keeps the NaN of every other format, which t848 (8) leaves unruled and no row decides: there the point is t468's again, decided rest, the residual, and taken it is the unnamed application. native/controls/c5667-n1b-declaration-silences-consumed kills it at log(NaNf): under rest the end is d under the application's \\ceil; taken, that \\ceil is gone [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hDeclSilent'''
-  replace = '''rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hUnnamed'''
+  find = '''rule [t531-nan-declared]: fPart(_, fNaN(N, M)) => hDeclSilent requires notBool (N ==Int 53 andBool M ==Int 11)'''
+  replace = '''rule [t531-nan-declared]: fPart(_, fNaN(N, M)) => hUnnamed requires notBool (N ==Int 53 andBool M ==Int 11)'''
 
 [[mutation]]
 id = "t468-any-member-taken-atan2"
@@ -7599,7 +7607,7 @@ misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at a
 
 [[mutation]]
 id = "t468-any-member-taken-maxmin"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at maxFloat and minFloat with a NaN literal operand (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t523-float-max-min (5)), K declares both functions and not total (domains.md:1622-1623), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t523-nan-declared (kore.k, FLOATNAN, fMaxMinNan). native/controls/c3685-floatnan2-max-nan-rest kills it: under rest the conditioned final d where max(NaN, 1.0) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): max and min at a NaN operand of one format are t846's point nan-operand, whose row float-max-min-nan-operand decides nan-propagates, so c3685's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN), carried by a FLOW.toml mutation waiver while c3685's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results [premise: defaults]"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at maxFloat and minFloat with a NaN literal operand (FLOATNAN, k-rust-a8's ruling of 2026-11-30): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no sentence states a value at a NaN operand (kk:t523-float-max-min (5)), K declares both functions and not total (domains.md:1622-1623), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t523-nan-declared (kore.k, FLOATNAN, fMaxMinNan). native/controls/c3685-floatnan2-max-nan-rest kills it: under rest the conditioned final d where max(NaN, 1.0) is defined; taken, {d} (krust krun of the mutant's own kcompile, answer.ts --expect, FLOATNAN2). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): max and min at a NaN operand of one format are t846's point nan-operand, whose row float-max-min-nan-operand decides nan-propagates, so c3685's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN), carried by a FLOW.toml mutation waiver while c3685's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results. N1B (2026-12-10): kore.k reads the row at one format (rule t846-nan-propagates), and t523-nan-declared keeps a NaN beside a datum of another format, t846 (8)'s not-ruled pair: there the point is t468's again, decided rest, the residual. native/controls/c5667-n1b-declaration-silences-consumed kills it at max(NaN, 1.0f): under rest the end is d under the application's \\ceil; taken, that \\ceil is gone [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hDeclSilent'''
@@ -7638,21 +7646,19 @@ misunderstanding = "kk:t837-float-arith-nan-operand's reading nan-no-value is ta
   find = '''rule [t837-arith-nan-propagates]: fArithNan(true, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
   replace = '''rule [t837-arith-nan-propagates]: fArithNan(true, _, _) => hNoValue'''
 
-[[mutation]]
-id = "t468-any-member-taken-round"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at roundFloat at a NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): \"Round a floating-point number\" (domains.md:1579-1580) has no referent at a NaN and no other sentence or decided row states a value there, K declares roundFloat a function and not total (1609), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t142-round-nan-declared (kore.k, fRoundAt). native/controls/c3931-floatnan3-round-nan-rest kills it: under rest the conditioned final d where round(NaN, 24, 8) is defined; taken, {d} (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): roundFloat at a NaN and a format of positive fields is t847's point nan-operand, whose row float-round-nan-operand decides nan-propagates, so c3931's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN), carried by a FLOW.toml mutation waiver while c3931's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results [premise: defaults]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t142-round-nan-declared]: fRoundAt(fldHost, fNaN(_, _), _, _) => hDeclSilent'''
-  replace = '''rule [t142-round-nan-declared]: fRoundAt(fldHost, fNaN(_, _), _, _) => hUnnamed'''
+# t468-any-member-taken-round is retired (N1B, 2026-12-10). It took t468's any-member at roundFloat at
+# a NaN literal, read by the declaration (rules t142-round-nan-declared and -unhosted). N1B reads
+# t847's decided nan-propagates at every NaN and every target format of positive fields (rules
+# t847-nan-propagates and -unhosted), so no declaration reading of roundFloat at a NaN is left, nor
+# the rule the mutation edited; t847-nan-no-value-taken is the row's other reading there.
 
 [[mutation]]
 id = "t468-any-member-taken-root"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at rootFloat at a NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): kk:t522-float-root (6) lists a NaN operand as not ruled, K declares rootFloat a function and not total (domains.md:1607), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t522-root-nan-declared (kore.k, fRoot). native/controls/c3932-floatnan3-root-nan-rest kills it: under rest the conditioned final d where root(NaN, 2) is defined; taken, {d} (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): rootFloat at a NaN and N >= 1 is t844's point nan-operand, whose row float-root-nan-operand decides nan-propagates, so c3932's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN), carried by a FLOW.toml mutation waiver while c3932's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results [premise: defaults]"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at rootFloat at a NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): kk:t522-float-root (6) lists a NaN operand as not ruled, K declares rootFloat a function and not total (domains.md:1607), so by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t522-root-nan-declared (kore.k, fRoot). native/controls/c3932-floatnan3-root-nan-rest kills it: under rest the conditioned final d where root(NaN, 2) is defined; taken, {d} (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): rootFloat at a NaN and N >= 1 is t844's point nan-operand, whose row float-root-nan-operand decides nan-propagates, so c3932's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names a NaN), carried by a FLOW.toml mutation waiver while c3932's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row an isNaN control kills it. Its premise is the row's default, no longer random-and-uuid-results. N1B (2026-12-10): kore.k reads the row at N >= 1 (rule t844-nan-propagates), and t522-root-nan-declared keeps a NaN at N <= 0, a silence t844 records with no reading: there the point is t468's again, decided rest, the residual. native/controls/c5667-n1b-declaration-silences-consumed kills it at root(NaN, 0): under rest the end is d under the application's \\ceil; taken, that \\ceil is gone [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hDeclSilent'''
-  replace = '''rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hUnnamed'''
+  find = '''rule [t522-root-nan-declared]: fRoot(fNaN(_, _), N) => hDeclSilent requires N <Int 1'''
+  replace = '''rule [t522-root-nan-declared]: fRoot(fNaN(_, _), N) => hUnnamed requires N <Int 1'''
 
 [[mutation]]
 id = "t837-pow-declaration-taken"
@@ -7680,11 +7686,11 @@ misunderstanding = "kk:t809-float-rem-special-operands's reading nan-operand-no-
 
 [[mutation]]
 id = "t846-nan-operand-nan-no-value-taken"
-misunderstanding = "kk:t846-float-max-min-special-operands's reading nan-no-value is taken at its point nan-operand: maxFloat and minFloat have no value at a NaN operand, the maximum and minimum read as those of numbers and a NaN outside what the sentences describe (domains.md:1541, 14-15), against the registry's decided default nan-propagates (parameter float-max-min-nan-operand): a NaN of the operands' format, which datum not said. The edit is at the rule t523-nan-declared (kore.k, fMaxMinNan), the one rule every NaN operand of maxFloat and minFloat reaches; kore.k answers the default there by the declaration (hDeclSilent) until it reads the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). native/controls/c3686-floatnan2-min-nan-total: mn declared total with its one-value fact, under the default {c(mn(2.0, NaN))}; taken, kore.k gives mn(2.0, NaN) no value and go no successor, {} (by meaning the hook having no value where the text states one leaves no model, kk:t296-total-silent-hook (4); either is a value end other than the default's). Killed by value (T846MUT, 2026-12-04): kink-flow 0e2b4add35 run --only this mutant --full --program c3686's kore-k.toml, k-rust 0.8.0+src.be9a6d4279, at kdt846mut over d74179658c: counts killed 1; baseline done(SetItem(c(mn(2.0p53x11, NaN)))), mutant done(.Set), killer native/controls/c3686-floatnan2-min-nan-total/kore-k.toml. Its sibling number-operand (t846-nan-operand-number-operand-taken) is left for the slice that makes kore.k read the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD): fMaxMinNan holds no rule per operand, and the one-rule edit that picks the number operand by #if, measured the same way, was undecided-on-selection (short-circuit-reading: its untaken branch re-enters fMaxMinNan at two NaNs, of undecided definedness) [premise: defaults]"
+misunderstanding = "kk:t846-float-max-min-special-operands's reading nan-no-value is taken at its point nan-operand: maxFloat and minFloat have no value at a NaN operand, the maximum and minimum read as those of numbers and a NaN outside what the sentences describe (domains.md:1541, 14-15), against the registry's decided default nan-propagates (parameter float-max-min-nan-operand): a NaN of the operands' format, which datum not said. The edit is at the rule t523-nan-declared (kore.k, fMaxMinNan), the one rule every NaN operand of maxFloat and minFloat reaches; kore.k answers the default there by the declaration (hDeclSilent) until it reads the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). native/controls/c3686-floatnan2-min-nan-total: mn declared total with its one-value fact, under the default {c(mn(2.0, NaN))}; taken, kore.k gives mn(2.0, NaN) no value and go no successor, {} (by meaning the hook having no value where the text states one leaves no model, kk:t296-total-silent-hook (4); either is a value end other than the default's). Killed by value (T846MUT, 2026-12-04): kink-flow 0e2b4add35 run --only this mutant --full --program c3686's kore-k.toml, k-rust 0.8.0+src.be9a6d4279, at kdt846mut over d74179658c: counts killed 1; baseline done(SetItem(c(mn(2.0p53x11, NaN)))), mutant done(.Set), killer native/controls/c3686-floatnan2-min-nan-total/kore-k.toml. Its sibling number-operand (t846-nan-operand-number-operand-taken) is left for the slice that makes kore.k read the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD): fMaxMinNan holds no rule per operand, and the one-rule edit that picks the number operand by #if, measured the same way, was undecided-on-selection (short-circuit-reading: its untaken branch re-enters fMaxMinNan at two NaNs, of undecided definedness). N1B (2026-12-10): kore.k reads the row at one format (rule t846-nan-propagates, fMaxMinSp, a NaN of the operands' format), so the edit is there; c3686 kills it as before, its end now reached by the row (the unnamed NaN held as the application) [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hDeclSilent'''
-  replace = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hNoValue'''
+  find = '''rule [t846-nan-propagates]: fMaxMinSp(true, _, _, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t846-nan-propagates]: fMaxMinSp(true, _, _, _, _) => hNoValue'''
 
 [[mutation]]
 id = "t471-round-trip-nan-some-nan-taken"
@@ -8976,7 +8982,7 @@ misunderstanding = "expFloat, cosFloat, sinFloat and atanFloat at an infinite da
 
 [[mutation]]
 id = "t531-infinity-any-member-taken"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at an infinite datum: the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no entry rules an infinite operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9), kk:t820-float-log-zero (7)) and no sentence states a value there (each names the function's value at a real number, t531 (2), and an infinite value is none, 1541; t820 (3), t725 (5): no sentence reads the infinities as extended reals), so, as at a NaN (t468-any-member-taken-fpart), K declares the four functions and not total (domains.md:1614, 1617-1619), kompile writes no one-value fact for them, and by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-infinity-declared (kore.k, fPart), which then answers hUnnamed whatever the declaration. native/controls/c4751-floatsup7-log-infinity-rest kills it: under rest the conditioned final d where log(Infinity) is defined; taken, {d}. Killed by value at c4751 (measured 2026-12-04: krust 48414cea98 kcompile of the four-edit scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun, which carries FLOATEVAL, run-controls.sh; answer.ts --expect against this branch's documents: the mutant's end {d} against the conditioned final, kore.k's head equal). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): logFloat(Infinity) is t848's point log-infinity, whose row float-log-infinity decides infinity-limit (Infinity, under t144's ends), so c4751's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names Infinity: no wrong value at c4751, apart only where a reader inspects which Float it is), carried by a FLOW.toml mutation waiver while c4751's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row a killer must inspect the value (isInfinite of the application). Its premise is the row's default, no longer random-and-uuid-results [premise: defaults]"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at logFloat, tanFloat, asinFloat and acosFloat at an infinite datum: the application is one Float none names, the unnamed application, against the registry's decided default rest (random-and-uuid-results): no entry rules an infinite operand (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9), kk:t820-float-log-zero (7)) and no sentence states a value there (each names the function's value at a real number, t531 (2), and an infinite value is none, 1541; t820 (3), t725 (5): no sentence reads the infinities as extended reals), so, as at a NaN (t468-any-member-taken-fpart), K declares the four functions and not total (domains.md:1614, 1617-1619), kompile writes no one-value fact for them, and by kk:t405-hook-attribute reason (14) whether the application has a value is t468's point: the residual. The edit is at the rule t531-infinity-declared (kore.k, fPart), which then answers hUnnamed whatever the declaration. native/controls/c4751-floatsup7-log-infinity-rest kills it: under rest the conditioned final d where log(Infinity) is defined; taken, {d}. Killed by value at c4751 (measured 2026-12-04: krust 48414cea98 kcompile of the four-edit scratch mutant 2a73c6cfaf over 58b0c37f85, krust 75ce2b3a34 krun, which carries FLOATEVAL, run-controls.sh; answer.ts --expect against this branch's documents: the mutant's end {d} against the conditioned final, kore.k's head equal). FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling, (b1)): logFloat(Infinity) is t848's point log-infinity, whose row float-log-infinity decides infinity-limit (Infinity, under t144's ends), so c4751's end is {d} and the taken unnamed value meets it by value: the kill above was against the t468 end and is no kill since. A precision-only survivor (the unnamed application where the row names Infinity: no wrong value at c4751, apart only where a reader inspects which Float it is), carried by a FLOW.toml mutation waiver while c4751's expectation is waived (KK-FLOAT-SPECIAL-ROW-UNREAD); once kore.k reads the row a killer must inspect the value (isInfinite of the application). Its premise is the row's default, no longer random-and-uuid-results. N1B (2026-12-10): kore.k reads the row (rule t848-log-infinity-limit, at fPartOf), and t531-infinity-declared keeps t848 (5)'s silences with no reading (logFloat(-Infinity), tanFloat, asinFloat and acosFloat at either infinity): there the point is t468's again, decided rest, the residual. native/controls/c5667-n1b-declaration-silences-consumed kills it at tan(Infinity): under rest the end is d under the application's \\ceil; taken, that \\ceil is gone [premise: defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hDeclSilent'''
@@ -9020,14 +9026,18 @@ misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken 
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
 
-# COVCTRL (2026-12-04): BYTESOWISE's [owise] of bGetDom removed (kore.k, the BYTES domains, the comment after [t177-substr-stated-no-value]).
-[[mutation]]
-id = "bytesowise-get-owise-dropped"
-misunderstanding = "BYTESOWISE (a8 Q72 (a), 2026-12-04): bGetDom, a total predicate, is given a value only at the signature's shape (hBytes, hInt), as if argOf put no other value in BYTES.get's argument list. Against argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg), which reads a nullary application whose id names an Endianness or Signedness constant as that constant at any sort, so a text declaring such a constant at a sort hooked INT.Int and passing it as get's index reaches bGetDom at (hBytes, hEnum); there no domain of the hook applies and the text states no value and no absence, and kore.k answers h2Open(ticketUnbuilt()), unsupported(\"KK-WAVE0-S2-UNBUILT\"). A regression mutant, not a reading. The edit narrows that [owise] to the empty list, which leaves bGetDom without a value at every other list of another shape (kink-flow refuses an edit that removes the sentence: structure-changed). Reach: native/controls/c4900-covctrl-bytesowise-get-enum-index (go => c(get(emp, n)), n declared LblbigEndianBytes at N; its end by meaning the empty finals list under t03's applied-blocks; kore.k's ticket under FLOW.toml's expectation waiver). Measured once (COVCTRL, kink-flow d3137a3b2b run --only this --full --program c4900): not-killed-on-selection, outcome unknown, the mutant's indeterminate leaf at depth 29 holding bGetDom(ListItem(hBytes(b\"\")) ListItem(hEnum(\"bigEndianBytes\"))), the application whose [owise] the edit narrows, so c4900 reaches it; c4900 counts towards no kill while its expectation is waived. Survivor, needs killer (precision-only: removal yields a stuck run where kore.k answers a ticket, both no value, never a wrong value; k-rust-a8's Q1 of 2026-12-04): c4900's expectation protects the rule meanwhile, and the end-of-project pass decides retirement, with njcount-kept-dropped as precedent"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = "rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]"
-  replace = "rule bGetDom(.List) => h2Open(ticketUnbuilt()) [owise]"
+# bytesowise-get-owise-dropped (COVCTRL, 2026-12-04: BYTESOWISE's [owise] of bGetDom narrowed to the
+# empty list) is retired as unreachable (N3S3, 2026-12-10; k-rust-a8's ruling on c4900: retire it if
+# closing c4900 leaves bGetDom's owise unreached). bGetDom is applied only at hookValue's BYTES.get row
+# and at bIntDom's (the MInt variant). hookValue's rows are applied at a passing signature alone
+# (h1Sym's sigPasses: Bytes and Int places), and each argument is read by argsOf: a \dv at a hooked
+# sort as that sort's literal (litOf by domainSort: hBytes, hInt), anything else no literal
+# (hargsNoDv), and since N3S3 a BYTES Endianness or Signedness constant only where its declared sort
+# is no domain's (rule t790-declared-sort), which neither place of get is: a constant there is
+# declared at the place's hooked sort in a well-sorted text. bIntDom passes mintInts of a list that
+# passed msig, each item an hInt. The one reach of the owise, c4900's hEnum at the index, was
+# argOf's constant rule read at any sort; c4900 now reaches its end {} by rule
+# t177-get-empty-any-index. So no list of another shape reaches bGetDom, and the edit changes no run.
 
 # C10READS2 (2026-12-04): the one-point exists's search stopped at the body's own operands, no descent into a nested \and (kore.k, the classifier wtCl, rule c10reads2-nojunk-onepoint-nested).
 [[mutation]]
@@ -9666,6 +9676,109 @@ replace = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) and
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
 
+# --- N1B (2026-12-10): the decided rows of t844, t846, t847 and t848 read at NaN and infinite operands,
+# t143's zero divisor at an infinite dividend, and two pins (k-rust-a8's lane N1B). Each mutation takes
+# the point's other reading, or a reading no entry gives, at the one rule that reads the point.
+[[mutation]]
+id = "t844-nan-no-value-taken"
+misunderstanding = "kk:t844-float-root-special-operands's reading nan-no-value is taken at its point nan-operand: rootFloat has no value at a NaN and N >= 1, the root read as a root of numbers and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-root-nan-operand): a NaN of the operand's format, which datum not said. The edit is at the rule t844-nan-propagates (kore.k, fRoot). native/controls/c3932-floatnan3-root-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default rt(NaN, 2) is an element and the c-term steps to d, {d}; taken, go's right side denotes nothing and go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t844-nan-propagates]: fRoot(fNaN(P, E), N) => hNaNAny(P, E) requires N >=Int 1'''
+  replace = '''rule [t844-nan-propagates]: fRoot(fNaN(_, _), N) => hNoValue requires N >=Int 1'''
+
+[[mutation]]
+id = "t844-infinite-operand-rest-taken"
+misunderstanding = "kk:t844-float-root-special-operands's reading unnamed-or-none is taken at its point infinite-operand: rootFloat at Infinity and N >= 1, or -Infinity and an odd N >= 1, is per interpretation no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-root-infinite-operand, under t144's ends): the Nth root tends to the end the operand stands at, the infinity of the operand's sign and format. The edit is at the rule t844-infinite-operand-limit (kore.k, fRoot). native/controls/c5660-n1b-root-infinite-operand kills it by value: under the default {c(Infinityp53x11, -Infinityp53x11)}; taken, c of the two applications under their \\ceil [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t844-infinite-operand-limit]: fRoot(fInf(Neg, P, E), N) => hInf(Neg, P, E)'''
+  replace = '''rule [t844-infinite-operand-limit]: fRoot(fInf(Neg, _, _), N) => hRest'''
+
+[[mutation]]
+id = "t846-infinite-operand-rest-taken"
+misunderstanding = "kk:t846-float-max-min-special-operands's reading unnamed-or-none is taken at its point infinite-operand: maxFloat and minFloat at an infinity and no NaN, one format, are per interpretation no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default order-extends (parameter float-max-min-infinite-operand, under t144's ends): the operand higher (lower) in the order the ends extend. The edit is at the rule t846-infinite-operand-order-extends (kore.k, fMaxMinSp). native/controls/c5662-n1b-max-min-infinite-operand kills it by value: under the default {c(Infinityp53x11, -Infinityp53x11)}; taken, c of the two applications under their \\ceil [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t846-infinite-operand-order-extends]: fMaxMinSp(false, true, Max, A, B)
+    => fMaxMinPick(Max ==Bool (fRk(A) >=Int fRk(B)), A, B)'''
+  replace = '''rule [t846-infinite-operand-order-extends]: fMaxMinSp(false, true, _, _, _)
+    => hRest'''
+
+[[mutation]]
+id = "t846-infinite-operand-first-operand-taken"
+misunderstanding = "A probe, no reading: maxFloat and minFloat at an infinity and no NaN, one format, are the first operand whatever the order (an operand named, kk:t523-float-max-min (2), but not by the order), against kk:t846-float-max-min-special-operands's decided order-extends (parameter float-max-min-infinite-operand): the operand higher (lower) in the order t144's ends extend. The edit is at the rule t846-infinite-operand-order-extends (kore.k, fMaxMinSp). native/controls/c5662-n1b-max-min-infinite-operand kills it by value: under the default {c(Infinityp53x11, -Infinityp53x11)}; taken, {c(1.0p53x11, -0.0p53x11)} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t846-infinite-operand-order-extends]: fMaxMinSp(false, true, Max, A, B)
+    => fMaxMinPick(Max ==Bool (fRk(A) >=Int fRk(B)), A, B)'''
+  replace = '''rule [t846-infinite-operand-order-extends]: fMaxMinSp(false, true, _, A, B)
+    => fMaxMinPick(true, A, B)'''
+
+[[mutation]]
+id = "t847-nan-no-value-taken"
+misunderstanding = "kk:t847-float-round-special-operands's reading nan-no-value is taken at its point nan-operand: roundFloat has no value at a NaN and a format of positive fields, the operand read as a number and a NaN outside what the sentence describes, against the registry's decided default nan-propagates (parameter float-round-nan-operand): a NaN of the target format, which datum not said. The edit is at the rule t847-nan-propagates (kore.k, fRoundAt). native/controls/c3931-floatnan3-round-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default rnd(NaN, 24, 8) is an element and the c-term steps to d, {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t847-nan-propagates]: fRoundAt(fldHost, fNaN(_, _), P, E) => hNaNAny(P, E)'''
+  replace = '''rule [t847-nan-propagates]: fRoundAt(fldHost, fNaN(_, _), _, _) => hNoValue'''
+
+[[mutation]]
+id = "t847-infinity-rest-taken"
+misunderstanding = "kk:t847-float-round-special-operands's reading unnamed-or-none is taken at its point infinite-operand: roundFloat at an infinity and a format of positive fields is per interpretation no value or one Float the text does not name (the rounding of a number names no datum at what has no real value), the residual of unknown definedness, against the registry's decided default infinity-kept (parameter float-round-infinite-operand, under t144's ends): the target format's infinity of the operand's sign. The edit is at the rule t847-infinity-kept (kore.k, fRoundAt). native/controls/c5663-n1b-round-infinite-operand kills it by value: under the default {c(Infinityp24x8, -Infinityp2x1)}; taken, c of rnd(Infinity, 24, 8) under its \\ceil beside -Infinityp2x1 [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t847-infinity-kept]: fRoundAt(fldHost, fInf(Neg, _, _), P, E) => hInf(Neg, P, E)'''
+  replace = '''rule [t847-infinity-kept]: fRoundAt(fldHost, fInf(_, _, _), _, _) => hRest'''
+
+[[mutation]]
+id = "t848-nan-no-value-taken"
+misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading nan-no-value is taken at its point nan-operand: logFloat, tanFloat, asinFloat and acosFloat have no value at the NaN of binary64, the functions read as functions of numbers, against the registry's decided default nan-propagates (parameter float-transcendental-nan-operand): a NaN of binary64, which datum not said. The edit is at the rule t848-nan-propagates (kore.k, fPart). native/controls/c3683-floatnan2-log-nan-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default log(NaN) is an element and the c-term steps to d, {d}; taken, go has no successor (t03's decided applied-blocks), {} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t848-nan-propagates]: fPart(_, fNaN(53, 11)) => hNaNAny(53, 11)'''
+  replace = '''rule [t848-nan-propagates]: fPart(_, fNaN(53, 11)) => hNoValue'''
+
+[[mutation]]
+id = "t848-log-infinity-rest-taken"
+misunderstanding = "kk:t848-float-log-tan-asin-acos-special-operands's reading unnamed-or-none is taken at its point log-infinity: logFloat(Infinity) of binary64 is per interpretation no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-log-infinity, under t144's ends): the logarithm tends to the top end, Infinity. The edit is at the rule t848-log-infinity-limit (kore.k, fPartOf). native/controls/c4751-floatsup7-log-infinity-rest (outside the boundary) and native/controls/c5668-n1b-special-operand-rows-consumed (inside) kill it: under the default log(Infinity) is an element and the c-term steps to d, {d}; taken, d under the application's \\ceil [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t848-log-infinity-limit]: fPartOf(fxLog, fInf(false, 53, 11)) => hInf(false, 53, 11)'''
+  replace = '''rule [t848-log-infinity-limit]: fPartOf(fxLog, fInf(false, 53, 11)) => hRest'''
+
+[[mutation]]
+id = "t143-infinite-dividend-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point zero-divisor is taken at its reading rest at an infinite dividend: Infinity /Float 0.0 is per interpretation some Float or none, the residual of unknown definedness, against the registry's decided per-case policy (parameter float-zero-divisor), whose signed-limits holds at every nonzero dividend, finite or infinite: the infinity of the quotient's sign. The edit is at the rule t143-zero-divisor-infinite-dividend (kore.k, fArithInf). native/controls/c5661-n1b-infinite-dividend-zero-divisor kills it by value: under the default {c(-Infinityp53x11, -Infinityp53x11)}; taken, c of the two applications under their \\ceil [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-infinite-dividend]: fArithInf(true, ipZeroDivisor, _, A, B) => hInf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))'''
+  replace = '''rule [t143-zero-divisor-infinite-dividend]: fArithInf(true, ipZeroDivisor, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t143-infinite-dividend-sign-dividend-taken"
+misunderstanding = "A probe, no reading: an infinite dividend by a zero keeps the dividend's sign, the zero divisor read as no side of 0 (Infinity /Float -0.0 is Infinity), against kk:t143-float-special-operands's decided signed-limits (parameter float-zero-divisor), which reads a zero's sign as the side of 0 it stands on: the quotient's sign is the product of the operands' signs, so Infinity /Float -0.0 is -Infinity. The edit is at the rule t143-zero-divisor-infinite-dividend (kore.k, fArithInf). native/controls/c5661-n1b-infinite-dividend-zero-divisor kills it by value: under the default {c(-Infinityp53x11, -Infinityp53x11)}; taken, {c(-Infinityp53x11, Infinityp53x11)} [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-infinite-dividend]: fArithInf(true, ipZeroDivisor, _, A, B) => hInf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))'''
+  replace = '''rule [t143-zero-divisor-infinite-dividend]: fArithInf(true, ipZeroDivisor, _, A, _) => hInf(fDatNeg(A), fDatP(A), fDatE(A))'''
+
+[[mutation]]
+id = "t145-zero-divisor-infinity-ticket-taken"
+misunderstanding = "The two-format zero divisor at an infinite dividend keeps the infinity ticket (the guard P =/=K ipZeroDivisor kore.k carried while t143's infinite dividend was unread), as if t145's some-value had no one-format value to carry there, against kk:t145-float-arith-two-formats's decided some-value (parameter float-arith-mixed-formats) over kk:t143-float-special-operands's decided signed-limits (float-zero-divisor) at a nonzero dividend, finite or infinite: one Float no sentence names. The edit is at the rule t145-infinity-pair-some-value (kore.k, fArithInf). native/controls/c5665-n1b-infinite-dividend-two-formats kills it: an owed value end {d}; taken, the infinity ticket [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t145-infinity-pair-some-value]: fArithInf(false, _, _, _, _) => hUnnamed'''
+  replace = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, A, B) => #if P ==K ipZeroDivisor #then hTicket(tLess(fTk(A), fTk(B))) #else hUnnamed #fi'''
+
+[[mutation]]
+id = "t90-uncomputed-literal-ticketed"
+misunderstanding = "A probe, no reading: a Float literal of a format kore.k does not compute (a field of 1, fSome) answers that format's ticket where its one-value fact is asked, as if the fact needed its datum (kore.k's reading before N1B), against kk:t141-float-thin-formats (settled): the format is one like any other and the literal has a value, so the \\dv is one element whichever datum it names, and held where only that fact is asked it stays as written (dvValue's owise); the ticket bears only where a hook or a match asks the datum. The edit is at the rule t141-thin-format-literal-one-value (kore.k, litWhy). Restored by N1B2 (an undecided run is no argument that the mutant is unkillable). native/controls/c5666-n1b-uncomputed-format-literal-held tells it apart, an owed value end {c(1.0p1x8)}, taken the format's ticket KK-WAVE0-S2-FLOAT-FORMAT, but only past the flow's work budget (4 x the baseline's 76629 polls; it kills it at work_factor = 40), so FLOW.toml waives it as undecided at c5666 by the work budget; c5663-n1b-round-infinite-operand is undecided there by a short-circuit reading [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()'''
+  replace = '''rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => why(unsupported(T)) requires T ==String ticketFloatFormat()'''
+
 [[mutation]]
 id = "t449-memset-run-host-dest-kept"
 misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memset's value inside its domain (count >= 1, the run inside dest, its end at the length included, kk:t449-memset-end-bound, settled; v in -128..127) read as dest unchanged, as if the run's bytes were not replaced. Against the description (domains.md:2158-2164): the count bytes from the index are each Int2Bytes(1, v, _), the one byte whose two's-complement value is v. Killer by value: native/controls/c307-bytesslice-memset-host, whose default end is c(65535) (the bytes 0x00, 0xff, 0xff read big-endian unsigned); the mutant answers c(0). [premise: hooks]'''
@@ -9707,3 +9820,27 @@ misunderstanding = '''N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]):
 file = "kore.k"
 find = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,'''
 replace = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,'''
+
+[[mutation]]
+id = "hookeq-p3-guard-kept"
+misunderstanding = '''N3S3 (kore.k section 9, rule [hookeq-p3-hook-decides]; k-rust-a8's ruling of 2026-12-10 on c4141): a hooked symbol F that a sentence of the text applies is given its hook's value only once kore.k decides the sentence agrees with the hook, else the eqTicket, as if that agreement were a fact a ground step needs. Against kk:t405-hook-attribute (A) and kk:t193-hook-eq-user: the hook gives F its value at every argument in every model, and the sentence is a premise beside it, so where the sentence is false of the hook the text has no model and any value is vacuously sound (OBLIGATIONS.md T3); whether it agrees is P3. The mutant answers KK-WAVE0-S2-HOOK-EQ at native/controls/c4141-readand-hook-eq-right-and-top, whose end is c(false, true). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [hookeq-p3-hook-decides]: hookBy(false, H, R:KoreSort, A:HArgs) => hookDecided(H, hookBy(true, H, R, A))'''
+replace = '''  rule [hookeq-p3-hook-decides]: hookBy(false, H, _:KoreSort, _:HArgs) => evStop(unsupported(eqTicket(H)))'''
+
+[[mutation]]
+id = "t790-declared-sort-unread"
+misunderstanding = '''N3S3 (kore.k section 15, rule [t790-declared-sort]; k-rust-a8's ruling of 2026-12-10 on c4900): a constant whose id or symbol'Kywd' names one of BYTES' Endianness or Signedness constants read as that constant whatever its declared sort, as if a symbol's name were a semantic fact. Against kk:t405-hook-attribute [ruling.kore] (3): a constant declared at a sort hooked INT.Int denotes an integer, whatever its id. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant reads n as hEnum("bigEndianBytes") and answers KK-WAVE0-S2-UNBUILT (bGetDom's owise) against the end {}. [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))'''
+replace = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))))'''
+
+[[mutation]]
+id = "t177-get-empty-any-index-unread"
+misunderstanding = '''N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]; k-rust-a8's ruling of 2026-12-10 on c4900, extending KDHOURS2): BYTES.get at the empty Bytes and an index that is no literal left to the argument ticket, as if its value depended on which integer the index is. Against kk:t177-bytes-valid-index: no integer is a valid index of a Bytes of length 0, so get there is empty at every element of the index's carrier, and an application at any argument is the union of its values at the argument's elements. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant answers KK-WAVE0-S2-HOOK-ARG against the end {}. [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
+replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''

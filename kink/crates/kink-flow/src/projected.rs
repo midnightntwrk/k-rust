@@ -1986,6 +1986,7 @@ mod tests {
             item: "crate::trapped".into(),
             reason: None,
             text: Some("1".into()),
+            incomplete: false,
         };
         let classes = |classes: Vec<DeclaredEnd>| move |_: &[Pattern]| Some(classes);
         let of = |record: &MutantEnds, stop: bool, declared: Vec<DeclaredEnd>| {
@@ -2164,6 +2165,7 @@ mod tests {
             item: "crate::trapped".into(),
             reason: None,
             text: Some("1".into()),
+            incomplete: false,
         };
         let mutant = |record: &MutantEnds, classes: Option<Vec<DeclaredEnd>>| {
             mutant_acceptance(record, &whole, true, false, move |_: &[Pattern]| classes)
@@ -2277,6 +2279,7 @@ mod tests {
                 item: "crate::trapped".into(),
                 reason: None,
                 text: Some("1".into()),
+                incomplete: false,
             }])
         });
         assert_eq!(refused, Ok(Acceptance::Rejected));

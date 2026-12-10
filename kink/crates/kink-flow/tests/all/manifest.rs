@@ -70,6 +70,7 @@ fn a_minimal_manifest_takes_every_default() {
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: Default::default(),
         }]
     );
     let empty = decode(SPEC).unwrap();
@@ -205,6 +206,7 @@ text = "1 + 2"
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             },
             Program {
                 id: "inline".into(),
@@ -220,6 +222,7 @@ text = "1 + 2"
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             },
         ]
     );
@@ -330,6 +333,7 @@ fn a_program_without_file_or_text_is_a_program_less_case() {
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: Default::default(),
         }]
     );
     assert_error(

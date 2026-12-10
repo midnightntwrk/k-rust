@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5663-n1b-round-infinite-operand (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5663-N1B-ROUND-INFINITE-OPERAND"
+argument = '''
+The text: constructors go and c (of two F arguments), K-shaped as c5660-n1b-root-infinite-operand
+writes them; rnd hooked FLOAT.round at (F, I, I) : F, function{}() and no total{}(), as K's text
+declares roundFloat (domains.md:1609), with no one-value axiom; F hooked FLOAT.Float and I INT.Int.
+One rewrite axiom: go => c(rnd(Infinity, 24, 8), rnd(-Infinity, 2, 1)). Infinity and -Infinity are
+binary64's tokens (domains.md:1484-1490, 1496). No name is read (kk:t405-hook-attribute [ruling.kore]
+(1) to (3)).
+The target formats. (24, 8) is binary32. (2, 1) has an exponent width of 1, a format like any other
+(kk:t141-float-thin-formats, settled): Infinity and -Infinity have a literal at it, -Infinityp2x1.
+Both fields are positive, so kk:t442-float-nonpositive-format-field does not bear.
+The operands. Which value each token names is kk:t144-float-comparisons's point: under its reading
+ends (registry parameter float-infinity-token-order, decided) Infinity is the end above every other
+value of its format and -Infinity the end below. Under its rest the point below does not arise as
+stated.
+The two applications. Each rounds an infinity into a format of positive fields:
+kk:t847-float-round-special-operands's point infinite-operand. Its readings:
+- infinity-kept. Rounding keeps the operand's place where the target format has a datum there; an
+  infinity's place is the end of the order on its side, and the target's infinity of that sign holds
+  it, so no rounding arises: rnd(Infinity, 24, 8) is Infinity of binary32 and rnd(-Infinity, 2, 1) is
+  -Infinity of (2, 1).
+- unnamed-or-none. The rounding of a number names no datum at what has no real value: per
+  interpretation no value or one Float no sentence names.
+The registry decides infinity-kept (parameter float-round-infinite-operand).
+The steps and the strict end. Under infinity-kept both arguments are elements, go's one successor is
+c(Infinity of binary32, -Infinity of (2, 1)), one element (c's one-value axiom), apart from go and
+matched by no left side, so final (kk:t06-final-configuration): {c(Infinityp24x8, -Infinityp2x1)},
+each token in its one spelling (a8's ruling of 2026-12-10; the infinity of a sign and a format is one
+element, kore.k's hInf). Where an application has no value go's right side denotes nothing and
+kk:t03-applied-rule-blocks decides. The strict end is open on t847, t144 and t03.
+The default end. Under the defaults recorded below both applications are values, so t03's point does
+not arise: {c(Infinityp24x8, -Infinityp2x1)}.
+What kore.k answers: rule t847-infinity-kept at binary32, which the host computes, and
+t847-infinity-kept-unhosted at (2, 1), which it does not: no host is asked for an infinity's place.
+What this control tells. t847-infinity-rest-taken (the residual) gives c of the applications under
+their \ceil; a reader that asks the host at (2, 1) answers that format's ticket. Each is another end.
+'''
+
+[[end]]
+open = ["kk:t847-float-round-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"), \dv{SortF{}}("-Infinityp2x1"))']
+defaults = { float-round-infinite-operand = "infinity-kept", float-infinity-token-order = "ends" }

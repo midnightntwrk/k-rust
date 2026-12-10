@@ -28,18 +28,19 @@ kk:t03-applied-rule-blocks's point, which the registry decides: applied-blocks (
 rule-blocks-with-undefined-result), under which a rule that applies with an empty right side blocks
 the state and no final is left. The strict end is open on t03; the default end is the empty finals
 list, as c4242-h2none3-t177-bytes-get-past-end-written-one-value's killed mutant ends ({}).
-What kore.k computes, and why this control. kore.k reads each argument of a BYTES hook by argOf;
-argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg) reads a nullary
-application whose id names an Endianness or Signedness constant as that constant at any sort, so n,
-at an Int position, is read as hEnum("bigEndianBytes"). bGetDom then sees (hBytes, hEnum), a list of
-another shape than its two rules take, and answers by BYTESOWISE's [owise] (kore.k, the comment after
-[t177-substr-stated-no-value]): h2Open(ticketUnbuilt()), unsupported("KK-WAVE0-S2-UNBUILT"), no value.
-That ticket is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the
-end below, never another value. Narrowing that [owise] to the empty list (mutation
-bytesowise-get-owise-dropped) leaves bGetDom without a value at that list and the run stuck there
-(measured, kink-flow d3137a3b2b: the mutant's indeterminate leaf holds that bGetDom application): a
-survivor that needs a killer, precision-only (a ticket and a stuck run are both no value; k-rust-a8's
-Q1 of 2026-12-04).
+What kore.k computes, and why this control. Written (COVCTRL) to reach BYTESOWISE's [owise] of
+bGetDom: until N3S3 argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg)
+read a nullary application whose id names an Endianness or Signedness constant as that constant at any
+sort, so n was read as hEnum("bigEndianBytes") and bGetDom answered by its [owise],
+unsupported("KK-WAVE0-S2-UNBUILT"), under a FLOW.toml expectation waiver. k-rust-a8's rulings of
+2026-12-10 (lane N3S3): t790 reads by declared sort, a symbol's id being a name, not a semantic fact
+(kore.k rule t790-declared-sort: n, declared at N, is read as any argument of N is, no literal); and a
+hook's stated no value at every element of an argument's carrier holds at any argument, named or not,
+extending KDHOURS2 to BYTES.get at an empty Bytes (kore.k rule t177-get-empty-any-index: get at emp and
+an index that is no literal is the stated no value, read against get's one value by hookNoValueIn; get
+states none, so it is empty). kore.k answers the default end. Mutations t790-declared-sort-unread and
+t177-get-empty-any-index-unread each answer a ticket here. bGetDom's [owise] is no longer reached by
+any text, and mutation bytesowise-get-owise-dropped is retired as unreachable (MUTATIONS.toml).
 '''
 
 [[end]]

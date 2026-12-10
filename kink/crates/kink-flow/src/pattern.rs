@@ -761,6 +761,15 @@ impl PatternList {
                             ),
                         ));
                     }
+                    Some(program) if program.scope.is_compare_only() => {
+                        return Err(ManifestError::new(
+                            key(),
+                            format!(
+                                "the program {id:?} has `scope = \"compare\"`, so `query` does \
+                                 not run it and no pattern can claim it"
+                            ),
+                        ));
+                    }
                     Some(_) => {}
                 }
             }

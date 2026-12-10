@@ -191,7 +191,8 @@
 // tracker 2.1, 3.11 Q13): a control's end.toml may hold `[[p3]]` records, each the claim that the text's
 // theory has no model under one run, apart from the end kore.k must answer: `nomodel`, the entries it
 // rests on (a non-empty set of ids, as an end's `nomodel`); `under`, the run whose meanings it is read
-// under, "strict" or "default"; `evidence`, its status, "argued" (the control's argument), "certified"
+// under, "strict" or "default", or "reading" with `point` and `reading` (P3_READING, below: the text has
+// no model under that reading of that point); `evidence`, its status, "argued" (the control's argument), "certified"
 // (with `certificate`, a checkable derivation stored beside the control), "proved" (KCore) or "unknown".
 // Every `nomodel` end of the strict block has a
 // record under "strict" with its set of ids, and a `nomodel` [default_end] one under "default", so that
@@ -1089,7 +1090,8 @@ const CONTROL_DEFAULT_END =
   "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, or unsupported where whether the readings' ends differ is undecided";
 
 // P3_RECORD: a control's [[p3]] records, checked against its strict block's end and its default_end.
-const P3_UNDER = ["strict", "default"];
+const P3_UNDER = ["strict", "default", "reading"];
+const P3_POINT = /^kk:t[0-9]+(-[a-z0-9]+)+(\/[a-z0-9]+(-[a-z0-9]+)*)?$/;
 const P3_EVIDENCE = ["argued", "certified", "proved", "unknown"];
 function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | undefined, where: string): Map<string, string[]> {
   const records = value === undefined ? [] : value;
@@ -1099,17 +1101,30 @@ function checkP3(value: unknown, strict: End | undefined, defaultEnd: End | unde
   records.forEach((r, i) => {
     const at = `${where}[${i}]`;
     const t = table(r, at);
-    for (const k of Object.keys(t)) if (!["nomodel", "under", "evidence", "certificate"].includes(k)) throw new Refusal(`${at}: unknown key ${k} (P3_RECORD)`);
+    for (const k of Object.keys(t)) if (!["nomodel", "under", "evidence", "certificate", "point", "reading"].includes(k)) throw new Refusal(`${at}: unknown key ${k} (P3_RECORD)`);
     const ids = t.nomodel;
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string" || !(FULL_ID.test(id) || READING_ID.test(id))) || new Set(ids).size !== ids.length) {
       throw new Refusal(`${at}.nomodel: a non-empty array of distinct full ids (P3_RECORD)`);
     }
     if (typeof t.under !== "string" || !P3_UNDER.includes(t.under)) throw new Refusal(`${at}.under: one of ${P3_UNDER.join(", ")} (P3_RECORD)`);
-    if (sets.has(t.under)) throw new Refusal(`${at}: a second record under ${t.under} (P3_RECORD)`);
+    // P3_READING (a8, 2026-12-10, on N1B2): under "reading", the record names one reading of one open
+    // point (`point`, the point's id as n1met writes it; `reading`, the reading's name) and claims the
+    // text has no model under that reading. No run of kore.k is under it, so it stands beside no end of
+    // the control's and moves no document; n1met reads it (a p3-only point's non-default readings,
+    // n1/INERT.toml).
+    let key: string = t.under;
+    if (t.under === "reading") {
+      if (typeof t.point !== "string" || !P3_POINT.test(t.point)) throw new Refusal(`${at}.point: a point id, kk:<entry>[/<point>] (P3_READING)`);
+      if (typeof t.reading !== "string" || !READING_ID.test(`${t.point}#${t.reading}`)) throw new Refusal(`${at}.reading: a reading's name (P3_READING)`);
+      key = `reading:${t.point}#${t.reading}`;
+    } else if (t.point !== undefined || t.reading !== undefined) {
+      throw new Refusal(`${at}: point and reading are written exactly where under is reading (P3_READING)`);
+    }
+    if (sets.has(key)) throw new Refusal(`${at}: a second record under ${key} (P3_RECORD)`);
     if (typeof t.evidence !== "string" || !P3_EVIDENCE.includes(t.evidence)) throw new Refusal(`${at}.evidence: one of ${P3_EVIDENCE.join(", ")} (P3_RECORD)`);
     if ((t.evidence === "certified") !== (typeof t.certificate === "string" && t.certificate !== "")) throw new Refusal(`${at}: certificate is written exactly where evidence is certified (P3_RECORD)`);
-    sets.set(t.under, JSON.stringify([...ids].sort()));
-    records_.set(t.under, [...ids].sort());
+    sets.set(key, JSON.stringify([...ids].sort()));
+    records_.set(key, [...ids].sort());
   });
   const needs: [string, End | undefined][] = [["strict", strict], ["default", defaultEnd]];
   for (const [under, end] of needs) {
@@ -1918,6 +1933,13 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["evidence certified with a certificate", [rec("strict", { evidence: "certified", certificate: "p3.cert" })], nm, undefined, "admitted"],
     ["an unknown evidence", [rec("strict", { evidence: "believed" })], nm, undefined, "refused"],
     ["two records under one run", [rec("strict"), rec("strict")], nm, undefined, "refused"],
+    ["a record under a reading beside a finals end", [rec("reading", { point: "kk:t770-io-result-error-sorts", reading: "exhaustive" })], fin, undefined, "admitted"],
+    ["a record under a reading does not stand for a strict nomodel end", [rec("reading", { point: "kk:t770-io-result-error-sorts", reading: "exhaustive" })], nm, undefined, "refused"],
+    ["a record under a reading with no point", [rec("reading", { reading: "exhaustive" })], fin, undefined, "refused"],
+    ["a record under a reading with no reading", [rec("reading", { point: "kk:t770-io-result-error-sorts" })], fin, undefined, "refused"],
+    ["a point on a record under strict", [rec("strict", { point: "kk:t770-io-result-error-sorts" })], nm, undefined, "refused"],
+    ["two records under one reading", [rec("reading", { point: "kk:t770-io-result-error-sorts", reading: "exhaustive" }), rec("reading", { point: "kk:t770-io-result-error-sorts", reading: "exhaustive" })], fin, undefined, "refused"],
+    ["records under two readings", [rec("reading", { point: "kk:t770-io-result-error-sorts", reading: "exhaustive" }), rec("reading", { point: "kk:t764-array-sort", reading: "maps" })], fin, undefined, "admitted"],
   ];
   // NOMODEL_BY_KIND: the subsets a nomodel document accepts.
   const subsetsOf = (ids: string[]): string => {

@@ -972,6 +972,12 @@ struct Search<'a, 's> {
     /// `[[projection]]`, and read by the waived phase for the ruling on a waived program's cached
     /// difference ([`Search::waived_cells`]), which `--verify` re-derives in any flow.
     ends: Option<MutantEndStore>,
+    /// Canonical per-program ends stores for `scope = "compare"` programs opted in via
+    /// `--program` / `--programs-from`, keyed by program id, whenever their canonical per-program
+    /// context differs from [`Self::ends`]. Mirrors each compare-only program's ends record so
+    /// `compare --explain` always finds it regardless of multi-program selection
+    /// `[stop]`/`[owed]`/`[ruled]` context differences or shared `program_digest`s.
+    compare_ends: BTreeMap<String, MutantEndStore>,
     /// The lock's killer of each mutation, by mutation id (program ids).
     recorded: BTreeMap<String, String>,
     /// Ad-hoc `--try` killer hints, by mutation id (program ids), kept separate from `recorded`

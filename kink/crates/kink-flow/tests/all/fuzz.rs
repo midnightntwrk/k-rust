@@ -2905,6 +2905,7 @@ endmodule
                     provenance: None,
                     rejected: None,
                     stop_count: None,
+                    scope: Default::default(),
                 };
                 confirm_program(
                     &manifest,

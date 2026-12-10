@@ -333,15 +333,27 @@ pub fn command(
         .programs
         .iter()
         .filter(|program| {
+            program.scope.includes_verification()
+                && program
+                    .case
+                    .as_ref()
+                    .is_none_or(|case| !documents.contains(case))
+        })
+        .cloned()
+        .collect();
+    // A candidate whose id any program of the corpus (including `scope = "compare"`) gives cannot
+    // be told from it.
+    let corpus_ids: BTreeSet<&str> = manifest
+        .programs
+        .iter()
+        .filter(|program| {
             program
                 .case
                 .as_ref()
                 .is_none_or(|case| !documents.contains(case))
         })
-        .cloned()
+        .map(|p| p.id.as_str())
         .collect();
-    // A candidate whose id a listed program of the corpus gives cannot be told from it.
-    let corpus_ids: BTreeSet<&str> = corpus.iter().map(|p| p.id.as_str()).collect();
     candidates.retain(|(index, candidate)| {
         if corpus_ids.contains(candidate.program.id.as_str()) {
             status = EXIT_UNASKED;
@@ -1793,6 +1805,7 @@ mod tests {
                 provenance: None,
                 rejected: Some(crate::RejectedStage::Parse),
                 stop_count: None,
+                scope: crate::ProgramScope::All,
             },
             table: Table::new(),
         };

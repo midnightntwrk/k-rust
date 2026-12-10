@@ -409,7 +409,7 @@ fn a_cases_entry_gives_its_cases_a_count() {
     assert!(
         error
             .message
-            .contains("no other key but `exclude` and `stop_count`"),
+            .contains("no other key but `exclude`, `stop_count` and `scope`"),
         "{error}"
     );
 }
