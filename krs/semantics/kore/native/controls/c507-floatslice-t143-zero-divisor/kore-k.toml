@@ -16,16 +16,18 @@
 #   sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
 #   The registry decides it per case (parameter float-zero-divisor, measured; policy per-case), and
 #   at the nonzero dividend 1.0 its pick is signed-limits: the infinity of the quotient's sign, here
-#   positive (neither operand is negative), the datum the token Infinity of binary64 writes (1496), one
-#   element as a token is (rule t143-zero-divisor-signed-limits). Nothing applies to c-terms, so the end
-#   is {c(Infinityp53x11)}.
+#   positive (neither operand is negative): binary64's positive infinite value, which signed-limits names
+#   (a8's ruling Q25 (1), 2026-12-11; rule t143-zero-divisor-signed-limits). That the token Infinity of
+#   binary64 (1496) names that value is kk:t144-float-comparisons's point float-infinity-token-order, which
+#   no sentence settles (t144 (6); Q25 (2)) and the registry decides ends. Nothing applies to c-terms, so
+#   under both decisions the end is {c(Infinityp53x11)}.
 #   What this control tells. Under nan-and-negative-zero taken at a nonzero dividend (mutation
 #   t143-zero-divisor-nan-and-negative-zero-taken) the quotient is a NaN no sentence names, and the
 #   unnamed application c(div(1.0p53x11, 0.0p53x11)) stands; under the reading rest (mutation
 #   t143-zero-divisor-rest-taken) the quotient is a residual of unknown definedness, which stands in the
 #   c-term too. The zero and NaN dividends are c1767-kdfollowb-t143-zero-divisor-picks's.
 #   The end rests on the one instance div(1.0, 0.0), where the policy takes signed-limits, so `defaults`
-#   names that pick.
+#   names that pick, and on t144's ends, which its token spells (float-infinity-token-order = ends, Q25).
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.

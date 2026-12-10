@@ -789,6 +789,107 @@ endmodule []
     assert_eq!(reading.verdict(), Verdict::Inside);
 }
 
+/// The t100 text above with `alias`'s declarations after the symbols and `axiom` in place of the
+/// (4)(a) sentence, at position 4; the (4)(b) sentence follows at 5.
+fn t100_with_alias(alias: &str, axiom: &str) -> String {
+    format!(
+        "[]
+module M
+  sort SortS{{}} []
+  symbol e{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol c{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}(), unit{{}}(e{{}}())]
+{alias}
+  {axiom}
+  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(c{{}}(X1:SortS{{}}, X2:SortS{{}}), c{{}}(Y1:SortS{{}}, Y2:SortS{{}})), c{{}}(\\and{{SortS{{}}}}(X1:SortS{{}}, Y1:SortS{{}}), \\and{{SortS{{}}}}(X2:SortS{{}}, Y2:SortS{{}}))) []
+endmodule []
+"
+    )
+}
+
+#[test]
+fn t100_an_erratum_spelled_with_an_alias_is_a_repair() {
+    // kk:t100-ctor-unit (4) as the owner's ruling of 2026-12-01 states it: al(e()) denotes e(),
+    // so the axiom expands to (4)(a)'s form, though as written al's argument is no variable.
+    let text = t100_with_alias(
+        "  alias al{}(SortS{}) : SortS{} where al{}(Y:SortS{}) := e{}() []",
+        "axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X:SortS{}, Z:SortS{}), al{}(e{}()))) []",
+    );
+    let reading = boundary_reading(&parse(&text), "M");
+    assert_eq!(
+        reading.repairs,
+        vec![
+            ("M".to_owned(), 4, Repair::Erratum(Erratum::T100)),
+            ("M".to_owned(), 5, Repair::Erratum(Erratum::T100))
+        ]
+    );
+    assert_eq!(reading.verdict(), Verdict::Inside);
+}
+
+#[test]
+fn t100_an_alias_that_spells_the_form_but_expands_to_another_is_no_repair() {
+    // As written the axiom is (4)(a)'s form, al applied at the variable Z; al(Z) denotes
+    // c(e(), e()), an application at no variable, so the sentence expanded is of no form and stays.
+    let text = t100_with_alias(
+        "  alias al{}(SortS{}) : SortS{} where al{}(Y:SortS{}) := c{}(e{}(), e{}()) []",
+        "axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), al{}(Z:SortS{}))) []",
+    );
+    let reading = boundary_reading(&parse(&text), "M");
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 5, Repair::Erratum(Erratum::T100))]
+    );
+    assert_ne!(reading.verdict(), Verdict::Inside);
+}
+
+#[test]
+fn an_alias_argument_free_in_a_binder_of_its_right_side_is_not_captured() {
+    // al(W) := \exists X. c(X, W): at W = X the right side's binder is renamed, so the expansion
+    // keeps the argument X free, and it is no erratum's form either way.
+    let text = t100_with_alias(
+        "  alias al{}(SortS{}) : SortS{} where al{}(W:SortS{}) := \\exists{SortS{}}(X:SortS{}, c{}(X:SortS{}, W:SortS{})) []",
+        "axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), al{}(X:SortS{}))) []",
+    );
+    let reading = boundary_reading(&parse(&text), "M");
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 5, Repair::Erratum(Erratum::T100))]
+    );
+}
+
+#[test]
+fn an_axiom_applying_a_recursive_alias_is_outside_and_matched_as_written() {
+    // rec's right side applies rec: its expansion does not end (kk:t481-recursive-alias), so the
+    // axiom is matched as written, a (4)(a) form at the variable Z, and the text is outside.
+    let text = t100_with_alias(
+        "  alias rec{}(SortS{}) : SortS{} where rec{}(Y:SortS{}) := rec{}(Y:SortS{}) []",
+        "axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), rec{}(Z:SortS{}))) []",
+    );
+    let reading = boundary_reading(&parse(&text), "M");
+    assert_eq!(
+        clauses(&reading.outside),
+        vec![(Some(4), Clause::RecursiveAliasApplied, names(&["rec"]))]
+    );
+    assert_eq!(
+        reading.repairs,
+        vec![
+            ("M".to_owned(), 4, Repair::Erratum(Erratum::T100)),
+            ("M".to_owned(), 5, Repair::Erratum(Erratum::T100))
+        ]
+    );
+    assert!(matches!(reading.verdict(), Verdict::Outside(_)));
+}
+
+#[test]
+fn a_recursive_alias_no_axiom_applies_does_not_bear() {
+    let text = t100_with_alias(
+        "  alias rec{}(SortS{}) : SortS{} where rec{}(Y:SortS{}) := rec{}(Y:SortS{}) []",
+        "axiom{} \\not{SortS{}}(\\and{SortS{}}(c{}(X:SortS{}, Y:SortS{}), e{}())) []",
+    );
+    let reading = boundary_reading(&parse(&text), "M");
+    assert!(reading.outside.is_empty());
+    assert_eq!(reading.verdict(), Verdict::Inside);
+}
+
 #[test]
 fn t446_cell_collection_no_junk_is_a_repair() {
     let text = "[]

@@ -35,9 +35,9 @@ The readings give different ends, so the strict end is t144's open point,
 open("kk:t144-float-comparisons") (../SCHEMA.md 2.3, `open`). t472's open points do not bear: under
 ends no reading of them changes either string (above), and under rest no assignment of them fixes one
 list of finals, so no pair of assignments that differ only at a t472 point gives different sets of
-ends ("Where a point bears"). kk:t90-float-literal-forms (3) reads the token as the infinity of its
-sign, as c1007 notes, but the controls that read the token rest its value on t144, whose text column
-is rest.
+ends ("Where a point bears"). kk:t90-float-literal-forms (3) read the token as the infinity of its
+sign, as c1007 notes, until a8's ruling Q25, 2026-12-11, struck that reading: the token's value is t144's point
+(t144 (6)), whose text column is rest.
 In default mode the registry's float-infinity-token-order is decided ends, and the end is
 {c("inf", "-INF")}, the [default_end] below.
 What this control tells. t144-floatformat-rest-taken (the token's value open per interpretation,

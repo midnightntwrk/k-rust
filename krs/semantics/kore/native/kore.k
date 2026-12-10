@@ -257,7 +257,7 @@ module KORE-NATIVE
   // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
   // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
   // the applications whose declarations 2b does not need; it stands beside 2, the other condition
-  // decided of a sentence's patterns without a scope (k-rust-a8 has not ruled this position). A module's scope is computed through its imports, and it is
+  // decided of a sentence's patterns without a scope, where kk:t414-duplicate-declaration (5) names it (Q30). A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
   // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
@@ -1388,8 +1388,10 @@ module KORE-NATIVE
   syntax List   ::= keptAxioms(ErrCx, List)        [function, total, symbol(keptAxioms)]   // a List of axiom sentences
                   | cellDecls(List)                [function, total, symbol(cellDecls)]    // a List of KoreSentence
   rule keptAxioms(_, .List) => .List
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
+  // The labels errata-kept, errata-left-out and errata-ticket name, for tools/errata-differential.ts,
+  // the one evaluation each axiom gets of keptAxioms (kept or left out) and of errataCheck (a ticket).
+  rule [errata-kept]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
+  rule [errata-left-out]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
   rule keptAxioms(Ec, ListItem(_) L) => keptAxioms(Ec, L) [owise]   // no axiom sentence: none reaches it
 
   // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
@@ -1473,13 +1475,13 @@ module KORE-NATIVE
   // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
   // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
   // symbol's (a sort and a symbol never share a name, section 1). unitMark gives markNamed where
-  // some such attribute names a symbol declared in scope, markUnnamed where every such attribute
-  // names none, markNone where there is no such attribute. An e declared nowhere names nothing, so
-  // whether c carries unit{}(e()) is not read (a8's ruling on KERR Q3, 2026-11-27): a sentence of
-  // (a)'s or (b)'s form at such symbols alone gives ticketUnitUndeclared, not t100's id (t100Of),
-  // and the theory read answers unsupported with it (errataCheck, at judge). In (a) the mark of
-  // the two applications is joined (|M), so a declared unit at either symbol, in either order of
-  // the conjuncts, makes the sentence t100's erratum.
+  // there is some such attribute, e declared in scope or not, markNone where there is none. The
+  // condition is keyed on the attribute's form, "for any e" (t100 [ruling.kore] (4) as written;
+  // k-rust-a8's ruling of 2026-12-11, BOUNDALIAS: the entries as written govern, so a8's statement
+  // of 2026-11-30 that an undeclared e makes the attribute state nothing here yields): an e declared
+  // nowhere is an e. Whether the attribute states the law is (2)'s question, read apart (unitOf).
+  // In (a) the mark of the two applications is joined (|M), so a unit at either symbol, in either
+  // order of the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
                     | "markNamed"   [symbol(markNamed)]
                     | "markUnnamed" [symbol(markUnnamed)]
@@ -1494,12 +1496,12 @@ module KORE-NATIVE
     => markIn(Sy, L, M |M markOf(E in_keys(Sy))) requires U ==K #token("unit", "KoreId")
   rule markIn(Sy, ListItem(_) L, M) => markIn(Sy, L, M) [owise]
   rule markOf(true)  => markNamed
-  // An attribute unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and
-  // the text means exactly the text without it (k-rust-a8's ruling of 2026-11-30, retiring
-  // KK-UNIT-UNDECLARED): it adds no mark, so a sentence of (a)'s or (b)'s form at symbols whose unit
-  // attributes all name nothing is no erratum and is read as the fact it states. markUnnamed is
-  // built by no rule since; its rules keep the join total.
-  rule [a8-unit-undeclared-no-mark]: markOf(false) => markNone
+  // An attribute unit{}(e{}()) whose e is declared nowhere is still of (4)'s form, "for any e", so it
+  // marks its symbol (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, above), and a sentence of (a)'s
+  // or (b)'s form at it is t100's erratum. From 2026-11-30 until then it added no mark
+  // (a8-unit-undeclared-no-mark; mutation unit-undeclared-no-mark). markUnnamed is built by no
+  // rule; its rules keep the join total.
+  rule [t100-unit-any-e-marks]: markOf(false) => markNamed
   rule markNone    |M M           => M
   rule markNamed   |M _           => markNamed
   rule markUnnamed |M markNamed   => markNamed
@@ -1521,7 +1523,11 @@ module KORE-NATIVE
   // unitSubKey before any sentence is left out (theoryHeld writes the step's own, over the axioms
   // kept). The two relations are one but where a sentence left out (an erratum, or a rewrite axiom
   // whose alias expansion stops) carries an attribute subsort{A, B}(), which no sentence of an
-  // erratum's form kompile writes carries. Alternative (MUTATIONS.toml t100-erratum-any-shape): the
+  // erratum's form kompile writes carries. The shape test is t100 (2) (i)'s sufficient condition only
+  // (unitSplit): a shape of (i) it does not place there (a common subsort route, "the unit law" below)
+  // stays unitOther, and its sentences are still left out, a fact withheld where (4) keeps it, so a
+  // run reads less than the theory states and answers no value the theory denies (the sound side).
+  // Alternative (MUTATIONS.toml t100-erratum-any-shape): the
   // errata at a symbol carrying unit{}(e()) of any shape, t100 (4) before this ruling.
   syntax UnitMark ::= erratumMark(Map, Map, KoreSymbolId) [function, total, symbol(erratumMark)]   // symbols, attributes
                     | voidMark(UnitMark, UnitLaw)          [function, total, symbol(voidMark)]
@@ -1537,7 +1543,7 @@ module KORE-NATIVE
   syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
   rule errataTicket(T) => T ==String ticketUnitUndeclared()
   rule errataCheck(_, .List) => pass
-  rule errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
+  rule [errata-ticket]: errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
     requires errataTicket(erratumOf(Ec, S))
   rule errataCheck(Ec, ListItem(_) L) => errataCheck(Ec, L) [owise]
 
@@ -1646,10 +1652,12 @@ module KORE-NATIVE
   // match would miss valuations. A ground one whose c-application has e() as an argument is matched
   // as the law's other side (section 4, rule [t100-unit-law-pattern]; lane N4C5182), so a left side
   // the step does not evaluate reads the law as the terms it builds do.
-  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope names nothing (c(K, e()) is
-  // no pattern of the text), so it states nothing and is read as absent (k-rust-a8's ruling of
-  // 2026-11-30; unitBy, below), before the shape test. Before, it answered ticketUnitUndeclared
-  // (unitUndeclared; a8's ruling on KERR Q3, 2026-11-27), which no rule builds now.
+  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope states no law: c(K, e()) is no
+  // pattern of the text, so no form of the law is a well-sorted sentence, t100 [ruling.kore] (2)(i),
+  // where the attribute states nothing and c heads no unit law. unitBy reads it so, before the shape
+  // test. (It is still t100 (4)'s erratum condition, which is keyed on the form for any e: unitMark,
+  // section 3.) Before, it answered ticketUnitUndeclared (unitUndeclared; a8's ruling on KERR Q3,
+  // 2026-11-27), which no rule builds now.
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
                    | "unitOther"            [symbol(unitOther)]
@@ -1668,13 +1676,17 @@ module KORE-NATIVE
                  namedUnits(Sy, unitAttrs(attrsAt(At, F))), At:Map [ unitSubKey ] orDefault unitSubKey)
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
-  // An undeclared unit (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED): an attribute
-  // unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and the symbol is
-  // read as if it were absent: unitAt reads the other unit attributes, and with none left the symbol
-  // carries no unit (noUnit), neither the law nor t100 (4)'s condition. unitUndeclared is built by
-  // no rule since.
-  rule [a8-unit-undeclared-absent]: unitBy(Sy, D:SymDecl, Us)
-    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
+  // An undeclared unit (t100 [ruling.kore] (2)(i); KK-UNIT-UNDECLARED retired 2026-11-30): where
+  // every unit attribute unit{}(e{}()) names an e declared nowhere, no form of the law is a
+  // well-sorted sentence (c(K, e()) is no pattern), the attributes state nothing, and the symbol heads
+  // no unit law (noUnit). Where one names a declared symbol, unitAt reads all of them: an undeclared
+  // one is still a unit{}() of the declaration, whose shape with more than one is not (2)'s form
+  // (unitOther, KK-UNIT-SHAPE), as it is not with two declared units. (From KDSMALL2 until BOUNDALIAS
+  // unitAt read the declared ones alone, k-rust-a8's statement of 2026-11-30, which K005's ruling of
+  // 2026-12-11 retires: the entry as written governs.) t100 (4)'s erratum condition is read apart,
+  // on the form (unitMark). unitUndeclared is built by no rule since.
+  rule [t100-unit-undeclared-no-law]: unitBy(Sy, D:SymDecl, Us)
+    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, Us) #fi
   // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
   // ruling 1 of 2026-12-04; a UnitLaw carries no ticket). No text reaches it: the symbol map's
   // writer invariant beside readSentence.
@@ -3671,13 +3683,13 @@ module KORE-NATIVE
        andBool notBool symHasNamed(At, C, #token("unit", "KoreId")) andBool notBool symHasNamed(At, C, #token("idem", "KoreId"))
        andBool C in_keys(Sy) andBool resultAt(Sy, C) ==K resultAt(Sy, F)
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
-  // injective{}() within kk:t493-injective-attribute-alone's row's scope and heads the left side of
-  // no no-claim equation of the theory, under that entry's default
-  // injectivity-unless-equated; false outside the scope, where kore.k reads no one-way fact from the
-  // attribute), injFunctionOneWay (below: the symbol carries injective{}() and function{}(), no
-  // anywhere{}() and no hook, and heads no such equation, under
+  // injective{}() within kk:t493-injective-attribute-alone's row's scope and is none of rule 5's
+  // named patterns, a unit cell, a law cell or an anywhere symbol of pattern (b), under that
+  // entry's default injectivity-unless-equated; false outside the scope, where kore.k reads no
+  // one-way fact from the attribute), injFunctionOneWay (below: the symbol carries injective{}()
+  // and function{}(), no anywhere{}() and no hook, and is no unit cell or law cell, under
   // kk:t801-injective-function-symbol's default injectivity-unless-equated), or ctorOneWay (below:
-  // the symbol carries constructor{}() and heads no such equation, under
+  // the symbol carries constructor{}() and is no unit cell or law cell, under
   // kk:t396-ctor-attribute-alone's default constructors-unless-equated, and is no overload family
   // member: ctorOneWayAt, rule [t396-members-left-out]).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => noWhy
@@ -5697,8 +5709,9 @@ module KORE-NATIVE
   // symbol F declared by a symbol or hooked-symbol sentence (convDecl; an alias sentence is neither)
   // that carries assoc{}(), comm{}() or idem{}() at a shape of t406 (5) (ii) or c : S, S -> S for at
   // least one of them (convFormed, below). Alternative (MUTATIONS.toml
-  // t406-conv-law-equated-dropped): the rule gives false, the criterion counting the unit law and
-  // the written equations only, as before CONVLAW.
+  // t406-conv-law-equated-dropped): the rule gives false, rule 5's named patterns counting the unit
+  // cell only, no law cell (pattern (c) dropped; before rule 5 the criterion counted the unit law and
+  // the written equations, as before CONVLAW).
   syntax Set ::= convEquated(Map, Map, List)          [function, total, symbol(convEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= convLawAt(Map, Map, KoreSymbolId)   [function, total, symbol(convLawAt)]     // symbols, attributes
                 | convNamed(Map, KoreSymbolId)        [function, total, symbol(convNamed)]     // attributes
@@ -5834,10 +5847,10 @@ module KORE-NATIVE
   // kk:t801-injective-function-symbol, parameter injective-function-symbol-meaning, default
   // injectivity-unless-equated (KCore rel53, k-rust-a8's ruling of 2026-11-29; the ticket
   // KK-T801-INJECTIVE-FUNCTION, which stood while the point had no registry row, is answered). The
-  // reading's statement: injective{}() on a symbol that carries function{}() "states the no
-  // confusion of the symbol with itself ..., except where a sentence of the theory heads an
-  // equation with the symbol; there it states nothing beyond those sentences", the criterion of
-  // kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
+  // reading's statement (before rule 5; DEEPREVIEW K024): injective{}() on a symbol that carries
+  // function{}() "states the no confusion of the symbol with itself ..., except where a sentence of
+  // the theory heads an equation with the symbol; there it states nothing beyond those sentences",
+  // the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
   // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
@@ -5852,8 +5865,9 @@ module KORE-NATIVE
   // (mutation t801-injective-word-taken, the default until rel53: the edit drops the criterion's
   // operand), injective-gloss and unique-output.
   // Rule 5 (k-rust-a8, 2026-12-09; Q23): the general criterion above is no longer read. A function's
-  // equations give its values; they withhold injectivity only where they contradict it, and at the
-  // real sites they do not. KEVM's bool2Word (Bool to Int, equations bool2Word(true) = 1 and
+  // equations give its values and never withhold injectivity (t801's statement since DEEPREVIEW
+  // K024): where they contradict it the text has no model, as t801's own text f(a) = f(b) = a has
+  // none under the default, and at the real sites they do not contradict it. KEVM's bool2Word (Bool to Int, equations bool2Word(true) = 1 and
   // bool2Word(false) = 0): Bool's elements are true and false (BOOL.Bool's domain), whose values
   // 1 and 0 differ, so applications at different arguments share no element. WASM's unwrapInt
   // (WrappedInt to Int, equation unwrap(wrap(A)) = A): WrappedInt's elements are wrap(i), wrap a
@@ -5973,7 +5987,7 @@ module KORE-NATIVE
   //     makes the two agree.
   //   - no-confusion states what the default states but no junk. Without no junk there is no
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
-  //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
+  //     false, t710-generated-acyclic and t710-generated-no-base (the latter deleted by P3CUT2): exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
   //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
   //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
@@ -6604,9 +6618,9 @@ module KORE-NATIVE
     requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
-  // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent), and nor
-  // does one of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law
-  // holds there, so a syntactic match misses no valuation.
+  // symbol states no law (t100 [ruling.kore] (2)(i); t100-unit-undeclared-no-law), and nor does one
+  // of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law holds
+  // there, so a syntactic match misses no valuation.
   rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => unitStates(unitOf(Sy, At, G)) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
@@ -7572,7 +7586,7 @@ module KORE-NATIVE
   // identity interpretation (s(d) = d at each domain value d) is a model at such a sort too: in
   // native/controls/c5360 (c2094's text at a sort with hasDomainValues{}() and no hook) y = d is
   // s(y). Counting the \dv's is sound under every t440 reading; leaving them out assumes the sort
-  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base),
+  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base, which P3CUT2 deleted),
   // which already counts them. Alternative (MUTATIONS.toml cycinj-token-dv-uncounted): the hook alone. A sort variable as a result or target sort is outside both rules.
   // Before FINFOLLOW2 both rules read a hooked sort as any other (kore.k at ea56b28f88, where c2094
   // and c2184 answered {other}). At a finite hooked carrier (Bool, MInt) the same holds: the sort is
@@ -7586,7 +7600,8 @@ module KORE-NATIVE
   rule cycUnhooked(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols, in the text's order,
   // symIds: an andBool, the same for every order) of result sort S carries constructor{}() and
-  // heads an equation (equatedSym, the facts' first Set), or is an overload family member
+  // is a unit cell or a law cell (equatedSym, the facts' first Set; since rule 5, Q23, a constructor
+  // heading a written equation is neither), or is an overload family member
   // (t396Reaches false, rule [t396-members-left-out]; T396MEM) whose no confusion is not written
   // (cycWrittenFree). A member is a generator of S where no junk is stated, but the attribute states
   // no no confusion of it, so where nothing is written its terms may share an element with another
@@ -7638,7 +7653,7 @@ module KORE-NATIVE
   rule cycSortClean(.List, _, _) => true
   // A constructor whose result is a sort variable is a symbol of S at its instance S (varCtor, rule
   // [varfix-var-ctor-instance], below): it keeps S clean as a constructor declared at S does, unless
-  // it heads an equation (equatedSym, read at the symbol, so at any instance: an over-count, which
+  // it is a unit cell or a law cell (equatedSym, read at the symbol, so at any instance: an over-count, which
   // only leaves S unclean) or is a member not written free (KDVARMEM refuses such a member first).
   // Since rule 5 (Q23) equatedSym marks only a unit cell or a law cell (rule 5's patterns (a) and (c)) (section 3,
   // equatedOf): a constructor heading a written equation keeps t396's facts and S clean.
@@ -10508,7 +10523,8 @@ module KORE-NATIVE
   // sound): a read sentence \exists{_}(V:T, \equals{T, _}(V, f{Ss}(X1, .., Xn))), either side, the
   // Xi distinct element variables, f declared (its result at Ss is T, instResult), T other than S
   // at every instance (njOtherSort, condition (2) of k-rust-a8's ruling of 2026-12-03 15:40: ground,
-  // not S, and no instance of S is T), and f heading the left side of no equation (njOneWayFree).
+  // not S, and no instance of S is T), and f no unit cell or law cell (njOneWayFree; before rule 5,
+  // Q23, f heading the left side of no equation).
   // Such is inj{Array, KItem}'s one-value sentence, at S = Array through its argument (c1250, c1263,
   // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-generated], above): take a model
   // of every sentence but the no-junk one and restrict S's carrier to the generators' image. Sorts
@@ -10524,8 +10540,12 @@ module KORE-NATIVE
   // whose value the restriction could change (a \not, a quantifier over S) is read here. An equation
   // could deny a model beside the sentence only by making f{Ss}'s application empty or several at
   // some tuple, which needs f at an equation's left side (an overload's inj{A, B}(g(X)) =
-  // g'(inj{A, B}(X)), say): that is kept out as ONEWAY keeps it, f otherwise free (k-rust-a8's
-  // ruling 1 of 2026-12-02 06:25). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
+  // g'(inj{A, B}(X)), say): that was kept out as ONEWAY kept it, f otherwise free (k-rust-a8's
+  // ruling 1 of 2026-12-02 06:25). Since rule 5 (Q23) njOneWayFree keeps out only a unit cell or a
+  // law cell (equatedSym, section 3), so an f heading a written equation is read here too; the
+  // restriction argument above does not use f's freeness (it keeps each model of the other
+  // sentences a model, and where the equation and the one-value sentence leave none there is none
+  // to restrict), but this has not been re-argued at a8's level (DEEPREVIEW, DRINTAKE2). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
   // the form uncovered, as before NJPARAM.
   rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) ) ))
@@ -10548,10 +10568,11 @@ module KORE-NATIVE
   // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
   // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
   // element variables, the i-th argument of the conclusion the \and of Xi and Yi), is covered where
-  // c heads the left side of no no-claim equation of the theory (njOneWayFree: no equatedSym(c) in
-  // the facts' first Set, equatedOf's criterion, section 3, which also marks a symbol a unit-law
-  // convention equates, and one whose assoc{}(), comm{}() or idem{}() a convention of
-  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5) gives its law: c(K1, K2) = c(K2, K1) beside
+  // c is no unit cell or law cell (njOneWayFree: no equatedSym(c) in the facts' first Set,
+  // equatedOf's criterion, section 3, which since rule 5, Q23, marks only a symbol a unit-law
+  // convention equates and one whose assoc{}(), comm{}() or idem{}() a convention of
+  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5) gives its law, and no longer a symbol
+  // heading the left side of a written no-claim equation: c(K1, K2) = c(K2, K1) beside
   // c's no confusion with itself leaves no model at two apart arguments, so c is not free there). By meaning: the sentence is the no confusion of c with itself, c(x) and
   // c(y) meeting only in c(x and y) (introduction-to-matching-logic.tex:1011-1024, as
   // kk:t396-ctor-attribute-alone (2) and kk:t710-ctor-terms-finite (2) read it), so c's
@@ -26601,11 +26622,11 @@ module KORE-NATIVE
        <sorts> So </sorts>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
-  rule <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
+  rule [start-read-expanded]: <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
+  rule [start-read-stopped]: <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
 
   // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
   // right side is a string literal alone leaves the module no theory whichever way 4c goes
@@ -27157,7 +27178,7 @@ module KORE-NATIVE
     => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
-  // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
+  // below, every other; rest: some value of the format), t144 (6) governing the token's value (Q25), and the
   // registry decides ends (parameter float-infinity-token-order). A match of a token against a
   // literal of other text is decided where the literal is a token (t90-infinity-token-spellings-one,
   // below), a number (t144-infinity-token-number-apart) or a past-range literal
@@ -27207,12 +27228,15 @@ module KORE-NATIVE
   rule fInfMet(fVal(_)) => true
   rule fInfMet(fOvf(_, _, _, _, _)) => true
   rule fInfMet(_) => false [owise]
-  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30): kk:t90-float-literal-forms
-  // (3) reads the second production (domains.md:1496-1497) as naming, by its optional sign and its
-  // suffix, the infinite value of that sign in the suffix's format, and domains.md:1541 gives a format
-  // its infinite values, one of each sign. The reader holds a token by its sign and its suffix's
+  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30; reworded by Q25, a8
+  // 2026-12-11): which value a token of the second production (domains.md:1496-1497) names is
+  // kk:t144-float-comparisons's point float-infinity-token-order (t144 (6); Q25 struck
+  // kk:t90-float-literal-forms (3)'s pairing of the token with the infinite value by its name). Under
+  // the decided ends a token names, by its optional sign and its suffix, the value above (below, with
+  // a minus sign) every other in the suffix's format: one value per sign and format. Under rest no
+  // sentence makes two spellings one datum. The reader holds a token by its sign and its suffix's
   // format alone (fInf(Neg, N, M): no sign and + are one sign; no suffix, d, D and p53x11 one format,
-  // 1484-1490), so its spelling is never read. So two tokens of one sign and one format are one
+  // 1484-1490), so its spelling is never read. So under ends two tokens of one sign and one format are one
   // datum, whatever their spelling (Infinity, +Infinity and Infinityd at binary64; Infinityf and
   // +InfinityP24X8 at binary32), and apart where the signs or the formats differ (signFloat, a
   // function, tells the two infinities of a format apart, 1532-1536; precisionFloat or
@@ -27956,8 +27980,9 @@ module KORE-NATIVE
   // is set. kore.k reads that bit from the token's written sign (fInf's Bool, fBody: "-" alone sets
   // it), computing nothing of IEEE 754. t90 (3) alone does not carry it. A catalogue point, not
   // decided here: t144 (6) finds that no sentence states that the token names an infinite value or
-  // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
-  // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
+  // that its sign puts -Infinity below and Infinity above, and t144 (6) governs (a8's ruling Q25,
+  // 2026-12-11, which struck t90 (3)'s reading of Infinity with its sign as naming that value of the
+  // suffix's format); the rule rests on the row, which decides ends, and
   // on the representation. Alternative: t144's rest, under which the token names some value of its
   // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken). At a past-range
   // literal (fOvf, held as fInf by fArg) t144 does not bear, since no token is written: t90's

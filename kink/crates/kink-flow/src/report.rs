@@ -780,6 +780,11 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
              nothing of the corpus (a program left out may kill it); run without --program and \
              --programs-from for its verdict"
         }
+        crate::search::NOT_KILLED_BY_CANDIDATES => {
+            "write a killer, or record why none exists: no program of the mutation's candidate \
+             list (candidates) kills it, and the run asked nothing of the corpus (a program left \
+             out may kill it)"
+        }
         crate::search::UNDECIDED_ON_SELECTION => {
             "nothing to do for the selection's verdict: no selected program killed it and some \
              selected program's run of the mutant did not decide at the run's floor of polls \
@@ -1856,7 +1861,9 @@ pub fn implied_expectation(
             WaiverOutcome::NotWaived,
         ),
         // A run on a selection of programs asked nothing of the corpus: nothing to account for.
-        crate::search::NOT_KILLED_ON_SELECTION | crate::search::UNDECIDED_ON_SELECTION => {
+        crate::search::NOT_KILLED_ON_SELECTION
+        | crate::search::NOT_KILLED_BY_CANDIDATES
+        | crate::search::UNDECIDED_ON_SELECTION => {
             return Value::Null;
         }
         _ if waiver.is_none() => return Value::Null,
@@ -1902,6 +1909,7 @@ fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
     // a kill, but nothing confirms or refutes the expectation otherwise (agreeing or undecided
     // cells alike), and it is not checked.
     if status == crate::search::NOT_KILLED_ON_SELECTION
+        || status == crate::search::NOT_KILLED_BY_CANDIDATES
         || status == crate::search::UNDECIDED_ON_SELECTION
     {
         return Value::Null;

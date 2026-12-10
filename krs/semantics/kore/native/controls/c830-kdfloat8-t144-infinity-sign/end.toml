@@ -18,8 +18,8 @@ application. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Which value the token Infinity names is kk:t144-float-comparisons's point, which the registry decides
 ends (parameter float-infinity-token-order): Infinity, with or without + and a suffix, names the
 value above every other Float value and -Infinity the value below every other, each an infinite value
-of the suffix's format (t90 (3) reads the token so too: Infinity with its sign names that value of
-the format). signFloat retrieves the sign bit of a Float, true where it is set (1532-1536; kk:t727-float-sign (1)), and the
+of the suffix's format (t144 (6) governs which value the token names; a8's ruling Q25, 2026-12-11, struck
+kk:t90-float-literal-forms (3)'s like reading of the token by its name). signFloat retrieves the sign bit of a Float, true where it is set (1532-1536; kk:t727-float-sign (1)), and the
 format is one represented like an IEEE754 type (1481-1490), a value the representation states
 (kk:t140-float-ieee-references (1), (7)); there the sign bit is the sign of the value, clear above
 zero and set below it. So the bit is clear at the value above every other, set at the value below

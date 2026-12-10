@@ -54,7 +54,8 @@ nothing), so ite and tdiv leave U and the run goes on to c(1) where the text has
 t836-ite-absent-premise-named (MUTATIONS.toml) answers the absence's ids in t836's place,
 nomodel(kk:t30-hooks-strict, kk:t31-int-division), a different id set. (Before HOOKT836 this control
 also killed t30-strict-carry-unnamed by id set; since then the ite path answers no absence id, so
-that mutant answers the end here, and native/controls/c4501-t30c-set-void-argument-nomodel kills it.)
+that mutant answers the end here; native/controls/c4501-t30c-set-void-argument-nomodel killed it
+until P3CUT2, and since DEEPREVIEW K097 names t836 alone as this control does.)
 '''
 
 [[end]]

@@ -8,7 +8,8 @@
 #   it. 32 of the 440 reference kompile outputs inside the boundary hold a sentence of t446's form, which
 #   kompileBoundary sets aside by t446's id (n1/REAL-CENSUS.json), most at a Map cell collection's sort
 #   beside its subsort axiom, as here. c2774, the one control that held the form, is outside the boundary
-#   (its constructors not K-shaped, and its injection off the subsort relation). Text K-shaped by the
+#   (its constructors not K-shaped; its form is at a List cell collection's sort, which the checker set
+#   aside only from BOUNDALIAS on, t446 [ruling.kore] (1) naming LIST.List). Text K-shaped by the
 #   binding's kompileShape (kompile's marks, one-value, one-way, no-confusion and no-junk sentences of the
 #   constructors, and the injections' composition sentence); the derivation below uses the hand-written
 #   sentences and those added ones.

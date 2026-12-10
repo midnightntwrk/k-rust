@@ -2,7 +2,6 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
-# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c3952-hookeqset-t35-set-ground-overlap's, its one ground sentence replaced by
@@ -27,23 +26,35 @@
 #   two sides denote one set of elements (kk:t11-eq-applies); here one denotes none and the other one
 #   element, so the sentence is false, in every model, and the text has no model. The two sides are never
 #   two values, so kk:t340-hook-eq-values does not bear.
-#   The end: no model. Its ids are the entries whose statement denies the text a model here (k-rust-a8's
-#   rulings of 2026-12-03 15:00, item 1, and of 2026-12-03 "T30 meaning", item 2: decide by the step):
-#   the inner void by kk:t35-set-concat-overlap, and its passing as an argument through the outer
-#   application by kk:t30-hooks-strict (1). nomodel(kk:t30-hooks-strict, kk:t35-set-concat-overlap). No
-#   unsettled entry bears.
-#   kore.k reads it so (section 9): hbList reads the inner SET.concat at two sets with an item in common
-#   as hVoid (rule t35-hook-eq-set-overlap-void); the outer application's argument list with that void
-#   is hbAbsArgs (hbCons), whose application is hStrict whatever its head (hbApp), and t30's id is added
-#   beside t35's at one site (rule t30-hook-eq-strict-carry); the equality of that absence and a set value
-#   is false (rule t30-hook-eq-strict-fails, verdict hbStrict), marking F's list hookEqVoid and
-#   hookEqStrict, and the whole-text checks (wholeNoModel, section 5: hbVoidText, hbStrictText) answer
-#   nomodel(kk:t30-hooks-strict, kk:t35-set-concat-overlap) before the start is read.
-#   What this control kills. t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's
-#   id, so the run answers nomodel(kk:t35-set-concat-overlap) alone, a different id set: the second killer
-#   of that mutant beside c1285, on the path where the absence is concat's own void (t35) rather than a
-#   zero divisor (t31). Since HOOKT836 it is that mutant's only killer: c1285's ite path names t836 and
-#   no absence id (rule t836-ite-absent-no-model), while this hook path still names t30.
+#   The end: no model. The ids are those of the entries whose statement denies the text a model here.
+#   The inner void is stated by kk:t35-set-concat-overlap ([ruling], form hook-value: values and
+#   absences), and its passing as an argument through the outer application by kk:t30-hooks-strict (1)
+#   (form means: what an application denotes). Neither states a no model. What leaves the text no model
+#   is the written sentence beside that empty value: it states that the outer concat has an element,
+#   elem(2)'s, where the two state it has none. Written value facts that leave an application no allowed
+#   denotation are kk:t836-written-facts-no-denotation's construct (settled; its reason (4a'): the
+#   clauses are instances, not its boundary), here its clause (c), a value written against an empty
+#   value K's text states, the empty value carried through one application. Its reason (8): t836 names
+#   that no model, and the entries that state the empty value are its premise only, exactly as at
+#   native/controls/c1285-iteinst-untaken-branch-no-value, whose absence is t31's where this one is t35's.
+#   nomodel(kk:t836-written-facts-no-denotation). No unsettled entry bears. (DEEPREVIEW K097, R015b-03:
+#   the end named {t30, t35} until 2026-12-11, on k-rust-a8's rulings of 2026-12-03 15:00, item 1, and of
+#   2026-12-03 "T30 meaning", item 2, which HOOKT836's ruling of 2026-12-04 replaced; no entry separates
+#   this hook path from c1285's ite path. Nor is this sentence t35's own no model: t35 [ruling.kore] (3)
+#   speaks of sentences that mean idempotency, S S = S, and this one does not.)
+#   kore.k (section 9): hbList reads the inner SET.concat at two sets with an item in common as hVoid
+#   (rule t35-hook-eq-set-overlap-void); the outer application's argument list with that void is
+#   hbAbsArgs (hbCons), whose application is hStrict whatever its head (hbApp), and t30's id is added
+#   beside t35's at one site (rule t30-hook-eq-strict-carry); the equality of that absence and a set
+#   value is false (rule t30-hook-eq-strict-fails, verdict hbStrict), marking F's list hookEqVoid and
+#   hookEqStrict. Since P3CUT2 (2026-12-10) no rule reads those markers into an answer (the whole-text
+#   checks wholeNoModel, hbVoidText and hbStrictText are deleted): kore.k decides no model existence
+#   here, and the end is P3's, held by the [[p3]] record below (RULED.toml, p3), whatever ids kore.k's
+#   answer names.
+#   What this control told. t30-strict-carry-unnamed (MUTATIONS.toml) carries the absence without t30's
+#   id. Before P3CUT2 the run then answered nomodel(kk:t35-set-concat-overlap) alone against this
+#   control's former {t30, t35}, a kill by id set (T30C, 2026-12-03). Since P3CUT2 the edit moves no
+#   answer here, and since K097 the end names neither id, so c4501 tells that mutant nothing.
 
 [inputs]
 DEF = { "$file" = "c4501-t30c-set-void-argument-nomodel.kore" }
@@ -52,4 +63,4 @@ MODULE = "C4501-T30C-SET-VOID-ARGUMENT-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t30-hooks-strict\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t35-set-concat-overlap\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

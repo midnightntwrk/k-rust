@@ -31,8 +31,9 @@
 #   positive one (1532-1536): the second axiom does not apply. 1.0e39f names binary32's positive
 #   infinity, of another format, which precisionFloat and exponentBitsFloat, functions, tell from any
 #   datum of binary64 (1511, 1519): the third does not apply. 1.0e401 names binary64's positive infinity
-#   (the reading's consequence: two such literals of one sign and format are one element, and each is
-#   ==K the Infinity literal of its sign and format), so the fourth applies. g is a constructor and no left
+#   (the reading's consequence: two such literals of one sign and format are one element; whether each is
+#   also the Infinity token's datum is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11, and the end does not
+#   turn on it), so the fourth applies. g is a constructor and no left
 #   side; the end is {g}.
 #   Under the reading rest: each literal names one datum of its format per interpretation, none named,
 #   and s2f("1.0e400") is the datum 1.0e400 names there, so it has a value and go steps to d of it. 1.0e39f

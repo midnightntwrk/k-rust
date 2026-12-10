@@ -723,9 +723,9 @@ fn render_generated_application<'t>(
             arguments.len()
         )));
     };
-    let operand = render_generated_operand(argument, context, names, enclosing)?;
     match operation {
         GeneratedOperation::SortPredicate(sort) => {
+            let operand = render_generated_operand(argument, context, names, enclosing)?;
             output.push("is");
             output.push(&context.sort_name_ref(sort)?);
             output.push("(");
@@ -733,10 +733,25 @@ fn render_generated_application<'t>(
             output.push(")");
         }
         GeneratedOperation::SortProjection(sort) => {
+            let operand = render_generated_operand(argument, context, names, enclosing)?;
             output.push("{");
             output.append(operand);
             output.push("}:>");
             output.push(&context.sort_name_ref(sort)?);
+        }
+        GeneratedOperation::TokenToString(_) => {
+            let operand = render_term_with_binders(argument, context, false, names, enclosing)?;
+            output.push(krs_ir::TokenOperation::ToString.spec().id_k_name);
+            output.push("(");
+            output.append(operand);
+            output.push(")");
+        }
+        GeneratedOperation::TokenFromString(_) => {
+            let operand = render_term_with_binders(argument, context, false, names, enclosing)?;
+            output.push(krs_ir::TokenOperation::FromString.spec().id_k_name);
+            output.push("(");
+            output.append(operand);
+            output.push(")");
         }
     }
     Ok(())
