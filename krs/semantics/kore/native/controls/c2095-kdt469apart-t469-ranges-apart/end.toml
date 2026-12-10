@@ -16,7 +16,8 @@ kk:t469-rangemap-element-choice-writings it has the value (1) states: m1 the ran
 key 0 to 1, m3 the one binding 0 and 1 to 1. A range map binds keys, each to one value
 (kk:t467-rangemap-inclusion (2)), and m3 binds 1 where m1 binds nothing, so they are two different
 range maps in every model, whatever the attribute injective states (the registry's default
-injectivity-unless-equated, row rangemap-element-injective, has it add nothing at r|->).
+injectivity-unless-equated, row rangemap-element-injective, states r|->'s injectivity at every
+argument under rule 5, T469R5, which (1) already gives here).
 Neither empty-range-element nor the split writing nor choice is met.
 The end. g(X, X) holds an element of S only where both arguments are one element X denotes
 (kk:t17-nonlinear), and m1 and m3 are two, so the rule does not apply to g(m1, m3), and no other

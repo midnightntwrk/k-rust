@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2130-choicekeys-t716-unbound-key-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane CHOICEKEYS: RANGEMAP.choice at a range map binding two keys, compared with a key the map does not
@@ -34,11 +33,24 @@
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
-#   Under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTFORM; ../SCHEMA.md 2.3, "Which list an
-#   assignment gives") the readings of t469 and t716 (least-first's t(0)) name what the unnamed list [t(ch(M))] leaves unnamed, and that list
-#   holds in every model of each: were the count settled, the strict end would be that list, exact, beside
-#   the [default_end] below (EXACT_STRICT_DEFAULT). While the count holds the end open, whether those
-#   points leave the open set is a8's question (lane STRICTFORM's report).
+#   Joint bearing (a8's ruling of 2026-12-11 at the count-held controls; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+#   "Where a point bears" and "Which list an assignment gives"), superseding the open set named above and
+#   STRICTFORM's sentence on Q23 that stood here.
+#   An id stays in the strict open set only where, under some assignment of the other open points, its
+#   reading moves the end.
+#   t is one way under every reading of kk:t396-ctor-attribute-alone: no sentence of the text equates
+#   t-terms, and there the attribute states injectivity under each of its readings (t396 reason (4); its
+#   stated-laws-only included), so no assignment lets the left side meet a term the argument above keeps
+#   apart from it.
+#   t469 and t716 leave. Under choice-key ch(M) is 0 or 10 at each reading of t716, under choice-range a range, never 5 (above). Under every assignment of the other open points the rule applies in no
+#   model, and [t(ch(M))] holds in every model of each reading (least-first's t(0) names only what that list leaves unnamed).
+#   The count leaves with them. No step writes u: rule 1b of native/tools/countopen.ts asks the count
+#   of a term a rule writes where another assignment of the open points may let that rule apply, and none
+#   does here, so the count bears under no reading, and the start, held as written, is the one final under
+#   every assignment (rule 2 asks nothing of a start the end holds as written).
+#   So no point moves the end: the strict end is exact, [t(ch(M))], and it is the default-mode end as well,
+#   which is not repeated (../SCHEMA.md 2.3, "The default-mode end"; the [default_end] and its defaults are
+#   withdrawn).
 
 [inputs]
 DEF = { "$file" = "c2130-choicekeys-t716-unbound-key-apart.kore" }
