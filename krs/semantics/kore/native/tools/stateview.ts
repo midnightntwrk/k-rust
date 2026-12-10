@@ -213,7 +213,7 @@ function main(): number {
       if (m > 0) tally(`documents with boundary.verdict = ${verdict} and p3Answer = ${a} (a p3Beside document kink judges holds; "beside" is information, "P3 recorded beside, P2 answered X")`, m);
     }
   }
-  for (const under of ["strict", "default"]) {
+  for (const under of ["strict", "default", "reading"]) {
     for (const evidence of ["argued", "certified", "proved", "unknown"]) {
       const n = programs.filter((r) => (r.p3 ?? []).some((x: any) => x.under === under && x.evidence === evidence)).length;
       if (n > 0) tally(`programs with a P3 record ([[p3]], or [[ruling.kore.p3]] at an entry or a case) under = ${under} and evidence = ${evidence}`, n);
