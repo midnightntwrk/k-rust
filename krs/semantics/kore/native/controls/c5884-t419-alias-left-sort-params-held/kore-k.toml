@@ -18,8 +18,21 @@
 #   of the declared result sort V (4c), with no free variable but X:V (4d). The text is valid.
 #   Value. g{S}(a) stands for the right side at V = S and X = a, that is a, so the theory's rewrite axioms
 #   are go => r(a) and r(a) => done. From go the one run is go, r(a), done, and done is final: no axiom
-#   rewrites it. The constructors' value count is kk:t400-ctor-functional's open point, so the strict end
-#   is open on it; under its decided default, one value, the finals are {done}.
+#   rewrites it.
+#   The count of the done-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+#   selects done, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+#   and done carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+#   constructor-term-value-count) done's written one-value axiom is stated; under
+#   kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+#   attribute states one value; under kk:t493-injective-attribute-alone's unique-output the functional
+#   pattern is stated for done. Under at-least-one, stated-laws-only and a reading of t493 that states no
+#   value count, together, done's one-value axiom keeps its at-least part alone and done may denote two
+#   elements, which r(a)'s step reaches alone in one model and both in another, so no pattern list gives
+#   the finals in every model (as at c5731-n1c-t529-string2token-inside). The three part the end only
+#   together: t397, t400 and t493 join the open set (r(a) is reached and stepped by its one rule whatever
+#   it denotes, so the count parts the end at done alone).
+#   Under the registry's decided readings (constructor-term-value-count, one-value;
+#   functional-attribute-meaning, functional-axiom) the [default_end] is {done}.
 #   What this control tells. It is the positive side of c5883-t419-alias-left-other-sort-args and of
 #   c5881-t419-alias-left-other-head: a check of the left side's head and sort arguments that refused a left
 #   side at the declared sort parameters, or read a sort variable of the declaration as unequal to the same
