@@ -26362,7 +26362,8 @@ module KORE-NATIVE
   // has already parted the literal's form (fBody, fDec: a form t90 gives no value is dvLitNone), so
   // the \dv is one element, which datum kore.k does not compute: its one-value fact needs no host.
   // What needs the datum (a hook, a match of two such literals) keeps the format's ticket. Alternative:
-  // the probe t90-uncomputed-literal-ticketed (c5666).
+  // the format's ticket here too (kore.k before N1B), no value; c5666 pins the held end, and no probe
+  // is kept (on c5666 the mutant's run passes the work budget, so no program can kill it).
   rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
