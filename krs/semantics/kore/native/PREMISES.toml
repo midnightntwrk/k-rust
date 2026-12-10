@@ -1424,3 +1424,8 @@ t407-cycle-member-on-cycle-parted = ["defaults"]
 t818-every-equation-in-class = ["defaults"]
 t818-premise-symbols-bound = ["defaults"]
 t818-declaration-key-read = ["defaults"]
+# KRULES (DEEPREVIEW K122, K134): each edit reinstates the section 5a rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t423-held-app-hook-bare-read = ["hooks"]
+t423-held-app-laws-unread = ["conventions"]
+t423-held-app-sentence-heads-only = ["ml-meaning"]
+t423-held-dv-spelling-read = ["hooks"]

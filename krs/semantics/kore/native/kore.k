@@ -9042,7 +9042,7 @@ module KORE-NATIVE
   //       held \dvs of a sort heldWits gives witnesses for (heldWhy), so U is one element at each
   //       element D denotes;
   //   (3) D is constrained by no sentence: it occurs in no stated sentence and in no rule's left
-  //       side (heldFree); a rewrite axiom's right side constrains the transitions, not D;
+  //       side (heldFree), in any spelling of its string (occursIn, sameDv); a rewrite axiom's right side constrains the transitions, not D;
   //   (4) U is final in every model: every rule's verdict against U is apart (heldFinal), which
   //       the matcher gives only where D's value is not asked;
   //   (5) the context above D is not constant: for two witnesses w0 and wi of D's sort, elements
@@ -9189,7 +9189,15 @@ module KORE-NATIVE
   rule heldInRules(_, .List) => false
   rule heldInRules(D:KorePattern, ListItem(rl(_, L:KorePattern, _)) Rs) => occursIn(D, L) orElseBool heldInRules(D, Rs)
   rule heldInRules(D:KorePattern, ListItem(_) Rs) => heldInRules(D, Rs) [owise]
-  rule occursIn(D:KorePattern, P:KorePattern) => D ==K P orBool occursInList(D, subPatterns(P))
+  // A \dv is one \dv by its sort and its decoded string, whatever escapes spell it
+  // (kk:t405-hook-attribute reason (11): \dv{S}("7") and \dv{S}("\x37") hold one string; DEEPREVIEW
+  // K134), so a sentence that writes D in another spelling constrains D. Two literals that do not
+  // decode (decBad, which no lexed text gives) compare equal here, which only keeps the ticket.
+  rule occursIn(D:KorePattern, P:KorePattern) => (D ==K P orBool sameDv(D, P)) orBool occursInList(D, subPatterns(P))
+  syntax Bool ::= sameDv(KorePattern, KorePattern) [function, total, symbol(sameDv)]
+  rule [t405-dv-decoded-identity]: sameDv(\dv { S:KoreSort } ( L:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
+    => S ==K S2 andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(L2)))
+  rule sameDv(_, _) => false [owise]
   rule occursInList(_, .List) => false
   rule occursInList(D:KorePattern, ListItem(P:KorePattern) L) => occursIn(D, P) orBool occursInList(D, L)
   rule occursInList(D:KorePattern, ListItem(_) L) => occursInList(D, L) [owise]
@@ -9259,8 +9267,10 @@ module KORE-NATIVE
   // t423 (7)'s pair at a step whose one successor U is an application F(P1, .., Pn) no sentence
   // bounds (c135: d; c132: k(b); kk:t423-unstated-fact-conditional-end (7)). The missing fact is F's
   // one value at U alone (its Why is ticketUnstated), each Pi is one element by its facts and holds
-  // no held \dv, and no reading speaks of F's count: F carries no hook, function{}() (the at-most-one
-  // of kk:t244-eq-many-valued-no-functional (5)), functional{}(), total{}() or constructor{}(), and
+  // no held \dv, and no reading speaks of F's count: F carries no hook (hook{}("H") as written,
+  // symHasNamed), function{}() (the at-most-one
+  // of kk:t244-eq-many-valued-no-functional (5)), functional{}(), total{}(), constructor{}() or law
+  // attribute (assoc, comm, idem, unit: appLawFree, below), and
   // kk:t400-ctor-functional's test leaves it out (ctorSelected false). The pair, built from any
   // model M of the text: M' is M with two new elements e1 and e2 of U's sort S, F(p1, .., pn) := {e1, e2}
   // at the Pi's elements, and every symbol applied at an argument tuple holding e1 or e2 the empty
@@ -9271,7 +9281,8 @@ module KORE-NATIVE
   //     parameters or is an alias, so the new elements reach no other symbol's value; no symbol of
   //     result sort S carries constructor{}() (kk:t396-ctor-attribute-alone's no junk would bound S);
   //   - every stated sentence is an apart axiom \not(\and(A, B)) of two applications, at most one
-  //     holding F, or a one-value axiom \exists(V, \equals(V, t)) of a ground t holding no F. An apart
+  //     holding F, or a one-value axiom \exists(V, \equals(V, t)) of a ground t holding no F, each
+  //     side and t built of applications and \dv literals alone (appTerm, below). An apart
   //     axiom only shrinks under M' (the side holding F denotes e1 and e2 there or nothing, the other
   //     side M's elements or nothing); a one-value axiom's t keeps M's value. F's injective{}(), under
   //     kk:t493-injective-attribute-alone's default (one way, no count), holds of M' as of M;
@@ -9315,8 +9326,20 @@ module KORE-NATIVE
     => appSortFree(At, So, R)
        andBool notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
        andBool notBool symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("constructor", "KoreId"))
-       andBool notBool symHas(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool notBool symHasNamed(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool appLawFree(At, F)
   rule appFreeDecl(_, _, _, _) => false [owise]
+  // F carries no law attribute (DEEPREVIEW K122, K24-01, K25-01): kk:t406-ctor-algebraic-attribute
+  // [ruling.kore] (5) adds a convention's law at a symbol whose declaration carries assoc{}(),
+  // comm{}() or idem{}(), keyed on the attribute alone, and kk:t100-ctor-unit adds the unit law at
+  // unit{}(). Such a law may bound F's value at the held tuple (idem: F(b, b) is at most b's
+  // element) or tie it to another tuple's (comm: F(a, b) and F(b, a) are one set), and M' above
+  // sets F freely, so M' is not shown a model; the ticket stays. assoc alone keeps the pair (F
+  // empty off the held tuples satisfies it at M'), but no reader here shows that M, and the
+  // attribute is left out with the others, which only withholds the verdict.
+  syntax Bool ::= appLawFree(Map, KoreSymbolId) [function, total, symbol(appLawFree)]
+  rule [t423-held-app-law-free]: appLawFree(At, F:KoreSymbolId)
+    => notBool (convNamed(At, F) orBool symHasNamed(At, F, #token("unit", "KoreId")))
   rule appSortFree(At, So, `kore'Sort'App`(N:KoreId, .KoreSorts))
     => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false) andBool (attrsAt(At, N) ==K .List)
     requires N in_keys(So)
@@ -9343,10 +9366,25 @@ module KORE-NATIVE
   rule appSentence(F:KoreSymbolId, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns),
          `kore'Patterns`(`kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), .KorePatterns)) ) ))
     => notBool (symIn(F, `kore'App`(G, Gs, As)) andBool symIn(F, `kore'App`(H, Hs, Bs)))
+       andBool appTerm(`kore'App`(G, Gs, As), true) andBool appTerm(`kore'App`(H, Hs, Bs), true)
   rule appSentence(F:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
          \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns) ) ))
     => freeVars(`kore'App`(G, Gs, As), .Set) ==K .Set andBool notBool symIn(F, `kore'App`(G, Gs, As))
+       andBool appTerm(`kore'App`(G, Gs, As), false)
   rule appSentence(_, _) => false [owise]
+  // A sentence's terms are applications and \dv literals all the way down, and element variables at
+  // the apart form (its K0) (DEEPREVIEW K122, K24-02): a predicate or connective inside an argument
+  // (h(\floor(\or(a(), b())))) may bound S's carrier, which M''s new elements would then leave
+  // outside the term's value (an application at the empty set is empty), so the sentence would
+  // fail at M'; such a sentence keeps the ticket.
+  syntax Bool ::= appTerm(KorePattern, Bool)    [function, total, symbol(appTerm)]    // a term, whether element variables are admitted
+                | appTerms(KorePatterns, Bool)  [function, total, symbol(appTerms)]
+  rule [t423-held-app-terms-only]: appTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), V:Bool) => appTerms(Ps, V)
+  rule appTerm(\dv { _:KoreSort } ( _:KoreString ), _) => true
+  rule appTerm(`kore'ElemVar`(_:KoreId, _:KoreSort), V:Bool) => V
+  rule appTerm(_, _) => false [owise]
+  rule appTerms(.KorePatterns, _) => true
+  rule appTerms(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), V:Bool) => appTerm(P, V) andThenBool appTerms(Ps, V)
   rule appRules(_, .List) => true
   rule appRules(F:KoreSymbolId, ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Rs)
     => (notBool symIn(F, L) andBool appRight(F, R)) andThenBool appRules(F, Rs)
@@ -9370,7 +9408,9 @@ module KORE-NATIVE
   //     fact at both (its Why ticketUnstated, at A and at P); at some position i, Ai and Pi are apart
   //     (match), so in every model the two argument tuples differ (appStart, argsApart).
   //   - The text is of section 5a''s narrow shape (appStated, appSortAlone, appSortFree; F carries no
-  //     hook, function{}(), functional{}(), total{}() or constructor{}(); kk:t400-ctor-functional's
+  //     hook, function{}(), functional{}(), total{}(), constructor{}() or law attribute (appLawFree:
+  //     comm{}() makes F(a, b) and F(b, a) one set, so a rule F(a, b) => F(b, a) reaches no final in
+  //     any model, K25-01); kk:t400-ctor-functional's
   //     test leaves F out), except that F may have sort parameters and carry sortInjection{}()
   //     (appStartDecl). That attribute adds nothing here: appStated admits no subsort sentence (each
   //     is a one-value axiom with a variable), so the text's subsort relation is empty, and
@@ -9390,7 +9430,8 @@ module KORE-NATIVE
   //   - an apart axiom: its side holding F denotes M's elements or new ones (no symbol but F takes
   //     U's sort, and F at a new element is empty), its other side M's elements alone, which it
   //     denoted in M, so the two still share none;
-  //   - a one-value axiom: its ground t holds no F and keeps M's value;
+  //   - a one-value axiom: its ground t, of applications and \dv literals alone (appTerm), holds no F
+  //     and keeps M's value;
   //   - a rewrite axiom and t02's conventions: F at any tuple other than A's and P's keeps M's value,
   //     so a left side apart from A's and P's keeps M's elements; a right side holding F at its top
   //     is defined wherever it was in M (F at A's and P's is nonempty in M'); the transitions are
@@ -9438,7 +9479,8 @@ module KORE-NATIVE
     => appSortFree(At, So, instResult(sym(Vs, As, R, false), Ss))
        andBool notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("functional", "KoreId"))
        andBool notBool symHas(At, F, #token("total", "KoreId")) andBool notBool symHas(At, F, #token("constructor", "KoreId"))
-       andBool notBool symHas(At, F, #token("hook", "KoreId"))
+       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+       andBool appLawFree(At, F)
   rule appStartDecl(_, _, _, _, _) => false [owise]
   rule argsApart(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
     => match(Fa, A, P) ==K apart orBool argsApart(Fa, As, Ps)

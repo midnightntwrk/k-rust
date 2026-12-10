@@ -10099,3 +10099,47 @@ misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-key] and t81
   replace = '''    => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
        andBool notBool symHas(At, C, #token("anywhere", "KoreId"))
        andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu'''
+
+[[mutation]]
+id = "t423-held-app-hook-bare-read"
+misunderstanding = '''KRULES (kore.k sections 5a' and 5a'', appFreeDecl and appStartDecl; DEEPREVIEW K122, K02-01): "F carries no hook" is read by symHas, the bare form hook{}() alone, so a hook as written, hook{}("H"), is never excluded and t423 (7)'s pair is shown at a hooked F (reachable through the injection reader at appStartDecl). Against kk:t405-hook-attribute [ruling.kore] (2) (the convention applies to a symbol declared with hook{}("H")) and kk:t207-hook-result-sort [ruling.kore] (2), (7) under its decided default hook-carries: the library operation's graph is added at the declared sorts, so the hook can fix or deny F's value at the held tuple, which M' sets freely. The edit reads the hook by symHas at both guards. Killer: none; the fixed kore.k keeps the ticket at such a text (c442's shape with inj carrying hook{}("INT.not")), which is not the argued end, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool notBool symHasNamed(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool appLawFree(At, F)'''
+  replace = '''       andBool notBool symHas(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool appLawFree(At, F)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+       andBool appLawFree(At, F)
+  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+  replace = '''       andBool notBool symHas(At, F, #token("hook", "KoreId"))
+       andBool appLawFree(At, F)
+  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+
+[[mutation]]
+id = "t423-held-app-laws-unread"
+misunderstanding = '''KRULES (kore.k sections 5a' and 5a'', rule [t423-held-app-law-free]; DEEPREVIEW K122, K24-01, K25-01): t423 (7)'s pair is shown at an F carrying assoc{}(), comm{}(), idem{}() or unit{}(), as if no convention added a law there. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5) (the law is added keyed on the declaration's attribute alone, whatever axioms the text writes) and kk:t100-ctor-unit: idem bounds F(b, b) to at most b's element (the end at a diagonal held application is t03's open point with a finals default end), and comm makes F(a, b) and F(b, a) one set (a rule F(a, b) => F(b, a) reaches no final in any model: finals []), so M' is no model and undetermined is wrong. The edit makes appLawFree true. Killer: none; the fixed kore.k keeps the ticket at those texts, which is not their argued end, so no witness control is written (KRULES; listed as missing). [premise: conventions]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t423-held-app-law-free]: appLawFree(At, F:KoreSymbolId)
+    => notBool (convNamed(At, F) orBool symHasNamed(At, F, #token("unit", "KoreId")))'''
+  replace = '''  rule [t423-held-app-law-free]: appLawFree(_, _:KoreSymbolId)
+    => true'''
+
+[[mutation]]
+id = "t423-held-app-sentence-heads-only"
+misunderstanding = '''KRULES (kore.k section 5a', rule [t423-held-app-terms-only]; DEEPREVIEW K122, K24-02): appSentence reads only a sentence's heads, so a one-value axiom of a ground t holding a predicate inside an argument (h(\floor(\or(a(), b())))) is taken to keep its value at M', and t423 (7)'s pair is shown. Against the semantics the pair rests on (kk:t423-unstated-fact-conditional-end (7); introduction-to-matching-logic.tex:704-715): such an axiom bounds S's carrier to a's and b's elements, M''s new elements empty h's argument and the axiom fails, so under the defaults one finals list holds in every model. The edit admits any argument. Killer: none; the fixed kore.k keeps the ticket at such a text, which is not its argued end, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t423-held-app-terms-only]: appTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), V:Bool) => appTerms(Ps, V)'''
+  replace = '''  rule [t423-held-app-terms-only]: appTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:Bool) => true'''
+
+[[mutation]]
+id = "t423-held-dv-spelling-read"
+misunderstanding = '''KRULES (kore.k section 5a test (3), rule [t405-dv-decoded-identity]; DEEPREVIEW K134): a held \dv D is looked for in the stated sentences and left sides by its raw spelling, so a sentence writing D with other escapes (\dv{S}("\x37.0") for \dv{S}("7.0")) is not seen and t423 (7)'s pair is shown where that sentence pins D. Against kk:t405-hook-attribute reason (11): KORE decodes a string literal's escapes, and the two literals hold one string, so the two \dv are one pattern of one set in every model. The edit compares by spelling alone. Killer: none; the fixed kore.k keeps the ticket at such a text, which is not its argued end (c30's text plus \equals(\dv("\x37.0"), \dv("3")) ends c(4)), so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => S ==K S2 andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(L2)))'''
+  replace = '''    => S ==K S2 andBool L ==K L2'''
