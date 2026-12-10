@@ -4682,9 +4682,16 @@ export interface KoreBoundary {
    * The injection facts the settled conventions alone state: the pairs of the written subsort
    * relation, closed under transitivity (kk:t399-inj-coherence-convention: the injection is
    * one-to-one at each), and the constructor and subsort pairs kk:t401-inj-ctor-distinct states
-   * apart.
+   * apart, and what kk:t818-kore-anywhere-apart's decided default (congruence-apart) states
+   * of evaluated anywhere symbols: the pairs with a constructor or an injected subsort apart
+   * by root class, the pairs of one root class the congruence rules, and the symbols whose
+   * one way it rules.
    */
-  conventions: { subsortPairs: number; apartByT401: number }
+  conventions: {
+    subsortPairs: number
+    apartByT401: number
+    t818: { apartByClass: number; apartByCongruence: number; oneWay: number }
+  }
 }
 
 /**
