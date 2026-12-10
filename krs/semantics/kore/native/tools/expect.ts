@@ -2568,12 +2568,56 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}\n`);
   }
+  // PROVENANCE: a binding is refused unless the digest it was built from is the tree's.
+  const built = (identity: string, tree: string | null): Provenance => ({ buildIdentity: () => identity, sourceDigestOf: () => tree });
+  const provenanceCases: [string, Provenance, boolean][] = [
+    ["a binding built from this tree's digest", built("0.8.0+src.aa11", "aa11"), false],
+    ["a binding built before the tree's last source change", built("0.8.0+src.aa11", "bb22"), true],
+    ["a binding with no build identity", {}, true],
+    ["a binding whose identity is unverified", built("0.8.0+unverified", "aa11"), true],
+    ["a tree whose digest cannot be had", built("0.8.0+src.aa11", null), true],
+  ];
+  for (const [name, b, refused] of provenanceCases) {
+    const got = provenanceRefusal(b, "/tree") !== undefined;
+    if (got !== refused) failed++;
+    process.stdout.write(`${got === refused ? "ok" : "FAIL"}: ${name}: ${got ? "refused" : "admitted"}\n`);
+  }
   const defaults = defaultEndSelfTest(run);
   failed += defaults.failed;
-  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + defaults.cases;
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + provenanceCases.length + defaults.cases;
   process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
 }
+
+// PROVENANCE (FEED3, 2026-12-11): every verdict this file writes (BOUNDARY, OWED, RULED, each
+// document's head) is the binding's reading of the texts, so a binding built from other sources
+// than this tree's writes another corpus's files with no error: one built before 00abc50a51
+// (ANYWHERE1, crates/k-rust-kore's boundary) regenerates an OWED without c5787. The binding states
+// the source digest it was built from, the suffix of its build identity after `+src.`
+// (buildIdentity), and computes the digest of a checkout by the same code (sourceDigestOf); the
+// digest covers crates/k-rust-kore, the boundary's crate, with the other crates k-rust is built
+// from and the registry table. Regenerating, --check and --canonical refuse (exit 2) a binding
+// whose digest is not this tree's (realpath of the checkout's root, uncommitted changes
+// included), or of which either digest cannot be had. The binding's own crate (crates/k-rust-napi)
+// is not in the digest: an edit there alone is not seen.
+type Provenance = { buildIdentity?: () => string; sourceDigestOf?: (checkoutRoot: string) => string | null };
+
+// Why the binding `b` does not read this checkout's sources (rooted at `root`), or undefined.
+function provenanceRefusal(b: Provenance, root: string): string | undefined {
+  if (typeof b.buildIdentity !== "function" || typeof b.sourceDigestOf !== "function") {
+    return "the binding exports no build identity (buildIdentity, sourceDigestOf): it is built from a tree before KOREROOT";
+  }
+  const identity = b.buildIdentity();
+  const cut = identity.lastIndexOf("+src.");
+  if (cut < 0) return `the binding's build identity ${identity} carries no source digest`;
+  const built = identity.slice(cut + "+src.".length);
+  const tree = b.sourceDigestOf(root);
+  if (tree === null) return `the binding cannot compute the source digest of ${root} (no workspace layout, or an unreadable registry)`;
+  if (tree !== built) return `the binding is built from sources of digest ${built}, and ${root}'s sources have digest ${tree}: build it from this tree`;
+  return undefined;
+}
+
+const CHECKOUT_ROOT = path.resolve(corpusRoot, "..", "..", "..");
 
 // The binding and kore.k's compiled grammar, checked to be KORE-NATIVE over KORE-NATIVE-SYNTAX.
 function openKore(bindingPath: string, definition: string): { binding: Binding; kore: ReturnType<Binding["RunnableDefinition"]["open"]> } {
@@ -2616,6 +2660,11 @@ function main(): number {
   }
   if (bindingPath === undefined || definition === undefined) usage("--binding and --definition are required");
   const { binding, kore } = openKore(bindingPath, definition);
+  const stale = provenanceRefusal(binding as unknown as Provenance, fs.realpathSync(CHECKOUT_ROOT));
+  if (stale !== undefined) {
+    process.stderr.write(`expect.ts: ${bindingPath}: ${stale}\n`);
+    return 2;
+  }
   prefetchToml(corpusTomlFiles());
   let progs: Program[];
   let mismatches = 0;
