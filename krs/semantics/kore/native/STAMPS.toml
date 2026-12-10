@@ -20,7 +20,7 @@
 # who owns the fix. The check prints it and fails on none.
 #
 # Reviewed 2026-12-11 (lane RULEHASH) at main 65e2bd504e; t35, t207, t446 and t405 restamped by DRINTAKE
-# after DEEPREVIEW Q9, Q6, Q14 and Q15 (2026-12-11).
+# after DEEPREVIEW Q9, Q6, Q14 and Q15, and t405 again after Q19 (2026-12-11).
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -242,7 +242,7 @@ encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance 
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "6cb01b7368aaf86fe7b0b963d5562eea83d4089420e81827d220c9edd5f22f67"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -251,14 +251,14 @@ open = "returns None at a sort hooked LIST.List, which (5)'s test admits (a List
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "6cb01b7368aaf86fe7b0b963d5562eea83d4089420e81827d220c9edd5f22f67"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "6cb01b7368aaf86fe7b0b963d5562eea83d4089420e81827d220c9edd5f22f67"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
