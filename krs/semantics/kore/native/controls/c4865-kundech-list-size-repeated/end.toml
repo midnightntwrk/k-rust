@@ -27,6 +27,13 @@ As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values e
 denotation where k's and r's terms denote one element each, as under the registry's decided defaults
 of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
 end the expectation judges.
+The count does not part this end (DEEPREVIEW Q23 (a); lane STRICTSWEEP2, 2026-12-11; native/tools/countopen.ts,
+rule 2). An application denotes the union of its values at the elements its arguments denote, and
+LIST.size counts positions, keeping its argument's elements apart by position, so at every element a
+k-term may denote under at-least-one the size is the one stated: the two k(1) items are counted at
+their two positions whether or not they are one element, and r of the values is one list under every
+reading. So the finals below are the strict end, exact, and the default-mode end as well. This settles
+ticket E5-SCHEMA-EXACT-STRICT-DEFAULT, which the paragraph above names.
 '''
 
 [[end]]
