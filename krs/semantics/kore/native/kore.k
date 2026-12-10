@@ -9579,18 +9579,77 @@ module KORE-NATIVE
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
   // is split on. The other source kore.k does not read, a stated sentence no reader takes, is gated
   // by its own rule below ([t423-condnf-unread]).
+  // The one-way facts supplied are those the hook states. r|-> (RANGEMAP.elementRng) is one way where
+  // K's text gives its values, at ranges [a, b) (t469 (1); kk:t565-rangemap-lookup-update), and the
+  // hook gives its operation there and nowhere else (kk:t405-hook-attribute A). At a range written
+  // with a constructor of the text's own (rangeMark rmNotRange, ctorSelected: rule
+  // [t761-range-foreign-element]'s element, which no production of K's text builds,
+  // kk:t761-library-constructor-sorts (5)) no sentence of the hook gives r|-> a value, whether it has
+  // one is kk:t468-rand-uuid-results's point, decided rest, and injective{}() on r|-> states nothing
+  // beyond the hook's equations under t469's decided default injectivity-unless-equated (row
+  // rangemap-element-injective; under injective-word the attribute itself makes r|-> one way, read by
+  // [t801-unless-equated-one-way] apart from this gate). So no sentence and no attribute under its
+  // decided reading states r|-> one way at a pair with such an element: whether
+  // elem(j(1), 1) and [0, 1) r|-> 1 share an element is a fact the theory does not decide, the split's
+  // ground (native/controls/c5795-n3s4-t469-nonpair-range-element). The one-way fact is supplied per
+  // symbol, so it is left out only where it is supplied at no pair a match reads without it: every
+  // application of r|-> in L and T is ground and is either at such a range or at a proper range whose
+  // map the hooks show (rmElemProper). Two of the second kind are read one way by
+  // [t469-element-proper-range-one-way] whatever the facts hold, so the supply changes nothing there;
+  // every other pair holds an element of the first kind. An application with a variable, or at an
+  // empty, reversed or unread range, keeps the supply, and so does every apart fact of r|-> against
+  // another symbol (the unit's, at a proper range, is the hook's and unread).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
-  syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
+                | splitReadBy(Ctx, List, List, KorePattern, KorePattern) [function, total, symbol(splitReadBy)]   // .., the unread symbols, the symbols of L and T, L, T
+  syntax Facts ::= readSupplied(Facts, List, Set, List) [function, total, symbol(readSupplied)]   // the unread symbols, those of them whose one way is supplied at no pair (elemNoOneWay), the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
                 | symsListAll(List)             [function, total, symbol(symsListAll)]
                 | unreadOf(Ctx, List)           [function, total, symbol(unreadOf)]
                 | apartWith(List, List)         [function, total, symbol(apartWith)]
                 | apartOne(KoreSymbolId, List)  [function, total, symbol(apartOne)]
-  rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)
-    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)
+  rule splitRead(Cx, L:KorePattern, T:KorePattern) => splitReadBy(Cx, unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T), L, T)
+  rule [t423-condnf-read]: splitReadBy(Cx, H, Ls, L:KorePattern, T:KorePattern)
+    => match(readSupplied(cxFa(Cx), H, elemNoOneWay(Cx, H, L, T, .Set), Ls), L, T)
        ==K match(cxFa(Cx), L, T)
-  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set listSet(H), At, Sy)
-  rule readSupplied(Fa, _, _) => Fa [owise]
+  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ow, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set (listSet(H) -Set Ow), At, Sy)
+  rule readSupplied(Fa, _, _, _) => Fa [owise]
+  // The r|-> symbols among the unread ones whose one way is supplied at no pair (above), each tested
+  // once (the List repeats a symbol at each application); the walk is reached by one rule per value
+  // of the cheap test (elemSymAt), so no operand is skipped.
+  syntax Set  ::= elemNoOneWay(Ctx, List, KorePattern, KorePattern, Set) [function, total, symbol(elemNoOneWay)]   // .., the unread symbols, L, T, the symbols tested
+                | elemNoOneWayAt(Bool, Ctx, KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(elemNoOneWayAt)]
+                | elemNoOneWayIf(Bool, KoreSymbolId) [function, total, symbol(elemNoOneWayIf)]
+  syntax Bool ::= elemSymAt(Ctx, KoreSymbolId)          [function, total, symbol(elemSymAt)]
+                | elemAppsOk(Ctx, KoreSymbolId, List)   [function, total, symbol(elemAppsOk)]   // .., the patterns left to walk
+                | elemAppsAt(Bool, Ctx, KoreSymbolId, List) [function, total, symbol(elemAppsAt)]
+                | elemAppOk(Ctx, KorePattern)           [function, total, symbol(elemAppOk)]
+                | elemAppGround(Bool, Ctx, KorePattern) [function, total, symbol(elemAppGround)]
+                | elemForeign(Ctx, KorePattern)         [function, total, symbol(elemForeign)]
+  rule elemNoOneWay(_, .List, _, _, _) => .Set
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen)
+    requires F in Seen
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen)
+    => elemNoOneWayAt(elemSymAt(Cx, F), Cx, F, L, T) |Set elemNoOneWay(Cx, H, L, T, Seen SetItem(F))
+    requires notBool F in Seen
+  rule elemNoOneWay(Cx, ListItem(_) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen) [owise]
+  rule elemNoOneWayAt(false, _, _, _, _) => .Set
+  rule elemNoOneWayAt(true, Cx, F:KoreSymbolId, L:KorePattern, T:KorePattern) => elemNoOneWayIf(elemAppsOk(Cx, F, ListItem(L) ListItem(T)), F)
+  rule elemNoOneWayIf(true, F:KoreSymbolId) => SetItem(F)
+  rule elemNoOneWayIf(false, _) => .Set
+  rule elemSymAt(Cx, F:KoreSymbolId) => hookOf(cxAt(Cx), F) ==String "RANGEMAP.elementRng" andBool c1Sym(cxSy(Cx), cxAt(Cx), F)
+  rule elemAppsOk(_, _, .List) => true
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(`kore'App`(F, Ss:KoreSorts, Ps:KorePatterns)) Rest)
+    => elemAppsAt(elemAppOk(Cx, `kore'App`(F, Ss, Ps)), Cx, F, patList(Ps) Rest)
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(P:KorePattern) Rest) => elemAppsOk(Cx, F, subPatterns(P) Rest) [priority(60)]
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(_) Rest) => elemAppsOk(Cx, F, Rest) [owise]
+  rule elemAppsAt(false, _, _, _) => false
+  rule elemAppsAt(true, Cx, F:KoreSymbolId, Rest) => elemAppsOk(Cx, F, Rest)
+  rule elemAppOk(Cx, A:KorePattern) => elemAppGround(freeVars(A, .Set) ==K .Set, Cx, A)
+  rule elemAppGround(false, _, _) => false
+  rule elemAppGround(true, Cx, A:KorePattern) => elemForeign(Cx, A) orBool rmElemProper(cxFa(Cx), A)
+  rule elemForeign(Cx, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KorePatterns)))
+    => rangeMark(Cx, G) ==K rmNotRange andBool ctorSelected(cxSy(Cx), cxAt(Cx), G)
+  rule elemForeign(_, _) => false [owise]
   rule symsList(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => ListItem(F) symsListAll(patList(Ps))
   rule symsList(P:KorePattern) => symsListAll(subPatterns(P)) [owise]
   rule symsListAll(.List) => .List
