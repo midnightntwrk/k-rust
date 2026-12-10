@@ -44,6 +44,18 @@
 //     any open point (STRICTSWEEP2, 2026-12-11, at c2130 and c2133: the left side is apart from the start
 //     under every reading, the constructors being one way under each reading of t396 by its reason (4)).
 //     There no point bears, the count included, and the strict end is the start held as written.
+//     Rule 1b asks the count's ids only where some assignment of the open points puts a counted term
+//     a step writes in a final (a8's joint-bearing ruling; DEEPREVIEW K151, 2026-12-11): an end that
+//     is {} under every reading has no counted term for the count to part. The rule therefore releases
+//     a control whose text has one rewrite axiom, whose [default_end] states finals [], and whose
+//     strict open set names no point besides the count's but kk:t03-applied-rule-blocks. With one
+//     rule, a [default_end] of {} says the rule's right side has no value under the decided
+//     readings, and since no open point but t03 bears, none under any reading (a reading that gave
+//     it one would bear, and be named). The count's readings give it none either: an application at
+//     an argument with no value denotes nothing, whatever the counted symbol's element count. t03's
+//     readings decide only whether that rule blocks, giving {} or {go}, the start as written; under
+//     neither does it write. --check fails a released control whose strict open set names a count
+//     id (surplus=).
 //   - Bounded (no id): a constant some symbol's unit{}() names. The unit laws give it one element under
 //     every reading (a8, T400REGEN, 2026-11-30, at c98: with U = {e1, e2} the two laws put c(e1, e2)
 //     within {e2} and within {e1}, so it is empty, which t400 (2)'s at-least-one forbids).
@@ -86,6 +98,7 @@ const OWED = path.join(nativeDir, "OWED.toml");
 export const T397 = "kk:t397-functional-attribute-alone";
 export const T400 = "kk:t400-ctor-functional";
 export const T493 = "kk:t493-injective-attribute-alone";
+export const T03 = "kk:t03-applied-rule-blocks";
 
 // Controls the criterion names whose argument rules the count out, each with the reason. Keyed by
 // the control's directory name.
@@ -177,6 +190,7 @@ export interface Verdict {
   missing: string[];
   terms: string[];          // the counted symbols that ask
   reachedOnly: string[];    // those rule 1b alone names
+  surplus: string[];        // rule 1b released (K151): the count's ids the strict open set names all the same
   readers: string[];        // rule 2: the functions whose application holds a counted term
   exactBeside: boolean;     // rule 2: a [default_end] stands beside the strict block
   exempt?: string;
@@ -312,6 +326,11 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const terms = new Set<string>();
   const reachedOnly = new Set<string>();
   let readersOf: string[] = [];
+  const countIds = [T397, T400, T493];
+  const rewrites = axioms.filter((ax: P) => rewriteRight(ax) !== null).length;
+  const released = stepped && strictForm === "open" && rewrites === 1 &&
+    Array.isArray(end.default_end?.finals) && end.default_end.finals.length === 0 &&
+    named.every((i) => countIds.includes(i) || i === T03);
   if (stepped) {
     // Rule 1: a counted term a step writes, in a final that is not the start as written.
     for (const f of finals) {
@@ -326,7 +345,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     // the default run does not: a counted term that a rule whose left side's head the run can reach
     // writes may then be at the end. The heads the run can reach are the start's and those of the
     // right sides of the rules it can reach.
-    if (strictForm === "open") {
+    if (strictForm === "open" && !released) {
       const reach = new Set<string>();
       const head = (p: P): string | null => {
         while (p?.tag === "And") p = p.patterns.find((q: P) => q?.tag === "App") ?? p.patterns[0];
@@ -370,7 +389,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const req = [...required].sort();
   const kind: Verdict["kind"] = req.length === 0 ? "none" : stepped ? "count" : "held";
   const missing = kind === "count" || (kind === "held" && namingParts) ? req.filter((i) => !named.includes(i)) : [];
-  const v: Verdict = { id, namingParts, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), readers: readersOf, exactBeside };
+  const v: Verdict = { id, namingParts, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), surplus: released ? named.filter((i) => countIds.includes(i)) : [], readers: readersOf, exactBeside };
   if (EXEMPT[id] !== undefined) v.exempt = EXEMPT[id];
   return v;
 }
@@ -378,6 +397,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
 // A verdict that fails the check.
 export function fails(v: Verdict): boolean {
   if (v.exempt !== undefined) return false;
+  if (v.surplus.length > 0) return true;
   if (v.kind === "count") return v.missing.length > 0;
   if (v.kind === "held") return v.namingParts ? v.missing.length > 0 : v.strictForm === "finals" && !v.exactBeside;
   return false;
@@ -430,6 +450,21 @@ export const SELF_CASES: SelfCase[] = [
     name: "rule 1b: a rule the run reaches writes bad under another reading of the open point",
     text: module([`symbol Lblst{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lbla{}() : SortS{} ${CTOR}`, `symbol Lblbad{}() : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblbad{}()) []"]),
     start: "Lblst{}(Lbla{}())", end: endOf({ open: "kk:t999-other" }, ["Lblst{}(Lbla{}())"]), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "rule 1b released: one rule, {} under the defaults, t03 alone open (K151)",
+    text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "symbol Lblf{}() : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblf{}())) []"]),
+    start: "Lblgo{}()", end: endOf({ open: T03 }, []), kind: "none", required: [], fails: false,
+  },
+  {
+    name: "rule 1b released: the same naming the count's ids is surplus",
+    text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "symbol Lblf{}() : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblf{}())) []"]),
+    start: "Lblgo{}()", end: endOf({ open: [T03, ...ALL3] }, []), kind: "none", required: [], fails: true,
+  },
+  {
+    name: "rule 1b: another open point beside t03 may give the right side a value",
+    text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "symbol Lblf{}() : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblf{}())) []"]),
+    start: "Lblgo{}()", end: endOf({ open: [T03, "kk:t999-other", ...ALL3] }, []), kind: "count", required: ALL3, fails: false,
   },
   {
     name: "rule 2: no rule, one counted term twice below a function, values as bare finals",
@@ -515,11 +550,11 @@ function main(): void {
       process.exit(2);
     }
     out.push(v);
-    if (v.kind === "none") continue;
+    if (v.kind === "none" && v.surplus.length === 0) continue;
     const bad = fails(v);
     if (bad) failed++;
     if (!json && (!check || bad)) {
-      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.kind === "held" ? ` exact=${v.exactBeside}` : ""}${v.exempt ? " exempt" : ""}\n`);
+      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.surplus.length ? ` surplus=${v.surplus.join(",")}` : ""}${v.kind === "held" ? ` exact=${v.exactBeside}` : ""}${v.exempt ? " exempt" : ""}\n`);
     }
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
