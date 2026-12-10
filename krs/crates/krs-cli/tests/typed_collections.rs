@@ -3184,41 +3184,56 @@ pub fn probe(
     }
 }
 
-/// How configuration variables and rule existentials meet element
-/// positions: a typed part of a nested collection checks a typed variable
-/// by its type and rejects a bare variable or a collection existential as
-/// untyped; a scalar existential and a collection existential stored as an
-/// element are checked at the element sort, as any binder is; and reading
-/// an element out of a bare-collection variable is a `KItem` that the
-/// position projects, never a write of the untyped collection itself.
+/// An initializer that writes the configuration variable `s` as the value
+/// of `nested`'s key `$x`, with `parameters` declaring the variables.
+fn nested_initializer(parameters: &str) -> String {
+    initializer_with(parameters, "k::k![pgm]", "map::empty()", "list::empty()").replace(
+        "            nested: map::empty(),",
+        "            nested: map::update(map::empty(), k::id!(\"$x\"), s),",
+    )
+}
+
+/// A typed part of a nested collection checks a typed variable by its type:
+/// `s: Set<Int>` written as a value of `Map<Id, Set<Int>>` is accepted.
 #[test]
-#[ignore = "missing capability (ticket krust-hookless-dv-reading): since 0aaa03b74c k-rust refuses KORE emission of a configuration holding a hookless-sort #token beyond its sort's token productions until the start routes ask hookless-token-beyond-regex's reading `element`; every `k::id!` is such a token (KRS requires its `$`, which K's Id productions do not lex), and `typed-part`'s initializer holds `k::id!(\"$x\")`"]
-#[expect(
-    clippy::too_many_lines,
-    reason = "One table of sentences, each with its expected outcome."
-)]
+#[ignore = "missing capability (ticket krust-hookless-dv-reading): since 0aaa03b74c k-rust refuses KORE emission of a configuration holding a hookless-sort #token beyond its sort's token productions until the start routes ask hookless-token-beyond-regex's reading `element`; every `k::id!` is such a token (KRS requires its `$`, which K's Id productions do not lex), and this initializer holds `k::id!(\"$x\")`"]
+fn a_typed_part_of_a_nested_collection_meets_its_element_position() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let manifest = package(
+        temporary.path(),
+        "typed-part",
+        &nested_initializer("s: Set<Int>"),
+    );
+    let (success, _, stderr) = krs(target.path(), &manifest, "check", &[]);
+    assert!(success, "{stderr}");
+    assert_eq!(diagnostics(&stderr), [], "{stderr}");
+}
+
+/// How configuration variables and rule existentials meet element
+/// positions: a typed part of a nested collection rejects a bare variable,
+/// a variable of another element type, or a collection existential (the
+/// accepted typed variable is
+/// `a_typed_part_of_a_nested_collection_meets_its_element_position`); a
+/// scalar existential and a collection existential stored as an element are
+/// checked at the element sort, as any binder is; and reading an element
+/// out of a bare-collection variable is a `KItem` that the position
+/// projects, never a write of the untyped collection itself.
+#[test]
 fn untyped_sources_meet_typed_element_positions() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
-    let nested = |parameters: &str| {
-        initializer_with(parameters, "k::k![pgm]", "map::empty()", "list::empty()").replace(
-            "            nested: map::empty(),",
-            "            nested: map::update(map::empty(), k::id!(\"$x\"), s),",
-        )
-    };
+    let nested = nested_initializer;
     let nested_value = "a value of the cell `nested`, declared `Map<Id, Set<Int>>`";
-    let accepted = [
-        ("typed-part", nested("s: Set<Int>")),
-        (
-            "bare-read",
-            initializer_with(
-                "xs: List",
-                "k::k![pgm]",
-                "map::empty()",
-                "list::item(list::get(xs, 0))",
-            ),
+    let accepted = [(
+        "bare-read",
+        initializer_with(
+            "xs: List",
+            "k::k![pgm]",
+            "map::empty()",
+            "list::item(list::get(xs, 0))",
         ),
-    ];
+    )];
     for (name, source) in accepted {
         let manifest = package(temporary.path(), name, &source);
         let (success, _, stderr) = krs(target.path(), &manifest, "check", &[]);
