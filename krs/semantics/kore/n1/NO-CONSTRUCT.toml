@@ -28,3 +28,7 @@ reason = "How K's lexer orders a literal token production against a regular expr
 [[entry]]
 id = "kk:t435-literal-rule-view"
 reason = "Whether K's own lexemes are in view at a literal token production in the rule and configuration parsers, and which parses (DEFAULTS-EXEMPT class frontend). The parsers decide it, and with it whether the text kompiles, before any KORE is written; a kompiled text holds only the parse chosen, and no construct of it carries the choice."
+
+[[entry]]
+id = "kk:t829-mint-literal-suffix-against-marks"
+reason = "A \\dv at an MInt sort whose literal's suffix writes another width than the sort's own marks (\\dv{SortMInt{Sort64{}}}(\"5p8\") at Sort64 [nat{}(\"64\")]). The entry's reason (3): K's text never writes such a \\dv, since a K term 5p8 has the sort MInt{8} and stands nowhere MInt{64} is asked; the text is hand-written or edited KORE. Its claims (MINT.MInt, d:SortMInt) tie the hook and sort declarations every MInt output holds, which do not reach the point (a8, N1D2's land, 2026-12-10)."

@@ -1,0 +1,54 @@
+# The end the native kore.k must give the control c5712-n1c-t143-nan-sign-after-negation-inside
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5712-N1C-T143-NAN-SIGN-AFTER-NEGATION-INSIDE"
+argument = '''
+N1C (2026-12-10): c950-kdunnamed-sign-of-neg-nan's signFloat(--Float NaN), K-shaped, beside
+isNaN(--Float NaN), so that a program inside the boundary witnesses the decision of
+kk:t143-float-special-operands's point nan-sign-after-negation (c950's text is unmarked, and its end
+is the same under every reading of neg-nan).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axioms of the total functions isNaN, sign and neg); the derivation below uses the
+hand-written sentences and those functional axioms.
+The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); isNaN, sign and
+neg declared with hook{}("FLOAT.isNaN"), hook{}("FLOAT.sign") and hook{}("FLOAT.neg"), each
+function{}() and total{}(), at the sorts K's text declares isNaN, signFloat and --Float
+(domains.md:1544, 1536, 1562); constructors go and c of two arguments; and the one rewrite axiom
+go => c(isNaN(neg(NaN)), sign(neg(NaN))), the literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literal. NaN is a NaN literal of binary64 (domains.md:1497, 1484-1490), one element by
+kk:t90-float-literal-forms (3); its sign is t90's point nan-literal-sign, decided one-positive-nan.
+neg(NaN). t143's point neg-nan, decided neg-nan (row float-neg-nan): a NaN of the operand's format,
+which NaN datum not said. So isNaN(neg(NaN)) is true, whichever NaN datum it is (domains.md:1541,
+1544).
+sign(neg(NaN)). The sign of that NaN is t143's point nan-sign-after-negation, decided rest (row
+float-nan-sign-after-negation, a departure): --Float is declared total and its operand is one element,
+so neg(NaN) is one datum, a NaN of either sign, and no sentence states its sign bit. By
+kk:t296-total-silent-hook, settled, and sign's functional axiom, sign(neg(NaN)) is exactly one Bool,
+and no sentence names which: the unnamed application, written as itself.
+go's rule has no requires and no competitor, and c-terms are no left side, so the end is
+{c(true, sign(neg(NaNp53x11)))} (kk:t06-final-configuration), the literal in its one spelling.
+The strict end. Under neg-nan's rest (mutation t143-neg-nan-rest-taken) neg(NaN) is one Float no
+sentence names, a number in some models, and isNaN of it is the unnamed application: the end is
+{c(isNaN(neg(NaN)), sign(neg(NaN)))}, not the one above. So the strict end is open on
+kk:t143-float-special-operands. Under t90's nan-literal-sign rest the literal's sign is the
+interpretation's and neg(NaN) is still a NaN of either sign no sentence names: the same end.
+The end rests on the row float-nan-sign-after-negation's decision: the alternatives it sets aside,
+the sign flipped (mutation t143-nan-sign-after-negation-sign-flips-taken) and the sign kept
+(t143-nan-sign-after-negation-sign-kept-taken), name sign(neg(NaN)) true and false, the ends
+{c(true, true)} and {c(true, false)}.
+The count of the c-term (as at c950; a8's t400 parting test 3(a), 2026-11-30): under
+kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part alone, so the
+c-term may denote two elements and no pattern list gives the finals in every model; t400 joins the
+open set. The [default_end] is {c(true, sign(neg(NaNp53x11)))}, under the registry's decided readings
+(rows float-neg-nan, neg-nan; float-nan-sign-after-negation, rest; constructor-term-value-count,
+one-value).
+'''
+
+[[end]]
+open = ["kk:t143-float-special-operands", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { float-neg-nan = "neg-nan", float-nan-sign-after-negation = "rest", constructor-term-value-count = "one-value" }
+finals = ['Lblc{}(\dv{SortB{}}("true"), Lblsign{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))))']

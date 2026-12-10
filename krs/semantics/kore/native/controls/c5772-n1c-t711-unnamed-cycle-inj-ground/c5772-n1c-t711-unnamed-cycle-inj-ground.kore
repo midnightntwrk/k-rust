@@ -1,0 +1,38 @@
+[]
+module C5772-N1C-T711-UNNAMED-CYCLE-INJ-GROUND
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // T's constructors z and s, s taking U, with T below U; P's check, found and other
+  symbol Lblz{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortU{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblother{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  // f is a total function with no equation: one element of T no sentence names
+  symbol Lblf{}() : SortT{} [function{}(), total{}(), functional{}()]
+  // the one subsort pair T < U
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  // check of two equal arguments steps to found first; any check steps to other
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+  // kompile's axioms for these declarations, written by hand (kompileShape leaves a text with an
+  // injection unshaped): one value, one-to-one and apart for each constructor, the functional axiom
+  // of the total f, and the no-junk axioms of T, U and P
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblz{}())) [functional{}()]
+  axiom{} \not{SortT{}}(\and{SortT{}}(Lblz{}(), Lbls{}(Y0:SortU{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbls{}(K0:SortU{}))) [functional{}()]
+  axiom{} \implies{SortT{}}(\and{SortT{}}(Lbls{}(X0:SortU{}), Lbls{}(Y0:SortU{})), Lbls{}(\and{SortU{}}(X0:SortU{}, Y0:SortU{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \implies{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortT{}, X1:SortT{}), Lblcheck{}(Y0:SortT{}, Y1:SortT{})), Lblcheck{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortT{}, X1:SortT{}), Lblfound{}())) [constructor{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortT{}, X1:SortT{}), Lblother{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblfound{}())) [functional{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblfound{}(), Lblother{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblother{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblf{}())) [functional{}()]
+  axiom{} \or{SortP{}}(\exists{SortP{}}(X0:SortT{}, \exists{SortP{}}(X1:SortT{}, Lblcheck{}(X0:SortT{}, X1:SortT{}))), Lblfound{}(), Lblother{}(), \bottom{SortP{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(Lblz{}(), \exists{SortT{}}(X0:SortU{}, Lbls{}(X0:SortU{})), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \or{SortU{}}(\exists{SortU{}}(Val:SortT{}, inj{SortT{}, SortU{}}(Val:SortT{})), \bottom{SortU{}}()) [constructor{}()]
+endmodule []

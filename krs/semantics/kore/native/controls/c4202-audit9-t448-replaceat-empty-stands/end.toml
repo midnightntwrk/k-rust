@@ -25,8 +25,19 @@ itself, {c(rat(i2b(2, 0, BE), -1, i2b(0, 0, BE)))} (SCHEMA.md 2.3), a value by m
 the default's. At c821 the residual is dropped by c(X) => d and the end there is conditioned on its
 definedness (kore.k answers KK-EQ-SILENT); here it stands. The end is c821's form: under the
 registry's decided reading of the point.
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). Under t448's
+reading letter rat(..) has no value, so c(rat(..)) denotes nothing and go's rule gives go no successor
+(kk:t02-step-successors): whether go is then final is kk:t03-applied-rule-blocks's point, {} under
+applied-blocks and {go} under undefined-rhs-does-not-block. Under rest the end is the residual's,
+above; under description it is {c([0, 0])}. The readings move the end, so the strict end is open on
+kk:t448-replaceat-empty-off-range and kk:t03-applied-rule-blocks, and the [default_end] {c([0, 0])} is
+the end under the registry's decided reading description (row replaceat-empty-off-range), under which
+rat(..) has a value and t03's point is not met.
 '''
 
 [[end]]
+open = ["kk:t448-replaceat-empty-off-range", "kk:t03-applied-rule-blocks"]
+
+[default_end]
 defaults = { replaceat-empty-off-range = "description" }
 finals = ['''Lblc{}(\dv{SortB{}}("\x00\x00"))''']

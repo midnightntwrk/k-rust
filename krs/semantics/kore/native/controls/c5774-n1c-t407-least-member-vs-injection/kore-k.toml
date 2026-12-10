@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5774-n1c-t407-least-member-vs-injection.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): c5773-n1c-t197-overload-covered-match's text, the least member of the family
+#   matched against an injected element (the point c4952-ovlfix2-meetclosed-least-injection-apart argues,
+#   in the shape kompile writes).
+#   The text: c5773's, read as there: a family g at (Exp) : Exp over p at (Int) : Exp, Int below Exp, in
+#   kompile's sentences (texts/t197-overload-ctor/kore.txt:8, 10, 14, 74-90) without the no-confusion of g
+#   with p (kore.txt:78; kk:t407-overload-uncovered [ruling] (7)); the harness top and fin; one rewrite
+#   axiom top(p(X:Int)) => fin. The start is top(inj{Int, Exp}(one())).
+#   The point. The rule applies where inj{Int, Exp}(one)'s element is some p(x), top being one way. p is
+#   the least member, no overload more specific than it, so every argument of p is uncovered
+#   (kk:t407-overload-uncovered [ruling] (1)). Int is below Exp and Exp is not below or equal to Int.
+#   - Under t407's overload-equal, p(x) at its uncovered x shares no element with inj{S', Exp}(v) for S'
+#     below Exp, Exp not below or equal to S', and Exp not SortK (its statement; t407 (5): nothing gives
+#     p's term another sort than Exp, so kk:t401-inj-ctor-distinct's projection applies to it as to a
+#     constructor without overloads). Int is such an S'. The rule does not apply and the start is final
+#     (kk:t06-final-configuration): {top(inj{Int, Exp}(one()))}.
+#   - Under overload-equal-covered-only nothing is stated of p against an injection (t228 (4) and t401
+#     (1) leave overloaded productions out). A model with Exp's elements inj(one) = e, and g(e) = e,
+#     p(one) = e, g one-to-one on the rest, satisfies every written sentence (g(inj(one)) = p(one) = e;
+#     g's and p's F1 and F3; the no-junk of Exp), and there the start's subject is a p-term (the rule
+#     applies: fin); one where p(one) is an element of its own has none. So no list of finals holds in
+#     every model under that reading.
+#   - Under t197's distinct (t407's distinct) g and p share no element at any argument, covered ones
+#     included, and the written overload axiom at K0 = one makes g(inj(one)) the set p(one), which has an
+#     element (p's and one's F1 sentences, inj one-to-one, kk:t399-inj-coherence-convention): no model.
+#   The strict end. The readings part the end, so it is open on kk:t407-overload-uncovered and
+#   kk:t197-overload-ctor. The family is closed under meets (g and p meet at Int, where p stands), so
+#   policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal; row
+#   overload-covered-arguments' decided reading is overload-equal. The default end is the start, final.
+#   What this control tells. Under overload-equal-covered-only the start's subject may be p(one) and the
+#   rule may apply; the default names the start final.
+
+[inputs]
+DEF = { "$file" = "c5774-n1c-t407-least-member-vs-injection.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5774-N1C-T407-LEAST-MEMBER-VS-INJECTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbltop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

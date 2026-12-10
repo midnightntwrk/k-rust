@@ -1,0 +1,39 @@
+[]
+module C5721-FEED1-MAP-ENTRY-EQ-ARG
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  symbol Lbla{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  // t, a function of maps with no hook
+  symbol Lblt{}(SortM{}) : SortKItem{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lbla{}(Y0:SortM{})), Lbla{}(\and{SortM{}} (X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblb{}(X0:SortKItem{}), Lblb{}(Y0:SortKItem{})), Lblb{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lblb{}(Y0:SortKItem{}))) [constructor{}()]
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortM{}, Lbla{}(X0:SortM{})), \exists{SortS{}} (X0:SortKItem{}, Lblb{}(X0:SortKItem{})), \bottom{SortS{}}()) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  // t(_ |-> _ _) = 7, in kompile's form of an equation whose argument pattern is a Map pattern of one
+  // element pattern beside a frame variable (cases/c24-map-fn-pattern, kore.txt:270-284, its total's)
+  axiom{R} \implies{R} (
+    \and{R} (
+      \top{R} (),
+      \and{R} (
+        \in{SortM{}, R} (X0:SortM{}, Lblconcat{}(Lblelem{}(Var'Unds'Gen0:SortKItem{}, Var'Unds'Gen2:SortKItem{}), Var'Unds'Gen1:SortM{})),
+        \top{R} ())),
+    \equals{SortKItem{}, R} (Lblt{}(X0:SortM{}), \and{SortKItem{}} (\dv{SortKItem{}}("7"), \top{SortKItem{}}())))
+  []
+  // a(M) => b(t(M))
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lbla{}(VarM:SortM{}), \top{SortS{}}()),
+      \and{SortS{}} (Lblb{}(Lblt{}(VarM:SortM{})), \top{SortS{}}()))
+  []
+endmodule []
