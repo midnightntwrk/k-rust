@@ -54,8 +54,13 @@ models to those where p is L's element, where the list denotes {found}; a readin
 apart from a (no-confusion and constructors-for-sort do, whatever sentences stand) narrows the models to
 those where p is not L's element, where the list denotes {check(a())}. Each such theory fixes a more decided list, and the list above holds in every one of its
 models, so none of those points parts the end (2.3, "Naming alone parts nothing", the same rule at a
-fact a reading decides). And no more decided list is fixed with neither side decided: the meet is the one
-fact the finals turn on. So the conditioned list is a value, the end of the text: the ticket
+fact a reading decides). And no more decided list is fixed with neither side decided: the text with the
+decided defaults has a model of each side. Where the meet holds: T = {u, z}, a = {u}, e = {z},
+U = inj(T), c(inj(x), inj(z)) = c(inj(z), inj(x)) = {x}, c(inj(u), inj(u)) = {u}; P = {check(u),
+check(z), q}, check injective, found = {q}; every written sentence holds, a and e are apart, T's no
+junk holds (u is a, z is e) and c, a law cell, has no fact of t396 stated against the law; the finals are
+{found}. Where it fails: the term model, c free, where c(inj{T,U}(a()), inj{T,U}(e())) is a c-term
+apart from a; the finals are {check(a())}. So the meet is the one fact the finals turn on. So the conditioned list is a value, the end of the text: the ticket
 KK-UNIT-SHAPE, which names an undecided point the run would need, is not, since the run needs no
 decision of that point. (The earlier document argued the ticket because the list's guard is exactly the
 fact (2)(ii)'s point would decide; a guard that a decision would settle, in every model correctly, is no
