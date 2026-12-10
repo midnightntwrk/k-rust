@@ -5905,7 +5905,8 @@ module KORE-NATIVE
   rule finVarResult(sym(_, _, _:KoreId, _)) => true
   rule finVarResult(_) => false [owise]
   // finApartAny(Di, F, L): a written apart pair (dpair) between F and some symbol of L, which the
-  // written no-confusion tests read (ovlFnConfWritten, section 3b; ctorConfWritten, section 7).
+  // written no-confusion test reads (ovlFnConfWritten, section 3b; ctorConfWritten, section 7,
+  // until P3CUT4).
   syntax Bool ::= finApartAny(Set, KoreSymbolId, List)          [function, total, symbol(finApartAny)]
   rule finApartAny(_, _, .List) => false
   rule finApartAny(Di, F:KoreSymbolId, ListItem(G:KoreSymbolId) L) => dpair(F, G) in Di orBool finApartAny(Di, F, L)
@@ -9408,8 +9409,10 @@ module KORE-NATIVE
   // with no model, which is P3's; the test below is kept as it was, conservative. kore.k does not decide
   // whether a sentence it does not read keeps a model, so every unread sentence left in the List
   // bears, whatever the closure (rule [t423-condnf-unread]; k-rust-a8's ruling of 2026-12-01 on
-  // CONDNF3's measure (a)); only a no-junk sentence, whose model kore.k can establish, is set aside,
-  // by rule [t423-condnf-nojunk-apart] before the List reaches the test. The first way alone is
+  // CONDNF3's measure (a)); only a no-junk sentence is set aside, by rule
+  // [t423-condnf-nojunk-apart] before the List reaches the test (since P3CUT4 wherever it meets
+  // nothing of the closure; until then only where kore.k established that it keeps a model). The
+  // first way alone is
   // what the set below is for: a sentence is held to meet the fact where (rule
   // [t423-condnf-nojunk-apart]'s elemMeets, on the element closure; until 2026-12-01 rule
   // [t423-condnf-unread] tested each unread sentence this way):
@@ -9535,15 +9538,21 @@ module KORE-NATIVE
   // by the count it puts on S's carrier (the pigeonhole of c1221, carried by a read sentence as at
   // c1222); and through no model, whatever the split's terms: carriers are non-empty
   // (kk:t192-sort-no-constructor (1), settled), so where no generator yields an element of S the
-  // sentence leaves the text no model, and no split is the end. A text with no model has no model
-  // as its end, distinct from every finals list, so finals given there are wrong, not vacuous
-  // (k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2). Rule [t423-condnf-nojunk-apart]
-  // reads each unread no-junk sentence that meets nothing of the closure below: it sets the
-  // sentence aside only where both ways are excluded, and holds it as bearing, whatever the
-  // closure, where kore.k does not establish that the second is (before CONDNFNARROW such a
-  // sentence at a sort no read sentence reaches was let through, and the split taken at a text
-  // with no model, c3571; before CONDNFNARROW2 a base was enough, and c3573's three constants
-  // pairwise apart beside a no-junk sentence of two were split on, a text with no model):
+  // sentence leaves the text no model, and no split is the end. Until P3CUT4 a text with no model
+  // had no model as its end, distinct from every finals list, so finals given there were wrong
+  // (k-rust-a8's ruling (5) of 2026-11-30, CONDNFNARROW2), and rule [t423-condnf-nojunk-apart]
+  // set such a sentence aside only where kore.k established that the second way is excluded too,
+  // by the last four tests below (before CONDNFNARROW the sentence was let through, c3571; before
+  // CONDNFNARROW2 a base was enough, c3573's three constants pairwise apart beside a no-junk
+  // sentence of two). The second way is P3: since the projections decision of 2026-12-09
+  // (OBLIGATIONS.md T3, "Consequence") a finals list holds vacuously at a text with no model, and
+  // whether the text has one kore.k does not compute. So since P3CUT4 (2026-12-10) the rule sets
+  // aside every unread no-junk sentence that meets nothing of the fact's element closure (the
+  // first test below): where the text has a model the sentence decides no fact the split reads,
+  // its symbols and sorts apart from the closure; where it has none the split's finals hold
+  // vacuously. The other four tests are kept for [t423-condnf-nojunk-generated] (below), a
+  // sentence that meets the closure, where they establish the cut model that shows the sentence
+  // decides no fact (P2), and they read as the establishment that argument needs:
   //   - it meets nothing of the fact's element closure (elemRel, the set of [t423-condnf-closure]
   //     itself, which takes no sort variable written at a predicate or a connective, R in
   //     axiom{R} \exists{R}(V:S, \equals{S, R}(V, f(..))): those constrain no element of any sort
@@ -9674,13 +9683,11 @@ module KORE-NATIVE
                 | njBaseIn(Facts, KoreSort, KorePatterns)     [function, total, symbol(njBaseIn)]
                 | njBaseOne(Facts, KoreSort, KorePattern)     [function, total, symbol(njBaseOne)]   // .., S, the disjunct
                 | njArgsIn(KoreSort, KorePatterns)            [function, total, symbol(njArgsIn)]   // S, the generator's arguments
-  // Apart from the closure, the sentence leaves the List where it has a base, and is held as one
-  // that bears (njEmpty, which unreadBears counts so whatever the closure) where it has none.
-  syntax NjEmpty ::= njEmpty(KorePattern) [symbol(njEmpty)]
-  syntax List ::= njSet(Bool, KorePattern) [function, total, symbol(njSet)]
+  // Apart from the closure, the sentence leaves the List (P3CUT4: until then only where it had a
+  // base, no over-count and covered read sentences, and otherwise held as one that bears, njEmpty).
   rule njKeep(.List, _, _, _) => .List
   rule [t423-condnf-nojunk-apart]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    => njSet(njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, At, Sy, P, As), P) njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool notBool elemMeets(Sy, P, Fs, Ss)
   // The read sentences at S (readSen items of the gate's whole List: at S where S is a sort of
   // theirs as the element closure takes them, or where a sort variable of theirs can constrain an
@@ -9715,12 +9722,15 @@ module KORE-NATIVE
   // ITEREAD's exemption of ite's one-value sentence (njIteOne, rules [iteread-nojunk-onevalue] and
   // [iteread-coll-exempt]) is gone (P3CUT3): ite's declared result is a sort variable, so njNoOther
   // fails at every S unless ite is a generator of the sentence (njNoOtherDecl), and then njOnlyGens,
-  // the conjunct beside njReadsAt in [t423-condnf-nojunk-apart], is false; there the exemption could
+  // the conjunct beside njReadsAt in [t423-condnf-nojunk-generated], is false; there the exemption could
   // make njReadsAt true only where the set-aside failed anyway (it was live at the whole-text check,
   // whose count let ite through, and P3CUT2 retired that check). Where a text does list ite as a
   // generator, ite's one-value sentence is now uncovered and the sentence held as bearing: a ticket
   // where the exemption gave a value. No control has that shape (kompile writes no-junk sentences
   // over constructors, and ite is a hooked function); the loss is a ticket, never a wrong value.
+  // The loss is accepted (the coordinator's decision on P3CUT3, 2026-12-10): if real compiler
+  // output ever shows a no-junk sentence listing a hooked function as a generator, it becomes a
+  // control and the exemption is decided then.
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
     => njReadBy(njAtS(Sy, S, P), Fu, At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, L)
   rule njReadBy(true, Fu, At, Sy, S:KoreSort, P:KorePattern)
@@ -9731,8 +9741,8 @@ module KORE-NATIVE
   rule njCollFree(At, Sy, S:KoreSort, P:KorePattern) => notBool njCollInj(At, Sy, S, P)
   rule njReadForms(Fu, At, Sy, S:KoreSort, ListItem(_) L) => njReadForms(Fu, At, Sy, S, L) [owise]
   // Every binder over the restricted carriers witnessed (SINGLEWIT; k-rust-a8's NJALONE review, its
-  // CONDITION, on the single-sort path). The set-aside's argument ([t423-condnf-nojunk-apart] and
-  // [t423-condnf-nojunk-generated]) takes a model M of every sentence but the no-junk one and cuts S's carrier, and the
+  // CONDITION, on the single-sort path). The set-aside's argument ([t423-condnf-nojunk-generated];
+  // [t423-condnf-nojunk-apart] until P3CUT4) takes a model M of every sentence but the no-junk one and cuts S's carrier, and the
   // carriers of the collections over S, to the generators' image C, giving M'. Every symbol of result
   // S is a generator (njOnlyGens), so C is closed under every symbol a read sentence
   // applies, and the cut keeps the value of every TERM (variables and applications) at each valuation
@@ -10031,7 +10041,7 @@ module KORE-NATIVE
   // established only where each is of a covered form and none injects into S (njReadsAt, CONDNF3's
   // measure (b) and CONDNFINJ: an application whose declared result is a sort parameter builds S's
   // elements no generator builds, so njOnlyGens' count misses it), the same test the apart rule above
-  // asks for the same cut (COLAND3).
+  // asked for the same cut until P3CUT4 (COLAND3).
   rule [t423-condnf-nojunk-generated]: njKeep(ListItem(stated(_, P:KorePattern, _)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
@@ -10049,7 +10059,7 @@ module KORE-NATIVE
   // at every instance (njOtherSort, condition (2) of k-rust-a8's ruling of 2026-12-03 15:40: ground,
   // not S, and no instance of S is T), and f heading the left side of no equation (njOneWayFree).
   // Such is inj{Array, KItem}'s one-value sentence, at S = Array through its argument (c1250, c1263,
-  // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-apart], above): take a model
+  // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-generated], above): take a model
   // of every sentence but the no-junk one and restrict S's carrier to the generators' image. Sorts
   // have their own carriers (a subsort is inj, not inclusion; t192 (1)), so T's carrier is as it
   // was. The sentence states, at every valuation of the Xi, that f's value there is one element of
@@ -10097,7 +10107,7 @@ module KORE-NATIVE
   // injectivity: at distinct x and y, c(x) and c(y) share no element. The free term algebra
   // satisfies it, distinct arguments giving distinct terms, so beside a no-junk sentence it is
   // consistent by form wherever c is otherwise free, meaning no equation equates c-terms (k-rust-a8,
-  // 2026-12-02). In the set-aside's terms ([t423-condnf-nojunk-apart], above): the sentence states
+  // 2026-12-02). In the set-aside's terms ([t423-condnf-nojunk-generated], above): the sentence states
   // an inclusion, at every valuation, between two patterns built of c, element variables and \and
   // alone, with no \not and no quantifier over S. Restricting S's carrier to the generators' image
   // (every symbol of result S a generator, njOnlyGens; nothing below S) leaves each such pattern's
@@ -10119,9 +10129,6 @@ module KORE-NATIVE
   // the convention's law equates c-terms at different arguments; a written equation no longer
   // withholds the written one-way sentence, which is a written fact and holds beside it.
   rule njOneWayFree(Fu, F:KoreSymbolId) => notBool equatedSym(F) in Fu
-  rule njSet(true, _) => .List
-  rule njSet(false, P:KorePattern) => ListItem(njEmpty(P))
-  rule unreadBears(ListItem(njEmpty(_)) _, _, _, _) => true
   rule elemRel(Cx, L:KorePattern, T:KorePattern) => factRel(Cx, L, T)
   rule elemClose(Us, Sy, R) => elemPass(Us, Sy, R, .List, false)
   rule elemPass(.List, Sy, R, Ks, true) => elemClose(Ks, Sy, R)
@@ -12990,9 +12997,9 @@ module KORE-NATIVE
   //     neither touches Q(Vs)'s value nor F's apartness (no term is equated with Q(Vs), and every
   //     element Q(Vs) denotes is already in the sentence's union). Its only effect is on the whole
   //     text, whether S's carrier can be what the read sentences need (no base: S left empty; an
-  //     over-count: S's carrier too small for the read apartness), and that is the whole-text
-  //     gates' question (rules [t423-condnf-nojunk-apart] and [t423-condnf-nojunk-count], CONDNFINJ's
-  //     inj test, the whole-text no-model union), not this application's. So a function or a
+  //     over-count: S's carrier too small for the read apartness), and that is P3, whether the
+  //     text has a model, which kore.k does not compute (rule [t423-condnf-nojunk-apart] asked it
+  //     until P3CUT4, the whole-text checks until P3CUT2), not this application's. So a function or a
   //     subsort at S (njNoOther, sortHasBelow) does not bring the sentence into F's gate either.
   //     A no-junk disjunct applies its head to bound variables only (njArgs), and lists it only where
   //     those are pairwise distinct (njGenOf, NJDIAG): there the disjunct is F's whole image and Q(Vs)
@@ -13138,39 +13145,23 @@ module KORE-NATIVE
   rule writtenVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns, .List) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(E:EqAx) Ws) => writtenBy(jdgEq(Cx, Sg, Stk, E, Vs), Cx, Sg, Stk, F, Vs, E, Ws)
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
-  // A written equation applies at Q(Vs), and Q has a written no-confusion sentence: its injectivity
-  // (factOf's one-way form, Q in the one-way Set) or a written apart pair naming Q, \not(\and(Q(..),
-  // G(..))) (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04). Every written axiom holds at every
-  // valuation, so the equation and the no-confusion both hold, and together with the text's other
-  // written sentences they may leave the text no model: with k's injectivity, k(a) = c and k(b) = c
+  // A written equation applies at Q(Vs): its value is the answer, whatever Q's written
+  // no-confusion sentences (its injectivity, factOf's one-way form, or a written apart pair naming
+  // Q). Every written axiom holds at every valuation, so where the text has a model the equation's
+  // value is Q(Vs)'s in every model. The equation, the no-confusion and the text's other written
+  // sentences may together leave the text no model (with k's injectivity, k(a) = c and k(b) = c
   // beside a apart from b, k(a) /\ k(b) is c's element, so by the injectivity a /\ b is not empty,
-  // against the apartness (native/controls/c4512-injguard-ctor-eqs-injective-nomodel,
-  // kk:t836-written-facts-no-denotation (g)). Whether the written sentences together leave a model
-  // kore.k does not decide here (the whole-text check of Q's written equations, a8's ruling 2, is
-  // not written yet), so the equation's value is not the answer: the ticket KK-EQ-CTOR-NOCONF (rule
-  // [injguard-written-no-confusion-holds]), never a value where the text may have none. Where the
-  // text has a model the ticket stands against a value end (native/controls/c4530-injguard-ctor-
-  // eqs-injective-consistent, under a FLOW waiver). A stop or a no model from the right side stands.
-  // The test reads only what is written: the one-way Set and the apart pairs hold only what factOf
-  // reads of written sentences (section 3), so an injectivity or apartness an attribute or a
-  // convention implies (constructor{}(), injective{}(), t493, t801) is in neither, and where Q's
-  // no-confusion is unwritten the equation's value is given as before. The analogue at a
-  // constructor overloading a function is T330FIX's [t330-written-no-confusion-holds] (ctorEqsVal,
-  // above). The alternative, the value given whatever Q's written no-confusion (kore.k before
-  // INJGUARD), is mutation injguard-written-no-confusion-ignored, an edit of rule
-  // [injguard-written-no-confusion-holds]: false.
-  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
-    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th))))
-  syntax Bool ::= ctorEqNoConf()                        [function, total, symbol(ctorEqNoConf)]
-                | ctorConfWritten(Facts, KoreSymbolId)  [function, total, symbol(ctorConfWritten)]
-  syntax EvRes ::= ctorConfVal(Bool, EvRes)             [function, total, symbol(ctorConfVal)]
-  syntax String ::= ticketCtorEqNoConf()                [function, total, symbol(ticketCtorEqNoConf)]
-  rule [injguard-written-no-confusion-holds]: ctorEqNoConf() => true
-  rule ctorConfWritten(facts(_, Di, In, At, _), Q:KoreSymbolId) => Q in In orBool finApartAny(Di, Q, symIds(At))
-  rule ctorConfWritten(_, _) => false [owise]
-  rule ctorConfVal(true, R) => evStop(unsupported(ticketCtorEqNoConf())) requires coveredVal(R)
-  rule ctorConfVal(_, R) => R [owise]
-  rule ticketCtorEqNoConf() => "KK-EQ-CTOR-NOCONF"
+  // against the apartness: native/controls/c4512-injguard-ctor-eqs-injective-nomodel,
+  // kk:t836-written-facts-no-denotation (g)); there the value holds vacuously (OBLIGATIONS.md T3,
+  // "Consequence"), and whether the text has a model is P3, which kore.k does not compute. INJGUARD
+  // (k-rust-a8's ruling 1 of 2026-12-04, a soundness stopgap from before the projections decision)
+  // answered the ticket KK-EQ-CTOR-NOCONF wherever Q's no-confusion was written, withholding a value
+  // the written sentences entail; P3CUT4 (2026-12-10) cut it, so c4530
+  // (native/controls/c4530-injguard-ctor-eqs-injective-consistent, a text with a model) answers its
+  // value and c4512 answers {c} beside its [[p3]] record. A stop or a no model from the right side
+  // stands.
+  rule writtenBy(eqHolds(Th), Cx, Sg, Stk, _:KoreSymbolId, _, E:EqAx, _)
+    => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqHolds(Th)))
   rule writtenBy(eqFails, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, _, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
   rule writtenBy(eqStop(X), Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, E:EqAx, Ws)
     => ctorPremBy(notBool ctorMatchStands(Cx, E, Vs) andBool notBool isNoModelEnd(endOfEv(X)), X, Cx, Sg, Stk, F, Vs, Ws)
@@ -14269,8 +14260,10 @@ module KORE-NATIVE
   rule eqUnmark(Vs:List, eqAll(L)) => eqAll(unmarkEach(L, Vs))
   rule addLv(lv(Ms, J), eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => lv(Ms memsOf(L, Q), J)
   rule eqValue(Cx, Sg, Stk, eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => memberVals(Cx, Sg, Stk, memsOf(L, Q))
-  rule writtenBy(eqAll(L), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
-    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqAll(L))))
+  // As at eqHolds (section 7, P3CUT4): the members' equations and Q's written no-confusion are all
+  // sentences of Th_R, so the value they give is entailed wherever the text has a model; no guard.
+  rule writtenBy(eqAll(L), Cx, Sg, Stk, _:KoreSymbolId, _, E:EqAx, _)
+    => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqAll(L)))
 
   // The value at Vs: the members' right-side values at their valuations, taken together (meetEv).
   // Each member is an axiom of its own, f(Vs) = Qi under its premise, and the axioms of a theory

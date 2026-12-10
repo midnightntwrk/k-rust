@@ -23,13 +23,12 @@ which :25 makes c's in every model (introduction-to-matching-logic.tex:880-885),
 does not apply at c, which :21 states apart from s, and no other rewrite axiom is written, so c's
 element is final: the end is {c} in every model. No open point bears (no attribute is read: the
 injectivity and every one value are written).
-What kore.k answers. Since INJGUARD (k-rust-a8's ruling 1 of 2026-12-04) k has a written no-confusion
-sentence (:23), and kore.k does not decide whether k's written equations and its injectivity leave the
-text a model, so it does not give :25's value and answers the ticket KK-EQ-CTOR-NOCONF (rule
-[injguard-written-no-confusion-holds]): a value-to-ticket flip against this value end, under a FLOW
-waiver naming that ruling. The whole-text check of a8's ruling 2 decides this text consistent and
-returns the value. Before INJGUARD kore.k answered {c} here, as the mutation
-injguard-written-no-confusion-ignored does.
+What kore.k answers. From INJGUARD (k-rust-a8's ruling 1 of 2026-12-04) to P3CUT4, k having a written
+no-confusion sentence (:23), kore.k did not give :25's value and answered the ticket KK-EQ-CTOR-NOCONF
+(rule [injguard-written-no-confusion-holds]) under a FLOW waiver: whether k's written equations and
+its injectivity leave the text a model is P3, which kore.k does not compute. Every fact at k(a) is
+written, so where the text has a model the value holds in every model; P3CUT4 (2026-12-10) cut the
+guard, and kore.k answers {c} here, the end.
 '''
 
 [[end]]
