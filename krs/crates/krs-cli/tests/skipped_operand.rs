@@ -456,14 +456,17 @@ fn pin_texts(warnings: &[String], source: &str) {
         ]
     "#]]
     .assert_debug_eq(&two_sites);
-    // A prelude function whose value depends on the reading warns where the author applies it,
-    // with only the key to offer.
-    expect_test::expect![[r#"
-        warning[krs::analysis::skipped-operand]: `bool::or` does not evaluate its right operand where its left operand is `true`, but keeps that operand's definedness, and the operand may have no value: the operand `F:Float <Float --Float maxValueFloat (... precision: precisionFloat ( F:Float ) , exponentBits: exponentBitsFloat ( F:Float ) )` holds `F:Float <Float --Float maxValueFloat (... precision: precisionFloat ( F:Float ) , exponentBits: exponentBitsFloat ( F:Float ) )`
-        --> src/lib.rs:109:5
-        = note: `bool::or` is one strict function: where the operand has no value, the application has none on every KRS route, while a backend that returns the selected operand alone gives `true`, so the K KRS emits means different things on different backends, and kink does not judge a run that reads it
-        = note: the operator is in the prelude's `isInfinite(_)_FLOAT_Bool_Float` (module `FLOAT`), which this sentence applies, and which a definition does not rewrite
-        = help: state that the strict meaning is intended: `#[k::function(.., skipped_operand = "..")]`"#]].assert_eq(at_line(warnings, source, "float::is_infinite(x)"));
+    // The prelude's `isInfinite` skips `F <Float --Float maxValueFloat(..)`. The backend's host
+    // hook-domain table defines `<Float` and `>Float` on every pair of Float values (kk:t144
+    // (1)-(4), under both readings), so their applications there owe nothing beyond their
+    // arguments, the analysis finds no application in the operand that may have no value, and
+    // the application of `isInfinite` does not warn.
+    assert!(
+        warnings
+            .iter()
+            .all(|warning| line_of(warning, source) != "float::is_infinite(x)"),
+        "{warnings:#?}"
+    );
 }
 
 /// K2, K3, K7, K8, K9, K11, K12, K13: every value-position `&&`, `||` and `kequal::ite` whose
@@ -473,9 +476,9 @@ fn pin_texts(warnings: &[String], source: &str) {
 /// builtin construct KRS tests before it (the test does not reach the analysis); a `let` block
 /// k-rust lifts into a local function warns at the sentence, worded by the part of the sentence
 /// that applies it, with the note that names the local function, and not where it is a
-/// top-level conjunct of a condition; a prelude function whose equation depends on the reading
-/// warns at its application, offering only the key; a rule applying a warned function is not
-/// warned again; an operand that owes nothing under the ceil theory, a total function's
+/// top-level conjunct of a condition; the prelude's `isInfinite`, in whose skipped operand the
+/// analysis finds no application that may have no value, does not warn at its application; a
+/// rule applying a warned function is not warned again; an operand that owes nothing under the ceil theory, a total function's
 /// application and a deciding operand do not warn; a construct `dead-guard` reports is reported
 /// by it alone. K6: both routes flag the same sentences.
 #[test]
@@ -500,7 +503,6 @@ fn value_positions_and_conditions_warn_at_the_operator() {
     expect_test::expect![[r##"
         [
             "#[k::requires(a == 0 || n / a > 1)] | warning[krs::analysis::skipped-operand]: `||` does not evaluate its right operand where its left operand is `true`, but keeps that operand's definedness, and the operand may have no value",
-            "float::is_infinite(x) | warning[krs::analysis::skipped-operand]: `bool::or` does not evaluate its right operand where its left operand is `true`, but keeps that operand's definedness, and the operand may have no value: the operand `F:Float <Float --Float maxValueFloat (... precision: precisionFloat ( F:Float ) , exponentBits: exponentBitsFloat ( F:Float ) )` holds `F:Float <Float --Float maxValueFloat (... precision: precisionFloat ( F:Float ) , exponentBits: exponentBitsFloat ( F:Float ) )`",
             "cell_ite: { k: [CellIte(n, d), ..], acc: _ } => { k: [..], acc: kequal::ite(d != 0, n / d, 0) }; | warning[krs::analysis::skipped-operand]: `kequal::ite` does not evaluate its `then` operand where its condition is `false`, but keeps that operand's definedness, and the operand may have no value",
             "#[k::requires(!(Small(a) && Half(a) > 0))] | warning[krs::analysis::skipped-operand]: `&&` does not evaluate its right operand where its left operand is `false`, but keeps that operand's definedness, and the operand may have no value",
             "#[k::requires({ let q = d; d == 0 || n / q > 1 })] | warning[krs::analysis::skipped-operand]: `||` does not evaluate its right operand where its left operand is `true`, but keeps that operand's definedness, and the operand may have no value",
@@ -798,8 +800,9 @@ fn a_key_silences_the_sentences_of_its_item_and_a_stale_key_warns() {
 
 /// Every origin a sentence depends on, at its own place, however the author writes the
 /// expression: two `let` blocks under `&&` warn at each block's `||` and at the `&&`, as the same
-/// expression written in place does; and a prelude function the sentence applies twice warns at
-/// each application.
+/// expression written in place does. (`Infinities` applies the prelude's `isInfinite` twice and
+/// warns at neither application: the analysis finds no application in the operand that function
+/// skips that may have no value.)
 const ORIGINS: &str = r"
 #[k::function(partial, internal)]
 pub fn TwoLets(n: Term<Int>, d: Term<Int>, e: Term<Int>) -> Term<Bool> {
@@ -911,8 +914,6 @@ fn every_origin_warns_at_its_own_place_with_or_without_a_let() {
             "Total(kequal::ite(c, Half(n) / d, 0)) + Total(kequal::ite(c, n / d, 1)) @ 51",
             "Total(kequal::ite(c, Half(n) / d, 0)) @ 11",
             "Total(kequal::ite(c, n / d, 1)) @ 11",
-            "float::is_infinite(x) == float::is_infinite(y) @ 30",
-            "float::is_infinite(x) == float::is_infinite(y) @ 5",
         ]
     "#]]
     .assert_debug_eq(&places);

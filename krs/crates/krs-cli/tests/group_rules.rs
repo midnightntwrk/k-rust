@@ -4060,6 +4060,13 @@ fn a_function_evaluated_in_one_instance_is_no_program_syntax_input_or_view() {
         &[("smp", &source)],
     )
     .remove(0);
+    // No sentence of `smp` applies `pcPlus` or `myPc`, which only inputs and views name, so the
+    // composed definition holds them by `keep`; `progPc`, asserted `program`, is held without.
+    let kept = fs::read_to_string(&manifest).unwrap().replace(
+        "[package.metadata.krs.definitions.main]\n",
+        "[package.metadata.krs.definitions.main]\nkeep = [\"lib::PcPlus\", \"lib::MyPc\"]\n",
+    );
+    fs::write(&manifest, kept).unwrap();
     let root = manifest.parent().unwrap().to_owned();
     let krs_status = |command: &str, extra: &[&str]| {
         krs_status_on(target.path(), &manifest, "smp", command, extra)

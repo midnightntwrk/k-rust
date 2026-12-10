@@ -627,6 +627,7 @@ mod tests {
             &WirePayload::Grammar(Box::new(WireGrammarDescriptor::Associativity {
                 key: key(ProvenanceRole::AssociativityDeclaration),
                 sentences: vec![sentence.clone()],
+                prune_empty_groups: false,
             })),
             __KrsSlots::default(),
         );
@@ -634,6 +635,7 @@ mod tests {
             HostDescriptorPayload::Grammar(Box::new(HostGrammarDescriptor::Associativity {
                 key: key(ProvenanceRole::AssociativityDeclaration),
                 sentences: vec![sentence],
+                prune_empty_groups: false,
             }));
         assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
     }
@@ -696,6 +698,7 @@ mod tests {
             &WirePayload::Grammar(Box::new(WireGrammarDescriptor::Precedence {
                 key: key(ProvenanceRole::PrecedenceDeclaration),
                 chains: vec![chain.clone()],
+                prune_empty_groups: false,
             })),
             __KrsSlots::default(),
         );
@@ -703,6 +706,7 @@ mod tests {
             HostDescriptorPayload::Grammar(Box::new(HostGrammarDescriptor::Precedence {
                 key: key(ProvenanceRole::PrecedenceDeclaration),
                 chains: vec![chain],
+                prune_empty_groups: false,
             }));
         assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
 

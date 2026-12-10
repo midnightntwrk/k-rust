@@ -1,0 +1,34 @@
+[]
+module C5787-ANYWHERE2-T818-ROOT-CLASS-APART
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  // f: anywhere, no function{}() and no constructor{}(), as kompile declares an anywhere production
+  symbol Lblf{}(SortS{}) : SortS{} [anywhere{}()]
+  symbol Lblst{}(SortS{}) : SortT{} [constructor{}()]
+  symbol Lblbad{}() : SortT{} [constructor{}()]
+  // one value of each symbol
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblf{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblst{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblbad{}())) [functional{}()]
+  // one way of f and st
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblf{}(X0:SortS{}), Lblf{}(Y0:SortS{})), Lblf{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \implies{SortT{}}(\and{SortT{}}(Lblst{}(X0:SortS{}), Lblst{}(Y0:SortS{})), Lblst{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  // no confusion of the constructors; none of f with them
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortT{}}(\and{SortT{}}(Lblst{}(X0:SortS{}), Lblbad{}())) [constructor{}()]
+  // no junk
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lblc{}(), \exists{SortS{}}(X0:SortS{}, Lblf{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(\exists{SortT{}}(X0:SortS{}, Lblst{}(X0:SortS{})), Lblbad{}(), \bottom{SortT{}}()) [constructor{}()]
+  // the one rewrite rule
+  axiom{} \rewrites{SortT{}}(Lblst{}(Lbla{}()), Lblbad{}()) []
+  // the anywhere rule f(a) => c, as kompile writes one (t491's kore.txt:462-479)
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, Lbla{}()), \top{R}())), \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(Lblc{}(), \top{SortS{}}()))) [anywhere{}()]
+endmodule []

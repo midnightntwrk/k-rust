@@ -1,12 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use krs_ir::{
-    CellSortArgument, Descriptor, DescriptorApplicationRef, DescriptorDeclaration, DescriptorIndex,
+    CellSortArgument, Descriptor, DescriptorApplicationRef, DescriptorAssociativitySentence,
+    DescriptorDeclaration, DescriptorIndex, DescriptorPayload, DescriptorPrecedenceChain,
     DescriptorProduction, DescriptorProductionAttribute, DescriptorProductionItem,
-    DescriptorProductionOwner, GeneratedProductionKind, GrammarDescriptor,
-    GroupAssociativitySentence, LayoutSentence, LexicalSentence, PrecedenceRelation,
-    ProductionAttribute, ProductionFieldId, StableItemId, TokenProductionContent,
-    generated_production_id,
+    DescriptorProductionOwner, ENUM_VARIANT_DISAMBIGUATOR_PREFIX, GeneratedProductionKind,
+    GrammarDescriptor, GroupAssociativitySentence, LayoutSentence, LexicalSentence,
+    PrecedenceRelation, ProductionAttribute, ProductionFieldId, ProductionGroupId, StableItemId,
+    TokenProductionContent, generated_production_id,
 };
 use krs_ir_levels::{SemanticProduction, SemanticProductionItem, SemanticSortRef, SemanticSubsort};
 
@@ -51,57 +52,27 @@ pub(super) fn lower_grammar_descriptor(
             semantic_sort_ref(&subsort.sort),
             semantic_sort_ref(&supersort.sort),
         )),
-        GrammarDescriptor::Precedence { chains, .. } => {
-            for (chain_index, chain) in chains.iter().enumerate() {
-                for (edge_index, (tighter, looser)) in
-                    chain.groups.iter().zip(chain.groups.tail()).enumerate()
-                {
-                    module.precedences.push(
-                        PrecedenceRelation::new(
-                            semantic_origin(
-                                descriptor,
-                                chain.key.clone(),
-                                &format!("precedence-{chain_index}-{edge_index}"),
-                            )?,
-                            vec![tighter.group.clone()],
-                            vec![looser.group.clone()],
-                        )
-                        .map_err(|error| {
-                            DescriptorLoweringError::unsupported_shape(
-                                "precedence",
-                                error.to_string(),
-                            )
-                        })?,
-                    );
-                }
-            }
-        }
+        GrammarDescriptor::Precedence {
+            chains,
+            prune_empty_groups,
+            ..
+        } => lower_precedence(descriptor, chains, *prune_empty_groups, descriptors, module)?,
         GrammarDescriptor::Lexical { .. } | GrammarDescriptor::Layout { .. } => {
             lower_lexing_descriptor(descriptor, grammar, module)?;
         }
         // A spec-module declaration is not a sentence; `spec_modules` reads it.
         GrammarDescriptor::SpecModule { .. } => {}
-        GrammarDescriptor::Associativity { sentences, .. } => {
-            for sentence in sentences {
-                module.associativities.push(
-                    GroupAssociativitySentence::new(
-                        semantic_origin(descriptor, sentence.key.clone(), "associativity")?,
-                        sentence.associativity,
-                        sentence
-                            .groups
-                            .iter()
-                            .map(|reference| reference.group.clone())
-                            .collect(),
-                    )
-                    .map_err(|error| {
-                        DescriptorLoweringError::unsupported_shape(
-                            "associativity",
-                            error.to_string(),
-                        )
-                    })?,
-                );
-            }
-        }
+        GrammarDescriptor::Associativity {
+            sentences,
+            prune_empty_groups,
+            ..
+        } => lower_associativity(
+            descriptor,
+            sentences,
+            *prune_empty_groups,
+            descriptors,
+            module,
+        )?,
         GrammarDescriptor::RawSentence {
             key,
             kind,
@@ -122,6 +93,135 @@ pub(super) fn lower_grammar_descriptor(
         }
     }
     Ok(())
+}
+
+/// Lowers one precedence declaration to its direct edges; an enum family's declaration with
+/// `prune_empty_groups` first drops the tiers none of whose variants survived `#[cfg]`, so the
+/// remaining tiers stay ordered as written.
+fn lower_precedence(
+    descriptor: &Descriptor,
+    chains: &[DescriptorPrecedenceChain],
+    prune_empty_groups: bool,
+    descriptors: &DescriptorIndex<'_>,
+    module: &mut ModuleSentences,
+) -> Result<(), DescriptorLoweringError> {
+    let active_groups = prune_empty_groups
+        .then(|| enum_grammar_active_groups(descriptor, "enum-precedence:", descriptors))
+        .flatten();
+    for (chain_index, chain) in chains.iter().enumerate() {
+        let groups: Vec<&ProductionGroupId> = chain
+            .groups
+            .iter()
+            .map(|reference| &reference.group)
+            .filter(|group| {
+                active_groups
+                    .as_ref()
+                    .is_none_or(|active| active.contains(group))
+            })
+            .collect();
+        for (edge_index, pair) in groups.windows(2).enumerate() {
+            let [tighter, looser] = pair else {
+                continue;
+            };
+            module.precedences.push(
+                PrecedenceRelation::new(
+                    semantic_origin(
+                        descriptor,
+                        chain.key.clone(),
+                        &format!("precedence-{chain_index}-{edge_index}"),
+                    )?,
+                    vec![(*tighter).clone()],
+                    vec![(*looser).clone()],
+                )
+                .map_err(|error| {
+                    DescriptorLoweringError::unsupported_shape("precedence", error.to_string())
+                })?,
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Lowers one associativity declaration; an enum family's declaration with
+/// `prune_empty_groups` first drops the groups none of whose variants survived `#[cfg]`, and a
+/// sentence left with no group says nothing.
+fn lower_associativity(
+    descriptor: &Descriptor,
+    sentences: &[DescriptorAssociativitySentence],
+    prune_empty_groups: bool,
+    descriptors: &DescriptorIndex<'_>,
+    module: &mut ModuleSentences,
+) -> Result<(), DescriptorLoweringError> {
+    let active_groups = prune_empty_groups
+        .then(|| enum_grammar_active_groups(descriptor, "enum-associativity:", descriptors))
+        .flatten();
+    for sentence in sentences {
+        let groups: Vec<ProductionGroupId> = sentence
+            .groups
+            .iter()
+            .map(|reference| &reference.group)
+            .filter(|group| {
+                active_groups
+                    .as_ref()
+                    .is_none_or(|active| active.contains(group))
+            })
+            .cloned()
+            .collect();
+        if active_groups.is_some() && groups.is_empty() {
+            continue;
+        }
+        module.associativities.push(
+            GroupAssociativitySentence::new(
+                semantic_origin(descriptor, sentence.key.clone(), "associativity")?,
+                sentence.associativity,
+                groups,
+            )
+            .map_err(|error| {
+                DescriptorLoweringError::unsupported_shape("associativity", error.to_string())
+            })?,
+        );
+    }
+    Ok(())
+}
+
+/// Returns the production groups carried by surviving variants of the owning
+/// enum family when `descriptor` is an enum-level precedence or associativity
+/// descriptor (`enum-precedence:<Owner>` / `enum-associativity:<Owner>`).
+///
+/// Any tier whose variants were all `#[cfg]`'d out is absent from the returned
+/// set and dropped before lowering, preserving transitivity across remaining
+/// tiers while keeping freestanding `k::precedence!` / `k::associativity!`
+/// checks strict.
+fn enum_grammar_active_groups<'a>(
+    descriptor: &Descriptor,
+    prefix: &str,
+    descriptors: &'a DescriptorIndex<'a>,
+) -> Option<BTreeSet<&'a ProductionGroupId>> {
+    let owner = descriptor.id().disambiguator().strip_prefix(prefix)?;
+    let variant_disambiguator = format!("{ENUM_VARIANT_DISAMBIGUATOR_PREFIX}{owner}");
+    let package = descriptor.id().package();
+    let module_path = descriptor.id().module_path();
+    let active = descriptors
+        .values()
+        .filter(|candidate| {
+            candidate.id().package() == package
+                && candidate.id().module_path() == module_path
+                && candidate.id().disambiguator() == variant_disambiguator
+        })
+        .filter_map(|candidate| match candidate.payload() {
+            DescriptorPayload::Grammar(grammar) => match grammar.as_ref() {
+                GrammarDescriptor::Production(production) => Some(production),
+                _ => None,
+            },
+            _ => None,
+        })
+        .flat_map(|production| &production.attributes)
+        .filter_map(|attribute| match attribute {
+            DescriptorProductionAttribute::Group { reference } => Some(&reference.group),
+            _ => None,
+        })
+        .collect();
+    Some(active)
 }
 
 /// Lowers the entries of one `k::lexical!` or `k::layout!` block (KF-004).

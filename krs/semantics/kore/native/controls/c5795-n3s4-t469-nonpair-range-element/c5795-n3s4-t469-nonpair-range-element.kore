@@ -1,0 +1,37 @@
+[]
+module C5795-N3S4-T469-NONPAIR-RANGE-ELEMENT
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // j is a second constructor of Range, the text's own: each j-term is a Range element no RangeMap:Range pair is
+  symbol Lblj{}(SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}()]
+  // g and b are constructors
+  symbol Lblg{}(SortR{}, SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem and runit are RANGEMAP.concat, RANGEMAP.elementRng and RANGEMAP.unit by their hooks;
+  // their names say nothing; elem carries injective{}(), as K's text declares r|-> (domains.md:525)
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng"), injective{}()]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  // b and every g-term denote exactly one element, no element is both b and a g-term, and g is one way
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortR{}, K1:SortR{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblg{}(X0:SortR{}, X1:SortR{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblg{}(X0:SortR{}, X1:SortR{}), Lblg{}(Y0:SortR{}, Y1:SortR{})), Lblg{}(\and{SortR{}}(X0:SortR{}, Y0:SortR{}), \and{SortR{}}(X1:SortR{}, Y1:SortR{}))) [constructor{}()]
+  // every RangeMap:Range pair and every j-term denote exactly one element, each one way, and no pair is a j-term
+  axiom{R} \exists{R}(Val:SortRange{}, \equals{SortRange{}, R}(Val:SortRange{}, LblRangeMap'Coln'Range{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortRange{}}(\and{SortRange{}}(LblRangeMap'Coln'Range{}(X0:SortKItem{}, X1:SortKItem{}), LblRangeMap'Coln'Range{}(Y0:SortKItem{}, Y1:SortKItem{})), LblRangeMap'Coln'Range{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortKItem{}}(X1:SortKItem{}, Y1:SortKItem{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortRange{}, \equals{SortRange{}, R}(Val:SortRange{}, Lblj{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortRange{}}(\and{SortRange{}}(Lblj{}(X0:SortKItem{}), Lblj{}(Y0:SortKItem{})), Lblj{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
+  axiom{} \not{SortRange{}}(\and{SortRange{}}(LblRangeMap'Coln'Range{}(X0:SortKItem{}, X1:SortKItem{}), Lblj{}(Y0:SortKItem{}))) [constructor{}()]
+  // g(X, X) steps to b: X met twice, a non-linear left side
+  axiom{} \rewrites{SortS{}} (Lblg{}(X:SortR{}, X:SortR{}), Lblb{}()) []
+endmodule []
