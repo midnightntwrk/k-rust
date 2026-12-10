@@ -49,8 +49,9 @@ pub(super) struct Progress<'a> {
     projection_hinted: bool,
 }
 
-/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): opaque outside this module.
-pub(super) struct Beat<'a>(Option<(Line<'a>, String)>);
+/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): its line, and the number of
+/// the slice's programs, of which each beat says how many finished. Opaque outside this module.
+pub(super) struct Beat<'a>(Option<(Line<'a>, String, usize)>);
 
 impl<'a> Progress<'a> {
     /// The progress of a run that prints to `line`, or nothing with `None`.
@@ -97,6 +98,7 @@ impl<'a> Progress<'a> {
             (
                 line,
                 format!("{prefix}: {done} of {total} programs done, {running} running"),
+                running,
             )
         }))
     }
@@ -168,6 +170,7 @@ impl<'a> Progress<'a> {
                     "{prefix}: projections [{names}]: {done} of {total} programs done, {running} \
                      running"
                 ),
+                running,
             )
         }))
     }
@@ -331,12 +334,47 @@ fn span(seconds: u64) -> String {
 }
 
 /// `work`, with `beat`'s line printed every [`HEARTBEAT`] while it runs, so a long slice is
-/// never silent for more than that; without a beat, `work` alone.
-pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
-    let Some((line, text)) = beat.0 else {
+/// never silent for more than that; without a beat, `work` alone. `finished` is the caller's
+/// count of programs its pool finished (`calls::programs_finished`), read when the slice starts
+/// and at each beat: the difference is the slice's.
+pub(super) fn with_heartbeat<R>(
+    beat: Beat<'_>,
+    finished: fn() -> usize,
+    work: impl FnOnce() -> R,
+) -> R {
+    let Some((line, text, running)) = beat.0 else {
         return work();
     };
-    with_heartbeat_of(Some(line), &|| text.clone(), work)
+    let (base, started) = (finished(), Instant::now());
+    with_heartbeat_of(
+        Some(line),
+        &|| {
+            beat_text(
+                &text,
+                finished().saturating_sub(base),
+                running,
+                started.elapsed(),
+            )
+        },
+        work,
+    )
+}
+
+/// A heartbeat's line: the slice's opening `text`, and how long it has run; with `--jobs`, whose
+/// pool counts each program it finishes (`calls::program_finished`), how many of its `running`
+/// programs finished (with one job at a time the call runs its programs on the calling thread
+/// and counts none, so the line says only how long). The count is the process's, so it also
+/// counts a lead made ahead that finished meanwhile; it is at most `running` as printed.
+fn beat_text(text: &str, finished: usize, running: usize, elapsed: Duration) -> String {
+    let elapsed = span(elapsed.as_secs());
+    if finished == 0 {
+        format!("{text}; this slice {elapsed} in")
+    } else {
+        format!(
+            "{text}; this slice {elapsed} in, {} of {running} finished",
+            finished.min(running)
+        )
+    }
 }
 
 /// `run --jobs --progress`'s line as a job of the baseline pool ends: `done` of the pool's
@@ -447,6 +485,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_beat_says_how_long_its_slice_ran_and_how_many_finished() {
+        let text = "run: mutation 1 of 1, `m`: 0 of 40 programs done, 32 running";
+        assert_eq!(
+            beat_text(text, 0, 32, Duration::from_secs(125)),
+            format!("{text}; this slice 2m 05s in")
+        );
+        assert_eq!(
+            beat_text(text, 7, 32, Duration::from_secs(61)),
+            format!("{text}; this slice 1m 01s in, 7 of 32 finished")
+        );
+        assert_eq!(
+            beat_text(text, 40, 32, Duration::from_secs(61)),
+            format!("{text}; this slice 1m 01s in, 32 of 32 finished")
+        );
+    }
+
+    #[test]
     fn estimates_read_as_spans() {
         assert_eq!(estimate(0.0, 1.0), "0s");
         assert_eq!(estimate(5.0, 0.0), "unknown");
@@ -463,10 +518,10 @@ mod tests {
         progress.start_mutation(1, 4, "m");
         let beat = progress.slice_started(0, 40, 32);
         assert_eq!(
-            beat.0.as_ref().map(|(_, text)| text.as_str()),
+            beat.0.as_ref().map(|(_, text, _)| text.as_str()),
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
-        assert_eq!(with_heartbeat(beat, || 7), 7);
+        assert_eq!(with_heartbeat(beat, || 0, || 7), 7);
         progress.slice_done(1, 2, 32, 40, 32, false, false);
         progress.mutation_done(2, 4);
         let lines = lines.lock().unwrap().clone();
@@ -493,7 +548,7 @@ mod tests {
         let pending = vec!["sec".to_owned()];
         let beat = progress.projection_slice_started(&pending, 0, 20, 4);
         assert_eq!(
-            beat.0.as_ref().map(|(_, text)| text.as_str()),
+            beat.0.as_ref().map(|(_, text, _)| text.as_str()),
             Some("run: mutation 1 of 2, `m1`: projections [sec]: 0 of 20 programs done, 4 running")
         );
         progress.projection_slice_done(&pending, 1, 4, 20, 4, false);

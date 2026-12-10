@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c5720-feed1-t503-union-rule-rhs (README.md,
+# "Controls"). Written by hand (lane FEED1); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. SET.union in a rewrite axiom's right side, at two sets with an
+# item in common: the minimal shape of cases/c28-set-overlap's and cases/c29-set-hooks's |Set.
+module = "C5720-FEED1-T503-UNION-RULE-RHS"
+argument = '''
+The text: Set hooked SET.Set, with its unit, element and concatenation symbols and |Set hooked SET.union
+at (Set, Set) : Set, each declared as kompile 7.1.337 writes it in every text's prelude (the signature
+K's library declares |Set at, domains.md:748, that of SET.difference, which passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test); KItem hooked INT.Int, as at
+c4671-hookreada-t503-union-ground-true; constructors go and r at (Set) : S with their one-value,
+one-to-one, apart and no-junk axioms; the functional axioms of the total SET symbols; and one rewrite
+axiom in kompile's form (\and of each side with \top), go(S) => r(S |Set SetItem(1)), as
+cases/c28-set-overlap's third rule writes it without the cells. The start is go(SetItem(1)). No name is
+read.
+The values. Set's elements are the finite sets of KItem's elements and SetItem(X) the set of the one item
+X (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3)); 1 is an
+integer (kk:t405-hook-attribute [ruling.kore] (3)). S1 |Set S2 is the set of the items of either, each
+once, a value at every two sets, sets with an item in common included, and S |Set S = S
+(kk:t503-set-difference-intersection, settled, form hook-value, (3u)). The concatenation is applied
+nowhere here, so its idem{}() attribute, which states no value at two sets with an item in common
+(kk:t35-set-concat-overlap), bears on nothing.
+The step. At go(SetItem(1)) the rule's left side meets the start at S = SetItem(1), and at no other value
+of S, go being one-to-one. Its right side there is r(SetItem(1) |Set SetItem(1)), and SetItem(1) |Set
+SetItem(1) is the set of 1 (t503 (3u)), so the right side has a value and kk:t03-applied-rule-blocks does
+not bear: go(SetItem(1)) steps to r(SetItem(1)) and to nothing else (kk:t02-step-successors). No left side
+meets an r-term (the apart axiom), so r(SetItem(1)) is final (kk:t06-final-configuration).
+The end: the final r(SetItem(1)), the one-item set written as its SetItem term (../SCHEMA.md 2.3's
+normal form of a library collection, a convention, not a ruling). Its count is open on {t397, t400,
+t493} as in c4606-hookkept-t503-union-lemma (T400-END; ENDS493D): the at-most part of r, which carries
+injective{}() without function{}(), stands under kk:t397-functional-attribute-alone's functional-axiom,
+kk:t400-ctor-functional's one-value, or kk:t493-injective-attribute-alone's unique-output (the
+functional pattern); r(SetItem(1)) under t397's and t400's decided defaults. No other unsettled entry
+bears.
+What this control tells (lane FEED1, from the deep stall map of the legacy cases at 833ee8f2bc).
+cases/c28-set-overlap and cases/c29-set-hooks, both inside native/BOUNDARY.toml, write |Set in a rule's
+right side, and their runs end unsupported("KK-WAVE0-S2-HOOK") where their documents state values. Here
+too kore.k's rules gate reads a hooked symbol of a right side only as an H1 hook at a passing signature
+(h1Sym); SET.union has no row of its own in the C1 table (cSigOf, so c1Sym refuses it), and it reaches
+appGate, symGate and hookTicket. The union is read only inside equations (hbList, rule
+t503-hook-eq-set-union; plSigOk). The expectation is waived in FLOW.toml until the table reads it.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lblr{}(LblSetItem{}(\dv{SortKItem{}}("1")))''']

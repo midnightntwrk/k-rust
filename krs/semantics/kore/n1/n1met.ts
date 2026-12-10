@@ -20,6 +20,8 @@
 //     (per construct, how many inside reference outputs use it): the construct-to-point mapping;
 //   - n1/NO-CONSTRUCT.toml: the entries whose point no construct of a kompiled text carries, each
 //     with its reason (README.md, "N1: open points met");
+//   - n1/INERT.toml: the points no reading of which moves an end on any text inside the boundary, each
+//     with its reason; they are decided and taken, and owe no witness (README.md, ibid.);
 //   - n1/SAME-POINT.toml: the K-level entries whose point another entry states at the KORE level, each
 //     with its reason; the KORE-level entry's claims join the point's reach (README.md, ibid.).
 // No KORE or K is read, printed or compared: ends are classified by their TOML keys, kore.k's answer
@@ -117,6 +119,19 @@ function noConstruct(openEntries: Set<string>): Map<string, string> {
     if (typeof r.id !== 'string' || typeof r.reason !== 'string' || r.reason.trim() === '') throw new Error(`NO-CONSTRUCT.toml: an entry needs an id and a reason (${JSON.stringify(r)})`)
     if (!openEntries.has(r.id)) throw new Error(`NO-CONSTRUCT.toml: ${r.id} is the entry of no open point`)
     if (out.has(r.id)) throw new Error(`NO-CONSTRUCT.toml: ${r.id} is listed twice`)
+    out.set(r.id, r.reason)
+  }
+  return out
+}
+
+/** n1/INERT.toml: per point id, why no reading of it moves an end on any text inside the boundary. */
+function inertPoints(pointIds: Set<string>): Map<string, string> {
+  const rows = readToml<{ point?: { id: string; reason: string }[] }>(join(HERE, 'INERT.toml')).point ?? []
+  const out = new Map<string, string>()
+  for (const r of rows) {
+    if (typeof r.id !== 'string' || typeof r.reason !== 'string' || r.reason.trim() === '') throw new Error(`INERT.toml: a point needs an id and a reason (${JSON.stringify(r)})`)
+    if (!pointIds.has(r.id)) throw new Error(`INERT.toml: ${r.id} is no open point`)
+    if (out.has(r.id)) throw new Error(`INERT.toml: ${r.id} is listed twice`)
     out.set(r.id, r.reason)
   }
   return out
@@ -248,6 +263,7 @@ function main(): void {
 
   const { points, entries } = openPoints()
   const listed = noConstruct(new Set(points.map(p => p.entry)))
+  const inert = inertPoints(new Set(points.map(p => p.id)))
   const { reach, claimsReach, constructsOf, source: reachSource } = reachOf(listed)
   const defaults = readToml<{ default: { parameter: string; labels: string[] }[] }>(join(NATIVE, 'DEFAULTS.toml')).default
   const labelsOf = new Map<string, string[]>()
@@ -289,9 +305,18 @@ function main(): void {
     }
     witnessesOf.set(p.id, ws)
   }
-  // A witness owes a value: its default end is finals and kore.k's run meets it (corpusn's owed and
-  // matched). A ticket, an open set or a nomodel beside its P3 record holds without computing the end.
-  const counts = (w: Witness) => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'finals' && w.run === 'finals'
+  // A witness's default end is a decided end and kore.k's run meets it: finals, or a refusal (an
+  // entry's ruling that the request has no end; a8 2026-12-10, N1C2). A ticket, an open set or a nomodel
+  // beside its P3 record holds without kore.k computing the end; an undetermined end is not ruled a
+  // decided end (reported apart, `undeterminedOnly`).
+  const DECIDED_ENDS = ['finals', 'refused']
+  const counts = (w: Witness) => w.boundary === 'inside' && w.verdict === 'holds' && w.argued !== null && DECIDED_ENDS.includes(w.argued) && w.run === w.argued
+  // An inert point owes no witness, and a would-be witness inside the boundary contradicts its claim.
+  for (const p of points) {
+    if (!inert.has(p.id)) continue
+    const inside = (witnessesOf.get(p.id) ?? []).filter(w => w.boundary === 'inside')
+    if (inside.length > 0) throw new Error(`INERT.toml: ${p.id} is listed inert, but ${inside.map(w => w.program).join(', ')} inside the boundary name its entry and rest on its decision`)
+  }
   const firedAt = (p: Point, w: Witness): boolean | null => {
     if (cov === null || p.parameter === null) return null
     if (!cov.programs.has(w.document)) return null
@@ -308,21 +333,37 @@ function main(): void {
     const taken = p.parameter === null ? null : labelsOf.has(p.parameter) ? 'defaults' : exempt.has(p.parameter) ? `exempt:${exempt.get(p.parameter)}` : null
     const ws = witnessesOf.get(p.id) ?? []
     const good = ws.filter(counts)
-    const needsWitness = taken === 'defaults'
+    const needsWitness = taken === 'defaults' && !inert.has(p.id)
     const unmet: string[] = []
     if (!decided) unmet.push(p.status === 'no-row' ? 'no registry row (undecided)' : `registry row ${p.status}`)
     if (decided && taken === null) unmet.push('decided, but neither DEFAULTS.toml nor DEFAULTS-EXEMPT.toml names its parameter')
-    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose finals default end kore.k meets')
+    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose decided default end (finals or refused) kore.k meets')
     const fired = good.map(w => firedAt(p, w))
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
       ...(twins.has(p.entry) ? { koreLevel: twins.get(p.entry)! } : {}),
       reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(reachEntriesOf(p)).slice(0, 5),
       ...(r === 'no-construct' ? { noConstruct: listed.get(p.entry)!, claimsReach: claimsReach(reachEntriesOf(p)) } : {}),
+      ...(inert.has(p.id) ? { inert: inert.get(p.id)! } : {}),
       decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
       witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
-      witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
+      // Inside programs that hold, none of them at a decided end (finals or refused) kore.k computes.
+      witnessedUndecidedOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
       witnessExamples: good.slice(0, 3).map(w => w.program),
+      undeterminedOnly: needsWitness && good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'undetermined' && w.run === 'undetermined'),
+      // Where a witness is owed and none counts: every program whose strict open set names the point or
+      // whose default end rests on its decision, with the clauses it fails (none: it is a witness that
+      // does not count, by its boundary, its run or its argued kind).
+      ...(needsWitness && good.length === 0 ? { near: strictOpen.flatMap(s => {
+        const names = entriesOf(p).some(e => s.strict.includes(e))
+        const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || p.readingIds.some(r => s.readings.includes(r))
+        if (!names && !rests) return []
+        const w = { boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document) }
+        const fails = [...(names ? [] : ['strict set lacks the entry']), ...(rests ? [] : ['default end does not rest on the decision']),
+          ...(w.boundary === 'inside' ? [] : [`boundary ${w.boundary}`]), ...(w.argued !== null && DECIDED_ENDS.includes(w.argued) ? [] : [`argued ${w.argued ?? 'none'}`]),
+          ...(w.run === w.argued ? [] : [`run ${w.run}`]), ...(w.verdict === 'holds' ? [] : [`verdict ${w.verdict}`])]
+        return [{ program: s.program, fails }]
+      }) } : {}),
       firedChecked: fired.filter(f => f !== null).length, firedYes: fired.filter(f => f === true).length,
       runReadingDocuments: p.readingIds.reduce((a, i) => a + (recorded.get(i) ?? 0), 0),
       met: unmet.length === 0, unmet,
@@ -333,6 +374,7 @@ function main(): void {
     points: rs.length, decided: rs.filter(r => r.decided).length,
     taken: rs.filter(r => r.decided && r.taken !== null).length,
     met: rs.filter(r => r.met).length,
+    inert: rs.filter(r => r.met && typeof r.inert === 'string').length,
   })
   const byReach: Obj = {}
   for (const k of REACHES) byReach[k] = tier(rows.filter(r => r.reach === k)) as unknown as Json
@@ -396,7 +438,7 @@ function main(): void {
     definition: {
       openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row; an unsettled entry whose readings all alias (same_as) one row\'s point states that point and is no point of its own',
       denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted); an entry n1/NO-CONSTRUCT.toml lists is out of it (no-construct: no construct of a kompiled text carries its point, for the reason the table states)',
-      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds',
+      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds, at a decided end kore.k computes (finals or refused); a point n1/INERT.toml lists (no reading moves an end on any text inside the boundary, argued per point) owes no witness and is counted met, apart as inert',
     },
     openPoints: {
       total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])),
@@ -419,7 +461,7 @@ function main(): void {
   }
   if (outFile !== null) writeFileSync(outFile, layout(report))
 
-  const t = (o: { points: number; decided: number; taken: number; met: number }) => `${o.points} points, ${o.decided} decided, ${o.taken} taken, ${o.met} met`
+  const t = (o: { points: number; decided: number; taken: number; met: number; inert: number }) => `${o.points} points, ${o.decided} decided, ${o.taken} taken, ${o.met} met (${o.inert} inert)`
   const lines = [
     `n1met: run ${basename(runFile)} (k-rust ${String(run.k_rust_revision ?? '?')})${cov === null ? '' : `; coverage ${cov.source.file} (${cov.programs.size} comparable programs)`}`,
     `open points: ${rows.length} (` + Object.entries((report.openPoints as Obj).byStatus as Obj).map(([k, v]) => `${k} ${v}`).join(', ') + `); aliasing entries folded into their target's point: ${points.reduce((a, p) => a + p.aliases.length, 0)}`
@@ -429,6 +471,7 @@ function main(): void {
     ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
       + (r.witnessesAnywhere > 0 ? ` (witnesses elsewhere: ${Object.entries(r.witnessesBy as Obj).map(([k, v]) => `${k} ${String(v)}`).join(', ')})` : '')),
     `strict ends: ${strictRows.length} programs state a strict open end, ${strictRows.filter(x => x.hasDefaultEnd).length} with a default end; no-hypothesis runs: ` + Object.entries(tally(x => x.run)).map(([k, v]) => `${k} ${v}`).join(', ') + `; open answers anywhere in the run: ${openAnswers.length}`,
+    `undetermined: ${den.filter(r => r.undeterminedOnly === true).length} unmet points whose only inside holding program argues an undetermined end${den.some(r => r.undeterminedOnly === true) ? ` (${den.filter(r => r.undeterminedOnly === true).map(r => r.id).join(', ')})` : ''}`,
     `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,
     ...(cov === null ? [] : [
       `fired (coverage): witnesses checked ${rows.reduce((a, r) => a + (r.firedChecked as number), 0)}, whose choice rule fired ${rows.reduce((a, r) => a + (r.firedYes as number), 0)} (points with a checked witness ${rows.filter(r => (r.firedChecked as number) > 0).length}, with a fired one ${rows.filter(r => (r.firedYes as number) > 0).length})`,

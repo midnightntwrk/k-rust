@@ -3577,7 +3577,7 @@ misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt o
 
 [[mutation]]
 id = "t450-description-taken"
-misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by the description, each byte Int2Bytes(1, v, _), v modulo 256; the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value tells it apart only by a ticket: {} under the default; under description the value is c(51200), the host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so the mutant answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET (BYTESSLICE increment 2), no kill by meaning: no value kill is recorded until kore.k applies the host's memset, at native/controls/c4302-audit10-t450-memset-value-stands (AUDIT10; READINGS-BASELINE.toml [code_mutant])"
+misunderstanding = "kk:t450-memset-value-range's point (memset at a v outside -128..127, at a run the description names) is read by the description, each byte Int2Bytes(1, v, _), v modulo 256; the registry's decided default is letter, no value (kcore/open-points.toml memset-value-range). The edit is at the labelled rule t450-memset-value-letter (kore.k BYTESSLICE). native/controls/c306-bytesslice-t450-memset-value tells it apart only by a ticket: {} under the default; under description the value is c(51200). Until N3S2 the mutant answered KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET there (BYTESSLICE increment 2), no kill by meaning; since N3S2 rule t449-memset-run-host composes the run's bytes as v modulo 256 from the host's substr, padRight and concat, so the mutant reaches c(51200) and is killed by value at c306 and at native/controls/c4302-audit10-t450-memset-value-stands (AUDIT10; READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided'''
@@ -9664,3 +9664,45 @@ replace = '''    => (notBool (symHas(At, H, #token("constructor", "KoreId")) and
 # (a8's projections decision of 2026-12-09; OBLIGATIONS.md T3, "Consequence"). P3CUT left that code
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
+
+[[mutation]]
+id = "t449-memset-run-host-dest-kept"
+misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memset's value inside its domain (count >= 1, the run inside dest, its end at the length included, kk:t449-memset-end-bound, settled; v in -128..127) read as dest unchanged, as if the run's bytes were not replaced. Against the description (domains.md:2158-2164): the count bytes from the index are each Int2Bytes(1, v, _), the one byte whose two's-complement value is v. Killer by value: native/controls/c307-bytesslice-memset-host, whose default end is c(65535) (the bytes 0x00, 0xff, 0xff read big-endian unsigned); the mutant answers c(0). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => hBytes(substrBytes(D, 0, I:Int) +Bytes padRightBytes(.Bytes, C:Int, V:Int modInt 256) +Bytes substrBytes(D, I:Int +Int C:Int, lengthBytes(D)))'''
+replace = '''    => hBytes(D)'''
+
+[[mutation]]
+id = "t477-bytes2hex-digits-reversed"
+misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t477-bytes2hex-digits-host]): Bytes2Hex at a Bytes with no hexadecimal letter digit read with the bytes in reverse order, as if the encoding began at the last byte. Against kk:t477-bytes2hex-letter-case (settled): each byte in order as two hexadecimal digits, the more significant first. Killer by value: native/controls/c308-bytesslice-t477-bytes2hex-host, whose default end is c("1234") (the bytes 0x12, 0x34); the mutant answers c("3412"). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hStr(Bytes2Hex(B))'''
+replace = '''hookValue("BYTES.bytes2hex", ListItem(hBytes(B))) => hStr(Bytes2Hex(reverseBytes(B)))'''
+
+[[mutation]]
+id = "t839-right-only-first-generator"
+misunderstanding = '''N3S2 (kore.k section 2b, rhsValsOne under rule [t839-right-only-universal]): a rewrite axiom's right-only element variable Y read as some value, one successor in the sort, taken at the first generator of the sort's written no-junk sentence alone. Against kk:t839-rewrite-right-only-variable (settled; kk:t750-element-variable (3)): an axiom holds at every valuation, so each element of the left side has a successor at every value of Y, every element of the sort. Killer by value: texts/t839-rewrite-right-only-variable, whose end is {b} (a => Y over the carrier {a, b}); the mutant reads a => a alone, the run never ends, and it answers {}. [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule rhsValsOne(Th, Y:KorePattern, ListItem(G) Gs) => ListItem(Th [ Y <- G ]) rhsValsOne(Th, Y, Gs)'''
+replace = '''  rule rhsValsOne(Th, Y:KorePattern, ListItem(G) _) => ListItem(Th [ Y <- G ])'''
+
+[[mutation]]
+id = "t839-rhs-exists-unconfined-unread"
+misunderstanding = '''N3S2 (kore.k section 2b, rule [t839-rhs-exists-unconfined]): a rewrite axiom's right side \exists{S}(X, B), X not free in B, left unread, as if the binder changed what B denotes. Against matching logic's semantics (introduction-to-matching-logic.tex:722-730; every carrier non-empty): the \exists denotes B's set at every valuation, as kk:t312-eq-exists-unconfined (3) states at an equation's right side. Killer: native/controls/c94-alias-capture-read (owed, inside the boundary), whose end is {} (c => cap(Y), cap(X) := \exists Y'. X, over SortT{}'s one element c); the mutant answers KK-WAVE0-S2-CONNECTIVE, a ticket where a value is owed (Q30). [premise: ml-meaning]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern )) => exUnconf(B)
+    requires notBool `kore'ElemVar`(X, S) in freeVars(B, .Set)'''
+replace = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern )) => exUnconf(B)
+    requires false'''
+
+[[mutation]]
+id = "t38-eq-premise-collpat-unread"
+misunderstanding = '''N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in(X0, T) conjunct whose T is a collection pattern (collPat: a Map element or concatenation application holding variables, as kompile writes the argument pattern K |-> V M) not matched against X0's value, so T's variables are left unbound and the conjunct is judged as a predicate at a valuation that lacks them. Against kk:t38-collection-patterns [ruling] (the pattern denotes the value at each split of it into its element patterns and frames) and kk:t11-eq-applies (the axiom holds at every valuation, so the equation applies at each split where the premise holds). Killer: native/controls/c5721-feed1-map-entry-eq-arg (owed, inside the boundary), whose end is b(7) (t(X0) = 7 with X0 in concat(elem(G0, G2), G1), at elem(1, 10), one split); the mutant answers KK-WAVE0-S2-UNBOUND-VAR, a ticket where a value is owed (Q30). [premise: collections]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,'''
+replace = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,'''

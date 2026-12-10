@@ -5364,7 +5364,9 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
         let (document, _) = flow_support::corpus_run(&manifest, &mutations);
         for (id, killer) in [
             ("and-strict-both", "short-circuit"),
-            ("plus-strict-first", "nested-sum"),
+            // `nested-sum` kills it too (its `killed_by` under `--full`); the search tries
+            // `both-stuck` first, ranking by the baseline's polls.
+            ("plus-strict-first", "both-stuck"),
             ("leq-strict", "order"),
             ("plus-seqstrict", "both-stuck"),
         ] {

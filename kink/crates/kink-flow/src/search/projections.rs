@@ -732,7 +732,7 @@ impl Search<'_, '_> {
             );
             let prev_schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
             let prev_mutant_ran = std::mem::replace(&mut self.mutant_ran, false);
-            let call_result = progress::with_heartbeat(beat, || {
+            let call_result = progress::with_heartbeat(beat, calls::programs_finished, || {
                 self.call(generation, &programs, input.target)
             });
             self.schedule = prev_schedule;

@@ -367,6 +367,10 @@ pub(crate) fn run_session(
             return refused(&record, &startup_mismatches);
         }
     };
+    // The kill search keeps every program's baseline run for the command's life, so each is
+    // stored slimmed to what a reuse reads ([`BaselineRunner::slim_store`]): without it a run
+    // of the whole corpus held tens of GB of coverage no reuse reads.
+    runner.slim_store();
     // k-rust's whole-text answer about the definition the input backend loaded: asked once,
     // before any program runs, so outside every run's clock and poll budget. A report only
     // ([`crate::whole_text`]): it decides no row, verdict, record or key. Persisted under
@@ -448,7 +452,7 @@ pub(crate) fn run_session(
         if baselines_only {
             crate::results::StoredRuns::Dropped
         } else {
-            crate::results::StoredRuns::Kept
+            crate::results::StoredRuns::Searched
         },
     );
     // Once per command: the definition exclusion every document this run writes names.

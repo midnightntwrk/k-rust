@@ -1549,6 +1549,8 @@ impl<'a> Search<'a, '_> {
                 })
                 .pop()
                 .flatten();
+                // For the slice's heartbeat alone ([`program_finished`]).
+                program_finished();
                 let Some((read, session)) = lead else {
                     return;
                 };
@@ -1607,6 +1609,8 @@ impl<'a> Search<'a, '_> {
                     admission.note_cancelled();
                     return None;
                 }
+                // For the slice's heartbeat alone ([`program_finished`]).
+                program_finished();
                 if schedule == ScheduleMode::FirstKill
                     && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
                 {
@@ -1624,6 +1628,22 @@ impl<'a> Search<'a, '_> {
                 .adopt_mutant_runs(session, &mutant_run_inside_promise);
         }
     }
+}
+
+/// The programs whose mutant run a live call's pool finished (`run --jobs`), counted over the
+/// process for the running slice's heartbeat (`progress::with_heartbeat`), which says how many
+/// of its programs finished, so a slow slice is told from a stopped one. Nothing else reads it,
+/// and it decides nothing.
+static FINISHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program of the live call's pool finished its mutant run ([`FINISHED`]).
+fn program_finished() {
+    FINISHED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How many programs the live calls' pools finished so far ([`FINISHED`]).
+pub(super) fn programs_finished() -> usize {
+    FINISHED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// A `killed` record's owed ticket (`OutcomeRecord::owed`): the mutant's ticket on a program that

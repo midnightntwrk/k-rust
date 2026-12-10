@@ -1417,12 +1417,15 @@ note = "right-hand side"
         );
         assert!(killers(&manifest, &stale).is_empty());
 
-        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline. It runs
-        // after the program that times out, and FirstKill folds the clean kill above the
-        // timeout: Killed, with countdown-one cached.
+        // countdown-one reaches countdown(1) through a chain of `unused` steps, which the
+        // mutation leaves alone, so its baseline takes more polls than countdown(3)'s and the
+        // search, ranking by the baseline's polls, runs it after the program that times out.
+        // countdown(1) ends at countdown(-1) on the mutant and at 0 on the baseline, and
+        // FirstKill folds the clean kill above the timeout: Killed, with countdown-one cached.
+        let chain = (0..24).fold("1".to_owned(), |inner, _| format!("unused({inner})"));
         append(
             &manifest,
-            "\n[[program]]\nid = \"countdown-one\"\ntext = \"countdown(1)\"\n",
+            &format!("\n[[program]]\nid = \"countdown-one\"\ntext = \"countdown({chain})\"\n"),
         );
         forget_outcomes(&manifest);
         let (second, ok) = search(&manifest, &mutations, &[]);
@@ -1714,7 +1717,9 @@ note = "right-hand side"
         for (id, status, killer) in [
             ("f-pos-shift", "unknown", None),
             ("f-zero-attr", "survived", None),
-            ("out-del", "killed", Some("f0")),
+            // Every program kills it (`--full`); the search tries g0 first, ranking by the
+            // baseline's polls.
+            ("out-del", "killed", Some("g0")),
             ("mixed", "unknown", None),
         ] {
             let row = mutation(&document, id);

@@ -1375,3 +1375,13 @@ varfix-sort-clean-instance-dropped = ["ml-meaning"]
 varfix-written-apart-instance-dropped = ["ml-meaning"]
 # VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance]): B read parted from its injections beside a var-result constructor outside t401's scope, as if its instance were no symbol of B (against one symbol per instance).
 varfix-ctors-selected-instance-dropped = ["ml-meaning"]
+# N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memset inside its domain read as dest unchanged (against the description, domains.md:2158-2164).
+t449-memset-run-host-dest-kept = ["hooks"]
+# N3S2 (kore.k BYTESSLICE, rule [t477-bytes2hex-digits-host]): Bytes2Hex read with the bytes reversed (against kk:t477-bytes2hex-letter-case's order).
+t477-bytes2hex-digits-reversed = ["hooks"]
+# N3S2 (kore.k section 2b): a right-only element variable read as one value, the first generator (against kk:t839-rewrite-right-only-variable's universal reading).
+t839-right-only-first-generator = ["ml-meaning"]
+# N3S2 (kore.k section 2b, rule [t839-rhs-exists-unconfined]): a right side's unconfined \exists left unread (against ML's semantics of \exists over a non-empty carrier).
+t839-rhs-exists-unconfined-unread = ["ml-meaning"]
+# N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in conjunct at a collection pattern left unmatched (against t38's splits and t11).
+t38-eq-premise-collpat-unread = ["collections"]
