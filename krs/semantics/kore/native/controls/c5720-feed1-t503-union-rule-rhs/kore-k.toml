@@ -39,6 +39,11 @@
 #   (h1Sym); SET.union has no row of its own in the C1 table (cSigOf, so c1Sym refuses it), and it reaches
 #   appGate, symGate and hookTicket. The union is read only inside equations (hbList, rule
 #   t503-hook-eq-set-union; plSigOk). The expectation is waived in FLOW.toml until the table reads it.
+#   Since FEED2 (2026-12-10) the table reads it: SET.union has its C1 row at (Set, Set) : Set and its value
+#   at the step (rule t503-set-union), the end holds, and the waiver is gone. Mutation
+#   c1-set-union-as-concat (the union read as the concatenation, no value where the sets have an item in
+#   common) is killed here by value. c5722-feed2-t503-union-rule-rhs-inj is this control with the items
+#   written as c28 writes them, Int's under KItem's injection.
 
 [inputs]
 DEF = { "$file" = "c5720-feed1-t503-union-rule-rhs.kore" }

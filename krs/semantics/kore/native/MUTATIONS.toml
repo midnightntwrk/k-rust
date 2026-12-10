@@ -5284,6 +5284,14 @@ misunderstanding = "intersectSet(S1, S2) keeps the items of S1 that are not item
   replace = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)'''
 
 [[mutation]]
+id = "c1-set-union-as-concat"
+misunderstanding = "FEED2: S1 |Set S2 is the concatenation of the two sets, with no value where they have an item in common (kk:t35-set-concat-overlap's reading of SET.concat), against kk:t503-set-difference-intersection (settled, form hook-value) (3u): the union is the set of the items of either, each once, with a value at every two sets, those with an item in common included (the declaration is total, domains.md:748; domains.md:705-709 names |Set as the operation for adding an element that may already be present). The edit is at rule [t503-set-union] (kore.k section 12 (c)): where an item of S2 is one element with an item of S1 the value is none, else both sets' items. Expected killer, by value: native/controls/c5720-feed1-t503-union-rule-rhs (go(S) => r(S |Set SetItem(1)) from go(SetItem(1)), end the final r(SetItem(1)); taken, the right side has no value at the start)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S2, S1), S1)'''
+  replace = '''    => #if qSelect(Fa, qItemIn, true, S2, S1) ==K selOk(.List) #then selOut(Cx, collSet, R, selOk(S2), S1) #else vals(.List) #fi'''
+
+[[mutation]]
 id = "c1-set-inclusion-strict-at-equal"
 misunderstanding = "S1 <=Set S2 is false at two equal sets, the paragraph's \"strict subset\" read at a set and itself, against kk:t205-set-inclusion-equal (3): the paragraph speaks of a set and another set, and inclusion, which the heading and the name state, is true of a set and itself. The edit is at rule [t205-set-inclusion] (kore.k section 12 (c)): where S2's items are all S1's too, false. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: sincl({1, 2}, {1, 2}) is true; taken, false"
   [[mutation.edit]]

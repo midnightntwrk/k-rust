@@ -2781,14 +2781,10 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # cases/c24-map-fn-pattern ends unsupported("KK-WAVE0-S2-UNBOUND-VAR"), all three inside the boundary
 # with value ends. c5720 and c5721 are their minimal shapes. `reaches` by kink-flow run of this
 # branch's FLOW.toml (main 3ed0cd3f35's kore.k), --baselines-only, each program alone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5720-feed1-t503-union-rule-rhs/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t503-set-difference-intersection"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "N3 debt; FEED1: r go(S) => r(S |Set SetItem(1)) against the start go(SetItem(1)); t503 (3u) gives SetItem(1) |Set SetItem(1) the set of 1, so the end is the final r(SetItem(1)) (end.toml's argument). kore.k's rules gate reads a hooked symbol of a right side only as an H1 hook at a passing signature (h1Sym), and SET.union has no row of its own in the C1 table (cSigOf, so c1Sym refuses it): the symbol reaches appGate, symGate and hookTicket, and the run answers KK-WAVE0-S2-HOOK. SET.union is read only inside equations (hbList's rule t503-hook-eq-set-union, plSigOk). Closed forward by a C1 row for SET.union at (Set, Set) : Set and its value at the step"
-
+# FEED2 (2026-12-10) closed c5720's waiver: kore.k's C1 row for SET.union and rule t503-set-union
+# reach its end, and that of its inj twin c5722 (the items Int's under KItem's injection, as c28
+# writes them). c5723 is c5721's inj twin (the key and value Int variables under KItem's injection,
+# as c24 writes them), waived as c5721 is; its `reaches` by kink-flow run of the feed2 branch.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5721-feed1-map-entry-eq-arg/kore-k.toml"
@@ -2796,3 +2792,11 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-U
 cites = "kk:t38-collection-patterns"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "N3 debt; FEED1: t(X0) = 7 where X0 is in the Map pattern concat(elem(G0, G2), G1) (K's t(_ |-> _ _) => 7, in kompile's form), and a(M) => b(t(M)) against the start a(elem(1, 10)); the pattern denotes elem(1, 10) at its one split (t38 [ruling]; kk:t11-eq-applies), so the end is the final b(7) (end.toml's argument). kore.k answers KK-WAVE0-S2-UNBOUND-VAR at a one-pair map with a constant right side and no requires, so at the equation's Map argument pattern itself: the evaluation names an element variable no valuation binds, where the same pattern on a rewrite axiom's left side is matched (c1900). Not t839's shape: every variable of the equation is bound by its own \\in premise. Closed forward by kore.k matching an equation's Map argument pattern as t38 states"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5723-feed2-map-entry-eq-arg-inj/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t38-collection-patterns"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "N3 debt; FEED2: c5721 with the element pattern's key and value Int variables under KItem's injection, concat(elem(inj(G0), inj(G2)), G1), as cases/c24-map-fn-pattern writes them; against the start a(elem(inj(1), inj(10))) the pattern denotes the map at its one split, G0 = 1 and G2 = 10, inj one-to-one on Int (t38 [ruling]; kk:t11-eq-applies), so the end is the final b(7) (end.toml's argument). kore.k answers KK-WAVE0-S2-UNBOUND-VAR, as at c5721. Closed forward with c5721's by kore.k matching an equation's Map argument pattern as t38 states, judged on both shapes"

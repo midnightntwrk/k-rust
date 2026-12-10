@@ -15541,7 +15541,6 @@ module KORE-NATIVE
   rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F)) orBool intBitHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
-       orBool (hookOf(At, F) ==String "SET.union" andBool plSigOk(Sy, At, F))   // HOOKREADA: union at SET.difference's (S, S) : S, below
   // SET's unit, element and concatenation (HOOKEQSET), each at the library's signature alone (libSig:
   // () : S, (KItem) : S and (S, S) : S, S hooked SET.Set; kk:t405-hook-attribute [ruling.kore] (2)),
   // never at a Set cell collection's sort, whose shared instance is kk:t207-hook-result-sort (5)'s open
@@ -15551,9 +15550,9 @@ module KORE-NATIVE
   // the two have no item in common, and has no value where they have one. Read here by hbList.
   rule [t35-hook-eq-set-hooks]: hbSetHook(H) => H ==String "SET.unit" orBool H ==String "SET.element"
        orBool H ==String "SET.concat" orBool H ==String "SET.union"
-  // HOOKREADA: SET.union, read beside them at (S, S) : S, S hooked SET.Set (plSigOk's test, the signature
-  // K's library declares |Set at, domains.md:748, that of SET.difference; there is no cSigOf row of its
-  // own, so libSig refuses it). kk:t503-set-difference-intersection, settled, form hook-value, (3u):
+  // HOOKREADA: SET.union, read beside them at (S, S) : S, S hooked SET.Set (libSig: the signature K's
+  // library declares |Set at, domains.md:748, its cSigOf row since FEED2; before, plSigOk's test at
+  // SET.difference's row). kk:t503-set-difference-intersection, settled, form hook-value, (3u):
   // S1 |Set S2 is the set of the items of either, each once, a value at every two sets, sets with an item
   // in common included (unlike the concatenation, kk:t35-set-concat-overlap). Read by hbList (rule
   // t503-hook-eq-set-union).
@@ -16501,11 +16500,11 @@ module KORE-NATIVE
   rule plDistinct(.List) => true
   rule plDistinct(ListItem(V) L) => notBool V in L andBool plDistinct(L)
   // a symbol at its hook's signature: INT's, BOOL's and KEQUAL's (hookSig), the library's collections'
-  // (cSigOf; never a cell collection's sort), SET.union at SET.difference's (S, S) : S (domains.md:748)
+  // (cSigOf; never a cell collection's sort), SET.union among them at (S, S) : S (domains.md:748; its
+  // row since FEED2)
   rule plSigOk(Sy, At, G:KoreSymbolId)
     => sigPasses(At, Sy:Map [ G ] orDefault G, hookSig(hookOf(At, G)))
        orBool c1Sig(Sy, At, Sy:Map [ G ] orDefault G, cSigOf(hookOf(At, G)))
-       orBool (hookOf(At, G) ==String "SET.union" andBool c1Sig(Sy, At, Sy:Map [ G ] orDefault G, cSigOf("SET.difference")))
     requires G in_keys(Sy)
   rule plSigOk(_, _, _) => false [owise]
   // The skeleton: a Vi by its place, a literal of Int's or Bool's sort, \top, \equals, an application by
@@ -21791,6 +21790,10 @@ module KORE-NATIVE
   rule cSigOf("SET.intersection") => csig(ListItem(collSet) ListItem(collSet), collSet)
   rule cSigOf("SET.inclusion")    => csig(ListItem(collSet) ListItem(collSet), collBool)
   rule cSigOf("SET.list2set")     => csig(ListItem(collList), collSet)
+  // FEED2: |Set at (Set, Set) : Set, the signature K's library declares it at (domains.md:748), its value
+  // kk:t503-set-difference-intersection's (3u). Without it a right side's |Set reached the gate's hook
+  // ticket (native/controls/c5720-feed1-t503-union-rule-rhs; cases/c28-set-overlap, c29-set-hooks).
+  rule cSigOf("SET.union")        => csig(ListItem(collSet) ListItem(collSet), collSet)
   // MAPSET7 (section 12 (c)): the Map and Set hooks kk:c22-map-hooks and kk:c29-set-hooks rule, at the
   // signatures K's text declares them (domains.md:281, 290, 299, 357, 373, 777, 794): the key, value
   // and default places KItem, in_keys and in taking the key first.
@@ -23636,6 +23639,7 @@ module KORE-NATIVE
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
                      orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"   // the listings (KDCOLLQ2) read by listingAt since LISTRES, section 12b
+                     orBool H ==String "SET.union"   // FEED2
                      orBool H ==String "MAP.in_keys" orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove"   // MAPSET7
                      orBool H ==String "MAP.size" orBool H ==String "MAP.update" orBool H ==String "SET.in" orBool H ==String "SET.size"
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
@@ -23699,6 +23703,14 @@ module KORE-NATIVE
     => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)
   rule [t503-set-intersection]: queryVal("SET.intersection", Cx, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List))
     => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, true, S1, S2), .List)
+  // FEED2: S1 |Set S2, the set of the items of either, each once, a value at every two sets, sets with an
+  // item in common included (kk:t503-set-difference-intersection (3u); unlike the concatenation,
+  // kk:t35-set-concat-overlap): the items of S2 apart from every item of S1, then S1's items. dec decided
+  // each argument's items pairwise two, so each item of S1 and each kept item of S2 is written once, and
+  // an item of S2 one element with an item of S1 is that item, written once. An item of S2 whose test
+  // against S1 is undecided stops with that test's answer, never a pick, as at SET.difference.
+  rule [t503-set-union]: queryVal("SET.union", Cx, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List))
+    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S2, S1), S1)
   rule [t205-set-inclusion]: queryVal("SET.inclusion", _, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List)) => inclOut(R, qAll(Fa, qItemIn, S1, S2))
   rule [t504-list2set]: queryVal("SET.list2set", Cx, Fa, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, qDedup(Fa, L, .List), .List)
   // MAPSET7: the seven hooks kk:c22-map-hooks and kk:c29-set-hooks rule (their rulings' sentences,
@@ -23860,7 +23872,7 @@ module KORE-NATIVE
   syntax String ::= queryEntry(String) [function, total, symbol(queryEntry)]
   rule queryEntry(H) => "kk:t501-map-difference-removeall" requires H ==String "MAP.keys" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.difference"
   rule queryEntry(H) => "kk:t502-map-update-all" requires H ==String "MAP.updateAll"
-  rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection"
+  rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.union"
   rule queryEntry(H) => "kk:t504-list-membership-list2set" requires H ==String "SET.list2set"
   rule queryEntry(_) => "" [owise]
   // A sort's KORE text: a sort variable its name, an application its name and its arguments in braces.
