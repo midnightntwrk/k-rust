@@ -246,6 +246,7 @@ t493-unique-output-taken = ["defaults"]
 t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
+t100-unit-shape-no-form-law-cell = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
@@ -1126,8 +1127,8 @@ t141-isnan-unnamed-nan-unnamed = ["hooks"]
 t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
-# KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.
-unit-undeclared-marks-erratum = ["errata"]
+# BOUNDALIAS (K005): an undeclared unit attribute read as adding no mark at t100 (4)'s erratum condition (KDSMALL2's reading, now a regression mutant).
+unit-undeclared-no-mark = ["errata"]
 # KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
 # outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
 t815-not-valid-taken = ["defaults"]

@@ -21,8 +21,9 @@
 #   and j(b) denote one set. Whether j(a) and j(b) are two elements is what no written sentence states: a
 #   and b are apart, but only injective{}() on j speaks of j's terms at apart arguments, and what that
 #   attribute states alone is kk:t493-injective-attribute-alone's open point, which the registry decides
-#   injectivity-unless-equated (KCore rel44b): no confusion of j with itself, j heading the left side of
-#   no sentence (q's left side is f(a)). Under that decided default j(a) and j(b) are apart, and the text
+#   injectivity-unless-equated (KCore rel44b): no confusion of j with itself, j carrying injective{}()
+#   alone and so being none of rule 5's named patterns (no unit cell, no same-head anywhere symbol, no law
+#   cell; k-rust-a8, 2026-12-09, Q23), whatever equations it heads. Under that decided default j(a) and j(b) are apart, and the text
 #   has no model there (t12's 3rd bullet). Under t493's reading attribute-only the attribute states
 #   nothing, and the model S = {0, 1, 2, 3}, a = 0, b = 1, go = 2, and j(x) = f(x) = 3, d(x, y) = 3 and
 #   h(x) = 0 at every x and y, with 2 stepping to 3, satisfies every written sentence: the one-value and

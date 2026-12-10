@@ -1,7 +1,7 @@
 id = "t728-float-exponent"
 kind = "text"
 family = "float"
-subject = "exponentFloat (FLOAT.exponent, function and total): whether 'the value of the exponent bits of a Float as an integer' is the integer the exponent field of the datum's representation spells, a biased number, or the exponent those bits encode; here exponentFloat(1.0), exponentFloat(2.0), exponentFloat(0.5), exponentFloat(1.0f) and exponentFloat at the zeros, 0.0 and -0.0."
+subject = "exponentFloat (FLOAT.exponent, function and total): whether 'the value of the exponent bits of a Float as an integer' is the integer the exponent field of the datum's representation spells, a biased number, or the exponent those bits encode; here exponentFloat(1.0), exponentFloat(2.0), exponentFloat(0.5), exponentFloat(1.0f) and exponentFloat at the zeros, 0.0 and -0.0, at the infinities and at a NaN."
 rests_on = ["kk:t140-float-ieee-references", "kk:t296-total-silent-hook", "kk:t525-float-bounds-no-positive-datum"]
 
 [text]
@@ -21,7 +21,7 @@ The open point: biased or not.
 (a) field: the bits are read as an integer: the value is the integer the M exponent bits of the datum's representation spell. In the IEEE 754 binary encoding the representation names (1481-1482, 1484-1486), that field holds e plus the format's bias, 2^(M-1) - 1, so the value is biased: 1023 at 1.0, 1024 at 2.0, 1022 at 0.5 (binary64, bias 1023), and 127 at 1.0f (binary32, bias 127). At a zero the field is all zeros, whichever zero it is, so exponentFloat(0.0) and exponentFloat(-0.0) are 0. The bias is the encoding's: K's text names the encoding by naming the formats binary32 and binary64 and the IEEE 754 mantissa, and does not write the bias, so the numbers this reading gives rest on the encoding the representation sentence names, read as kk:t525-float-bounds-no-positive-datum (3) reads it (a sign bit, an exponent field of M bits whose all-ones code is the infinities and NaN, the optional 1 not stored); no K sentence writes the bias, and no copy of IEEE 754 is pinned (SCHEMA.md 2.2, "A value stated by reference"), so this is the step of the reading most open to reversal.
 (b) exponent: "the exponent bits" names the exponent the representation records, and its value is that exponent, e of (2): 0 at 1.0, 1 at 2.0, -1 at 0.5, 0 at 1.0f. At a zero there is no e with 0 = 1.f x 2^e, so the reading names no value there, and exponentFloat(0.0) and exponentFloat(-0.0) are each one integer the text does not name, (3).
 (5) Neither sense is the other's reading of a further sentence: the words "value of the exponent bits" carry the first (the bits are what has the value, read as an integer), and "exponent bits" as the representation's name of the exponent carries the second. The prose for exponentBitsFloat, "the number of bits of exponent range" (1516), speaks of the field's width and decides neither. The readings share no value at a finite nonzero datum of a format with M > 1, the bias being positive there.
-(6) Not ruled here: subnormal data, the infinities and a NaN (under field the encoding's all-ones field, under exponent no exponent; which datum the tokens Infinity and NaN name is kk:t144-float-comparisons's and kk:t141-float-thin-formats's), formats with M = 1, and the suffix F (kk:t726-float-precision-exponent-bits (7)). A KORE text: the entry has no [ruling.kore].
+(6) The infinities and NaN. In the encoding (4)(a) reads, both infinities of a format and every NaN of it, whatever its sign and payload, have the all-ones exponent field (kk:t525-float-bounds-no-positive-datum (3)), and the sentence (1524) sets none of them aside. So under field exponentFloat is 2^M - 1 there: 2047 at every infinity and NaN of binary64, 255 at every infinity and NaN of binary32. An infinity or a NaN has no value (+ or -) 1.f x 2^e, so it records no e, and under exponent the reading names no value there: exponentFloat is one integer the text does not name, (3). Which datum the tokens Infinity and NaN name is kk:t144-float-comparisons's and kk:t141-float-thin-formats's point, and it moves neither value, since every infinity and NaN of a format has the same field and none has an e (a8, 2026-12-11, DEEPREVIEW Q18). Not ruled here: subnormal data (kk:t825-float-exponent-subnormal), formats with M = 1, and the suffix F (kk:t726-float-precision-exponent-bits (7)). A KORE text: the entry has no [ruling.kore].
 (7) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
 
 [[ruling.basis]]
@@ -73,15 +73,15 @@ quote = "The `total` attribute indicates that a symbol cannot be equal to matchi
 
 [[reading]]
 name = "field"
-statement = "exponentFloat gives the integer the exponent bits of the datum's representation spell: the biased field of the IEEE 754 binary encoding the representation sentence names, e plus 2^(M-1) - 1 at a normal datum, and 0 at either zero."
-answer = "exponentFloat(1.0) = 1023, exponentFloat(2.0) = 1024, exponentFloat(0.5) = 1022, exponentFloat(1.0f) = 127, exponentFloat(0.0) = exponentFloat(-0.0) = 0."
+statement = "exponentFloat gives the integer the exponent bits of the datum's representation spell: the biased field of the IEEE 754 binary encoding the representation sentence names, e plus 2^(M-1) - 1 at a normal datum, 0 at either zero, and the all-ones field 2^M - 1 at either infinity and at every NaN."
+answer = "exponentFloat(1.0) = 1023, exponentFloat(2.0) = 1024, exponentFloat(0.5) = 1022, exponentFloat(1.0f) = 127, exponentFloat(0.0) = exponentFloat(-0.0) = 0; exponentFloat(Infinity) = exponentFloat(-Infinity) = exponentFloat(NaN) = 2047, and 255 at every infinity and NaN of binary32."
 consequence = "exponentFloat is never negative, and at a normal datum it depends on the format as well as on the value: exponentFloat(1.0) and exponentFloat(1.0f) differ."
 value = "some"
 
 [[reading]]
 name = "exponent"
-statement = "exponentFloat gives the exponent the representation records, the integer e with the datum's value (+ or -) 1.f x 2^e; at a zero, which has no such e, one integer the text does not name."
-answer = "exponentFloat(1.0) = 0, exponentFloat(2.0) = 1, exponentFloat(0.5) = -1, exponentFloat(1.0f) = 0; exponentFloat(0.0) and exponentFloat(-0.0) each an integer the text does not name."
+statement = "exponentFloat gives the exponent the representation records, the integer e with the datum's value (+ or -) 1.f x 2^e; at a zero, an infinity or a NaN, which has no such e, one integer the text does not name."
+answer = "exponentFloat(1.0) = 0, exponentFloat(2.0) = 1, exponentFloat(0.5) = -1, exponentFloat(1.0f) = 0; exponentFloat(0.0), exponentFloat(-0.0), exponentFloat(Infinity), exponentFloat(-Infinity) and exponentFloat(NaN) each an integer the text does not name."
 consequence = "At a normal datum exponentFloat depends on the value alone: exponentFloat(1.0) = exponentFloat(1.0f)."
 value = "some"
 
