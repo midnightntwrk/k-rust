@@ -11,12 +11,13 @@
 # place a name's spelling decides anything.
 #
 # Each row: the ticket, its family, the construct, the kore.k function that produces it, and what
-# answers it. The other tickets of kore.k are no rows: KK-WAVE0-L2 (answered by no run since L2: a
-# start that is no valid pattern is refused by kk:t463-start-not-valid-pattern), KK-WAVE0-L3-UNSTATED and the
-# equation slice's (README.md, "Interim tickets") each name one construct already, but for
-# KK-EQ-NO-MODEL, a row since NOMODEL (family KK-EQ), whose answer a fork's readings now reach too,
-# KK-EQ-ENDS-UNDECIDED, a row since KDRESID4 (family KK-EQ), a totality guard no run answers, and
-# KK-EQ-S1, a row since KDEQS1 (family KK-EQ), so that the constructs it names are counted.
+# answers it. Every ticket kore.k can answer is a row (TICKET_ROWS, k-rust-a8's ruling of 2026-12-11
+# on DEEPREVIEW Q2): native/tools/expect.ts reads the tickets from kore.k's compiled definition (the
+# string of each nullary function equated to one, and each string written as unsupported's
+# argument) and refuses one no row names. Until then KK-WAVE0-L2, KK-WAVE0-L3-UNSTATED and the
+# equation slice's interim tickets (README.md, "Interim tickets") were no rows; KK-EQ-NO-MODEL (since
+# NOMODEL), KK-EQ-ENDS-UNDECIDED (since KDRESID4) and KK-EQ-S1 (since KDEQS1) were already. A row
+# may also name a work ticket no run answers yet.
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FIXPOINT"
@@ -273,6 +274,20 @@ prose = "BUILT in part by lane UNNAMEDDATA (2026-11-30); no run answers this nam
 # run answers its name, and no function of kore.k produces it.
 
 [[ticket]]
+ticket = "KK-WAVE0-L2"
+family = "KK-WAVE0-L2"
+construct = "no construct: a start that is no valid pattern of the theory, answered until L2"
+function = "ticketUnruled"
+prose = "A guard no run answers since L2. A start that is no valid pattern of the theory, which it answered until L2, is refused by kk:t463-start-not-valid-pattern (stepFrom's sortChecked, rule t463-start-refused); within the reader it carries a $MODULE no module of the text has, which the verdict answers refused(kk:t462-requested-module-absent) since INTEG-E. kore.k still holds the constant (ticketUnruled), so it is a ticket kore.k can answer, and no program of the flow ends at it in mainrun-e1fab83898's baselines. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
+
+[[ticket]]
+ticket = "KK-WAVE0-L3-UNSTATED"
+family = "KK-WAVE0-L3"
+construct = "a fact of the symbols the step needs that no sentence of the text states and no entry names: two terms apart, a symbol one way, an application's one value"
+function = "ticketUnstated"
+prose = "BUILT as an interim answer (kore.k, \"the step\"; apartWhy, oneWayWhy, oneValueWhy). Apart and one way: kk:t423-unstated-fact-conditional-end rules the end, a finals list whose patterns carry the missing fact as a condition, which section 5b computes in CONDNF's normal form (../SCHEMA.md 2.3) where its argument holds; the ticket is the answer elsewhere, among it where a symbol of the two is hooked and the hook's equations, not read, may state the fact ([t423-condnf-read]), or where a sentence no reader takes may bear on it ([t423-condnf-unread]). One value: t423 (7) rules that a text leaving a result's one value unstated has no end of that kind, and no entry rules what it has: the ticket stands for that point. It is also one of factTicket's two tickets, with KK-EQ-SILENT. Retires, fact by fact, with the reading of the unstated fact (KK-PROGRAM-NOJUNK-READ, KK-GUARDED-FACT and others name such work). In mainrun-e1fab83898's baselines 29 programs end at it: c106, c1754, c2067, c2068, c3980, c4137, c4138, c4226, c4281, c4310, c4341, c5162, c5175, c5179, c5185, c5221, c5222, c5307, c5520, c5521, c5550, c5551, c5590, c5600, c5621, c5670, c5671, c5770 and texts/t842. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
+
+[[ticket]]
 ticket = "KK-PROGRAM-NOJUNK-READ"
 family = "KK-WAVE0-L3"
 construct = "a program sort's written no-junk sentence, read (NOT BUILT)"
@@ -440,6 +455,27 @@ family = "KK-EQ"
 construct = "an application of a function symbol whose equation axioms or equalities apply, in their left side (the symbol itself, the argument patterns or the premise), a symbol carrying assoc{}(), comm{}() or idem{}() and no hook, where the law-equal terms of the arguments are not all read or do not agree"
 function = "ticketEqConvLaw"
 prose = "ACFIX (kore.k section 7, lawApply; soundness first, KK-ACPROBE-COMM-FN-EQ's construct). kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds each attribute's law as a sentence of the theory, so two ground terms that differ by the law denote one set in every model, and an equation states its value at the element, whichever term denotes it; the matcher reads the term written (first(X0) = X with X0 in c(X, Y), comm{}() at c: X = a at c(a, b), X = b at c(b, a)). Where f's equations apply such a symbol in their left side, kore.k judges the application at every law-equal argument tuple comm's law gives at c : S, S -> S (each c-node of the values in both orders, at most three nodes) and answers their common answer, or nomodel where two state apart values at one number (rule acfix-law-variants-apart-no-model: {t406, t836}, with t396 where the apartness is its decided default's; native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel, c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel). This ticket otherwise, never one term's value: the variants' answers differ and are not decided apart, the values apply a symbol carrying assoc{}() or idem{}() (their law-equal terms are not enumerated), f carries one, a law symbol stands below a pattern other than an application or a \\dv, or more than three law nodes stand in the values. Retired by reading assoc's rebracketings and idem's c(t, t) = t at the arguments, and the priority restriction across variants."
+
+[[ticket]]
+ticket = "KK-EQ-OFF-FORM"
+family = "KK-EQ"
+construct = "a sentence applying f that kore.k does not read, beside an application of f the run evaluates"
+function = "ticketOffForm"
+prose = "BUILT as an interim answer (README.md, \"Interim tickets\"): an uncovered application of f beside a sentence applying f that kore.k does not read (uncoveredBy); since UNREADEQ also a covered one, where the equations or equalities give a value (or no value) and a sentence no reader takes applies f (offCovered, rule unreadeq-covered-ticket; kk:t12's 3rd bullet, kk:t836 (e)); since CTORPREM3 a constructor's equation no reader takes (ctorOffBy, rule ctorprem3-unread-ctor-ticket). Each answers evStop(unsupported(ticketOffForm())). Waits on that sentence's reading (Q4). In mainrun-e1fab83898's baselines 25 programs end at it: c1615, c4340, c4380, c4382, c4561, c4562, c4564, c4565, c4691, c4692, c4931, c4970, c5048, c5092, c5141, c5142, c5143, c5194, c5196, c5202, c5220, c5441, c5442, c5560 and texts/t840. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
+
+[[ticket]]
+ticket = "KK-EQ-CYCLE"
+family = "KK-EQ"
+construct = "a re-entry under a context or through a premise"
+function = "ticketCycle"
+prose = "BUILT as an interim answer (README.md, \"Interim tickets\"): the evaluation re-enters an application under a context or through a premise (applyBy and ctorEqsBy, each evStop(unsupported(ticketCycle()))). Waits on Q5. In mainrun-e1fab83898's baselines c5170, c5174 and c5178 end at it. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
+
+[[ticket]]
+ticket = "KK-EQ-SILENT"
+family = "KK-EQ"
+construct = "an unnamed value inspected"
+function = "ticketSilent"
+prose = "BUILT as an interim answer (README.md, \"Interim tickets\"): a match reads which element an uncovered application with a written one-value fact is (silentAnswer, from match); where nothing inspects it the end holds the application (README.md, \"The silent point\"). It is also one of factTicket's two tickets, with KK-WAVE0-L3-UNSTATED. Waits on the normal form of a conditioned pattern (../SCHEMA.md 2.3, CONDNF; kk:t423-unstated-fact-conditional-end's kind), computed since KDCONDEND where a ground left side with another head meets the state and since KDC26 with the same head too; it stands elsewhere. In mainrun-e1fab83898's baselines c5223, c5771 and c5772 end at it. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
 
 # A guard (CONDALPHA, k-rust-a8's ruling of 2026-11-30): no decided input answers it.
 

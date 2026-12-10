@@ -31,6 +31,10 @@
 # BOUNDALIAS then fixed the dependents of nine of RULEHASH's open findings and of Q9 (a)'s at the t35 and t446
 # errata.rs rows (errata.rs's alias expansion, unit_law.rs's variant heads, the List cell collection in query.rs
 # and tests/errata.rs, kore.k's undeclared-unit rules) and re-reviewed those rows; merged by a8 at main 847bde61d4.
+# t405's three rows re-reviewed by ENTRIES4 at main b16302e058 (narrow 13ffd840 -> ccaaab5e, moved by 235324de99
+# through ENTRIES3's merge 39dd0919af): the change words where [ruling.kore] (5)'s convention takes its sentences
+# from (those it gives at the library's Map and Set sorts, which t34 and t36 write out), not the reader's test
+# the three rows encode, which reads as before; restamped.
 # t100 restamped again and t406 stamped (new rows) by ERRATA2B for Q29 (a) (k-rust-a8, 2026-12-11): t100 (2)'s
 # last sentence hands assoc, comm and idem to t406 (5), whose (i)/(ii) split kore.k reads at convFormed.
 
@@ -328,7 +332,7 @@ encodes = "(1): axiom{} \\or{Y}(\\exists{Y}(V:C, inj{C, Y}(V:C)), \\bottom{Y}())
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -336,14 +340,14 @@ encodes = "[ruling.kore] (5)'s reader's test of a cell collection's sort, hooked
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
