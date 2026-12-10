@@ -1304,8 +1304,9 @@ impl Search<'_, '_> {
                     .and_then(|cells| cells.as_ref().ok()),
                 _ => None,
             };
-            // The first program judged by its ruling whose answer under the projection is
-            // undecided: a document judges an answer, and there is none, so such a cell keeps the
+            // The first program judged by its ruling whose cell under the projection the document
+            // neither kills nor sets beside (no answer under it, or a difference whose answer the
+            // document neither accepts nor refutes under its view): such a cell keeps the
             // projection undecided where nothing kills, as the row's fold does (`ruled_fold`).
             let mut undecided = None;
             let killer = domain.into_iter().find(|&c| {
@@ -1323,11 +1324,14 @@ impl Search<'_, '_> {
                         MutantEnds::of_request(self.candidates[c].id, run, evidence)
                     }),
                 };
-                if self.ruled(c) && matches!(verdict, Some(Verdict::Unknown(_))) {
+                let waived = self.waived_verdict_under(c, differs, ends.as_ref(), view);
+                if self.ruled(c)
+                    && (matches!(verdict, Some(Verdict::Unknown(_)))
+                        || waived == super::waived::WaivedVerdict::Undecided)
+                {
                     undecided.get_or_insert(c);
                 }
-                self.waived_verdict_under(c, differs, ends.as_ref(), view)
-                    == super::waived::WaivedVerdict::Kills
+                waived == super::waived::WaivedVerdict::Kills
             });
             if let Some(killer) = killer {
                 let status = &mut statuses[index];

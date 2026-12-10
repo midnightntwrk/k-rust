@@ -45,14 +45,16 @@
 //! the same decision with one difference of naming and one of tickets: a difference whose mutant
 //! ends meet the ruling is no candidate fix (the baseline meets the ruling too, so there is
 //! nothing to fix) but two acceptable answers, reported as `ruled_beside` and never a kill; and a
-//! mutant at a ticket is judged by the ruling first, since the ruling of such a program states
-//! which tickets it accepts: one it accepts is beside, one it does not is undecided (a ticket
-//! answer is never a kill), never a kill; a difference the ruling's check cannot judge is
-//! `ruled_undecided`. A document judges an answer, so only a mutant answer can be set beside it:
-//! a cell whose run gave none (an unknown, a timeout, an error or a failed run, no slot
-//! distinguishing) is `ruled_undecided` too, and the fold reads it as it reads such a cell of a
-//! program of O (`ruled_fold`), so it keeps the row `unknown` (or `timeout`, `error`) where
-//! nothing kills and never folds to `survived`. Such a program counts (`crate::results::counts`), so its baseline
+//! mutant at a ticket is judged by the ruling like any answer, since the ruling of such a program
+//! states which tickets it accepts: one it accepts is beside, one it refutes is a wrong answer by
+//! the document and kills. Every cell of such a program is one of three: killed where the
+//! document refutes the mutant's answer, beside where it accepts it, and undecided otherwise
+//! (`ruled_undecided`): a cell whose run gave no answer (an unknown, a timeout, an error or a
+//! failed run, no slot distinguishing), or a difference whose answer the document neither accepts
+//! nor refutes (the mutant's ends incomplete, say, or a view that reads no cell the document's
+//! patterns check). The fold reads an undecided cell as it reads one of a program of O
+//! (`ruled_fold`), so it keeps the row `unknown` (or `timeout`, `error`) where nothing kills and
+//! never folds to `survived`. Such a program counts (`crate::results::counts`), so its baseline
 //! polls are in the floor of polls, and `coverage` keeps it in its own O.
 //!
 //! **Caching.** A waived program's outcome is a function of tier 1's key (the mutant, the
@@ -79,12 +81,14 @@ use crate::expect::{Baseline, ExpectationVerdict};
 pub(super) enum WaivedVerdict {
     /// No proved difference: no kill, whatever the expectation says.
     NoDifference,
-    /// A difference whose mutant ends do not meet the ruling: a kill.
+    /// A difference whose mutant ends do not meet the ruling (on a program judged by its
+    /// ruling, a ticket the ruling refutes too): a kill.
     Kills,
     /// A difference whose mutant ends meet the ruling: a candidate fix, never a kill.
     Fix,
-    /// A difference the ruling's check cannot judge, or one whose mutant ends in a ticket (an
-    /// end the flow declares incomplete) the ruling does not accept: no kill.
+    /// A difference the ruling's check cannot judge, or, on a waived program, one whose mutant
+    /// ends in a ticket (an end the flow declares incomplete): no kill. On a program judged by
+    /// its ruling, an undecided cell of the row's fold ([`ruled_fold`]).
     Undecided,
     /// A difference on a program judged by its ruling (`[ruled]`) whose mutant ends meet the
     /// ruling: two answers the ruling accepts alike, never a kill.
@@ -98,8 +102,8 @@ pub(super) struct WaivedPhase {
     /// The live call over the rest (candidate indices, wall time and the call), if any.
     pub(super) call: Option<(Vec<usize>, u64, LiveCall)>,
     /// The candidates of the tests the fold reads, in `FLOW.toml`'s order: the waived programs'
-    /// kills, and the cells of the programs judged by their ruling whose run gave no answer
-    /// ([`ruled_fold`]), which keep the row undecided where nothing kills.
+    /// kills, and the undecided cells of the programs judged by their ruling ([`ruled_fold`]),
+    /// which keep the row undecided where nothing kills.
     pub(super) kept: Vec<usize>,
     /// A plan with only those tests (the live call's mutant-scope failure, if any).
     pub(super) plan: MutantPlan,
@@ -111,8 +115,7 @@ pub(super) struct WaivedPhase {
     pub(super) beside: Vec<String>,
     /// The programs judged by their ruling whose cell the phase leaves undecided: the mutant's
     /// run gave no answer there (an unknown, a timeout, an error or a failed run, with no slot
-    /// distinguishing), or its ends differ and the ruling's check cannot judge them (or they are
-    /// a ticket it does not accept).
+    /// distinguishing), or its ends differ and the document neither accepts nor refutes them.
     pub(super) ruled_undecided: Vec<String>,
     /// The tier-1 and mutant ends records of the live call, for [`Search::write_records`].
     pub(super) records: Vec<(String, OutcomeRecord)>,
@@ -120,11 +123,14 @@ pub(super) struct WaivedPhase {
 }
 
 /// The test the fold reads for a cell of a program judged by its ruling that the waived phase
-/// does not decide because the mutant's run gave no answer there, or `None` for one that gave
-/// one. A document judges an answer: with none (a slot unknown, timed out or in error with no
-/// slot distinguishing, or a failed run) there is nothing to set beside the document, so the cell
-/// is the cell it is, read by the fold as it reads such a cell of a counting program, and it keeps
-/// the row undecided where nothing kills rather than fold to `survived`.
+/// leaves undecided, or `None` for one it decides (a kill, a beside, no difference). A ruled
+/// program's document judges an answer: it kills an answer it refutes and sets beside one it
+/// accepts. Anything else is undecided, and the fold reads it as it reads an undecided cell of a
+/// counting program, so it keeps the row undecided where nothing kills and never folds to
+/// `survived`: a cell whose run gave no answer (a slot unknown, timed out or in error with no
+/// slot distinguishing, or a failed run) as it is, and a difference whose answer the document
+/// neither accepts nor refutes ([`WaivedVerdict::Undecided`]) with each slot that distinguished
+/// read as unknown, since the difference from the baseline is no kill on such a program.
 fn ruled_fold(test: &TestPlan, verdict: WaivedVerdict) -> Option<TestPlan> {
     let answered = match &test.run {
         TestRun::Compared(outcomes) => outcomes
@@ -133,7 +139,25 @@ fn ruled_fold(test: &TestPlan, verdict: WaivedVerdict) -> Option<TestPlan> {
         TestRun::SkippedAfterKill => true,
         TestRun::Failed(_) => false,
     };
-    (verdict == WaivedVerdict::NoDifference && !answered).then(|| test.clone())
+    match verdict {
+        WaivedVerdict::NoDifference if !answered => Some(test.clone()),
+        WaivedVerdict::Undecided => Some(TestPlan {
+            test_id: test.test_id.clone(),
+            run: match &test.run {
+                TestRun::Compared(outcomes) => TestRun::Compared(
+                    outcomes
+                        .iter()
+                        .map(|outcome| match outcome {
+                            OracleOutcome::Distinguish => OracleOutcome::Unknown,
+                            other => *other,
+                        })
+                        .collect(),
+                ),
+                other => other.clone(),
+            },
+        }),
+        _ => None,
+    }
 }
 
 impl WaivedPhase {
@@ -154,7 +178,7 @@ impl WaivedPhase {
     }
 
     /// Whether the phase gives the fold a test: its call failed in no mutant scope, and some
-    /// waived program kills or some program judged by its ruling gave no answer.
+    /// waived program kills or some program judged by its ruling is undecided.
     pub(super) fn folds(&self) -> bool {
         self.plan.mutant_failure.is_none() && !self.kept.is_empty()
     }
@@ -260,19 +284,17 @@ impl Search<'_, '_> {
         if !differs {
             return WaivedVerdict::NoDifference;
         }
-        // A program judged by its ruling (module documentation): the ruling, which states which
-        // answers it accepts, tickets included, decides first; a ticket it refutes is still no
-        // kill.
+        // A program judged by its ruling (module documentation): the ruling states which answers
+        // it accepts, tickets included, so an answer it refutes is wrong, a ticket too, one it
+        // accepts is beside, and one it neither accepts nor refutes is undecided.
         if self.ruled(c) {
             let ruling = view.map_or(ExpectationVerdict::Inconclusive, |view| {
                 self.mutant_ruling(c, ends, view)
             });
             return match ruling {
                 ExpectationVerdict::Met => WaivedVerdict::Beside,
-                ExpectationVerdict::Unmet if !self.mutant_at_ticket(ends) => WaivedVerdict::Kills,
-                ExpectationVerdict::Unmet | ExpectationVerdict::Inconclusive => {
-                    WaivedVerdict::Undecided
-                }
+                ExpectationVerdict::Unmet => WaivedVerdict::Kills,
+                ExpectationVerdict::Inconclusive => WaivedVerdict::Undecided,
             };
         }
         // A ticket answer is never a kill (module documentation): a mutant whose run ends where
@@ -415,8 +437,8 @@ impl Search<'_, '_> {
         let (mut fixes, mut undecided, mut kept) = (Vec::new(), Vec::new(), Vec::new());
         let (mut beside, mut ruled_undecided) = (Vec::new(), Vec::new());
         for (c, test, verdict) in judged {
-            // A cell of a program judged by its ruling whose run gave no answer stays undecided,
-            // and the fold reads it as such ([`ruled_fold`]).
+            // A cell of a program judged by its ruling that the document neither kills nor sets
+            // beside stays undecided, and the fold reads it as such ([`ruled_fold`]).
             if self.ruled(c)
                 && let Some(undecided) = ruled_fold(&test, verdict)
             {
