@@ -19475,10 +19475,15 @@ module KORE-NATIVE
   // The arguments of the hooked symbol F, its hook H, at every caller (hookApp, headHValAt,
   // hookUnnamedAt, silentAt, mintParamAt, printHeadAt): hookArgs reads them by H alone, except for
   // FFI.free, whose answer turns on F's declaration (section 11, KKWORLD, freeSig: the argument sort,
-  // the result sort and the arity), so F is passed to the one place that reads it.
+  // the result sort and the arity), so F is passed to the one place that reads it; and for a world
+  // hook whose values K's text states, whose declared result sort is read (worldOff, section 11,
+  // KKWORLD: a result sort that holds none of those values).
   syntax HArgs ::= hookArgsOf(Facts, KoreSymbolId, String, KorePatterns) [function, total, symbol(hookArgsOf)]
   rule hookArgsOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, H, Vs:KorePatterns) => hookArgs(facts(Fu, Di, In, At, Sy), H, Vs)
-    requires worldClass(H) =/=K wFree orBool notBool F in_keys(Sy)
+    requires (worldClass(H) =/=K wFree andBool notBool worldOff(Fu, At, Sy, H, F)) orBool notBool F in_keys(Sy)
+  rule hookArgsOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, H, Vs:KorePatterns)
+    => worldOffArgs(valuesInAll(facts(Fu, Di, In, At, Sy), Vs))
+    requires worldClass(H) =/=K wFree andBool F in_keys(Sy) andBool worldOff(Fu, At, Sy, H, F)
   rule hookArgsOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, H, Vs:KorePatterns)
     => declHArgs(Sy:Map [ F ] orDefault F, freeArgs(facts(Fu, Di, In, At, Sy), freeSig(Fu, Sy, Sy:Map [ F ] orDefault F), Vs))
     requires worldClass(H) ==K wFree andBool F in_keys(Sy)
@@ -20294,12 +20299,15 @@ module KORE-NATIVE
   // any argument, so at the sorts where it states them the symbol convention adds nothing
   // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other
   // sort; only the declaration's own attributes and sentences constrain the application, the same
-  // answer either way. A known gap (DEEPREVIEW Q31 (a), K41-01): K's text does state the values some
-  // of these hooks may have (IO.remove's .K or an IOError, IO.getc's Int, #EOF or IOError, ...), and
-  // at a declared result sort that holds none of them kk:t207-hook-result-sort [ruling.kore] (2) gives
-  // the application no value under hook-carries, where [t771-remove-unnamed], [t296-world-unnamed]
-  // and [t468-world-rest] answer as if the sort held them. c996 meets it under a no-model text, where
-  // the value stands beside the P3 record; no control reaches the not-total case. A declaration with sort parameters (the library's own {Sort} declarations of
+  // answer either way. The exception (DEEPREVIEW Q31 (a), K41-01; KRULES2): K's text does state the
+  // values some of these hooks may have (IO.remove's .K or an IOError, IO.getc's Int, #EOF or IOError,
+  // ...), and at a declared result sort that holds none of them kk:t207-hook-result-sort
+  // [ruling.kore] (2) gives the application no value under hook-carries. Where the symbol's one-value
+  // fact is written the text then has no model (c996), and [t771-remove-unnamed] and
+  // [t296-world-unnamed]'s unnamed application stands beside the P3 record (P3_BESIDE): kore.k
+  // computes no P3, and that answer is no wrong value there. Where it is not written, the
+  // application has no value, which [t468-world-rest]'s residual would miss: worldOff, below the
+  // table, reads that case first (rule [t207-world-off-sort-no-value]). A declaration with sort parameters (the library's own {Sort} declarations of
   // UNIFICATION.rename and UNIFICATION.freezeVariables) is read at each instance by section 16's
   // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
   // t468's point is of a function. FFI.free at a declaration with no sort parameters and with
@@ -20538,6 +20546,65 @@ module KORE-NATIVE
   // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
   rule [t789-unification-rest]: worldRest(wUnif) => hRest
   rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
+
+  // A world hook at a result sort that holds none of the values K's text allows it
+  // (kk:t207-hook-result-sort [ruling.kore] (2), its result-side sentence; k-rust-a8, 2026-12-11,
+  // DEEPREVIEW Q31 (a), K41-01). The hooks read here are those whose values K's text states as cases
+  // (kk:t771-io-world-hooks statement (2), (3)): IO.open and IO.tell (an Int or an IOError),
+  // IO.getc (an Int, #EOF or an IOError), IO.read (a String or an IOError), IO.putc, IO.write and
+  // IO.close (.K where they succeed, an IOError where they fail), IO.time (an Int) and IO.remove
+  // (.K or an IOError; t771 (11)). A hook whose entry states no value beyond a sort that may hold
+  // any element of K (KREFLECTION.configuration and fresh, kk:t775-kreflection-world (4); IO.seek,
+  // IO.lock, IO.system, ...) is not read here: what its value may be at another sort no sentence says.
+  // Each of those values is an element of one of K's sorts: of an INT.Int or STRING.String domain,
+  // of SortK{} (.K), or of K's IOError (#EOF among its constructors). The test reads a declared result
+  // sort R that certainly holds none: R has no sort parameter, no attribute (so no sort hook, no
+  // hasDomainValues{}()), is neither SortK{} nor SortKItem{}, has no sort below it and none above it
+  // in the closed subsort relation (so no injection puts another sort's element in R, and R is below
+  // no sort of K's), and no symbol of the text carries constructor{}() at R (so R is not a sort the
+  // text builds as one of K's, its IOError among them: svNoCtorAt, section 3). Such an R holds no
+  // element any of K's sorts holds, so the library operation's graph at the declared sorts holds no
+  // pair at any argument. A sort that may hold some of the values but not all, t207 [ruling.kore] (2)
+  // does not rule; a sort the test does not certainly clear keeps the rules above, as before; and a
+  // declaration with sort parameters (KDPARAM, section 16) is not tested here (a limit, recorded).
+  // Under hook-carries, the registry's decided default (parameter hook-at-declared-sort), the
+  // application has no value where no one-value fact is written: rule [t207-world-off-sort-no-value].
+  // Where the fact is written, the text has no model (above) and the unnamed application stands.
+  // The alternative, taken (MUTATIONS.toml): t207-world-off-sort-rest-taken, t207's rest at (7), the
+  // residual as before.
+  syntax Bool ::= worldOffHook(String)                           [function, total, symbol(worldOffHook)]
+                | worldOff(Set, Map, Map, String, KoreSymbolId)  [function, total, symbol(worldOff)]   // Fu, At, Sy, H, F
+                | worldOffDecl(Set, Map, Map, KItem)             [function, total, symbol(worldOffDecl)]
+                | worldResOff(Set, Map, Map, KoreSort)           [function, total, symbol(worldResOff)]
+  rule worldOffHook("IO.open")   => true
+  rule worldOffHook("IO.tell")   => true
+  rule worldOffHook("IO.getc")   => true
+  rule worldOffHook("IO.read")   => true
+  rule worldOffHook("IO.putc")   => true
+  rule worldOffHook("IO.write")  => true
+  rule worldOffHook("IO.close")  => true
+  rule worldOffHook("IO.time")   => true
+  rule worldOffHook("IO.remove") => true
+  rule worldOffHook(_) => false [owise]
+  rule worldOff(Fu, At, Sy, H, F:KoreSymbolId) => worldOffHook(H) andThenBool worldOffDecl(Fu, At, Sy, Sy:Map [ F ] orDefault F)
+  rule worldOffDecl(Fu, At, Sy, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => worldResOff(Fu, At, Sy, R)
+  rule worldOffDecl(_, _, _, _) => false [owise]
+  rule worldResOff(Fu, At, Sy, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => `kore'Sort'App`(N, .KoreSorts) =/=K kitemSort()
+       andBool `kore'Sort'App`(N, .KoreSorts) =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+       andBool attrsAt(At, N) ==K .List
+       andBool notBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+       andBool notBool sortHasAbove(`kore'Sort'App`(N, .KoreSorts)) in Fu
+       andBool svNoCtorAt(At, Sy, `kore'Sort'App`(N, .KoreSorts), symIds(At))
+  rule worldResOff(_, _, _, _) => false [owise]
+  syntax HArgs ::= "hargsWorldOff"     [symbol(hargsWorldOff)]       // such a hook's arguments, each one element, at such an R
+                 | "hargsWorldOffRest" [symbol(hargsWorldOffRest)]   // those, and no one value stated
+                 | worldOffArgs(Why)   [function, total, symbol(worldOffArgs)]
+  rule worldOffArgs(noWhy) => hargsWorldOff
+  rule worldOffArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(true, hargsWorldOff) => hargsWorldOne   // the fact written: no model, the unnamed application beside it (above)
+  rule unnTotal(false, hargsWorldOff) => hargsWorldOffRest
+  rule [t207-world-off-sort-no-value]: hookBy(true, _, _, hargsWorldOffRest) => vals(.List)
 
   // ---------------------------------------------------------------- IOUNIT: IO.log and IO.traceTerm, .K at every argument
   //
