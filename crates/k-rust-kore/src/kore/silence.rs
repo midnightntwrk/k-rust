@@ -21,9 +21,13 @@ pub struct Silence {
 impl Silence {
     /// kk:t100-ctor-unit, [ruling.kore] (4): a sentence of that erratum's form at a symbol
     /// carrying `unit{}(e())`, written as an axiom with sort parameters. The erratum's form
-    /// writes `axiom{}`, so the sentence is not the erratum, and no ruling says what it states
-    /// beside the unit law it contradicts, so it is not read as the apartness or one way its
-    /// pattern would state either.
+    /// writes `axiom{}`, so the sentence is not the erratum. kk:t833-erratum-parametric-variant
+    /// (settled since 5da939ca94) now rules what it states: its pattern, a fact of the text read
+    /// as written ((2), (3)), which beside the unit law leaves the text no model where (5)'s steps
+    /// have an element. So it is no longer a point whose statement no ruling gives: the boundary
+    /// checker reads its fact ([`super::stated_facts::variant_fact`]). The backend's load still
+    /// passes it here, and its run answers unsupported at it, a limit of the run that keeps this
+    /// name until the load reads the fact (DEEPREVIEW K035, its krust side).
     pub const UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS: Self = Self {
         entry: "kk:t100-ctor-unit",
         point: "sort-parameter-variant",
