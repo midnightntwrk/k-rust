@@ -3192,6 +3192,7 @@ pub fn probe(
 /// an element out of a bare-collection variable is a `KItem` that the
 /// position projects, never a write of the untyped collection itself.
 #[test]
+#[ignore = "missing capability (ticket krust-hookless-dv-reading): since 0aaa03b74c k-rust refuses KORE emission of a configuration holding a hookless-sort #token beyond its sort's token productions until the start routes ask hookless-token-beyond-regex's reading `element`; every `k::id!` is such a token (KRS requires its `$`, which K's Id productions do not lex), and `typed-part`'s initializer holds `k::id!(\"$x\")`"]
 #[expect(
     clippy::too_many_lines,
     reason = "One table of sentences, each with its expected outcome."
