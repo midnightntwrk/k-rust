@@ -5327,9 +5327,10 @@ fn defined_arm(
 /// `term = v` holds in every model. Where `v` applies no function symbol and `ceil_term` derives
 /// no obligation for it (constructors, injections, domain values, collections whose keys and
 /// elements are shown apart), `v` is defined, so `\ceil(term)` holds: the value is the witness.
-/// No `total` or `functional` claim of a function is read for it, so the decision stands in a
-/// definition from which such claims were withdrawn (kink's claim-free mutants), which is where
-/// the bounded steps leave the most atoms open: the operand a short circuit discards applies a
+/// The evaluation is the simplifier's own: it reads the claims the definition states, as every
+/// evaluation does, and needs none it does not state. So the decision stands where claims were
+/// withdrawn (kink's claim-free mutants), resting on the equations alone, which is where the
+/// bounded steps leave the most atoms open: the operand a short circuit discards applies a
 /// function no longer declared `total`, and its definedness is part of the value
 /// (`crate::deferred`).
 ///
