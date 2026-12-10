@@ -73,7 +73,8 @@
 //     (EXACT_STRICT_DEFAULT, lane STRICTFORM; ruling (B) at c291, whose ticket
 //     E5-SCHEMA-EXACT-STRICT-DEFAULT the form settled). --check fails a held control whose strict block
 //     states the values with no [default_end] beside it.
-//   - Exemptions (EXEMPT below): none at the sweep.
+//   - Exemptions (EXEMPT below): none at the sweep; c403 since K177 (a set variable in the right side
+//     makes the step reach every element of the written term, so the count parts no end).
 // What the criterion does not reach: a start-written counted term whose being one element a rule's
 // left side or condition asks of two occurrences after a step. It is no syntactic fact of the text,
 // and stays the argument's.
@@ -102,7 +103,10 @@ export const T03 = "kk:t03-applied-rule-blocks";
 
 // Controls the criterion names whose argument rules the count out, each with the reason. Keyed by
 // the control's directory name.
-export const EXEMPT: Record<string, string> = {};
+export const EXEMPT: Record<string, string> = {
+  "c403-setvar-rhs-only":
+    "K177: r = a => \\and(b, @X) under t411's model-condition asks, at each valuation {e} with e an element of b, every element of a for a successor in {e}, so every element of a steps to every element of b and the finals are all of b's elements in every model, whatever a's and b's counts (end.toml's argument)",
+};
 
 type P = any;
 

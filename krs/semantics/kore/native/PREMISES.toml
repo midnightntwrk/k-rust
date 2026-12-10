@@ -1232,6 +1232,9 @@ unstg7-meet-pair-whole-unnamed = ["kequal"]
 # C446: an axiom \top{R}() read (it states nothing: every structure satisfies it), not held unread
 # by the split gate.
 c446-top-axiom-unread = ["ml-meaning"]
+# K175 (DEEPREVIEW R035a-05): a \top overload attribute naming two members of one signature records
+# the family (t407 (1)'s strict "below": both uncovered, the family closed, overload-equal).
+k175-top-family-same-signature-unread = ["defaults"]
 # SINGLESA: kk:t312-eq-exists-unconfined (3)'s vacuous binder and kk:t750-element-variable's witness
 # of \exists Y. Y = X.
 t312-binder-as-condition-taken = ["ml-meaning"]

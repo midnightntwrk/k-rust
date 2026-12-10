@@ -2564,9 +2564,11 @@ module KORE-NATIVE
   //   - in the right side, KK-SETVAR-RHS (t411's own text, a(@X) => b(@X)). R's set then varies
   //     with the valuation: every valuation's instance is required (at @X = {n}, a(n) steps into
   //     b(n)), and the closure also admits an instance at a larger valuation (a(n) to b(m), at
-  //     {n, m}), so the step is not fixed by the text; and at @X = {} R's set may be empty while
-  //     L's is not, so the theory may have no model. Neither the successors nor that test are
-  //     computed.
+  //     {n, m}), so the step is not fixed by the text. At a valuation where R's set is empty the
+  //     axiom's left side is empty too, since every rewrite axiom enters restricted by \ceil(R)
+  //     (kk:t02-step-successors [ruling.kore] (3)), so that instance asks nothing (K177:
+  //     native/controls/c403-setvar-rhs-only, a => \and(b, @X), whose default end is the finals
+  //     b). The successors are not computed.
   //   - in the left side, where every free occurrence is reached from L's root through symbol
   //     applications and \and alone (a(@X) => b, c(@X, @X) => b, \and(c(@X), @Y) => b; KDALSET,
   //     rule [t411-model-condition-positive]): R is free of set variables, so its set is one set at
@@ -3907,14 +3909,22 @@ module KORE-NATIVE
   // valuation. Its attribute still names a family, Q and P its members (t407 [ruling.kore] (2): the
   // members are the arguments of a symbol-overload{}() attribute, whatever its axiom's form), and
   // coverage is what an axiom's left side writes there, so the \top axiom covers no argument of Q.
-  // Read under the same guards as ovlAxiom's (two non-function heads, ctorSym, of one result sort,
-  // the signatures different; a claim is not read, factsOf), it records ovlMember of each and the
+  // Read under ovlAxiom's guards but one (two non-function heads, ctorSym, of one result sort; a
+  // claim is not read, factsOf), it records ovlMember of each and the
   // link-only fact ovlLink(Q, P), not ovlPair: no restriction is written, so no rule that reads
   // the restriction (section 4's, through ovlLinked) takes the pair. The link joins the family
   // (ovlFamily reads both), so ovlAllRead, ovlFamClosed and ovlFamOpen decide such a family as they
   // decide one whose overload axioms are written, its meets read on the members' sorts alone. A
   // member so read is one of ovlBoth's: two members that no overload axiom links are apart by no
   // fact (rule [t407-family-apart-uncovered]), as at a written family.
+  // The guard it does not share is ovlAxiom's "the signatures different" (K175, DEEPREVIEW
+  // R035a-05): no entry states it of a family. t407 [ruling] (1)'s "below" is strict (the definition
+  // it cites says strictly less; read reflexively, every production would cover all its own
+  // arguments and none would be uncovered), so of two members of one signature neither is more
+  // specific than the other, every argument of each is uncovered, and the family is closed under
+  // meets at their one tuple: overload-equal, the pick there, is read of it as of any closed family
+  // (native/controls/c446-inj-ctor-overload: c apart from inj{S,T}(a), the finals c). ovlAxiom's
+  // guard concerns a written equation, Q(..) = P(..) at one signature, and is not judged here.
   syntax Facts ::= ovlTopRecord(Facts, KorePattern, List) [function, total, symbol(ovlTopRecord)]   // .., the sentence, its attributes
                  | ovlTopAttrs(Facts, List)              [function, total, symbol(ovlTopAttrs)]
   rule ovlTopRecord(Fa, \top { _:KoreSort } ( ), L) => ovlTopAttrs(Fa, L)
@@ -3925,7 +3935,6 @@ module KORE-NATIVE
     => ovlTopAttrs(facts(Fu, Di |Set SetItem(ovlLink(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy), L)
     requires N ==K #token("symbol-overload", "KoreId") andBool Q =/=K P
              andBool ctorSym(Sy, At, Q) andBool ctorSym(Sy, At, P) andBool sameResult(Sy, Q, P)
-             andBool ovlSorts(Sy, P) =/=K ovlSorts(Sy, Q)
   rule ovlTopAttrs(Fa, ListItem(_) L) => ovlTopAttrs(Fa, L) [owise]
   // The injection symbols the axiom's left side writes, one item each (kk:t841-several-sort-
   // injections [ruling] (2): an application written inj{..}(..) is an application of the symbol

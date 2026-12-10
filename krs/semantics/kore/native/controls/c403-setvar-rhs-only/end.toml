@@ -6,45 +6,73 @@ module = "C403-SETVAR-RHS-ONLY"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
-KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; added sentences leave a text with no
-model at @X = {} with none, and the ticket reads none of them.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it keeps every model below (S's
+elements are a's and b's).
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none; one rewrite axiom r = a => \and(b, @X), the set variable @X free in its
 right side alone, with no priority attribute. The start is a.
-The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
-(parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r
-holds at every valuation of @X. At @X = V r states that a's element has a successor in b's set met
-with V. At V = {} that set is empty, so r states that a's element has a successor in no set: no
-interpretation satisfies r, and the text has no model. That end is a test of the theory over every
-valuation of @X, the empty set included, which kore.k does not make.
-Why no point parts it. A sentence with a set variable holds at every assignment of a set of
-elements of the variable's sort to it, the empty set among them (kk:t91-set-variable-lemmas,
-settled; native/controls/c3621-rename2-setvar-eq-arg reads an equation so). r is such a sentence
-under both readings of kk:t411-rewrite-free-set-variable: model-condition makes it a rule of the
-step, and outside-step makes it no rule of K's step while the axiom still holds (t411's readings
-part the closure, not whether the written axiom holds). At @X = {}, \and(b, @X) denotes nothing, and
-r, a => \next of it (introduction-to-matching-logic.tex:1965-1970), asks every element of a to have a
-successor in the empty set; a denotes one element by its written axiom, and at least one under each
-reading of kk:t400-ctor-functional, so no interpretation satisfies r. The text has no model whatever
-the readings, and no open point bears: the end is nomodel, naming the settled entry that states the
-set variable's range, kk:t91-set-variable-lemmas.
+The point. r is of kk:t411-rewrite-free-set-variable's form: a rewrite axiom one of whose free
+variables is a set variable. It holds at every set @X can denote, the empty set among them
+(kk:t91-set-variable-lemmas; kk:t02-step-successors [ruling.kore] (2)). By kk:t02-step-successors
+[ruling.kore] (3), settled, every written rewrite axiom enters the theory restricted by its right
+side's definedness, keyed on the kind of sentence: r enters as
+\rewrites(\and(a, \not(A_p), \ceil(\and(b, @X))), \and(b, @X)), and A_p is \bottom, r being S's one
+rewrite axiom. Nothing in t02 exempts an axiom with a set variable from (3). So at a valuation V of
+@X that holds no element of b, \ceil(\and(b, V)) is empty, the left side is empty, and r asks
+nothing; at a V that holds b's element, r asks a's element to have a successor in {b's element}.
+(Until K177 this argument read r as written at V = {}, asking a's element for a successor in the
+empty set, and so found no model under every reading. That is the instance t02 (3) excludes.)
+Under model-condition (the registry's default, parameter rewrite-free-set-variable): the closure at
+S holds as the condition that every step at S is an instance of a restricted axiom at some
+valuation, set variables included. Take S = {ea, eb}, a = {ea}, b = {eb}, the one step ea to eb.
+The one-value sentences, the apartness and the no junk hold; restricted r holds at every V (above:
+at V with eb it asks ea to step into {eb}, which it does); and the step ea to eb is r's instance at
+V = {eb}, while eb lies in no restricted left side (within a, apart from b), so the closure holds. So
+the text has a model. In every model a and b are one element each, a's element steps into b's (the
+instance at V = {b's element}), and the closure lets it step nowhere else, since every instance's
+right side \and(b, V) lies within b's one element; b's element has no step. So a reaches b's element
+and stops there (kk:t06-final-configuration): the finals b in every model, the [default_end]
+below. R's set never exceeds b's one element, so no cross step varies between models (unlike t411's
+own a(@X) => b(@X)).
+Under outside-step: r is no rule of K's step and enters neither t02's (1) nor (2), but it still
+holds at every valuation, so at V = {b's element} (restricted or as written) it requires a's element
+to have a successor in {b's element}. The closure at S, formed over S's other rewrite axioms, of
+which there are none, is \bottom and denies every step (kk:t02-step-successors [ruling.kore] (2)):
+the text has no model (t411's outside-step answer; Q46 (a)). That no model is the [[p3]] record
+below, under that reading.
+The readings part the end (finals b against no model), so the strict end is open on
+kk:t411-rewrite-free-set-variable. The count's points do not bear. Under kk:t400-ctor-functional's
+at-least-one (and the readings of kk:t397-functional-attribute-alone and
+kk:t493-injective-attribute-alone that state no at-most bound) the at-most part of a's and b's
+written one-value axioms is set aside, so each may denote several elements. Under model-condition
+each element e of b still gives r's instance at V = {e}, which asks every element of a to have a
+successor in {e}; so every element of a steps to every element of b, and, by the closure, to
+nothing else. b's elements are apart from a's (the written apartness), so none steps. The finals
+are then all of b's elements in every model, whatever its count: the finals b. (This is where r
+differs from a rule a => b with no set variable, which asks each element of a for some successor in
+b, so that two models may reach different elements; native/tools/countopen.ts's rule 1 names that
+case, and lists this control in its EXEMPT with this reason.) Under outside-step the text has no
+model whatever the counts, since the closure denies every step.
 What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
 variable only passes beside the left side; a set variable free in a right side is not read, and
 the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-native/TICKETS.toml), but since SINGLESA3 that is not reached: its whole-text check at the empty set
-(rule [t91-set-variable-empty]) finds r's right side empty there and a's set not, and answers this
-no model before the rules are read. Until the end was stated by meaning (k-rust-a8's ruling of
-2026-12-01: a ticket is never an end) this control expected that ticket. A reader that took the right side as the rule of its other conjunct, the left side's reading
-carried over, would end {b}.
+native/TICKETS.toml). That is no value, and the finals b are owed until kore.k reads this form.
 '''
 
 [[end]]
-nomodel = ["kk:t91-set-variable-lemmas"]
+open = ["kk:t411-rewrite-free-set-variable"]
 
-# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
-# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[default_end]
+finals = ["Lblb{}()"]
+defaults = { rewrite-free-set-variable = "model-condition" }
+
+# P3_READING (a8, 2026-12-11, DEEPREVIEW K177 / C042b-01): under t411's outside-step the text has
+# no model, as this file's argument ("Under outside-step") shows: t02 (2)'s closure at S, formed
+# over no rule, denies the step r's instance at {b's element} requires. Until K177 this record was
+# under = "strict", naming kk:t91-set-variable-lemmas, from r read as written at @X = {}.
 [[p3]]
-nomodel = ["kk:t91-set-variable-lemmas"]
-under = "strict"
+nomodel = ["kk:t02-step-successors", "kk:t411-rewrite-free-set-variable"]
+under = "reading"
+point = "kk:t411-rewrite-free-set-variable"
+reading = "outside-step"
 evidence = "argued"
