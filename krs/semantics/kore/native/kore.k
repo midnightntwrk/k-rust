@@ -1800,7 +1800,7 @@ module KORE-NATIVE
        <stated> _ => statedOf(Ax) </stated>
        <symbols> Sy </symbols>
        <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] [ gr2Key <- gr2Cands(statedOf(Ax), rulesOf(Ax), At, Sy) ]
-                            [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ] </attrs>   // GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6; the closed subsort relation t100 (2)'s split reads (unitSubOf, "the unit law")
+                            [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ] [ convLowsKey <- pairLows(subPairs(statedOf(Ax) rulesOf(Ax)), .Set) ] </attrs>   // the sorts with a written supersort, which t406 (5)'s split reads (convFormed, section 3); GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6; the closed subsort relation t100 (2)'s split reads (unitSubOf, "the unit law")
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
   // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
@@ -5695,7 +5695,8 @@ module KORE-NATIVE
   rule unitEquates(_) => false [owise]
   // The conventions' laws of t406 (5) (the criterion's last item above): equatedSym(F) at each
   // symbol F declared by a symbol or hooked-symbol sentence (convDecl; an alias sentence is neither)
-  // that carries assoc{}(), comm{}() or idem{}(), whatever its shape. Alternative (MUTATIONS.toml
+  // that carries assoc{}(), comm{}() or idem{}() at a shape of t406 (5) (ii) or c : S, S -> S for at
+  // least one of them (convFormed, below). Alternative (MUTATIONS.toml
   // t406-conv-law-equated-dropped): the rule gives false, the criterion counting the unit law and
   // the written equations only, as before CONVLAW.
   syntax Set ::= convEquated(Map, Map, List)          [function, total, symbol(convEquated)]   // symbols, attributes, symbols to visit
@@ -5706,7 +5707,7 @@ module KORE-NATIVE
   rule convEquated(Sy, At, ListItem(F:KoreSymbolId) L)
     => #if convLawAt(Sy, At, F) #then SetItem(equatedSym(F)) #else .Set #fi |Set convEquated(Sy, At, L)
   rule convEquated(Sy, At, ListItem(_) L) => convEquated(Sy, At, L) [owise]
-  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)
+  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F) andBool convFormed(Sy:Map [ F ] orDefault F, At, F, At:Map [ unitSubKey ] orDefault unitSubKey, At:Map [ convLowsKey ] orDefault convLowsKey)
     requires F in_keys(Sy)
   rule convLawAt(_, _, _) => false [owise]
   rule convNamed(At, F:KoreSymbolId)
@@ -5714,6 +5715,55 @@ module KORE-NATIVE
        orBool symHasNamed(At, F, #token("idem", "KoreId"))
   rule convDecl(sym(_, _, _, _)) => true
   rule convDecl(_) => false [owise]
+  // t406 (5)'s (i)/(ii) split, as t100 (2)'s for unit (k-rust-a8's ruling of 2026-12-11, Q29 (a)):
+  // at a declaration c : A1, .., An -> C with no sort parameters where no form of a law is a
+  // well-sorted sentence, the attribute states nothing (its information corresponds to no axiom that
+  // could be declared, kore-syntax.md:223-228) and c heads no law of it, so it is no law cell. A
+  // form puts patterns of C, or of a sort at or below an argument sort (an argument of sort A takes a
+  // pattern of A or, through inj, of a sort below A), at c's arguments, both sides of sort C.
+  //   - comm exchanges two operands, each then standing at both positions: (i) where n < 2, or no two
+  //     argument sorts have a sort at or below both;
+  //   - assoc nests a c-term, of sort C, as an operand: (i) where n < 2, or C is at or below no
+  //     argument sort;
+  //   - idem equates c(K, .., K) with K: (i) where n = 0, or no sort is at or below every argument
+  //     sort and C.
+  // Each attribute is tested alone, and c is a law cell where any it carries is not at (i). A
+  // sort-parametric declaration is never at (i). The relation is the closed subsort relation of the
+  // scope (unitSubKey, as t100 (2)'s test reads it), and the sorts a common lower sort is sought among
+  // are the argument sorts, C and every sort with a written supersort (convLowsKey; a sort below
+  // another in the closed relation has one), each tried, so the test reads no Set's order. Where
+  // either is not in the attribute map every shape is read as of (ii) (the sound side: the point
+  // open). The tests are necessary conditions of a form, set narrow: a shape they do not place in (i)
+  // stays open. Alternative (MUTATIONS.toml t406-shape-no-form-law-cell): every shape a law cell, as
+  // before Q29.
+  syntax KItem ::= "convLowsKey" [symbol(convLowsKey)]
+  syntax Bool ::= convFormed(KItem, Map, KoreSymbolId, KItem, KItem)  [function, total, symbol(convFormed)]   // F's entry, attributes, F, unitSubKey's entry, convLowsKey's entry
+                | convFormOf(String, KItem, KItem, KItem)             [function, total, symbol(convFormOf)]   // the law, F's entry, the relation, the lower sorts
+                | convCommPair(KoreSorts, List, Set)                  [function, total, symbol(convCommPair)]  // argument sorts, candidates, relation
+                | convCommWith(KoreSort, KoreSorts, List, Set)        [function, total, symbol(convCommWith)]
+                | convBelowAll(List, List, Set)                       [function, total, symbol(convBelowAll)]  // candidates, the sorts each is to be at or below, relation
+                | convAtOrBelow(KoreSort, List, Set)                  [function, total, symbol(convAtOrBelow)]
+  syntax List ::= convSortList(KoreSorts)                             [function, total, symbol(convSortList)]
+  rule [t406-shape-no-form]: convFormed(D:KItem, At:Map, F:KoreSymbolId, Rel:KItem, Lo:KItem) => (symHasNamed(At, F, #token("assoc", "KoreId")) andBool convFormOf("assoc", D, Rel, Lo)) orBool (symHasNamed(At, F, #token("comm", "KoreId")) andBool convFormOf("comm", D, Rel, Lo)) orBool (symHasNamed(At, F, #token("idem", "KoreId")) andBool convFormOf("idem", D, Rel, Lo))
+  rule convFormOf("assoc", sym(.KoreSortVars, As:KoreSorts, C:KoreSort, _), Rel:Set, _:List)
+    => size(convSortList(As)) >=Int 2 andBool unitArgFits(As, someSort(C), Rel)
+  rule convFormOf("comm", sym(.KoreSortVars, As:KoreSorts, C:KoreSort, _), Rel:Set, Lo:List)
+    => convCommPair(As, convSortList(As) ListItem(C) Lo, Rel)
+  rule convFormOf("idem", sym(.KoreSortVars, As:KoreSorts, C:KoreSort, _), Rel:Set, Lo:List)
+    => As =/=K .KoreSorts andBool convBelowAll(convSortList(As) ListItem(C) Lo, convSortList(As) ListItem(C), Rel)
+  rule convFormOf(_, _, _, _) => true [owise]
+  rule convCommPair(.KoreSorts, _, _) => false
+  rule convCommPair(`kore'Sorts`(A:KoreSort, As:KoreSorts), Ds, Rel) => convCommWith(A, As, Ds, Rel) orBool convCommPair(As, Ds, Rel)
+  rule convCommWith(_, .KoreSorts, _, _) => false
+  rule convCommWith(A:KoreSort, `kore'Sorts`(B:KoreSort, Bs:KoreSorts), Ds, Rel) => convBelowAll(Ds, ListItem(A) ListItem(B), Rel) orBool convCommWith(A, Bs, Ds, Rel)
+  rule convBelowAll(.List, _, _) => false
+  rule convBelowAll(ListItem(D:KoreSort) Ds, Xs, Rel) => convAtOrBelow(D, Xs, Rel) orBool convBelowAll(Ds, Xs, Rel)
+  rule convBelowAll(ListItem(_) Ds, Xs, Rel) => convBelowAll(Ds, Xs, Rel) [owise]
+  rule convAtOrBelow(_, .List, _) => true
+  rule convAtOrBelow(D:KoreSort, ListItem(X:KoreSort) Xs, Rel) => (D ==K X orBool subBelow(D, X) in Rel) andBool convAtOrBelow(D, Xs, Rel)
+  rule convAtOrBelow(_, ListItem(_) _, _) => false [owise]
+  rule convSortList(.KoreSorts) => .List
+  rule convSortList(`kore'Sorts`(A:KoreSort, As:KoreSorts)) => ListItem(A) convSortList(As)
   // The criterion's pairs, for kk:t396-ctor-attribute-alone's reading stated-laws-only (mutation
   // t396-stated-laws-only-taken; no rule of the decided defaults reads them, so they move no
   // answer). That reading's test is pairwise (t396 reason (4), "What 'a sentence equates
@@ -5767,7 +5817,8 @@ module KORE-NATIVE
   // The pairs of t406 (5)'s conventions' laws, at a symbol convLawAt marks (CONVLAW): at c : S, S -> S
   // the associativity and commutativity laws equate two c-terms, equatedPair(c, c), which withholds
   // c's one way and parts c from no other constructor; the idempotency law equates a c-term with a
-  // variable, equatedVar(c). At a declaration of another shape no form is stated and the point is
+  // variable, equatedVar(c). At a declaration of t406 (5) (i)'s shape convLawAt marks nothing (no
+  // law, Q29), so nothing is paired. At a declaration of another shape no form is stated and the point is
   // open, so the sentence is not read and may equate c's terms with any pattern of the sort:
   // equatedVar(c), as unitPaired gives at unitOther. Read only by stated-laws-only (the reading's
   // rules read these items), so the rule moves no decided default's answer.
@@ -13813,7 +13864,8 @@ module KORE-NATIVE
   // f itself, the argument patterns Ts and the whole premise P (its \in conjuncts are the left side's
   // patterns in kompile's form, any depth: f(g(c(X, Y))) is read as f(c(X, Y)) is), never their right
   // side (a law symbol there names a value and is matched against nothing). A law symbol (lawSym) is
-  // one convLawAt marks (section 3, rule [t406-conv-law-equated]) that carries no hook: a hooked
+  // one convLawAt marks (section 3, rule [t406-conv-law-equated]; never one of t406 (5) (i)'s shape,
+  // which heads no law, Q29) that carries no hook: a hooked
   // symbol's values are the hook's (kk:t405-hook-attribute (A)), and the matcher reads its terms in a
   // left side either as a collection pattern at every split of the value (section 12) or not at all
   // (ctorTerms' ticket, the gate's HOOK-LHS). Where f's equations apply no law symbol the application
@@ -19212,8 +19264,9 @@ module KORE-NATIVE
   //   - assoc{}(), comm{}() and idem{}() at c (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)):
   // a convention keyed on the attribute alone adds the law at c : S, S -> S, whatever axioms the
   // text writes (c(c(K1, K2), K3) = c(K1, c(K2, K3)), c(K1, K2) = c(K2, K1), \ceil(c(K, K)) ->
-  // c(K, K) = K), each applying c and variables only; at another shape the point is open, and c is
-  // mentioned for unitOther's reason. Rule [t405-conv-law-mentioned]. A written law is read by
+  // c(K, K) = K), each applying c and variables only; at a shape of its (ii) the point is open, and c
+  // is mentioned for unitOther's reason; at a shape of its (i) (convFormed, section 3; Q29) the
+  // attribute states nothing and mentions nothing, as at unitVoid. Rule [t405-conv-law-mentioned]. A written law is read by
   // mentionedOf as any stated axiom.
   //   - constructor{}() and injective{}() at c (a8's ruling 3 of 2026-11-30; kk:t396-ctor-attribute-alone,
   // kk:t493-injective-attribute-alone): their no-confusion and no-junk sentences apply c, so c is
@@ -19258,7 +19311,7 @@ module KORE-NATIVE
   // convDecl, section 3's criterion) is mentioned: the law applies it (above; CONVLAW).
   syntax Set ::= convMentioned(Map, Map, KoreSymbolId) [function, total, symbol(convMentioned)]   // symbols, attributes, F
   rule [t405-conv-law-mentioned]: convMentioned(Sy, At, F:KoreSymbolId) => SetItem(F)
-    requires F in_keys(Sy) andThenBool (convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F))
+    requires F in_keys(Sy) andThenBool (convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F) andBool convFormed(Sy:Map [ F ] orDefault F, At, F, At:Map [ unitSubKey ] orDefault unitSubKey, At:Map [ convLowsKey ] orDefault convLowsKey))
   rule convMentioned(_, _, _) => .Set [owise]
   // A symbol F declared with constructor{}() or injective{}() is mentioned (k-rust-a8's ruling 3 of
   // 2026-11-30: a symbol named by an attribute that adds a sentence counts). Under every reading of

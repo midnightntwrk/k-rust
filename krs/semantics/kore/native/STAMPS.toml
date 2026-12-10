@@ -28,12 +28,14 @@
 # t100 re-reviewed by ERRATA2B (2026-12-11, from main 9d381dbea5) at its (4)'s new sentence (k-rust-a8's
 # ruling: the errata only at no shape of (2) (i)): every t100 row restamped; the Rust rows that read
 # (4)'s condition on c carry the new gap as an open finding.
+# t100 restamped again and t406 stamped (new rows) by ERRATA2B for Q29 (a) (k-rust-a8, 2026-12-11): t100 (2)'s
+# last sentence hands assoc, comm and idem to t406 (5), whose (i)/(ii) split kore.k reads at convFormed.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn unit_no_confusion_form("
@@ -42,7 +44,7 @@ open = "(4) reads each alias application as what it denotes (00dc47dfde, 2026-12
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn carries_unit("
@@ -51,7 +53,7 @@ open = "(4) now also requires that c's declaration be of no shape of (2) (i) (k-
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "pub fn unit_no_confusion_under_sort_parameters("
@@ -59,7 +61,7 @@ encodes = "[ruling.kore] (4): a parametric variant (axiom{R}) is outside the for
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/silence.rs"
 item = "UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS"
@@ -68,7 +70,7 @@ open = "the doc says no ruling states what the variant states, but kk:t833-errat
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/unit_law.rs"
 item = "fn laws_of<'a>("
@@ -76,7 +78,7 @@ encodes = "[ruling.kore] (2): the unit law at c : S, S -> S whose declaration ca
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/boundary.rs"
 item = "let unit_repaired = |declared: &Declared<'_>|"
@@ -85,14 +87,14 @@ open = "unit_repaired holds at every unit{}-carrying declaration whatever its sh
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.t100-unit-law-pattern"
 encodes = "[ruling.kore] (2): the unit law holds of a rewrite axiom's left side, so c(a, e()) is a at a constructor c with unit{}(e())"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.a8-unit-undeclared-no-mark"
 encodes = "[ruling.kore] (4)'s condition on c: unit{}(e()) with e declared nowhere adds no mark, so (a)'s and (b)'s sentences there are facts"
@@ -100,7 +102,7 @@ open = "follows k-rust-a8's statement of 2026-11-30 (retiring KK-UNIT-UNDECLARED
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.a8-unit-undeclared-absent"
 encodes = "[ruling.kore] (2)'s law and (4)'s condition on c: a unit{}(e()) whose e is declared nowhere is read as absent, the symbol's other unit attributes read alone"
@@ -108,42 +110,42 @@ open = "follows k-rust-a8's statement of 2026-11-30, which yields to t100 as wri
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "kerr-errata-read"
 encodes = "the opposite of (4): t100's errata (and t35's) read as facts; its edit drops keptAxioms's leaving-out rule"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "t100-unit-law-pattern-unread"
 encodes = "the opposite of (2) at a rewrite axiom's left side: rule t100-unit-law-pattern never applies"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "kerr-unit-law-unread"
 encodes = "the opposite of (2): unit{}(e()) states nothing, so c(K, e()) is a term of its own"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "kerr-parametric-left-out"
 encodes = "the opposite of (4)'s 'never extended to a parametric variant': erratumOf's (a) and (b) rules read up to the axiom's sort parameters"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "judge-filter-before-expand"
 encodes = "the opposite of (4)'s alias reading (2026-12-01): the errata are found before aliases expand, so a sentence is judged by its spelling"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "unit-undeclared-marks-erratum"
 encodes = "an undeclared e still marks c at (4)'s condition (rule a8-unit-undeclared-no-mark gives markNamed), the reading t100 (4) as written states ('for any e')"
@@ -151,38 +153,68 @@ open = "its premise is k-rust-a8's statement of 2026-11-30, which yields to t100
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.t100-erratum-no-confusion-apart"
 encodes = "[ruling.kore] (4)(a): axiom{} \\not{S}(\\and{S}(c(X1, .., Xn), d(Y1, .., Ym))), either order of the conjuncts, no sort parameters and no sort arguments, the variables pairwise different element variables, c a symbol carrying unit{}(e()) of no shape of (2) (i) (each application's mark voided at its own symbol before the join)"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.t100-erratum-no-confusion-same"
 encodes = "[ruling.kore] (4)(b): axiom{} \\implies{S}(\\and{S}(c(X1, .., Xn), c(Y1, .., Yn)), c(\\and{S1}(X1, Y1), .., \\and{Sn}(Xn, Yn))), the inner pairs strictly in the order written, no sort parameters and no sort arguments, the variables pairwise different element variables, c carrying unit{}(e()) of no shape of (2) (i)"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.t100-erratum-unit-void"
 encodes = "[ruling.kore] (4)'s condition on c, its sentence of 2026-12-11: a symbol whose unit{}() is of a shape of (2) (i) (unitOf's unitVoid, over the scope's written subsort relation put into the errata context at judge) gives no mark, so a sentence of (a)'s or (b)'s form there is the fact it states"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "label"
 dependent = "KORE-NATIVE.t100-unit-shape-no-form"
 encodes = "[ruling.kore] (2) (i)'s sufficient condition: c declared with no sort parameters and exactly one unit{}(e()), e of no sort parameter and no argument, and no argument sort of c is, or is above, c's result sort, or none is, or is above, e's result sort, in the closed subsort relation; the shape is unitVoid, read by the step and by (4)'s errata"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
-narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
+narrow = "4c207ccd1b1bf274fe4067912d143ce0e0492c927620fc00d054cb944f88118e"
 kind = "mutation"
 dependent = "t100-erratum-any-shape"
 encodes = "the opposite of (4)'s sentence of 2026-12-11: the errata at a symbol carrying unit{}(e()) of any shape, (2) (i)'s included ('for any e' read as any shape)"
+
+# ---- kk:t406-ctor-algebraic-attribute -------------------------------------------------------------
+
+[[stamp]]
+entry = "kk:t406-ctor-algebraic-attribute"
+narrow = "f369804497508e367bef5eea200513f748701474e3f8a937e21a54bd99189af9"
+kind = "label"
+dependent = "KORE-NATIVE.t406-shape-no-form"
+encodes = "[ruling.kore] (5) (i)'s tests, each attribute alone: comm at n < 2 or no two argument sorts with a sort at or below both; assoc at n < 2 or C at or below no argument sort; idem at n = 0 or no sort at or below every argument sort and C; never at a sort-parametric declaration; read where the scope's closed subsort relation and its sorts with a written supersort are in the attribute map, every shape of (ii) otherwise"
+
+[[stamp]]
+entry = "kk:t406-ctor-algebraic-attribute"
+narrow = "f369804497508e367bef5eea200513f748701474e3f8a937e21a54bd99189af9"
+kind = "label"
+dependent = "KORE-NATIVE.t406-conv-law-equated"
+encodes = "[ruling.kore] (5): a symbol or hooked-symbol declaration carrying assoc{}(), comm{}() or idem{}() at a shape of (ii) or c : S, S -> S for at least one of them is a law cell (equatedSym), read by convEquated, convPaired and lawSym"
+
+[[stamp]]
+entry = "kk:t406-ctor-algebraic-attribute"
+narrow = "f369804497508e367bef5eea200513f748701474e3f8a937e21a54bd99189af9"
+kind = "label"
+dependent = "KORE-NATIVE.t405-conv-law-mentioned"
+encodes = "[ruling.kore] (5): the law a convention adds applies c, so c is mentioned, at the shapes convLawAt marks and at no shape of (i)"
+
+[[stamp]]
+entry = "kk:t406-ctor-algebraic-attribute"
+narrow = "f369804497508e367bef5eea200513f748701474e3f8a937e21a54bd99189af9"
+kind = "mutation"
+dependent = "t406-shape-no-form-law-cell"
+encodes = "the opposite of (5) (i): every shape a law cell, as before Q29"
 
 # ---- kk:t833-erratum-parametric-variant ----------------------------------------------------------
 

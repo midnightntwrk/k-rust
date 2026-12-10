@@ -2466,6 +2466,14 @@ misunderstanding = "A unit{}() of kk:t100-ctor-unit [ruling.kore] (2) (i)'s shap
   replace = '''rule [t100-unit-shape-no-form-unequated]: unitEquates(unitVoid) => true'''
 
 [[mutation]]
+id = "t406-shape-no-form-law-cell"
+misunderstanding = "KILLER-PENDING"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t406-shape-no-form]: convFormed(D:KItem, At:Map, F:KoreSymbolId, Rel:KItem, Lo:KItem) =>'''
+  replace = '''rule [t406-shape-no-form]: convFormed(D:KItem, At:Map, F:KoreSymbolId, Rel:KItem, Lo:KItem) => true orBool'''
+
+[[mutation]]
 id = "t100-erratum-any-shape"
 misunderstanding = "A sentence of kk:t100-ctor-unit [ruling.kore] (4)(a)'s or (b)'s form at a symbol c carrying unit{}(e()) whose declaration is of (2) (i)'s shape (no form of the unit law a well-sorted sentence) is left out of the theory as t100's erratum, (4)'s \"for any e\" read as any shape, as kore.k read it before ERRATA2B. Against t100 (4) as written since k-rust-a8's ruling of 2026-12-11: the errata's ground is the unit law, with which each is false; at a (2) (i) shape the attribute states nothing and no law stands, so the no-confusion sentences there contradict nothing and are the facts they state. The edit makes rule [t100-erratum-unit-void] keep the mark at unitVoid. native/controls/c5830-errata2b-t100-unit-void-apart-kept kills it: c at (U, U) : T carrying unit{}(e()), no attribute but that one on any symbol, every fact written, e apart from c by a sentence of (4)(a)'s form, r = check(e()) => found, start check(c(k(), k())): the theory as ruled keeps that sentence, r applies at no valuation, and the owed end is {check(c(k(), k()))}; taken, the sentence is left out, nothing states c(k(), k()) apart from e(), and the mutant does not give that value. MEASURED-PENDING"
   [[mutation.edit]]
@@ -9348,7 +9356,7 @@ id = "t406-conv-law-equated-dropped"
 misunderstanding = "CONVLAW: the criterion of kk:t396-ctor-attribute-alone's constructors-unless-equated (and of t493's and t801's injectivity-unless-equated) counts the written no-claim equations and the unit law only, as if assoc{}(), comm{}() and idem{}() alone added no sentence. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on each attribute alone adds its law at c : S, S -> S, a no-claim equation whose left side c heads, which counts as heading an equation as the unit law does (k-rust-a8's ruling of 2026-12-04). The edit makes rule [t406-conv-law-equated] answer false, so convEquated marks no symbol and a constructor carrying assoc{}() or comm{}() is read one way and apart from every other constructor. Controls that tell the two apart: native/controls/c4995-convlaw-assoc-ctor-apart-undecided and c4996-convlaw-comm-ctor-apart-undecided (start c(d, d), r = d => z; default end the conditioned list c(d, d) cut by d, and z under the \\ceil of c(d, d) meeting d): taken, c is apart from d, r does not apply, and the run answers the finals {c(d, d)}, a value the default leaves undecided (a model where c(d, d) is d steps to z). Measured at c4995 (kink-flow pair, head 9b6be0a746, 2026-12-04): killed by value, sole killer; head done({c(d, d) cut by d, z under the \\ceil}), mutant done({c(d, d)}). Measured at c4996 (CONVLAW2, 2026-12-04; kink-flow 8b98f27edf run --only t406-conv-law-equated-dropped --full --program c4996, at kdconvlaw 013e79bc16, main 1d04e55f83 merged, KRUST_GATE_Z3=system, nice 19): killed by value, sole killer, the implied kill expectation holds; head done({c(d, d) cut by d, z under the \\ceil}) (its expectation holds), mutant done({c(d, d)})."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)'''
+  find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F) andBool convFormed(Sy:Map [ F ] orDefault F, At, F, At:Map [ unitSubKey ] orDefault unitSubKey, At:Map [ convLowsKey ] orDefault convLowsKey)'''
   replace = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => false'''
 
 # t406-wie-conv-laws-unread is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
