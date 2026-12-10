@@ -5,7 +5,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1566; inside 863, outside 433, unjudged 270.
+# Programs: 1568; inside 863, outside 435, unjudged 270.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8021,6 +8021,22 @@ verdict = "inside"
 [[program]]
 id = "native/controls/c5656-floatinf3-zero-dividend-infinite-divisor"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c5670-p3cut4-gen-self-in-exists"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5670-P3CUT4-GEN-SELF-IN-EXISTS#2: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5670-P3CUT4-GEN-SELF-IN-EXISTS#5: SortB{}, Lbltt, Lblff" },
+]
+
+[[program]]
+id = "native/controls/c5671-p3cut4-gen-dv-plain"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C5671-P3CUT4-GEN-DV-PLAIN#2: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5671-P3CUT4-GEN-DV-PLAIN#5: SortB{}, Lbltt, Lblff" },
+]
 
 [[program]]
 id = "native/controls/c57-h3-keq-literals-apart"

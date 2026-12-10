@@ -14260,8 +14260,10 @@ module KORE-NATIVE
   rule eqUnmark(Vs:List, eqAll(L)) => eqAll(unmarkEach(L, Vs))
   rule addLv(lv(Ms, J), eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => lv(Ms memsOf(L, Q), J)
   rule eqValue(Cx, Sg, Stk, eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => memberVals(Cx, Sg, Stk, memsOf(L, Q))
-  rule writtenBy(eqAll(L), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
-    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqAll(L))))
+  // As at eqHolds (section 7, P3CUT4): the members' equations and Q's written no-confusion are all
+  // sentences of Th_R, so the value they give is entailed wherever the text has a model; no guard.
+  rule writtenBy(eqAll(L), Cx, Sg, Stk, _:KoreSymbolId, _, E:EqAx, _)
+    => oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqAll(L)))
 
   // The value at Vs: the members' right-side values at their valuations, taken together (meetEv).
   // Each member is an axiom of its own, f(Vs) = Qi under its premise, and the axioms of a theory
