@@ -7,11 +7,17 @@
 //! a kore.k edit that does, fails here at the first name that differs. The table's
 //! `first_line`s are not compared: every kore.k edit above a section moves its line, and
 //! `source_sections` derives it (KRS's ruling).
+//!
+//! The same comments also cite rules by label. Every label a comment of kore.k cites names a
+//! sentence of kore.k that carries it, so a comment never points at a deleted or renamed rule
+//! (`every_label_a_kore_k_comment_cites_labels_a_sentence`).
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use k_rust::outer::{
-    MIN_RULE_DASHES, SectionHeader, git_blob_id, section_headers, source_sections,
+    MIN_RULE_DASHES, SectionHeader, Sentence, git_blob_id, parse_with_comments, section_headers,
+    source_sections,
 };
 
 /// The header name of a text whose only comment, on its first line, is `comment`.
@@ -140,4 +146,113 @@ fn kore_k_has_exactly_the_sections_its_table_lists_in_order() {
                 )),
         );
     }
+}
+
+/// The labels the text of one comment cites: each `[x]` whose `x` is label-shaped (a lowercase ASCII
+/// letter, then lowercase ASCII letters, digits and `-`, with a `-` inside, as kore.k writes its
+/// rule labels). A `[[x]]` (a TOML table such as `[[end]]`) and a bracket holding any other
+/// character or shape (`[ruling.kore]`, a `[default]` of one word, `Sy [ D ]`, a class `[0-9]`)
+/// cite nothing. Only the comment's prose is read, a string,
+/// never K.
+fn cited_labels(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let mut cited = Vec::new();
+    let mut from = 0;
+    while let Some(found) = text[from..].find('[') {
+        let open = from + found;
+        from = open + 1;
+        if open > 0 && bytes[open - 1] == b'[' {
+            continue;
+        }
+        let Some(length) = text[open + 1..].find(']') else {
+            break;
+        };
+        let close = open + 1 + length;
+        if bytes.get(close + 1) == Some(&b']') {
+            continue;
+        }
+        let inner = &text[open + 1..close];
+        if label_shaped(inner) {
+            cited.push(inner);
+        }
+    }
+    cited
+}
+
+fn label_shaped(word: &str) -> bool {
+    word.contains('-')
+        && word.starts_with(|first: char| first.is_ascii_lowercase())
+        && !word.ends_with('-')
+        && word
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// The labels the sentences of the K text `input` carry (`rule [label]: ..`, as the outer parser
+/// reads a bubble's label), and each label its comments cite, with the comment's first line.
+/// A comment inside a bubble is the bubble's to read, so its citations are not seen here.
+fn labels_and_citations(source: &str, input: &str) -> (BTreeSet<String>, Vec<(u32, String)>) {
+    let (file, comments) = parse_with_comments(source, input).unwrap();
+    let labels = file
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Bubble(bubble) => bubble.label.clone(),
+            _ => None,
+        })
+        .collect();
+    let citations = comments
+        .iter()
+        .flat_map(|comment| {
+            let text = &input[comment.span.start.offset..comment.span.end.offset];
+            cited_labels(text)
+                .into_iter()
+                .map(|label| (comment.span.start.line, label.to_owned()))
+        })
+        .collect();
+    (labels, citations)
+}
+
+#[test]
+fn a_comment_cites_a_label_by_a_bracketed_label_shaped_word() {
+    let input = "module A\n  // rule [a-b] holds; [ruling.kore], [default], [[end]], [x-y]], [0-9] and [ c-d ] cite nothing\n  rule [a-b]: foo => bar\n  rule baz\n  // in the bubble: [e-f]\n  => qux\n  // [c-d] is cited, /* [g-h] */ too\n  /* [i-j] */\nendmodule\n";
+    let (labels, citations) = labels_and_citations("cite.k", input);
+    assert_eq!(labels, BTreeSet::from(["a-b".to_owned()]));
+    assert_eq!(
+        citations,
+        [
+            (2, "a-b".to_owned()),
+            (7, "c-d".to_owned()),
+            (7, "g-h".to_owned()),
+            (8, "i-j".to_owned()),
+        ]
+    );
+}
+
+/// Every label a comment of kore.k cites (outside a bubble) labels a sentence of kore.k or of the
+/// syntax module it requires, so no comment names a rule that was deleted or renamed.
+#[test]
+fn every_label_a_kore_k_comment_cites_labels_a_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore/native");
+    let mut labels = BTreeSet::new();
+    let mut citations = Vec::new();
+    for name in ["kore.k", "kore-syntax.k"] {
+        let input = std::fs::read_to_string(root.join(name)).unwrap();
+        let (found, cited) = labels_and_citations(name, &input);
+        labels.extend(found);
+        if name == "kore.k" {
+            citations = cited;
+        }
+    }
+    let dangling: Vec<String> = citations
+        .iter()
+        .filter(|(_, label)| !labels.contains(label))
+        .map(|(line, label)| format!("kore.k:{line} [{label}]"))
+        .collect();
+    assert!(
+        dangling.is_empty(),
+        "{} label citations in kore.k's comments name no sentence's label: {dangling:#?}",
+        dangling.len()
+    );
 }

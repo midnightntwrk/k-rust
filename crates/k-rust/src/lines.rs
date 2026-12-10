@@ -17,7 +17,7 @@
 /// one in table order that a text starts (or ends) with is the longest; [`terminator_at`] relies
 /// on it, as do the scanner, which finds the terminator a `$`-anchored match ends with, and the
 /// generated C runtime, which reads the same order.
-pub(crate) const LINE_TERMINATORS: [&str; 8] = [
+pub const LINE_TERMINATORS: [&str; 8] = [
     "\r\n", "\n", "\r", "\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}",
 ];
 
@@ -27,14 +27,14 @@ pub(crate) fn starts_terminator(character: char) -> bool {
 }
 
 /// Whether `byte` may be the first byte of a line terminator: the first byte of the UTF-8
-/// encoding of a character [`starts_terminator`] holds of.
-pub(crate) fn may_start_terminator(byte: u8) -> bool {
+/// encoding of a character that starts a line terminator in [`LINE_TERMINATORS`].
+pub fn may_start_terminator(byte: u8) -> bool {
     matches!(byte, b'\n'..=b'\r' | 0xC2 | 0xE2)
 }
 
 /// The longest line terminator `text` has at byte `index`, if any. It does not ask whether
-/// `index` is itself inside a terminator (see [`ends_line`]).
-pub(crate) fn terminator_at(text: &str, index: usize) -> Option<&'static str> {
+/// `index` is itself strictly inside a longer terminator (such as the `\n` of `\r\n`).
+pub fn terminator_at(text: &str, index: usize) -> Option<&'static str> {
     let rest = text.as_bytes().get(index..)?;
     LINE_TERMINATORS
         .into_iter()

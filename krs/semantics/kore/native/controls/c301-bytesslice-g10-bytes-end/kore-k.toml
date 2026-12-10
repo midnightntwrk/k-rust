@@ -7,7 +7,7 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: i2b's added one-value axiom states the one value the argument derives; no added sentence
-#   writes a Bytes value, so the ticket stands.
+#   writes another Bytes value, so the end derived below stands.
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
 #   with the constant LE declared with symbol'Kywd'{}("littleEndianBytes"), its KORE id
 #   LbllittleEndianBytes, the one kompile writes for that constant; i2b declared with
