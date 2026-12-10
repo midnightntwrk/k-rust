@@ -2340,7 +2340,7 @@ reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-fl
 # infinite-divisor), each decided, under kk:t144-float-comparisons's ends (float-infinity-token-order);
 # at two formats kk:t145-float-arith-two-formats's some-value keeps the one-format answer, its format
 # unnamed. N3EQ (2026-12-10) read infinite-operand at one format (c5130-c5133). N3EQ3 (2026-12-10)
-# reads the other three points (c5649, c5651-c5653, c5655) and two formats (c5134, c5655), and writes a
+# reads the other three points (c5649, c5651-c5653, c5655, c5656) and two formats (c5134, c5655), and writes a
 # token Infinity or NaN held as a value in its one spelling (a8's ruling of 2026-12-10, from c5134;
 # c5654 pins +Infinity, the d, D, f and F suffixes and NaNd): no
 # waiver of this family stands. An infinite dividend by a zero, t143's zero-divisor, keeps the

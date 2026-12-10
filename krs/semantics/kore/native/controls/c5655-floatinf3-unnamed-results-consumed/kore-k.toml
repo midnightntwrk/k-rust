@@ -4,8 +4,9 @@
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c5653-floatinf3-infinite-divisor's constructors go, c (of two F arguments) and d, with their
-#   one-value, no-confusion, injectivity and no-junk axioms, and sub hooked FLOAT.sub and op
+#   The text: constructors go, c (of two F arguments) and d, written as c5653-floatinf3-infinite-divisor
+#   writes go and c, with their one-value, no-confusion (each pair of the three), injectivity and no-junk
+#   axioms, and sub hooked FLOAT.sub and op
 #   hooked FLOAT.add, each function{}() and no total{}(), as K's text declares -Float and +Float
 #   (domains.md:1569), with no one-value axiom; go => c(sub(Infinity, Infinity), op(Infinity, 1.0f)) and
 #   c(X, Y) => d. Infinity is binary64's token and 1.0f a literal of binary32 (domains.md:1484-1490). No
