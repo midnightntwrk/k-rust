@@ -22,7 +22,7 @@ All line numbers of `domains.md` and the other builtin files are of K 7.1.337 (`
   - literals of different values are apart;
   - two literals of one value are one element.
 
-  The Int literals are an optional sign and one or more decimal digits, so "7", "07", "+7" and "+007" are one element (reason (11)). Bool has exactly `true` and `false` (reason (13)). A `\dv` of a String sort is its decoded string. K states no value of a Bytes literal (reason (12)). A `\dv` whose decoded string is no literal of its sort has no denotation, and no convention states anything of it. MINT.MInt is not ruled by t405.
+  The Int literals are an optional sign and one or more decimal digits, so "7", "07", "+7" and "+007" are one element (reason (11)). Bool has exactly `true` and `false` (reason (13)). A `\dv` of a String sort is its decoded string. A `\dv` of a Bytes sort is the bytes of its decoded string's code points, one byte per code point, and one whose decoded string holds a code point above 0xFF has no denotation (reason (12), as re-read 2026-11-30; before, this line said K states no value of a Bytes literal). A `\dv` whose decoded string is no literal of its sort has no denotation, and no convention states anything of it. MINT.MInt is not ruled by t405.
 - **The key is the attribute.** A convention applies by the hook attribute's string and the declaration's signature, never by a sort or symbol name, and never by which tool wrote the text (t405 [ruling.kore] (1)).
 - **The catalogue's hook-value entries** state each operation's values and its undescribed points (`form = "hook-value"`, `hook = [..]`). An undescribed point is ruled per hook, in that hook's own entry.
 
