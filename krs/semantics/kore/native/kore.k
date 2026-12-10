@@ -10803,12 +10803,15 @@ module KORE-NATIVE
   // arguments lie at sorts no set-aside cuts (njMcBase: a stated generator, as njBaseOne asks, applied
   // at sorts each of which carries a hook that is no collection's, or at none): such a sort is no
   // finPlainSort and no collection sort, so neither this rule nor the one above restricts it, and its
-  // carrier is M's, non-empty (kk:t192-sort-no-constructor (1)). So the cut composes with the cuts of
-  // the other sentences these rules set aside (the carriers cut together, the substructure the
-  // uncut carriers generate under the text's symbols): every element of S there is a generator's
-  // value or a member of a collection whose items came before it, so a generator's value, and S's
-  // part is not empty. At c5770 S's own no-junk sentence \or{S}(\exists X0. t(X0), u, \bottom) is
-  // set aside by the rule above, and the joint cut keeps it: S's carrier becomes t(C) and u.
+  // carrier is M's, non-empty (kk:t192-sort-no-constructor (1)). Where other sentences are set aside
+  // beside this one, the carriers are cut together (the substructure the uncut carriers generate
+  // under the text's symbols): every element of S there is a generator's value or a member of a
+  // collection whose items came before it, so a generator's value, and S's part is not empty
+  // whatever else is cut. That every other cut sort keeps an element there is the other rules'
+  // bases' to show (a base of the rule above may take a sort another sentence cuts); this rule
+  // does not show it. At c5770 S's own no-junk sentence \or{S}(\exists X0. t(X0), u, \bottom) is
+  // set aside by the rule above with the nullary base u, and the joint cut keeps it: S's carrier
+  // becomes t(C) and u.
   // The rule takes only the sentences the rule above does not (its three tests read again, the
   // second line of the guard), so the two are apart: where both would pass a sentence the rule above
   // takes it, and its own mutant (unstg1-nojunk-generated-dropped) is told apart where it was.
