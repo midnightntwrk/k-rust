@@ -47,5 +47,5 @@ c3932, c4751) no longer reach these rules since N1B, so this control is their ki
 open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllg{}(\dv{SortF{}}("NaNp24x8"))), \ceil{SortF{}, SortS{}}(Lblrt{}(\dv{SortF{}}("NaNp53x11"), \dv{SortI{}}("0"))), \ceil{SortF{}, SortS{}}(Lblmx{}(\dv{SortF{}}("NaNp53x11"), \dv{SortF{}}("1.0p24x8"))), \ceil{SortF{}, SortS{}}(Lbltn{}(\dv{SortF{}}("Infinityp53x11"))))']
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllg{}(\dv{SortF{}}("NaNp24x8"))), \ceil{SortF{}, SortS{}}(Lblmx{}(\dv{SortF{}}("NaNp53x11"), \dv{SortF{}}("1.0p24x8"))), \ceil{SortF{}, SortS{}}(Lblrt{}(\dv{SortF{}}("NaNp53x11"), \dv{SortI{}}("0"))), \ceil{SortF{}, SortS{}}(Lbltn{}(\dv{SortF{}}("Infinityp53x11"))))']
 defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
