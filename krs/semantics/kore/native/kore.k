@@ -1472,14 +1472,16 @@ module KORE-NATIVE
     => A ==K X andBool B ==K Y andBool orderedAnds(Xs, Ys, Zs)
   rule orderedAnds(_, _, _) => false [owise]
 
-  // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
-  // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
-  // symbol's (a sort and a symbol never share a name, section 1). unitMark gives markNamed where
-  // there is some such attribute, e declared in scope or not, markNone where there is none. The
-  // condition is keyed on the attribute's form, "for any e" (t100 [ruling.kore] (4) as written;
-  // k-rust-a8's ruling of 2026-12-11, BOUNDALIAS: the entries as written govern, so a8's statement
-  // of 2026-11-30 that an undeclared e makes the attribute state nothing here yields): an e declared
-  // nowhere is an e. Whether the attribute states the law is (2)'s question, read apart (unitOf).
+  // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, e a symbol declared in
+  // scope. A symbol's attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's
+  // unit{}() is no symbol's (a sort and a symbol never share a name, section 1). unitMark gives
+  // markNamed where some such attribute names a declared e, markNone where none does. An e declared
+  // nowhere marks nothing: a declaration whose every unit{}(e()) names one is a shape of t100 (2) (i)
+  // (e() is no pattern, so no form of the law is a sentence), where (4) makes no sentence an erratum
+  // (k-rust-a8's ruling of 2026-12-11, narrowing K005's "for any e"; rule
+  // t100-unit-undeclared-no-mark below). A declaration with a declared unit beside an undeclared one
+  // is no (2) (i) shape, and the declared one marks it. Whether the attribute states the law is
+  // (2)'s question, read apart (unitOf); the other shapes of (2) (i) are voided at erratumMark.
   // In (a) the mark of the two applications is joined (|M), so a unit at either symbol, in either
   // order of the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
@@ -1496,12 +1498,13 @@ module KORE-NATIVE
     => markIn(Sy, L, M |M markOf(E in_keys(Sy))) requires U ==K #token("unit", "KoreId")
   rule markIn(Sy, ListItem(_) L, M) => markIn(Sy, L, M) [owise]
   rule markOf(true)  => markNamed
-  // An attribute unit{}(e{}()) whose e is declared nowhere is still of (4)'s form, "for any e", so it
-  // marks its symbol (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, above), and a sentence of (a)'s
-  // or (b)'s form at it is t100's erratum. From 2026-11-30 until then it added no mark
-  // (a8-unit-undeclared-no-mark; mutation unit-undeclared-no-mark). markUnnamed is built by no
-  // rule; its rules keep the join total.
-  rule [t100-unit-any-e-marks]: markOf(false) => markNamed
+  // An attribute unit{}(e{}()) whose e is declared nowhere adds no mark: where it is the declaration's
+  // only kind of unit{}(), the shape is t100 (2) (i)'s, no law stands for (4)'s sentences to
+  // contradict, and they are the facts they state (k-rust-a8's ruling of 2026-12-11, ERRATA2B). From
+  // BOUNDALIAS until then it marked its symbol, (4)'s "for any e" read at every e (rule
+  // t100-unit-any-e-marks; mutation t100-undeclared-unit-marks). markUnnamed is built by no rule;
+  // its rules keep the join total.
+  rule [t100-unit-undeclared-no-mark]: markOf(false) => markNone
   rule markNone    |M M           => M
   rule markNamed   |M _           => markNamed
   rule markUnnamed |M markNamed   => markNamed
@@ -1655,8 +1658,8 @@ module KORE-NATIVE
   // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope states no law: c(K, e()) is no
   // pattern of the text, so no form of the law is a well-sorted sentence, t100 [ruling.kore] (2)(i),
   // where the attribute states nothing and c heads no unit law. unitBy reads it so, before the shape
-  // test. (It is still t100 (4)'s erratum condition, which is keyed on the form for any e: unitMark,
-  // section 3.) Before, it answered ticketUnitUndeclared (unitUndeclared; a8's ruling on KERR Q3,
+  // test. (Nor is it t100 (4)'s erratum condition, a (2) (i) shape: unitMark, section 3, rule
+  // t100-unit-undeclared-no-mark; k-rust-a8, 2026-12-11.) Before, it answered ticketUnitUndeclared (unitUndeclared; a8's ruling on KERR Q3,
   // 2026-11-27), which no rule builds now.
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]

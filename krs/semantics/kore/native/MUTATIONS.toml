@@ -7861,24 +7861,20 @@ misunderstanding = "A collection sort's unit is the symbol its unit{}() key name
   find = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem)'''
   replace = '''rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => #if R ==K roleUnit andBool notBool hasNamed({At:Map [ N ] orDefault .List}:>List, #token("unit", "KoreId")) #then noElem #else roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem) #fi'''
 
-# unit-undeclared-marks-erratum is retired (BOUNDALIAS, K005): its edit is now the rule. It read an
-#   attribute unit{}(e{}()) whose e is declared nowhere as marking its symbol at kk:t100-ctor-unit
-#   [ruling.kore] (4)'s erratum condition, against k-rust-a8's statement of 2026-11-30 (such an
-#   attribute names nothing and states nothing). (4) as written keys the condition on the form,
-#   "carries unit{}(e()), for any e", and no entry carries that carve-out; a8 ruled on 2026-12-11 that
-#   the entries as written govern, as at T100ALIAS, so the statement yields. kore.k's markOf now gives
-#   markNamed at an undeclared e (rule t100-unit-any-e-marks), and the old reading is the mutation
-#   unit-undeclared-no-mark below. Whether such an attribute states the law is t100 (2)'s question:
-#   e() is no pattern, so no form of the law is well sorted, (2)(i), and it states none (unitBy,
-#   unchanged).
+# unit-undeclared-marks-erratum is retired (BOUNDALIAS, K005), and unit-undeclared-no-mark (BOUNDALIAS's
+#   regression mutant, an undeclared e adding no mark) is retired with it (ERRATA2B, k-rust-a8's ruling of
+#   2026-12-11): its edit is now the rule. A declaration whose every unit{}(e()) names an e declared
+#   nowhere is a shape of kk:t100-ctor-unit [ruling.kore] (2) (i), where (4) makes no sentence an
+#   erratum, so markOf(false) gives markNone (rule t100-unit-undeclared-no-mark). K005's reading,
+#   (4)'s "for any e" at every e, is the mutation t100-undeclared-unit-marks below.
 
 [[mutation]]
-id = "unit-undeclared-no-mark"
-misunderstanding = "An attribute unit{}(e{}()) whose e is declared nowhere adds no mark at kk:t100-ctor-unit [ruling.kore] (4)'s erratum condition, as if it were absent, so the sentences of (4)(a)'s and (b)'s form at its symbol are read as the facts they state (k-rust-a8's statement of 2026-11-30, kore.k's reading from KDSMALL2 until BOUNDALIAS), against (4) as written, whose condition is the form 'carries unit{}(e()), for any e' (a8's ruling of 2026-12-11: the entries as written govern). A regression mutant, not a reading: no entry states the carve-out. The edit is rule [t100-unit-any-e-marks] (kore.k, markOf), giving markNone. native/controls/c2793-kdsmall2-unit-undeclared-facts kills it by value: its text is c99-kerr-t100-unit-unruled's with plus's unit naming the undeclared Lbly and without the no-junk axiom, start plus(x, x), rule x => .E; kore.k leaves the three sentences out as t100's errata, plus(x, x) is not stated apart from x, and under the defaults the end is c99's conditioned list; taken, \\not(\\and(plus(X0, X1), x)) is read as a fact, plus(x, x) is apart from x, and the mutant answers {plus(x, x)} (both answers measured 2026-11-30, SMALL2W, with the two readings exchanged). Measured at BOUNDALIAS (kink-flow run --full --prune off on c2793, c104 and c108): killed, c2793 by the answer projection; c104 distinguishes it by whole term only (under the mutant its sentences of (4)'s form are read rather than left out, which changes the theory's cells but not its answer {x}); c108 agrees (it holds no sentence of (4)'s form) [premise: errata]"
+id = "t100-undeclared-unit-marks"
+misunderstanding = "An attribute unit{}(e{}()) whose e is declared nowhere marks its symbol at kk:t100-ctor-unit [ruling.kore] (4)'s erratum condition, (4)'s 'for any e' read at every e (K005's reading, kore.k's from BOUNDALIAS until ERRATA2B), so the sentences of (4)(a)'s and (b)'s form there leave the theory as t100's errata, against (2) (i) and (4) as k-rust-a8 ruled on 2026-12-11: e() is no pattern, so no form of the law is a sentence, no law stands for those sentences to contradict, and they are the facts they state. The edit is rule [t100-unit-undeclared-no-mark] (kore.k, markOf), giving markNamed. native/controls/c2793-kdsmall2-unit-undeclared-facts kills it by value: c99-kerr-t100-unit-unruled's text with plus's unit naming the undeclared Lbly and without the no-junk axiom, start plus(x, x), rule x => .E; kept, \\not(\\and(plus(X0, X1), x)) states plus(x, x) apart from x and the end is {plus(x, x)}; taken, the three sentences are left out, plus(x, x) is not stated apart from x, and the run gives c99's conditioned list (both answers measured at BOUNDALIAS with the readings exchanged; this mutant's edit is the rule BOUNDALIAS measured). MEASURED-PENDING [premise: errata]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t100-unit-any-e-marks]: markOf(false) => markNamed'''
-  replace = '''rule [t100-unit-any-e-marks]: markOf(false) => markNone'''
+  find = '''rule [t100-unit-undeclared-no-mark]: markOf(false) => markNone'''
+  replace = '''rule [t100-unit-undeclared-no-mark]: markOf(false) => markNamed'''
 
 [[mutation]]
 id = "t815-not-valid-taken"
