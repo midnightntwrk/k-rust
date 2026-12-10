@@ -158,6 +158,22 @@ use unify::{Families, Unifier, computed};
 #[derive(Clone, Debug)]
 pub struct ValueClaims(Arc<Verdict>);
 
+impl ValueClaims {
+    /// Whether `self` and `other` produce identical runtime gate answers (same `tainted_symbols`,
+    /// `tainted_indexes`, and `pattern_tokens`).
+    pub(crate) fn same_gate_as(&self, other: &Self) -> bool {
+        match (self.0.as_ref(), other.0.as_ref()) {
+            (Verdict::Withheld, Verdict::Withheld) => true,
+            (Verdict::Checked(a), Verdict::Checked(b)) => {
+                a.tainted_symbols == b.tainted_symbols
+                    && a.tainted_indexes == b.tainted_indexes
+                    && a.pattern_tokens == b.pattern_tokens
+            }
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 enum Verdict {
     /// The check has not run, or is running: no claim is admitted.

@@ -128,6 +128,7 @@ pub fn corpus_run(manifest: &Path, mutations: &Path) -> (Value, bool) {
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,

@@ -128,7 +128,7 @@ pub(crate) fn eliminate_equated_variables(
                         TermKind::Variable(variable)
                             if variable.kind == VariableKind::Element
                                 && fresh.contains(variable)
-                                && value.attributes().ceil_free()
+                                && value.ceil_free()
                                 && value.attributes().variables.is_disjoint(&fresh) =>
                         {
                             Some((index, variable.clone(), value.clone()))
@@ -865,7 +865,7 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // the set's one opaque `\ceil`. The shape guard before it decides nothing of the value.
         Predicate::Ceil(term) | Predicate::Defined(term)
             if term.attributes().constructor_shape()
-                && (!term.holds_reading_pair_value() || term.attributes().ceil_free())
+                && (!term.holds_reading_pair_value() || term.ceil_free())
                 && term.attributes().constructor_claimed() =>
         {
             Truth::True

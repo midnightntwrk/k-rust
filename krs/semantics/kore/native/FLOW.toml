@@ -186,6 +186,9 @@ kind = "accepts"
 [run]
 determinacy = true
 executed_cells_only = true
+# Agreement pruning (kink-flow's README, "Agreement pruning") is off here: the layer-5 campaign runs
+# exactly the semantics it was measured under, and on this corpus pruning skips almost no run.
+prune = false
 
 # Owed values (kink-flow's README, "Owed values"; DECISIONS.md, "Mutation kills on owed values" (Q30)
 # and "Argued value end"): inside the boundary, a program whose default run's argued end is a value
@@ -540,12 +543,9 @@ reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WA
 # 75ce2b3a34 krun of T842W2's kcompile, answer.ts --expect) and c4281's expectation waiver is removed.
 # The mutant edits the split gate only, which c4281 no longer reaches, so it answers the same there:
 # a survivor, needing a killer, as c3980 before it (derived, not run).
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-unread-apart-set-aside-taken"
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, needs killer (T842W2): c4281 reaches its end nomodel(kk:t842-carrier-bound-nomodel) since rule t842-term-bound-nomodel decides it before any step, under this mutant too, so c4281 no longer tells it apart (as c3980 before it, since rule t842-carrier-bound-nomodel). Before T842W2 it rested on c4281's waived expectation: taken, the unread bound at D, apart from the closure of ys(z) and ys(w), is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answered the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; a killer is a text whose unread sentence, apart from the split's closure, leaves no model by a form no whole-text check reads, where kore.k keeps the ticket"
+# P3CUT5 (2026-12-10): the mutation and its waiver are retired; the edit is kore.k's own rule
+# [t423-condnf-unread] now (an unread sentence apart from the closure bears only through no model,
+# P3), and no killer is owed.
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -810,8 +810,8 @@ reason = "the premise b = d at the start k(b) is a fact the theory does not deci
 # t405's two integers end nomodel{t399, t405, t836}; WHOLEINJ-BC's probe names t836 alone. A waived
 # program still kills a mutant whose ends miss the ruling where its baseline meets reaches (kink-flow's
 # "A waived program's kill"), so by argument (unmeasured, T836NAME) the value-answering mutants these
-# controls killed (t330-distinct-taken, t330fix-narrowing-restored, wholeinj-ovl-zero-taken; and
-# ovlinj-unlisted-admitted until P3CUT3 retired it) keep their kills; kink.lock's recorded killers stand until its re-record.
+# controls killed (t330-distinct-taken, wholeinj-ovl-zero-taken; and ovlinj-unlisted-admitted until
+# P3CUT3 retired it, t330fix-narrowing-restored until P3CUT5 retired it) keep their kills; kink.lock's recorded killers stand until its re-record.
 # NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
 
 # NOMODEL_BY_KIND (2026-12-09, tracker 3.11 Q26): native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml's expectation waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED) lapsed: its document accepts kore.k's nomodel(S) for every non-empty S among the [[p3]] record's ids (expect.ts), and kore.k's ids are such a subset.
@@ -2719,10 +2719,7 @@ cites = "kk:t711-ctor-cycle-through-inj"
 ticket = "KK-EQ-SILENT"
 reason = "c5771's comparison through an injection, f() against s(inj{T,U}(f())): under t711's injection-inclusion and t710's generated the two are apart and the end is {other} (end.toml's argument); kore.k reads the cycle only at a start variable and answers the silent ticket at the unnamed value"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t330-ovl-fun-ctor"
-ticket = "KK-OVL-FN-NOCONF"
-reason = "c5777's point in kompile's full shape, capGas's injectivity written beside its overload axiom; end.toml argues the text has a model and the end {fin} under overload-equal; kore.k does not decide whether a written no-confusion and the overload equality leave a model and answers its ticket (T330FIX), as kompile's shape always writes that sentence"
+# P3CUT5 (2026-12-10): native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml's expectation
+# waiver (ticket KK-OVL-FN-NOCONF) lapsed: the guard that answered the ticket at a constructor
+# overloading a function with a written no-confusion established only that the text keeps a model
+# (P3), and is cut; kore.k gives the overload equality's value there and reaches c5775's end {fin}.

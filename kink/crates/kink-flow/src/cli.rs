@@ -73,7 +73,7 @@ macro_rules! usage_line {
          [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] \
          [--full [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
+         [--no-memo] [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
          FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
          [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow run \
          FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked] [--cache DIR] | kink-flow report \
@@ -815,6 +815,12 @@ const RUN_OPTIONS: &[VerbOption] = &[
     ),
     option("--no-memo", "read and write none of the warm path's memos"),
     option(
+        "--prune on|off",
+        "whether a program whose baseline run reads nothing a mutant changes is proved to agree \
+         without running it, and its pruned records read (default: [run] prune, else on); every \
+         verdict is the same either way",
+    ),
+    option(
         "--progress",
         "print a line on stderr as each phase starts and as each row is decided (also without \
          the flag when stderr is a terminal)",
@@ -1214,7 +1220,8 @@ impl Verb {
                  [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] \
                  [--lock FILE [--locked]] \
                  [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] \
-                 [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml \
+                 [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow \
+                 run FLOW.toml \
                  [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
                  [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]"
             }
@@ -3107,6 +3114,13 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 );
             }
             "--no-memo" if options.memo == MemoUse::On => options.memo = MemoUse::Off,
+            "--prune" if options.prune.is_none() => {
+                options.prune = Some(match args.next().map(String::as_str) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    other => return Err(format!("--prune {other:?}: expected on or off")),
+                });
+            }
             "--full" if options.schedule == ScheduleMode::FirstKill => {
                 options.schedule = ScheduleMode::Full;
             }

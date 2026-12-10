@@ -579,6 +579,11 @@ pub struct RunOptions {
     /// Whether the warm path's memos are used (`--no-memo`: [`MemoUse::Off`]; re-pin L1-4,
     /// [`crate::memo`]). Every run document, outcome record and lock is the same either way.
     pub memo: MemoUse,
+    /// `--prune on|off`: whether agreement pruning proves programs agree without running them
+    /// and reads the pruned records ([`crate::outcomes::OutcomeRecord::pruned`]); `None`: the
+    /// manifest's `[run] prune` ([`crate::FlowManifest::run_prune`]). Every verdict is the same
+    /// either way; `off` runs and records every program a mutation is asked on.
+    pub prune: Option<bool>,
     /// Which programs each mutation runs on: [`ScheduleMode::FirstKill`] (the default), the kill
     /// search, which stops at the first killing program; [`ScheduleMode::Full`] (`--full`), every
     /// comparable program in corpus order, so that each row holds every cell of the kill matrix
@@ -661,6 +666,7 @@ impl Default for RunOptions {
             cache: None,
             compile_workers: None,
             memo: MemoUse::default(),
+            prune: None,
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
@@ -733,6 +739,10 @@ struct Candidate<'r> {
     /// The `(module, index)` of every baseline sentence its cached coverage matches (k-rust
     /// `matched`, the record's `coverage.sentences`).
     matches: BTreeSet<(String, u64)>,
+    /// Whether `coverage.sentences` decoded without malformed or missing entries and the
+    /// coverage's `prune_seal` is the seal of the members pruning reads (fail-closed guard for
+    /// agreement pruning, C6: `results::prune_seal`).
+    matches_valid: bool,
     /// The `(module, index)` of every baseline sentence its cached coverage applies (k-rust
     /// `applied`, the record's `coverage.applied_sentences`; re-pin L2-1-tail): every candidate a
     /// step built of the sentence, defined or rolled back. Wider than `fired_by` (k-rust
@@ -742,6 +752,41 @@ struct Candidate<'r> {
     /// Hex `production_identity` of every baseline grammar production used when parsing this
     /// program (`record["parsed_productions"]`), for universal grammar-mutation ranking.
     parsed_productions: BTreeSet<String>,
+    /// Whether this program's baseline run ended at a declared incomplete end (a ticket).
+    has_ticket: bool,
+    /// Whether this program's baseline run is `comparable-prefix` or has an open observation
+    /// horizon (`observations.horizon` non-empty): must not be pruned because `survivor_horizons`
+    /// and `kink.lock` depend on the horizon payload.
+    open_horizon: bool,
+    /// The `(module, index)` of every baseline sentence speculatively matched in `note_tie` or
+    /// SMT summaries (`record["coverage"]["tie_matched"]`); `None` if absent (fail-closed).
+    tie_matched: Option<BTreeSet<(String, u64)>>,
+    /// Whether any `tie_matched` id had no baseline sentence (`true` if absent — fail-closed).
+    tie_matched_unmapped: bool,
+    /// Non-constructor symbols whose `total`/`functional` definedness/one-value claim the
+    /// baseline run relied on (`record["coverage"]["definedness_trusted"]`); `None` if absent.
+    definedness_trusted: Option<BTreeSet<String>>,
+    /// Whether baseline recorded any `short_circuit_readings` (or capability was off / field
+    /// absent — fail-closed `true`).
+    has_short_circuit_readings: bool,
+}
+
+impl Candidate<'_> {
+    /// Whether this candidate is provably unaffected by `plan` and may be pruned as `Agree`
+    /// without executing the mutant.
+    pub(super) fn pruned_by(&self, plan: &kink_campaign::PrunePlan) -> bool {
+        self.complete
+            && self.matches_valid
+            && !self.has_ticket
+            && !self.open_horizon
+            && plan.prunes(
+                &self.matches,
+                self.tie_matched.as_ref(),
+                self.tie_matched_unmapped,
+                self.definedness_trusted.as_ref(),
+                self.has_short_circuit_readings,
+            )
+    }
 }
 
 /// Baseline sentence-to-function-head and production-identity lookup tables used to rank
@@ -861,6 +906,39 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
             })
             .collect()
     };
+    let opt_sentences = |key: &str| -> Option<BTreeSet<(String, u64)>> {
+        let arr = record["coverage"].get(key)?.as_array()?;
+        let mut set = BTreeSet::new();
+        for sentence in arr {
+            set.insert((
+                sentence["module"].as_str()?.to_owned(),
+                sentence["index"].as_u64()?,
+            ));
+        }
+        Some(set)
+    };
+    let definedness_trusted = record["coverage"]
+        .get("definedness_trusted")
+        .and_then(Value::as_array)
+        .and_then(|arr| {
+            arr.iter()
+                .map(|v| v.as_str().map(str::to_owned))
+                .collect::<Option<BTreeSet<_>>>()
+        });
+    let strict_matches = opt_sentences("sentences");
+    // C6: what pruning reads is what the live run recorded, empty sets included, only where the
+    // coverage's seal is the seal of what it holds (`results::prune_seal`).
+    let sealed = crate::results::prune_seal(&record["coverage"])
+        .is_some_and(|seal| record["coverage"]["prune_seal"].as_str() == Some(seal.as_str()));
+    let matches_valid = strict_matches.is_some() && sealed;
+    let matches = strict_matches.unwrap_or_else(|| sentences("sentences"));
+    let open_horizon = record["class"] == "comparable-prefix"
+        || record.get("observations").is_some_and(|o| {
+            !o.is_null()
+                && o.get("horizon")
+                    .and_then(Value::as_object)
+                    .is_none_or(|h| !h.is_empty())
+        });
     Some(Candidate {
         index,
         id,
@@ -868,7 +946,8 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
         run_sha256: record["run_sha256"].as_str(),
         polls: record["polls"].as_u64(),
         complete: record["coverage"]["complete"].as_bool().unwrap_or(false),
-        matches: sentences("sentences"),
+        matches,
+        matches_valid,
         applies: sentences("applied_sentences"),
         parsed_productions: record["parsed_productions"]
             .as_array()
@@ -877,6 +956,18 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
             .filter_map(Value::as_str)
             .map(str::to_owned)
             .collect(),
+        has_ticket: crate::results::ends_incomplete(&row.row),
+        open_horizon,
+        tie_matched: opt_sentences("tie_matched"),
+        tie_matched_unmapped: record["coverage"]
+            .get("tie_matched_unmapped")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+        definedness_trusted,
+        has_short_circuit_readings: record["coverage"]
+            .get("has_short_circuit_readings")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
     })
 }
 
@@ -907,6 +998,14 @@ struct Stats {
     programs_from_cache: usize,
     /// Tier-1 records written.
     records_written: usize,
+    /// `run --verify`: the valid records re-proved against a live run of their program.
+    verified_records: usize,
+    /// `run --verify`: the (mutation, program) pairs agreement pruning would prune that a live
+    /// run compared, each checked to agree.
+    verified_pruned: usize,
+    /// `run --verify`: the records and pruned pairs no live run compared (the program's call
+    /// ended at a mutant-scope failure first): neither checked nor a mismatch.
+    unverified: usize,
 }
 
 /// One live campaign call of the kill search: the mutant's run, the call's baseline evidence
@@ -990,10 +1089,15 @@ struct Search<'a, 's> {
     try_killers: BTreeMap<String, String>,
     store: Store,
     stats: Stats,
+    /// The pruned records of the row being searched ([`Search::write_pruned`]), by the identity
+    /// they are written under: written when the row ends in no `error`, dropped where it does.
+    pending_pruned: Vec<(Sha256Digest, Vec<usize>, Option<EditWitness>)>,
     /// `run --verify`'s disagreements, for the run document's `mismatches`.
     mismatches: Vec<Value>,
     /// Which programs each mutation runs on ([`RunOptions::schedule`]).
     schedule: ScheduleMode,
+    /// Whether agreement pruning is on ([`RunOptions::prune`], else `[run] prune`).
+    prune: bool,
     /// The one candidate O holds while a cell of the kill matrix is asked alone
     /// ([`KillCells::cell`]); `None` for the search, whose O is every candidate. It changes only
     /// which programs O holds, never the floor of the bound of polls, which is the corpus's.

@@ -1069,7 +1069,7 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
         hook,
         arguments,
         HookOutcome::Unknown,
-        Totality::of(&symbol.attributes, sort_arguments),
+        Totality::of_symbol(symbol, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof)
 }
@@ -1125,7 +1125,7 @@ pub fn withheld_in_proof(
         hook,
         arguments,
         outcome,
-        Totality::of(&symbol.attributes, sort_arguments),
+        Totality::of_symbol(symbol, sort_arguments),
     )
     .filter(|chosen| chosen.withheld_in_proof))
 }
@@ -2084,6 +2084,7 @@ fn length_of(definition: &BackendDefinition, argument: &Term) -> Option<Term> {
             && candidate.argument_sorts == [sort]
             && definition.domain_kind(&candidate.result_sort) == Some(DomainKind::Int)
     })?;
+    symbol.note_definedness_trusted();
     Some(Term::application(
         symbol.clone(),
         Vec::new(),
@@ -2362,7 +2363,7 @@ fn evaluate_with_context(
         hook,
         arguments,
         &term.sort(),
-        Totality::of(&symbol.attributes, sort_arguments),
+        Totality::of_symbol(symbol, sort_arguments),
         definition.map(|definition| definition as &dyn DeclarationFacts<Sort = Sort>),
         Loaded {
             sort_graph,
@@ -3937,6 +3938,17 @@ impl Totality {
         }
     }
 
+    /// Like [`Self::of`], while noting `symbol` into coverage `definedness_trusted` whenever
+    /// its totality claim is positive.
+    #[must_use]
+    pub(crate) fn of_symbol(symbol: &crate::term::Symbol, sort_arguments: &[Sort]) -> Self {
+        let totality = Self::of(&symbol.attributes, sort_arguments);
+        if !matches!(totality, Self::Stated(false)) {
+            symbol.note_definedness_trusted();
+        }
+        totality
+    }
+
     /// Whether the symbol is total, asking kk:t397's reading where only `functional{}()` states
     /// it (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it,
     /// a strict run stops here, and work that must hold in every reading answers no.
@@ -3986,7 +3998,7 @@ impl ArgumentsDefined {
     fn of(arguments: &[Term]) -> Self {
         if arguments
             .iter()
-            .all(|argument| argument.attributes().ceil_free())
+            .all(|argument| argument.ceil_free())
         {
             Self::Stated(true)
         } else if arguments.iter().all(Term::ceil_free_under_hook_carries) {

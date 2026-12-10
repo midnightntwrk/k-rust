@@ -1,0 +1,76 @@
+# kink-flow mutation list for the sparse fixture (AGREEPRUNE2). Each mutation edits one rule; the
+# programs of the other operations never match it.
+
+[[mutation]]
+id = "dec-by-two"
+note = "a right-hand side edit of one operation's rule: its programs kill"
+
+  [[mutation.edit]]
+  rule = "dec"
+  find = "I -Int 1"
+  replace = "I -Int 2"
+
+[[mutation]]
+id = "dbl-as-sum"
+misunderstanding = "an equivalent right-hand side: I *Int 2 and I +Int I agree on every integer, so no program can kill it"
+expect = "survive"
+
+  [[mutation.edit]]
+  rule = "dbl"
+  find = "I *Int 2"
+  replace = "I +Int I"
+
+[[mutation]]
+id = "neg-off"
+note = "a right-hand side edit: negation lands one away"
+
+  [[mutation.edit]]
+  rule = "neg"
+  find = "0 -Int I"
+  replace = "1 -Int I"
+
+[[mutation]]
+id = "sq-as-dbl"
+note = "a right-hand side edit that agrees at 0 and differs elsewhere"
+
+  [[mutation.edit]]
+  rule = "sq"
+  find = "I *Int I"
+  replace = "I *Int 2"
+
+[[mutation]]
+id = "clamp-at-zero"
+misunderstanding = "a requires edit that moves the boundary onto 0, where clamp and clamp-keep both give 0, so no program can kill it"
+expect = "survive"
+
+  [[mutation.edit]]
+  rule = "clamp"
+  find = "I <Int 0"
+  replace = "I <=Int 0"
+
+[[mutation]]
+id = "sign-zero-positive"
+note = "a requires edit that changes sign(0)'s answer"
+
+  [[mutation.edit]]
+  rule = "sign-pos"
+  find = "I >Int 0"
+  replace = "I >=Int 0"
+
+[[mutation]]
+id = "halve-rounds-up"
+note = "an equation edit of a function with no claim: no claim is withdrawn"
+
+  [[mutation.edit]]
+  rule = "halve"
+  find = "I /Int 2"
+  replace = "(I +Int 1) /Int 2"
+
+[[mutation]]
+id = "bump-by-two"
+note = "an equation edit of a total function: it withdraws `total`, so the mutant prunes nothing"
+
+  [[mutation.edit]]
+  rule = "bump"
+  find = "I +Int 1"
+  replace = "I +Int 2"
