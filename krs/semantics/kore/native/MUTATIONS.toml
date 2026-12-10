@@ -9843,3 +9843,11 @@ misunderstanding = '''N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]; 
 file = "kore.k"
 find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
 replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
+
+[[mutation]]
+id = "t710-unnamed-value-cycle-unread"
+misunderstanding = '''N3S4 (kore.k section 4b, rule [t710-unnamed-value-acyclic]): a ground term of one value, held strictly below another ground term on a path of a family's constructors and injections along the written subsort relation, is not read as on a cycle, so a variable met twice at the two is left to the match. Against kk:t710-ctor-terms-finite under its decided default generated (no element of a family is a proper subterm of itself, so Y = c(.., Y, ..) has no solution at any element) and kk:t711-ctor-cycle-through-inj under its decided default injection-inclusion: a universal statement holds at the one element the term denotes (DECISIONS 2026-12-10, N3S2 (3)). Killer: native/controls/c5771-n1c-t710-unnamed-cycle-ground (check(f(), s(f())), f total with no equation), owed, inside the boundary, end {other}; the mutant's end differs from it (kink-flow run --full, N3S4). At c5772-n1c-t711-unnamed-cycle-inj-ground (check(f(), s(inj(f())))) the mutant's run exceeds the work budget (four times the baseline's polls) and gives no complete answer. [premise: defaults]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, Fa, Y:KorePattern) => valuesIn(Fa, Y) ==K noWhy'''
+replace = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, _, _:KorePattern) => false'''

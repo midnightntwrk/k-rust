@@ -2700,21 +2700,17 @@ cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument); kore.k answers the unstated fact's ticket at the step without writing the split (c2131's RANGEMAP choice form holds)"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5771-n1c-t710-unnamed-cycle-ground/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t710-ctor-terms-finite"
-ticket = "KK-EQ-SILENT"
-reason = "an unnamed value f() (a total function with no equation) compared with s(f()): under t710's generated no element is a constructor term that is its own proper subterm, so the two are apart and the end is {other} (end.toml's argument); kore.k reads the cycle only at a start variable and answers the silent ticket at the unnamed value"
+# N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
+# the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
+# ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5772-n1c-t711-unnamed-cycle-inj-ground/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t711-ctor-cycle-through-inj"
-ticket = "KK-EQ-SILENT"
-reason = "c5771's comparison through an injection, f() against s(inj{T,U}(f())): under t711's injection-inclusion and t710's generated the two are apart and the end is {other} (end.toml's argument); kore.k reads the cycle only at a start variable and answers the silent ticket at the unnamed value"
+program = "native/controls/c5795-n3s4-t469-nonpair-range-element/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t469-rangemap-element-choice-writings"
+ticket = "KK-RANGE-NONPAIR-ELEMENT"
+reason = "N3S4: g(X, X) => b at g(elem(j(1), 1), [0, 1) r|-> 1), j a constructor of Range of the text's own, inside the boundary (kompile_shape): under t469's injectivity-unless-equated and t468's rest the theory decides neither whether elem(j(1), 1) and [0, 1) r|-> 1 share an element nor whether the first has one, and the end is the conditioned pair (end.toml's argument); kore.k reads elem(j(1), 1) as t468's rest residual but meets no fact at the apart question and keeps the ticket ([t423-condnf-read]). The work is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT), which would also give t469-injective-attribute-injective-word-taken this control as its killer"
 
 [[waiver]]
 check = "expectation"
