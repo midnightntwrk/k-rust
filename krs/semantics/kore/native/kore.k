@@ -33364,11 +33364,25 @@ module KORE-NATIVE
   // The NaN literal's element of the format N, M (FLOATNAN): written as the NaN literal with that
   // format's suffix, which names it whatever the spelling (kk:t90-float-literal-forms (3)).
   rule encodeH(R:KoreSort, hNaNLit(N, M)) => vals(ListItem(fTextDv(R, "NaN" +String fSuf(N, M))))
-  // A Float \dv as a value: a number and a past-range literal in their one spelling; any other held as written (a token,
-  // its spellings of one sign and format matched as one element by t90-infinity-token-spellings-one;
-  // a NaN literal, its spellings of one format matched as one element by t90-nan-literal-spellings-one;
-  // a canonical spelling of either is not written yet).
+  // A Float \dv as a value: a number, a past-range literal, a token Infinity and a NaN literal in
+  // their one spelling; any other (a literal of a format kore.k does not compute: fSome, fMaybe) held
+  // as written. An end is compared as a set of elements, so its printed form is a function of the
+  // element each \dv denotes (a8's ruling of 2026-12-10, from c5134, lane N3EQ2): one spelling per
+  // element, where the element is decided under the reading in force. A token Infinity names, under
+  // both of kk:t144-float-comparisons's readings, one value of its sign and its suffix's format
+  // (t144-infinity-token-one-value), and the reader holds it by those alone (fInf: no sign and + one
+  // sign; no suffix, d, D and p53x11 one format, 1484-1490), so its spellings of one sign and format
+  // are one element (t90-infinity-token-spellings-one): written as kore.k writes a computed infinity
+  // (hInf), [-]Infinity and pNxM. A NaN literal names one element of its suffix's format whatever its
+  // spelling (t90-nan-literal-one-element, t90-nan-literal-spellings-one): written as hNaNLit, NaN and
+  // pNxM. What each \dv denotes is unchanged; only its spelling is. Alternatives, probes with no
+  // reading: t90-infinity-token-canonical-spelling-unread and t90-nan-literal-canonical-spelling-unread
+  // (each held as the source wrote it, as before).
   rule dvValue(dvLitFloat(fVal(F)), R:KoreSort, _) => floatDv(R, F)
+  rule [t90-infinity-token-canonical-spelling]: dvValue(dvLitFloat(fInf(Neg, N, M)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))
+  rule [t90-nan-literal-canonical-spelling]: dvValue(dvLitFloat(fNaN(N, M)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, "NaN" +String fSuf(N, M))))
   // A literal at or above its format's overflow threshold (fOvf; a8's ruling with e1, KDFLOATCANON,
   // from kk:t90-float-literal-forms (2)-(3)): every reading of the point out-of-range-literal is a
   // function of the literal's rational value and its format, never of its spelling, and the entry
@@ -34449,22 +34463,41 @@ module KORE-NATIVE
   // t143-zero-divisor-signed-limits, asking the host only for a number's sign (rule
   // t849-infinite-operand-limit). A past-range literal held as fInf by fArg (t90's
   // overflow-to-infinity) is the same infinity, so the same point. What keeps the infinity ticket
-  // (fArithInf's owise), each a precision gap, no value:
-  //   - two formats: kk:t145-float-arith-two-formats's decided some-value keeps the one-format answer
-  //     with its format unnamed, the unnamed application, as t145-mixed-formats-some-value writes it at
-  //     two numbers. At a token operand that application holds the token as written (dvValue: a
-  //     token's one spelling is not written yet), and the end the control states
-  //     (native/controls/c5134-floatinf-add-infinity-two-formats-withheld) spells it in one spelling;
-  //     which spelling an end holds waits on a8 (lane N3EQ's report), so no rule writes it yet;
-  //   - the entry's other points (indeterminate, zero-times-infinity, infinite-divisor) and an
-  //     infinite dividend by a zero: their rows are decided, and no rule of kore.k reads them yet.
-  // Only the pairs the controls state are pinned by a mutant (an infinite first operand, a positive
-  // number second); the other sign branches of fInfPt and fInfSign rest on t849 (4)'s argument above.
-  // Alternative: t849-infinite-operand-rest-taken (unnamed-or-none, the residual of unknown
-  // definedness; killers c5130-c5133).
-  syntax HVal ::= fArithInf(Bool, Bool, FOp, FDat, FDat) [function, total, symbol(fArithInf)]   // one format, the point infinite-operand, the operation, the operands
+  // (lane N3EQ3, 2026-12-10) The entry's other three points, each decided (t849's [[default]]s, under
+  // t144's ends), are read too:
+  //   - indeterminate ((7): Infinity +Float -Infinity and its sign variants, Infinity -Float Infinity
+  //     and -Infinity -Float -Infinity, the four quotients of two infinities), decided indeterminate-nan
+  //     (registry float-arith-indeterminate), and zero-times-infinity ((6): a zero factor beside an
+  //     infinite one, either order), decided indeterminate-nan too (float-zero-times-infinity): a NaN of
+  //     the operands' format whose datum no sentence names ((9)), hNaNAny, as
+  //     t143-zero-divisor-nan-and-negative-zero writes 0.0 /Float 0.0's (rules t849-indeterminate-nan,
+  //     t849-zero-times-infinity-nan);
+  //   - infinite-divisor ((5): a number, a zero included, by an infinity), decided limit-signed-zero
+  //     (float-arith-infinite-divisor): the zero of the operands' format whose sign is the product of
+  //     the operands' signs, a zero dividend's sign read as the side of 0 it stands on (fZeroOf, as
+  //     t143-zero-quotient-sign-operand-signs writes a zero quotient; rule
+  //     t849-infinite-divisor-signed-zero).
+  // fInfPt sorts the pair into those points by the operation's constructor and the operands' kinds
+  // (an infinity, a zero, a nonzero number), in (3)'s order. Two formats: kk:t145-float-arith-two-formats's
+  // decided some-value (registry float-arith-mixed-formats) gives the one-format answer its format
+  // unnamed where that answer is a value, which it is at each of the four points: the unnamed
+  // application (hUnnamed), as t145-mixed-formats-some-value writes it at two numbers (rule
+  // t145-infinity-pair-some-value). Its operands are written in their one spelling (dvValue,
+  // t90-infinity-token-canonical-spelling: a8's ruling of 2026-12-10, one spelling per element).
+  // What keeps the infinity ticket (fArithInf's owise), a precision gap, no value: an infinite
+  // dividend by a zero, t143's point zero-divisor ((3)), whose decided row speaks of a nonzero number.
+  // Alternatives: t849-infinite-operand-rest-taken, t849-indeterminate-rest-taken,
+  // t849-zero-times-infinity-held-zero-taken, t849-infinite-divisor-positive-zero-taken and
+  // t145-infinity-pair-rest-taken, each a reading of its point the registry did not decide; and the
+  // probes t849-subtrahend-sign-kept, t849-product-sign-infinite-factor, t849-sum-sign-first-operand,
+  // t849-quotient-sign-dividend, t849-indeterminate-taken-as-limit, t849-sum-opposite-infinities-taken-as-limit,
+  // t849-quotient-infinities-taken-as-limit and t849-zero-times-infinity-taken-as-limit, each a sign or a
+  // point no reading gives (controls c5130-c5133, c5648, c5649, c5650-c5653, c5134).
+  syntax InfPt ::= "ipOperand" [symbol(ipOperand)] | "ipIndet" [symbol(ipIndet)] | "ipZeroInf" [symbol(ipZeroInf)]
+                 | "ipDivisor" [symbol(ipDivisor)] | "ipZeroDivisor" [symbol(ipZeroDivisor)]
+  syntax HVal ::= fArithInf(Bool, InfPt, FOp, FDat, FDat) [function, total, symbol(fArithInf)]   // one format, the point, the operation, the operands
+  syntax InfPt ::= fInfPt(FOp, FDat, FDat)  [function, total, symbol(fInfPt)]
   syntax Bool ::= fInfPair(FDat, FDat)      [function, total, symbol(fInfPair)]
-                | fInfPt(FOp, FDat, FDat)   [function, total, symbol(fInfPt)]
                 | fInfSign(FOp, FDat, FDat) [function, total, symbol(fInfSign)]   // the limit's sign, negative
                 | fDatNeg(FDat)             [function, total, symbol(fDatNeg)]    // a number's or a token's sign, negative
                 | fDatZero(FDat)            [function, total, symbol(fDatZero)]   // a number that is a zero
@@ -34477,15 +34510,22 @@ module KORE-NATIVE
   rule fDatZero(_) => false [owise]
   // One rule per operation, by its constructor (FOp's four), so no two of them overlap.
   // ==Bool and =/=Bool bind looser than andBool (BOOL's priorities), hence their parentheses.
-  rule fInfPt(fAdd, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) =/=Bool fDatNeg(B)))
-  rule fInfPt(fSub, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)))
-  rule fInfPt(fMul, A, B) => notBool (fDatZero(A) orBool fDatZero(B))
-  rule fInfPt(fDiv, A, B) => isFInf(A) andBool notBool isFInf(B) andBool notBool fDatZero(B)
+  // At a pair fInfPair holds at, one operand at least is an infinity, so at /Float a finite divisor
+  // means an infinite dividend, and a finite dividend an infinite divisor.
+  rule fInfPt(fAdd, A, B) => #if isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) =/=Bool fDatNeg(B)) #then ipIndet #else ipOperand #fi
+  rule fInfPt(fSub, A, B) => #if isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)) #then ipIndet #else ipOperand #fi
+  rule fInfPt(fMul, A, B) => #if fDatZero(A) orBool fDatZero(B) #then ipZeroInf #else ipOperand #fi
+  rule fInfPt(fDiv, A, B) => #if isFInf(B) #then (#if isFInf(A) #then ipIndet #else ipDivisor #fi)
+                             #else (#if fDatZero(B) #then ipZeroDivisor #else ipOperand #fi) #fi
   rule fInfSign(fAdd, A, B) => #if isFInf(A) #then fDatNeg(A) #else fDatNeg(B) #fi
   rule fInfSign(fSub, A, B) => #if isFInf(A) #then fDatNeg(A) #else notBool fDatNeg(B) #fi
   rule fInfSign(fMul, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)
   rule fInfSign(fDiv, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)
-  rule [t849-infinite-operand-limit]: fArithInf(true, true, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))
+  rule [t849-infinite-operand-limit]: fArithInf(true, ipOperand, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))
+  rule [t849-indeterminate-nan]: fArithInf(true, ipIndet, _, A, _) => hNaNAny(fDatP(A), fDatE(A))
+  rule [t849-zero-times-infinity-nan]: fArithInf(true, ipZeroInf, _, A, _) => hNaNAny(fDatP(A), fDatE(A))
+  rule [t849-infinite-divisor-signed-zero]: fArithInf(true, ipDivisor, _, A, B) => fZeroOf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))
+  rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hUnnamed requires P =/=K ipZeroDivisor
   rule fArithInf(_, _, _, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
   // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's

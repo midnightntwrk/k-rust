@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 642.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 648.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 programs = [
@@ -554,6 +554,12 @@ programs = [
   "native/controls/c5647-n2gap2-metadata-attributes-twin/kore-k.toml",
   "native/controls/c5648-floatinf2-negative-limits/kore-k.toml",
   "native/controls/c5649-floatinf2-sub-two-infinities-indeterminate/kore-k.toml",
+  "native/controls/c5650-floatinf3-sum-quotient-negative-limits/kore-k.toml",
+  "native/controls/c5651-floatinf3-indeterminate-sum-quotient/kore-k.toml",
+  "native/controls/c5652-floatinf3-zero-times-infinity/kore-k.toml",
+  "native/controls/c5653-floatinf3-infinite-divisor/kore-k.toml",
+  "native/controls/c5654-floatspell-operand-token-spellings/kore-k.toml",
+  "native/controls/c5655-floatinf3-unnamed-results-consumed/kore-k.toml",
   "native/controls/c580-collslice-list-range-push/kore-k.toml",
   "native/controls/c581-collslice-t356-range-off-range/kore-k.toml",
   "native/controls/c582-collslice-t356-range-negative/kore-k.toml",

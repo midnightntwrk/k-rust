@@ -35,8 +35,8 @@ datum can be written for it, so it stands as the unnamed application, as c4521 w
 (c1560, c5130), so this end does not depend on which spelling an end holds for an operand written
 otherwise (c5134's open question). go's right side has a value, so t03's point does not arise and its
 default is not recorded: {c(op(Infinityp53x11, Infinityp53x11))}, the [default_end] below.
-What kore.k answers: the infinity ticket KK-WAVE0-S2-FLOAT-INFINITY (fArithInf's owise, lane N3EQ):
-the point is decided and not read yet, N3 debt (FLOW.toml's waiver).
+What kore.k answers: the unnamed NaN of the format (rule t849-indeterminate-nan, lane N3EQ3; before
+it, the infinity ticket KK-WAVE0-S2-FLOAT-INFINITY under a waiver, N3 debt).
 What this control tells. A gate that reads this pair as infinite-operand writes Infinity (the sign of the
 first operand), a value no reading names; it is killed against the ticket now and against the default
 end once kore.k reads the point. A run that gives a finite number gives a value no reading names too.

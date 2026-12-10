@@ -36,6 +36,10 @@ denote {v1, v2}: go's step reaches v1 only in one model and both in another; and
 several elements, so eqk may then hold both Bools (3(b) as well). No pattern list gives the finals
 in every model, and the strict end is open on t400. Under one-value, the registry's decided default,
 the end is that one final, the [default_end] below.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+NaN literal in its one spelling, NaN and the format's pNxM (NaNp53x11 for the text's NaN, no suffix
+being binary64, domains.md:1484-1490): the same element (t90-nan-literal-spellings-one), a printing
+change, not a value change.
 '''
 
 [[end]]
@@ -43,4 +47,4 @@ open = "kk:t400-ctor-functional"
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value" }
-finals =['Lblc{}(Lbleqk{}(kseq{}(Lblk{}(Lblneg{}(\dv{SortF{}}("NaN"))), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaN")), dotk{}())))']
+finals =['Lblc{}(Lbleqk{}(kseq{}(Lblk{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaNp53x11")), dotk{}())))']

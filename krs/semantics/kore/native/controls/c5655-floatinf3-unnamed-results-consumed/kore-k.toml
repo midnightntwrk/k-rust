@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5655-floatinf3-unnamed-results-consumed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5653-floatinf3-infinite-divisor's constructors go, c (of two F arguments) and d, with their
+#   one-value, no-confusion, injectivity and no-junk axioms, and sub hooked FLOAT.sub and op
+#   hooked FLOAT.add, each function{}() and no total{}(), as K's text declares -Float and +Float
+#   (domains.md:1569), with no one-value axiom; go => c(sub(Infinity, Infinity), op(Infinity, 1.0f)) and
+#   c(X, Y) => d. Infinity is binary64's token and 1.0f a literal of binary32 (domains.md:1484-1490). No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of sub or op.
+#   The step c(X, Y) => d is a step of every c-term (c(v, w) is one element by its one-value axiom).
+#   The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+#   float-infinity-token-order); under its rest kk:t849-float-arith-infinite-operand's points do not arise
+#   as stated ((4)). So t144 is open in the strict end and its default is recorded.
+#   sub(Infinity, Infinity): equal infinities under -Float, t849's point indeterminate (as at c5649). Its
+#   readings: indeterminate-nan (a NaN of the operands' format whose datum no sentence names) and
+#   unnamed-or-none (per interpretation no value or one Float). The registry decides indeterminate-nan
+#   (parameter float-arith-indeterminate): one element of binary64.
+#   op(Infinity, 1.0f): operands of two formats, kk:t145-float-arith-two-formats (as at c5134). Under its
+#   some-value (registry parameter float-arith-mixed-formats) the answer is the one-format answer, t849's
+#   infinite-operand at infinity-limit (registry parameter float-arith-infinite-operand), its format
+#   unnamed: one element. Under t145's no-value it is none; under rest each interpretation's Float or none.
+#   The steps and the strict end. Where both applications are elements v and w, go's one successor is
+#   c(v, w), one element, and c(X, Y) => d gives it d, which no left side holds: {d}, whichever elements
+#   they are. Where either is none, go's right side denotes nothing (kk:t10-fn-innermost) and
+#   kk:t03-applied-rule-blocks decides (applied-blocks: {}; undefined-rhs-does-not-block: {go}). The count
+#   of d is the written one-value axiom's. The strict end is open on t144, t849, t145 and t03.
+#   The default end. Under the defaults recorded below both applications are elements, so t03's point does
+#   not arise: {d}.
+#   What this control tells. The end holds no application, so a run that gives either application a
+#   residual of unknown definedness answers d under that application's \ceil, apart from {d}:
+#   t849-indeterminate-rest-taken (unnamed-or-none at indeterminate) and t145-infinity-pair-rest-taken (t145's
+#   rest at an infinity pair), which c5649, c5651 and c5134 cannot tell from the default, their ends holding
+#   the application itself (whose definedness the pattern already carries).
+
+[inputs]
+DEF = { "$file" = "c5655-floatinf3-unnamed-results-consumed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5655-FLOATINF3-UNNAMED-RESULTS-CONSUMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -4085,8 +4085,8 @@ id = "t849-infinite-operand-rest-taken"
 misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-operand is taken at its reading unnamed-or-none: +Float, -Float, *Float and /Float at an infinity beside a number of one format (Infinity +Float 1.0) have, per interpretation, no value or one Float the text does not name (the four are function and not total; t849 (4)), the residual of unknown definedness, against the registry's decided default infinity-limit (parameter float-arith-infinite-operand, under t144's decided ends: the real operation's limit, the infinity of the operands' format of the limit's sign). The edit is at the rule t849-infinite-operand-limit (kore.k, FLOATINF, fArithInf). native/controls/c5130-floatinf-add-infinity-withheld, c5131 (-Float), c5132 (*Float) and c5133 (/Float) kill it: each ends {c(Infinityp53x11)} under the default; taken, go's right side may be without a value and the end is conditioned on it, not that value."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))'''
-  replace = '''rule [t849-infinite-operand-limit]: fArithInf(true, true, _, _, _) => hRest'''
+  find = '''rule [t849-infinite-operand-limit]: fArithInf(true, ipOperand, Op, A, B) => hInf(fInfSign(Op, A, B), fDatP(A), fDatE(A))'''
+  replace = '''rule [t849-infinite-operand-limit]: fArithInf(true, ipOperand, _, _, _) => hRest'''
 
 [[mutation]]
 id = "t849-subtrahend-sign-kept"
@@ -4106,11 +4106,111 @@ misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at *Fl
 
 [[mutation]]
 id = "t849-indeterminate-taken-as-limit"
-misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at -Float is read as its point infinite-operand: Infinity -Float Infinity, two infinities of one sign, is the infinity of the minuend's sign by infinity-limit, as if x - y had a limit as both tend to one end, against (7) (x - y approaches every value there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's -Float rule (kore.k, FLOATINF), which leaves that pair to fArithInf's owise. native/controls/c5649-floatinf2-sub-two-infinities-indeterminate kills it: kore.k answers the infinity ticket there (its expectation waiver: the point is decided, not read yet), and taken, Infinityp53x11, a value no reading names; under the default end, the unnamed NaN of binary64, it is a value against a value."
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at -Float is read as its point infinite-operand: Infinity -Float Infinity, two infinities of one sign, is the infinity of the minuend's sign by infinity-limit, as if x - y had a limit as both tend to one end, against (7) (x - y approaches every value there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's -Float rule (kore.k, FLOATINF), which sorts that pair to indeterminate. native/controls/c5649-floatinf2-sub-two-infinities-indeterminate kills it: its default end is the unnamed NaN of binary64 (N3EQ3: rule t849-indeterminate-nan), and taken, Infinityp53x11, a value no reading names."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fInfPt(fSub, A, B) => notBool (isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)))'''
-  replace = '''rule fInfPt(fSub, _, _) => true'''
+  find = '''rule fInfPt(fSub, A, B) => #if isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) ==Bool fDatNeg(B)) #then ipIndet #else ipOperand #fi'''
+  replace = '''rule fInfPt(fSub, _, _) => ipOperand'''
+
+[[mutation]]
+id = "t849-sum-sign-first-operand"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at +Float gives the infinity of the first operand's sign, whichever operand is infinite: 1.0 +Float -Infinity is Infinity, against the reading's end the infinite term tends to, -Infinity (t849 (4): \"a sum ... takes the end its infinite term tends to, signed as it enters\"; registry float-arith-infinite-operand). The edit is at fInfSign's +Float rule (kore.k, FLOATINF). native/controls/c5650-floatinf3-sum-quotient-negative-limits kills it: its first argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5130 (Infinity +Float 1.0, the infinity first) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fAdd, A, B) => #if isFInf(A) #then fDatNeg(A) #else fDatNeg(B) #fi'''
+  replace = '''rule fInfSign(fAdd, A, _) => fDatNeg(A)'''
+
+[[mutation]]
+id = "t849-quotient-sign-dividend"
+misunderstanding = "kk:t849-float-arith-infinite-operand's infinity-limit at /Float gives the infinity of the dividend's sign, the divisor's sign not read: Infinity /Float -2.0 is Infinity, against the reading's end of the product of the operands' signs, -Infinity (t849 (4); registry float-arith-infinite-operand). The edit is at fInfSign's /Float rule (kore.k, FLOATINF). native/controls/c5650-floatinf3-sum-quotient-negative-limits kills it: its second argument ends -Infinityp53x11 under the default, Infinityp53x11 taken; c5133 (Infinity /Float 2.0) does not tell."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfSign(fDiv, A, B) => fDatNeg(A) =/=Bool fDatNeg(B)'''
+  replace = '''rule fInfSign(fDiv, A, _) => fDatNeg(A)'''
+
+[[mutation]]
+id = "t849-sum-opposite-infinities-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at +Float is read as its point infinite-operand: Infinity +Float -Infinity is the infinity of the first operand's sign by infinity-limit, as if x + y had a limit as x and y tend to opposite ends, against (7) (x + y approaches every value there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none). The edit is at fInfPt's +Float rule (kore.k, FLOATINF). native/controls/c5651-floatinf3-indeterminate-sum-quotient kills it: its first argument is the unnamed NaN of binary64 under the default, Infinityp53x11 taken, a value no reading names."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfPt(fAdd, A, B) => #if isFInf(A) andBool isFInf(B) andBool (fDatNeg(A) =/=Bool fDatNeg(B)) #then ipIndet #else ipOperand #fi'''
+  replace = '''rule fInfPt(fAdd, _, _) => ipOperand'''
+
+[[mutation]]
+id = "t849-quotient-infinities-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate at /Float is read as its point infinite-operand: Infinity /Float Infinity is the infinity of the product of the operands' signs by infinity-limit, as if x / y had a limit as both tend to ends, against (7) (x / y approaches every value of the quotient's sign there; readings indeterminate-nan, decided by registry float-arith-indeterminate, and unnamed-or-none). The edit is at fInfPt's /Float rule (kore.k, FLOATINF). native/controls/c5651-floatinf3-indeterminate-sum-quotient kills it: its second argument is the unnamed NaN of binary64 under the default, Infinityp53x11 taken, a value no reading names."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''#if isFInf(A) #then ipIndet #else ipDivisor #fi'''
+  replace = '''#if isFInf(A) #then ipOperand #else ipDivisor #fi'''
+
+[[mutation]]
+id = "t849-zero-times-infinity-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point zero-times-infinity is read as its point infinite-operand: 0.0 *Float Infinity is the infinity of the product of the operands' signs by infinity-limit, as if the product had a limit as both factors tend together, against (6) (it approaches every value of its sign; readings held-signed-zero, held-positive-zero, indeterminate-nan, decided by registry float-zero-times-infinity, and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's *Float rule (kore.k, FLOATINF). native/controls/c5652-floatinf3-zero-times-infinity kills it: each argument is the unnamed NaN of binary64 under the default, an infinity taken, a value no reading names."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fInfPt(fMul, A, B) => #if fDatZero(A) orBool fDatZero(B) #then ipZeroInf #else ipOperand #fi'''
+  replace = '''rule fInfPt(fMul, _, _) => ipOperand'''
+
+[[mutation]]
+id = "t849-infinite-divisor-taken-as-limit"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-divisor is read as its point infinite-operand: 2.0 /Float Infinity is an infinity by infinity-limit, as if x / y tended to an end as y does, against (5) (x / y tends to 0; readings limit-signed-zero, decided by registry float-arith-infinite-divisor, limit-positive-zero and unnamed-or-none; infinity-limit is no reading of that point). The edit is at fInfPt's /Float rule (kore.k, FLOATINF). native/controls/c5653-floatinf3-infinite-divisor kills it: each argument is a zero of binary64 under the default, an infinity taken, a value no reading names."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''#if isFInf(A) #then ipIndet #else ipDivisor #fi'''
+  replace = '''#if isFInf(A) #then ipIndet #else ipOperand #fi'''
+
+[[mutation]]
+id = "t849-indeterminate-rest-taken"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point indeterminate is taken at its reading unnamed-or-none: Infinity -Float Infinity, Infinity +Float -Infinity and Infinity /Float Infinity have, per interpretation, no value or one Float the text does not name, the residual of unknown definedness, against the registry's decided default indeterminate-nan (parameter float-arith-indeterminate: a NaN of the operands' format whose datum no sentence names). The edit is at the rule t849-indeterminate-nan (kore.k, FLOATINF). native/controls/c5655-floatinf3-unnamed-results-consumed kills it: under the default sub(Infinity, Infinity) is an element and c(X, Y) => d gives {d}; taken, the application is a residual and the end is d under its \\ceil. c5649 and c5651 cannot tell the two: their ends hold the application itself, whose definedness the pattern already carries."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t849-indeterminate-nan]: fArithInf(true, ipIndet, _, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t849-indeterminate-nan]: fArithInf(true, ipIndet, _, _, _) => hRest'''
+
+[[mutation]]
+id = "t849-zero-times-infinity-held-zero-taken"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point zero-times-infinity is taken at its reading held-signed-zero: the zero factor held at its exact value against the infinite one, 0.0 *Float Infinity is 0.0 and -Infinity *Float 0.0 is -0.0, the zero of the product of the operands' signs, against the registry's decided default indeterminate-nan (parameter float-zero-times-infinity: the zero read as the side of 0 it stands on, as row float-zero-divisor reads it, so the product has no limit; t849 (6)). The edit is at the rule t849-zero-times-infinity-nan (kore.k, FLOATINF). native/controls/c5652-floatinf3-zero-times-infinity kills it: each argument is the unnamed NaN of binary64 under the default, a zero taken."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t849-zero-times-infinity-nan]: fArithInf(true, ipZeroInf, _, A, _) => hNaNAny(fDatP(A), fDatE(A))'''
+  replace = '''rule [t849-zero-times-infinity-nan]: fArithInf(true, ipZeroInf, _, A, B) => fZeroOf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))'''
+
+[[mutation]]
+id = "t849-infinite-divisor-positive-zero-taken"
+misunderstanding = "kk:t849-float-arith-infinite-operand's point infinite-divisor is taken at its reading limit-positive-zero: x /Float Infinity and x /Float -Infinity at a finite x are 0.0 of the format, the limit 0 brought in as a literal brings an exact value, so -2.0 /Float Infinity is 0.0, against the registry's decided default limit-signed-zero (parameter float-arith-infinite-divisor: the zero of the product of the operands' signs; t849 (5)). The edit is at the rule t849-infinite-divisor-signed-zero (kore.k, FLOATINF). native/controls/c5653-floatinf3-infinite-divisor kills it: its second and third arguments end -0.0p53x11 under the default, 0.0p53x11 taken."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t849-infinite-divisor-signed-zero]: fArithInf(true, ipDivisor, _, A, B) => fZeroOf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))'''
+  replace = '''rule [t849-infinite-divisor-signed-zero]: fArithInf(true, ipDivisor, _, A, _) => hPosZero(fDatP(A), fDatE(A))'''
+
+[[mutation]]
+id = "t145-infinity-pair-rest-taken"
+misunderstanding = "kk:t145-float-arith-two-formats's point is taken at its reading rest at an infinity beside a number or an infinity of another format: Infinity +Float 1.0f is, per interpretation, some Float of a format the interpretation gives or none, the residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats: the one-format answer, a value at each of t849's points but an infinite dividend by a zero, its format unnamed). The edit is at the rule t145-infinity-pair-some-value (kore.k, FLOATINF). native/controls/c5655-floatinf3-unnamed-results-consumed kills it: under the default op(Infinity, 1.0f) is an element and c(X, Y) => d gives {d}; taken, the application is a residual and the end is d under its \\ceil. c5134 cannot tell the two: its end holds the application itself, whose definedness the pattern already carries."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hUnnamed requires P =/=K ipZeroDivisor'''
+  replace = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hRest requires P =/=K ipZeroDivisor'''
+
+[[mutation]]
+id = "t90-infinity-token-canonical-spelling-unread"
+misunderstanding = "A token Infinity is written as a value in the spelling the source gave it (Infinity, +Infinity, Infinityd, InfinityD, Infinityp53x11 are five \\dv of one element), against a8's ruling of 2026-12-10 (one spelling per element where the element is decided under the reading in force: an end is compared as a set of elements, so its printed form is a function of the element) and t90-infinity-token-spellings-one (the spellings of one sign and format are one element under every reading). The edit is at the rule t90-infinity-token-canonical-spelling (kore.k, dvValue). native/controls/c5651-floatinf3-indeterminate-sum-quotient kills it (its operands written Infinity and -Infinity end Infinityp53x11 and -Infinityp53x11), as do c5134, c4522, c4643, c4750 and c5114, each re-recorded to the one spelling, and c5654-floatspell-operand-token-spellings (its +Infinity, -InfinityD and Infinityf end Infinityp53x11, -Infinityp53x11 and Infinityp24x8)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-infinity-token-canonical-spelling]: dvValue(dvLitFloat(fInf(Neg, N, M)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, #if Neg #then "-Infinity" #else "Infinity" #fi +String fSuf(N, M))))'''
+  replace = '''rule [t90-infinity-token-canonical-spelling]: dvValue(dvLitFloat(fInf(_, _, _)), R:KoreSort, L:KoreString)
+    => vals(ListItem(\dv { R } ( L )))'''
+
+[[mutation]]
+id = "t90-nan-literal-canonical-spelling-unread"
+misunderstanding = "A NaN literal is written as a value in the spelling the source gave it (NaN, NaNd, NaND, NaNp53x11 are four \\dv of one element of binary64), against a8's ruling of 2026-12-10 (one spelling per element where the element is decided under the reading in force) and t90-nan-literal-spellings-one (the NaN literals of one format are one element). The edit is at the rule t90-nan-literal-canonical-spelling (kore.k, dvValue). native/controls/c3934-floatnan3-rem-nan-operand kills it (its operand written NaN ends NaNp53x11), as do c5654-floatspell-operand-token-spellings (its NaNd ends NaNp53x11) and the other re-recorded NaN controls (c1005, c3480, c3481, c3489, c933, c950, c951 among them)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-nan-literal-canonical-spelling]: dvValue(dvLitFloat(fNaN(N, M)), R:KoreSort, _)
+    => vals(ListItem(fTextDv(R, "NaN" +String fSuf(N, M))))'''
+  replace = '''rule [t90-nan-literal-canonical-spelling]: dvValue(dvLitFloat(fNaN(_, _)), R:KoreSort, L:KoreString)
+    => vals(ListItem(\dv { R } ( L )))'''
 
 [[mutation]]
 id = "t143-zero-divisor-signed-limits-taken"
