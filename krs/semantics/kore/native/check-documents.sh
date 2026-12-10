@@ -10,20 +10,23 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
-#   2. tools/expect.ts --self-test, under bun: the hypotheses', the [[end]] blocks' and the
+#   2. ../tools/check.ts, under bun: every catalogue entry's entry.toml has the form SCHEMA.md
+#      states (its schema and registry causes, section 5), against kcore/open-points.toml; it reads
+#      TOML alone and no KORE;
+#   3. tools/expect.ts --self-test, under bun: the hypotheses', the [[end]] blocks' and the
 #      default-mode end's rules on fixed cases; and tools/expect.ts --canonical, under bun: every
 #      finals pattern an end states is its own canonical form under k-rust-kore's
 #      orderCollections (CANONICAL_FIXED_POINT);
-#   3. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations; and
+#   4. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations; and
 #      tools/undescribed.ts --check, under bun: kore.k's undescribed hooks (undClass, evaluated by
 #      the compiled kore.k at each of N1's library hooks) are the catalogue's undescribed hooks, and
 #      its world-dependent hooks (worldClass) are N1's hooks of class W, the two sets disjoint, both
 #      computed from this tree (n1.ts's treeHookSets), not read from N1.json;
-#   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json is current; n1 runs, and N1.json's staleness is
+#   5. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json is current; n1 runs, and N1.json's staleness is
 #      reported, not failed (n1-refresh.sh regenerates it on main as a forward step);
-#   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
+#   6. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
 #      cases and refuses each of its reject cases (decided by its exit status alone).
-#   6. tools/rulinghash.ts, under bun: --self-test (the ruling hashes' recipe on its test vectors);
+#   7. tools/rulinghash.ts, under bun: --self-test (the ruling hashes' recipe on its test vectors);
 #      --stamps, under each runtime: every STAMPS.toml row names an entry whose narrow ruling hash
 #      is still the one its dependent was reviewed at, a Rust file holding the item named, a kore.k
 #      label the kcompiled definition carries (through the binding) or a mutation MUTATIONS.toml
@@ -177,6 +180,7 @@ for runtime in "${runtimes[@]}"; do
   check "expect.ts --check ($runtime)" "$runtime" native/tools/expect.ts \
     --binding "$binding/dist/index.js" --definition "$definition" --check
 done
+check "check.ts (bun)" bun tools/check.ts
 check "expect.ts --self-test (bun)" bun native/tools/expect.ts \
   --binding "$binding/dist/index.js" --definition "$definition" --self-test
 check "expect.ts --canonical (bun)" bun native/tools/expect.ts \

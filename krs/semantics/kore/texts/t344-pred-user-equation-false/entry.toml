@@ -3,6 +3,7 @@ kind = "text"
 family = "sorts"
 subject = "A rule of the text for the predicate K generates for its sort Foo, isFoo(pair(_, _)) => false, with Foo ::= \"a\" | pair(Foo, Foo): the twin of kk:t343-pred-user-equation with the other value. What it states beside the generated equations, and whether the text has a model."
 rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t343-pred-user-equation", "kk:t401-inj-ctor-distinct"]
+holds_under = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone"]
 
 [text]
 files = ["t344-pred-user-equation-false.k"]
