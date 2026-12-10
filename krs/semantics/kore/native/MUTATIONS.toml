@@ -8057,13 +8057,29 @@ misunderstanding = "A one-value sentence whose symbol is applied at sort variabl
   find = '''rule [t454-schema-one-value]: instHeld(Fu, At, F:KoreSymbolId, Ss:KoreSorts) => instSchemaIn(schemasOf(At, F), Ss)'''
   replace = '''rule [t454-schema-one-value]: instHeld(Fu, _, F:KoreSymbolId, Ss:KoreSorts) => false'''
 
+# t823-census-claim-read-taken is retired (MINTCENSUS, DEEPREVIEW K119; k-rust-a8's ruling of
+#   2026-12-12: the settled kk:t454-sort-parametric-hook-signature [ruling.kore] (4) and
+#   kk:t800-mint-kore-width (3a) govern, and the census carve-out of PARAM7 (2), held by no entry,
+#   is withdrawn). It read a literal written in a simplification axiom as marking its sort's width,
+#   against rule t823-census-no-claim, which skipped it; that reading is now kore.k's own (rule
+#   t454-census-simplification-read), and the rule it edited is gone. Its inverse, the carve-out
+#   reinstated, is t823-census-claim-skipped-taken, below.
 [[mutation]]
-id = "t823-census-claim-read-taken"
-misunderstanding = "An MInt literal written inside an axiom carrying simplification marks its sort's width, as one in any other axiom does. Against kk:t217-simp-ens and kk:t399-inj-coherence-convention (2): a simplification axiom is a claim and states nothing, so nothing written inside it marks a width (k-rust-a8's ruling of 2026-12-01 for PARAM7 (2)); kk:t823-mint-no-width (2) asks for the literals the text states. The edit reads the claim's pattern in the census (rule t823-census-no-claim, kore.k section 16, PARAM7, mintLitXs). native/controls/c4080-param7-t823-census-no-claim tells it: SortEight's one literal 1p8 is the claim's, so it writes no width and go's final is the unnamed c(round{SortEight, Sort16}(5p16)). No killer by value: measured (PARAM8, desktop krust krun of the mutant at m-param7-3 and answer.ts --expect), c4080 answers KK-WAVE0-S2-MINT-WIDTH taken (SortEight, marked by the claim's literal alone, leaves the no-width reading for MINTWIDTH's, which reads round's result width by name, t800 by-name, and SortEight's name writes none), a ticket and no kill. Every reader the taken census moves an instance to reads a result or argument width by name or from a literal that would mark the sort in both runs, so a killer needs a reader that gives a literal-marked sort's instance a value (owed, a8)"
+id = "t823-census-claim-skipped-taken"
+misunderstanding = "An MInt literal written inside an axiom carrying simplification marks no width: the census of the literals that write a sort's width skips such an axiom, since a simplification is a claim and no sentence of the theory (kk:t217-simp-ens), as PARAM7 (2) once read it (c789ed3f8d). Against kk:t454-sort-parametric-hook-signature [ruling.kore] (4) (settled) and its reason (6), and kk:t800-mint-kore-width (3a), (4): X writes the width of an MInt literal at SortMInt{X} wherever the literal is written, the start included as a pattern over the same signature; the literal's suffix is a reading of notation, not a fact the sentence asserts, and no entry limits the literals that count to sentences of the theory (MINTCENSUS, DEEPREVIEW K119). The edit restores the skip in rule t454-census-simplification-read (kore.k section 16, MINTCENSUS, mintLitsIn): the rule no longer reads an axiom carrying simplification, which then falls to mintLitsIn's owise rule and is passed over. native/controls/c4080-param7-t823-census-no-claim kills it: SortEight's one literal, 1p8, is the simplification's, so round{SortEight, Sort16}(5p16) is 5p8 and go's final is {c(5p8)} (kk:t562-mint-round); taken, SortEight writes no width, the instance fails the signature test (kk:t823-mint-no-width (2)), and the final is the unnamed application {c(round{SortEight, Sort16}(5p16))} (t823 (5))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, L)'''
-  replace = '''  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, ListItem(P)) |Set mintLitXs(At, L)'''
+  find = '''  rule [t454-census-simplification-read]: mintLitsIn(At, ListItem(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)'''
+  replace = '''  rule [t454-census-simplification-read]: mintLitsIn(At, ListItem(axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)
+    requires notBool hasNamed(attrList(As), #token("simplification", "KoreId"))'''
+
+[[mutation]]
+id = "t800-literal-width-unread-taken"
+misunderstanding = "A hook whose MInt is its result (roundMInt, Int2MInt, lengthMInt, LIST.sizeMInt) reads its result sort SortMInt{X}'s width from X's name alone, so that where the name writes none the value is not stated, whatever MInt literals are written at SortMInt{X}. Against kk:t800-mint-kore-width (3a) and (4) (\"So does a sort at which a literal is written\", under every reading of its point) and kk:t454-sort-parametric-hook-signature [ruling.kore] (4) (settled): X writes the one suffix of the literals at SortMInt{X} where its own marks write no other width, so the hooks' values at SortMInt{X} are those at that width (MINTCENSUS, DEEPREVIEW K119). The edit makes rule t800-literal-marks-width (sortWidthBy, kore.k section 11, MINTCENSUS) read no width. native/controls/c4080-param7-t823-census-no-claim kills it: SortEight writes 8 by its literal 1p8, so go's final is {c(5p8)} (kk:t562-mint-round); taken, the instance is read at a result sort that writes no width, KK-WAVE0-S2-MINT-WIDTH, a ticket against an owed value"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-literal-marks-width]: sortWidthBy(rwNone, At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts))) => litWidthAt(At, X)'''
+  replace = '''rule [t800-literal-marks-width]: sortWidthBy(rwNone, _, `kore'Sort'App`(_:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts))) => rwNone'''
 
 [[mutation]]
 id = "t468-closure-none-taken-no-width"
