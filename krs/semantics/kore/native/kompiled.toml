@@ -17,7 +17,7 @@ pin = "k-7.1.337-4a46d1231473"
 # row is the build of an earlier kore.k, kept because a consumer pins its key: one row per key, each
 # with id kore-k (or its parser's id), selected by key (KCore's check-kk reads the row of the key
 # kcore-spec/test/fixtures/kore-k-native/FIXTURE.txt names; native/n3/n3.ts reads the current row).
-current = "b0abf26b7787fe2ff07c5bd09caec73adc34ab93642180f7e8d436e4a5a328ff"
+current = "11e55fe0b7f80c84fa04463c01e9d3eabdfe719cadb7417184c5a099520b67b1"
 # Rows 1-4, key 3058e50c… (not current): the builds of kore.k at KK-EQ-SILENT slice 2a (2026-11-25),
 # the text KCore's L33 fixture was cut from, on a shared host (the scope's memory.peak counts its page
 # cache too, so it is above KK-POSTL6's 1.57 GB).
@@ -36,10 +36,14 @@ current = "b0abf26b7787fe2ff07c5bd09caec73adc34ab93642180f7e8d436e4a5a328ff"
 # Rows 21-24, key 53a8db6e… (not current): the builds of kore.k at H1 (2026-11-27: the total INT and
 # BOOL hooks, a \dv of Int or Bool read as a value, the literal facts; sections 9 and 11), on a
 # shared host; peak_kib is the in-scope memory.peak.
-# Rows 25-28, key b0abf26b… (current): the builds of kore.k at integ's record (2026-11-27: the
+# Rows 25-28, key b0abf26b… (not current): the builds of kore.k at integ's record (2026-11-27: the
 # lanes merged on integ since H1), on a shared host (load about 100 on 32 CPUs);
 # peak_kib is the in-scope memory.peak.
-# The parsers of all seven are byte for byte KK-POSTL6's (kore-syntax.k is unchanged). The builds of
+# Rows 29-32, key 11e55fe0… (current): the builds of kore.k at ERRATA2B (2026-12-11: t100 (4)'s errata
+# at no shape of (2) (i), an undeclared unit marking nothing, t406 (5)'s (i)/(ii) split at convFormed;
+# on main 9e374fef4d and every lane merged there since integ), on a shared host (load about 35 to 75
+# on 32 CPUs); peak_kib is the in-scope memory.peak. kore-syntax.k changed since integ, so their parsers are not KK-POSTL6's.
+# The parsers of rows 1-28 are byte for byte KK-POSTL6's (kore-syntax.k is unchanged there). The builds of
 # earlier kore.k texts (keys 40b84953…, df52b01c…, 7ed37bbf…, 8855c32b…, a7fa1a48…, 1e787415…,
 # 61d1df25…) stay in
 # the cache directory, but no row names them.
@@ -351,3 +355,47 @@ exit = 0
 parser_sha256 = "f7de64a6147b86cda7745aa95c43e1217df46ced9265a0669c3055a53a94596f"
 wall_s = 4.7
 peak_kib = 317352
+
+[[entry]]
+id = "kore-k"
+key = "11e55fe0b7f80c84fa04463c01e9d3eabdfe719cadb7417184c5a099520b67b1"
+command = "kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["25ef7aa57fb4a0f6677d7ba3ffacc2af9567c351cf64a82357d32c3d6ef589ea", "e6c4dc85c92ca03c0a42f4bbc80c36e2f3e3d263c8ae83c003ef13ee71c8d2c8"]
+exit = 0
+definition_kore_sha256 = "676ad928e2156877b4ae57f4d918ed62b088e3e09f70a6c62d7a11816fd38a3f"
+wall_s = 356.0
+peak_kib = 3620392
+
+[[entry]]
+id = "kore-k-parser-KoreDefinition"
+key = "a65ea6a4f070bd1c9bf89aa6ecb173b48eec8b1c3612f3fbcd6a9a575390f9a9"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KoreDefinition parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["25ef7aa57fb4a0f6677d7ba3ffacc2af9567c351cf64a82357d32c3d6ef589ea", "e6c4dc85c92ca03c0a42f4bbc80c36e2f3e3d263c8ae83c003ef13ee71c8d2c8"]
+exit = 0
+parser_sha256 = "5fb5a22886af3a6bd70b81965a45c3f24bb6bdd492f1cefb789e3be18515dda8"
+wall_s = 4.1
+peak_kib = 493600
+
+[[entry]]
+id = "kore-k-parser-KorePattern"
+key = "1a262812e4d481b0fb195b28b0e66d06fed8ad556d3edc4ca0b50064bb8150d0"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KorePattern parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["25ef7aa57fb4a0f6677d7ba3ffacc2af9567c351cf64a82357d32c3d6ef589ea", "e6c4dc85c92ca03c0a42f4bbc80c36e2f3e3d263c8ae83c003ef13ee71c8d2c8"]
+exit = 0
+parser_sha256 = "b6ccc8e63e126c3890b4ac9eff85e1a488daa377b27ad25b79e36d6900a814e5"
+wall_s = 3.8
+peak_kib = 343128
+
+[[entry]]
+id = "kore-k-parser-KoreId"
+key = "5e6d0932168cb7989130ce59bfed43f6a4ecf3d112d1e1046694f7645ed4a29f"
+command = "kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s KoreId parser"
+files = ["kore.k", "kore-syntax.k"]
+file_sha256 = ["25ef7aa57fb4a0f6677d7ba3ffacc2af9567c351cf64a82357d32c3d6ef589ea", "e6c4dc85c92ca03c0a42f4bbc80c36e2f3e3d263c8ae83c003ef13ee71c8d2c8"]
+exit = 0
+parser_sha256 = "a0fce890fa17438ea3a7b7c0e72918b99315df31259c642e90bfb41ab3705fd1"
+wall_s = 4.3
+peak_kib = 396600

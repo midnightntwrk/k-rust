@@ -248,6 +248,8 @@ t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
 t100-unit-shape-no-form-law-cell = ["defaults"]
+t100-erratum-any-shape = ["errata"]
+t406-shape-no-form-law-cell = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
@@ -1134,8 +1136,8 @@ t141-isnan-unnamed-nan-unnamed = ["hooks"]
 t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
-# BOUNDALIAS (K005): an undeclared unit attribute read as adding no mark at t100 (4)'s erratum condition (KDSMALL2's reading, now a regression mutant).
-unit-undeclared-no-mark = ["errata"]
+# ERRATA2B (a8, 2026-12-11): an undeclared unit attribute read as marking its symbol at t100 (4)'s erratum condition (K005's reading, BOUNDALIAS to ERRATA2B).
+t100-undeclared-unit-marks = ["errata"]
 # KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
 # outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
 t815-not-valid-taken = ["defaults"]
