@@ -32,7 +32,7 @@ the default end, under congruence-apart, is the start.
 What this control tells. kore.k reads the anywhere equation (rule t818-anywhere-equation-read) and
 records f apart from a and b by root class (rule t818-root-class-apart); mutation
 t818-written-only-taken records no pair. c, inside f's root class, is not asked here.
-The count (STRICTSWEEP, 2026-12-12; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects bad.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); no other reading of the three states it.
 A rewrite axiom whose left side's head the run reaches writes bad; under readings of the open points above at which that rule applies, such a term is at the end.

@@ -49,10 +49,10 @@
 //     is not the start as written, and the start holds a counted term below a function whose value turns
 //     on which elements its arguments denote (a Set, Map, RangeMap or KEQUAL hook, LIST.in, or an
 //     unhooked function{}() symbol), the values hold only where that term is one element. Whether that
-//     parts the end is NAMING_PARTS's question (below): false, the strict end is the held start pattern
-//     and the file states the default-mode end, its argument naming ticket E5-SCHEMA-EXACT-STRICT-DEFAULT
-//     (SCHEMA 2.3 has no form for an exact strict end that differs from the default end); true, the
-//     strict end is open on the ids.
+//     parts the end is NAMING_PARTS's question (below), ruled (a), false: the strict end is the held
+//     start pattern beside the default-mode end the file states, which needs lane STRICTFORM's exact
+//     strict form (until then a993ed801d's argument paragraph naming E5-SCHEMA-EXACT-STRICT-DEFAULT,
+//     as at c291).
 //   - Exemptions (EXEMPT below): none at the sweep.
 // What the criterion does not reach: a start-written counted term whose being one element a rule's
 // left side or condition asks of two occurrences after a step. It is no syntactic fact of the text,
@@ -60,7 +60,7 @@
 //
 // Output: one line per owed control the criterion names, `<id> <kind> strict=<form> missing=<ids>
 // terms=<symbols>`; kind `count` (rules 1, 1b) or `held` (rule 2). --check exits 1 where a `count`
-// control's strict end lacks an id, or a `held` one fails NAMING_PARTS's test; 0 otherwise; 2 on a
+// control's strict end lacks an id (and, with --naming-parts, a `held` one's); 0 otherwise; 2 on a
 // usage error or a file the binding does not read. --self-test runs SELF_CASES under both settings of
 // the switch.
 
@@ -241,12 +241,14 @@ function rewriteRight(axiom: P): P | null {
 // under which a list names values parts the end from one under which only an unnamed list holds, where
 // the unnamed list holds in every model of the naming reading. Rule 2 is the one test that turns on it:
 // the held start pattern is such an unnamed list, and the values under the defaults name what it leaves
-// unnamed. false (k-rust-a8's ruling (B) of 2026-12-02 at c291, until Q23 is ruled): nothing parts a
-// held start, its strict end is that pattern, and a held control owes no id, only the ticket's
-// paragraph where its file states the values as bare finals. true: the values part it at the three ids,
-// and a held control's strict end must be open on them (a bare finals one fails). Rule 1 does not turn on
-// it: a counted term a step writes makes the finals differ from model to model, a difference of models,
-// not of naming. --naming-parts sets it for one run.
+// unnamed. false is a8's ruling (a) of Q23 (2026-12-11; with ruling (B) of 2026-12-02 at c291): a strict
+// end is the most decided list Th_∅ fixes, so naming alone parts nothing, a held control's strict end
+// is its held start pattern, and it owes no id. That end is an exact strict finals list beside a more
+// decided default end, a form SCHEMA 2.3 gets from lane STRICTFORM; until then --check reports held
+// controls and fails none of them. true (the reading (a) set aside, kept for comparison): the values
+// part it at the three ids, and a held control's strict end must be open on them. Rule 1 does not turn
+// on it: a counted term a step writes makes the finals differ from model to model, a difference of
+// models, not of naming (Q10 stands: the end opens). --naming-parts sets it to true for one run.
 export let NAMING_PARTS = false;
 
 // The verdict of one control, from its text, start, end.toml (as JSON) and the binding.
@@ -350,7 +352,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
 export function fails(v: Verdict): boolean {
   if (v.exempt !== undefined) return false;
   if (v.kind === "count") return v.missing.length > 0;
-  if (v.kind === "held") return v.namingParts ? v.missing.length > 0 : v.strictForm === "finals" && !v.ticketNamed;
+  if (v.kind === "held") return v.namingParts && v.missing.length > 0;
   return false;
 }
 
@@ -405,7 +407,7 @@ export const SELF_CASES: SelfCase[] = [
   {
     name: "rule 2: no rule, a counted term below a function, values as bare finals without the ticket",
     text: module([`symbol Lblr{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lblk{}() : SortS{} ${CTOR}`, "symbol Lblf{}(SortS{}) : SortS{} [function{}()]"]),
-    start: "Lblr{}(Lblf{}(Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }), kind: "held", required: ALL3, fails: true, fails_naming: true,
+    start: "Lblr{}(Lblf{}(Lblk{}()))", end: endOf({ finals: ["Lblr{}(Lblk{}())"] }), kind: "held", required: ALL3, fails: false, fails_naming: true,
   },
   {
     name: "rule 2: the same with the ticket's paragraph",
@@ -489,7 +491,7 @@ function main(): void {
     }
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
-  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${failed} fail\n`);
+  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held (their strict form awaits lane STRICTFORM); ${failed} fail\n`);
   if (check && failed > 0) process.exit(1);
 }
 

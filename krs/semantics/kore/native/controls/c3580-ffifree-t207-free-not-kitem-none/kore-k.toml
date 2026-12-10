@@ -26,7 +26,7 @@
 #   no final: the end {} (kore.k section 11, KKWORLD, [t207-free-not-kitem-no-value]).
 #   What this control tells. t207-free-not-kitem-rest-taken, rest's reading at (7), gives the residual
 #   c(fr(a)); that is not {}. Before FFIFREE kore.k answered the ticket KK-T207-FFI-FREE-SIG here.
-#   The count (STRICTSWEEP, 2026-12-12; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 #   A rewrite axiom whose left side's head the run reaches writes c; under readings of the open points above at which that rule applies, such a term is at the end.

@@ -19,7 +19,7 @@ What this control tells. The other side of the point from c821 (I > L, not I < 0
 gives {} (no value, go's rule blocking under t03's decided default applied-blocks), and
 t448-rest-taken KK-EQ-SILENT at the c-term's step (a residual of unknown definedness, ../SCHEMA.md
 2.3, "A value the text names none of"). Neither is {d}.
-The count (STRICTSWEEP, 2026-12-12; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 A rewrite axiom's right side writes the d term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
