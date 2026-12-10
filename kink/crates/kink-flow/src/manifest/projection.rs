@@ -125,6 +125,21 @@ pub struct ProjectionDomain {
     /// always `None` for a domain without `hits` or `excludes_hit`. Never decoded or written:
     /// it is computed by every command that reads it.
     pub resolved: Option<Arc<BTreeMap<String, Membership>>>,
+    /// The floor of polls the chain runs that resolved [`Self::resolved`] were bounded under
+    /// (`crate::domain::resolve`): `None` until a command resolves the domain. Never decoded or
+    /// written, as `resolved`.
+    pub resolved_floor: Option<DomainFloor>,
+}
+
+/// The floor `P_max` of the bound of polls of the chain runs a command asked to resolve the
+/// behavioral domains (`crate::query`'s `ChainWork::derived`), and over what it was taken, as the
+/// run document's `poll_floor` and `poll_floor_over` say of the mutants' bound.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DomainFloor {
+    /// The floor; `None` where no program the query ran has baseline polls.
+    pub poll_floor: Option<u64>,
+    /// `corpus`, `selection` or `given` (`crate::search::PollFloor::over`).
+    pub over: &'static str,
 }
 
 /// Whether a projection's domain holds a program ([`ProjectionSection::membership`]).
@@ -176,6 +191,7 @@ impl ProjectionDomain {
             excludes_hit: Vec::new(),
             table: false,
             resolved: None,
+            resolved_floor: None,
         }
     }
 
@@ -1047,6 +1063,7 @@ fn domain(entry: &toml::Table, prefix: &str) -> Result<Option<ProjectionDomain>,
                 excludes_hit,
                 table: true,
                 resolved: None,
+                resolved_floor: None,
             }))
         }
         Some(_) => Err(ManifestError::new(

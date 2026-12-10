@@ -52,6 +52,7 @@ pub fn run_front(
                     &ids,
                     front.pattern_sources(),
                     options.cache.as_deref(),
+                    options.poll_floor,
                 ),
                 Ok(None) | Err(_) => Ok(None),
             }
@@ -477,7 +478,9 @@ pub(crate) fn run_session(
             let left_out = corpus
                 .programs
                 .iter()
-                .filter(|program| outside.contains(&program.id))
+                .filter(|program| {
+                    outside.contains(&program.id) && program.scope.includes_verification()
+                })
                 .collect::<Vec<_>>();
             match crate::results::stored_rows(&spec, corpus, &mut inputs, &runner, &cache, &left_out)
             {
@@ -1302,6 +1305,20 @@ pub(crate) fn run_session(
         options.poll_floor,
         search.selection.is_some()
     ));
+    // The floor of the chain runs that resolved the listed projections' behavioral domains
+    // (`crate::domain`), where the command resolved one: the same rule as the mutants' floor, so
+    // the document names the floor of every bound of polls the run used. Absent where no domain
+    // was resolved.
+    if let Some(floor) = manifest
+        .projections
+        .iter()
+        .find_map(|projection| projection.domain.as_ref()?.resolved_floor)
+    {
+        document["domain_poll_floor"] = json!({
+            "poll_floor": floor.poll_floor,
+            "poll_floor_over": floor.over,
+        });
+    }
     if let Some(part) = &list_part {
         document[crate::compose::SELECTION] = part.clone();
     }
@@ -2164,12 +2181,11 @@ pub fn selection_conflict(
     None
 }
 
-/// The document of a selection's run that `--poll-floor corpus` refuses: the result cache holds
-/// no current record of the programs `absent`, which the selection leaves out, so the corpus's
-/// floor is not known without running them. Its `poll_floor` says so in place of a floor
-/// (`{outcome: "refused", over: "corpus", absent, detail}`); `programs_selected` names the
-/// selection, as on any document of a selection's run.
-fn floor_refused(absent: &[String], schedule: ScheduleMode) -> Value {
+/// `--poll-floor corpus` refused: the result cache holds no current record of the programs
+/// `absent`, which the selection leaves out, so the corpus's floor is not known without running
+/// them. The `poll_floor` member of the refused document, in place of a floor: `{outcome:
+/// "refused", over: "corpus", absent, detail}`.
+pub(crate) fn floor_refusal(absent: &[String]) -> Value {
     let detail = format!(
         "--poll-floor corpus reads the stored baseline of every program the selection leaves out, \
          and the result cache holds no current record of {} of them: {}; run their baselines \
@@ -2177,16 +2193,24 @@ fn floor_refused(absent: &[String], schedule: ScheduleMode) -> Value {
         absent.len(),
         absent.join(", ")
     );
-    let mut document = mutation_list_refused(&detail, schedule);
-    if let Some(object) = document.as_object_mut() {
-        object.remove("mutation_list");
-    }
-    document["poll_floor"] = json!({
+    json!({
         "outcome": "refused",
         "over": "corpus",
         "absent": absent,
         "detail": detail,
-    });
+    })
+}
+
+/// The document of a selection's run that `--poll-floor corpus` refuses ([`floor_refusal`], its
+/// `poll_floor`); `programs_selected` names the selection, as on any document of a selection's
+/// run.
+fn floor_refused(absent: &[String], schedule: ScheduleMode) -> Value {
+    let refusal = floor_refusal(absent);
+    let mut document = mutation_list_refused(refusal["detail"].as_str().unwrap_or(""), schedule);
+    if let Some(object) = document.as_object_mut() {
+        object.remove("mutation_list");
+    }
+    document["poll_floor"] = refusal;
     document
 }
 

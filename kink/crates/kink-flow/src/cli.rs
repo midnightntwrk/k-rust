@@ -2100,6 +2100,7 @@ pub fn run_command(
                             &ids,
                             front.pattern_sources(),
                             cache,
+                            options.poll_floor,
                         ),
                         Ok(None) | Err(_) => Ok(None),
                     }

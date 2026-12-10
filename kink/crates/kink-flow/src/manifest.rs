@@ -87,7 +87,8 @@ pub use implementation::{
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
-    Count, DEFAULT_PROJECTION, Direction, MaxRegression, Membership, MetricSection, MetricSource,
+    Count, DEFAULT_PROJECTION, Direction, DomainFloor, MaxRegression, Membership, MetricSection,
+    MetricSource,
     ProjectionDomain, ProjectionKind, ProjectionSection, RecordCell, Relation,
     UNRESOLVED_MEMBERSHIP, compare_cells, default_projection,
 };
