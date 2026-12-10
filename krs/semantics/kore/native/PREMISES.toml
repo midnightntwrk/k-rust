@@ -550,6 +550,21 @@ t849-infinite-operand-rest-taken = ["defaults"]
 t849-subtrahend-sign-kept = ["defaults"]
 t849-product-sign-infinite-factor = ["defaults"]
 t849-indeterminate-taken-as-limit = ["defaults"]
+# N3EQ3: the sum's and the quotient's sign, the points indeterminate, zero-times-infinity and
+# infinite-divisor (each read as infinite-operand, or at a reading the registry did not decide), t145
+# at an infinity pair, and a token's one spelling.
+t849-sum-sign-first-operand = ["defaults"]
+t849-quotient-sign-dividend = ["defaults"]
+t849-sum-opposite-infinities-taken-as-limit = ["defaults"]
+t849-quotient-infinities-taken-as-limit = ["defaults"]
+t849-zero-times-infinity-taken-as-limit = ["defaults"]
+t849-infinite-divisor-taken-as-limit = ["defaults"]
+t849-indeterminate-rest-taken = ["defaults"]
+t849-zero-times-infinity-held-zero-taken = ["defaults"]
+t849-infinite-divisor-positive-zero-taken = ["defaults"]
+t145-infinity-pair-rest-taken = ["defaults"]
+t90-infinity-token-canonical-spelling-unread = ["hooks"]
+t90-nan-literal-canonical-spelling-unread = ["hooks"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
 # KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);

@@ -459,9 +459,20 @@ pub(crate) fn run_session(
     let owed = crate::results::owed_programs(manifest, &update.rows);
     let owed_value = crate::results::owed_value(manifest, &update.rows, &owed);
     runner.owe(owed.clone());
+    // The programs judged by their ruling (`[ruled]`), judged once the results are current: the
+    // search holds them outside O, beside the waived ones ([`waived_candidates`]).
+    let ruled = crate::results::ruled_programs(manifest, &update.rows);
+    let ruled_value = crate::results::ruled_value(manifest, &update.rows, &ruled);
     // The front end's evidence identity is asked for only where tier 1 could be on: it may cost
     // a pass over the front end's definition.
-    let tier1 = tier1_store(manifest, &spec, &cache, update.execution, &owed);
+    let tier1 = tier1_store(
+        manifest,
+        &spec,
+        &cache,
+        update.execution,
+        &owed,
+        Some(&ruled),
+    );
     let (tier1, tier1_reason) = match tier1 {
         Ok(store) => (Some(store), None),
         Err(reason) => (None, Some(reason)),
@@ -504,6 +515,7 @@ pub(crate) fn run_session(
                 programs: &manifest.programs,
                 whole_text: whole_text.as_ref(),
                 owed: owed_value.clone(),
+                ruled: ruled_value.clone(),
                 ..Accounting::NONE
             },
         );
@@ -520,11 +532,15 @@ pub(crate) fn run_session(
     let candidates = candidates(manifest, &update.rows);
     // The floor of polls is the counting programs' alone, as before a waived program could kill;
     // the programs whose expectation waiver's deviation holds follow the counting ones, outside O,
-    // and only the first-kill search's waived phase runs them ([`Search::waived_kill`]).
+    // and only the first-kill search's waived phase runs them ([`Search::waived_kill`]). The
+    // programs judged by their ruling (`[ruled]`) count, so the floor is taken before they leave
+    // O, and no mutant's bound of polls moves with the list; they join the waived ones, in
+    // `FLOW.toml`'s order.
     let floor = poll_floor(&candidates);
-    let waived_from = candidates.len();
     let mut candidates = candidates;
-    candidates.extend(waived_candidates(manifest, &update.rows));
+    candidates.retain(|candidate| !ruled.contains(candidate.id));
+    let waived_from = candidates.len();
+    candidates.extend(waived_candidates(manifest, &update.rows, &ruled));
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
     let finished = Finished::new(front.implementations, manifest);
@@ -1117,6 +1133,7 @@ pub(crate) fn run_session(
                         programs: &manifest.programs,
                         whole_text: whole_text.as_ref(),
                         owed: owed_value.clone(),
+                        ruled: ruled_value.clone(),
                     },
                 )));
                 match store.write_json(&report_path, &document) {
@@ -1182,6 +1199,7 @@ pub(crate) fn run_session(
             programs: &manifest.programs,
             whole_text: whole_text.as_ref(),
             owed: owed_value.clone(),
+            ruled: ruled_value.clone(),
         },
     ));
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
@@ -1541,10 +1559,14 @@ pub(crate) fn search_derived(
     let verify = mode == RunMode::Verify;
     let owed = crate::results::owed_programs(manifest, &update.rows);
     runner.owe(owed.clone());
-    let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution, &owed) {
-        Ok(store) => (Some(store), None),
-        Err(reason) => (None, Some(reason)),
-    };
+    // `coverage`'s flips keep the programs `[ruled]` lists in O (they count towards coverage's
+    // obligations and its flips' kills, `crate::manifest::RuledSection`), so its records are
+    // those of a flow without the list.
+    let (tier1, tier1_reason) =
+        match tier1_store(manifest, spec, cache, update.execution, &owed, None) {
+            Ok(store) => (Some(store), None),
+            Err(reason) => (None, Some(reason)),
+        };
     let ends = ends_store(manifest, spec, cache, tier1.as_ref());
     // `coverage`'s kills: a program whose run ends at an end the flow declares incomplete covers
     // nothing (`crate::results::covers`), so it is no killer of a flip, and O leaves it out. The
@@ -1731,6 +1753,7 @@ pub(crate) fn tier1_store(
     cache: &Path,
     execution: crate::digest::ExecutionDigest,
     owed: &BTreeSet<String>,
+    ruled: Option<&BTreeSet<String>>,
 ) -> Result<OutcomeStore, String> {
     if let Some(reason) = tier1_refusal(SolverProfile::BUILD, manifest.budget.backend_options()) {
         return Err(reason.to_owned());
@@ -1775,6 +1798,13 @@ pub(crate) fn tier1_store(
     if manifest.owed.is_some() {
         crate::digest::with_owed(&mut context, owed);
     }
+    // The programs judged by their ruling (`[ruled]`): outside O, their pairs left by the ticket
+    // rule to the waived phase, so a record decided under another set must not decide. `None`
+    // for a search whose O holds them (`coverage`'s flips), whose records are those of a flow
+    // without the list; absent where the flow declares no `[ruled]`.
+    if let Some(ruled) = ruled.filter(|_| manifest.ruled.is_some()) {
+        crate::digest::with_ruled(&mut context, ruled);
+    }
     Ok(OutcomeStore::new(cache, context))
 }
 
@@ -1813,16 +1843,23 @@ fn poll_floor(candidates: &[Candidate<'_>]) -> u64 {
 }
 
 /// The programs of `rows` whose expectation the flow waives and whose baseline reaches what the
-/// waiver states (`crate::expect::waived_at_reaches`), with a record whose class can kill, as
-/// candidates in `FLOW.toml`'s order: killers only where the mutant's ends miss the ruling too
+/// waiver states (`crate::expect::waived_at_reaches`), and those judged by their ruling (`ruled`,
+/// `crate::results::ruled_programs`), with a record whose class can kill, as candidates in
+/// `FLOW.toml`'s order: killers only where the mutant's ends miss the ruling
 /// ([`Search::waived_kill`]).
-fn waived_candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Candidate<'r>> {
+fn waived_candidates<'r>(
+    manifest: &'r FlowManifest,
+    rows: &'r [ProgramRow],
+    ruled: &BTreeSet<String>,
+) -> Vec<Candidate<'r>> {
     manifest
         .programs
         .iter()
         .zip(rows)
         .enumerate()
-        .filter(|(_, (_, row))| crate::expect::waived_at_reaches(&row.row["expectation"]))
+        .filter(|(_, (program, row))| {
+            crate::expect::waived_at_reaches(&row.row["expectation"]) || ruled.contains(&program.id)
+        })
         .filter_map(|(index, (program, row))| comparable(index, &program.id, row))
         .collect()
 }

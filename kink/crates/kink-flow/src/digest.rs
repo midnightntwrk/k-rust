@@ -607,6 +607,24 @@ pub fn with_owed(context: &mut Value, owed: &std::collections::BTreeSet<String>)
 /// The domain of [`with_owed`]'s digest of the programs that owe a value.
 pub const OWED_PROGRAMS_DOMAIN: &str = "kink-flow/owed-programs/v1";
 
+/// The tier-1 context `context` naming the programs judged by their ruling, `ruled` (`[ruled]`,
+/// [`crate::manifest::RuledSection`]), by the number and the digest of their sorted ids:
+/// `ruled: {programs, sha256}`, as [`with_owed`] names the owed ones. Such a program is outside
+/// O, and kink-campaign's ticket rule leaves its pairs to the waived phase (`search::waived`), so
+/// its outcome record holds a difference the ticket rule would have made unknown in O: a record
+/// decided under another set must not decide. The caller adds it only where the flow declares
+/// `[ruled]`, so a flow without it keeps its context's bytes, digest and records.
+pub fn with_ruled(context: &mut Value, ruled: &std::collections::BTreeSet<String>) {
+    context["ruled"] = json!({
+        "programs": ruled.len(),
+        "sha256": payload_digest(RULED_PROGRAMS_DOMAIN, canonical_json(&json!(ruled)).as_bytes())
+            .to_string(),
+    });
+}
+
+/// The domain of [`with_ruled`]'s digest of the programs judged by their ruling.
+pub const RULED_PROGRAMS_DOMAIN: &str = "kink-flow/ruled-programs/v1";
+
 /// The position-free identity of a resolved mutation's patch against `baseline` (flow README
 /// 7.5.4): `payload_digest("kink-flow/mutation-identity/v1", canonical JSON of {edits})`, one
 /// entry `{op, module, target, occurrence, replacement}` per edit, sorted by (module, target,

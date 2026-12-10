@@ -125,3 +125,6 @@ text = "K 7.1.337's LLVM backend reads an axiom with two priority attributes at 
 [ruling.kore.default_end]
 finals = ["Lblb{}()"]
 readings = { rule-with-two-priorities = "priority-smaller", constructor-term-value-count = "one-value" }
+
+[rules]
+attribute = ["priority"]

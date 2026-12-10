@@ -1,0 +1,30 @@
+# The open points no construct of a kompiled text carries (README.md, "N1: open points met"). n1met.ts
+# takes each entry listed here out of N1's denominator, as reach `no-construct`, with its reason, and
+# reports beside it what its claims alone would give (`claimsReach`). An entry belongs here only where
+# its point is decided before any KORE is written, or is of a form kompile cannot write; a point whose
+# construct a kompiled text can hold is mapped by its entry's claims instead (../SCHEMA.md 2.5).
+# n1met.ts refuses an id that is the entry of no open point, an entry listed twice, or one with no reason.
+
+[[entry]]
+id = "kk:t410-two-priority-attributes"
+reason = "Two priority attributes on one axiom. kompile refuses a duplicate attribute at the outer parser (\"Duplicate attribute: priority\", the entry's reason (1)), so no kompiled text holds the form, and the entry's text is hand-written KORE. Its claim of the attribute key priority ties the ledger row; the census counts that key wherever an output carries one priority attribute."
+
+[[entry]]
+id = "kk:t430-literal-two-prec"
+reason = "How K's lexer orders two literal token productions that write one string (DEFAULTS-EXEMPT class frontend). The program and rule parsers decide it before any KORE is written; a kompiled text holds only the token the parse chose, a domain value of one sort, and no construct of it carries the choice."
+
+[[entry]]
+id = "kk:t431-literal-keyword-and-token"
+reason = "Whether a keyword has a precedence against a literal token production of the same string, and which of the two the lexer gives (DEFAULTS-EXEMPT class frontend). The parsers decide it before any KORE is written; a kompiled text holds only the parse chosen, and no construct of it carries the choice."
+
+[[entry]]
+id = "kk:t433-literal-own-prec-before-regex"
+reason = "How K's lexer orders a literal token production that writes its own precedence against a regular expression of a higher one (DEFAULTS-EXEMPT class frontend). The parsers decide it before any KORE is written; a kompiled text holds only the token the parse chose, and no construct of it carries the choice."
+
+[[entry]]
+id = "kk:t434-literal-equal-prec-regex"
+reason = "How K's lexer orders a literal token production against a regular expression of equal precedence (DEFAULTS-EXEMPT class frontend). The parsers decide it before any KORE is written; a kompiled text holds only the token the parse chose, and no construct of it carries the choice."
+
+[[entry]]
+id = "kk:t435-literal-rule-view"
+reason = "Whether K's own lexemes are in view at a literal token production in the rule and configuration parsers, and which parses (DEFAULTS-EXEMPT class frontend). The parsers decide it, and with it whether the text kompiles, before any KORE is written; a kompiled text holds only the parse chosen, and no construct of it carries the choice."

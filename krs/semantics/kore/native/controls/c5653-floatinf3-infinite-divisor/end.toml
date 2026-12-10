@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c5653-floatinf3-infinite-divisor (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5653-FLOATINF3-INFINITE-DIVISOR"
+argument = '''
+The text: c5648-floatinf2-negative-limits's, with c of three F arguments and div hooked FLOAT.div alone,
+function{}() and no total{}(), as K's text declares /Float (domains.md:1563-1570), with no one-value
+axiom; the one rewrite axiom go => c(div(2.0, Infinity), div(-2.0, Infinity), div(2.0, -Infinity)),
+every literal binary64 (no suffix, domains.md:1484-1490). No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of div.
+The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+float-infinity-token-order); under its rest kk:t849-float-arith-infinite-operand's points do not arise
+as stated ((4)). So t144 is open in the strict end and its default is recorded. No dividend is a zero,
+so neither kk:t290-float-literal-neg-zero nor a zero dividend's sign bears.
+The point. Each is /Float of a nonzero finite dividend by an infinity: t849's point infinite-divisor
+((3), (5)). x / y tends to 0 as y tends to either end, at every real x ((5)). Its readings:
+limit-signed-zero (the zero of the operands' format whose sign is the product of the operands'
+signs, the side of 0 from which x / y approaches it), limit-positive-zero (0.0 of the format at every
+pair) and unnamed-or-none. The registry decides limit-signed-zero (parameter
+float-arith-infinite-divisor). Under it, as the reading's answer names them, 2.0 /Float Infinity is
+0.0, and -2.0 /Float Infinity and 2.0 /Float -Infinity are -0.0, each of binary64.
+The steps and the strict end: as at c5648; the strict end is open on t144, t849 and t03.
+The default end. Under float-arith-infinite-divisor = limit-signed-zero and float-infinity-token-order =
+ends the three applications are 0.0, -0.0 and -0.0 of binary64, go's right side has a value, and t03's
+point does not arise: {c(0.0p53x11, -0.0p53x11, -0.0p53x11)}, each value in its one spelling (as
+kore.k writes a zero, fZeroDv and floatDv).
+What this control tells. limit-positive-zero gives 0.0 at the second and third arguments; a gate that
+reads the pair as infinite-operand gives an infinity; each is a value against the default's.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("-0.0p53x11"), \dv{SortF{}}("-0.0p53x11"))']
+defaults = { float-arith-infinite-divisor = "limit-signed-zero", float-infinity-token-order = "ends" }

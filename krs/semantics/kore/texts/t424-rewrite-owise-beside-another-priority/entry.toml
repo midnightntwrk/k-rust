@@ -143,3 +143,6 @@ text = "KD-PRIO (KDEFAULTS, k-rust-a8's ruling, 2026-11-27): the native kore.k c
 [ruling.kore.default_end]
 finals = ["Lblb{}()"]
 readings = { rule-owise-beside-priority = "priority-attribute", constructor-term-value-count = "one-value" }
+
+[rules]
+attribute = ["owise", "priority"]

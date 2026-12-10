@@ -60,3 +60,6 @@ text = "Source read (llvm-backend 0.1.140, the pin of K 7.1.337): attributes are
 [[note]]
 implementation = "kompile"
 text = "kompile writes the function attribute of a K production as function{}(), with no sort parameter and no argument (every kompiled text of this catalogue). Whether some K text makes it write one with an argument was not read."
+
+[rules]
+attribute = ["function"]
