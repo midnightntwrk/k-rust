@@ -3,6 +3,7 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: native/controls/c1339-worseev-t493-equated-and-form's without c and r, the equality of j's
@@ -20,11 +21,21 @@
 #   conjunction is the meet of its operands' sets): p states exactly what \equals(j(a), j(b)) states, j(a)
 #   and j(b) denote one set. Likewise e's right side denotes what j(X0) does.
 #   j's injectivity. j carries injective{}() and not function{}(), so its attribute is
-#   kk:t493-injective-attribute-alone's point, decided injectivity-unless-equated (KCore rel44b): the no
-#   confusion of j with itself is withheld where a no-claim sentence equates j's terms, j heading its left
-#   side. p is such a sentence: it states the equality j(a) = j(b), j heading the left side, with no
-#   attribute. So under the decided default the attribute states nothing of j beyond the sentences.
-#   The values, under t400's decided one-value and t493's decided injectivity-unless-equated. e applies at
+#   kk:t493-injective-attribute-alone's point, decided injectivity-unless-equated (KCore rel44b). Since
+#   rule 5 (k-rust-a8, decided 2026-12-09, Q23; K024, 2026-12-11) that reading withholds the no confusion of
+#   a symbol with itself only at rule 5's named patterns, a unit cell, an anywhere symbol heading both
+#   sides of one of its anywhere equations (or the left side of one whose right side is a bare variable),
+#   and a law cell (t493's injectivity-unless-equated statement). j carries injective{}() alone, no unit{}(),
+#   anywhere{}(), assoc{}(), comm{}() or idem{}(), so it is none of them, and p, a written equality j heads,
+#   narrows nothing (the criterion before rule 5, which withheld the fact where a no-claim sentence equates
+#   j's terms with j heading its left side, is withdrawn). So the default states j's no confusion with
+#   itself, and p holds beside it, as written. No model under the default, as at c1339: j(a) and j(b) are
+#   each non-empty (j's one-value axiom, its at-least part), a and b are apart (written), so the meet of
+#   j(a) and j(b) is within j applied to the meet of a and b, which is empty (t493 reason (3)'s steps); p
+#   makes j(a) and j(b) one set, so that meet is j(a) itself, non-empty. Only at-least parts are used, so
+#   this holds under either of kk:t400-ctor-functional's readings, whatever the start.
+#   The values, under t400's one-value and t493's attribute-only or unique-output, which state no no
+#   confusion of j beyond its written one-value axiom. e applies at
 #   a (t12's convention restricts nothing: e has no sibling): f(a) is j(a); p makes j(a) j(b); q makes
 #   f(a) j(b): e, p and q agree, and f(a), j(a) and j(b) denote one element, j(b)'s, one by j's one-value
 #   axiom. So go steps to d(f(a), b), the element of d(j(b), b), one by d's one-value axiom, apart from go
@@ -34,16 +45,21 @@
 #   (f(0) = 3 = j(1)) and the rewrite axiom. So the finals are {d(j(b), b)} in every model, spelled as
 #   c1339 spells them: no sentence has j(b) on its left side, so j(b) is held as the unnamed application,
 #   and f(a) is spelled by the route the sentences give, e then p, or q alone, both ending at j(b).
-#   The other readings, as at c1339: under t493's attribute-only and unique-output the finals are as
-#   under the default; under injectivity-axiom the no confusion of j with itself holds whatever p says,
-#   j(a) and j(b) are apart and p makes them one, so the text has no model; under t400's at-least-one d's
-#   written one-value axiom keeps its at-least part alone, and the step may reach either of two elements
-#   in two models agreeing on every pattern without \next or \rewrites: no list is the end
-#   (kk:t423-unstated-fact-conditional-end (7)). So the strict end is open on kk:t400-ctor-functional and
-#   kk:t493-injective-attribute-alone, and under the registry's decided defaults, one-value
-#   (constructor-term-value-count) and injectivity-unless-equated (injective-attribute-meaning), it is
-#   {d(j(b), b)}, the [default_end] below.
-#   What this control kills (READAND). readand-sentence-equality-unread (MUTATIONS.toml) does not read a
+#   The other readings, as at c1339: under injectivity-axiom the no confusion of j with itself holds
+#   whatever p says, and the text has no model, as under the default; under t400's at-least-one (with
+#   attribute-only or unique-output) d's written one-value axiom keeps its at-least part alone, and the
+#   step may reach either of two elements in two models agreeing on every pattern without \next or
+#   \rewrites: no list is the end (kk:t423-unstated-fact-conditional-end (7)). So the strict end is open on
+#   kk:t400-ctor-functional and kk:t493-injective-attribute-alone. Under the registry's decided default
+#   injectivity-unless-equated (injective-attribute-meaning) the text has no model, by the argument under
+#   "j's injectivity", which uses only at-least parts stated under both of t400's readings, so
+#   constructor-term-value-count is not recorded: the default end is nomodel
+#   {kk:t493-injective-attribute-alone}, the [default_end] below. (Rule 5, a8 2026-12-11, DEEPREVIEW K024
+#   R006a-02: before, the default end was finals {d(j(b), b)}, argued by the withdrawn left-side
+#   criterion, under which p, which j heads, withheld j's no confusion.)
+#   What this control kills (READAND). Argued before rule 5 against the finals {d(j(b), b)}, then the
+#   default end; with the default end a no model, the contrast below is to be re-derived, not measured here
+#   (K024 R006a-02). readand-sentence-equality-unread (MUTATIONS.toml) does not read a
 #   body \and(\equals, \top) as the equality it denotes: p is then no sentence any reader takes, j is
 #   equated by none, its decided default keeps j(a) and j(b) apart, and e and q give f(a) two apart
 #   values: nomodel(kk:t836-written-facts-no-denotation), a no model against the finals.
@@ -57,4 +73,4 @@ MODULE = "C4140-READAND-T493-EQUATED-TOP-FIRST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblj\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t493-injective-attribute-alone\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

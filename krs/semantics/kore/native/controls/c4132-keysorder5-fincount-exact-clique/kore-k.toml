@@ -17,11 +17,17 @@
 #   No model. x, y and z each denote one element of B, and the three are pairwise different by the
 #   written apart sentences: three different elements of a carrier of two. So the theory has no model,
 #   whatever else it holds. Every fact this reads is written (the one-element sentences and the apart
-#   sentences), so no reading of an open point bears: the equations h() = h() withhold
-#   kk:t396-ctor-attribute-alone's default apartness of the six (constructors-unless-equated: a symbol
-#   heading an equation is apart from none by that default), and none of t396's readings adds
-#   an equation or removes a written sentence. The end is nomodel("kk:t405-hook-attribute"), the settled
-#   entry whose carrier the written sentences meet, as at c2190.
+#   sentences), so no reading of an open point bears: a reading of kk:t396-ctor-attribute-alone can only
+#   add facts beside the written ones, and none of its readings adds an equation or removes a written
+#   sentence, so the three pairwise different elements stand under each. Under the default
+#   constructors-unless-equated, as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the entry's reading
+#   statement), the six carry constructor{}() alone, so none is a unit cell or a law cell, and the default
+#   states them pairwise apart too, beside the written equations h() = h(), which hold as written; that adds
+#   apartness to a theory that has no model already. The end is nomodel("kk:t405-hook-attribute"), the
+#   settled entry whose carrier the written sentences meet, as at c2190. (Rule 5, a8 2026-12-11, DEEPREVIEW
+#   K024 R002-09: before, this paragraph said the equations h() = h() withhold the default apartness of the
+#   six, a symbol heading an equation being apart from none by the withdrawn criterion; the end rests on
+#   the written sentences either way.)
 #   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel, read at
 #   modelOf before any step) finds the largest set of pairwise apart valued heads, {x, y, z}, three
 #   elements against two: nomodel("kk:t405-hook-attribute"). The text declares px, py and pz first: a
@@ -32,7 +38,11 @@
 #   (finApartOpen), here and at c4133 (measured by krust 48414cea98 krun of kore.k at a0f0827c7a and
 #   answer.ts --expect, KEYSORDER5). Since KEYSORDER5 the count is an exhaustive search over the sets of
 #   pairwise apart heads up to the cap, the same for every order of the heads; c4133 is this text with
-#   x, y and z declared first.
+#   x, y and z declared first. This paragraph is of KEYSORDER5, when the equations h() = h() withheld the
+#   default apartness by the old criterion and only the written apart sentences counted; under rule 5 the
+#   default states the six pairwise apart, so a set grown in any order reaches more than two. kore.k computes
+#   no such count since P3CUT2 (kore.k's comment on rule [t423-condnf-nojunk-count]: "as FINCOUNT's count
+#   took it before P3CUT2").
 
 [inputs]
 DEF = { "$file" = "c4132-keysorder5-fincount-exact-clique.kore" }
