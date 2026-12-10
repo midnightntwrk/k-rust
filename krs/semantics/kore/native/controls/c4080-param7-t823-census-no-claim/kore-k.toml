@@ -4,7 +4,10 @@
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   PARAM7: a sort whose only MInt literal is written inside a simplification axiom writes no width.
+#   MINTCENSUS (DEEPREVIEW K119): a sort whose only MInt literal is written inside a simplification
+#   axiom writes that literal's width, as a literal written anywhere else does. Before MINTCENSUS this
+#   control argued the opposite end (PARAM7, c789ed3f8d), on a statement no entry holds; the argument
+#   below replaces it.
 #   The text: SortInt hooked INT.Int; SortEight declared with no attribute; Sort16 with none; SortM{W}
 #   hooked MINT.MInt; Lblround{W1, W2}(SortM{W2}) : SortM{W1} hooked MINT.round, function{}() only, as the
 #   library declares roundMInt (domains.md:3066); go and c (of SortM{SortEight}) constructors, K-shaped; the
@@ -12,32 +15,47 @@
 #   c(round{SortEight, Sort16}(5p16)); and one axiom carrying simplification{}(), round{SortEight,
 #   Sort16}(1p16) = 1p8, the one place an MInt literal is written at SortM{SortEight}. The start is go.
 #   The widths. Sort16 writes 16 (its name, and 5p16 and 1p16 agree). SortEight's name is no numeral after
-#   Sort and it carries no nat. An axiom carrying simplification is a claim and states nothing
-#   (kk:t217-simp-ens; kk:t399-inj-coherence-convention (2); k-rust-a8's ruling of 2026-12-01 for PARAM7
-#   (2)), so the literal 1p8 inside it marks no width; no other literal is written at SortM{SortEight}, in
-#   the axioms or the start. So SortEight writes no width (kk:t823-mint-no-width (2)).
-#   The value. round{SortEight, Sort16} has a place the library holds MInt{Width} at, its result,
-#   SortM{SortEight}, of no width, so the instance fails the signature test and the hook states no value
-#   there and no absence of one (t823 (3), (4); kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
-#   The text writes the application's one value by its sentence at the instance, so round{SortEight,
-#   Sort16}(5p16) is one element of SortM{SortEight} no sentence names (t823 (5)).
-#   The step. go steps to the one element c of it and to no other (kk:t02-step-successors [ruling.kore]
+#   Sort and it carries no nat, so its own marks write no width (kk:t800-mint-kore-width (2)), and no
+#   reading of t800's point is used. The text writes \dv{SortM{SortEight{}}}("1p8"), an MInt literal at
+#   SortM{SortEight}, inside the simplification axiom. kk:t454-sort-parametric-hook-signature
+#   [ruling.kore] (4) (settled): X writes a width wherever an MInt literal sits at SortMInt{X}, "the width
+#   of its suffix, wherever the literal is written, a start included"; its reason (6) includes the start
+#   "since a start is a pattern over the same signature", and t800 (3a) names "a pattern over the text's
+#   signature, a sentence of the text or the start of a run". The literal's sort is fixed by its suffix
+#   (domains.md:2878-2882), a reading of notation and not a fact a sentence asserts of the models; that
+#   kk:t217-simp-ens keeps a simplification out of the theory, as a claim, is about what it asserts and
+#   does not change the sort of a literal written in it, whose patterns are over the same signature as
+#   the start's. No entry limits the literals that mark a width to the sentences that state something.
+#   So 1p8 marks SortEight as 8 (t800 (4): "So does a sort at which a literal is written", under every
+#   reading of its point). It is the one literal at SortM{SortEight}, so no two suffixes sit there (the
+#   point t454 (4) leaves), and SortEight's marks write no other width, so kk:t829-mint-literal-suffix-against-marks
+#   does not arise.
+#   The value. round{SortEight, Sort16} is the symbol roundMInt at MInt{8} and MInt{16} (t454 (1)); its
+#   argument and result places are SortM{Sort16} and SortM{SortEight}, each SortMInt{X} with X writing a
+#   width, so the instance passes the signature test (t454 [ruling.kore] (2), (4)) and kk:t823-mint-no-width
+#   does not bear (its (2) asks for a sort that writes no width). kk:t562-mint-round (settled): where the
+#   result's width 8 is narrower than the operand's 16, roundMInt(m) keeps the low 8 bits of m; 5 is
+#   0000000000000101, its low 8 bits 00000101, so round{SortEight, Sort16}(5p16) is the machine integer of
+#   8 bits and unsigned value 5, written 5p8 at SortM{SortEight}. The literal 5p16 is in range under every
+#   reading of kk:t427-mint-literal-width's point (0 <= 5, 2 * 5 < 2^16). The simplification, round{SortEight,
+#   Sort16}(1p16) = 1p8, is then true of the hook's values (the low 8 bits of 1 are 1), and it is in any
+#   case no sentence of the theory (t217), so it states nothing against them.
+#   The step. go steps to the one element c(5p8) and to no other (kk:t02-step-successors [ruling.kore]
 #   (2), (3)); it is apart from go and no left side holds it, so it is final (kk:t06-final-configuration):
-#   {c(round{SortEight, Sort16}(5p16))}, the unnamed application written with its sort arguments, settled
-#   with no default.
-#   What this control tells. The mutant t823-census-claim-read-taken reads the claim's literal as a mark,
-#   so SortEight is no longer of no width and the instance leaves this reading for MINTWIDTH's, which reads
-#   round's result width from the result sort's name (kk:t800-mint-kore-width, decided by-name); SortEight's
-#   name writes none, so kore.k answers KK-WAVE0-S2-MINT-WIDTH there (measured, PARAM8: desktop krust krun
-#   of the mutant), a ticket, not a kill. The control states the end; the mutant's killer by value is owed
-#   (MUTATIONS.toml).
+#   {c(5p8)}.
+#   What this control tells. The mutant t823-census-claim-skipped-taken restores the census's skip of
+#   the literals written in simplification axioms (PARAM7's rule t823-census-no-claim): SortEight then
+#   writes no width, the instance fails the signature test, and the end holds the unnamed application,
+#   {c(round{SortEight, Sort16}(5p16))} (t823 (5)), so this control kills it by value. The mutant
+#   t800-literal-width-unread-taken reads the result sort's width by its name alone, which writes none, so
+#   kore.k answers KK-WAVE0-S2-MINT-WIDTH, a ticket against this owed value, a kill (MUTATIONS.toml).
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 #   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
-#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
 
 [inputs]
 DEF = { "$file" = "c4080-param7-t823-census-no-claim.kore" }
@@ -46,4 +64,4 @@ MODULE = "C4080-PARAM7-T823-CENSUS-NO-CLAIM"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblround\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
