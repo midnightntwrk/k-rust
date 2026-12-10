@@ -1630,7 +1630,7 @@ module KORE-NATIVE
   // well-sorted sentence, so unitAt reads the other unit attributes, and with none left the symbol
   // heads no unit law (noUnit). t100 (4)'s erratum condition is read apart, on the form (unitMark).
   // unitUndeclared is built by no rule since.
-  rule [a8-unit-undeclared-absent]: unitBy(Sy, D:SymDecl, Us)
+  rule [t100-unit-undeclared-no-law]: unitBy(Sy, D:SymDecl, Us)
     => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
   // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
   // ruling 1 of 2026-12-04; a UnitLaw carries no ticket). No text reaches it: the symbol map's
@@ -6505,7 +6505,7 @@ module KORE-NATIVE
     requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
-  // symbol states no law (t100 [ruling.kore] (2)(i); a8-unit-undeclared-absent).
+  // symbol states no law (t100 [ruling.kore] (2)(i); t100-unit-undeclared-no-law).
   rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => unitOf(Sy, At, G) =/=K noUnit andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
