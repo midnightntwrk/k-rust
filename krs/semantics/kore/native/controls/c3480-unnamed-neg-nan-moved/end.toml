@@ -53,6 +53,10 @@ a model with c(neg(NaN)) = c(f'), f' another Float, the c-term also steps to d(f
 would be bound by \exists, which kore.k answers by the missing fact's ticket KK-WAVE0-L3-UNSTATED
 (oneBind, kore.k section 4; native/controls/c5520's point). This control is about carrying an
 unnamed value through a step, not about injectivity, so the sentence is written and the ends stand.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+NaN literal in its one spelling, NaN and the format's pNxM (NaNp53x11 for the text's NaN, no suffix
+being binary64, domains.md:1484-1490): the same element (t90-nan-literal-spellings-one), a printing
+change, not a value change.
 '''
 
 [[end]]
@@ -60,4 +64,4 @@ open = "kk:t400-ctor-functional"
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value" }
-finals = ['Lbld{}(Lblneg{}(\dv{SortF{}}("NaN")))']
+finals = ['Lbld{}(Lblneg{}(\dv{SortF{}}("NaNp53x11")))']

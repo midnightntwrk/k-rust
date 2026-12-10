@@ -57,6 +57,10 @@ functional-axiom, t400's one-value, or t493's unique-output (the functional patt
 The count is asked at the end, where the c-term is final (C1).
 What this control tells. Under t296-declared-none-unread (no value where no sentence states one) go
 has no successor, {}. c3685, whose text declares maxFloat as K does, ends at {d} under the same row.
+Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per element). The end writes each
+NaN literal in its one spelling, NaN and the format's pNxM (NaNp53x11 for the text's NaN, no suffix
+being binary64, domains.md:1484-1490): the same element (t90-nan-literal-spellings-one), a printing
+change, not a value change.
 '''
 
 [[end]]
@@ -64,4 +68,4 @@ open = ["kk:t846-float-max-min-special-operands", "kk:t397-functional-attribute-
 
 [default_end]
 defaults = { float-max-min-nan-operand = "nan-propagates", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
-finals =['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("NaN")))']
+finals =['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("NaNp53x11")))']
