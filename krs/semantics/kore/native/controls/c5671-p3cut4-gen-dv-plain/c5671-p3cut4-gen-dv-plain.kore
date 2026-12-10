@@ -1,0 +1,32 @@
+[]
+module C5671-P3CUT4-GEN-DV-PLAIN
+  // T ::= a | b | c, one no-junk sentence; the start a, the rewrite axiom b => c; a \dv at T, which has
+  // neither hook{}() nor hasDomainValues{}()
+  sort SortT{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortT{} []
+  symbol Lblb{}() : SortT{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lbltt{}() : SortB{} []
+  symbol Lblff{}() : SortB{} []
+  symbol Lblq{}() : SortB{} [function{}()]
+  symbol Lblr{}() : SortB{} [function{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbltt{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblff{}())) [functional{}()]
+  // c apart from a and from b; tt apart from ff; a and b not stated apart
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbltt{}(), Lblff{}())) []
+  // q() = ff; q() = tt where the \dv meets a; q() = tt where it meets c
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblq{}(), \and{SortB{}} (Lblff{}(), \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\ceil{SortT{}, R} (\and{SortT{}} (\dv{SortT{}}("j"), Lbla{}())), \equals{SortB{}, R} (Lblq{}(), \and{SortB{}} (Lbltt{}(), \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\ceil{SortT{}, R} (\and{SortT{}} (\dv{SortT{}}("j"), Lblc{}())), \equals{SortB{}, R} (Lblq{}(), \and{SortB{}} (Lbltt{}(), \top{SortB{}}()))) []
+  // r() = ff; r() = tt where the \dv is empty
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblr{}(), \and{SortB{}} (Lblff{}(), \top{SortB{}}()))) []
+  axiom{R} \implies{R} (\not{R} (\ceil{SortT{}, R} (\dv{SortT{}}("j"))), \equals{SortB{}, R} (Lblr{}(), \and{SortB{}} (Lbltt{}(), \top{SortB{}}()))) []
+  axiom{} \or{SortT{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \rewrites{SortT{}} (Lblb{}(), Lblc{}()) []
+endmodule []

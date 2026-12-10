@@ -678,6 +678,18 @@ pub fn coverage_front(
     front: &FrontEnd<'_>,
     lock: Option<&Lock>,
 ) -> (Value, bool) {
+    let all_compare_only = manifest.has_compare_only_programs()
+        && manifest
+            .programs
+            .iter()
+            .all(|program| program.scope.is_compare_only());
+    let verification;
+    let manifest = if manifest.has_compare_only_programs() {
+        verification = manifest.verification_manifest();
+        &verification
+    } else {
+        manifest
+    };
     // `--jobs` above one ([`crate::jobs`]); `None`: the serial run.
     let jobs = crate::jobs::Jobs::of(
         options.jobs,
@@ -1165,6 +1177,10 @@ pub fn coverage_front(
         }
     }
     document["families"]["flips"] = match prepared.as_ref().map_or(derived, Derived::Flips) {
+        Derived::Flips(list) if tier_two && all_compare_only => flips_not_run(
+            Some(list.entries.len()),
+            "every program of the flow has `scope = \"compare\"`, leaving none for tier-2 flips",
+        ),
         Derived::Flips(list) if tier_two => {
             let (family, searched) = run_flips(
                 &mut document,

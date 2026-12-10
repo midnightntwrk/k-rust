@@ -36,6 +36,11 @@ closure of ys(z) and ys(w) does not reach, so taken it is set aside, the split i
 is c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
 model. c3980 killed it until rule [t842-carrier-bound-nomodel] decided c3980's no model before the
 start is read.
+P3CUT5 (2026-12-10). Whether the text has a model is P3, which kore.k does not compute, and at a text
+with no model every end holds (OBLIGATIONS.md T3, "Consequence"). The rule [t423-condnf-unread] is
+again the closure test that mutation restored, so the bound is set aside, the split is taken and
+kore.k answers a value of two finals (measured: kink-flow --baselines-only, holds against this end). The mutation is
+retired and this control kills nothing of it; the nomodel end stays this text's P3 record.
 '''
 
 [[end]]

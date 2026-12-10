@@ -1018,6 +1018,16 @@ pub struct ExecuteRequest {
     /// (docs/compatibility.md, "Committed transitions").
     #[serde(default)]
     pub collect_committed: bool,
+    /// With [`Self::collect_coverage`], also collect agreement pruning's telemetry (wire
+    /// `collectPruneTelemetry`): [`RunCoverageOutput::tie_matched`] and
+    /// [`RunCoverageOutput::definedness_trusted`], with [`RunCoverageOutput::prune_telemetry`]
+    /// saying whether it is complete. Off by default, and ignored without `collect_coverage`.
+    /// Off, the run is the run without the telemetry; on, the run serves a stored verdict
+    /// only where it can replay the telemetry the verdict's evaluation recorded, and checks its
+    /// speculative consultations in a capture of their own, which changes the work it does but
+    /// not its result.
+    #[serde(default)]
+    pub collect_prune_telemetry: bool,
     /// With [`Self::collect_coverage`], also report [`RunCoverageOutput::windows`] up to this
     /// length `d` (wire `collectWindows`, a positive integer): every sequence of at most `d`
     /// rewrite rules some path committed to as consecutive steps. Absent by default; a request
@@ -1182,6 +1192,7 @@ impl ExecuteRequest {
             cancelled_result: CancelledResultOutput::Partial,
             match_states: None,
             collect_committed: false,
+            collect_prune_telemetry: false,
             collect_windows: None,
             reading_mode: wire::ReadingModeArg::Default,
             start_readings: Vec::new(),
@@ -1976,6 +1987,15 @@ pub struct RunCoverageOutput<K = Value> {
     pub windows: Option<Vec<Vec<String>>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equation_edges: Vec<EquationEdgeOutput>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tie_matched: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub definedness_trusted: Vec<String>,
+    /// Whether the run collected agreement pruning's telemetry
+    /// ([`ExecuteRequest::collect_prune_telemetry`]) and it is complete: only then do
+    /// `tie_matched` and `definedness_trusted` say what the run relied on. Absent when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub prune_telemetry: bool,
 }
 
 /// One equation application's parent ([`RunCoverageOutput::equation_edges`]): `child`, an
@@ -3320,6 +3340,17 @@ pub enum BackendErrorKind {
     /// that reading of the parameter, or the definition's load read the parameter by another
     /// reading. The message names the parameter. A could-not-apply, not a malformed request.
     ReadingNotApplied,
+    /// The run's watch found a sentence of the text that krust does not decide met by the run
+    /// (`execution::UndecidedText`, [`RunWatch`]): no final state is established, so the request
+    /// has no result. Not a failure of the backend: the text's answer there is undecided.
+    /// `ticket` is the refusal's ticket. `open_definedness` is whether the refusal is met only at
+    /// ends that carry an open deferred-definedness atom (the definedness of an operand `#if`,
+    /// `andThenBool` or `orElseBool` discards, which krust left undecided): the run's other ends
+    /// alone meet nothing the watch refuses.
+    UndecidedText {
+        ticket: &'static str,
+        open_definedness: bool,
+    },
 }
 
 /// The readings a request's start state rests on (`startReadings`, `pairs`), as a run takes them
@@ -3534,6 +3565,12 @@ pub struct Backend {
     solvers: std::collections::BTreeMap<String, Z3Solver>,
     #[cfg(feature = "z3-inference")]
     smt_prelude: Option<String>,
+    /// Whether the operation about to select a solver is a run that collects agreement
+    /// pruning's telemetry ([`ExecuteRequest::collect_prune_telemetry`]): its solver's prelude
+    /// must then have been built under that telemetry (`Z3Solver::has_prelude_telemetry`), and
+    /// one built without it is built again under it. Set only around such a run.
+    #[cfg(feature = "z3-inference")]
+    prune_telemetry_solver: bool,
 }
 
 impl Backend {
@@ -3772,6 +3809,8 @@ impl Backend {
             solvers: Default::default(),
             #[cfg(feature = "z3-inference")]
             smt_prelude: _smt_prelude,
+            #[cfg(feature = "z3-inference")]
+            prune_telemetry_solver: false,
         };
         backend.with_solver(None, |_, _| Ok::<_, BackendError>(()))?;
         Ok(backend)
@@ -4060,6 +4099,12 @@ impl RunWatch {
     /// coverage or where an end, of those `ends` lists, meets a bound the run meets
     /// (`execution::TextAnswer::watching`, `execution::met_in`), with the refusal's text: the
     /// result lacks the paths the watch ended, so it is no answer then.
+    ///
+    /// The refusal is of kind [`BackendErrorKind::UndecidedText`], with its ticket, and says
+    /// whether it is met only at ends that carry an open deferred-definedness atom: where the
+    /// same watch over the run's other ends refuses nothing, what is undecided is that atom's
+    /// definedness, which the run left open, not the rest of the run. The watch itself is the
+    /// same in both readings (`execution::met_in` over the ends it is given).
     fn run<T>(
         &self,
         run: impl FnOnce() -> T,
@@ -4069,11 +4114,43 @@ impl RunWatch {
             return Ok(run());
         };
         let (output, text) = text.watching(run);
-        match execution::met_in(&text, ends(&output)).undecided {
+        let ends = ends(&output);
+        match execution::met_in(&text, ends.iter().copied()).undecided {
             None => Ok(output),
-            Some(found) => Err(BackendError::new(found.to_string())),
+            Some(found) => {
+                let settled = ends
+                    .iter()
+                    .copied()
+                    .filter(|end| !carries_open_definedness(end));
+                let open_definedness = settled.clone().count() < ends.len()
+                    && execution::met_in(&text, settled).undecided.is_none();
+                Err(BackendError::of_kind(
+                    BackendErrorKind::UndecidedText {
+                        ticket: found.ticket(),
+                        open_definedness,
+                    },
+                    found.to_string(),
+                ))
+            }
         }
     }
+}
+
+/// Whether `end` carries an open deferred-definedness atom (`Predicate::Defined`, the
+/// definedness of an operand `#if`, `andThenBool` or `orElseBool` discards, which the run left
+/// undecided) among its constraints, or the negation of one (the end where that operand is
+/// undefined).
+fn carries_open_definedness(end: &k_rust_backend::rewrite::Pattern) -> bool {
+    use k_rust_backend::rule::Predicate;
+    fn holds(predicate: &Predicate) -> bool {
+        match predicate {
+            Predicate::Defined(_) => true,
+            Predicate::Not(inner) => holds(inner),
+            Predicate::And(conjuncts) | Predicate::Or(conjuncts) => conjuncts.iter().any(holds),
+            _ => false,
+        }
+    }
+    end.constraints.iter().any(holds)
 }
 
 impl Backend {
@@ -4389,7 +4466,12 @@ impl Backend {
         }
         let mut patterns = vec![&syntax];
         patterns.extend(match_request.iter().flat_map(StateMatchRequest::patterns));
-        self.with_solver_on(definition, &patterns, |definition, solver| {
+        #[cfg(feature = "z3-inference")]
+        {
+            self.prune_telemetry_solver =
+                request.collect_coverage && request.collect_prune_telemetry;
+        }
+        let answer = self.with_solver_on(definition, &patterns, |definition, solver| {
             let watch = watch?;
             definition
                 .validate_executable_pattern(&syntax)
@@ -4480,6 +4562,7 @@ impl Backend {
                 discard_stopped: request.cancelled_result == CancelledResultOutput::Error,
                 match_states,
                 collect_committed: request.collect_committed,
+                collect_prune_telemetry: request.collect_prune_telemetry,
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
                 // The readings the state's content rests on, as its builder passed them: none
@@ -4543,7 +4626,12 @@ impl Backend {
                 asked,
                 result,
             )
-        })
+        });
+        #[cfg(feature = "z3-inference")]
+        {
+            self.prune_telemetry_solver = false;
+        }
+        answer
     }
 
     /// The search runs a program ([`EvaluationMode::Execution`]): it lists the items of `keys_list`,
@@ -5611,16 +5699,30 @@ impl Backend {
         E: From<BackendError> + From<StopCause>,
     {
         let module = definition.main_module().to_string();
+        // A run collecting agreement pruning's telemetry needs a prelude built under it; the
+        // solver built for other operations is replaced by one that was.
+        let telemetry = self.prune_telemetry_solver;
+        if telemetry
+            && self
+                .solvers
+                .get(&module)
+                .is_some_and(|solver| !solver.has_prelude_telemetry())
+        {
+            self.solvers.remove(&module);
+        }
         if !self.solvers.contains_key(&module) {
             let options = Z3Options {
                 budget: self.options.smt_budget,
                 retry_limit: self.options.smt_retry_limit,
             };
-            let solver = if let Some(prelude) = self.smt_prelude.as_deref() {
-                Z3Solver::with_options_and_prelude(&definition, options, Some(prelude))
-            } else {
-                Z3Solver::with_options(&definition, options)
-            }
+            let smt_prelude = self.smt_prelude.as_deref();
+            let solver = k_rust_backend::coverage::with_prune_telemetry(telemetry, || {
+                if let Some(prelude) = smt_prelude {
+                    Z3Solver::with_options_and_prelude(&definition, options, Some(prelude))
+                } else {
+                    Z3Solver::with_options(&definition, options)
+                }
+            })
             .map_err(kinded(
                 "could not initialize Z3",
                 BackendErrorKind::SolverInit,

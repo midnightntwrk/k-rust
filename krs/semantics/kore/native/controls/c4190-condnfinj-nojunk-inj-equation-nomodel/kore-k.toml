@@ -43,10 +43,10 @@
 #   symbol t400's test selects, needed, so under one-value only, as (6i)'s readings say). kk:t192-sort-no-constructor states that a carrier is
 #   not empty; it states no no model (the disjunction's denotation, one step of the argument, is the
 #   matching-logic introduction's, introduction-to-matching-logic.tex:732-736), so it is no id of this end (ids are part of the value, NOMODELSET).
-#   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] (kore.k, the nomodel checks
-#   before the start is read) decides this no model by value and answers
-#   nomodel(kk:t836-written-facts-no-denotation), the default end, before the split gate is reached. The
-#   gate's history, which no longer reaches this text's answer, follows.
+#   What kore.k answered from CONDNFDECIDE until the P3CUT series. Rule [t192-nojunk-one-collapse]
+#   (kore.k, the nomodel checks before the start was read) decided this no model by value and answered
+#   nomodel(kk:t836-written-facts-no-denotation), the default end, before the split gate was reached. The
+#   gate's history follows; what kore.k answers now is after it.
 #   What kore.k answered before. kore.k did not decide that the text has no model. Before CONDNFINJ its split
 #   gate (rule [t423-condnf-nojunk-apart]) set the no-junk sentence aside: apart from the fact's element
 #   closure, a base (a, a valued nullary symbol), no over-count it could see (njNoOther passed inj over as
@@ -59,12 +59,17 @@
 #   inj{E, D}, whose values must lie in D's carrier though no generator need build them, so the sentence is
 #   held as bearing and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"),
 #   which is not this end (FLOW.toml's waiver).
-#   What this control kills. Before CONDNFDECIDE the mutation t423-condnf-nojunk-inj-passed-taken
-#   (MUTATIONS.toml), which lets an injection into the sort pass the over-count test, answered c3570's
-#   conditioned list here. Since CONDNFDECIDE the no model is decided before the gate, so that mutation
-#   answers the default end here too and this control no longer tells it apart (READINGS-BASELINE). It
-#   kills t192-nojunk-one-collapse-unread only against a ticket (taken, the gate holds the sentence and
-#   the answer is KK-WAVE0-L3-UNSTATED), which is no kill; c4230 kills it by value.
+#   Since the P3CUT series took the whole-text no-model checks, [t192-nojunk-one-collapse] among them, out
+#   of kore.k's run (whether the text has a model is P3), the gate is reached again. Since P3CUT4
+#   (2026-12-10) rule [t423-condnf-nojunk-apart] sets aside every unread no-junk sentence apart from the
+#   element closure, asking no base, count or read form (those establish only that a model exists, P3):
+#   the split is taken and kore.k answers c3570's conditioned list, a value that holds vacuously at this
+#   text with no model (OBLIGATIONS.md T3, "Consequence"), beside the [[p3]] record below.
+#   What this control killed. Before CONDNFDECIDE the mutation t423-condnf-nojunk-inj-passed-taken
+#   (MUTATIONS.toml), which let an injection into the sort pass the over-count test, answered c3570's
+#   conditioned list here. Since P3CUT4 the apart rule asks no over-count, so kore.k answers that list
+#   itself and this control tells no mutation of the apart rule apart; the rule
+#   t192-nojunk-one-collapse, whose mutation it once met, is out of kore.k's run.
 
 [inputs]
 DEF = { "$file" = "c4190-condnfinj-nojunk-inj-equation-nomodel.kore" }

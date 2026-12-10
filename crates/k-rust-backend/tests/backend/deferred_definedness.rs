@@ -2,10 +2,12 @@
 //! deferred atom (`Predicate::Defined`), decided only by bounded steps that evaluate no part of
 //! it: folding by builtin hooks on literals, a ceil equation whose condition that folding
 //! decides, the key condition of a collection of literal keys, and one equation step selected
-//! by matching alone, whose instance's atoms are decided in turn within a step budget. The
-//! tests decide atoms through the predicate simplifier, which is the
-//! only place that decides them, and read its work counters: no equation attempt and no round
-//! of term simplification.
+//! by matching alone, whose instance's atoms are decided in turn within a step budget; and,
+//! where those leave a ground subject open, an evaluation of it isolated from the work, which
+//! establishes the atom only where it reaches a defined value. The tests decide atoms through
+//! the predicate simplifier, which is the only place that decides them, and read its work
+//! counters: no equation attempt and no round of term simplification (the isolated evaluation
+//! counts none).
 
 use k_rust_backend::{
     definition::{BackendDefinition, DefinitionError},
@@ -259,18 +261,21 @@ fn the_steps_one_deferred_atom_leads_to_share_one_budget() {
 #[test]
 fn a_ceil_equation_decides_a_deferred_atom_only_by_folding_its_condition() {
     // `⌈tdiv(I1, I2)⌉ = (I2 =/=Int 0)`: the condition folds to `true` at `I2 = 2` and to `false`
-    // at `I2 = 0`, whatever `I1`; at `I2 = two(-1)` it needs two equation steps, so the atom stays
-    // open although `two(-1)` is `-1`.
+    // at `I2 = 0`, whatever `I1`; at `I2 = two(-1)` it needs two equation steps, so over a
+    // variable `I1` the atom stays open although `two(-1)` is `-1`. Ground, the subject is
+    // evaluated (`simplify::ground_value_defined`) to the value `-1`, which establishes it.
     let definition = definition();
     let (decided, evaluated) = decide(&definition, r#"tdiv{}(X:SortInt{}, \dv{SortInt{}}("2"))"#);
     assert_eq!(decided, Predicate::True);
     assert!(!evaluated);
     let (decided, _) = decide(&definition, r#"tdiv{}(X:SortInt{}, \dv{SortInt{}}("0"))"#);
     assert_eq!(decided, Predicate::False);
-    let subject = r#"tdiv{}(\dv{SortInt{}}("1"), two{}(\dv{SortInt{}}("-1")))"#;
+    let subject = r#"tdiv{}(X:SortInt{}, two{}(\dv{SortInt{}}("-1")))"#;
     let (decided, evaluated) = decide(&definition, subject);
     assert_eq!(decided, defined(&definition, subject));
     assert!(!evaluated);
+    let ground = r#"tdiv{}(\dv{SortInt{}}("1"), two{}(\dv{SortInt{}}("-1")))"#;
+    assert_eq!(decide(&definition, ground).0, Predicate::True);
     // Builtin hooks fold a subject on literals first: `1 /Int 0` is undefined.
     let (decided, _) = decide(
         &definition,
@@ -467,12 +472,22 @@ fn a_resumed_state_reads_a_ceil_as_the_deferred_atoms_of_its_subject() {
 
 #[test]
 fn a_resumed_ceil_stays_open_where_an_ordinary_one_is_evaluated() {
-    // The cost of reading a resumed `\ceil` as deferred: `\ceil(1 /Int two(3))` stays open in
+    // The cost of reading a resumed `\ceil` as deferred: `\ceil(X /Int two(3))` stays open in
     // the resumed state, since the steps of a deferred atom take no value of `two(3)` (that is
-    // a second step on the first one's result), where the ordinary `\ceil` is decided by
-    // evaluating `two(3)` to `3`.
+    // a second step on the first one's result) and the subject is not ground, so it is not
+    // evaluated either, where the ordinary `\ceil` is decided by evaluating `two(3)` to `3`.
+    // Ground, `\ceil(1 /Int two(3))` is established in the resumed state too, by the value its
+    // evaluation reaches (`simplify::ground_value_defined`).
     let definition = definition();
-    let two = r#"tdiv{}(\dv{SortInt{}}("1"), two{}(\dv{SortInt{}}("3")))"#;
+    let ground = r#"tdiv{}(\dv{SortInt{}}("1"), two{}(\dv{SortInt{}}("3")))"#;
+    let (_, constraints, _) = run(
+        &definition,
+        r#"hold{}(\dv{SortInt{}}("0"))"#,
+        vec![Predicate::Ceil(internal_term(&definition, ground))],
+        1,
+    );
+    assert_eq!(constraints, []);
+    let two = r#"tdiv{}(X:SortInt{}, two{}(\dv{SortInt{}}("3")))"#;
     let (_, constraints, _) = run(
         &definition,
         r#"hold{}(\dv{SortInt{}}("0"))"#,
@@ -2203,4 +2218,95 @@ fn kompiled_set_sorts_and_their_element_symbols_written_value() {
         unpaired.is_empty(),
         "every sort hooked SET.Set is some symbol's set collection: {unpaired:?}"
     );
+}
+
+/// Over `Nat` (`z`, `s`), the function `pred` with the one equation `pred(s(X)) = X` and no
+/// `total` claim, the conditional `iteNat` (`KEQUAL.ite`), and the rule
+/// `go(X) => done(#if true #then z #else pred(pred(X)) #fi)`, whose discarded operand the steps
+/// of `crate::deferred` do not decide: the outer `pred`'s equation matches only once the inner
+/// application has its value.
+fn ground_value_definition() -> BackendDefinition {
+    let source = r#"[] module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortNat{} []
+            sort SortState{} []
+            symbol z{}() : SortNat{} [constructor{}(), functional{}()]
+            symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol pred{}(SortNat{}) : SortNat{} [function{}()]
+            hooked-symbol iteNat{}(SortBool{}, SortNat{}, SortNat{}) : SortNat{}
+                [function{}(), total{}(), hook{}("KEQUAL.ite")]
+            symbol go{}(SortNat{}) : SortState{} [constructor{}()]
+            symbol done{}(SortNat{}) : SortState{} [constructor{}()]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(VarX:SortNat{})), \top{R}())), \equals{SortNat{}, R}(pred{}(X0:SortNat{}), \and{SortNat{}}(VarX:SortNat{}, \top{SortNat{}}()))) [label{}("pred")]
+            axiom{} \rewrites{SortState{}}(
+                \and{SortState{}}(go{}(X:SortNat{}), \top{SortState{}}()),
+                done{}(iteNat{}(\dv{SortBool{}}("true"), z{}(), pred{}(pred{}(X:SortNat{}))))
+            ) [label{}("go")]
+        endmodule []"#;
+    let syntax = with_constructor_axioms(parse_definition(source).expect("the definition parses"));
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+}
+
+/// The leaves of running `start` without a solver: a step whose definedness the run does not
+/// decide keeps both the step's end and the state where the step is undefined.
+fn run_go(definition: &BackendDefinition, start: &str) -> Vec<(Term, Vec<Predicate>, HaltReason)> {
+    execute(
+        definition,
+        Pattern {
+            term: internal_term(definition, start),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions::default(),
+    )
+    .leaves
+    .into_iter()
+    .map(|leaf| {
+        (
+            leaf.pattern.term,
+            leaf.pattern.constraints,
+            leaf.halt_reason,
+        )
+    })
+    .collect()
+}
+
+#[test]
+fn a_ground_discarded_operand_that_evaluates_to_a_value_is_defined() {
+    // `pred(pred(s(s(z))))` is `z` by two instances of `pred`'s equation, which declares no
+    // `total`: `\ceil` of it holds with `z` as the witness. So the state where the discarded
+    // operand is undefined is no end of the run, which has one end, `done(z)`, owing nothing.
+    let definition = ground_value_definition();
+    let operand = "pred{}(pred{}(s{}(s{}(z{}()))))";
+    let (decided, _) = decide(&definition, operand);
+    assert_eq!(decided, Predicate::True);
+    let leaves = run_go(&definition, "go{}(s{}(s{}(z{}())))");
+    let [(term, constraints, halt)] = leaves.as_slice() else {
+        panic!("{leaves:#?}");
+    };
+    assert!(matches!(halt, HaltReason::Stuck), "{halt:?}");
+    assert_eq!(*term, internal_term(&definition, "done{}(z{}())"));
+    assert_eq!(*constraints, []);
+}
+
+#[test]
+fn a_ground_discarded_operand_with_no_equation_at_its_argument_stays_open() {
+    // `pred(pred(s(z)))` is `pred(z)`, at which no equation of `pred` applies and no claim
+    // states a value: its definedness is not decided, so the atom stays open, and the run keeps
+    // the end where the operand is defined beside the state where it is not.
+    let definition = ground_value_definition();
+    let operand = "pred{}(pred{}(s{}(z{}())))";
+    let (decided, _) = decide(&definition, operand);
+    assert_eq!(decided, defined(&definition, operand));
+    let leaves = run_go(&definition, "go{}(s{}(z{}()))");
+    let [(undefined, unless, _), (done, owing, halt)] = leaves.as_slice() else {
+        panic!("{leaves:#?}");
+    };
+    assert_eq!(*undefined, internal_term(&definition, "go{}(s{}(z{}()))"));
+    assert_eq!(
+        *unless,
+        [Predicate::Not(Arc::new(defined(&definition, operand)))]
+    );
+    assert!(matches!(halt, HaltReason::Stuck), "{halt:?}");
+    assert_eq!(*done, internal_term(&definition, "done{}(z{}())"));
+    assert_eq!(*owing, [defined(&definition, operand)]);
 }

@@ -545,6 +545,9 @@ impl ContradictedTotal {
             && symbol
                 .attributes
                 .has_one_value_at(crate::term::OneValue::Exactly, &[]);
+        if one_value {
+            symbol.note_definedness_trusted();
+        }
         let hook = symbol.attributes.hook.as_deref()?;
         one_value.then(|| {
             let mut record = Self::hook(collection.clone(), hook);
@@ -559,14 +562,21 @@ impl ContradictedTotal {
 /// Whether `term` is an application of a symbol the definition declares `total` or `functional`,
 /// or of which a written F1 sentence states one value at the application's instance.
 fn is_total_application(term: &Term) -> bool {
-    matches!(
-        term.kind(),
-        TermKind::Application { symbol, sort_arguments, .. }
-            if symbol.attributes.is_computed()
-                && symbol
-                    .attributes
-                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
-    )
+    match term.kind() {
+        TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } if symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments) =>
+        {
+            symbol.note_definedness_trusted();
+            true
+        }
+        _ => false,
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1084,10 +1094,14 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
             sort_arguments,
             arguments,
         } => {
-            arguments.iter().any(occurs)
+            let ok = arguments.iter().any(occurs)
                 && symbol
                     .attributes
-                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
+                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments);
+            if ok {
+                symbol.note_definedness_trusted();
+            }
+            ok
         }
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
@@ -1124,7 +1138,7 @@ fn known_defined_subterms(definition: &BackendDefinition, known: &[Predicate]) -
     /// The children that are `ceil_free` are skipped as their parent is: a collection's are
     /// passed over through its trees' summaries (`children_lacking`).
     fn collect(term: &Term, subterms: &mut FxHashSet<Term>) {
-        if term.attributes().ceil_free() || !subterms.insert(term.clone()) {
+        if term.ceil_free() || !subterms.insert(term.clone()) {
             return;
         }
         for child in crate::term::children_lacking(term.kind(), crate::term::Flag::CeilFree) {
@@ -2825,6 +2839,7 @@ fn evaluate_equation_condition(
     // take a frame of their own on every level of a recursion through `requires`.
     let counting = stop::StackStopCount::start();
     let buffering = diagnostic::Buffering::start();
+    let telemetry = crate::coverage::TelemetryCapture::start();
     let verdict = decide_equation_condition(
         definition,
         rule,
@@ -2838,6 +2853,7 @@ fn evaluate_equation_condition(
         active_conditions,
         solver,
     );
+    let telemetry = telemetry.finish();
     let emissions = buffering.finish();
     let stack_stops = counting.finish();
     let decided = condition_decided(
@@ -2850,6 +2866,7 @@ fn evaluate_equation_condition(
         facts_from,
         answered_from,
         collected,
+        telemetry,
     );
     if guard.is_some() {
         equation_guard_verdict(guard, decided.as_ref());
@@ -2969,6 +2986,7 @@ fn condition_decided(
     facts_from: crate::path_facts::Marker,
     answered_from: u64,
     collected: bool,
+    telemetry: (bool, Vec<String>, Vec<String>),
 ) -> SimplifyResult<EquationCondition> {
     emissions.commit_copy();
     // A refinement inside that ran out of native stack was dismissed, and its outcome kept
@@ -2986,7 +3004,9 @@ fn condition_decided(
         && let Ok(verdict) = &verdict
     {
         let inside = undecided_so_far().wrapping_sub(verdicts_from);
-        ConditionMemo::record(*pending, verdict, facts_from, emissions, collected, inside);
+        ConditionMemo::record(
+            *pending, verdict, facts_from, emissions, collected, inside, telemetry,
+        );
     }
     verdict.map(note_undecided_verdict)
 }
@@ -3370,6 +3390,11 @@ struct MemoVerdict {
     /// the verdict itself not included: a serve counts as many again, so that a reader comparing
     /// two readings around it reads what it would read around a new decision.
     undecided_inside: u64,
+    /// Whether a coverage collection was open when it was decided, so `tie_matched` and
+    /// `definedness_trusted` hold everything its decision consulted.
+    coverage_open: bool,
+    tie_matched: Vec<String>,
+    definedness_trusted: Vec<String>,
     /// Its share of [`ConditionMemo::retained`].
     bytes: usize,
 }
@@ -3379,6 +3404,7 @@ impl MemoVerdict {
     fn replays_in_full(&self) -> bool {
         (self.collected || !diagnostic::collecting())
             && (self.facts_open || !crate::path_facts::is_open())
+            && (self.coverage_open || !crate::coverage::collecting_telemetry())
     }
 }
 
@@ -3430,6 +3456,8 @@ impl ConditionMemo {
             }
             crate::path_facts::replay(&verdict.facts);
             verdict.emissions.replay();
+            crate::coverage::note_tie_matched_many(&verdict.tie_matched);
+            crate::coverage::note_definedness_trusted_many(&verdict.definedness_trusted);
             note_undecided_times(verdict.undecided_inside);
             #[cfg(test)]
             CONDITION_MEMO_SERVED.set(CONDITION_MEMO_SERVED.get() + 1);
@@ -3447,6 +3475,7 @@ impl ConditionMemo {
         emissions: diagnostic::Buffered,
         collected: bool,
         undecided_inside: u64,
+        (coverage_open, tie_matched, definedness_trusted): (bool, Vec<String>, Vec<String>),
     ) {
         let indeterminate = match verdict {
             EquationCondition::Satisfied(_) => return,
@@ -3462,7 +3491,8 @@ impl ConditionMemo {
             + 2 * std::mem::size_of::<u64>()
             + (pending.requires.len() + pending.bindings.len()) * std::mem::size_of::<Predicate>()
             + facts.len() * 2 * std::mem::size_of::<crate::path_facts::PathFact>()
-            + emissions.retained_bytes();
+            + emissions.retained_bytes()
+            + (tie_matched.len() + definedness_trusted.len()) * std::mem::size_of::<String>();
         let verdict = MemoVerdict {
             indeterminate,
             facts,
@@ -3470,6 +3500,9 @@ impl ConditionMemo {
             collected,
             facts_open: crate::path_facts::is_open(),
             undecided_inside,
+            coverage_open,
+            tie_matched,
+            definedness_trusted,
             bytes,
         };
         CONDITION_MEMO.with_borrow_mut(|memo| {
@@ -5106,8 +5139,10 @@ fn ceil_of_operand(
 
 /// The deferred-atom arm of [`simplify_predicate_on_stack`] ([`equality_of_sides`]): a deferred
 /// atom is decided only by the steps of `crate::deferred` (and by the known facts and the
-/// solver): its subject is never given to the term simplifier, and no ceil, simplification or
-/// predicate lemma is applied to it.
+/// solver), and no ceil, simplification or predicate lemma is applied to it. Its subject is given
+/// to the term simplifier only where those steps leave it open and it is ground, in an evaluation
+/// isolated from the run and bounded on its own that can only establish it
+/// ([`ground_value_defined`]).
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn defined_arm(
@@ -5189,6 +5224,9 @@ fn defined_arm(
             Ok(Predicate::False)
         }
         Ok(DeferredDecision::Open) => {
+            if ground_value_defined(definition, term)? {
+                return Ok(Predicate::True);
+            }
             crate::path_facts::note_short_circuit_reading_at(
                 None,
                 ReadingOutcome::Undecided,
@@ -5261,8 +5299,12 @@ fn defined_arm(
                             | SimplificationError::IterationLimit { .. }
                     ) =>
                 {
-                    // The chain spent its budget: the atom stays as it was, open.
+                    // The chain spent its budget: the atom stays as it was, open, unless its
+                    // ground subject evaluates to a defined value ([`ground_value_defined`]).
                     *remaining = remaining.saturating_sub(1);
+                    if ground_value_defined(definition, term)? {
+                        return Ok(Predicate::True);
+                    }
                     crate::path_facts::note_short_circuit_reading(
                         None,
                         ReadingOutcome::Undecided,
@@ -5273,6 +5315,158 @@ fn defined_arm(
                 Err(unwind) => Err(unwind),
             }
         }
+    }
+}
+
+/// Whether the deferred atom `Defined(term)`, which the bounded steps of `crate::deferred` left
+/// open, holds because `term` is ground and evaluates to a defined value.
+///
+/// The argument. A ground term denotes the same set under every valuation and every path
+/// condition. Where the simplifier, under no assumption, rewrites it by the definition's
+/// equations to a term `v` with nothing conjoined, each step is an instance of an axiom, so
+/// `term = v` holds in every model. Where `v` applies no function symbol and `ceil_term` derives
+/// no obligation for it (constructors, injections, domain values, collections whose keys and
+/// elements are shown apart), `v` is defined, so `\ceil(term)` holds: the value is the witness.
+/// The evaluation is the simplifier's own: it reads the claims the definition states, as every
+/// evaluation does, and needs none it does not state. So the decision stands where claims were
+/// withdrawn (kink's claim-free mutants), resting on the equations alone, which is where the
+/// bounded steps leave the most atoms open: the operand a short circuit discards applies a
+/// function no longer declared `total`, and its definedness is part of the value
+/// (`crate::deferred`).
+///
+/// It decides only `true`, never `false`: a value of `\bottom`, a conjoined condition, a
+/// failure, a result that still applies a function or owes an obligation, a value the
+/// implementation chooses, and a spent bound all leave the atom open, as before. The operand is
+/// one the short circuit did not take, which may diverge (a recursion the conditional guards),
+/// so the evaluation is bounded and assumes no termination: by the simplifier's iteration budget
+/// (`SimplificationOptions::default`, whatever the caller's), by the run's own bound of polls,
+/// by a budget of [`GroundValueBudget::POLLS`] polls for each evaluation, and by
+/// [`GroundValueBudget`], which bounds how many such evaluations nest and how many
+/// one atom leads to. A stop inside it (a bound of polls spent, the stack) is dismissed and the
+/// atom stays open; a spent bound of the run's polls and a cancellation stay raised and stop the
+/// run at its next poll.
+///
+/// Its work is the run's: its polls count in the run's count of polls
+/// (`coverage::isolated_counted`), which is a function of the run's work, so a run's cost
+/// includes every evaluation it made, decided or not. Nothing else of the run changes when it
+/// decides nothing (no coverage, diagnostic, path fact or memo entry, off the run's clock, so the
+/// clock never decides what it finds; the undecided count restored), performs no effect (an
+/// operand that may is not
+/// evaluated, `deferred::holds_impure_application` and `holds_console_effect`, and it runs with no
+/// execution context and no solver), and reads open parameters provisionally
+/// (`open_point::provisionally`): where it decides, the run takes the readings the value rests
+/// on, as it would had it evaluated the operand itself; where the run's scope takes not every
+/// one (a strict run, a withholding scope), the atom stays open.
+///
+/// Where agreement pruning's telemetry is asked for, a decision marks it incomplete
+/// (`coverage::note_telemetry_incomplete`): the isolated evaluation reports nothing it relied on,
+/// so no prune rests on a record that omits what the decision relied on.
+fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppable<bool> {
+    if !term.attributes().variables.is_empty()
+        || crate::deferred::holds_impure_application(definition, term)
+        || crate::deferred::holds_console_effect(definition, term)
+    {
+        return Ok(false);
+    }
+    let Some(_budget) = GroundValueBudget::enter() else {
+        return Ok(false);
+    };
+    // The evaluation's own deferred atoms open chains of their own.
+    let _chain = StepChain::aside();
+    let undecided = UNDECIDED.get();
+    let ((simplified, pending), read_chosen) =
+        crate::coverage::isolated_counted(GroundValueBudget::POLLS, || {
+            crate::open_point::provisionally(|| {
+                simplify_with_solver(
+                    definition,
+                    term,
+                    &[],
+                    SimplificationOptions::default(),
+                    &NoSolver,
+                )
+            })
+        });
+    // What the evaluation left undecided is its own, not the enclosing work's.
+    UNDECIDED.set(undecided);
+    let simplified = match simplified {
+        Ok(simplified) => simplified,
+        Err(stop) => {
+            // The atom stays open, which is sound without the evaluation. A spent bound of the
+            // run's polls stays spent, so the run's next poll stops it there.
+            stop.forgo_refinement();
+            return Ok(false);
+        }
+    };
+    let Ok(simplification) = simplified else {
+        return Ok(false);
+    };
+    if read_chosen || simplification.bottom.is_some() {
+        return Ok(false);
+    }
+    let parts = simplification.into_parts();
+    if !parts.conditions.is_empty()
+        || !parts.effects.is_empty()
+        || parts.exhausted.is_some()
+        || parts.undefined_term.is_some()
+        || parts.contradicted_total.is_some()
+        || !parts.readings.is_empty()
+    {
+        return Ok(false);
+    }
+    let value = parts.term;
+    let defined = value.attributes().variables.is_empty()
+        && !contains_term_conjunction(&value)
+        && !crate::deferred::has_function_application(&value)
+        && ceil_term(definition, &value).is_ok_and(|obligations| obligations.is_empty());
+    let decided = defined && (pending.is_empty() || pending.record());
+    if decided {
+        // The evaluation ran with no collection (`coverage::isolated_counted`), so what it relied on
+        // (the equations it applied, the definedness it trusted) reaches no agreement-pruning
+        // telemetry, where a run that evaluated the operand itself would have reported it: the
+        // telemetry asked for here is incomplete, and no prune rests on it.
+        crate::coverage::note_telemetry_incomplete();
+    }
+    Ok(decided)
+}
+
+/// The bound on the evaluations [`ground_value_defined`] makes: at most
+/// [`Self::MAX_DEPTH`] nested one inside another (an evaluation's own deferred atoms are
+/// decided by evaluations too), and at most [`Self::MAX_EVALUATIONS`] in all under the outermost
+/// one, after which every further atom stays open. Counted, so the same work makes the same
+/// decisions on every host.
+struct GroundValueBudget;
+
+thread_local! {
+    /// `(depth, evaluations)` under the outermost open evaluation; `None` when none is open.
+    static GROUND_VALUE: Cell<Option<(usize, usize)>> = const { Cell::new(None) };
+}
+
+impl GroundValueBudget {
+    /// Most evaluations open one inside another.
+    const MAX_DEPTH: usize = 8;
+    /// Most evaluations under one outermost evaluation, itself included.
+    const MAX_EVALUATIONS: usize = 256;
+    /// The polls each evaluation may take (`coverage::isolated_counted`), counted in the run's
+    /// polls besides.
+    const POLLS: u64 = 1 << 16;
+
+    /// Open one more evaluation, or `None` where the budget is spent.
+    fn enter() -> Option<Self> {
+        let (depth, evaluations) = GROUND_VALUE.get().unwrap_or((0, 0));
+        if depth >= Self::MAX_DEPTH || evaluations >= Self::MAX_EVALUATIONS {
+            return None;
+        }
+        GROUND_VALUE.set(Some((depth + 1, evaluations + 1)));
+        Some(Self)
+    }
+}
+
+impl Drop for GroundValueBudget {
+    fn drop(&mut self) {
+        GROUND_VALUE.set(match GROUND_VALUE.get() {
+            Some((1, _)) | None => None,
+            Some((depth, evaluations)) => Some((depth - 1, evaluations)),
+        });
     }
 }
 
@@ -5315,6 +5509,14 @@ impl StepChain {
 
     fn is_open() -> bool {
         STEP_CHAIN.get().is_some()
+    }
+
+    /// Close the open chain, if any, until the guard drops: work that is not a link of it (the
+    /// evaluation of [`ground_value_defined`]) opens chains of its own.
+    fn aside() -> Self {
+        Self {
+            previous: STEP_CHAIN.replace(None),
+        }
     }
 
     /// Take one step from the open chain's budget; `false` when it is spent.
@@ -5638,7 +5840,11 @@ fn defers_uncomputed(
         ) || (symbol.attributes.is_computed()
             && symbol
                 .attributes
-                .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)))
+                .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments)
+            && {
+                symbol.note_definedness_trusted();
+                true
+            }))
 }
 
 /// Why a hooked application on constructor-like arguments that neither its evaluator (whose
@@ -5671,8 +5877,26 @@ fn uncomputed_reason(
 /// Whether the definition has function or simplification equations for `term`'s head.
 fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
     let index = term_index(term);
-    definition.function_theory().contains_key(&index)
-        || definition.simplification_theory().contains_key(&index)
+    let found = definition.function_theory().contains_key(&index)
+        || definition.simplification_theory().contains_key(&index);
+    // The answer rests on the head's equations being there: a run that collects agreement
+    // pruning's telemetry notes one of them as consulted, so that an edit that removes them
+    // all is seen (`coverage::RunCoverage::tie_matched`).
+    if found && crate::coverage::collecting_telemetry() {
+        for theory in [
+            definition.function_theory(),
+            definition.simplification_theory(),
+        ] {
+            if let Some(rule) = theory
+                .get(&index)
+                .and_then(|groups| groups.values().flatten().next())
+            {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                break;
+            }
+        }
+    }
+    found
 }
 
 /// Whether a hook reads `argument` as a value: a constructor-like term, or a ground range map's
@@ -5798,15 +6022,28 @@ fn uncomputed_refusal(
 /// defined (`builtin::evaluated_definedness`). The `\ceil` of a partial application with no
 /// evaluator and no equation (`NotImplemented`) is unknown.
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
-    matches!(
+    if matches!(
         reason,
         UnsupportedHookReason::ResultTooLarge { .. }
             | UnsupportedHookReason::ValueUncomputed { .. }
-    ) || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
-            if symbol.attributes.is_computed()
-                && symbol
-                    .attributes
-                    .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments))
+    ) {
+        return true;
+    }
+    match term.kind() {
+        TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } if symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments) =>
+        {
+            symbol.note_definedness_trusted();
+            true
+        }
+        _ => false,
+    }
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5925,11 +6162,21 @@ fn push_predicate_terms(
 ) -> SimplifyResult<()> {
     match predicate {
         Predicate::Ceil(term) => {
-            let total = matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
-                if symbol.attributes.is_computed()
+            let total = match term.kind() {
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    ..
+                } if symbol.attributes.is_computed()
                     && symbol
                         .attributes
-                        .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments));
+                        .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments) =>
+                {
+                    symbol.note_definedness_trusted();
+                    true
+                }
+                _ => false,
+            };
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?
@@ -6068,22 +6315,25 @@ fn apply_ceil_theory(
                 None
                 | Some(crate::literal::Attempt::Read | crate::literal::Attempt::Refuted(_)) => {}
                 Some(crate::literal::Attempt::Withheld) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     return Ok(EquationAttempt::Indeterminate(
                         ConditionIndeterminacy::ImplicationIndeterminate,
                     ));
                 }
                 Some(crate::literal::Attempt::Open) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     return Err(crate::literal::open_point_failure(term).into());
                 }
             }
             // k-rust's own ceil equation of a power beside a definition's own: read only where
             // the scope takes its reading (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
             }
-            apply_ceil_equation(
+            let outcome = apply_ceil_equation(
                 definition,
                 rule,
                 term,
@@ -6091,7 +6341,14 @@ fn apply_ceil_theory(
                 options,
                 active_conditions,
                 solver,
-            )
+            );
+            if !matches!(
+                outcome,
+                Ok(EquationAttempt::NotApplicable(_) | EquationAttempt::Applied(_))
+            ) {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            }
+            outcome
         })? {
             GroupScan::Applied(result) => return Ok(Some(result)),
             GroupScan::Blocked { .. } => return Ok(None),
@@ -6589,6 +6846,7 @@ fn apply_predicate_theory(
             match crate::literal::answer(&rule.open_literals) {
                 None | Some(crate::open_point::Answer::Read) => {}
                 Some(crate::open_point::Answer::Open) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     if let Some(term) = predicate_subject_term(predicate) {
                         return Err(crate::literal::open_point_failure(term).into());
                     }
@@ -6597,12 +6855,13 @@ fn apply_predicate_theory(
                     ));
                 }
                 Some(crate::open_point::Answer::Withhold) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     return Ok(EquationAttempt::Indeterminate(
                         ConditionIndeterminacy::ImplicationIndeterminate,
                     ));
                 }
             }
-            apply_predicate_equation(
+            let outcome = apply_predicate_equation(
                 definition,
                 rule,
                 predicate,
@@ -6610,7 +6869,14 @@ fn apply_predicate_theory(
                 options,
                 active_conditions,
                 solver,
-            )
+            );
+            if !matches!(
+                outcome,
+                Ok(EquationAttempt::NotApplicable(_) | EquationAttempt::Applied(_))
+            ) {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            }
+            outcome
         })? {
             GroupScan::Applied(result) => return Ok(Some(result)),
             GroupScan::Blocked { .. } => return Ok(None),
@@ -6853,7 +7119,7 @@ impl PredicateOperands {
         );
         let mut bound = Vec::new();
         for (variable, value) in substitution {
-            if variable.kind == VariableKind::Element && !value.attributes().ceil_free() {
+            if variable.kind == VariableKind::Element && !value.ceil_free() {
                 bound.extend(
                     deferred
                         .binding_definedness(definition, variable, value)
@@ -6869,7 +7135,7 @@ impl PredicateOperands {
         for (pattern, subject, operand) in operands {
             // A variable binds its operand whole: an element variable's binding obligation is
             // the operand's own, and a set variable ranges over the undefined pattern too.
-            if subject.attributes().ceil_free() || matches!(pattern.kind(), TermKind::Variable(_)) {
+            if subject.ceil_free() || matches!(pattern.kind(), TermKind::Variable(_)) {
                 continue;
             }
             // An obligation the path already states holds wherever the instance is used, so it
@@ -9379,7 +9645,7 @@ fn may_claim_one_value(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, sort_arguments, .. }
-            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+            if crate::builtin::Totality::of_symbol(symbol, sort_arguments)
                 != crate::builtin::Totality::Stated(false)
     )
 }
@@ -9390,7 +9656,7 @@ fn rests_on_functional_attribute(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, sort_arguments, .. }
-            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+            if crate::builtin::Totality::of_symbol(symbol, sort_arguments)
                 == crate::builtin::Totality::RestsOnFunctionalAttribute
     )
 }
@@ -9417,7 +9683,10 @@ fn claimed_one_value(term: &Term) -> SimplifyResult<bool> {
         return Ok(is_total_application(term));
     }
     match crate::open_point::functional_axiom_answer() {
-        crate::open_point::Answer::Read => Ok(true),
+        crate::open_point::Answer::Read => {
+            symbol.note_definedness_trusted();
+            Ok(true)
+        }
         crate::open_point::Answer::Withhold => Ok(false),
         crate::open_point::Answer::Open => Err(SimplificationError::OpenPoint {
             points: crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into(),
@@ -10617,7 +10886,7 @@ fn note_strict_connective_reading(
         ChildDefinedness::Bottom => (ReadingOutcome::Undefined, None),
         ChildDefinedness::Conditioned => (ReadingOutcome::Undecided, open_atom),
         ChildDefinedness::Plain => {
-            if right.attributes().ceil_free() {
+            if right.ceil_free() {
                 return;
             }
             let open = match deferred_obligations(definition, right) {
@@ -10860,7 +11129,7 @@ fn root_builtin(
     // syntactically equal may still denote one element; that stays the definedness condition
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
-    if !term.attributes().ceil_free()
+    if !term.ceil_free()
         && let Some(repeated) = term.repeated_collection_key()
     {
         // At a `SET.Set` sort other than the library's, whether the repeat has no value is the
@@ -11058,9 +11327,19 @@ fn unspecified_function_scan(
     // retry continues the application's evaluation.
     let mut history = match (retry, recorded) {
         (Some(history), _) => *history,
-        (None, Some((RecordedOutcome::Value(result, rule, facts), reads))) => {
+        (
+            None,
+            Some((
+                RecordedOutcome::Value(result, rule, facts),
+                reads,
+                tie_matched,
+                definedness_trusted,
+            )),
+        ) => {
             UnspecifiedEvaluation::reach(&reads);
             crate::path_facts::replay(&facts);
+            crate::coverage::note_tie_matched_many(&tie_matched);
+            crate::coverage::note_definedness_trusted_many(&definedness_trusted);
             // The served application is the work of the scope open here, which the record's key
             // does not hold (`coverage::RunCoverage::equation_edges`).
             crate::coverage::note_served(&rule.attributes.unique_id);
@@ -11080,21 +11359,28 @@ fn unspecified_function_scan(
                     facts,
                 },
                 reads,
+                tie_matched,
+                definedness_trusted,
             )),
         ) => {
             UnspecifiedEvaluation::reach(&reads);
             let facts_from = crate::path_facts::marker();
+            let telemetry_from = crate::coverage::telemetry_marker();
             crate::path_facts::replay(&facts);
+            crate::coverage::note_tie_matched_many(&tie_matched);
+            crate::coverage::note_definedness_trusted_many(&definedness_trusted);
             UnspecifiedRetry {
                 excluded,
                 contingent,
                 reads,
                 exhausted: false,
                 facts_from,
+                telemetry_from,
             }
         }
         (None, None) => UnspecifiedRetry {
             facts_from: crate::path_facts::marker(),
+            telemetry_from: crate::coverage::telemetry_marker(),
             ..UnspecifiedRetry::default()
         },
     };
@@ -11495,6 +11781,7 @@ struct UnspecifiedRetry {
     reads: Reads,
     exhausted: bool,
     facts_from: crate::path_facts::Marker,
+    telemetry_from: crate::coverage::TelemetryMarker,
 }
 
 /// A rule condition being evaluated (`simplify_rule_predicates`): the rule and the term it is
@@ -12202,6 +12489,9 @@ struct Record {
     /// begins, never inside a lineage, so a record is never looked up in another mode than the
     /// one it was made in: the mode is not part of what a lookup compares.
     evaluation: EvaluationMode,
+    coverage_open: bool,
+    tie_matched: Vec<String>,
+    definedness_trusted: Vec<String>,
 }
 
 impl Record {
@@ -12213,7 +12503,8 @@ impl Record {
             crate::evaluation::current(),
             "a record of an Unspecified evaluation is looked up in another mode than its own"
         );
-        if self.options != given.options
+        if (!self.coverage_open && crate::coverage::collecting_telemetry())
+            || self.options != given.options
             || self.solver != solver_address(given.solver)
             || (self.reads.console && self.console != given.console)
             || !self.assumptions.holds(given.assumptions)
@@ -12297,7 +12588,7 @@ pub(crate) fn unspecified_values_aside<T>(action: impl FnOnce() -> T) -> T {
         }
     }
     let _restore = Restore(Some(UNSPECIFIED_VALUES.take()));
-    action()
+    crate::coverage::telemetry_log_aside(action)
 }
 
 /// The evaluations of `Unspecified` applications kept for reuse while a lineage that took a step
@@ -12342,15 +12633,17 @@ struct UnspecifiedValues;
 impl UnspecifiedValues {
     fn open() -> Self {
         UNSPECIFIED_VALUES.with_borrow_mut(|table| table.scopes += 1);
+        crate::coverage::telemetry_log_enter();
         Self
     }
 
     /// The recorded evaluation of `application` that an evaluation now would repeat, with what it
     /// read.
+    #[allow(clippy::type_complexity)]
     fn recorded(
         application: &Term,
         given: &EvaluationGiven<'_>,
-    ) -> Option<(RecordedOutcome, Reads)> {
+    ) -> Option<(RecordedOutcome, Reads, Vec<String>, Vec<String>)> {
         if !unspecified_reuse() {
             return None;
         }
@@ -12363,7 +12656,14 @@ impl UnspecifiedValues {
                 records
                     .iter()
                     .find(|record| record.holds(stack, given))
-                    .map(|record| (record.outcome.clone(), record.reads.clone()))
+                    .map(|record| {
+                        (
+                            record.outcome.clone(),
+                            record.reads.clone(),
+                            record.tie_matched.clone(),
+                            record.definedness_trusted.clone(),
+                        )
+                    })
             })
         })
     }
@@ -12374,6 +12674,7 @@ impl UnspecifiedValues {
         mut reads: Reads,
         begun_below: usize,
         given: &EvaluationGiven<'_>,
+        telemetry: (bool, Vec<String>, Vec<String>),
     ) {
         if !unspecified_reuse() || UNSPECIFIED_VALUES.with_borrow(|table| table.scopes == 0) {
             return;
@@ -12405,6 +12706,7 @@ impl UnspecifiedValues {
         if reads.reached.is_some() && reached.is_none() {
             return;
         }
+        let (coverage_open, tie_matched, definedness_trusted) = telemetry;
         let record = Record {
             outcome,
             assumptions: AssumptionContent::of(given.assumptions),
@@ -12416,6 +12718,9 @@ impl UnspecifiedValues {
             stack,
             active: given.active.clone(),
             evaluation: crate::evaluation::current(),
+            coverage_open,
+            tie_matched,
+            definedness_trusted,
         };
         let hash = AssumptionContent::hash(given.assumptions);
         UNSPECIFIED_VALUES.with_borrow_mut(|table| {
@@ -12443,6 +12748,7 @@ impl UnspecifiedValues {
             history.reads.clone(),
             depth,
             given,
+            crate::coverage::telemetry_since(history.telemetry_from),
         );
     }
 
@@ -12516,6 +12822,7 @@ impl UnspecifiedValues {
             reads,
             depth,
             given,
+            crate::coverage::telemetry_since(first.history.telemetry_from),
         );
     }
 }
@@ -12531,6 +12838,7 @@ pub(crate) fn with_unspecified_values_open<T>(action: impl FnOnce() -> T) -> T {
 
 impl Drop for UnspecifiedValues {
     fn drop(&mut self) {
+        crate::coverage::telemetry_log_leave();
         UNSPECIFIED_VALUES.with_borrow_mut(|table| {
             table.scopes -= 1;
             if table.scopes == 0 {
@@ -12582,7 +12890,7 @@ pub(crate) fn hook_argument_definedness(
     let mut evaluated_facts = None;
     let mut obligations = Vec::new();
     for (position, argument) in arguments.iter().enumerate() {
-        if argument.attributes().ceil_free() {
+        if argument.ceil_free() {
             continue;
         }
         let stated = if deferred.contains(&position) {
@@ -16161,6 +16469,7 @@ mod tests {
                 console: None,
                 solver: &NoSolver,
             },
+            (false, Vec::new(), Vec::new()),
         );
         assert!(given(&began));
         assert!(!given(&ActiveConditions::new()));
@@ -16211,6 +16520,7 @@ mod tests {
             reads,
             1,
             &given,
+            (false, Vec::new(), Vec::new()),
         );
         assert!(served(), "on the stack it began on");
         drop(on_a);
@@ -16263,6 +16573,7 @@ mod tests {
                     Reads::default(),
                     0,
                     &given,
+                    (false, Vec::new(), Vec::new()),
                 );
             }
             UnspecifiedValues::recorded(application, &given).is_some()
@@ -16324,10 +16635,11 @@ mod tests {
                 reads,
                 0,
                 &given,
+                (false, Vec::new(), Vec::new()),
             );
         }
         let served = match UnspecifiedValues::recorded(&application, &given) {
-            Some((RecordedOutcome::Failed { contingent, .. }, _)) => contingent,
+            Some((RecordedOutcome::Failed { contingent, .. }, _, _, _)) => contingent,
             _ => None,
         };
         assert_eq!(served, Some(2));
@@ -16382,6 +16694,7 @@ mod tests {
                     Reads::default(),
                     0,
                     &given,
+                    (false, Vec::new(), Vec::new()),
                 );
             }
             UnspecifiedValues::recorded(&application, &given).is_some()

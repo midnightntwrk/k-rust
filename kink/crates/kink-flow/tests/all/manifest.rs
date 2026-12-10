@@ -70,6 +70,7 @@ fn a_minimal_manifest_takes_every_default() {
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: Default::default(),
         }]
     );
     let empty = decode(SPEC).unwrap();
@@ -205,6 +206,7 @@ text = "1 + 2"
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             },
             Program {
                 id: "inline".into(),
@@ -220,6 +222,7 @@ text = "1 + 2"
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             },
         ]
     );
@@ -330,6 +333,7 @@ fn a_program_without_file_or_text_is_a_program_less_case() {
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: Default::default(),
         }]
     );
     assert_error(
@@ -921,6 +925,29 @@ fn run_determinacy_is_a_boolean_and_leaves_the_projections_as_they_are() {
     assert_error(
         &format!("{SPEC}[run]\ndeterminacy = \"yes\"\n"),
         "run.determinacy",
+        "expected a boolean",
+    );
+}
+
+/// `[run] executed_cells_only` (README "Kills under each projection"): `false` without the key, a
+/// boolean only, beside the other `[run]` keys.
+#[test]
+fn run_executed_cells_only_is_a_boolean() {
+    assert!(!decode(SPEC).unwrap().run_executed_cells_only);
+    let on = decode(&format!(
+        "{SPEC}[run]\ndeterminacy = true\nexecuted_cells_only = true\n"
+    ))
+    .unwrap();
+    assert!(on.run_executed_cells_only);
+    assert!(on.run_determinacy);
+    assert!(
+        !decode(&format!("{SPEC}[run]\nexecuted_cells_only = false\n"))
+            .unwrap()
+            .run_executed_cells_only
+    );
+    assert_error(
+        &format!("{SPEC}[run]\nexecuted_cells_only = 1\n"),
+        "run.executed_cells_only",
         "expected a boolean",
     );
 }

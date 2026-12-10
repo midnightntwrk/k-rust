@@ -761,6 +761,15 @@ impl PatternList {
                             ),
                         ));
                     }
+                    Some(program) if program.scope.is_compare_only() => {
+                        return Err(ManifestError::new(
+                            key(),
+                            format!(
+                                "the program {id:?} has `scope = \"compare\"`, so `query` does \
+                                 not run it and no pattern can claim it"
+                            ),
+                        ));
+                    }
                     Some(_) => {}
                 }
             }
@@ -1658,6 +1667,10 @@ fn exclusion_cause(exclusion: Exclusion, what: &str) -> String {
         }
         Exclusion::PassedStop => {
             "the run went on past a step of a stop rule that had another successor (passed-stop)"
+        }
+        Exclusion::UndecidedText { .. } => {
+            "the run's watch refused it at a sentence of the text that k-rust does not decide \
+             (undecided-text)"
         }
     };
     format!("{what}: {why}")

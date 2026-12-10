@@ -72,8 +72,8 @@ macro_rules! usage_line {
          [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
          [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] \
-         [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
+         [--full [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--no-memo] [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
          FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
          [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow run \
          FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked] [--cache DIR] | kink-flow report \
@@ -774,6 +774,13 @@ const RUN_OPTIONS: &[VerbOption] = &[
          lists under its unexplained and open differences, the cells compare --explain lacks",
     ),
     option(
+        "--poll-floor corpus|N",
+        "with a selection: the floor of each mutant's bound of polls; corpus: the corpus's, the \
+         largest baseline polls of its counting programs, read from their stored result records \
+         (refused, naming them, where a record is absent: no baseline runs for the floor); N: N \
+         polls; without it, the selection's",
+    ),
+    option(
         "--lock FILE",
         "the killer record: try each mutation's recorded killer first, and rewrite FILE after a \
          run that judged the whole list",
@@ -807,6 +814,12 @@ const RUN_OPTIONS: &[VerbOption] = &[
          (default: a tenth of the host's total)",
     ),
     option("--no-memo", "read and write none of the warm path's memos"),
+    option(
+        "--prune on|off",
+        "whether a program whose baseline run reads nothing a mutant changes is proved to agree \
+         without running it, and its pruned records read (default: [run] prune, else on); every \
+         verdict is the same either way",
+    ),
     option(
         "--progress",
         "print a line on stderr as each phase starts and as each row is decided (also without \
@@ -1204,9 +1217,11 @@ impl Verb {
             }
             Self::Run => {
                 "run FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] [--full \
-                 [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] \
+                 [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] \
+                 [--lock FILE [--locked]] \
                  [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] \
-                 [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run FLOW.toml \
+                 [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow \
+                 run FLOW.toml \
                  [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
                  [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]"
             }
@@ -1827,7 +1842,11 @@ impl FlowCommand {
     #[must_use]
     pub fn domain_cache(&self) -> Option<Option<&Path>> {
         match self {
-            Self::Run { options, .. } => Some(options.cache.as_deref()),
+            Self::Run { options, mode, .. }
+                if *mode != RunMode::BaselinesOnly && options.from.is_empty() =>
+            {
+                Some(options.cache.as_deref())
+            }
             Self::Compare { options, .. } => Some(options.cache.as_deref()),
             Self::Prune { options, .. } => Some(options.cache.as_deref()),
             Self::Accept { options, .. } => Some(options.cache.as_deref()),
@@ -2069,20 +2088,50 @@ pub fn run_command(
         return crate::compare::summary::command(path);
     }
     // A projection's behavioral domain is resolved once, before the command reads it, by every
-    // command that reads membership (`crate::domain`).
+    // command that reads membership (`crate::domain`). For `run` and `prune`, scope resolution to
+    // the exact programs the command will evaluate (selected IDs under `--program`/`--programs-from`,
+    // otherwise verification-scoped programs) so `scope = "compare"` entries never trigger
+    // unneeded baseline runs.
     let resolved = match command.domain_cache() {
-        Some(cache) => match crate::domain::resolve(manifest, front.pattern_sources(), cache) {
-            Ok(resolved) => resolved,
-            Err(error) => {
-                let mut document = command.manifest_refused(&error);
-                if document["lock"].is_null()
-                    && let Some(path) = command.lock()
-                {
-                    document["lock"] = crate::lock::not_written(path, "refused");
+        Some(cache) => {
+            let result = match command {
+                FlowCommand::Prune { .. } => crate::domain::resolve_for_verification(
+                    manifest,
+                    front.pattern_sources(),
+                    cache,
+                ),
+                FlowCommand::Run { options, mode, .. } if options.selects_programs() => {
+                    match crate::search::program_selection(manifest, options, *mode) {
+                        Ok(Some(ids)) => crate::domain::resolve_for_ids(
+                            manifest,
+                            &ids,
+                            front.pattern_sources(),
+                            cache,
+                            options.poll_floor,
+                        ),
+                        Ok(None) | Err(_) => Ok(None),
+                    }
                 }
-                return (front.annotated(document), EXIT_UNASKED);
+                FlowCommand::Run { .. } => crate::domain::resolve_for_verification(
+                    manifest,
+                    front.pattern_sources(),
+                    cache,
+                ),
+                _ => crate::domain::resolve(manifest, front.pattern_sources(), cache),
+            };
+            match result {
+                Ok(resolved) => resolved,
+                Err(error) => {
+                    let mut document = command.manifest_refused(&error);
+                    if document["lock"].is_null()
+                        && let Some(path) = command.lock()
+                    {
+                        document["lock"] = crate::lock::not_written(path, "refused");
+                    }
+                    return (front.annotated(document), EXIT_UNASKED);
+                }
             }
-        },
+        }
         None => None,
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
@@ -2172,7 +2221,15 @@ pub fn run_command(
         .and_then(|list| only_refused(&list, &options.only).map(|()| list))
         {
             Err(error) => {
-                let mut document = crate::query::named(manifest, pattern_list_refused(&error));
+                let verification;
+                let named_manifest = if manifest.has_compare_only_programs() {
+                    verification = manifest.verification_manifest();
+                    &verification
+                } else {
+                    manifest
+                };
+                let mut document =
+                    crate::query::named(named_manifest, pattern_list_refused(&error));
                 if let Some(path) = &options.lock {
                     document["lock"] = crate::lock::not_written(path, "refused");
                 }
@@ -3057,6 +3114,13 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 );
             }
             "--no-memo" if options.memo == MemoUse::On => options.memo = MemoUse::Off,
+            "--prune" if options.prune.is_none() => {
+                options.prune = Some(match args.next().map(String::as_str) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    other => return Err(format!("--prune {other:?}: expected on or off")),
+                });
+            }
             "--full" if options.schedule == ScheduleMode::FirstKill => {
                 options.schedule = ScheduleMode::Full;
             }
@@ -3102,11 +3166,23 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
             "--memory-reserve" if options.memory_reserve_kib.is_none() => {
                 options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
             }
+            "--poll-floor" if options.poll_floor.is_none() => {
+                options.poll_floor = Some(poll_floor_value(args.next())?);
+            }
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    // The floor of a run of the whole corpus is the corpus's, and its rows are the lock's, so
+    // only a selection's floor is the option's to set.
+    if options.poll_floor.is_some() && (!options.selects_programs() || mode != RunMode::Search) {
+        return Err(
+            "--poll-floor sets the floor of polls of a selection's run: give --full and --program \
+             or --programs-from"
+                .to_owned(),
+        );
     }
     if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
         return Err(
@@ -3405,6 +3481,21 @@ fn jobs_value(value: Option<&String>) -> Result<std::num::NonZeroUsize, String> 
 }
 
 /// `--memory-reserve GIB` (`compare`, `run`) in KiB ([`gib_in_kib`]).
+fn poll_floor_value(value: Option<&String>) -> Result<crate::search::PollFloor, String> {
+    let value = value.ok_or("--poll-floor needs corpus or a number of polls")?;
+    if value == "corpus" {
+        return Ok(crate::search::PollFloor::Corpus);
+    }
+    match value.parse::<u64>() {
+        Ok(polls) if value.bytes().all(|byte| byte.is_ascii_digit()) => {
+            Ok(crate::search::PollFloor::Given(polls))
+        }
+        _ => Err(format!(
+            "--poll-floor {value:?}: expected corpus or a number of polls"
+        )),
+    }
+}
+
 fn memory_reserve_value(value: Option<&String>) -> Result<u64, String> {
     let value = value.ok_or("--memory-reserve needs a positive number of GiB")?;
     gib_in_kib(value)

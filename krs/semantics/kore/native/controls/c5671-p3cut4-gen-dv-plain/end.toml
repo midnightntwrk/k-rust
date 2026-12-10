@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c5671-p3cut4-gen-dv-plain (README.md, "Controls";
+# P3CUT4): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. An outside soundness control (P3CUT4, 2026-12-10): the text is
+# outside the boundary (native/BOUNDARY.toml: the apartness of a and b is unstated), so kore.k owes no
+# value here, and the control asks none; its purpose is that kore.k never answers a wrong value, which
+# the boundary's guard allows (a different value is a defect at any text). kore.k answers the ticket
+# KK-WAVE0-L3-UNSTATED, accepted outside. The text on which t396nj-dv-plain-kept
+# would answer a value the end refutes, on the path of rule [t423-condnf-nojunk-generated], at a text
+# with a model; kink cannot kill that mutant here, its baseline being a ticket (FLOW.toml's waiver).
+module = "C5671-P3CUT4-GEN-DV-PLAIN"
+argument = '''
+The text. A sort T with constants a, b and c and a sort B with constants tt and ff, none carrying an
+attribute, each with its one-value axiom; c written apart from a and from b, tt apart from ff; q : -> B
+and r : -> B with function{}(), and equation axioms in kompile's form: q() = ff with no premise, q() = tt
+under the premise \ceil(\and(\dv{T}("j"), a())), q() = tt under \ceil(\and(\dv{T}("j"), c())), r() = ff
+with no premise, and r() = tt under \not(\ceil(\dv{T}("j"))); T's no-junk sentence
+\or{T}(a(), b(), c(), \bottom{T}()) [constructor{}()]; and the rewrite axiom b => c at T. T carries
+neither hook{}() nor hasDomainValues{}(). The start is a.
+The theory. Where a premise holds, two of the equations state q() (or r()) to be tt's set and ff's set,
+which the apart axiom and their one-value axioms make two different one-element sets: written facts no
+set meets at once (kk:t836-written-facts-no-denotation). So in every model no premise holds: the set D
+the \dv denotes is not empty (\ceil, kk:t746-definedness-equality-membership), and it shares no element
+with a's set nor with c's (kk:t745-propositional-connectives-quantifiers). Under
+kk:t815-dv-outside-domain's default no sentence constrains D further; whatever D is, the no-junk
+sentence puts every element of T in a's, b's or c's set, so D holds an element y of b's set that is
+not a's.
+The step. The state a steps by b => c only where a's set meets b's set. Under kk:t400-ctor-functional's
+decided reading one-value each of a, b and c is one element, so b's set is {y}, which is not a's: a
+and b are apart in every model, the rewrite axiom does not apply, and a is final
+(kk:t06-final-configuration). The default end is {a}. A model: T = {a, b, c} three elements, D = b's
+set, B = {tt, ff}, q() = r() = ff. Under t400's at-least-one the at-most parts are set aside
+([ruling.kore] (4)), and the model a = {u}, b = {u, y}, c = {w}, D = {y} lets a step to c: the strict
+end is open on t400.
+Why the no-junk sentence decides it. Without it the text has the model T = {u, w, j}, a = b = {u},
+c = {w}, D = {j}, where a steps to c. So the no-junk sentence, which kore.k does not read, decides
+whether a meets b, and no split may be taken beside it.
+Why it is a P3CUT4 control. The no-junk sentence meets the split's closure, so the gate tests it by rule
+[t423-condnf-nojunk-generated], which sets it aside only where the cut of T's carrier to the
+generators' image keeps every read sentence at T (njReadsAt, SINGLEWIT's classifier). The \dv is at T,
+a restricted sort with no domain values, so it is no generator and the cut may drop D's elements: rule
+[t396nj-dv-plain-not-kept] gives it class 0, the equations under the \dv's premises are not covered, and
+kore.k must not answer the split's conditioned list. A reading that keeps a \dv's denotation at every
+sort (MUTATIONS.toml t396nj-dv-plain-kept) sets the no-junk sentence aside and answers the conditioned
+list, a wrong end.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lbla{}()']
+defaults = { constructor-term-value-count = "one-value" }

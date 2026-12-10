@@ -77,7 +77,7 @@ use std::{path::Path, sync::OnceLock};
 /// what a result record holds. It lives here so the identity can name it; kink-flow re-exports it
 /// as `results::RESULT_SCHEMA_VERSION`. Bump it whenever kink-flow changes what counts as a
 /// comparable result or what a record holds. Its history is in git.
-pub const RESULT_SCHEMA_VERSION: &str = "kink-flow/result/v31";
+pub const RESULT_SCHEMA_VERSION: &str = "kink-flow/result/v32";
 
 /// One component of [`KINK_IDENTITY`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -221,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 45] = [
+pub const OUTSIDE_IDENTITY: [Outside; 46] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -334,6 +334,14 @@ pub const OUTSIDE_IDENTITY: [Outside; 45] = [
         reason: "the domain of a tier-1 record's digest: the tier-1 reader recomputes it from the \
                  record (outcomes.rs record_sha256), and reads a record only under a context that \
                  holds `evaluation`",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "PRUNED_RECORD_VERSION",
+        reason: "the version of the agreement pruning a pruned tier-1 record names: the tier-1 \
+                 reader reads a pruned record only when it names this version (outcomes.rs \
+                 OutcomeStore::record), under a context that holds `evaluation`, which changes \
+                 with every change of the code that proves a program agrees without a run",
     },
     Outside {
         krate: "kink-flow",

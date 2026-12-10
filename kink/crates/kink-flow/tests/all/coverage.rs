@@ -358,6 +358,7 @@ fn a_program_digest_changes_with_its_text_start_sort_and_variables_only() {
         provenance: None,
         rejected: None,
         stop_count: None,
+        scope: Default::default(),
     };
     let base = program_digest(&program("p"), &"1 + 2".into());
     let other = program_digest(&program("q"), &"3".into());
@@ -2540,8 +2541,10 @@ endmodule
         // group. v26, because a comparable record holds its baseline run's polls (FB45-KINK).
         // v27, because a mutant's run decided to have no start is an end undefined after 0 steps.
         // v29 (R1-UNDEF-REVERT), because an undefined step's pre-step configuration is an end of
-        // the record, judged as data (t02 [ruling.kore] (3)).
-        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v31");
+        // the record, judged as data (t02 [ruling.kore] (3)). v32, because a record's coverage
+        // holds `tie_matched`, `tie_matched_unmapped`, `definedness_trusted`, and
+        // `has_short_circuit_readings` for sound agreement pruning.
+        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v32");
         record["key"]["schema_version"] = json!("kink-flow/result/v1");
         fs::write(&path, record.to_string()).unwrap();
         let (recomputed, status) = run(&manifest, false);

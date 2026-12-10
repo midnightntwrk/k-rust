@@ -1,0 +1,18 @@
+[]
+module C5663-N1B-ROUND-INFINITE-OPERAND
+  sort SortS{} []
+  // F is Float's domain and I Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rnd is hooked FLOAT.round, a function and not total, as K's text declares roundFloat (domains.md:1609): no one-value axiom
+  hooked-symbol Lblrnd{}(SortF{}, SortI{}, SortI{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  // go steps to c of Infinity rounded into binary32 and -Infinity rounded into the format of precision 2 and exponent width 1
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrnd{}(\dv{SortF{}}("Infinity"), \dv{SortI{}}("24"), \dv{SortI{}}("8")), Lblrnd{}(\dv{SortF{}}("-Infinity"), \dv{SortI{}}("2"), \dv{SortI{}}("1")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

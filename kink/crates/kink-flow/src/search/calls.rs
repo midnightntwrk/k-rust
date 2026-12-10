@@ -57,7 +57,7 @@ impl Search<'_, '_> {
     /// stored so far.
     pub(super) fn outcome_cache(&self, reason: Option<&str>) -> Value {
         let verify = self.mode == RunMode::Verify;
-        json!({
+        let mut cache = json!({
             "context_sha256": self.tier1.as_ref().map(OutcomeStore::context_sha256),
             "enabled": self.tier1.is_some() && !verify,
             "verify": verify,
@@ -70,7 +70,16 @@ impl Search<'_, '_> {
             "mutations_from_cache": self.stats.mutations_from_cache,
             "programs_from_cache": self.stats.programs_from_cache,
             "records_written": self.stats.records_written,
-        })
+        });
+        // What `--verify` compared, so a run that checked nothing says so.
+        if verify {
+            cache["verified"] = json!({
+                "records": self.stats.verified_records,
+                "pruned_pairs": self.stats.verified_pruned,
+                "not_run": self.stats.unverified,
+            });
+        }
+        cache
     }
 
     /// The bound of polls of every mutant's run of `candidate` (FB45-KINK, `[budget]
@@ -231,6 +240,8 @@ impl Search<'_, '_> {
                 // campaign call of the flow classifies with `all_normal` (`results::classify`),
                 // which never answers a semantic crash.
                 one_sided: kink_campaign::OneSided::NoCrashClassifier,
+                // `--prune off`: the admission computes no plan, so it reads nothing for one.
+                prune: self.prune,
                 ..kink_campaign::RunOptions::default()
             },
             // The command compiles ahead across mutations ([`run_with`]); a call holds one.
@@ -262,7 +273,15 @@ impl Search<'_, '_> {
         // making them. It is the serial call in every other respect.
         // The lead's load and runs stay counted against admission until the call has run on
         // them.
-        let (led, mut held, mut ahead) = match self.lead.take_if(|lead| lead.order == order) {
+        let order_ids: BTreeSet<&str> = order.iter().map(|&c| self.candidates[c].id).collect();
+        let (led, mut held, mut ahead) = match self.lead.take_if(|lead| match &lead.read {
+            Some(read) if !read.refused => {
+                read.order.len() == order.len()
+                    && read.order.len() == order_ids.len()
+                    && read.order.iter().all(|id| order_ids.contains(id.as_str()))
+            }
+            _ => lead.order == order,
+        }) {
             Some(mut lead) => {
                 #[cfg(test)]
                 if let Some(read) = &lead.read {
@@ -572,6 +591,10 @@ impl Search<'_, '_> {
             "baseline_reused": null,
         });
         with_observation(&mut entry["slots"], &record.observation);
+        // An agreement proved without a run ([`OutcomeRecord::pruned`]), as the live row marks it.
+        if record.pruned {
+            entry["pruned"] = json!(true);
+        }
         // A kill on a program that owes a value, by the mutant's ticket (a8's ruling Q30).
         if !record.owed.is_null() {
             entry["owed"] = record.owed.clone();
@@ -652,6 +675,9 @@ impl Search<'_, '_> {
                     .iter()
                     .filter(|(key, record)| {
                         key_program(key) == program
+                            // `--prune off` reads no pruned record: every program it is asked on
+                            // runs.
+                            && (self.prune || !record.pruned)
                             && candidate.run_sha256 == Some(record.baseline_run_sha256.as_str())
                             && record.polls.serves(self.poll_bound(candidate))
                             && record.serves(self.stops.get(&c))
@@ -709,12 +735,25 @@ impl Search<'_, '_> {
         cached: &[(usize, OutcomeRecord)],
         live: Option<(&[usize], &MutantPlan)>,
     ) -> Result<MutantReport, CampaignFailure> {
-        let cached = match live {
-            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) => {
-                &[][..]
-            }
-            _ => cached,
-        };
+        self.assemble_with_pruned(cached, &[], live)
+    }
+
+    /// Like [`Self::assemble`], folding `pruned` candidates as `Agree` across every slot (unless
+    /// `live` failed with `MutantScopeFailure::Infrastructure`, which dominates every test).
+    pub(super) fn assemble_with_pruned(
+        &self,
+        cached: &[(usize, OutcomeRecord)],
+        pruned: &[usize],
+        live: Option<(&[usize], &MutantPlan)>,
+    ) -> Result<MutantReport, CampaignFailure> {
+        let infra = matches!(
+            live,
+            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
+        );
+        let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
+        let cached = if infra { &[][..] } else { cached };
+        let pruned = if any_failure { &[][..] } else { pruned };
+        let slot_count = self.slot_names().len();
         let mut tests = cached
             .iter()
             .map(|(c, record)| TestPlan {
@@ -726,6 +765,14 @@ impl Search<'_, '_> {
             .iter()
             .map(|(c, _)| self.candidates[*c].id.to_owned())
             .collect::<Vec<_>>();
+        for &c in pruned {
+            let id = self.candidates[c].id.to_owned();
+            tests.push(TestPlan {
+                test_id: id.clone(),
+                run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
+            });
+            ids.push(id);
+        }
         let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
             Some((order, plan)) => {
                 tests.extend(plan.tests.iter().cloned());
@@ -753,10 +800,65 @@ impl Search<'_, '_> {
                 test_id,
                 // Under `[observe]` the observation slot follows the end slots, and under `[run]
                 // determinacy` the determinacy slot every other.
-                slot_count: self.slot_names().len(),
+                slot_count,
             })
             .collect::<Vec<_>>();
         derive_mutant_report(&plan, &manifest, self.schedule)
+    }
+
+    /// Admits `generation` without executing tests, reusing any `PreparedMutant` already built by
+    /// a work-ahead lead so the mutant is never compiled or loaded twice.
+    pub(super) fn admit_mutant(
+        &mut self,
+        generation: &CandidateGeneration<'_>,
+    ) -> Result<kink_campaign::AdmittedMutant, CorpusError> {
+        #[cfg(test)]
+        let stack_stopped = crate::results::STACK_STOPPED_LOADS.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let stack_stopped = false;
+        if !stack_stopped && let Some(lead) = &self.lead {
+            self.runner
+                .give_shared_mutant_loads(lead.session.shared_mutant_loads());
+        }
+        // If the lead's post-pruning order became empty (every program in the lead was pruned),
+        // we have already adopted its prepared mutant load above and no call will adopt its runs.
+        if self.lead.as_ref().is_some_and(|lead| {
+            lead.read
+                .as_ref()
+                .is_some_and(|r| !r.refused && r.order.is_empty())
+        }) {
+            self.consume_lead_without_call();
+        }
+        let options = self.call_options();
+        // The admission's preparation serves the row's call and every `--jobs` job of it, which
+        // rebuild their runtime from it in place of loading the mutant again (a load per job
+        // made the first call of a pruned run several times slower; AGREEPRUNE2 item 4): the
+        // runner's session keeps it (`BaselineRunner::keep_prepared_mutants`) until the row ends.
+        self.runner
+            .admit_mutant(generation, &options)
+            .map_err(|failure| CorpusError {
+                reason: "campaign-refused".into(),
+                detail: format!("the campaign runner refused mutant admission: {failure}"),
+            })
+    }
+
+    /// Drops a work-ahead lead that is no longer needed because all programs were pruned or the
+    /// mutant was refused at admission (recording its test-mode `LEAD_READS` when present).
+    pub(super) fn consume_lead_without_call(&mut self) {
+        if let Some(lead) = self.lead.take() {
+            #[cfg(test)]
+            if let Some(read) = &lead.read {
+                crate::results::LEAD_READS.with(|reads| {
+                    reads.borrow_mut().push((
+                        read.refused,
+                        read.killed,
+                        read.ran,
+                        read.order.len(),
+                    ));
+                });
+            }
+            drop(lead);
+        }
     }
 
     /// The consecutive slices a full row's live programs `live` (L, corpus order) run in, each
@@ -1065,7 +1167,7 @@ impl Search<'_, '_> {
     /// compiled edit is not site-local, so that every program is a witness whatever its coverage
     /// reaches (an equation's left-hand side or attribute, a declaration, ...;
     /// [`EditWitness::global`]).
-    fn insert_witnesses(
+    pub(super) fn insert_witnesses(
         &self,
         row: &mut Map<String, Value>,
         order: &[usize],
@@ -1182,11 +1284,13 @@ impl Search<'_, '_> {
         // the ends store's key does not name, and a program never reads them under that set.
         let ends = ends
             .iter()
-            .filter(|(program, _)| {
+            .filter(|(program, end_record)| {
                 stored.contains(program)
-                    && records
-                        .iter()
-                        .any(|(recorded, record)| recorded == program && record.stops.is_none())
+                    && records.iter().any(|(recorded, record)| {
+                        recorded == program
+                            && record.program_id == end_record.program_id
+                            && record.stops.is_none()
+                    })
             })
             .cloned()
             .collect::<Vec<_>>();
@@ -1198,6 +1302,105 @@ impl Search<'_, '_> {
                 json!(format!("cannot write the mutant ends records: {e}")),
             );
         }
+        // Mirror opted-in `scope = "compare"` programs' ends records into their canonical
+        // per-program store when the selection's context differs (e.g. multi-program `--program`
+        // or `--programs-from` with `[stop]` counts, `[owed]`, or `[ruled]`), keyed by
+        // `program_id` so identical-digest programs with different `stop_count`s stay isolated.
+        if !self.compare_ends.is_empty() {
+            for (program, record) in &ends {
+                if let Some(compare_store) = self.compare_ends.get(&record.program_id) {
+                    if record.polls.cut
+                        && compare_store
+                            .read(identity, program)
+                            .is_some_and(|existing| !existing.polls.cut)
+                    {
+                        continue;
+                    }
+                    if let Err(e) = compare_store.write(
+                        &self.store,
+                        identity,
+                        &mutation.id,
+                        &[(program.clone(), record.clone())],
+                    ) {
+                        row.insert(
+                            "cache_error".into(),
+                            json!(format!("cannot write the mutant ends records: {e}")),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Keep the pruned records ([`OutcomeRecord::pruned`]) of the programs `pruned`, which the
+    /// mutation's admitted plan proved agree without a run, for the end of the row
+    /// ([`Self::settle_pruned`]). A pruned record is a function of its key (the mutant, the
+    /// program, its baseline run and the build), but it rests on the stored baseline coverage,
+    /// which a drift a later call of the row finds discredits (step 6), so it is written only
+    /// once the row ends in no `error`. None under `[observe]`, whose complete records keep the
+    /// request past a difference that no proof gives, under `--prune off` and under `--verify`,
+    /// which re-proves records and writes none of its own.
+    pub(super) fn write_pruned(
+        &mut self,
+        identity: Option<Sha256Digest>,
+        _mutation: &Mutation,
+        _row: &mut Map<String, Value>,
+        pruned: &[usize],
+        witness: Option<&EditWitness>,
+    ) {
+        if !self.prune || self.mode == RunMode::Verify || self.manifest.observe.is_some() {
+            return;
+        }
+        let Some(identity) = identity else {
+            return;
+        };
+        if !pruned.is_empty() {
+            self.pending_pruned
+                .push((identity, pruned.to_vec(), witness.cloned()));
+        }
+    }
+
+    /// Write the row's pending pruned records ([`Self::write_pruned`]) where `row` ends in no
+    /// `error`, and drop them where it does.
+    pub(super) fn settle_pruned(&mut self, mutation: &Mutation, row: &mut Value) {
+        let pending = std::mem::take(&mut self.pending_pruned);
+        let Some(row) = row.as_object_mut() else {
+            return;
+        };
+        if row.get("status").and_then(Value::as_str) == Some("error") {
+            return;
+        }
+        for (identity, pruned, witness) in pending {
+            self.write_pruned_now(identity, mutation, row, &pruned, witness.as_ref());
+        }
+    }
+
+    fn write_pruned_now(
+        &mut self,
+        identity: Sha256Digest,
+        mutation: &Mutation,
+        row: &mut Map<String, Value>,
+        pruned: &[usize],
+        witness: Option<&EditWitness>,
+    ) {
+        let slots = self.slot_names().len();
+        let records = pruned
+            .iter()
+            .filter_map(|&c| {
+                let candidate = &self.candidates[c];
+                Some((
+                    candidate.digest.to_string(),
+                    OutcomeRecord::pruned_agree(
+                        candidate.id,
+                        candidate.run_sha256?,
+                        slots,
+                        candidate.polls,
+                        self.poll_bound(candidate),
+                    ),
+                ))
+            })
+            .collect::<Vec<_>>();
+        self.write_records(Some(identity), mutation, row, &records, &[], witness);
     }
 
     /// The tier-1 records a live call gives (README 7.5.3 step 7): one per test whose outcome
@@ -1270,6 +1473,7 @@ impl Search<'_, '_> {
                         extent: extent.extent,
                         request: extent.request,
                         stops: extent.stops,
+                        pruned: false,
                     },
                 ))
             })
@@ -1355,6 +1559,8 @@ impl Search<'_, '_> {
         mutation: &Mutation,
         resolution: &Result<ResolvedMutation, InvalidMutation>,
     ) -> (Value, bool) {
+        // The last mutation's preparation, kept across its calls, serves none of this one's.
+        self.runner.drop_mutant_loads();
         let mut row = Map::new();
         row.insert("id".into(), json!(mutation.id));
         // The row's `note` is the mutation's misunderstanding (its key keeps the run schema).
@@ -1377,18 +1583,26 @@ impl Search<'_, '_> {
         // The one judgement: a mutation whose mutant may parse a case otherwise (it edits the
         // grammar or a macro rule) has its cases parsed again; any other mutant's input pipeline
         // is the specification's, so every case parses alike and its reparse is skipped.
-        if resolved.reparses() {
-            return self.search_grammar(mutation, row, resolved);
-        }
-        // The generation must derive from the validator's own baseline (the runner refuses any
-        // other); the patch is pinned, so it applies to it as to the loaded baseline.
-        let generation = match resolved.generation(self.spec.validator.baseline()) {
-            Ok(generation) => generation,
-            Err(e) => return (invalid(row, e, json!(digest.to_string())), false),
+        // Every row settles its pruned records before it returns ([`Search::settle_pruned`]).
+        debug_assert!(self.pending_pruned.is_empty(), "a row left pruned records unsettled");
+        self.pending_pruned.clear();
+        let mut result = if resolved.reparses() {
+            self.search_grammar(mutation, row, resolved)
+        } else {
+            // The generation must derive from the validator's own baseline (the runner refuses any
+            // other); the patch is pinned, so it applies to it as to the loaded baseline.
+            match resolved.generation(self.spec.validator.baseline()) {
+                Ok(generation) => {
+                    let facts = self.facts(resolved, &generation);
+                    self.search_facts(mutation, row, &facts, Some(&generation))
+                        .expect("a live resolution's search always gives a row")
+                }
+                Err(e) => (invalid(row, e, json!(digest.to_string())), false),
+            }
         };
-        let facts = self.facts(resolved, &generation);
-        self.search_facts(mutation, row, &facts, Some(&generation))
-            .expect("a live resolution's search always gives a row")
+        self.settle_pruned(mutation, &mut result.0);
+        self.runner.drop_mutant_loads();
+        result
     }
 }
 
@@ -1543,14 +1757,20 @@ impl<'a> Search<'a, '_> {
             // so the rest is spread over the pool as soon as the call's order is known.
             None => {
                 let all = (0..order.len()).collect::<Vec<_>>();
-                let lead_session = self.runner.fork_session(&ids);
+                // The mutant's load its admission made, and the preparation an earlier call of it
+                // kept, if any, so that the lead builds its runtime from one as the rest jobs do,
+                // instead of preparing the mutant again.
+                let lead_session = self
+                    .runner
+                    .fork_session(&ids)
+                    .with_shared_mutant_loads(self.runner.shared_mutant_loads());
                 let lead = crate::jobs::run_admitted(admission, vec![lead_session], &|session| {
                     call(&all, session, Some(1), None)
                 })
                 .pop()
                 .flatten();
-                // For the slice's heartbeat alone ([`super::progress::program_finished`]).
-                super::progress::program_finished();
+                // For the slice's heartbeat alone ([`program_finished`]).
+                program_finished();
                 let Some((read, session)) = lead else {
                     return;
                 };
@@ -1609,8 +1829,8 @@ impl<'a> Search<'a, '_> {
                     admission.note_cancelled();
                     return None;
                 }
-                // For the slice's heartbeat alone ([`super::progress::program_finished`]).
-                super::progress::program_finished();
+                // For the slice's heartbeat alone ([`program_finished`]).
+                program_finished();
                 if schedule == ScheduleMode::FirstKill
                     && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
                 {
@@ -1628,6 +1848,22 @@ impl<'a> Search<'a, '_> {
                 .adopt_mutant_runs(session, &mutant_run_inside_promise);
         }
     }
+}
+
+/// The programs whose mutant run a live call's pool finished (`run --jobs`), counted over the
+/// process for the running slice's heartbeat (`progress::with_heartbeat`), which says how many
+/// of its programs finished, so a slow slice is told from a stopped one. Nothing else reads it,
+/// and it decides nothing.
+static FINISHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program of the live call's pool finished its mutant run ([`FINISHED`]).
+fn program_finished() {
+    FINISHED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How many programs the live calls' pools finished so far ([`FINISHED`]).
+pub(super) fn programs_finished() -> usize {
+    FINISHED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// A `killed` record's owed ticket (`OutcomeRecord::owed`): the mutant's ticket on a program that

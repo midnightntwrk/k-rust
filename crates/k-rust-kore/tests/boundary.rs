@@ -475,6 +475,200 @@ fn a_same_head_anywhere_equation_is_a_repair() {
     );
 }
 
+// kk:t818-kore-anywhere-apart, decided congruence-apart: an evaluated anywhere symbol heading an
+// equation that carries the axiom attribute anywhere{}() is apart from each constructor of its
+// sort, and each injected subsort, outside its root class; and where every anywhere equation is
+// built from the scope's symbols alone, the congruence rules its one way and its root class too.
+
+/// f is an anywhere symbol whose one equation, `f(a) = c`, carries `axiom_attributes`; a, b
+/// and c are constructors of SortS. f's root class is {f, c}.
+fn t818_body(axiom_attributes: &str) -> String {
+    format!(
+        "\
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol f{{}}(SortS{{}}) : SortS{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \\equals{{SortS{{}}, R}}(f{{}}(a{{}}()), c{{}}()) [{axiom_attributes}]"
+    )
+}
+
+/// kk:t818-kore-anywhere-apart's own text, in the form kompile writes: skip and brk, and seq
+/// re-associated by an anywhere equation whose axiom carries `axiom_attributes`.
+fn t818_seq(axiom_attributes: &str) -> String {
+    format!(
+        "\
+  symbol skip{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol brk{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol seq{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortS{{}}, R}}(X0:SortS{{}}, seq{{}}(S1:SortS{{}}, S2:SortS{{}})), \\and{{R}}(\\in{{SortS{{}}, R}}(X1:SortS{{}}, S3:SortS{{}}), \\top{{R}}()))), \\and{{R}}(\\equals{{SortS{{}}, R}}(seq{{}}(X0:SortS{{}}, X1:SortS{{}}), \\and{{SortS{{}}}}(seq{{}}(S1:SortS{{}}, seq{{}}(S2:SortS{{}}, S3:SortS{{}})), \\top{{SortS{{}}}}())), \\top{{R}}())) [{axiom_attributes}]"
+    )
+}
+
+#[test]
+fn t818_own_text_is_inside() {
+    // seq's one way (withheld from injective{}() by the same-head repair) and its apartness
+    // from skip and brk are stated by congruence-apart: skip and brk are outside seq's root
+    // class {seq}, and the equation is built from seq and variables alone.
+    let body = t818_seq("anywhere{}()");
+    assert_eq!(verdict(&body), Verdict::Inside);
+    let reading = super_reading(&body);
+    assert_eq!(reading.t818.apart_by_class, 2);
+    assert_eq!(reading.t818.one_way, 1);
+    // With no anywhere{}() on the axiom, nothing states them.
+    let reading = super_reading(&t818_seq(""));
+    assert_eq!(
+        clauses(&reading.unjudged)
+            .into_iter()
+            .filter(|(_, clause, _)| *clause != Clause::NoJunkUnstated)
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                Some(3),
+                Clause::EvaluatedFactUnstated(Fact::OneWay),
+                names(&["seq"])
+            ),
+            (
+                Some(3),
+                Clause::EvaluatedFactUnstated(Fact::Apart),
+                names(&["seq", "skip", "brk"])
+            ),
+        ]
+    );
+    assert_eq!(reading.t818, Default::default());
+}
+
+/// [`reading`], for a test that binds its result to the name `reading`.
+fn super_reading(body: &str) -> BoundaryReading {
+    reading(body)
+}
+
+#[test]
+fn t818_rules_a_root_class_pair_by_the_congruence() {
+    // f's root class is {f, c}; the one equation is built from f, a and c alone, so the
+    // congruence rules f's terms against c's too: f(a) is c's element, f(b) is apart from it.
+    let reading = reading(&t818_body("anywhere{}()"));
+    assert!(reading.outside.is_empty());
+    assert!(reading.unjudged.is_empty(), "{:?}", reading.unjudged);
+    assert_eq!(reading.t818.apart_by_class, 2);
+    assert_eq!(reading.t818.apart_by_congruence, 1);
+}
+
+#[test]
+fn t818_states_nothing_without_the_axiom_attribute() {
+    // The same equation with no anywhere{}() on the axiom: t818's convention is keyed on that
+    // attribute, so f's apartness from a, b and c is unstated.
+    let reading = reading(&t818_body(""));
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(4),
+            Clause::EvaluatedFactUnstated(Fact::Apart),
+            names(&["f", "a", "b", "c"])
+        )]
+    );
+    assert_eq!(reading.t818, Default::default());
+}
+
+#[test]
+fn t818_below_a_root_a_function_leaves_the_root_class_unruled() {
+    // f(a) = c(g(a)), g a function: which terms of f and c the congruence relates is what g's
+    // equations decide, so the pair (f, c) is not ruled; a and b stay apart by root class.
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol g{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(a{}()), c{}(g{}(a{}()))) [anywhere{}()]";
+    let reading = reading(body);
+    assert_eq!(
+        clauses(&reading.unjudged),
+        vec![(
+            Some(5),
+            Clause::EvaluatedFactUnstated(Fact::Apart),
+            names(&["f", "c"])
+        )]
+    );
+    assert_eq!(reading.t818.apart_by_class, 2);
+    assert_eq!(reading.t818.apart_by_congruence, 0);
+    // Same-head, with the function below the root: one way is not ruled either.
+    let same_head = t818_seq("anywhere{}()").replace(
+        "seq{}(S2:SortS{}, S3:SortS{})), \\top",
+        "seq{}(S2:SortS{}, h{}(S3:SortS{}))), \\top",
+    ) + "\n  symbol h{}(SortS{}) : SortS{} [function{}(), functional{}()]";
+    let reading = super_reading(&same_head);
+    assert_eq!(reading.t818.one_way, 0);
+    assert_eq!(reading.t818.apart_by_class, 2);
+    assert!(
+        reading
+            .unjudged
+            .iter()
+            .any(|reason| reason.clause == Clause::EvaluatedFactUnstated(Fact::OneWay))
+    );
+}
+
+#[test]
+fn t818_states_nothing_at_a_marked_constructor_or_an_unbounded_side() {
+    // f carrying constructor{}() is out of t818's scope.
+    let marked = t818_body("anywhere{}()").replace(
+        "[anywhere{}(), functional{}(), injective{}()]",
+        "[anywhere{}(), constructor{}(), functional{}(), injective{}()]",
+    );
+    assert_eq!(reading(&marked).t818, Default::default());
+    // A side that may be any term (a function's application at the root) leaves every root
+    // class unbounded, and the congruence unruled.
+    let body = format!(
+        "{}
+  symbol g{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \\equals{{SortS{{}}, R}}(f{{}}(b{{}}()), g{{}}(a{{}}())) [anywhere{{}}()]",
+        t818_body("anywhere{}()")
+    );
+    let reading = super_reading(&body);
+    assert_eq!(reading.t818, Default::default());
+    assert!(reading.unjudged.iter().any(|reason| reason.clause
+        == Clause::EvaluatedFactUnstated(Fact::Apart)
+        && reason.symbols == names(&["f", "a", "b", "c"])));
+    // A variable side leaves every root class unbounded, but the equation is built from the
+    // scope's symbols and variables: the congruence rules every pair.
+    let body = format!(
+        "{}
+  axiom{{R}} \\equals{{SortS{{}}, R}}(f{{}}(X:SortS{{}}), X:SortS{{}}) [anywhere{{}}()]",
+        t818_body("anywhere{}()")
+    );
+    let reading = super_reading(&body);
+    assert_eq!(reading.t818.apart_by_class, 0);
+    assert_eq!(reading.t818.apart_by_congruence, 3);
+}
+
+#[test]
+fn t818_states_an_anywhere_symbol_apart_from_an_injected_subsort() {
+    let body = with_subsort(&t818_body("anywhere{}()"));
+    let reading = super_reading(&body);
+    // inj{SortT, SortS} is outside f's root class: apart, beside a and b.
+    assert_eq!(reading.t818.apart_by_class, 3);
+    assert!(
+        !reading
+            .unjudged
+            .iter()
+            .any(|reason| { reason.symbols.iter().any(|name| name.starts_with("inj{")) })
+    );
+}
+
+#[test]
+fn t818_is_read_beside_an_unrelated_overload_equation() {
+    // An overload equation joins the root classes; its symbols, overloaded, are no anywhere
+    // side's, so they leave f's class bounded and f's facts stated.
+    let body = format!(
+        "{}\n{}",
+        t818_body("anywhere{}()"),
+        OVERLOAD.replace("f{}", "p{}").replace("g{}", "q{}")
+    );
+    let reading = super_reading(&body);
+    assert_eq!(reading.t818.apart_by_class, 2, "{:?}", reading.unjudged);
+    assert_eq!(reading.t818.apart_by_congruence, 1);
+}
+
 // Parametric injectivity: F3 written at a sort-parametric symbol.
 
 #[test]

@@ -399,7 +399,7 @@ fn missing_one_value(term: &Term) -> Option<MissingFact> {
 fn missing_one_value_owing(
     term: &Term,
 ) -> Result<Vec<std::sync::Arc<crate::term::Symbol>>, MissingFact> {
-    let ceil_free = term.attributes().ceil_free();
+    let ceil_free = term.ceil_free();
     let mut resting: Vec<std::sync::Arc<crate::term::Symbol>> = Vec::new();
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
@@ -414,12 +414,15 @@ fn missing_one_value_owing(
                 {
                     resting.push(std::sync::Arc::clone(symbol));
                 }
-            } else if !ceil_free
-                && !symbol
+            } else if !ceil_free {
+                if symbol
                     .attributes
                     .has_one_value(crate::term::OneValue::AtMost)
-            {
-                return Err(MissingFact::OneValue(symbol.name.clone()));
+                {
+                    symbol.note_definedness_trusted();
+                } else {
+                    return Err(MissingFact::OneValue(symbol.name.clone()));
+                }
             }
         }
         let children = crate::term::immediate_children(term.kind());
@@ -3157,8 +3160,10 @@ impl<'a> Matcher<'a> {
         let definition = self.definition?;
         let attributes = &symbol.attributes;
         if !attributes.owes_definedness() {
+            symbol.note_definedness_trusted();
             Some(crate::term::ValueReadings::default())
         } else if attributes.one_value_rests_on_functional_axiom() {
+            symbol.note_definedness_trusted();
             Some(crate::term::ValueReadings {
                 functional_axiom: true,
                 ..crate::term::ValueReadings::default()
@@ -5310,7 +5315,7 @@ impl<'a> Matcher<'a> {
         // map is `ceil_free` (its entries are a subset, its keys still strictly increase, its
         // rest is the same). So the rest is not built.
         if found.pattern_only.is_empty()
-            && subject.attributes().ceil_free()
+            && subject.ceil_free()
             && pattern_rest.as_ref().is_some_and(|rest| {
                 matches!(rest.kind(), TermKind::Variable(variable)
                     if self.unread_frames.contains(variable))

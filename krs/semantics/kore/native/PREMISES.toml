@@ -135,18 +135,11 @@ t423-condnf-unread-split-taken = ["ends"]
 # symbols, not counted as bearing on the fact (rule t423-condnf-unread made to count only a sentence
 # that applies a symbol of the closure; clause (ii) dropped, before CONDNFGAPS).
 t423-condnf-unread-sort-dropped = ["ends"]
-# CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
-# its disjuncts (rule t423-condnf-nojunk-apart's base test dropped).
-t423-condnf-nojunk-base-dropped = ["ends"]
-# CONDNFNARROW2: the base taken as enough to set the sentence aside (no over-count test).
-t423-condnf-nojunk-base-only-taken = ["ends"]
-# CONDNFGAPS (a): an unread sentence apart from the fact's closure set aside, as before (rule
-# t423-condnf-unread's closure test restored), though it may leave the text no model.
-t423-condnf-unread-apart-set-aside-taken = ["ends"]
-# CONDNFGAPS (b): a no-junk sentence set aside whatever the read sentences at its sort (rule
-# t423-condnf-nojunk-apart's read-forms test dropped), and a one-value sentence at sort arguments
-# counted among the forms the establishment covers.
-t423-condnf-nojunk-readforms-dropped-taken = ["ends"]
+# CONDNFGAPS (a)'s t423-condnf-unread-apart-set-aside-taken is retired (P3CUT5): its edit is kore.k's rule.
+# CLOSECOUPLE: the closure's sorts not closed under collection coupling (kk:t34-collection-values).
+closecouple-coupling-dropped = ["collections"]
+# CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
+# covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
@@ -436,6 +429,7 @@ c1-map-remove-all-unbound-no-value = ["collections"]
 c1-map-keys-empty-no-value = ["collections"]
 c1-set-difference-operands-swapped = ["collections"]
 c1-set-intersection-as-difference = ["collections"]
+c1-set-union-as-concat = ["hooks", "collections"]   # FEED2: |Set at a right side (rule t503-set-union)
 c1-set-inclusion-strict-at-equal = ["collections"]
 c1-list2set-keeps-repeats = ["collections"]
 # MAPSET7: the Map and Set hooks of kk:c22-map-hooks and kk:c29-set-hooks (kore.k section 12 (c)).
@@ -466,6 +460,7 @@ t448-rest-taken = ["defaults"]
 t790-by-kywd-taken = ["defaults"]
 t790-rest-taken = ["defaults"]
 t495-rest-taken = ["defaults"]
+t444-rest-taken = ["defaults"]
 t495-one-treatment-taken = ["defaults"]
 t495-closed-sort-taken = ["defaults"]
 t790-by-kywd-taken-range = ["defaults"]
@@ -659,11 +654,13 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
 "t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
-# T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
-"t330fix-narrowing-restored" = ["ml-meaning"]
+# P3CUT5: a written apart pair naming a constructor overloading a function read as stating nothing.
+"t330-written-apart-unread" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
+# READHOOK: an equation at a hooked function's application read by the split gate.
+"readhook-hook-equation-read" = ["equations"]
 "t12-ctor-equation-undecided-stops-taken" = ["equations"]
 "t12-ctor-equation-no-model-stands-taken" = ["equations"]
 "ctorprem-premise-undecided-stands" = ["equations"]
@@ -675,8 +672,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "ctorprem3-unread-ctor-ignored" = ["equations"]
 "ctorprem4-nojunk-lists-ctor-counted" = ["equations"]
 "ctorprem4-nojunk-omits-ctor-ignored" = ["equations"]
-# INJGUARD: a written constructor equation's value given beside its head's written no-confusion.
-"injguard-written-no-confusion-ignored" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1104,7 +1099,6 @@ t470-string2float-nan-some-nan-taken = ["hooks"]
 # by FLOATNAN5).
 t837-arith-declaration-taken = ["defaults"]
 t837-arith-nan-no-value-taken = ["defaults"]
-t468-any-member-taken-round = ["defaults"]
 t468-any-member-taken-root = ["defaults"]
 t837-pow-declaration-taken = ["defaults"]
 t837-unit-power-one-taken = ["defaults"]
@@ -1300,9 +1294,6 @@ t824-off-domain-any-member-taken = ["hooks"]
 t35-njdisj-rebound-concat = ["collections"]
 # C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
 c10reads-nojunk-onepoint-self = ["ml-meaning"]
-# COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
-# c4900 reaches it).
-bytesowise-get-owise-dropped = ["ends"]
 # C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
 c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
@@ -1384,3 +1375,33 @@ varfix-sort-clean-instance-dropped = ["ml-meaning"]
 varfix-written-apart-instance-dropped = ["ml-meaning"]
 # VARFIX (kore.k section 4, rule [varfix-ctors-selected-instance]): B read parted from its injections beside a var-result constructor outside t401's scope, as if its instance were no symbol of B (against one symbol per instance).
 varfix-ctors-selected-instance-dropped = ["ml-meaning"]
+# N1B (2026-12-10): t844, t846, t847 and t848's decided rows read at NaN and infinite operands, t143's
+# zero divisor at an infinite dividend, the two-format guard gone, and an uncomputed-format literal held.
+t844-nan-no-value-taken = ["defaults"]
+t844-infinite-operand-rest-taken = ["defaults"]
+t846-infinite-operand-rest-taken = ["defaults"]
+t846-infinite-operand-first-operand-taken = ["defaults"]
+t847-nan-no-value-taken = ["defaults"]
+t847-infinity-rest-taken = ["defaults"]
+t848-nan-no-value-taken = ["defaults"]
+t848-log-infinity-rest-taken = ["defaults"]
+t143-infinite-dividend-rest-taken = ["defaults"]
+t143-infinite-dividend-sign-dividend-taken = ["defaults"]
+t145-zero-divisor-infinity-ticket-taken = ["defaults"]
+t90-uncomputed-literal-ticketed = ["hooks"]
+# N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memset inside its domain read as dest unchanged (against the description, domains.md:2158-2164).
+t449-memset-run-host-dest-kept = ["hooks"]
+# N3S2 (kore.k BYTESSLICE, rule [t477-bytes2hex-digits-host]): Bytes2Hex read with the bytes reversed (against kk:t477-bytes2hex-letter-case's order).
+t477-bytes2hex-digits-reversed = ["hooks"]
+# N3S2 (kore.k section 2b): a right-only element variable read as one value, the first generator (against kk:t839-rewrite-right-only-variable's universal reading).
+t839-right-only-first-generator = ["ml-meaning"]
+# N3S2 (kore.k section 2b, rule [t839-rhs-exists-unconfined]): a right side's unconfined \exists left unread (against ML's semantics of \exists over a non-empty carrier).
+t839-rhs-exists-unconfined-unread = ["ml-meaning"]
+# N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in conjunct at a collection pattern left unmatched (against t38's splits and t11).
+t38-eq-premise-collpat-unread = ["collections"]
+# N3S3 (kore.k section 9, rule [hookeq-p3-hook-decides]): a hook's value withheld where a sentence applies the symbol, until kore.k decides it agrees (against kk:t405-hook-attribute (A): the agreement is P3).
+hookeq-p3-guard-kept = ["hooks"]
+# N3S3 (kore.k section 15, rule [t790-declared-sort]): an Endianness or Signedness constant read by its name at any declared sort (against t405 [ruling.kore] (3): a constant at an Int-hooked sort is an integer).
+t790-declared-sort-unread = ["hooks"]
+# N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]): BYTES.get at the empty Bytes and an index no literal left to the argument ticket (against kk:t177-bytes-valid-index at every integer).
+t177-get-empty-any-index-unread = ["hooks"]

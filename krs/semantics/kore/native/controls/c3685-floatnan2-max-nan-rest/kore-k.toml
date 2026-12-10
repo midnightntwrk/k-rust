@@ -26,17 +26,15 @@
 #   c2310) adds kk:t400-ctor-functional.
 #   The end under the registry's decided defaults, float-max-min-nan-operand's nan-propagates and
 #   constructor-term-value-count's one-value: {d}, the [default_end] below.
-#   kore.k today. It reads the point by the declaration (rule t523-nan-declared into section 9's
-#   declSilentEv, no one-value fact written: rule t468-declared-none-rest, the residual), so it answers the
-#   conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblmx{}(\dv{SortF{}}("NaNp53x11"),
-#   \dv{SortF{}}("1.0p53x11")))), d (its NaN in its one spelling since N3EQ3, a printing change of the same
-#   element) where the application is defined: true under the row, but it withholds
-#   what the row decides. Imprecise, never a wrong value, held by a FLOW.toml expectation waiver
-#   (precision) until kore.k reads t846's row (FLOATRELABEL, 2026-12-04; until then this end was that
-#   conditioned final, read at t468's rest).
-#   What this control tells. Under t468-any-member-taken-maxmin (the unnamed application) the run gives
-#   {d}, this end's finals (a precision-only survivor here). c3686, whose text declares minFloat's symbol
-#   total with its one-value axiom, ends at the unnamed application.
+#   kore.k reads the row since N1B (2026-12-10; rule t846-nan-propagates, a NaN of binary64 whose datum no
+#   sentence names) and reaches {d}. Before, it read the point by the declaration (rule t523-nan-declared,
+#   then t468-declared-none-rest) and answered the conditioned final d where the application is defined,
+#   true under the row but withholding its value, under a FLOW.toml expectation waiver (ticket
+#   KK-FLOAT-SPECIAL-ROW-UNREAD, retired by N1B); until FLOATRELABEL (2026-12-04) this end was that
+#   conditioned final, read at t468's rest.
+#   What this control tells. Under t846-nan-operand-nan-no-value-taken go has no successor, {}, apart
+#   from this end. c3686, whose text declares minFloat's symbol total with its one-value axiom, ends at the
+#   unnamed application.
 
 [inputs]
 DEF = { "$file" = "c3685-floatnan2-max-nan-rest.kore" }

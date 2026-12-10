@@ -40,10 +40,11 @@ that at-most part, at a symbol t400's test selects, needed, so under one-value o
 readings say). kk:t192-sort-no-constructor states that a
 carrier is not empty; it states no no model, so it is no id of this end (the disjunction's denotation
 is the matching-logic introduction's, introduction-to-matching-logic.tex:732-736).
-What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
-start is read and answers nomodel(kk:t836-written-facts-no-denotation), the default end; the split gate
-is not reached, so the gate mutations below answer the same here and this control no longer tells them
-apart (READINGS-BASELINE). Before CONDNFDECIDE:
+What kore.k answered from CONDNFDECIDE until the P3CUT series. Rule [t192-nojunk-one-collapse]
+decided the no model before the start was read and answered
+nomodel(kk:t836-written-facts-no-denotation), the default end; the split gate was not reached, so the
+gate mutations below answered the same here and this control did not tell them apart
+(READINGS-BASELINE). Before CONDNFDECIDE:
 What kore.k answered. kore.k did not decide that the text has no model. Its split gate (rule
 [t423-condnf-nojunk-apart]) finds the no-junk sentence apart from the fact's element closure, with a
 base (a, a valued nullary symbol) and no over-count kore.k can see (a is the only symbol whose result
@@ -53,8 +54,15 @@ covers (rule [t423-condnf-nojunk-readforms]): inj{E, D}'s one-value axiom is a o
 sort arguments, an existential at D that names an element no generator need build, so the sentence
 is held as bearing and the ticket stands: kore.k answers the interim
 unsupported("KK-WAVE0-L3-UNSTATED"), which is not this end (FLOW.toml's waiver).
-What this control kills. The mutation t423-condnf-nojunk-readforms-dropped-taken (MUTATIONS.toml)
-sets the sentence aside on its base and its count alone, the rule as it was before CONDNFGAPS, and
+Since the P3CUT series took the whole-text no-model checks out of kore.k's run (whether the text has a
+model is P3), the gate is reached again. Since P3CUT4 (2026-12-10) rule [t423-condnf-nojunk-apart]
+sets aside every unread no-junk sentence apart from the element closure, asking no base, count or
+read form (those establish only that a model exists, P3): the split is taken and kore.k answers
+c3570's conditioned list, a value that holds vacuously at this text with no model (OBLIGATIONS.md T3,
+"Consequence"), beside the [[p3]] record below.
+What this control killed. The mutation t423-condnf-nojunk-readforms-dropped-taken (retired by
+P3CUT4, MUTATIONS.toml) set the sentence aside on its base and its count alone, the rule as it was
+before CONDNFGAPS, and
 t423-condnf-nojunk-exists-inst-taken counts a one-value sentence at sort arguments among the covered
 forms: taken, either set the sentence aside, the split on whether ys(z) is ys(w)'s element was made
 and the answer was c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where

@@ -87,7 +87,8 @@ pub use implementation::{
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
-    Count, DEFAULT_PROJECTION, Direction, MaxRegression, Membership, MetricSection, MetricSource,
+    Count, DEFAULT_PROJECTION, Direction, DomainFloor, MaxRegression, Membership, MetricSection,
+    MetricSource,
     ProjectionDomain, ProjectionKind, ProjectionSection, RecordCell, Relation,
     UNRESOLVED_MEMBERSHIP, compare_cells, default_projection,
 };
@@ -164,6 +165,20 @@ pub struct FlowManifest {
     /// open where the baseline's complete run reads none. `false` without the key, under which
     /// every run, slot, key and verdict is the one before the key existed.
     pub run_determinacy: bool,
+    /// `[run] prune`: whether `run` proves a program agrees with a mutant without running it,
+    /// where the baseline's complete run of the program reads nothing the mutant changes
+    /// (agreement pruning, kink-campaign `PrunePlan`), and reads the pruned records it wrote
+    /// ([`crate::outcomes::OutcomeRecord::pruned`]); `true` without the key. `run --prune
+    /// on|off` overrides it. It changes which programs run, never a verdict: it is in no digest
+    /// or key.
+    pub run_prune: bool,
+    /// `[run] executed_cells_only`: under first-kill, a row's search under the projections stops
+    /// once a listed projection kills, and every other listed projection is judged on the cells
+    /// already run, `killed` or `not-judged`, never a status that says it is not killed
+    /// (README, "Kills under each projection"). `false` without the key, under which every run,
+    /// row and lock is the one before the key existed. In no digest, key or lock header: no run
+    /// of the definition reads it.
+    pub run_executed_cells_only: bool,
     /// `[stop]`: where every program's run ends besides its own end, when the manifest says;
     /// `None`: every run ends where its paths end.
     pub stop: Option<StopSection>,
@@ -1102,6 +1117,47 @@ impl Budget {
     }
 }
 
+/// Which commands a `[[program]]` participates in (`scope` on a `[[program]]` entry):
+///
+/// - [`Self::All`] (default, when `scope` is absent or `"all"`): participates in every command —
+///   specification verification (`run`, `coverage`, `query`, `prune`, `P_max`, `admit` corpus
+///   baselines) as well as differential/reference comparison (`compare`, `accept`, `check`).
+/// - [`Self::Compare`] (`scope = "compare"`): participates in differential/reference comparison
+///   (`compare`, `compare --fill`, `accept`, static `check`), while staying out of `run`,
+///   `coverage`, `query`, `P_max`, `prune` verification obligations, and `admit` novelty
+///   baselines. Explicit `run --program` / `--programs-from` may still opt it in for debugging or
+///   explaining a `compare` difference.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ProgramScope {
+    #[default]
+    All,
+    Compare,
+}
+
+impl ProgramScope {
+    /// Whether the program is scoped to comparison commands alone (`scope = "compare"`).
+    #[must_use]
+    pub const fn is_compare_only(self) -> bool {
+        matches!(self, Self::Compare)
+    }
+
+    /// Whether the program participates in specification verification (`run`, `coverage`,
+    /// `query`, `prune`, `P_max`).
+    #[must_use]
+    pub const fn includes_verification(self) -> bool {
+        matches!(self, Self::All)
+    }
+
+    /// The manifest spelling of this scope.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Compare => "compare",
+        }
+    }
+}
+
 /// One `[[program]]`: a concrete corpus case, an assignment of a value to each configuration
 /// variable of the definition.
 #[derive(Clone, Debug, PartialEq)]
@@ -1164,6 +1220,9 @@ pub struct Program {
     /// count is a property of the observation of one program (a console ROM that needs more
     /// frames than another), while the rules are the corpus's. Only with `[stop]`.
     pub stop_count: Option<std::num::NonZeroU64>,
+    /// `scope`: which commands this program participates in ([`ProgramScope`]); defaults to
+    /// [`ProgramScope::All`] when omitted. Not part of any execution or program digest.
+    pub scope: ProgramScope,
 }
 
 /// The admission stage at which a program must be rejected before it runs (`expect = { rejected
@@ -1502,6 +1561,10 @@ pub struct ManifestFile {
     pub run_projections: Option<Vec<String>>,
     /// `[run] determinacy`, as [`FlowManifest::run_determinacy`].
     pub run_determinacy: bool,
+    /// `[run] prune`, as [`FlowManifest::run_prune`].
+    pub run_prune: bool,
+    /// `[run] executed_cells_only`, as [`FlowManifest::run_executed_cells_only`].
+    pub run_executed_cells_only: bool,
     /// `[stop]`, as [`FlowManifest::stop`], its rules as written.
     pub stop: Option<StopSection>,
     /// `[observe]`, as [`FlowManifest::observe`], its names as written.
@@ -1694,7 +1757,7 @@ impl ManifestFile {
             .transpose()?
             .unwrap_or_default();
         let record_cells = projection::record_cells(&projections);
-        let (run_projections, run_determinacy) = top
+        let (run_projections, run_determinacy, run_executed_cells_only, run_prune) = top
             .get("run")
             .map(|value| {
                 run_section(
@@ -1703,7 +1766,7 @@ impl ManifestFile {
                 )
             })
             .transpose()?
-            .unwrap_or((None, false));
+            .unwrap_or((None, false, false, true));
         let mut coverage = top
             .get("coverage")
             .map(coverage)
@@ -1758,6 +1821,19 @@ impl ManifestFile {
                          after, or remove stop_count",
                     ));
                 }
+                if program.scope.is_compare_only()
+                    && implementations.is_empty()
+                    && !projections
+                        .iter()
+                        .any(ProjectionSection::is_definition_metric)
+                {
+                    return Err(ManifestError::new(
+                        join(&program_key(&program.id), "scope"),
+                        "scope = \"compare\" requires an [[implementation]] or a \
+                         definition-sourced metric [[projection]]; otherwise no command reads \
+                         this program",
+                    ));
+                }
                 origins.insert(program.id.clone(), origin);
                 programs.push(program);
             }
@@ -1792,6 +1868,7 @@ impl ManifestFile {
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
+        projection::run_domains_hold(&projections, run_projections.as_deref(), &programs)?;
         let owed = top
             .get("owed")
             .map(|value| {
@@ -1830,9 +1907,11 @@ impl ManifestFile {
             record_cells,
             run_projections,
             run_determinacy,
+            run_prune,
             stop,
             observe,
             coverage,
+            run_executed_cells_only,
             implementations,
             checks,
             mutation_waivers,
@@ -1900,9 +1979,11 @@ impl ManifestFile {
             projection_observations: BTreeMap::new(),
             run_projections: self.run_projections,
             run_determinacy: self.run_determinacy,
+            run_prune: self.run_prune,
             stop: self.stop,
             observe: self.observe,
             coverage: self.coverage,
+            run_executed_cells_only: self.run_executed_cells_only,
             implementations: self.implementations,
             checks: self.checks,
             mutation_waivers: self.mutation_waivers,
@@ -1929,7 +2010,8 @@ impl ManifestFile {
 /// `[owed]` or `[ruled]` (`name`) of a manifest in `directory` whose programs are `programs`
 /// ([`OwedSection`], [`RuledSection`]): `programs`, a path relative to the manifest's directory
 /// that stays inside it, of a list whose keys are `source` (nonblank) and `programs` (distinct
-/// ids, each a program of the flow).
+/// ids, each a program of the flow, written as the id or as `{ program = ID, why = WHY }`, the
+/// producer's nonblank reason for listing it, which kink does not read).
 fn program_list(
     section: &Table,
     name: &str,
@@ -1967,18 +2049,58 @@ fn program_list(
     };
     let known = programs
         .iter()
-        .map(|program| program.id.as_str())
-        .collect::<BTreeSet<_>>();
+        .map(|program| (program.id.as_str(), program.scope))
+        .collect::<BTreeMap<_, _>>();
     let mut listed = BTreeSet::new();
-    for (i, id) in ids.iter().enumerate() {
-        let Value::String(id) = id else {
-            return Err(refuse(format!("`programs[{i}]` is no string")));
+    for (i, entry) in ids.iter().enumerate() {
+        // An entry is the program's id, or a table of its id (`program`) and why the producer
+        // lists it (`why`, a nonblank string kink reads nothing from), so that a list's counts
+        // can be told apart by why.
+        let id = match entry {
+            Value::String(id) => id,
+            Value::Table(entry) => {
+                if let Some(other) = entry.keys().find(|k| *k != "program" && *k != "why") {
+                    return Err(refuse(format!(
+                        "`programs[{i}]`: unknown key `{other}`: an entry states `program` and \
+                         `why` alone"
+                    )));
+                }
+                match entry.get("why") {
+                    None => {}
+                    Some(Value::String(why)) if !why.trim().is_empty() => {}
+                    Some(_) => {
+                        return Err(refuse(format!(
+                            "`programs[{i}].why` must be a nonblank string"
+                        )));
+                    }
+                }
+                let Some(Value::String(id)) = entry.get("program") else {
+                    return Err(refuse(format!(
+                        "`programs[{i}].program` must be a program id"
+                    )));
+                };
+                id
+            }
+            _ => {
+                return Err(refuse(format!(
+                    "`programs[{i}]` is neither a program id nor a table of one"
+                )));
+            }
         };
-        if !known.contains(id.as_str()) {
-            return Err(refuse(format!(
-                "`programs[{i}]` names {id:?}, no program of this flow: the list is stale or \
-                 another flow's"
-            )));
+        match known.get(id.as_str()) {
+            None => {
+                return Err(refuse(format!(
+                    "`programs[{i}]` names {id:?}, no program of this flow: the list is stale or \
+                     another flow's"
+                )));
+            }
+            Some(ProgramScope::Compare) => {
+                return Err(refuse(format!(
+                    "`programs[{i}]` names {id:?}, whose `scope = \"compare\"` excludes it from \
+                     `run`: [{name}] applies only to verification-scoped programs"
+                )));
+            }
+            Some(ProgramScope::All) => {}
         }
         if !listed.insert(id.clone()) {
             return Err(refuse(format!("`programs[{i}]` names {id:?} twice")));
@@ -1992,8 +2114,14 @@ fn program_list(
     })
 }
 
-/// `[run]`: its `projections` (`None` when absent), and its `determinacy` (`false` when absent;
-/// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it.
+/// `[run]`'s keys as [`run_section`] reads them: its projections, determinacy,
+/// executed_cells_only and prune.
+type RunKeys = (Option<Vec<String>>, bool, bool, bool);
+
+/// `[run]`: its `projections` (`None` when absent), its `determinacy` (`false` when absent;
+/// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it, and
+/// its `executed_cells_only` (`false` when absent; [`FlowManifest::run_executed_cells_only`]),
+/// and its `prune` (`true` when absent; [`FlowManifest::run_prune`]).
 /// Each projection is a name of `projections` (the flow's
 /// projections, the implicit `default` included) that is no snapshot projection and no metric
 /// an implementation states, nonempty and without repeats. A snapshot projection relates an
@@ -2001,12 +2129,34 @@ fn program_list(
 /// what its answer states (`compare`'s alone); `run` judges mutants of the definition, which give
 /// no such answer. A definition-sourced metric counts the definition's run, which a mutant has,
 /// so it may be listed.
-fn run_section(
-    value: &Value,
-    projections: &[ProjectionSection],
-) -> Result<(Option<Vec<String>>, bool), ManifestError> {
+fn run_section(value: &Value, projections: &[ProjectionSection]) -> Result<RunKeys, ManifestError> {
     let section = table(value, "run")?;
-    known_keys(section, "run", &["projections", "determinacy"])?;
+    known_keys(
+        section,
+        "run",
+        &["projections", "determinacy", "executed_cells_only", "prune"],
+    )?;
+    let prune = match section.get("prune") {
+        None => true,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "run.prune",
+                "expected a boolean: false runs every program a mutant is asked on, as written",
+            ));
+        }
+    };
+    let executed_cells_only = match section.get("executed_cells_only") {
+        None => false,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "run.executed_cells_only",
+                "expected a boolean: true stops a first-kill row's search under the projections \
+                 at its first kill under one, and judges the others on the cells already run",
+            ));
+        }
+    };
     let determinacy = match section.get("determinacy") {
         None => false,
         Some(Value::Boolean(value)) => *value,
@@ -2018,7 +2168,7 @@ fn run_section(
         }
     };
     if !section.contains_key("projections") {
-        return Ok((None, determinacy));
+        return Ok((None, determinacy, executed_cells_only, prune));
     }
     let listed = names(section, "run", "projections", "projection names")?;
     if listed.is_empty() {
@@ -2099,7 +2249,7 @@ fn run_section(
             ));
         }
     }
-    Ok((Some(listed), determinacy))
+    Ok((Some(listed), determinacy, executed_cells_only, prune))
 }
 
 /// The projections of a flow that declares `declared`: those, or the one [`default_projection`]
@@ -2195,13 +2345,7 @@ impl FlowManifest {
         match &self.run_projections {
             None => all
                 .into_iter()
-                .filter(|projection| {
-                    projection.run
-                        && (projection.is_definition_metric()
-                            || (!projection.is_snapshot()
-                                && !projection.is_peers()
-                                && projection.kind != ProjectionKind::Metric))
-                })
+                .filter(ProjectionSection::judged_by_run_by_default)
                 .collect(),
             Some(names) => names
                 .iter()
@@ -2291,11 +2435,62 @@ impl FlowManifest {
             .map(|case| {
                 let table = case_table(&case);
                 (
-                    document_program(&document, case, &self.expect_scope, None),
+                    document_program(
+                        &document,
+                        case,
+                        &self.expect_scope,
+                        None,
+                        ProgramScope::All,
+                    ),
                     table,
                 )
             })
             .collect())
+    }
+
+    /// Whether any program of this flow is scoped out of verification (`scope = "compare"`).
+    #[must_use]
+    pub fn has_compare_only_programs(&self) -> bool {
+        self.programs
+            .iter()
+            .any(|program| program.scope.is_compare_only())
+    }
+
+    /// A view of this manifest containing only verification-scoped programs (excluding
+    /// `scope = "compare"` entries). Passing this view to verification commands (`run`,
+    /// `coverage`, `query`, `prune`, and behavioral domain resolution for them) keeps positional
+    /// row indexing, `P_max`, `campaign_stop()`/`outcome_context`, and `kink.lock` sections
+    /// isolated from `scope = "compare"` programs.
+    #[must_use]
+    pub fn verification_manifest(&self) -> Self {
+        Self {
+            programs: self
+                .programs
+                .iter()
+                .filter(|program| program.scope.includes_verification())
+                .cloned()
+                .collect(),
+            ..self.clone()
+        }
+    }
+
+    /// For each program index in `self.programs`, its positional index in
+    /// [`Self::verification_manifest`], or `None` for a `scope = "compare"` program.
+    #[must_use]
+    pub fn verification_program_indices(&self) -> Vec<Option<usize>> {
+        let mut next = 0usize;
+        self.programs
+            .iter()
+            .map(|program| {
+                if program.scope.includes_verification() {
+                    let index = next;
+                    next += 1;
+                    Some(index)
+                } else {
+                    None
+                }
+            })
+            .collect()
     }
 
     /// The campaign stop of every program's run (kink-campaign `Stop`): `[stop]`'s rules and
@@ -3867,6 +4062,7 @@ fn files_entry(
             "inputs",
             "stop_count",
             "expect",
+            "scope",
         ],
     )?;
     let key = join(position, "files");
@@ -3874,6 +4070,7 @@ fn files_entry(
     let rejected = rejected(entry, position)?;
     let start_sort = optional_string(entry, position, "start_sort")?;
     let stop_count = stop_count(entry, position)?;
+    let program_scope = program_scope(entry, position)?;
     let variables = variables(entry, position)?;
     let inputs = inputs(entry, position)?;
     let mut matches = pattern_matches(pattern, &key, cases, Matches::Texts)?;
@@ -3896,6 +4093,7 @@ fn files_entry(
                 provenance: None,
                 rejected,
                 stop_count,
+                scope: program_scope,
             };
             (program, key.clone())
         })
@@ -3915,21 +4113,22 @@ fn cases_entry(
 ) -> Result<Vec<(Program, String)>, ManifestError> {
     no_id(entry, position)?;
     // The count of stop events is how the corpus observes a program, not part of the case, so
-    // it is one key beside the pattern; it applies to every matched case. `exclude` is the other:
-    // it selects among the matches, and is no part of a case either.
+    // it is one key beside the pattern; it applies to every matched case. `exclude` selects among
+    // the matches, and `scope` says which commands read them; neither is part of a case either.
     if let Some(key) = entry
         .keys()
-        .find(|key| !["cases", "exclude", "stop_count"].contains(&key.as_str()))
+        .find(|key| !["cases", "exclude", "stop_count", "scope"].contains(&key.as_str()))
     {
         return Err(ManifestError::new(
             join(position, key),
             "a case document states its whole case, so an entry with `cases` has no other key \
-             but `exclude` and `stop_count` (share a value between cases through a file the \
-             documents include)",
+             but `exclude`, `stop_count` and `scope` (share a value between cases through a file \
+             the documents include)",
         ));
     }
     let mut excludes = Excludes::read(entry, position, cases)?;
     let stop_count = stop_count(entry, position)?;
+    let program_scope = program_scope(entry, position)?;
     let key = join(position, "cases");
     let mut matches = pattern_matches(pattern, &key, cases, Matches::CaseDocuments)?;
     // A document an exclude holds whole is no part of the corpus, so it is not read.
@@ -3940,7 +4139,7 @@ fn cases_entry(
     let mut programs = Vec::new();
     for document in matches {
         for case in case_document::case_document(&root, &document, level)? {
-            let program = document_program(&document, case, scope, stop_count);
+            let program = document_program(&document, case, scope, stop_count, program_scope);
             if !excludes.drop(&program.id) {
                 programs.push((program, key.clone()));
             }
@@ -4104,6 +4303,7 @@ fn document_program(
     mut case: case_document::DocumentCase,
     scope: &str,
     stop_count: Option<std::num::NonZeroU64>,
+    program_scope: ProgramScope,
 ) -> Program {
     let id = match &case.name {
         Some(name) => format!("{document}#{name}"),
@@ -4127,6 +4327,7 @@ fn document_program(
         inputs: case.inputs,
         auxiliary: case.auxiliary,
         stop_count,
+        scope: program_scope,
     }
 }
 
@@ -4147,6 +4348,7 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
             "auxiliary",
             "stop_count",
             "expect",
+            "scope",
         ],
     )?;
     // Neither `file` nor `text`: a case of a definition without `$PGM`, whose variables are all
@@ -4181,6 +4383,7 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
     let variables = variables(entry, &key)?;
     let stop_count = stop_count(entry, &key)?;
     let rejected = rejected(entry, &key)?;
+    let program_scope = program_scope(entry, &key)?;
     Ok(Program {
         id,
         source,
@@ -4195,7 +4398,28 @@ fn program(position: &str, entry: &Table, cases: &CaseRoot) -> Result<Program, M
         provenance: None,
         rejected,
         stop_count,
+        scope: program_scope,
     })
+}
+
+/// `scope` on a `[[program]]` entry: omitted or `"all"` -> [`ProgramScope::All`]; `"compare"` ->
+/// [`ProgramScope::Compare`].
+fn program_scope(entry: &Table, key: &str) -> Result<ProgramScope, ManifestError> {
+    match entry.get("scope") {
+        None => Ok(ProgramScope::All),
+        Some(Value::String(value)) => match value.as_str() {
+            "all" => Ok(ProgramScope::All),
+            "compare" => Ok(ProgramScope::Compare),
+            other => Err(ManifestError::new(
+                join(key, "scope"),
+                format!("`{other}` is no program scope; give \"all\" or \"compare\""),
+            )),
+        },
+        Some(_) => Err(ManifestError::new(
+            join(key, "scope"),
+            "expected a string (\"all\" or \"compare\")",
+        )),
+    }
 }
 
 /// `inputs` of `entry` (a program's or a case document's, named `key`): a table of typed inputs

@@ -102,14 +102,30 @@ pub fn outcome(standings: &[(String, Standing)]) -> Value {
     json!({"outcome": outcome, "matching": matching, "unread": unread})
 }
 
+/// Why a pruned cell ([`Explainer::pruned`]) is not read where the answer's own view entry is not
+/// `different` against the specification: its ends are the specification's, which settle only
+/// such an entry.
+const PRUNED: &str = "pruned (agrees by coverage): the mutant runs the baseline's trace on the \
+                      program, and the answer's view entry is not `different` against the \
+                      specification";
+
 /// The explanations of one compare command.
 pub(super) struct Explainer<'a> {
     manifest: &'a FlowManifest,
     spec: &'a AdmittedSpec,
+    cache: std::path::PathBuf,
+    execution: crate::digest::ExecutionDigest,
     store: Result<MutantEndStore, String>,
+    /// The tier-1 store the ends store was opened beside, for a cell agreement pruning decided
+    /// ([`Self::pruned`]).
+    tier1: Result<crate::outcomes::OutcomeStore, String>,
+    /// Lazily opened per-program ends stores for `scope = "compare"` programs, matching the
+    /// narrowed context that `run --full --program <id>` writes under when `[stop]` counts,
+    /// `[owed]`, or `[ruled]` differ from the verification corpus context.
+    compare_stores: BTreeMap<String, Result<MutantEndStore, String>>,
     entries: Vec<Entry>,
-    /// `P_max`: the largest baseline polls of the comparable programs, the floor of every
-    /// mutant's bound of polls, as `run` computes it.
+    /// `P_max`: the largest baseline polls of the comparable verification programs, the floor of
+    /// every mutant's bound of polls, as `run` computes it.
     floor: u64,
     lists: Value,
     records_read: usize,
@@ -146,15 +162,21 @@ impl<'a> Explainer<'a> {
                 ));
             }
         };
+        let verification;
+        let store_manifest = if manifest.has_compare_only_programs() {
+            verification = manifest.verification_manifest();
+            &verification
+        } else {
+            manifest
+        };
         let owed = crate::results::owed_programs(manifest, rows);
         let ruled = crate::results::ruled_programs(manifest, rows);
-        let store =
-            crate::search::tier1_store(manifest, spec, cache, execution, &owed, Some(&ruled)).map(
-                |tier1| {
-                    crate::search::ends_store(manifest, spec, cache, Some(&tier1))
-                        .expect("a tier-1 store gives an ends store")
-                },
-            );
+        let tier1 =
+            crate::search::tier1_store(store_manifest, spec, cache, execution, &owed, Some(&ruled));
+        let store = tier1.as_ref().map_err(Clone::clone).map(|tier1| {
+            crate::search::ends_store(store_manifest, spec, cache, Some(tier1))
+                .expect("a tier-1 store gives an ends store")
+        });
         let entries = list
             .mutations
             .iter()
@@ -175,16 +197,22 @@ impl<'a> Explainer<'a> {
                 },
             })
             .collect();
-        let floor = rows
+        let floor = manifest
+            .programs
             .iter()
-            .filter(|row| row.counts())
-            .filter_map(|row| row.record.as_ref()?["polls"].as_u64())
+            .zip(rows)
+            .filter(|(program, row)| program.scope.includes_verification() && row.counts())
+            .filter_map(|(_, row)| row.record.as_ref()?["polls"].as_u64())
             .max()
             .unwrap_or(0);
         Ok(Self {
             manifest,
             spec,
+            cache: cache.to_path_buf(),
+            execution,
             store,
+            tier1,
+            compare_stores: BTreeMap::new(),
             entries,
             floor,
             lists,
@@ -193,37 +221,182 @@ impl<'a> Explainer<'a> {
         })
     }
 
+    /// The per-program ends store for a `scope = "compare"` program `program`, matching what
+    /// `run --full --program <id>` (and multi-program `--program` / `--programs-from` mirroring)
+    /// writes.
+    fn compare_store(
+        &mut self,
+        program: &crate::manifest::Program,
+    ) -> &Result<MutantEndStore, String> {
+        let manifest = self.manifest;
+        let spec = self.spec;
+        let cache = &self.cache;
+        let execution = self.execution;
+        self.compare_stores
+            .entry(program.id.clone())
+            .or_insert_with(|| {
+                crate::search::compare_program_ends_store(manifest, spec, cache, execution, program)
+            })
+    }
+
+    /// Whether agreement pruning decided the mutant `identity`'s cell of the program whose results
+    /// row is `row` (digest `digest`): a pruned outcome record of the program's current baseline
+    /// run, in the run's tier-1 store or, for a `scope = "compare"` program, the narrowed one
+    /// `run --full --program` writes. A pruned cell keeps no ends record: the mutant runs the
+    /// baseline's own trace on the program, so no run of it was made to record.
+    fn pruned(
+        &self,
+        identity: Sha256Digest,
+        digest: &str,
+        row: &ProgramRow,
+        compare_program: Option<&crate::manifest::Program>,
+    ) -> bool {
+        let run = row
+            .record
+            .as_ref()
+            .and_then(|record| record["run_sha256"].as_str());
+        let holds = |store: &crate::outcomes::OutcomeStore| {
+            store.read(identity).get(digest).is_some_and(|record| {
+                record.pruned && Some(record.baseline_run_sha256.as_str()) == run
+            })
+        };
+        if self.tier1.as_ref().is_ok_and(holds) {
+            return true;
+        }
+        compare_program.is_some_and(|program| {
+            let narrowed = FlowManifest {
+                programs: vec![program.clone()],
+                ..self.manifest.clone()
+            };
+            let empty = std::collections::BTreeSet::new();
+            crate::search::tier1_store(
+                &narrowed,
+                self.spec,
+                &self.cache,
+                self.execution,
+                &empty,
+                Some(&empty),
+            )
+            .is_ok_and(|store| holds(&store))
+        })
+    }
+
     /// The mutant `entry`'s side of the program whose results row is `row`, from its ends
-    /// record; why not where the record is missing or no side.
+    /// record; `None` where agreement pruning decided the cell ([`Self::pruned`]), whose side is
+    /// the specification's own; why not where the record is missing or no side.
     fn side(
         &mut self,
         entry: usize,
         row: &ProgramRow,
         finished: bool,
-    ) -> Result<MutantSide, String> {
+    ) -> Result<Option<MutantSide>, String> {
         if !row.counts() {
             return Err("the program is no comparable program of the current results".to_owned());
         }
         let digest = row
             .digest
             .ok_or("the program has no digest in the current results")?;
-        let store = self.store.as_ref().map_err(Clone::clone)?;
         let identity = self.entries[entry].identity.clone()?;
-        let record = store.read(identity, &digest.to_string()).ok_or(
-            "no ends record: `run` did not record the mutant's run of the program (`run --full` \
-             records every cacheable cell)",
-        )?;
+        let digest_str = digest.to_string();
         let polls = row
             .record
             .as_ref()
             .and_then(|record| record["polls"].as_u64())
             .unwrap_or(0);
-        if !record
-            .polls
-            .serves(self.manifest.budget.poll_bound(polls, self.floor))
-        {
-            return Err("the ends record does not serve the program's bound of polls".to_owned());
-        }
+        let compare_program = row.row["id"].as_str().and_then(|id| {
+            self.manifest
+                .programs
+                .iter()
+                .find(|program| program.id == id && program.scope.is_compare_only())
+        });
+        let record = match compare_program {
+            Some(program) => {
+                // Ensure tier 1 is enabled (same refusal reason as `self.store`).
+                if let Err(error) = &self.store {
+                    return Err(error.clone());
+                }
+                // A `scope = "compare"` program is recorded via `run --full --program` /
+                // `--programs-from` (or an earlier `scope = "all"` run). Any uncut record is an
+                // exact, complete mutant run regardless of which selection `P_max` ran it
+                // (`outcomes::RunPolls`). Check the canonical per-program store first so a stale
+                // non-serving record in `self.store` cannot shadow a fresh compare record.
+                let min_bound = self.manifest.budget.poll_bound(polls, polls);
+                let primary = match self.compare_store(program) {
+                    Ok(store) => store.read(identity, &digest_str),
+                    Err(error) => return Err(error.clone()),
+                };
+                // Only fall back to `self.store` (verification context) when `[stop]` cannot
+                // mismatch: if `program` has its own `stop_count`, `self.store` omitted it; if
+                // `program` uses the default stop count, reject any fallback record whose writer
+                // program had a per-program `stop_count` override.
+                let fallback = if self.manifest.stop.is_some() && program.stop_count.is_some() {
+                    None
+                } else {
+                    match &self.store {
+                        Ok(store) => store.read(identity, &digest_str).filter(|rec| {
+                            if rec.across.owed_ticket {
+                                return false;
+                            }
+                            if self.manifest.stop.is_none() {
+                                return true;
+                            }
+                            self.manifest
+                                .programs
+                                .iter()
+                                .find(|p| p.id == rec.program_id)
+                                .is_none_or(|writer| writer.stop_count.is_none())
+                        }),
+                        Err(_) => None,
+                    }
+                };
+                // Prefer a complete (uncut) record from either store before a cut record serving
+                // `min_bound`, since `projected::mutant_summaries` rejects incomplete/cut ends.
+                match (primary, fallback) {
+                    (Some(rec), _) if !rec.polls.cut => rec,
+                    (_, Some(rec)) if !rec.polls.cut => rec,
+                    (Some(rec), _) if rec.polls.serves(min_bound) => rec,
+                    (_, Some(rec)) if rec.polls.serves(min_bound) => rec,
+                    (Some(_), _) | (_, Some(_)) => {
+                        return Err(
+                            "the ends record does not serve the program's bound of polls"
+                                .to_owned(),
+                        );
+                    }
+                    (None, None) if self.pruned(identity, &digest_str, row, Some(program)) => {
+                        return Ok(None);
+                    }
+                    (None, None) => {
+                        return Err(
+                            "no ends record: `run` did not record the mutant's run of the program \
+                             (`run --full` records every cacheable cell)"
+                                .to_owned(),
+                        );
+                    }
+                }
+            }
+            None => {
+                let store = self.store.as_ref().map_err(Clone::clone)?;
+                let Some(record) = store.read(identity, &digest_str) else {
+                    if self.pruned(identity, &digest_str, row, None) {
+                        return Ok(None);
+                    }
+                    return Err(
+                        "no ends record: `run` did not record the mutant's run of the program \
+                         (`run --full` records every cacheable cell)"
+                            .to_owned(),
+                    );
+                };
+                if !record
+                    .polls
+                    .serves(self.manifest.budget.poll_bound(polls, self.floor))
+                {
+                    return Err(
+                        "the ends record does not serve the program's bound of polls".to_owned(),
+                    );
+                }
+                record
+            }
+        };
         self.records_read += 1;
         let (manifest, spec) = (self.manifest, self.spec);
         let (ends, summaries) = projected::mutant_summaries(
@@ -251,13 +424,13 @@ impl<'a> Explainer<'a> {
             finished,
         )
         .ok_or("the mutant's run lists no end")?;
-        Ok(MutantSide {
+        Ok(Some(MutantSide {
             refused_everywhere: refused_everywhere(&summaries),
             ends,
             words,
             summaries,
             acceptance,
-        })
+        }))
     }
 
     /// The standing of mutant `entry` on the answer `stated` (its canonical refusal
@@ -271,7 +444,13 @@ impl<'a> Explainer<'a> {
     ) -> Standing {
         let (stated, canonical) = answer;
         let side = match self.side(entry, question.row, question.finished) {
-            Ok(side) => side,
+            Ok(Some(side)) => side,
+            // A pruned cell: the mutant runs the baseline's own trace on the program, so its ends
+            // are the specification's, and an answer whose view entry is `different` against
+            // those differs from the mutant's as well. Judging the mutant's ends, as a
+            // `--prune off` run records them, gives the same standing.
+            Ok(None) if question.differs => return Standing::Differs,
+            Ok(None) => return Standing::Unread(PRUNED.to_owned()),
             Err(reason) => return Standing::Unread(reason),
         };
         let definition = Definition::Ends {
@@ -410,6 +589,7 @@ impl<'a> Explainer<'a> {
                 not_compared,
                 incomplete,
                 finished,
+                differs: true,
             };
             let Some(entries) = out["views"].as_array_mut() else {
                 continue;
@@ -433,6 +613,17 @@ impl<'a> Explainer<'a> {
                 entry["explain"] = self.explain(&question, view, side);
             }
         }
+        // The verdict of `implementation`'s view entry under `view` against the specification.
+        let entry_differs = |rows: &[Value], implementation: &str, view: &str| {
+            selected
+                .iter()
+                .zip(rows)
+                .find(|(selected, _)| selected.name == implementation)
+                .and_then(|(_, out)| out["views"].as_array())
+                .into_iter()
+                .flatten()
+                .any(|entry| entry["view"] == view && entry["verdict"] == "different")
+        };
         for check_row in checked {
             if !matches!(
                 check_row["verdict"].as_str(),
@@ -486,6 +677,7 @@ impl<'a> Explainer<'a> {
                             not_compared,
                             incomplete,
                             finished,
+                            differs: entry_differs(rows, &implementation.name, &view.name),
                         },
                         view,
                         side,
@@ -526,6 +718,9 @@ struct Judging<'q> {
     not_compared: &'q [String],
     incomplete: &'q [&'q str],
     finished: bool,
+    /// Whether the answer's view entry is `different` against the specification on the program,
+    /// which settles a pruned mutant's standing ([`Explainer::standing`]).
+    differs: bool,
 }
 
 /// The text line of an entry's explanation, `None` where it has none.

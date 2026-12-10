@@ -574,8 +574,8 @@ pub(crate) fn incomplete_end<'c>(
         DeclaredEnd::Refused { item, text, .. } => incomplete(item).then_some((item, text)),
         DeclaredEnd::Several { ends } => ends
             .first()
-            .filter(|_| ends.iter().all(|(item, _)| incomplete(item)))
-            .map(|(item, text)| (item, text)),
+            .filter(|_| ends.iter().all(|(item, _, _)| incomplete(item)))
+            .map(|(item, text, _)| (item, text)),
         _ => None,
     }
 }
@@ -707,13 +707,14 @@ pub(crate) fn with_declared(
                 item,
                 reason: None,
                 text: None,
+                ..
             } if incomplete(item) => Some((0, UNTICKETED_END, unticketed(index, item))),
             // One class, `refused`, of several refusals: no finding of its own (above), but each
             // refusal at an incomplete end states its ticket as one alone does.
             DeclaredEnd::Several { ends } => ends
                 .iter()
-                .find(|(item, text)| text.is_none() && incomplete(item))
-                .map(|(item, _)| (0, UNTICKETED_END, unticketed(index, item))),
+                .find(|(item, text, _)| text.is_none() && incomplete(item))
+                .map(|(item, _, _)| (0, UNTICKETED_END, unticketed(index, item))),
             _ => None,
         };
         if let Some(found) = found

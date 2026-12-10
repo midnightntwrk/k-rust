@@ -1,0 +1,10 @@
+# Mutation of the compare --explain pruned-cell fixture (FLOW.toml): no program runs `clear`.
+
+[[mutation]]
+id = "clear-to-one"
+misunderstanding = "clear ; leaves 1 in <out>"
+expect = "survive"
+  [[mutation.edit]]
+  file = "explain.k"
+  find = "<out> _ => 0 </out>"
+  replace = "<out> _ => 1 </out>"

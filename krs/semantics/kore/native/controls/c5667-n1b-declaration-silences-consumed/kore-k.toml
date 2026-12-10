@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5667-n1b-declaration-silences-consumed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constructors go, c (of four F arguments) and d, written as c5655-floatinf3-unnamed-results-consumed
+#   writes go, c and d, with their one-value, no-confusion (each pair of the three), injectivity and
+#   no-junk axioms; lg hooked FLOAT.log, tn FLOAT.tan, rt FLOAT.root at (F, I) : F and mx FLOAT.max, each
+#   function{}() and no total{}(), as K's text declares logFloat, tanFloat, rootFloat and maxFloat
+#   (domains.md:1607, 1614, 1617, 1622), with no one-value axiom; F hooked FLOAT.Float and I INT.Int.
+#   go => c(lg(NaNf), rt(NaN, 0), mx(NaN, 1.0f), tn(Infinity)) and c(W, X, Y, Z) => d. NaNf and 1.0f are of
+#   binary32, NaN and Infinity of binary64 (domains.md:1484-1490, 1496-1497). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of lg, tn,
+#   rt or mx. The step c(W, X, Y, Z) => d is a step of every c-term.
+#   The four applications. Each is a silence no decided row reads:
+#   - lg(NaNf): a NaN of binary32. kk:t848-float-log-tan-asin-acos-special-operands rules the NaN of
+#     binary64 and leaves other formats ((8)); kk:t531-float-log-tan-asin-acos (6) and
+#     kk:t824-float-log-tan-asin-acos-operands (9) list a NaN operand as not ruled.
+#   - rt(NaN, 0): a NaN at an index N <= 0, which kk:t844-float-root-special-operands records as a silence
+#     with no reading.
+#   - mx(NaN, 1.0f): a NaN beside a number of another format, kk:t846-float-max-min-special-operands (8)'s
+#     not-ruled pair (t846 rules one format).
+#   - tn(Infinity): tanFloat at an infinity, which t848 (5) records as a silence with no reading (the
+#     tangent has no limit toward an end).
+#   At each, no sentence states a value, and the text's declaration is function and not total with no
+#   one-value fact written, so whether the application has a value is kk:t468-rand-uuid-results's point
+#   (kk:t405-hook-attribute reason (14)); the registry decides it rest (random-and-uuid-results): per
+#   interpretation, one element or none, which the text does not decide.
+#   The steps and the end. Where all four are elements, go's one successor is c of them, one element, and
+#   c(W, X, Y, Z) => d gives it d, which no left side holds; where any is none, go's right side denotes
+#   nothing (kk:t10-fn-innermost), and under kk:t03-applied-rule-blocks's decided applied-blocks go has no
+#   successor and is not final. So the end is d under the definedness of the four applications: the
+#   conditioned final \and{SortS{}}(d, \ceil(lg(NaNf)), \ceil(rt(NaN, 0)), \ceil(mx(NaN, 1.0f)),
+#   \ceil(tn(Infinity))), the literals in their one spelling (a8's ruling of 2026-12-10). The strict end
+#   is open on t468 and t03.
+#   What kore.k answers: rules t531-nan-declared, t522-root-nan-declared, t523-nan-declared and
+#   t531-infinity-declared each give hDeclSilent, and t468-declared-none-rest the residual: that end.
+#   What this control tells. Each of t468-any-member-taken-fpart, t468-any-member-taken-root,
+#   t468-any-member-taken-maxmin and t531-infinity-any-member-taken takes one application as one Float none
+#   names, dropping its \ceil from the end: each another end. The controls of the rows (c3683, c3685,
+#   c3932, c4751) no longer reach these rules since N1B, so this control is their killer.
+
+[inputs]
+DEF = { "$file" = "c5667-n1b-declaration-silences-consumed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5667-N1B-DECLARATION-SILENCES-CONSUMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbllg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblmx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblrt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaNp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbltn\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

@@ -38,12 +38,14 @@
 #   sentence whose disjuncts are all \bottom), and answered this end under t192's id (krust 48414cea98
 #   krun on mac-worker, answer.ts); the gate is no longer reached here. Since NJIDS2 the rule's id is
 #   t840's (njEmptyEntry); the run at the new id is the guard's to measure.
-#   What this control kills. The mutation t423-condnf-nojunk-base-dropped (MUTATIONS.toml) sets aside
-#   every no-junk sentence apart from the closure, base or none: here it takes the split and answers
-#   c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
-#   model. Since UNSTG1 the whole-text check answers nomodel before the gate is asked, under the
-#   mutation too, so this control no longer kills it (FLOW.toml's mutation waiver: survivor, needs
-#   killer).
+#   Since the P3CUT series took the whole-text no-model checks out of kore.k's run (whether the text has a
+#   model is P3), the gate is reached again. Since P3CUT4 (2026-12-10) rule [t423-condnf-nojunk-apart]
+#   sets aside every unread no-junk sentence apart from the element closure, asking no base, count or
+#   read form (those establish only that a model exists, P3): the split is taken and kore.k answers
+#   c3570's conditioned list, a value that holds vacuously at this text with no model (OBLIGATIONS.md T3,
+#   "Consequence"), beside the [[p3]] record below.
+#   What this control killed. The mutation t423-condnf-nojunk-base-dropped set aside every no-junk
+#   sentence apart from the closure, base or none, as kore.k now does; P3CUT4 retired it (MUTATIONS.toml).
 
 [inputs]
 DEF = { "$file" = "c3571-condnfnarrow-nojunk-no-base-nomodel.kore" }

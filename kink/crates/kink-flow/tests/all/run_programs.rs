@@ -18,8 +18,8 @@ use kink_flow::{
     outcomes::OUTCOMES_DIRECTORY,
     results::CACHE_DIRECTORY,
     search::{
-        NOT_KILLED_ON_SELECTION, PROGRAMS_SELECTED, RunMode, RunOptions, UNDECIDED_ON_SELECTION,
-        run_with,
+        NOT_KILLED_ON_SELECTION, PROGRAMS_SELECTED, PollFloor, RunMode, RunOptions,
+        UNDECIDED_ON_SELECTION, run_with,
     },
 };
 use serde_json::{Value, json};
@@ -143,6 +143,54 @@ fn the_selection_options_parse() {
         panic!("run");
     };
     assert_eq!(options.programs_from.as_deref(), Some(good.as_path()));
+}
+
+/// `--poll-floor corpus|N` states a selection's floor of polls; it is refused without a
+/// selection, twice, or with a value that is neither.
+#[test]
+fn the_poll_floor_option_parses() {
+    let floor = |value: &str| {
+        let FlowCommand::Run { options, .. } =
+            parse(&["--full", "--program", "add", "--poll-floor", value]).unwrap()
+        else {
+            panic!("run");
+        };
+        options.poll_floor
+    };
+    assert_eq!(floor("corpus"), Some(PollFloor::Corpus));
+    assert_eq!(floor("1234"), Some(PollFloor::Given(1234)));
+    let FlowCommand::Run { options, .. } = parse(&["--full", "--program", "add"]).unwrap() else {
+        panic!("run");
+    };
+    assert_eq!(options.poll_floor, None);
+    for value in ["-3", "+3", "", "selection", "1.5"] {
+        let error = parse(&["--full", "--program", "add", "--poll-floor", value]).unwrap_err();
+        assert!(error.contains("expected corpus or a number of polls"), "{value}: {error}");
+    }
+    for args in [
+        &["--poll-floor", "corpus"][..],
+        &["--full", "--poll-floor", "corpus"],
+        &["--program", "add", "--poll-floor", "corpus"],
+    ] {
+        let error = parse(args).unwrap_err();
+        assert!(
+            error.contains("--poll-floor") || error.contains("give --full"),
+            "{args:?}: {error}"
+        );
+    }
+    let error = parse(&["--full", "--poll-floor", "corpus"]).unwrap_err();
+    assert!(error.contains("--program or --programs-from"), "{error}");
+    let error = parse(&[
+        "--full",
+        "--program",
+        "add",
+        "--poll-floor",
+        "corpus",
+        "--poll-floor",
+        "3",
+    ])
+    .unwrap_err();
+    assert!(error.contains("--poll-floor"), "{error}");
 }
 
 /// A row not killed on the selection asks nothing of the corpus: its kill check is not run, so it
@@ -498,5 +546,74 @@ mod kink_tier {
         for (path, witness) in witnesses {
             assert_eq!(full_witnesses[&path], witness, "{}", path.display());
         }
+    }
+
+    /// `--poll-floor corpus` takes a selection's floor over the corpus's counting programs, those
+    /// it leaves out read from their stored result records: on a cache that holds none it refuses,
+    /// naming them, and runs no baseline, the selection's own included; once a run of the corpus
+    /// stored them its floor is that run's. `--poll-floor N` is N. Without it the floor is the
+    /// selection's own, and the document says over what it was taken.
+    #[test]
+    #[ignore = "kink"]
+    fn a_selection_takes_the_corpus_floor_from_the_stored_records_alone() {
+        let dir = calc("poll-floor");
+        let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+        let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
+        let ids = manifest
+            .programs
+            .iter()
+            .map(|program| program.id.clone())
+            .collect::<Vec<_>>();
+        let selection = |id: &str, poll_floor| RunOptions {
+            programs: vec![id.to_owned()],
+            poll_floor,
+            ..RunOptions::default()
+        };
+        let (refused, ok) = run_with(
+            &manifest,
+            &list,
+            &RunOptions {
+                schedule: ScheduleMode::Full,
+                compile_workers: Some(1),
+                ..selection("sub", Some(PollFloor::Corpus))
+            },
+            RunMode::Search,
+        );
+        assert!(!ok, "{refused:#}");
+        assert_eq!(refused["poll_floor"]["outcome"], "refused", "{refused:#}");
+        assert_eq!(refused[PROGRAMS_SELECTED]["programs"], json!(["sub"]));
+        let left_out = ids.iter().filter(|id| *id != "sub").collect::<Vec<_>>();
+        assert_eq!(refused["poll_floor"]["absent"], json!(left_out), "{refused:#}");
+        assert!(files(&dir, "results").is_empty(), "no baseline ran");
+        // A run of the corpus stores every record; its floor is the corpus's.
+        let full = run(&dir, RunOptions::default());
+        assert_eq!(full["poll_floor_over"], "corpus");
+        let polls = |document: &Value, id: &str| {
+            document["programs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|program| program["id"] == id)
+                .unwrap()["polls"]
+                .as_u64()
+        };
+        // The counting program whose baseline is the cheapest, so its own floor is the lowest.
+        let cheapest = ids
+            .iter()
+            .filter_map(|id| Some((polls(&full, id)?, id)))
+            .min()
+            .unwrap()
+            .1;
+        let own = run(&dir, selection(cheapest, None));
+        assert_eq!(own["poll_floor_over"], "selection");
+        assert_eq!(own["poll_floor"], json!(polls(&full, cheapest)));
+        assert!(own["poll_floor"].as_u64() < full["poll_floor"].as_u64(), "{full:#}");
+        let corpus = run(&dir, selection(cheapest, Some(PollFloor::Corpus)));
+        assert_eq!(corpus["poll_floor_over"], "corpus");
+        assert_eq!(corpus["poll_floor"], full["poll_floor"]);
+        assert_eq!(corpus["programs"].as_array().unwrap().len(), 1, "{corpus:#}");
+        let given = run(&dir, selection(cheapest, Some(PollFloor::Given(7))));
+        assert_eq!(given["poll_floor_over"], "given");
+        assert_eq!(given["poll_floor"], 7);
     }
 }

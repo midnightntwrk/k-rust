@@ -362,8 +362,11 @@ fn keep_projections(
         // A program the projection did not kill, whose request the clock stopped past the run's
         // first difference (`stopped_past`, R2-1), is a run the clock stopped for a projection
         // that reads past that difference: such an entry is read as a `timeout` here.
+        // A `not-judged` entry (`[run] executed_cells_only`) depends on the runs it read as an
+        // `unknown` one does: a run the clock stopped there might have killed.
+        let not_judged = entry["status"] == crate::projected::NOT_JUDGED;
         let under = json!({
-            "status": entry["status"],
+            "status": if not_judged { json!("unknown") } else { entry["status"].clone() },
             "killer": entry["killer"],
             "witnesses": witnesses,
             "executed": judged
@@ -413,7 +416,11 @@ fn keep_projections(
             continue;
         };
         let status = before.status.as_deref().unwrap_or_default();
-        let keepable = status == "killed" || dependent_statuses(LockKind::Run).contains(&status);
+        let keepable = if not_judged {
+            status == "killed" || status == crate::projected::NOT_JUDGED
+        } else {
+            status == "killed" || dependent_statuses(LockKind::Run).contains(&status)
+        };
         if !keepable || (entry["status"] == "killed" && status != "killed") {
             continue;
         }

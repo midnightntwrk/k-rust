@@ -159,6 +159,12 @@ pub fn unjudged_verdict(verdict: &str) -> bool {
 /// The status of a projection judged flow-side whose programs do not decide it.
 pub const UNDECIDED: &str = "undecided";
 
+/// The status, under `[run] executed_cells_only`, of a projection no cell run up to the row's
+/// first kill under some listed projection kills (README, "Kills under each projection"): the
+/// mutant is detected, and this projection was not judged past that point, so it says neither
+/// that the projection kills the mutant nor that it does not. Diagnostic only.
+pub const NOT_JUDGED: &str = "not-judged";
+
 /// How `run` judges one listed projection.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Judge {
@@ -1980,6 +1986,7 @@ mod tests {
             item: "crate::trapped".into(),
             reason: None,
             text: Some("1".into()),
+            incomplete: false,
         };
         let classes = |classes: Vec<DeclaredEnd>| move |_: &[Pattern]| Some(classes);
         let of = |record: &MutantEnds, stop: bool, declared: Vec<DeclaredEnd>| {
@@ -2158,6 +2165,7 @@ mod tests {
             item: "crate::trapped".into(),
             reason: None,
             text: Some("1".into()),
+            incomplete: false,
         };
         let mutant = |record: &MutantEnds, classes: Option<Vec<DeclaredEnd>>| {
             mutant_acceptance(record, &whole, true, false, move |_: &[Pattern]| classes)
@@ -2271,6 +2279,7 @@ mod tests {
                 item: "crate::trapped".into(),
                 reason: None,
                 text: Some("1".into()),
+                incomplete: false,
             }])
         });
         assert_eq!(refused, Ok(Acceptance::Rejected));

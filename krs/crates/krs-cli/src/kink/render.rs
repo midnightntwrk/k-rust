@@ -1014,7 +1014,8 @@ fn declared_of_run_ends(mut ends: Vec<krs_exec::RunEnd>) -> DeclaredEnd {
             // Each refusal keeps its item and its reason's text; its typed reason (the value
             // and its document) is dropped, since kink's format does not yet carry each
             // refusal's typed reason: a `several-ends` entry's `reason` stays null until it does.
-            several.push((item, end.reason.map(|reason| reason.text)));
+            // A krs definition declares no incomplete end, so none is.
+            several.push((item, end.reason.map(|reason| reason.text), false));
         }
         return DeclaredEnd::Several { ends: several };
     }
@@ -1028,6 +1029,7 @@ fn declared_of_run_ends(mut ends: Vec<krs_exec::RunEnd>) -> DeclaredEnd {
             item,
             reason: reason.as_ref().and_then(|reason| reason.document.clone()),
             text: reason.map(|reason| reason.text),
+            incomplete: false,
         },
         (class, None, _) => DeclaredEnd::Undecided(format!(
             "a `{}` end that names no declared end",
@@ -1334,8 +1336,8 @@ mod tests {
             several,
             DeclaredEnd::Several {
                 ends: vec![
-                    ("crate::caught".to_owned(), Some("\"caught\"".to_owned())),
-                    ("crate::trapped".to_owned(), None),
+                    ("crate::caught".to_owned(), Some("\"caught\"".to_owned()), false),
+                    ("crate::trapped".to_owned(), None, false),
                 ],
             }
         );
@@ -1357,6 +1359,7 @@ mod tests {
                 item: "crate::trapped".to_owned(),
                 reason: Some(json!("1")),
                 text: Some("1".to_owned()),
+                incomplete: false,
             }
         );
     }

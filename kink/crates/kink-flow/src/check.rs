@@ -1054,8 +1054,9 @@ pub fn corpus_coverage(
             continue;
         }
         // A program stated rejected before it runs runs nothing (met or unmet): no record, and
-        // no rule it could witness.
-        if program.rejected.is_some() {
+        // no rule it could witness. A `scope = "compare"` program does not participate in `run`
+        // or `coverage`, so its baseline record is neither required nor counted toward rule hits.
+        if program.rejected.is_some() || program.scope.is_compare_only() {
             continue;
         }
         let record = inputs
@@ -1222,7 +1223,10 @@ impl StopHides {
             let count_one = manifest
                 .programs
                 .iter()
-                .filter(|program| program.stop_count.unwrap_or(stop.count).get() == 1)
+                .filter(|program| {
+                    program.scope.includes_verification()
+                        && program.stop_count.unwrap_or(stop.count).get() == 1
+                })
                 .map(|program| program.id.clone())
                 .collect::<Vec<_>>();
             if count_one.is_empty() {

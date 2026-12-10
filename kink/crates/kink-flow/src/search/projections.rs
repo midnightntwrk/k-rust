@@ -216,6 +216,20 @@ fn observation_verdict_of(
 pub(super) enum Executed<'r> {
     Cached(&'r OutcomeRecord),
     Live(&'r TestRun, Option<&'r TestEvidence>),
+    Pruned,
+}
+
+impl<'r> Executed<'r> {
+    /// A valid outcome record as a program the status read: a pruned record
+    /// ([`OutcomeRecord::pruned`]) as the agreement it proved, whose mutant's ends are the
+    /// baseline's (no mutant run made them, so the ends store holds none), any other as cached.
+    pub(super) fn of_record(record: &'r OutcomeRecord) -> Self {
+        if record.pruned {
+            Self::Pruned
+        } else {
+            Self::Cached(record)
+        }
+    }
 }
 
 /// What [`Search::project_row`] judges a row's projections from: O (`order`, corpus order),
@@ -339,6 +353,80 @@ pub(super) fn projection_need(
         _ => ProjectionNeed::Run(order.iter().copied().filter(open).collect()),
     };
     (decision, need)
+}
+
+/// Where a first-kill row's search under the projections stops under `[run] executed_cells_only`
+/// (README, "Kills under each projection"): once some listed projection kills, at `at`, the
+/// position in the search order C of the earliest killer some projection is decided killed by
+/// (`None` while C is unknown). The other projections are judged on the cells of C up to it
+/// ([`executed_killer`]), so the verdict is the same whichever way the row reached its kill: a
+/// cold search of C, valid records, or the recorded killers run alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct ExecutedCut {
+    pub(super) at: Option<usize>,
+}
+
+impl ExecutedCut {
+    /// The cut of the killers `killers` (candidates) some projection is decided killed by, in
+    /// the search order `search` (all of O, when known); `None` where there is none.
+    pub(super) fn of(killers: &[usize], search: Option<&[usize]>) -> Option<Self> {
+        if killers.is_empty() {
+            return None;
+        }
+        let at = search.and_then(|search| {
+            killers
+                .iter()
+                .filter_map(|killer| search.iter().position(|c| c == killer))
+                .min()
+        });
+        Some(Self { at })
+    }
+}
+
+/// The killer of a projection judged on the cells already run under `[run]
+/// executed_cells_only` ([`ExecutedCut`]), over its domain `order` (corpus order), from its judged
+/// programs (`judged`), in the search order `search` (all of O, when known), with its preferred
+/// killers `preferred` (decision U2): tier 1's first-kill rule ([`kill_decision`]) over the
+/// programs of its domain in C up to the cut, and its preferred killers judged under it. `None`
+/// where that decides no kill: the projection is `not-judged` there, never a status that says no
+/// program kills it, since the programs after the cut were not judged for it.
+pub(super) fn executed_killer(
+    order: &[usize],
+    judged: &BTreeMap<usize, Verdict>,
+    search: Option<&[usize]>,
+    preferred: &[usize],
+    cut: ExecutedCut,
+) -> Option<usize> {
+    let before = match (search, cut.at) {
+        (Some(search), Some(at)) => &search[..=at],
+        _ => &[][..],
+    };
+    let cells = order
+        .iter()
+        .copied()
+        .filter(|c| before.contains(c) || (preferred.contains(c) && judged.contains_key(c)))
+        .collect::<Vec<_>>();
+    if cells.is_empty() {
+        return None;
+    }
+    let search = search.map(|search| {
+        search
+            .iter()
+            .copied()
+            .filter(|c| cells.contains(c))
+            .collect::<Vec<_>>()
+    });
+    match kill_decision(
+        &cells,
+        |c| judged.contains_key(&c),
+        |c| judged.get(&c) == Some(&Verdict::Killed),
+        search.as_deref(),
+        preferred,
+        ScheduleMode::FirstKill,
+    ) {
+        Tier1::Decided { killer, .. } => killer,
+        _ => None,
+    }
 }
 
 /// The status of a projection judged per program from what [`kill_decision`] decides over its
@@ -508,7 +596,7 @@ fn note_stopped(stopped: &mut BTreeSet<usize>, sources: &[&(usize, Executed<'_>)
             Executed::Live(TestRun::Compared(outcomes), _) => {
                 outcomes.contains(&OracleOutcome::Timeout)
             }
-            Executed::Cached(_) => false,
+            Executed::Cached(_) | Executed::Pruned => false,
         };
         if clock {
             stopped.insert(*c);
@@ -539,7 +627,7 @@ pub(super) fn note_stopped_past(stopped: &mut BTreeSet<usize>, sources: &[&(usiz
                         })
                 })
             }
-            Executed::Live(_, None) | Executed::Cached(_) => false,
+            Executed::Live(_, None) | Executed::Cached(_) | Executed::Pruned => false,
         };
         if clock {
             stopped.insert(*c);
@@ -659,7 +747,7 @@ impl Search<'_, '_> {
             .records
             .iter()
             .filter(|(c, _)| !read.contains(c))
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         let sources = if mutation_level {
             input.executed.iter().collect::<Vec<_>>()
@@ -668,7 +756,7 @@ impl Search<'_, '_> {
         };
         let domains = self.domains(listed, input.order);
         let mut judged = vec![BTreeMap::<usize, Verdict>::new(); listed.len()];
-        let named = self.judge_all(
+        let mut named = self.judge_all(
             projected,
             listed,
             &domains,
@@ -676,6 +764,11 @@ impl Search<'_, '_> {
             input.identity,
             &mut judged,
         );
+        let mut pruned_for_projections: BTreeSet<usize> = input
+            .executed
+            .iter()
+            .filter_map(|(c, exec)| matches!(exec, Executed::Pruned).then_some(*c))
+            .collect();
         self.prejudge(listed, &domains, &mut judged);
         // The programs whose run on the mutant the clock stopped, among those judged.
         let mut stopped = BTreeSet::new();
@@ -683,6 +776,9 @@ impl Search<'_, '_> {
         let mut stopped_past = BTreeSet::new();
         note_stopped_past(&mut stopped_past, &sources);
         let mut search = input.search.clone();
+        let row_killer = (row["status"] == "killed")
+            .then(|| row["killer"].as_str().and_then(|id| self.position(id)))
+            .flatten();
         let mut calls = Calls::new();
         let mut live = Vec::<(usize, Value)>::new();
         let mut error = None;
@@ -694,10 +790,22 @@ impl Search<'_, '_> {
         let mut slice_cap = 1usize;
         let mut slice_index = 0usize;
         let mut proj_done = 0usize;
+        // `None`: not yet admitted; `Some(None)`: admitted ineligible/refused; `Some(Some(plan))`:
+        // eligible prune plan kept across all rounds (e.g. when round 1 only asks `Alone(k)`).
+        let mut prune_plan: Option<Option<kink_campaign::PrunePlan>> = None;
         loop {
             if mutation_level {
                 break;
             }
+            let cut = self.executed_cut(
+                projected,
+                listed,
+                &domains,
+                &judged,
+                search.as_deref(),
+                mutation,
+                row_killer,
+            );
             let round = self.projection_round(
                 projected,
                 listed,
@@ -705,6 +813,7 @@ impl Search<'_, '_> {
                 &judged,
                 search.as_deref(),
                 mutation,
+                cut,
             );
             if round.programs.is_empty() {
                 break;
@@ -714,6 +823,79 @@ impl Search<'_, '_> {
             let Some(generation) = generation else {
                 break;
             };
+            if prune_plan.is_none()
+                && self.prune
+                && self.mode != RunMode::Verify
+                && self.starts.is_empty()
+                && self.grammar.is_none()
+                && !self.in_grammar
+            {
+                let mut search_learned = false;
+                let admitted = match self.admit_mutant(generation) {
+                    Ok(kink_campaign::AdmittedMutant::Admitted {
+                        prune_plan: plan,
+                        ground_witness,
+                        ..
+                    }) => {
+                        if search.is_none()
+                            && let Ok(authors) = self.spec.validator.baseline_rule_authors()
+                        {
+                            let w = EditWitness::of(&ground_witness, &authors);
+                            search = Some(self.search_order(input.order, &w, input.target));
+                            search_learned = true;
+                        }
+                        plan.is_eligible().then_some(plan)
+                    }
+                    _ => None,
+                };
+                prune_plan = Some(admitted);
+                if search_learned {
+                    // Recompute `round` under the newly learned canonical `search` order (e.g.
+                    // resolving `ProjectionNeed::Order(first)` without a redundant live call).
+                    continue;
+                }
+            }
+            if let Some(Some(plan)) = &prune_plan {
+                let needed: BTreeSet<usize> = round.programs.iter().copied().collect();
+                let pruned_extra = input
+                    .order
+                    .iter()
+                    .copied()
+                    .filter(|c| {
+                        needed.contains(c)
+                            && !read.contains(c)
+                            && !extra.iter().any(|(e, _)| e == c)
+                            && !pruned_for_projections.contains(c)
+                            && !live.iter().any(|(l, _)| l == c)
+                    })
+                    .filter(|&c| self.candidates[c].pruned_by(plan))
+                    .map(|c| (c, Executed::Pruned))
+                    .collect::<Vec<_>>();
+                if !pruned_extra.is_empty() {
+                    let proved = pruned_extra.iter().map(|(c, _)| *c).collect::<Vec<_>>();
+                    self.write_pruned(
+                        input.identity,
+                        mutation,
+                        row.as_object_mut().expect("a row is an object"),
+                        &proved,
+                        None,
+                    );
+                    pruned_for_projections.extend(pruned_extra.iter().map(|(c, _)| *c));
+                    let refs = pruned_extra.iter().collect::<Vec<_>>();
+                    let extra_named = self.judge_all(
+                        projected,
+                        listed,
+                        &domains,
+                        &refs,
+                        input.identity,
+                        &mut judged,
+                    );
+                    for (c, map) in extra_named {
+                        named.entry(c).or_default().extend(map);
+                    }
+                    continue;
+                }
+            }
             let ordered = search.is_some();
             let total_remaining = round.programs.len();
             let programs = if round.is_alone {
@@ -732,7 +914,7 @@ impl Search<'_, '_> {
             );
             let prev_schedule = std::mem::replace(&mut self.schedule, ScheduleMode::Full);
             let prev_mutant_ran = std::mem::replace(&mut self.mutant_ran, false);
-            let call_result = progress::with_heartbeat(beat, || {
+            let call_result = progress::with_heartbeat(beat, calls::programs_finished, || {
                 self.call(generation, &programs, input.target)
             });
             self.schedule = prev_schedule;
@@ -830,6 +1012,15 @@ impl Search<'_, '_> {
             self.progress.chains(&call.recording);
             let stuck = judged.iter().map(BTreeMap::len).sum::<usize>() == before
                 && (ordered || search.is_none());
+            let next_cut = self.executed_cut(
+                projected,
+                listed,
+                &domains,
+                &judged,
+                search.as_deref(),
+                mutation,
+                row_killer,
+            );
             let next_round = self.projection_round(
                 projected,
                 listed,
@@ -837,6 +1028,7 @@ impl Search<'_, '_> {
                 &judged,
                 search.as_deref(),
                 mutation,
+                next_cut,
             );
             let last = stuck || next_round.programs.is_empty();
             let total = if last {
@@ -889,6 +1081,19 @@ impl Search<'_, '_> {
             }
         }
         let ids = search.as_deref().unwrap_or(input.order);
+        let cut = if mutation_level {
+            None
+        } else {
+            self.executed_cut(
+                projected,
+                listed,
+                &domains,
+                &judged,
+                search.as_deref(),
+                mutation,
+                row_killer,
+            )
+        };
         let mut statuses = listed
             .iter()
             .enumerate()
@@ -915,6 +1120,36 @@ impl Search<'_, '_> {
                         .and_then(|grammar| grammar.pre(index))
                         .map(|(status, _)| status.clone())
                         .expect("a decided O part")
+                }
+                // Under `[run] executed_cells_only`, once a projection kills: on the cells of C up
+                // to the cut and the preferred killers run alone ([`executed_killer`]).
+                Judge::Run | Judge::Flow(_) | Judge::Accepts | Judge::Count(_)
+                    if let Some(cut) = cut
+                        && !domains[index].is_empty() =>
+                {
+                    let order = domains[index].iter().copied().collect::<Vec<_>>();
+                    let preferred =
+                        self.preferred_killers(projected, projection, &domains[index], mutation);
+                    match executed_killer(
+                        &order,
+                        &judged[index],
+                        search.as_deref(),
+                        &preferred,
+                        cut,
+                    ) {
+                        Some(killer) => ProjectionStatus {
+                            name: projection.name.clone(),
+                            status: "killed".to_owned(),
+                            killer: Some(self.candidates[killer].id.to_owned()),
+                            reason: None,
+                        },
+                        None => ProjectionStatus {
+                            name: projection.name.clone(),
+                            status: projected::NOT_JUDGED.to_owned(),
+                            killer: None,
+                            reason: None,
+                        },
+                    }
                 }
                 Judge::Run | Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => {
                     let (decision, _) = self.projection_decision(
@@ -1007,20 +1242,38 @@ impl Search<'_, '_> {
                 }
             }
         }
-        // The records judged only for the projections, in the search order, then the calls'
-        // tests.
+        let row_executed: BTreeSet<usize> = row["executed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry["program"].as_str().and_then(|id| self.position(id)))
+            .collect();
+        let slots = self.slot_names();
+        // The records and pruned agreements judged only for the projections, in the search order,
+        // then the calls' tests.
         let mut entries = ids
             .iter()
-            .filter(|c| !mutation_level && !read.contains(c))
+            .filter(|_| !mutation_level)
             .filter(|c| !live.iter().any(|(again, _)| again == *c))
             .filter(|c| judged.iter().any(|verdicts| verdicts.contains_key(c)))
             .filter_map(|c| {
-                let (_, record) = input.records.iter().find(|(r, _)| r == c)?;
-                let mut entry = self.cached_entry(*c, record);
-                if let Some(names) = named.get(c) {
-                    entry["projections"] = names_value(names);
+                if !read.contains(c)
+                    && let Some((_, record)) = input.records.iter().find(|(r, _)| r == c)
+                {
+                    let mut entry = self.cached_entry(*c, record);
+                    if let Some(names) = named.get(c) {
+                        entry["projections"] = names_value(names);
+                    }
+                    return Some(entry);
                 }
-                Some(entry)
+                if pruned_for_projections.contains(c) && !row_executed.contains(c) {
+                    let mut entry = entries::pruned_entry(self.candidates[*c].id, &slots);
+                    if let Some(names) = named.get(c) {
+                        entry["projections"] = names_value(names);
+                    }
+                    return Some(entry);
+                }
+                None
             })
             .collect::<Vec<_>>();
         entries.extend(live.into_iter().map(|(_, entry)| entry));
@@ -1148,7 +1401,7 @@ impl Search<'_, '_> {
         let mut sources = phase
             .cached
             .iter()
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         if let Some((_, _, live)) = &phase.call {
             sources.extend(self.live_executed(&live.mutant));
@@ -1178,6 +1431,7 @@ impl Search<'_, '_> {
                     Executed::Live(run, evidence) => evidence.and_then(|evidence| {
                         MutantEnds::of_request(self.candidates[c].id, run, evidence)
                     }),
+                    Executed::Pruned => None,
                 };
                 self.waived_verdict_under(c, differs, ends.as_ref(), view)
                     == super::waived::WaivedVerdict::Kills
@@ -1326,7 +1580,7 @@ impl Search<'_, '_> {
                 request_of(*evidence, self.stops_of(c))
             }
             Executed::Cached(record) => record.request_for(self.stops_of(c)).cloned(),
-            Executed::Live(..) => None,
+            Executed::Live(..) | Executed::Pruned => None,
         };
         let Some(request) = request else {
             return Some(verdict);
@@ -1381,6 +1635,34 @@ impl Search<'_, '_> {
                 Some(Verdict::of_run(outcomes))
             }
             (Judge::Run, Executed::Cached(record)) => Some(Verdict::of_run(&record.slots)),
+            (Judge::Run, Executed::Pruned) | (Judge::Flow(_), Executed::Pruned) => {
+                Some(Verdict::Agree)
+            }
+            (Judge::Accepts, Executed::Pruned) => {
+                let baseline = projected::baseline_acceptance(
+                    &self.rows[self.candidates[c].index].row,
+                    self.finished.get(),
+                );
+                Some(match baseline {
+                    crate::compare::Acceptance::NotCompared(reason) => {
+                        Verdict::Unknown(projected::unknown_reason(&reason))
+                    }
+                    _ => Verdict::Agree,
+                })
+            }
+            (Judge::Count(count), Executed::Pruned) => {
+                let baseline = self.rows[self.candidates[c].index]
+                    .record
+                    .as_ref()
+                    .ok_or_else(|| {
+                        "the baseline's run of the program has no result record".to_owned()
+                    })
+                    .and_then(|record| crate::metric::definition_value(count, record));
+                Some(match baseline {
+                    Ok(_) => Verdict::Agree,
+                    Err(reason) => Verdict::Unknown(reason),
+                })
+            }
             (Judge::Accepts, Executed::Live(run @ TestRun::Compared(_), evidence)) => self
                 .accepts_verdict(c, || {
                     evidence
@@ -1544,6 +1826,19 @@ impl Search<'_, '_> {
                 .filter(|c| domain.contains(c))
                 .collect::<Vec<_>>()
         });
+        let preferred = self.preferred_killers(projected, projection, domain, mutation);
+        projection_need(&order, judged, search.as_deref(), &preferred, self.schedule)
+    }
+
+    /// The preferred killers of `projection` for `mutation` over its domain `domain`, in the
+    /// order [`kill_decision`] tries them: the `--try` hint, then its recorded killer.
+    fn preferred_killers(
+        &self,
+        projected: &Projected<'_>,
+        projection: &ProjectionSection,
+        domain: &BTreeSet<usize>,
+        mutation: &Mutation,
+    ) -> Vec<usize> {
         let proj_lock = projected
             .recorded
             .get(&mutation.id)
@@ -1567,12 +1862,64 @@ impl Search<'_, '_> {
         {
             preferred.push(k);
         }
-        projection_need(&order, judged, search.as_deref(), &preferred, self.schedule)
+        preferred
+    }
+
+    /// Where the search under the projections stops under `[run] executed_cells_only`
+    /// ([`ExecutedCut`]): a first-kill row of a rule mutation some listed projection is decided
+    /// killed in, by [`kill_decision`] over its judged programs, or, for a projection whose
+    /// observation is the search's own, by the row's killer (`row_killer`). `None` without the
+    /// key, under `--full` (every cell is run), for a grammar row (judged by its cases, as
+    /// before the key), and where no projection is killed yet.
+    #[allow(clippy::too_many_arguments)]
+    fn executed_cut(
+        &self,
+        projected: &Projected<'_>,
+        listed: &[(ProjectionSection, Judge)],
+        domains: &[BTreeSet<usize>],
+        judged: &[BTreeMap<usize, Verdict>],
+        search: Option<&[usize]>,
+        mutation: &Mutation,
+        row_killer: Option<usize>,
+    ) -> Option<ExecutedCut> {
+        if !self.manifest.run_executed_cells_only
+            || self.schedule != ScheduleMode::FirstKill
+            || self.grammar.is_some()
+        {
+            return None;
+        }
+        let mut killers = Vec::new();
+        for (index, (projection, judge)) in listed.iter().enumerate() {
+            match judge {
+                Judge::Unobservable(_) => {}
+                Judge::Run if projection.domain.is_none() => killers.extend(row_killer),
+                Judge::Run | Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => {
+                    if let (
+                        Tier1::Decided {
+                            killer: Some(killer),
+                            ..
+                        },
+                        _,
+                    ) = self.projection_decision(
+                        projected,
+                        projection,
+                        &domains[index],
+                        &judged[index],
+                        search,
+                        mutation,
+                    ) {
+                        killers.push(killer);
+                    }
+                }
+            }
+        }
+        ExecutedCut::of(&killers, search)
     }
 
     /// The programs the next call of the projections' search runs, in the search order `search`
     /// (corpus order while C is unknown): the recorded killers some projection needs alone, else
-    /// every program some projection needs; empty when no projection needs one.
+    /// every program some projection needs; empty when no projection needs one. Past a cut
+    /// (`cut`, [`ExecutedCut`]) only the recorded killers alone.
     fn projection_round(
         &self,
         projected: &Projected<'_>,
@@ -1581,6 +1928,7 @@ impl Search<'_, '_> {
         judged: &[BTreeMap<usize, Verdict>],
         search: Option<&[usize]>,
         mutation: &Mutation,
+        cut: Option<ExecutedCut>,
     ) -> ProjectionRound {
         let mut alone = BTreeSet::new();
         let mut run = BTreeSet::new();
@@ -1613,6 +1961,9 @@ impl Search<'_, '_> {
                 .1
             {
                 ProjectionNeed::Nothing => {}
+                // Past the cut a projection runs only its preferred killer, alone, which keeps
+                // its recorded kill as a cold search of C up to the cut finds it.
+                ProjectionNeed::Run(_) | ProjectionNeed::Order(_) if cut.is_some() => {}
                 ProjectionNeed::Alone(c) => {
                     alone.insert(c);
                     alone_pending.push(projection.name.clone());
@@ -1656,6 +2007,7 @@ impl Search<'_, '_> {
         search: Option<&[usize]>,
         identity: Option<Sha256Digest>,
         records: &[(usize, OutcomeRecord)],
+        row_killer: Option<usize>,
     ) -> bool {
         let Some(mut projected) = self.projected.take() else {
             return false;
@@ -1663,7 +2015,7 @@ impl Search<'_, '_> {
         let listed = std::mem::take(&mut projected.listed);
         let sources = records
             .iter()
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         let domains = self.domains(&listed, order);
         let mut judged = vec![BTreeMap::<usize, Verdict>::new(); listed.len()];
@@ -1686,9 +2038,15 @@ impl Search<'_, '_> {
                 Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
             })
             && !self.waived_cells(identity).1.is_empty();
+        let cut = self.executed_cut(
+            &projected, &listed, &domains, &judged, search, mutation, row_killer,
+        );
+        let waived = waived && cut.is_none();
         let need = waived
             || !self
-                .projection_round(&projected, &listed, &domains, &judged, search, mutation)
+                .projection_round(
+                    &projected, &listed, &domains, &judged, search, mutation, cut,
+                )
                 .programs
                 .is_empty();
         projected.listed = listed;

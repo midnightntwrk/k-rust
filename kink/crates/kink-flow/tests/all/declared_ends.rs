@@ -320,6 +320,18 @@ fn an_end_reports_its_facts_by_name() {
         json!({"end": "failed", "ticket": "KK-\"4\"\\end"}),
         "{document:#}"
     );
+    // The end summary says which refusal is a ticket: `failed` is declared incomplete, so its
+    // end is no rejection of the program; `trapped` is not, so its end is one.
+    assert_eq!(
+        json!([row("fail")["ends"][0]["declared"], row("fail")["ends"][0]["incomplete"]]),
+        json!(["refused", true]),
+        "{document:#}"
+    );
+    assert_eq!(
+        json!([row("trap")["ends"][0]["declared"], row("trap")["ends"][0]["incomplete"]]),
+        json!(["refused", false]),
+        "{document:#}"
+    );
     assert_eq!(
         row("trap")["ends"][0]["facts"],
         json!({"count": -7, "failing": false, "seven": 1}),
@@ -2106,16 +2118,16 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
     assert_eq!(
         several(program_row(&document, "both")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": "both 1", "reason_text": "\"both 1\""},
-                {"declared_by": "lost", "reason": "lost 1", "reason_text": "\"lost 1\""}],
+               [{"declared_by": "failed", "reason": "both 1", "reason_text": "\"both 1\"", "incomplete": false},
+                {"declared_by": "lost", "reason": "lost 1", "reason_text": "\"lost 1\"", "incomplete": false}],
                null]),
         "{document:#}"
     );
     assert_eq!(
         several(program_row(&document, "twin")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": "twin 2", "reason_text": "\"twin 2\""},
-                {"declared_by": "gone", "reason": "twin 2", "reason_text": "\"twin 2\""}],
+               [{"declared_by": "failed", "reason": "twin 2", "reason_text": "\"twin 2\"", "incomplete": false},
+                {"declared_by": "gone", "reason": "twin 2", "reason_text": "\"twin 2\"", "incomplete": false}],
                null]),
         "{document:#}"
     );
@@ -2359,8 +2371,8 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
             row["declared_end"]["finding"]
         ]),
         json!([
-            [{"declared_by": "unsupported", "reason": null, "reason_text": null},
-             {"declared_by": "pending", "reason": "PP-0", "reason_text": "\"PP-0\""}],
+            [{"declared_by": "unsupported", "reason": null, "reason_text": null, "incomplete": true},
+             {"declared_by": "pending", "reason": "PP-0", "reason_text": "\"PP-0\"", "incomplete": true}],
             {"end": "unsupported", "ticket": null},
             "unticketed-end"
         ]),
@@ -2620,6 +2632,88 @@ mod kink_tier {
                     rows[id],
                     json!([status, null, null, null]),
                     "{name} {id}: {rows:#}"
+                );
+            }
+        }
+    }
+
+    /// A ticket baseline whose case states a value beside the ticket kills where that case
+    /// refutes the mutant's answer, once the flow judges it by its ruling (`[ruled]`; KILLDOC,
+    /// 2026-12-10): `todo.toml` states `<out>` 7 and the ticket `later(7)` it reaches, so its
+    /// expectation holds with no waiver, and its list entry carries the producer's reason
+    /// (`why`), which kink does not read. `todo-wrong`'s 8 is refuted, so `todo.toml` kills it;
+    /// `todo-fix`'s 7 is accepted, a difference that kills nothing (`ruled_beside`); and
+    /// `todo-ticket`'s other ticket is refuted, yet a ticket answer is never a kill
+    /// (`ruled_undecided`). Unlisted, the program is in O and its baseline is no reference, so
+    /// every mutant that changes it is `unknown` (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`).
+    #[test]
+    #[ignore = "kink"]
+    fn a_ruled_ticket_baseline_kills_where_its_case_refutes_the_mutant() {
+        let todo = json!(["cases/todo.toml"]);
+        for listed in [false, true] {
+            let (name, extra) = if listed {
+                ("ticket-ruled", "\n[ruled]\nprograms = \"RULED.toml\"\n")
+            } else {
+                ("ticket-ruled-unlisted", "")
+            };
+            let dir = ticket_flow(name, &format!("{PRINTS_SEVEN}, {AT_TICKET}"), extra);
+            write(
+                &dir.join("RULED.toml"),
+                "source = \"a unit test's ruling\"\n\
+                 programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
+            );
+            let mutations = dir.join("MUTATIONS.toml");
+            write(&mutations, TODO_MUTANTS);
+            let (document, _) = command(
+                &dir,
+                "run",
+                CommandFiles {
+                    mutations: Some(mutations),
+                    ..CommandFiles::default()
+                },
+                &[],
+            );
+            assert_eq!(
+                program_row(&document, "cases/todo.toml")["incomplete"],
+                json!({"end": "unsupported", "ticket": "KK-7"}),
+                "{document:#}"
+            );
+            let cell = |id: &str| {
+                let row = mutation_row(&document, id);
+                json!([
+                    row["status"],
+                    row["killer"],
+                    row.get("ruled_beside"),
+                    row.get("ruled_undecided")
+                ])
+            };
+            let rows = json!({
+                "todo-fix": cell("todo-fix"),
+                "todo-wrong": cell("todo-wrong"),
+                "todo-ticket": cell("todo-ticket"),
+            });
+            let want = if listed {
+                json!({
+                    "todo-fix": ["survived", null, todo, null],
+                    "todo-wrong": ["killed", "cases/todo.toml", null, null],
+                    "todo-ticket": ["survived", null, null, todo],
+                })
+            } else {
+                json!({
+                    "todo-fix": ["unknown", null, null, null],
+                    "todo-wrong": ["unknown", null, null, null],
+                    "todo-ticket": ["unknown", null, null, null],
+                })
+            };
+            assert_eq!(rows, want, "{name}: {rows:#}");
+            if listed {
+                assert_eq!(
+                    (&document["ruled"]["ruled"], &document["ruled"]["beside"]),
+                    (
+                        &json!(1),
+                        &json!([{"mutation": "todo-fix", "program": "cases/todo.toml"}])
+                    ),
+                    "{document:#}"
                 );
             }
         }

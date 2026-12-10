@@ -75,8 +75,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "run"
-meaning = "What run compares by: the projections it judges mutants under, and whether a pair has a determinacy slot, which kills a mutant whose run reaches a value the decisions leave open where the baseline's reads none."
-keys = ["projections", "determinacy"]
+meaning = "What run compares by: the projections it judges mutants under, whether a pair has a determinacy slot, which kills a mutant whose run reaches a value the decisions leave open where the baseline's reads none, whether a first-kill row judges its other projections only on the programs run up to its first kill under one, and whether agreement pruning proves, with no run, that a program whose baseline coverage never reached the mutant's edit agrees (`prune`, default true; `--prune` overrides it)."
+keys = ["projections", "determinacy", "executed_cells_only", "prune"]
 refused_at = "run.zz_unknown"
 probe = '''
 [spec]
@@ -326,8 +326,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "program[] (files)"
-meaning = "Programs matched by a glob, each a file or a case document, with what they share."
-keys = ["files", "exclude", "start_sort", "variables", "inputs", "stop_count", "expect"]
+meaning = "Programs matched by a glob, each a file or a case document, with what they share, and optional `scope` (`\"all\"` by default, or `\"compare\"` for differential/reference comparison alone)."
+keys = ["files", "exclude", "start_sort", "variables", "inputs", "stop_count", "expect", "scope"]
 refused_at = "program[0].zz_unknown"
 probe = '''
 [spec]
@@ -341,8 +341,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "program[] (id)"
-meaning = "One program, by id, from a file or a text, with its auxiliary inputs: a table of values by nonempty name, kept as written, never given to the definition nor part of the program digest, which `compare` resolves and sends only to an implementation whose `auxiliary` names them."
-keys = ["id", "file", "text", "start_sort", "variables", "inputs", "auxiliary", "stop_count", "expect"]
+meaning = "One program, by id, from a file or a text, with its auxiliary inputs: a table of values by nonempty name, kept as written, never given to the definition nor part of the program digest, which `compare` resolves and sends only to an implementation whose `auxiliary` names them; and optional `scope` (`\"all\"` by default, or `\"compare\"` for comparison alone)."
+keys = ["id", "file", "text", "start_sort", "variables", "inputs", "auxiliary", "stop_count", "expect", "scope"]
 refused_at = "program \"p\".zz_unknown"
 probe = '''
 [spec]

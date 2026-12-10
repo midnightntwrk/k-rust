@@ -1098,6 +1098,13 @@ pub enum Exclusion {
     /// The run went on past a step of a selected stop rule that had another successor (k-rust's
     /// `passedStops`, [`RunFacts::passed_stops`], which names the rule and the depth; CF-21).
     PassedStop,
+    /// The run's watch refused it at a sentence of the text that k-rust does not decide (k-rust
+    /// `UndecidedText`), with the refusal's ticket: no final state is established, so the run is
+    /// no evidence, but the backend did not fail. A refusal met only at ends that carry an open
+    /// deferred-definedness atom is [`Self::ShortCircuitReading`] instead.
+    UndecidedText {
+        ticket: &'static str,
+    },
 }
 
 impl Exclusion {
@@ -1115,6 +1122,7 @@ impl Exclusion {
             Self::ImplementationChosenValue => "implementation-chosen-value",
             Self::UnsupportedHook => "unsupported-hook",
             Self::PassedStop => "passed-stop",
+            Self::UndecidedText { .. } => "undecided-text",
         }
     }
 }
@@ -1727,6 +1735,58 @@ impl DefinitionExclusions {
         !self.short_circuit_conditions.is_empty()
             || !self.short_circuit_results.is_empty()
             || !self.short_circuit_rules.is_empty()
+    }
+
+    /// Exhaustive monotonicity check between `self` (baseline) and `mutant` for sound agreement
+    /// pruning. Destructures every field of [`DefinitionExclusions`] so any newly added exclusion
+    /// field fails to compile here until explicitly classified.
+    ///
+    /// Note: newly added per-rule `short_circuit_causes` and `short_circuit_rules` are checked
+    /// separately by `PrunePlan::of` Step 6 (which marks those rules dirty in `dirty_sentences`),
+    /// and `sentences` holds display links for reporting.
+    #[must_use]
+    pub fn monotone_for_prune(&self, mutant: &Self) -> bool {
+        let Self {
+            load_stack_stops: base_lss,
+            implementation_chosen: base_ic,
+            role_rooted_axioms: base_rra,
+            preserves_definedness: base_pd,
+            short_circuit_conditions: base_scc,
+            short_circuit_rules: base_scr,
+            short_circuit_results: base_scres,
+            short_circuit_symbols: base_scs,
+            short_circuit_causes: _,
+            existential_rules: base_ex,
+            equals_conditions: base_eqc,
+            sentences: _,
+        } = self;
+        let Self {
+            load_stack_stops: mut_lss,
+            implementation_chosen: mut_ic,
+            role_rooted_axioms: mut_rra,
+            preserves_definedness: mut_pd,
+            short_circuit_conditions: mut_scc,
+            short_circuit_rules: mut_scr,
+            short_circuit_results: mut_scres,
+            short_circuit_symbols: mut_scs,
+            short_circuit_causes: _,
+            existential_rules: mut_ex,
+            equals_conditions: mut_eqc,
+            sentences: _,
+        } = mutant;
+        let base_flagged = !base_scc.is_empty() || !base_scres.is_empty() || !base_scr.is_empty();
+        let mut_flagged = !mut_scc.is_empty() || !mut_scres.is_empty() || !mut_scr.is_empty();
+        *mut_lss == 0
+            && *base_lss == 0
+            && mut_ic.is_empty()
+            && base_ic.is_empty()
+            && mut_eqc.is_empty()
+            && base_eqc.is_empty()
+            && (base_flagged || !mut_flagged)
+            && mut_scs.is_subset(base_scs)
+            && mut_rra.iter().all(|a| base_rra.contains(a))
+            && mut_ex.is_subset(base_ex)
+            && mut_pd.is_subset(base_pd)
     }
 
     /// The entries of `facts`' `shortCircuitReadings` list that count against the run on this
