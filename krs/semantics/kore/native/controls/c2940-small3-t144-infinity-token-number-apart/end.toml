@@ -17,12 +17,15 @@ rational below binary64's largest finite value MAX = 2^1024 - 2^971, within half
 place of it, so below the rounding threshold T = 2^1024 - 2^970 and nearer MAX than any other datum:
 by t90 (2) and (3) it names MAX, a finite datum, under every reading of t90's points (it is not of
 out-of-range-literal). Infinity and Infinityd have one sign and one format, binary64 (no suffix and d
-both name it, domains.md:1484-1490), so by t90 (3) on the second production (domains.md:1496) and
-domains.md:1541 they name one datum, binary64's infinite value of the positive sign, in every
-interpretation (a8's ruling of 2026-11-30, KK-WAVE0-S2-FLOAT-INFINITY's token part).
+both name it, domains.md:1484-1490). Which value such a token (domains.md:1496) names is
+kk:t144-float-comparisons's point float-infinity-token-order (t144 (6); a8's ruling Q25,
+2026-12-11, which struck kk:t90-float-literal-forms (3)'s reading of the production as naming the
+infinite value of its sign and format, this sentence's basis before, from a8's ruling of
+2026-11-30, KK-WAVE0-S2-FLOAT-INFINITY's token part). Under t144's ends both name binary64's value
+above every other, one datum.
 go steps to d(Infinity), which has a value, so go is no final. From d(Infinity) an axiom applies
 where its d-term and that term are one element; d is a constructor, so where the two arguments are
-one datum. d(Infinityd) => g applies.
+one datum. Under ends d(Infinityd) => g applies.
 Under kk:t144-float-comparisons's decided ends (registry parameter float-infinity-token-order):
 Infinity names the value above every other Float value, an infinite value of binary64, and 1 and
 MAX are finite: isInfiniteFloat, a function (domains.md:1541), tells the token's datum from each, so
@@ -30,7 +33,8 @@ d(1.0) => e and d(1.7976931348623157e308) => f do not apply (a token against a n
 T is apart; a8's ruling (b)). g is a constructor and no left side; the end is {g}.
 Under t144's reading rest, the text's own column: the token names some value of its format per
 interpretation, finite ones among them, so whether it names 1 or MAX is open per interpretation, and
-the finals are {g}, {e, g} or {f, g}. The ends differ, so the strict end is t144's open point, and the
+the finals are {g}, {e, g} or {f, g} where Infinity and Infinityd name one datum, which under rest,
+since Q25 struck t90 (3)'s pairing, no sentence states either; other lists where they do not. The ends differ, so the strict end is t144's open point, and the
 end in default mode is ends's {g}, the [default_end] below. The rule at go is the only one there and
 its right side has a value under each reading, so kk:t03-applied-rule-blocks's question does not
 arise.

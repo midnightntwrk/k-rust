@@ -802,6 +802,18 @@ pub mod string {
     #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
     pub struct ToBool(pub String);
 
+    /// Marker for `replaceAll(haystack, needle, replacement)` (`STRING.replaceAll`).
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    pub struct ReplaceAll(pub String, pub String, pub String);
+
+    /// Marker for `String2Base(s, base)` (`STRING.string2base`): partial on invalid radix or digits.
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    pub struct ToIntBase(pub String, pub Int);
+
+    /// Marker for `Base2String(n, base)` (`STRING.base2string`): partial on radix outside `2..=36`.
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    pub struct FromIntBase(pub Int, pub Int);
+
     pub use self::Eq as eq;
     pub use self::Ord as ord;
     pub use Chr as chr;
@@ -809,15 +821,39 @@ pub mod string {
     pub use Find as find;
     pub use FromBool as from_bool;
     pub use FromInt as from_int;
+    pub use FromIntBase as from_int_base;
     pub use Ge as ge;
     pub use Gt as gt;
     pub use Le as le;
     pub use Length as length;
     pub use Lt as lt;
     pub use Ne as ne;
+    pub use ReplaceAll as replace_all;
     pub use Substr as substr;
     pub use ToBool as to_bool;
     pub use ToInt as to_int;
+    pub use ToIntBase as to_int_base;
+}
+
+/// Total conversions between unhooked `[token]` sorts (`Id` or `#[k::token]` structs)
+/// and K's `String` sort (`STRING.token2string` and `STRING.string2token`).
+pub mod token {
+    use std::marker::PhantomData;
+
+    use super::string::String;
+
+    /// Marker for converting a token value of an unhooked `[token]` sort `T` to its `String` text
+    /// (`STRING.token2string`; `Id2String` for `Id`).
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    pub struct ToString<T: ?Sized = ()>(PhantomData<fn(&T)>);
+
+    /// Marker for constructing a token value of an unhooked `[token]` sort `T` from a `String`
+    /// (`STRING.string2token`; `String2Id` for `Id`).
+    #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+    pub struct FromString<T: ?Sized = ()>(pub String, PhantomData<fn() -> T>);
+
+    pub use self::ToString as to_string;
+    pub use FromString as from_string;
 }
 /// Convenient root spelling of the builtin integer sort marker.
 pub use int::Int;

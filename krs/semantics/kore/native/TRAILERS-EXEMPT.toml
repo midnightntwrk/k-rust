@@ -80,3 +80,11 @@ reason = "DRINTAKE's pre-rewrite copy of 13b68cb5696d2af5586dd4e9a6331f85b79d14f
 [[exempt]]
 commit = "ab038173ee0930b5b30ca6d278ccddd9794d2173"
 reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2): its trailer matched the recipe in force when written"
+
+[[exempt]]
+commit = "3fc67c7d5c15a9decf970af8ca0526c31391ca71"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2a): its trailer matched the recipe in force when written"
+
+[[exempt]]
+commit = "2583313c439cd2438673e07ccf8d2a68c44bd7ef"
+reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2a): its trailer matched the recipe in force when written"
