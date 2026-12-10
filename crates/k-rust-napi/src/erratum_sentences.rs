@@ -1,11 +1,13 @@
 //! The erratum sentences of a KORE text: each sentence of a module and of every module it
 //! imports, transitively, that k-rust-kore's errata matcher (`kore::errata::matching`) names, with
-//! the entry that rules it.
+//! the entry that rules it, and each held-open sentence (`kore::errata::held_open`,
+//! kk:t207-hook-result-sort (3)), with the entry that holds it open: the sentences a reader of the
+//! text's theory holds out of it, as kore.k's `erratumOf` names them.
 //!
-//! The matcher is the one function krust's emission calls to leave a sentence out of the text it
-//! writes, so the sentences reported are the ones krust's emission leaves out; a sentence the
-//! matcher learns to name is reported without any change here. Each sentence is read in the
-//! whole text, as the backend reads a text it loads.
+//! The errata matcher is the one function krust's emission calls to leave a sentence out of the
+//! text it writes, so the errata reported are the ones krust's emission leaves out (a held-open
+//! sentence it writes); a sentence the matcher learns to name is reported without any change
+//! here. Each sentence is read in the whole text, as the backend reads a text it loads.
 //!
 //! The module uses no Node-API item, so `tests/erratum_sentences.rs` compiles it on its own: this
 //! crate's library has no test harness (its code links against Node's symbols).
@@ -56,8 +58,13 @@ pub fn erratum_sentences(
                 .iter()
                 .enumerate()
                 .filter_map(move |(sentence_index, sentence)| {
-                    errata::matching_in(declarations, sentence).map(|erratum| Found {
-                        entry: erratum.id(),
+                    let entry = errata::matching_in(declarations, sentence)
+                        .map(errata::Erratum::id)
+                        .or_else(|| {
+                            errata::held_open(declarations, sentence).map(errata::HeldOpen::id)
+                        })?;
+                    Some(Found {
+                        entry,
                         module: module.name.clone(),
                         sentence_index,
                         text: printer.print_sentence(sentence),

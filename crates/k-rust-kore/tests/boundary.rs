@@ -313,6 +313,82 @@ fn an_overload_equation_is_a_written_fact() {
     assert_eq!(verdict(OVERLOAD), Verdict::Inside);
 }
 
+/// kk:t396-ctor-attribute-alone states the no confusion of no overload member, whether or not
+/// it carries `constructor{}()` ([ruling.kore] (4)); kk:t407-overload-uncovered's decided default
+/// may state it, which the checker does not read (DEEPREVIEW I01-05).
+#[test]
+fn the_constructor_attribute_states_no_overload_members_facts() {
+    let body = "\
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol f{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol g{}(SortT{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \\exists{R}(V:SortS{}, \\equals{SortS{}, R}(V:SortS{}, inj{SortT{}, SortS{}}(X:SortT{}))) [subsort{SortT{}, SortS{}}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(inj{SortT{}, SortS{}}(K0:SortT{})), g{}(K0:SortT{})) [symbol-overload{}(f{}(), g{}())]";
+    let reading = reading(body);
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert_eq!(
+        clauses(&reading.unjudged)
+            .into_iter()
+            .filter(|(_, clause, _)| matches!(clause, Clause::OverloadMemberFact(_)))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                Some(3),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["a", "f"])
+            ),
+            (
+                Some(3),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["a", "g"])
+            ),
+            (
+                Some(4),
+                Clause::OverloadMemberFact(Fact::OneWay),
+                names(&["f"])
+            ),
+            (
+                Some(5),
+                Clause::OverloadMemberFact(Fact::OneWay),
+                names(&["g"])
+            ),
+        ]
+    );
+    assert_eq!(
+        Clause::OverloadMemberFact(Fact::OneWay).name(),
+        "overload-member-fact"
+    );
+    // Written facts state them, and the members' overload equation beside the attribute is no
+    // contradiction; beside a written F2 sentence of f and g it is.
+    let written = format!(
+        "{body}
+  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), f{{}}(Y:SortS{{}})), f{{}}(\\and{{SortS{{}}}}(X:SortS{{}}, Y:SortS{{}}))) []
+  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(g{{}}(X:SortT{{}}), g{{}}(Y:SortT{{}})), g{{}}(\\and{{SortT{{}}}}(X:SortT{{}}, Y:SortT{{}}))) []
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), a{{}}())) []
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(g{{}}(X:SortT{{}}), a{{}}())) []"
+    );
+    let reading = self::reading(&written);
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert!(
+        !reading
+            .unjudged
+            .iter()
+            .any(|reason| matches!(reason.clause, Clause::OverloadMemberFact(_))),
+        "{:?}",
+        reading.unjudged
+    );
+    let apart = format!(
+        "{written}
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), g{{}}(Y:SortT{{}}))) []"
+    );
+    assert_eq!(
+        clauses(&self::reading(&apart).outside),
+        vec![(Some(7), Clause::OverloadVsNoConfusion, names(&["f", "g"]))]
+    );
+}
+
 #[test]
 fn an_overload_axiom_of_another_pattern_is_unjudged() {
     let body = "\
@@ -475,6 +551,39 @@ fn a_same_head_anywhere_equation_is_a_repair() {
     );
 }
 
+#[test]
+fn an_anywhere_equation_with_a_bare_variable_right_side_is_a_repair() {
+    // DEEPREVIEW Q8 (a): t491's kompiled idx(X0, X1) = VarE, read through `\and` with `\top`, as
+    // kompile writes it. injective{}() on f states nothing there, as at a same-head site.
+    let body = "\
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol f{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \\implies{R}(\\in{SortS{}, R}(Y:SortS{}, a{}()), \\and{R}(\\equals{SortS{}, R}(f{}(X:SortS{}, Y:SortS{}), \\and{SortS{}}(X:SortS{}, \\top{SortS{}}())), \\top{R}())) []";
+    let reading = reading(body);
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 3, Repair::SameHeadAnywhereInjective)]
+    );
+    assert!(
+        clauses(&reading.unjudged).contains(&(
+            Some(2),
+            Clause::EvaluatedFactUnstated(Fact::OneWay),
+            names(&["f"])
+        )),
+        "{:?}",
+        reading.unjudged
+    );
+    // A right side headed by another symbol is no repair: the injectivity stands.
+    let headed = body.replace("\\and{SortS{}}(X:SortS{}, \\top{SortS{}}())", "a{}()");
+    let reading = self::reading(&headed);
+    assert!(reading.repairs.is_empty());
+    assert!(
+        !clauses(&reading.unjudged)
+            .iter()
+            .any(|(_, clause, _)| *clause == Clause::EvaluatedFactUnstated(Fact::OneWay))
+    );
+}
+
 // kk:t818-kore-anywhere-apart, decided congruence-apart: an evaluated anywhere symbol heading an
 // equation that carries the axiom attribute anywhere{}() is apart from each constructor of its
 // sort, and each injected subsort, outside its root class; and where every anywhere equation is
@@ -610,12 +719,30 @@ fn t818_below_a_root_a_function_leaves_the_root_class_unruled() {
 
 #[test]
 fn t818_states_nothing_at_a_marked_constructor_or_an_unbounded_side() {
-    // f carrying constructor{}() is out of t818's scope.
+    // f carrying constructor{}() is out of t818's scope. kk:t396-ctor-attribute-alone's rule 5
+    // states f's no confusion all the same, its anywhere equation notwithstanding: f one way,
+    // and apart from a, b and c, which `f(a) = c` contradicts (DEEPREVIEW I01-04).
     let marked = t818_body("anywhere{}()").replace(
         "[anywhere{}(), functional{}(), injective{}()]",
         "[anywhere{}(), constructor{}(), functional{}(), injective{}()]",
     );
-    assert_eq!(reading(&marked).t818, Default::default());
+    let marked_reading = reading(&marked);
+    assert_eq!(marked_reading.t818, Default::default());
+    assert_eq!(
+        clauses(&marked_reading.outside),
+        vec![
+            (Some(5), Clause::EquatedConstructor, names(&["c"])),
+            (Some(5), Clause::EquatedConstructor, names(&["f"])),
+        ]
+    );
+    assert!(
+        !marked_reading
+            .unjudged
+            .iter()
+            .any(|reason| matches!(reason.clause, Clause::EvaluatedFactUnstated(_))),
+        "{:?}",
+        marked_reading.unjudged
+    );
     // A side that may be any term (a function's application at the root) leaves every root
     // class unbounded, and the congruence unruled.
     let body = format!(
@@ -791,6 +918,153 @@ endmodule []
 
 /// The t100 text above with `alias`'s declarations after the symbols and `axiom` in place of the
 /// (4)(a) sentence, at position 4; the (4)(b) sentence follows at 5.
+/// kk:t100-ctor-unit [ruling.kore] (2)'s shapes other than its form: at (ii) (c1343's
+/// `c : S, T -> S` with `e : T`) whether a law holds is open, so c's one way and apartness are
+/// not judged; at (i) (c5152's `c : U, U -> S` with `e : S`, no subsort between U and S) the
+/// attribute states nothing, the no-confusion axioms are no errata and stand as facts, and c is
+/// read as a constructor without the attribute.
+#[test]
+fn a_unit_attribute_of_another_shape_than_the_laws_is_judged_by_its_shape() {
+    let text = |declaration: &str| {
+        format!(
+            "[]
+module M
+  sort SortS{{}} []
+  sort SortT{{}} []
+  sort SortU{{}} []
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  {declaration}
+  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(c{{}}(X:SortU{{}}, Y:SortU{{}}), a{{}}())) []
+endmodule []
+"
+        )
+    };
+    let open = text(
+        "symbol e{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol c{}(SortS{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}(), unit{}(e{}())]",
+    );
+    let reading = boundary_reading(&parse(&open), "M");
+    assert_eq!(
+        reading.repairs,
+        vec![("M".to_owned(), 6, Repair::Erratum(Erratum::T100))]
+    );
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert_eq!(
+        clauses(&reading.unjudged)
+            .into_iter()
+            .filter(|(_, clause, _)| *clause != Clause::NoJunkUnstated)
+            .collect::<Vec<_>>(),
+        vec![(Some(5), Clause::UnitShapeOpen, names(&["c"]))]
+    );
+    assert_eq!(Clause::UnitShapeOpen.name(), "unit-shape-open");
+    let void = text(
+        "symbol e{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol c{}(SortU{}, SortU{}) : SortS{} [constructor{}(), functional{}(), injective{}(), unit{}(e{}())]",
+    );
+    let reading = boundary_reading(&parse(&void), "M");
+    assert!(reading.repairs.is_empty());
+    assert_eq!(reading.verdict(), Verdict::Inside);
+    // Unmarked, c owes its one way and its apartness from a and e like any constructor-like
+    // symbol: the attribute states neither.
+    let unmarked = void.replace(
+        "[constructor{}(), functional{}(), injective{}(), unit{}(e{}())]",
+        "[functional{}(), unit{}(e{}())]",
+    );
+    let reading = boundary_reading(&parse(&unmarked), "M");
+    assert_eq!(
+        clauses(&reading.outside),
+        vec![
+            (
+                Some(4),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["e", "c"])
+            ),
+            (Some(5), Clause::UnstatedFact(Fact::OneWay), names(&["c"])),
+        ]
+    );
+}
+
+/// kk:t833-erratum-parametric-variant: t100 (4)'s form written with a sort parameter its pattern
+/// does not use states its pattern, a fact of the text ((2), (3)), no named silence (DEEPREVIEW
+/// K035). Beside the unit law, (5)'s no model turns on elements not read here.
+#[test]
+fn a_parametric_variant_of_the_t100_form_is_read_as_its_fact() {
+    let text = |unit: &str| {
+        format!(
+            "[]
+module M
+  sort SortS{{}} []
+  {unit}
+  symbol c{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}(), unit{{}}(e{{}}())]
+  axiom{{R}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(c{{}}(X:SortS{{}}, Y:SortS{{}}), e{{}}())) []
+endmodule []
+"
+        )
+    };
+    let law = boundary_reading(
+        &parse(&text(
+            "symbol e{}() : SortS{} [constructor{}(), functional{}(), injective{}()]",
+        )),
+        "M",
+    );
+    assert!(law.repairs.is_empty());
+    assert!(law.outside.is_empty(), "{:?}", law.outside);
+    assert_eq!(
+        clauses(&law.unjudged),
+        vec![(Some(3), Clause::VariantBesideUnitLaw, names(&["c"]))]
+    );
+    // A variant of no fact form read here, (4)(a) at c with itself (F2 asks two different
+    // symbols): it states its pattern, which is not read, so the text is not inside.
+    let itself = text("symbol e{}() : SortS{} [constructor{}(), functional{}(), injective{}()]")
+        .replace("e{}())) []", "c{}(Z:SortS{}, W:SortS{}))) []");
+    let itself = boundary_reading(&parse(&itself), "M");
+    assert!(
+        itself.unjudged.iter().any(|reason| reason.clause
+            == Clause::UnreadAxiom {
+                form: "parametric-variant".to_owned()
+            }),
+        "{:?}",
+        itself.unjudged
+    );
+    // c's unit names a symbol declared nowhere: no law, so the variant at the declared d is read
+    // as its fact and meets no law.
+    let undeclared =
+        text("symbol d{}() : SortS{} [constructor{}(), functional{}(), injective{}()]")
+            .replace("unit{}(e{}())", "unit{}(u{}())")
+            .replace("e{}())) []", "d{}())) []");
+    let undeclared = boundary_reading(&parse(&undeclared), "M");
+    assert!(
+        undeclared
+            .unjudged
+            .iter()
+            .all(|reason| reason.clause != Clause::VariantBesideUnitLaw
+                && !matches!(reason.clause, Clause::UnreadAxiom { .. })),
+        "{:?}",
+        undeclared.unjudged
+    );
+}
+
+/// c104-kerr-unit-undeclared's shape: plus carries `unit{}(y())`, y declared nowhere. The three
+/// sentences of t100 (4)'s form are errata (K005), set aside, and the facts they wrote are not
+/// counted unstated: the text is inside.
+#[test]
+fn a_unit_attribute_naming_an_undeclared_symbol_withholds_the_errata_facts() {
+    let text = "[]
+module M
+  sort SortS{} []
+  symbol e{}() : SortS{} [functional{}()]
+  symbol x{}() : SortS{} [functional{}()]
+  symbol plus{}(SortS{}, SortS{}) : SortS{} [functional{}(), unit{}(y{}())]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(plus{}(X0:SortS{}, X1:SortS{}), e{}())) []
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(e{}(), x{}())) []
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(plus{}(X0:SortS{}, X1:SortS{}), x{}())) []
+  axiom{} \\implies{SortS{}}(\\and{SortS{}}(plus{}(X1:SortS{}, X2:SortS{}), plus{}(Y1:SortS{}, Y2:SortS{})), plus{}(\\and{SortS{}}(X1:SortS{}, Y1:SortS{}), \\and{SortS{}}(X2:SortS{}, Y2:SortS{}))) []
+endmodule []
+";
+    let reading = boundary_reading(&parse(text), "M");
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+}
+
 fn t100_with_alias(alias: &str, axiom: &str) -> String {
     format!(
         "[]
@@ -1187,6 +1461,23 @@ fn injections_meeting_at_elements_t401_does_not_build_are_unjudged() {
         reading(&text("  sort SortJ{} []")).verdict(),
         Verdict::Inside
     );
+    // SortJ the sort of a function's values, with no no-junk axiom: t831 (2) names a function's
+    // value among the elements no production in t401's scope builds (DEEPREVIEW I01-06).
+    let function = "  sort SortJ{} []\n  symbol h{}() : SortJ{} [function{}()]";
+    assert_eq!(
+        clauses(&reading(&text(function)).unjudged),
+        vec![(
+            Some(6),
+            Clause::InjectionsMeetUnruled,
+            names(&["SortS{}", "SortI{}", "SortJ{}"])
+        )]
+    );
+    // A written no-junk axiom of SortJ states that every element is a generator's: there t831
+    // (1) rules the pair.
+    let listed = format!(
+        "{function}\n  symbol j{{}}() : SortJ{{}} [constructor{{}}(), functional{{}}()]\n  axiom{{}} \\or{{SortJ{{}}}}(j{{}}(), \\exists{{SortJ{{}}}}(X:SortD{{}}, inj{{SortD{{}}, SortJ{{}}}}(X:SortD{{}}))) []"
+    );
+    assert_eq!(reading(&text(&listed)).verdict(), Verdict::Inside);
 }
 
 // Evaluated symbols: a function's equations.

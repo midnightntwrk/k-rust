@@ -4643,6 +4643,9 @@ export interface KoreBoundaryReason {
    * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
    * `alias-expansion-unread` (an axiom's alias expansion stops at a construct it does not read;
    * symbols: the alias, then the construct), `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
+   * `unit-shape-open` (a unit attribute at a declaration of a shape kk:t100-ctor-unit (2) leaves open),
+   * `variant-beside-unit-law` (kk:t833's parametric variant beside its symbol's unit law; symbols: the law's symbol),
+   * `overload-member-fact` (an overload member's fact no written sentence states; kk:t407 may),
    * `no-junk-unstated` (symbols: the sort, then its symbols without `constructor{}()`),
    * `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
    * `injection-off-relation` (symbols: the injection and its two sorts), `subsort-cycle`,
@@ -4655,7 +4658,7 @@ export interface KoreBoundaryReason {
   /** For `unstated-fact`, `fact-in-unread-axiom` and `evaluated-fact-unstated`: the fact; else `null`. */
   fact: 'one-value' | 'one-way' | 'apart' | null
   /**
-   * For `unread-axiom`: its form, `overload`, `unmarked-equation`, `named-silence`, or the
+   * For `unread-axiom`: its form, `overload`, `unmarked-equation`, or the
    * connective at its top followed by its spine equation's left connective
    * (`implies>equals(ceil)`); else `null`.
    */

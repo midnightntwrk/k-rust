@@ -260,6 +260,148 @@ pub(crate) fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a M
     found
 }
 
+/// What a symbol declaration's `unit{}()` attributes state, by kk:t100-ctor-unit [ruling.kore]
+/// (2) ([`unit_shape`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UnitShape<'a> {
+    /// No `unit{}()` attribute, or only attributes `unit{}(e())` whose `e` is declared nowhere:
+    /// `c(K, e())` is then no pattern, no form of the law is a well-sorted sentence, and the
+    /// attributes state nothing ((2) (i)).
+    NoUnit,
+    /// (2)'s form, `c : S, S -> S` with exactly one `unit{}(e())`, `e : -> S`: the law holds.
+    Law { unit: &'a str, sort: &'a Sort },
+    /// (2) (i) by its sufficient condition: `c` and `e` declared without sort parameters, `c`
+    /// with exactly one `unit{}(e())` naming a declared `e`, `e` applied with no sort arguments
+    /// and declared with no argument, and no argument sort of `c` is, or is above, `c`'s result
+    /// sort, or none is, or is above, `e`'s. No form of the law is a well-sorted sentence, so the
+    /// attribute states nothing and `c` heads no unit law (k-rust-a8's ruling of 2026-12-11, Q4).
+    Void,
+    /// Every other shape: (2) (ii), where some form of the law is well sorted but none is (2)'s,
+    /// and the shapes of (i) the condition above does not place (each of operand and unit fits
+    /// some argument, but not one form). The point is open (kore.k's ticket KK-UNIT-SHAPE).
+    Other,
+}
+
+/// What a unit attribute's `e` is declared as, for [`unit_shape_of`].
+pub(crate) struct UnitDeclared<'a> {
+    pub sort_parameters_empty: bool,
+    pub argument_sorts: &'a [Sort],
+    pub result_sort: &'a Sort,
+}
+
+/// The symbol `e` of a unit attribute `unit{}(e{}())`: the attribute and `e` applied with no
+/// sort arguments, `e` to no argument.
+fn unit_named(attribute: &Pattern) -> Option<&str> {
+    let Pattern::Application { symbol, arguments } = attribute else {
+        return None;
+    };
+    match arguments.as_slice() {
+        [
+            Pattern::Application {
+                symbol: e,
+                arguments: unit_arguments,
+            },
+        ] if symbol.sort_parameters.is_empty()
+            && e.sort_parameters.is_empty()
+            && unit_arguments.is_empty() =>
+        {
+            Some(e.name.as_str())
+        }
+        _ => None,
+    }
+}
+
+/// The [`UnitShape`] of the declaration `c : argument_sorts -> result_sort` (with sort parameters
+/// where `sort_parameters_empty` does not hold) carrying `attributes`. `declared` gives the
+/// declaration of a unit attribute's `e` (`None` where it is declared nowhere), and
+/// `below(a, b)` whether `a` is below `b` in the closed subsort relation. kore.k reads the same
+/// split at `unitOf` (its rules `t100-unit-undeclared-no-law` and `t100-unit-shape-no-form`).
+pub(crate) fn unit_shape_of<'a>(
+    sort_parameters_empty: bool,
+    argument_sorts: &'a [Sort],
+    result_sort: &'a Sort,
+    attributes: &'a Attributes,
+    declared: impl Fn(&str) -> Option<UnitDeclared<'a>>,
+    below: impl Fn(&Sort, &Sort) -> bool,
+) -> UnitShape<'a> {
+    let units: Vec<&'a Pattern> = attributes
+        .0
+        .iter()
+        .filter(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "unit")
+        })
+        .collect();
+    // The attributes but those naming a symbol declared nowhere.
+    let named: Vec<&'a Pattern> = units
+        .iter()
+        .copied()
+        .filter(|attribute| unit_named(attribute).is_none_or(|e| declared(e).is_some()))
+        .collect();
+    if named.is_empty() {
+        return UnitShape::NoUnit;
+    }
+    if let ([attribute], true) = (units.as_slice(), sort_parameters_empty)
+        && argument_sorts.len() == 2
+        && argument_sorts.iter().all(|sort| sort == result_sort)
+        && let Some(e) = unit_named(attribute)
+        && let Some(unit) = declared(e)
+        && unit.sort_parameters_empty
+        && unit.argument_sorts.is_empty()
+        && unit.result_sort == result_sort
+    {
+        return UnitShape::Law {
+            unit: e,
+            sort: result_sort,
+        };
+    }
+    // (2) (i)'s sufficient condition, on the attributes that name a declared symbol: some
+    // argument sort is the sort, or above it.
+    let fits = |sort: &Sort| {
+        argument_sorts
+            .iter()
+            .any(|argument| argument == sort || below(sort, argument))
+    };
+    if let ([attribute], true) = (named.as_slice(), sort_parameters_empty)
+        && let Some(e) = unit_named(attribute)
+    {
+        // A unit whose sort is not read (declared with sort parameters or arguments) fits, so it
+        // decides nothing.
+        let unit_fits = declared(e).is_none_or(|unit| {
+            !(unit.sort_parameters_empty && unit.argument_sorts.is_empty())
+                || fits(unit.result_sort)
+        });
+        if !(fits(result_sort) && unit_fits) {
+            return UnitShape::Void;
+        }
+    }
+    UnitShape::Other
+}
+
+/// The [`UnitShape`] of `symbol`'s one declaration in `declarations`' definition, read with the
+/// definition's declarations and written subsort relation ([`Declarations::below`]); `None`
+/// where `symbol` is not declared exactly once.
+#[must_use]
+pub fn unit_shape<'a>(declarations: &Declarations<'a>, symbol: &str) -> Option<UnitShape<'a>> {
+    let ((declared, result_sort, attributes), argument_sorts) =
+        declarations.sole_with_arguments(symbol)?;
+    Some(unit_shape_of(
+        declared.sort_parameters.is_empty(),
+        argument_sorts,
+        result_sort,
+        attributes,
+        |e| {
+            declarations
+                .sole_with_arguments(e)
+                .map(|((unit, result_sort, _), argument_sorts)| UnitDeclared {
+                    sort_parameters_empty: unit.sort_parameters.is_empty(),
+                    argument_sorts,
+                    result_sort,
+                })
+        },
+        |sub, sup| declarations.below(sub, sup),
+    ))
+}
+
 /// The symbols the modules of `modules` declare exactly once, without sort parameters.
 fn declared<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
     let mut once: BTreeMap<&str, Option<Declared<'a>>> = BTreeMap::new();
@@ -317,34 +459,28 @@ fn laws_of<'a>(declarations: &BTreeMap<&'a str, Declared<'a>>, hooked: bool) -> 
     declarations
         .iter()
         .filter_map(|(&symbol, declaration)| {
-            let sort = declaration.result_sort;
-            if declaration.hooked != hooked
-                || declaration.argument_sorts != [sort.clone(), sort.clone()].as_slice()
-            {
+            if declaration.hooked != hooked {
                 return None;
             }
-            let mut units = declaration.attributes.0.iter().filter(
-                |attribute| matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "unit"),
-            );
-            let (Some(Pattern::Application { arguments, .. }), None) = (units.next(), units.next())
-            else {
+            // Only the law's own shape is read here; the subsort relation decides between (2)'s
+            // other shapes alone.
+            let UnitShape::Law { unit, sort } = unit_shape_of(
+                true,
+                declaration.argument_sorts,
+                declaration.result_sort,
+                declaration.attributes,
+                |e| {
+                    declarations.get(e).map(|unit| UnitDeclared {
+                        sort_parameters_empty: true,
+                        argument_sorts: unit.argument_sorts,
+                        result_sort: unit.result_sort,
+                    })
+                },
+                |_, _| false,
+            ) else {
                 return None;
             };
-            let [Pattern::Application { symbol: e, arguments: unit_arguments }] =
-                arguments.as_slice()
-            else {
-                return None;
-            };
-            let unit = declarations.get(e.name.as_str())?;
-            (e.sort_parameters.is_empty()
-                && unit_arguments.is_empty()
-                && unit.argument_sorts.is_empty()
-                && unit.result_sort == sort)
-                .then_some(UnitLaw {
-                    symbol,
-                    unit: e.name.as_str(),
-                    sort,
-                })
+            Some(UnitLaw { symbol, unit, sort })
         })
         .collect()
 }
