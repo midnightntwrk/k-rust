@@ -1,11 +1,12 @@
 # Where kore.k owes a value, by program: native/tools/boundary.ts's verdict on each program's text and
 # start (DECISIONS.md, 2026-12-09; tracker 3.11 Q12). Written by native/tools/expect.ts (rule BOUNDARY);
-# do not edit it by hand. A program outside accepts unsupported(_) and open(_) beside its recorded end
-# in each of its documents (but at a recorded refused end); inside and unjudged ones state the end alone.
+# do not edit it by hand. A program outside accepts unsupported(_) and, for S a non-empty set of open points
+# the registry leaves undecided, open(S) beside its recorded end in each of its documents (but at a recorded
+# refused end; expect.ts's ACCEPTED_ANSWERS); inside and unjudged ones state the end alone.
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1595; inside 884, outside 443, unjudged 268.
+# Programs: 1598; inside 886, outside 444, unjudged 268.
 
 checker = "kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8245,6 +8246,14 @@ id = "native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-ste
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c5801-n1wit-t829-marks-width-signed"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5803-n1wit-t427-out-of-range-literal"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c581-collslice-t356-range-off-range"
 verdict = "inside"
 
@@ -8278,6 +8287,15 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-way) at C59-H3-KEQ-UNDECIDED#5: Lblc" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C59-H3-KEQ-UNDECIDED#4: SortS{}, Lblgo, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c5960-sentclass-attr-inj-bound-decides"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (apart) at C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES#3: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES#3: SortE{}, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (forall) at C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES#12" },
 ]
 
 [[program]]

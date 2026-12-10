@@ -1507,7 +1507,10 @@ pub(crate) trait KillCells {
     /// `run --full` asks each of its cells with (module docs), the same tier-1 store, outcome
     /// context, floor of polls, records and memos, so it is the cell `run --full` gives, the
     /// record of a live one is written as `run --full` writes it, and a later ask is served
-    /// from it. A program that is no candidate (not comparable) has no cell of the matrix and
+    /// from it. A waived program (at its `reaches`, or judged by its ruling) is in no O: its cell
+    /// is the waived phase's over it alone (`Search::waived_alone`), a kill where the phase
+    /// kills and unknown where the ruling cannot judge the difference, as `run --full`'s row
+    /// gives it. A program that is no candidate (not comparable) has no cell of the matrix and
     /// is read as [`KillCell::Agree`], as the full matrix reads it, with no call.
     ///
     /// In a flow that declares `[[projection]]` the row is also judged under each listed
@@ -1539,8 +1542,16 @@ pub(crate) trait KillCells {
             && row["killed_by"]
                 .as_array()
                 .is_some_and(|killers| killers.iter().any(|killer| killer == program));
+        // A waived or ruled program's difference the ruling cannot judge is no kill and no
+        // agreement, as the kill matrix reads it (`report::row_kill_cells`).
+        let undecided = ["waiver_undecided", "ruled_undecided"].iter().any(|key| {
+            row[*key]
+                .as_array()
+                .is_some_and(|programs| programs.iter().any(|undecided| undecided == program))
+        });
         let cell = match entry.map(|entry| &entry["outcome"]) {
             _ if killed => KillCell::Kill,
+            _ if undecided => KillCell::Unknown,
             Some(outcome) if outcome == "agree" || outcome == "distinguish" => KillCell::Agree,
             _ => KillCell::Unknown,
         };
@@ -1609,14 +1620,14 @@ impl KillCells for Session<'_, '_, '_> {
     }
 
     fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
-        // A waived program is no cell of the matrix: only the first-kill search's waived phase
-        // runs it ([`Search::waived_kill`]).
-        let candidate = self
-            .search
-            .position(program)
-            .filter(|c| *c < self.search.waived_from);
-        let stated = candidate.is_none() && self.search.stated_at_parse(program);
-        if candidate.is_none() && !stated {
+        // A waived program (one whose waiver holds at its `reaches`, or one judged by its
+        // ruling) is in no O: its cell is the waived phase's ([`Search::waived_kill`]), which
+        // `run --full` runs on every row (DEEPREVIEW K015, K020).
+        let position = self.search.position(program);
+        let waived = position.filter(|c| *c >= self.search.waived_from);
+        let candidate = position.filter(|c| *c < self.search.waived_from);
+        let stated = position.is_none() && self.search.stated_at_parse(program);
+        if candidate.is_none() && waived.is_none() && !stated {
             return Ok(None);
         }
         let entry = &self.list.mutations[mutation];
@@ -1635,6 +1646,35 @@ impl KillCells for Session<'_, '_, '_> {
         // and never runs it, so it has no cell of it.
         if stated && !resolution.as_ref().is_ok_and(ResolvedMutation::reparses) {
             return Ok(None);
+        }
+        if let Some(waived) = waived {
+            // The waived phase over this program alone: a selection of it, whose O is empty, so
+            // the row is the phase's (`Search::waived_alone`), its floor of polls the search's
+            // (taken once, at its start) and its verdict on the program the one a `run --full`
+            // row gives it, since the phase judges each waived program by its own run. A row the
+            // phase does not judge (a mutant that parses the cases again, or leaves programs
+            // out) is the empty O's `no-comparable-program`, as `run --full` runs no waived
+            // program on it: no cell.
+            let (schedule, selection) = (self.search.schedule, self.search.selection.take());
+            self.search.schedule = ScheduleMode::Full;
+            self.search.selection = Some(Selection {
+                candidates: BTreeSet::from([waived]),
+                // The phase's selection is this one program for every mutation, so no row
+                // narrows it further.
+                per_row: None,
+                ids: vec![program.to_owned()],
+                outside: BTreeSet::new(),
+            });
+            let (row, corpus_error) = self.search.search_one(entry, resolution);
+            self.search.schedule = schedule;
+            self.search.selection = selection;
+            if corpus_error || row.get("cache_error").is_some() {
+                return Err(row);
+            }
+            if row["reason"] == "no-comparable-program" {
+                return Ok(None);
+            }
+            return Ok(Some(row));
         }
         if let Some(candidate) = candidate
             && self.workers > 1

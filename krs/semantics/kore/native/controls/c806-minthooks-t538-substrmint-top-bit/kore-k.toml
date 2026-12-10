@@ -2,7 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
@@ -14,9 +14,10 @@
 #   BE; go and c apart; and the one rewrite axiom go => c(len(sm(i2b(200, 0, BE), 150p8, 180p8))). The
 #   run starts at go.
 #   The values. i2b(200, 0, BE) is 200 zero bytes (kk:t180-int2bytes-length (2)). 150p8 and 180p8 are
-#   above 2^7 - 1, so each is kk:t427-mint-literal-width's out-of-range point, which the registry decides
-#   (mint-literal-out-of-range, residue): the machine integers of 8 bits whose unsigned values are 150
-#   and 180, their signed values -106 and -76.
+#   in 2^7 <= v < 2^8, half-range literals, which kk:t427-mint-literal-width (9) leaves to another entry
+#   (not its out-of-range point (5)). kk:t810-mint-carrier (settled, d2fe22cba4) names each under every
+#   reading of t427: the machine integers of 8 bits whose unsigned values are 150 and 180, their signed
+#   values -106 and -76 (DEEPREVIEW K105; N1WIT, 2026-12-11).
 #   - sm at bounds 150p8 and 180p8: how an MInt bound is read is kk:t538-bytes-mint-signedness's point,
 #     which the registry decides (bytes-mint-argument-signedness, default unsigned; kore.k rule
 #     t538-bytes-mint-unsigned): the bounds are 150 and 180. The operation is then the Int substring at
@@ -28,11 +29,9 @@
 #   guard and the host read one integer (bMIntCall). Under t538's signed reading the start is -106 < 0,
 #   #Bottom (2137): no value, and the end is {} (t538-signed-taken; argued, the mutant not run on this
 #   control; c750 is its measured killer).
-#   The strict end. Both points move the end: under t427's no-value the literals have no value and
-#   neither has the right side; under t538's signed the end is {} (above). So the strict end is open on
-#   kk:t427-mint-literal-width and kk:t538-bytes-mint-signedness, and the default end {c(30)} follows
-#   from the registry's decided readings (rows mint-literal-out-of-range, residue, and
-#   bytes-mint-argument-signedness, unsigned, kcore/open-points.toml).
+#   The strict end. t538's point moves the end: under its signed reading the end is {} (above). So the
+#   strict end is open on kk:t538-bytes-mint-signedness, and the default end {c(30)} follows from the
+#   registry's decided reading (row bytes-mint-argument-signedness, unsigned, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c806-minthooks-t538-substrmint-top-bit.kore" }
@@ -41,4 +40,4 @@ MODULE = "C806-MINTHOOKS-T538-SUBSTRMINT-TOP-BIT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"30\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"30\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]
