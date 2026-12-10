@@ -48,7 +48,9 @@
 #   What this control tells. Before t827 it killed mutation t537-denominator-sign-unchecked (fR2f at any
 #   nonzero denominator), which t827 rules the meaning of; that mutant is replaced by
 #   t827-canonical-denominator-only-taken (the positive denominator alone), which answers the ticket
-#   KK-WAVE0-S2-FLOAT-POINT-UNREAD here (derived, not measured), a ticket and no kill. The end kills by value a reader that drops
+#   KK-WAVE0-S2-FLOAT-POINT-UNREAD here (derived, not measured). This control is owed (OWED.toml), so
+#   by a8's Q30 (2026-12-09) that ticket kills it wherever the baseline gives this end (derived, not
+#   measured; DEEPREVIEW C007-01). The end kills by value a reader that drops
 #   the denominator's sign (t827-denominator-sign-dropped: 0.5, measured by FLOATSUP5).
 
 [inputs]

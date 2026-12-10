@@ -28,7 +28,7 @@ The values. kk:t562-mint-round (settled), at m of MInt{N2} and the result's widt
 - N1 > N2, m zero-extended: rsixteen(5p8) is 5p16 (t562's third point);
 - P = pw(3p8, 5p8) is 3^5 = 243 < 2^8, the bits 11110011 (kk:t561-mint-pow, settled), standing for
   t562's M = ~MInt 0p8 (eight 1 bits), which as a literal the text writes needs ~MInt or 255p8
-  (t427's point): rfour(P)
+  (a half-range literal, which kk:t810-mint-carrier names): rfour(P)
   keeps the low four bits 0011, 3p4 (truncation drops the top bits whatever they are, t562 (2));
   rsixteen(P) is 243p16, the eight bits above P's zero (a zero extension, not a sign one: the signed
   value of P, -13, is not kept, t562 (3), as at its fourth point);
@@ -45,13 +45,13 @@ What kore.k does inside, and what a t427 kill here means. kore.k hands a nested 
 outer hook as the \dv it writes, "<unsigned>p<width>" (mintDv), and reads that \dv back with the
 literal reader (hookApp's argsOf, litOf, mintIn). P is written \dv{M{Sort8}}("243p8"), and
 2^7 <= 243 < 2^8: a half-range literal, of which t427 (9) says "only one of the two readings of
-"value" gives v: this entry does not rule those literals"; the registry's default
-(mint-literal-out-of-range, residue) settles it, through rule t427-mint-literal-residue. The width is
-not what is at stake: Sort8's name writes 8 (t800 by-name), the suffix's width, and mintIn's guard
-reads only the width and v, so reading the width from the sort would change nothing. Every spelling
-of an 8-bit machine integer whose top bit is 1 is a half-range literal, so under one representation
-of a value no spelling avoids the default. The text's end does not rest on t427: P is a value, not a
-literal. So t427-no-value-taken and t427-rest-taken would move this control's third and fourth places
+"value" gives v: this entry does not rule those literals". kk:t810-mint-carrier (settled, d2fe22cba4)
+names it under every reading of t427, the machine integer whose unsigned reading is 243, and kore.k
+reads it through rule t427-mint-literal-residue, which covers half-range literals as well (DEEPREVIEW
+K105, C025a-01; N1WIT, 2026-12-11: until N1WIT this paragraph credited the registry's t427 default).
+The width is not what is at stake: Sort8's name writes 8 (t800 by-name), the suffix's width, and
+mintIn's guard reads only the width and v, so reading the width from the sort would change nothing.
+The text's end does not rest on t427: P is a value, not a literal, and its spelling is t810's. So t427-no-value-taken and t427-rest-taken would move this control's third and fourth places
 only through kore.k's own re-read of P: such a kill is no evidence about t562's round, nor about
 t427's point (whose killers are c341 and c340).
 A same-width round read as the identity, a value t562 (4) does not name, gives 5p8 at the sixth place

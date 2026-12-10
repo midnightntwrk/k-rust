@@ -412,6 +412,7 @@ t207-rest-taken = ["defaults"]
 t207-free-off-sort-rest-taken = ["defaults"]
 t207-free-below-kitem-rest-taken = ["defaults"]
 t207-free-not-kitem-rest-taken = ["defaults"]
+t207-free-not-kitem-no-value-taken = ["defaults"]
 t405-free-arity-carries-taken = ["hooks"]
 t207-dedup-taken-cellset = ["defaults"]
 t207-rest-taken-cellset = ["defaults"]
@@ -709,11 +710,13 @@ t541-maximal-subparts-taken = ["defaults"]
 t541-rest-taken = ["defaults"]
 t542-rest-taken = ["defaults"]
 # KDBYTES6: decodeBytes' domain guard at UTF-8 and UTF-16, the recogniser of t539's quoted rows; each
-# mutant hands the host bytes outside the ruled domain, so `hooks`. Their classes (k-rust-a8, batch D):
-# t539-utf8-non-shortest-taken is a reading, a version one (../SCHEMA.md 2.2): K names no version of
-# Unicode, and before Version 3.1 the non-shortest forms were decoded (D92 bullet 3). The other two
-# are probes, no reading claimed: t539-utf8-surrogates-taken (killed by c758) and
-# t539-utf16-adjacent-surrogates-taken (killed by c756).
+# mutant hands the host bytes outside the ruled domain, so `hooks`. Their classes: all three are
+# probes, no reading claimed. t539-utf8-non-shortest-taken (killed by c757) was classed a version
+# reading (k-rust-a8, batch D), but t539 is settled for Unicode 18.0, the one version read, and a
+# version point arises only where a version read documents the point differently (../SCHEMA.md 2.2);
+# D92 bullet 3 names the pre-3.1 non-shortest forms and does not say they were decoded (DEEPREVIEW
+# K138). t539-utf8-surrogates-taken (killed by c758) and t539-utf16-adjacent-surrogates-taken
+# (killed by c756).
 t539-utf8-non-shortest-taken = ["hooks"]
 t539-utf8-surrogates-taken = ["hooks"]
 t539-utf16-adjacent-surrogates-taken = ["hooks"]
@@ -758,7 +761,7 @@ t468-any-member-taken-foreign = ["defaults"]
 t468-any-member-taken-mint2bytes = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
-# readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
+# readings, at t468's own class wRand (wRemove without its one-value fact is t787's since Q32 (b)); the family hooks of t775, t781, t787 and t788 are
 # decided by their entries' own rows, rel32, and their mutants are those entries'). A written
 # one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
@@ -983,7 +986,9 @@ hook-eq-equality-rank-blind = ["hooks"]
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-unit-unchecked = ["hooks"]
 # HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places).
-# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
+# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3;
+# since Q30 their tickets at the owed c1617, c1618 and c1620 are kills, so the basis is gone and
+# their restoration, with these rows, is open: MUTATIONS.toml's note, DEEPREVIEW C007-01.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
 # HOOKEQ4: two list values inside a hook's sentence compared whatever the order, against

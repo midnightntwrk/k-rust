@@ -47,7 +47,10 @@ under kk:t397-functional-attribute-alone's functional-axiom, t400's one-value, o
 (the functional pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded
 here), and the end above is the [default_end] under t397's and t400's decided defaults.
 What this control kills. hookkept-library-lemma-kept (MUTATIONS.toml: no lemma dropped) answers
-KK-WHOLETEXT-HOOK-KEPT here, a ticket, so it survives as a value-to-ticket mutant; this control is the
+KK-WHOLETEXT-HOOK-KEPT here, a ticket, so it was recorded a value-to-ticket survivor; since a8's Q30
+(2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and this
+control is owed (OWED.toml), so it kills the mutant by that ticket where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079). This control is the
 measurement that the whole prelude is decided by kore.k (the base, main before HOOKKEPT, answered
 unsupported(KK-WHOLETEXT-HOOK-KEPT)).
 '''

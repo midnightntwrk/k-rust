@@ -26,7 +26,9 @@
 #   (rule t193-hook-eq-sifted keeps F's sentences unread), so no sentence is found false before the
 #   start is read (rule t340-hook-eq-false-text), and the hook's eqTicket is met only at an application
 #   of or. Here none is reached: the mutant steps go to c(false) and ends with that final, against the
-#   no model. c1840 and c1841 tell it apart only by its ticket.
+#   no model. AUDIT4 counted that a kill by value. It is none now: this document is P3_BESIDE (RULED.toml,
+#   p3), which accepts done(_) beside the nomodel end. c1840 (p3 too) and c1841 tell it apart only by
+#   its ticket, and c1841, owed, kills it by Q30 (MUTATIONS.toml; DEEPREVIEW K079).
 
 [inputs]
 DEF = { "$file" = "c4053-audit4-t340-bool-eq-false-unapplied.kore" }
