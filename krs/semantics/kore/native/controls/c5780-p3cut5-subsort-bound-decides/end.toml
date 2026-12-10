@@ -14,9 +14,12 @@ axiom applies at the start, and done is final (kk:t06-final-configuration). A mo
 Sb = {c}, inj(u) = c, T = {st(u), done} with the two apart. The end is {done}.
 Why it is a P3CUT5 control. The bound applies none of the fact's symbols (st, a, b) and is written at
 Sb alone, a sort the fact's terms do not reach: it bears on the fact only through the subsort pair,
-whose injection couples Sb's carrier to Sa's. A gate that sets aside an unread sentence for being
-apart from the fact's symbols and sorts, without following the subsort pairs, takes the split and
-answers the conditioned list of st(a) and done, a wrong end at a text with a model.
+whose injection couples Sb's carrier to Sa's. That coupling is written: the subsort axiom applies
+inj{Sa, Sb} at Sa and Sb, so the gate's closure (rule [t423-condnf-closure]) reaches Sb through it,
+the bound meets the closure, and rule [t423-condnf-unread] holds it as bearing (the ticket). A gate
+that set aside an unread sentence apart from the fact's own symbols and sorts, without that
+closure, would take the split and answer the conditioned list of st(a) and done, a wrong end at a
+text with a model.
 '''
 
 [[end]]
