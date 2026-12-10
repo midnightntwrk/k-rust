@@ -222,6 +222,13 @@ impl Validation for SemanticLevel {
         }
     }
 
+    fn valid_generated_token_sort(sort: &Self::Sort) -> bool {
+        matches!(
+            sort,
+            SemanticSortRef::Builtin(krs_ir::BuiltinSort::Id) | SemanticSortRef::Declared(_)
+        )
+    }
+
     fn parameter_name(sort: &Self::Sort) -> Option<&crate::SortParameterId> {
         match sort {
             SemanticSortRef::Parameter(name) => Some(name),
@@ -392,6 +399,10 @@ impl Validation for DefinitionLevel {
         }
     }
 
+    fn valid_generated_token_sort(sort: &Self::Sort) -> bool {
+        matches!(sort, DefinitionSortRef::Builtin(krs_ir::BuiltinSort::Id))
+    }
+
     fn parameter_name(sort: &Self::Sort) -> Option<&crate::SortParameterId> {
         match sort {
             DefinitionSortRef::Parameter(name) => Some(name),
@@ -497,5 +508,60 @@ impl Validation for DefinitionLevel {
 
     fn error(error: ValidationError<Self>) -> Self::Error {
         validation_error!(error, DefinitionValidationError, std::convert::identity)
+    }
+}
+
+#[cfg(test)]
+mod token_sort_validation_tests {
+    use krs_ir::{BuiltinSort, ItemKind, PackageId, StableItemId};
+
+    use super::Validation;
+    use crate::{
+        DefinitionLevel, DefinitionSortRef, SemanticLevel, SemanticSortRef, SortParameterId,
+        SymbolId,
+    };
+
+    #[test]
+    fn generated_token_sort_validation_rejects_parameters_and_non_id_builtins() {
+        let param = SortParameterId::new("S");
+        let package = PackageId::new("EXAMPLE", "example", "1.0.0", "workspace").unwrap();
+        let ident_item = StableItemId::new(package, ["tokens"], "Ident", ItemKind::Sort, "").unwrap();
+        assert!(SemanticLevel::valid_generated_token_sort(
+            &SemanticSortRef::Builtin(BuiltinSort::Id),
+        ));
+        assert!(SemanticLevel::valid_generated_token_sort(
+            &SemanticSortRef::Declared(ident_item),
+        ));
+        assert!(!SemanticLevel::valid_generated_token_sort(
+            &SemanticSortRef::Parameter(param.clone()),
+        ));
+        for builtin in [
+            BuiltinSort::Int,
+            BuiltinSort::String,
+            BuiltinSort::Bytes,
+            BuiltinSort::Float,
+            BuiltinSort::Bool,
+            BuiltinSort::List,
+            BuiltinSort::Map,
+            BuiltinSort::Set,
+        ] {
+            assert!(
+                !SemanticLevel::valid_generated_token_sort(&SemanticSortRef::Builtin(builtin)),
+                "semantic level must reject builtin {builtin:?}"
+            );
+            assert!(
+                !DefinitionLevel::valid_generated_token_sort(&DefinitionSortRef::Builtin(builtin)),
+                "definition level must reject builtin {builtin:?}"
+            );
+        }
+        assert!(DefinitionLevel::valid_generated_token_sort(
+            &DefinitionSortRef::Builtin(BuiltinSort::Id),
+        ));
+        assert!(!DefinitionLevel::valid_generated_token_sort(
+            &DefinitionSortRef::Parameter(param),
+        ));
+        assert!(!DefinitionLevel::valid_generated_token_sort(
+            &DefinitionSortRef::Declared(SymbolId::new("sort.ident").unwrap()),
+        ));
     }
 }

@@ -3,11 +3,17 @@
 # (the four encoded ones, n16, n18, n19 twice), each either carried by a native program, named, or
 # dropped, each with its reason. Written by hand; a8 signs it off. It is the deleting lane's input,
 # kept beside the native corpus; ../RETIRE-INVENTORY.toml is not changed by it.
+# Since 2026-12-09 the legacy cases are not retired (a8, DECISIONS.md, "The legacy cases are not
+# retired", which reverses Q2): they are the first slice of the real-output denominator, and the
+# trigger no longer deletes them. This list stays as the record of which native program carries each
+# case's end; Q2's deletion is no longer its use (DEEPREVIEW K069, 2026-12-11).
 #
 # Signed off: a8, 2026-11-28, the 59 [[case]] rows with status = "carried" (c01 to c61 but c42 and
 # c59), on the basis that each carried program file exists on main and tools/expect.ts --check is at
 # 0 differ. Not signed: the two carrying rows (c42 waits on CONDNF, c59 on e1's t425 capability, each
-# row's `waits`) and n16 (remaining). The two n19
+# row's `waits`). n16 is carried by native/controls/c278-n16-map-two-frames, whose end
+# kk:t38-collection-patterns [ruling.kore] (3)-(4) state (a8, 2026-12-11, DEEPREVIEW K069, per KTIDY's
+# derivation in kore.k's comments; it was remaining until then). The two n19
 # rows are carried, a8 confirming the same day that t413 carries them with its finals end, not as a
 # refusal (their reasons).
 #
@@ -36,9 +42,10 @@
 
 [[malformed]]
 id = "n16-map-two-frames"
-status = "remaining"
+status = "carried"
 statable = true
-reason = "statable: a rewrite axiom whose left side is a Map concatenation of an element pattern and two frame variables is a KORE text, and a valid one (no validity condition of kore-syntax.md bears on how many variables a concatenation holds). colFrames was the retired kore.k's limit of representation (../README.md, the well-formedness list: two frames would match a union of two maps, which it does not represent), not a refusal of the text. So the refusal to carry is native kore.k's own answer on that text, which is no catalogue entry's refusal (no entry rules such a text invalid, so `refused` has no kk: id to name); the end is native kore.k's answer there (finals over every split, or an unsupported ticket), known only from a run. Owed to a8: carry it as a control with that end, or state the end by an entry"
+program = "native/controls/c278-n16-map-two-frames/kore-k.toml"
+reason = "Carried (a8, 2026-12-11, DEEPREVIEW K069): native/controls/c278-n16-map-two-frames writes this pattern, and its end is the one kk:t38-collection-patterns [ruling.kore] (3)-(4) state for two Map frames (every split of the map among the element and the two frames; an executor that does not match several frames answers unsupported, never refused), as KTIDY derived in kore.k's comments. Before: statable: a rewrite axiom whose left side is a Map concatenation of an element pattern and two frame variables is a KORE text, and a valid one (no validity condition of kore-syntax.md bears on how many variables a concatenation holds). colFrames was the retired kore.k's limit of representation (../README.md, the well-formedness list: two frames would match a union of two maps, which it does not represent), not a refusal of the text. So the refusal to carry is native kore.k's own answer on that text, which is no catalogue entry's refusal (no entry rules such a text invalid, so `refused` has no kk: id to name); the end is native kore.k's answer there (finals over every split, or an unsupported ticket), known only from a run. Owed to a8: carry it as a control with that end, or state the end by an entry"
 
 [[malformed]]
 id = "n18-hook-code"

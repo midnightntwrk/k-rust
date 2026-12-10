@@ -17,9 +17,11 @@ Each division is at a zero divisor, kk:t143-float-special-operands's point zero-
 sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
 The registry decides the point per case (parameter float-zero-divisor, measured; policy per-case):
 - div(-1.0, 0.0), a nonzero dividend: the pick signed-limits, the infinity of the quotient's sign.
-  One of the two operands is negative, so the quotient's sign is negative: the datum the token
-  -Infinity of binary64 writes (1496), one element as a token is (rule
-  t143-zero-divisor-signed-limits), written -Infinityp53x11.
+  One of the two operands is negative, so the quotient's sign is negative: binary64's negative
+  infinite value, which signed-limits names (a8's ruling Q25 (1), 2026-12-11; rule
+  t143-zero-divisor-signed-limits). That the token -Infinity of binary64 (1496) names it is
+  kk:t144-float-comparisons's point float-infinity-token-order, which no sentence settles (t144 (6);
+  Q25 (2)) and the registry decides ends; under it the value is written -Infinityp53x11.
 - div(0.0, -0.0), a zero dividend, and div(NaN, 0.0), a NaN dividend: the pick nan-and-negative-zero,
   a NaN of binary64, which NaN datum not said (rules t143-zero-divisor-nan-and-negative-zero and
   t143-zero-divisor-nan-dividend). ==Float is false wherever an operand is a NaN, whichever NaN datum
@@ -36,7 +38,8 @@ t143-zero-divisor-rest-taken) leaves each quotient a residual of unknown defined
 comparison reads.
 The end rests on the policy's pick signed-limits at div(-1.0, 0.0) and nan-and-negative-zero at the
 other two quotients, so no one pick is the reading it rests on, and `defaults` names the policy
-itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30).
+itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30); it also
+rests on t144's ends, which its token -Infinityp53x11 spells (float-infinity-token-order = ends, Q25).
 The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). The ends
 named under the mutations are the ends under t143's readings at zero-divisor taken alone:
 signed-limits gives c(-Infinityp53x11, true, false), nan-and-negative-zero the unnamed quotient
@@ -56,11 +59,30 @@ A rewrite axiom's right side writes the c term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Joint bearing (a8's ruling of 2026-12-11 at the count-held controls; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+"Where a point bears" and "Which list an assignment gives"), superseding the open set named above and
+STRICTFORM's sentence on Q23 that stood here.
+An id stays in the strict open set only where, under some assignment of the other open points, its
+reading moves the end.
+Where the count is unsettled (kk:t400-ctor-functional's at-least-one, kk:t397-functional-attribute-alone's
+stated-laws-only, kk:t493-injective-attribute-alone's attribute-only), the step writes the c-term and no
+list fixes the finals, under every reading of the other ids.
+kk:t143-float-special-operands and kk:t03-applied-rule-blocks stay: where the count is settled, t143's
+rest leaves a quotient of no value in some models, and t03's readings then part go's being final (the
+strict end above), a difference of definedness, not of naming.
+kk:t290-float-literal-neg-zero leaves: under each of its readings 0.0 and -0.0 name a zero of binary64,
+so every divisor is still a zero and each dividend's kind (nonzero, zero, NaN) is unchanged; t290's
+reading changes only which value a quotient names (the sign of div(-1.0, 0.0)'s infinity), which the
+unnamed list c(div(-1.0, 0.0), eq(..), eq(..)) leaves unnamed and which holds in every model of each
+reading. It moves the end under no assignment of the other ids.
+The strict end is open on {t03, t143, t397, t400, t493}.
+The [default_end] keeps float-zero-literal-sign, on which it rests though the strict open set no longer names
+kk:t290-float-literal-neg-zero, as at c1333-float-minvalue-t525-p1x1.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t290-float-literal-neg-zero", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
-defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

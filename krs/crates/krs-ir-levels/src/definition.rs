@@ -943,7 +943,7 @@ impl DefinitionIr {
                 })?;
             }
         }
-        validate_hook_constructor_requirements(&self.modules)?;
+        validate_hook_constructor_requirements(&self.modules, &subsort_parents)?;
         validate_precedence_order::<DefinitionLevel>(&self.modules)?;
         validate_subsort_order::<DefinitionLevel>(&subsort_parents)?;
         for module in &self.modules {
@@ -2692,6 +2692,7 @@ fn validate_production(
             | ProductionAttribute::Function { .. }
             | ProductionAttribute::Total { .. }
             | ProductionAttribute::Hook { .. }
+            | ProductionAttribute::TokenHook { .. }
             | ProductionAttribute::Alias { .. }
             | ProductionAttribute::Desugar { .. }
             | ProductionAttribute::Token { .. }
@@ -2751,6 +2752,7 @@ fn require_definition_group(
 
 fn validate_hook_constructor_requirements(
     modules: &[DefinitionModule],
+    subsort_parents: &BTreeMap<DefinitionSortRef, Vec<DefinitionSortRef>>,
 ) -> Result<(), DefinitionValidationError> {
     let sorts = modules
         .iter()
@@ -2778,6 +2780,27 @@ fn validate_hook_constructor_requirements(
     crate::ir_validation::validate_hook_constructor_requirements::<DefinitionLevel>(
         &sorts,
         productions,
+    )?;
+    let token_productions = modules.iter().flat_map(|module| {
+        let is_spec = module.is_spec();
+        module
+            .sentences
+            .iter()
+            .filter_map(move |sentence| match sentence {
+                DefinitionSentence::Production(production) => Some((
+                    is_spec,
+                    crate::ir_validation::ProductionView {
+                        result_sort: production.result_sort(),
+                        items: production.items(),
+                        attributes: production.attributes(),
+                    },
+                )),
+                _ => None,
+            })
+    });
+    crate::ir_validation::validate_token_hook_sorts::<DefinitionLevel>(
+        token_productions,
+        subsort_parents,
     )
 }
 
