@@ -326,8 +326,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "program[] (files)"
-meaning = "Programs matched by a glob, each a file or a case document, with what they share."
-keys = ["files", "exclude", "start_sort", "variables", "inputs", "stop_count", "expect"]
+meaning = "Programs matched by a glob, each a file or a case document, with what they share, and optional `scope` (`\"all\"` by default, or `\"compare\"` for differential/reference comparison alone)."
+keys = ["files", "exclude", "start_sort", "variables", "inputs", "stop_count", "expect", "scope"]
 refused_at = "program[0].zz_unknown"
 probe = '''
 [spec]
@@ -341,8 +341,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "program[] (id)"
-meaning = "One program, by id, from a file or a text, with its auxiliary inputs: a table of values by nonempty name, kept as written, never given to the definition nor part of the program digest, which `compare` resolves and sends only to an implementation whose `auxiliary` names them."
-keys = ["id", "file", "text", "start_sort", "variables", "inputs", "auxiliary", "stop_count", "expect"]
+meaning = "One program, by id, from a file or a text, with its auxiliary inputs: a table of values by nonempty name, kept as written, never given to the definition nor part of the program digest, which `compare` resolves and sends only to an implementation whose `auxiliary` names them; and optional `scope` (`\"all\"` by default, or `\"compare\"` for comparison alone)."
+keys = ["id", "file", "text", "start_sort", "variables", "inputs", "auxiliary", "stop_count", "expect", "scope"]
 refused_at = "program \"p\".zz_unknown"
 probe = '''
 [spec]

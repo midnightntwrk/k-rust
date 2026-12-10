@@ -169,6 +169,85 @@ pub fn resolve(
     Ok(Some(manifest))
 }
 
+/// Like [`resolve`], but resolves behavioral domains over only the programs accepted by `keep`,
+/// attaching the resolved membership maps back onto a clone of `manifest` so excluded programs
+/// never trigger baseline runs or pattern queries.
+fn resolve_selected(
+    manifest: &FlowManifest,
+    keep: impl Fn(&crate::manifest::Program) -> bool,
+    sources: PatternSources<'_>,
+    cache: Option<&Path>,
+) -> Result<Option<FlowManifest>, ManifestError> {
+    if manifest.programs.iter().all(&keep) {
+        return resolve(manifest, sources, cache);
+    }
+    let filtered = FlowManifest {
+        programs: manifest
+            .programs
+            .iter()
+            .filter(|program| keep(program))
+            .cloned()
+            .collect(),
+        ..manifest.clone()
+    };
+    let Some(resolved_filtered) = resolve(&filtered, sources, cache)? else {
+        return Ok(None);
+    };
+    let mut out = manifest.clone();
+    for (dst, src) in out
+        .projections
+        .iter_mut()
+        .zip(resolved_filtered.projections)
+    {
+        if let (Some(dst_domain), Some(src_domain)) = (&mut dst.domain, src.domain) {
+            dst_domain.resolved = src_domain.resolved;
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Like [`resolve`], but resolves behavioral domains over verification-scoped programs alone
+/// (`manifest.verification_manifest()`) so `run` and `prune` never execute baselines for
+/// `scope = "compare"` entries. The resolved membership maps are attached back to a clone of
+/// `manifest`, preserving all programs on the returned manifest.
+///
+/// # Errors
+///
+/// Same as [`resolve`].
+pub fn resolve_for_verification(
+    manifest: &FlowManifest,
+    sources: PatternSources<'_>,
+    cache: Option<&Path>,
+) -> Result<Option<FlowManifest>, ManifestError> {
+    resolve_selected(
+        manifest,
+        |program| program.scope.includes_verification(),
+        sources,
+        cache,
+    )
+}
+
+/// Like [`resolve`], but resolves behavioral domains over only the named program `ids` (e.g. from
+/// `run --program` / `--programs-from`), so unselected programs never trigger baseline runs or
+/// pattern queries.
+///
+/// # Errors
+///
+/// Same as [`resolve`].
+pub fn resolve_for_ids(
+    manifest: &FlowManifest,
+    ids: &[String],
+    sources: PatternSources<'_>,
+    cache: Option<&Path>,
+) -> Result<Option<FlowManifest>, ManifestError> {
+    resolve_selected(
+        manifest,
+        |program| ids.iter().any(|id| id == &program.id),
+        sources,
+        cache,
+    )
+}
+
 /// The projections of `manifest` whose behavioral domain is not resolved, by index.
 fn unresolved(manifest: &FlowManifest) -> Vec<usize> {
     manifest

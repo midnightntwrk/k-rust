@@ -1300,11 +1300,13 @@ impl Search<'_, '_> {
         // the ends store's key does not name, and a program never reads them under that set.
         let ends = ends
             .iter()
-            .filter(|(program, _)| {
+            .filter(|(program, end_record)| {
                 stored.contains(program)
-                    && records
-                        .iter()
-                        .any(|(recorded, record)| recorded == program && record.stops.is_none())
+                    && records.iter().any(|(recorded, record)| {
+                        recorded == program
+                            && record.program_id == end_record.program_id
+                            && record.stops.is_none()
+                    })
             })
             .cloned()
             .collect::<Vec<_>>();
@@ -1315,6 +1317,34 @@ impl Search<'_, '_> {
                 "cache_error".into(),
                 json!(format!("cannot write the mutant ends records: {e}")),
             );
+        }
+        // Mirror opted-in `scope = "compare"` programs' ends records into their canonical
+        // per-program store when the selection's context differs (e.g. multi-program `--program`
+        // or `--programs-from` with `[stop]` counts, `[owed]`, or `[ruled]`), keyed by
+        // `program_id` so identical-digest programs with different `stop_count`s stay isolated.
+        if !self.compare_ends.is_empty() {
+            for (program, record) in &ends {
+                if let Some(compare_store) = self.compare_ends.get(&record.program_id) {
+                    if record.polls.cut
+                        && compare_store
+                            .read(identity, program)
+                            .is_some_and(|existing| !existing.polls.cut)
+                    {
+                        continue;
+                    }
+                    if let Err(e) = compare_store.write(
+                        &self.store,
+                        identity,
+                        &mutation.id,
+                        &[(program.clone(), record.clone())],
+                    ) {
+                        row.insert(
+                            "cache_error".into(),
+                            json!(format!("cannot write the mutant ends records: {e}")),
+                        );
+                    }
+                }
+            }
         }
     }
 

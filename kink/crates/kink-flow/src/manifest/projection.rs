@@ -552,6 +552,17 @@ impl ProjectionSection {
         self.definition_count().is_some()
     }
 
+    /// Whether `run` judges mutants under the projection when the flow does not name the
+    /// projections it judges (`[run] projections` absent, [`super::FlowManifest::run_projections`]):
+    /// a projection not marked `run = false` that is a definition-sourced metric, or neither a
+    /// snapshot, a peers projection nor an implementation's metric (which `compare` alone judges).
+    #[must_use]
+    pub fn judged_by_run_by_default(&self) -> bool {
+        self.run
+            && (self.is_definition_metric()
+                || (!self.is_snapshot() && !self.is_peers() && self.kind != ProjectionKind::Metric))
+    }
+
     /// Whether the projection measures a metric that depends on the host, reported only.
     #[must_use]
     pub fn is_host_dependent(&self) -> bool {
@@ -746,6 +757,55 @@ pub(super) fn domains_hold(
                 at("exclude"),
                 "removes every program the domain includes; a domain that holds no case \
                  measures nothing",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every projection `run` judges whose static `domain` is declared must hold at least one
+/// verification-scoped program whenever the flow has any verification-scoped program; otherwise
+/// every case in its domain has `scope = "compare"`, leaving `run` nothing to judge under it.
+pub(super) fn run_domains_hold(
+    projections: &[ProjectionSection],
+    run_projections: Option<&[String]>,
+    programs: &[Program],
+) -> Result<(), ManifestError> {
+    let core: Vec<&Program> = programs
+        .iter()
+        .filter(|program| program.scope.includes_verification())
+        .collect();
+    if core.is_empty() {
+        return Ok(());
+    }
+    for (index, projection) in projections.iter().enumerate() {
+        let Some(domain) = &projection.domain else {
+            continue;
+        };
+        let judged_by_run = match run_projections {
+            None => projection.judged_by_run_by_default(),
+            Some(names) => names.iter().any(|name| name == &projection.name),
+        };
+        if !judged_by_run {
+            continue;
+        }
+        if !core.iter().any(|program| domain.holds(program)) {
+            let fix = if run_projections.is_some() {
+                format!(
+                    "remove `{}` from `[run] projections` or include a verification-scoped program",
+                    projection.name
+                )
+            } else {
+                "add `run = false` to `[[projection]]` or include a verification-scoped program"
+                    .to_owned()
+            };
+            return Err(ManifestError::new(
+                format!("projection[{index}].domain"),
+                format!(
+                    "every program in `{}`'s domain has `scope = \"compare\"`, leaving no \
+                     verification-scoped program for `run`: {fix}",
+                    projection.name
+                ),
             ));
         }
     }
@@ -1356,6 +1416,7 @@ mod tests {
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: super::super::ProgramScope::All,
         }
     }
 

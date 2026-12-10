@@ -36,9 +36,33 @@ pub fn run_front(
     front: &FrontEnd<'_>,
 ) -> (Value, bool) {
     // A behavioral domain the command line's dispatch did not resolve (a caller of this
-    // function) is resolved here, with the front end's pattern list (`crate::domain`).
-    let resolved =
-        match crate::domain::resolve(manifest, front.pattern_sources(), options.cache.as_deref()) {
+    // function) is resolved here, with the front end's pattern list (`crate::domain`):
+    // - `--baselines-only` never evaluates projections, so skip domain resolution;
+    // - `--program` / `--programs-from` resolves only the selected programs (leaving invalid
+    //   selections to `run_session`'s refusal);
+    // - otherwise resolve verification-scoped programs alone so `scope = "compare"` entries never
+    //   trigger baseline runs.
+    let resolved = if mode == RunMode::BaselinesOnly {
+        None
+    } else {
+        let domain_result = if options.selects_programs() {
+            match program_selection(manifest, options, mode) {
+                Ok(Some(ids)) => crate::domain::resolve_for_ids(
+                    manifest,
+                    &ids,
+                    front.pattern_sources(),
+                    options.cache.as_deref(),
+                ),
+                Ok(None) | Err(_) => Ok(None),
+            }
+        } else {
+            crate::domain::resolve_for_verification(
+                manifest,
+                front.pattern_sources(),
+                options.cache.as_deref(),
+            )
+        };
+        match domain_result {
             Ok(resolved) => resolved,
             Err(error) => {
                 let mut document = crate::cli::Verb::Run.manifest_refused(&error);
@@ -46,7 +70,8 @@ pub fn run_front(
                 document["matrix"] = Value::Null;
                 return (front.annotated(document), false);
             }
-        };
+        }
+    };
     let manifest = resolved.as_ref().unwrap_or(manifest);
     run_stored(manifest, list, options, mode, front, true)
 }
@@ -232,6 +257,10 @@ pub(crate) fn run_session(
                     .collect(),
                 ..manifest.clone()
             };
+            &narrowed
+        }
+        None if manifest.has_compare_only_programs() => {
+            narrowed = manifest.verification_manifest();
             &narrowed
         }
         None => manifest,
@@ -582,6 +611,28 @@ pub(crate) fn run_session(
     );
     let support = ClaimSupport::new(spec.validator.baseline());
     let targets = BaselineTargets::new(spec.validator.baseline(), &support);
+    let compare_ends = ends
+        .as_ref()
+        .map(|end_store| {
+            let mut stores = BTreeMap::new();
+            for program in &manifest.programs {
+                if !program.scope.is_compare_only() {
+                    continue;
+                }
+                if let Ok(store) = compare_program_ends_store(
+                    manifest,
+                    &spec,
+                    &cache,
+                    update.execution,
+                    program,
+                ) && store.context_sha256() != end_store.context_sha256()
+                {
+                    stores.insert(program.id.clone(), store);
+                }
+            }
+            stores
+        })
+        .unwrap_or_default();
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -599,6 +650,7 @@ pub(crate) fn run_session(
         mode,
         tier1,
         ends,
+        compare_ends,
         recorded: lock_recorded,
         try_killers,
         store: Store::new(&cache),
@@ -1603,6 +1655,7 @@ pub(crate) fn search_derived(
         mode,
         tier1,
         ends,
+        compare_ends: BTreeMap::new(),
         recorded,
         try_killers: BTreeMap::new(),
         store: Store::new(cache),
@@ -1833,6 +1886,27 @@ pub(crate) fn ends_store(
                 crate::digest::ends_execution_digest(manifest, spec),
             ),
         )
+    })
+}
+
+/// The canonical per-program ends store for a `scope = "compare"` program (`[program]` alone,
+/// empty `[owed]` and empty `[ruled]`), shared by `search` (mirroring multi-program `--program`
+/// / `--programs-from` writes) and `compare --explain`.
+pub(crate) fn compare_program_ends_store(
+    manifest: &FlowManifest,
+    spec: &AdmittedSpec,
+    cache: &Path,
+    execution: crate::digest::ExecutionDigest,
+    program: &crate::manifest::Program,
+) -> Result<MutantEndStore, String> {
+    let narrowed = FlowManifest {
+        programs: vec![program.clone()],
+        ..manifest.clone()
+    };
+    let empty = BTreeSet::new();
+    tier1_store(&narrowed, spec, cache, execution, &empty, Some(&empty)).map(|tier1| {
+        ends_store(&narrowed, spec, cache, Some(&tier1))
+            .expect("a tier-1 store gives an ends store")
     })
 }
 
@@ -2147,15 +2221,25 @@ pub(crate) fn try_killers_map(
         if !list.names(mut_id) {
             return Err(format!("--try: no mutation of the list has id `{mut_id}`"));
         }
-        if !manifest
+        match manifest
             .programs
             .iter()
-            .any(|program| program.id == hint.program)
+            .find(|program| program.id == hint.program)
         {
-            return Err(format!(
-                "--try: no program of the corpus has id `{}`",
-                hint.program
-            ));
+            None => {
+                return Err(format!(
+                    "--try: no program of the corpus has id `{}`",
+                    hint.program
+                ));
+            }
+            Some(program) if program.scope.is_compare_only() => {
+                return Err(format!(
+                    "--try: program `{}` has `scope = \"compare\"` and does not participate in \
+                     `run`",
+                    hint.program
+                ));
+            }
+            Some(_) => {}
         }
         hints.insert(mut_id.to_owned(), hint.program.clone());
     }
