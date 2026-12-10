@@ -31,6 +31,10 @@
 # t207 restamped by T207FREE after DEEPREVIEW Q21 (c) (2026-12-11): its hook-carries reading states FFI.free at a
 # foreign argument sort, and again after Q31 (a): its (2) states the result side (no value where no value K's text
 # allows is of the declared result sort). (3)'s held-open sentence, the one stamped form, is untouched by either.
+# t405's three rows re-reviewed by ENTRIES4 at main b16302e058 (narrow 13ffd840 -> ccaaab5e, moved by 235324de99
+# through ENTRIES3's merge 39dd0919af): the change words where [ruling.kore] (5)'s convention takes its sentences
+# from (those it gives at the library's Map and Set sorts, which t34 and t36 write out), not the reader's test
+# the three rows encode, which reads as before; restamped.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -243,7 +247,7 @@ encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance 
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -251,14 +255,14 @@ encodes = "[ruling.kore] (5)'s reader's test of a cell collection's sort, hooked
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
+narrow = "ccaaab5eaf4c5bba041af0860f529208bbcdc24ceebc532e62ead3be60417735"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
