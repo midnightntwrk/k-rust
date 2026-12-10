@@ -1,11 +1,12 @@
 # The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c, KILLDOC): kink kills a mutant on one only
 # where the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").
 # why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
-# why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that
-# value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 632 (p3 328, ticket-value 304).
+# why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
+# or unwritable), which accepts that end, unsupported(_) and open(_), and refutes every other value, whatever the
+# baseline answers.
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 641 (p3 328, ticket-value 313).
 
-source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)"
+source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
   { program = "native/controls/c102-kerr-t35-implies-kept/kore-k.toml", why = "p3" },
   { program = "native/controls/c103-kerr-t100-parametric/kore-k.toml", why = "p3" },
@@ -54,6 +55,7 @@ programs = [
   { program = "native/controls/c129-t409-nomodel-ids-differ/kore-k.toml", why = "p3" },
   { program = "native/controls/c1290-kdeqoff-hook-eq-false-unapplied/kore-k.toml", why = "p3" },
   { program = "native/controls/c131-kd400-t397-functional-unselected/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c132-kd400-t493-injective-unselected/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1338-t495-described-defined/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1339-worseev-t493-equated-and-form/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c134-kd400-t464-total-unselected/kore-k.toml", why = "ticket-value" },
@@ -61,13 +63,19 @@ programs = [
   { program = "native/controls/c1342-t842-term-bound-exists-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c1345-t836c-t397-functional-replaceat-negative-start/kore-k.toml", why = "p3" },
   { program = "native/controls/c1346-t836c-t397-functional-get-past-end/kore-k.toml", why = "p3" },
+  { program = "native/controls/c135-kd400-one-value-unselected/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1450-kdgaps2-t801-injective-function/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1470-kdgaps-t733-count-overlap/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1580-mintwidth-instance-values/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1581-mintwidth-instance-two-params/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1582-mintwidth-t800-marks-slice/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1583-mintwidth-t800-marks-instance/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1584-mintwidth-t800-marks-binary/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1585-mintwidth-t800-name-agrees/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1586-mintwidth-t800-nat-agrees/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1587-mintwidth-t800-no-marks/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1588-mintwidth-t800-name-only-parts/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1589-mintwidth-t800-name-parts-nat/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1595-mintwidth-t800-nat-only-parts/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml", why = "p3" },
   { program = "native/controls/c1619-hookeqc-t34-list-unit-false-kept/kore-k.toml", why = "p3" },
@@ -201,6 +209,7 @@ programs = [
   { program = "native/controls/c3985-condnfgaps-ctor-plain-splits/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c3990-nomodelset-t409-one-class-unnamed/kore-k.toml", why = "p3" },
   { program = "native/controls/c4001-hook-t468-log-string-defined/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c402-setvar-rhs-both-sides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4023-smalli3-mu-axiom-no-model/kore-k.toml", why = "p3" },
   { program = "native/controls/c4024-smalli3-bottom-axiom-no-model/kore-k.toml", why = "p3" },
   { program = "native/controls/c403-setvar-rhs-only/kore-k.toml", why = "p3" },
@@ -274,6 +283,7 @@ programs = [
   { program = "native/controls/c4380-ctorprem3-unread-ctor-equation-no-model/kore-k.toml", why = "p3" },
   { program = "native/controls/c4381-ctorprem3-nojunk-aside-value-stands/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel/kore-k.toml", why = "p3" },
+  { program = "native/controls/c44-h1-bool-not-literal/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c441-param-other-symbol/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4452-setvar-eq-empty-unapplied/kore-k.toml", why = "p3" },
   { program = "native/controls/c4460-singlesb-t836-c-beside-t210/kore-k.toml", why = "p3" },
