@@ -1001,12 +1001,21 @@ impl Machine {
     "#]].assert_debug_eq(&headlines);
 }
 
+/// `root` applies no function of `base`, so a composed definition would prune `base::Holds` as
+/// unreachable, and a function the definition does not hold has no coverage to check; `keep`
+/// holds it, as a function a definition applies would be held.
 #[test]
 fn a_constructor_another_package_adds_uncovers_a_total_function() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
     package(temporary.path(), "base", BASE, None, "base");
     package(temporary.path(), "root", ROOT, Some("base"), "main");
+    let root_manifest = temporary.path().join("root/Cargo.toml");
+    let kept = fs::read_to_string(&root_manifest).unwrap().replace(
+        "[package.metadata.krs.definitions.main]\n",
+        "[package.metadata.krs.definitions.main]\nkeep = [\"base::Holds\"]\n",
+    );
+    fs::write(&root_manifest, kept).unwrap();
     let manifest = workspace(temporary.path(), &["base", "root"]);
     let (success, lines) = emit(
         target.path(),

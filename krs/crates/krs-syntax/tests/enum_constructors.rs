@@ -916,6 +916,11 @@ enum Good {
     assert!(ok.is_ok(), "unexpected error: {ok:?}");
 }
 
+/// Variant names are compared before any `#[cfg]` is evaluated: a variant's name is its
+/// production's identity (K symbol, precedence-chain entry, reference-projection key), none of
+/// which carries the condition. So the pair is refused although Rust admits it, and the message
+/// says so and names the supported form, two enums under exclusive enum-level conditions
+/// (krs-cli `variant_cfg.rs`, mutually exclusive same-name enums).
 #[test]
 fn duplicate_variant_names_are_rejected_cleanly() {
     for second in ["Add", "r#Add"] {
@@ -934,6 +939,12 @@ enum Dup {{
                 .to_string()
                 .contains("duplicate enum constructor variant name"),
             "unexpected error for `{second}`: {error}"
+        );
+        assert!(
+            error
+                .to_string()
+                .contains("even when their `#[cfg(...)]` conditions exclude each other"),
+            "the message states the limit for `{second}`: {error}"
         );
     }
 }
