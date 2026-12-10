@@ -826,6 +826,10 @@ impl<'a, 'checks> Speller<'a, 'checks> {
     /// Even when spelling fails after the sentence is located in `definition.k`, the resolved
     /// `FlipSentence` metadata (label, module, baseline address, and any rendered occurrences) is
     /// still returned so refused flips keep their `rules` and Rust-spelled condition text.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One pass over a sentence's occurrences, each failure kept beside the sentence."
+    )]
     fn sentence(
         &self,
         modules: &[SemanticModule],
@@ -1883,7 +1887,7 @@ mod tests {
                     item: Some("crate::escape".into()),
                     file: Some("src/lib.rs".into()),
                     line: Some(12),
-                    occurrences: vec![10..20],
+                    occurrences: vec![std::ops::Range { start: 10, end: 20 }],
                 }],
                 edits: Vec::new(),
                 status: FlipStatus::Refused {
@@ -1920,7 +1924,9 @@ mod tests {
                 assert_eq!(reason, "not-judged");
                 assert!(detail.contains("could not slice its source text"));
             }
-            other => panic!("expected Refused, got {other:?}"),
+            other @ kink_flow::flips::Judged::Admitted { .. } => {
+                panic!("expected Refused, got {other:?}")
+            }
         }
     }
 
