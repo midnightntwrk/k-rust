@@ -23,10 +23,13 @@ and then a's one rule gives no successor where its right side denotes nothing, u
 kk:t03-applied-rule-blocks's applied-blocks ({}), or leaves a final under its other reading. So no
 end follows from the text: open on t801 and t03.
 Under injectivity-unless-equated (t801's registry default since KCore's rel53, parameter
-injective-function-symbol-meaning) the attribute states nothing beyond the sentences where k heads
-the left side of a no-claim equation of the theory, and k(b) = \bottom is such a sentence (written,
-no simplification attribute, k(b) on its left); the reading states no value at any argument. So it
-leaves the text the model of injective-word's, k(b) empty.
+injective-function-symbol-meaning), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; DEEPREVIEW
+K024), the attribute states k's no confusion with itself except at a unit cell or a law cell, and k
+carries no unit{}(), assoc{}(), comm{}() or idem{}(): k is one way, as under injective-word. One way
+does not meet k(b) = \bottom: an empty application shares no element with any other. The reading
+states no value at any argument. So it leaves the text the model of injective-word's, k(b) empty.
+(Before rule 5 this paragraph withheld k's injectivity because k heads the equation's left side; the
+end is the same.)
 The end under the decisions. t801's default gives the text a model in which k(b) denotes nothing,
 and t03's default applied-blocks (parameter rule-blocks-with-undefined-result) makes a's one rule,
 whose right side denotes nothing, give no successor: the finals {}. Both defaults bear (unique-output
