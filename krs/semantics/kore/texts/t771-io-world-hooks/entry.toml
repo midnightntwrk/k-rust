@@ -26,7 +26,7 @@ statement = """(1) What holds of all seventeen. Each is declared function, so in
   - #time() is an Int: the current time in seconds since midnight UTC on January 1, 1970, a reading of the clock. Whether it has a value is kk:t787-io-world-results's point.
   - #system(C) is a KItem; no value is stated. #systemResult is declared beside it, and no sentence says that #system's value is one.
   - #mkstemp(T) is an IOFile: a temporary file, opened; no value is stated beyond its sort, and no sentence says that it is a #tempFile.
-  - #remove(P) is total: at every string P it has exactly one value, which is .K (success) or an IOError (failure), and no sentence names which: one unnamed value of those."""
+  - #remove(P) is total: at every string P it has exactly one value, which is .K (success) or an IOError (failure), and no sentence names which: one unnamed value of those. At a declaration of the text's own whose result sort holds neither, kk:t207-hook-result-sort (7) rules ([ruling.kore] (2): under hook-carries no value there; k-rust-a8, 2026-12-11, DEEPREVIEW Q31 (a))."""
 points = [
   { at = "#open(\"f\")", value = "the value of #open(\"f\", \"r+\"), by the library rule" },
   { at = "#open(\"f\", \"r\"), #tell(3)", value = "where each has a value (kk:t787-io-world-results), unstated: an Int (a descriptor, an offset) or an IOError, as the world gives" },

@@ -14,27 +14,55 @@ the functional axiom kompile writes for it, as K's text declares #remove total, 
 go => c(rm("f")). No name is read.
 The value of rm("f"). IO.remove is world-dependent: K's text says #remove deletes a file and gives .K
 or an IOError, and which one is the world's (kk:t771-io-world-hooks (1), (11)); no sentence names the
-element. The written one-value fact states exactly one value at every argument, so rm("f") is one
-element no sentence names (kk:t771-io-world-hooks (11); kk:t296-total-silent-hook (1), (3)): the
-unnamed application, which stands as itself (kore.k section 11, KKWORLD, [t771-remove-unnamed]). The
-sorts change nothing: K's text states no value of the hook at any argument, so the symbol convention
-adds nothing at any sort (kk:t405-hook-attribute [ruling.kore] (2)). go's rule applies at go, and c(rm("f")),
-one element, is its one successor, final (kk:t06-final-configuration). The end is that one final.
-What this control tells. t771-remove-none-unread (no value where none is stated, against t771 (11) and
-t296) gives go no successor under t03's decided default applied-blocks, {}; that is not the unnamed
-value. Before KKWORLD kore.k answered KK-WAVE0-S2-HOOK here.
+element. So K's text states the values #remove may have at every string: one of .K or an IOError.
+The point. (T) : R is not #remove's signature (String) : K: T passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test by its sort hook, R does not, so rm is kk:t207-hook-result-sort's point
+(7), a production of the text's own at sorts at which K's text does not state its hook, with
+#remove's arity, so [ruling.kore] (2)'s arity sentence (DEEPREVIEW Q15) does not bear.
+Under rest the hook states nothing at (7): rm("f") is an element of R or none per interpretation,
+and the written one-value fact makes it exactly one element no sentence names (kk:t296-total-silent-hook
+(1), (3)), the unnamed application. go's rule applies at go, and c(rm("f")), one element, is its one
+successor, final (kk:t06-final-configuration): the end {c(rm("f"))}.
+Under hook-carries, the registry's decided default (parameter hook-at-declared-sort), rm is the
+library operation at its declared signature, and its value is an element of R or there is none
+(kk:t207-hook-result-sort (1)). Every value K's text allows #remove at "f" is .K or an IOError, and R
+holds neither: R has no constructor and no injection from any sort, and no sentence puts an element
+of K or of an IOError sort in it. So the graph at (T) : R holds no pair at "f", and rm("f") has no
+value (kk:t207-hook-result-sort [ruling.kore] (2), its result-side sentence; k-rust-a8, 2026-12-11,
+DEEPREVIEW Q31 (a), C026a-01). The written functional axiom states exactly one value of rm at every
+argument, "f" among them, so no interpretation satisfies both: the text has no model, whatever the
+start and the step. The no model is kk:t207-hook-result-sort's, the entry that rules the absence
+(DEEPREVIEW Q27): the default end nomodel {kk:t207-hook-result-sort}, recorded below as a P3 record.
+The strict end. The two readings part (a final against no model), so the strict end is open on
+kk:t207-hook-result-sort, beside the three points of the count below, which part rest's end.
+What kore.k answers. kore.k reads IO.remove at every signature by [t771-remove-unnamed] and answers
+{c(rm("f"))}, rest's end. kore.k computes no P3, and with no model every done(Fs) holds vacuously, so
+that answer stands beside the record (P3_BESIDE); it is no wrong value here.
+What this control tells. Before DEEPREVIEW Q31 its default end was {c(rm("f"))}, argued from "K's text
+states no value of the hook at any argument", which is false of #remove (t771 (11)). With a nomodel
+end it owes no value, so t771-remove-none-unread (no value where none is named, giving go no
+successor, {}) is no longer killed here; c1121-world-t524-log-remove-unnamed, #remove at K's own
+signature, keeps telling it. Before KKWORLD kore.k answered KK-WAVE0-S2-HOOK here.
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
-Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+This count bears under rest, where the end is {c(rm("f"))}. Under the registry's decided defaults the end is no model (above), which no reading of the three changes: the written functional axiom stands under each; that is the [default_end] below (DEEPREVIEW Q31 (a); STRICTSWEEP's default end was {c(rm("f"))}).
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t207-hook-result-sort", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-finals = ['Lblc{}(Lblrm{}(\dv{SortT{}}("f")))']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+nomodel = ["kk:t207-hook-result-sort"]
+defaults = { hook-at-declared-sort = "hook-carries", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t207-hook-result-sort"]
+under = "default"
+evidence = "argued"
