@@ -1268,8 +1268,8 @@ id = "t423-condnf-unread-sort-dropped"
 misunderstanding = "a sentence no reader takes is taken to bear on the fact a split rests on only where it applies a symbol of the left side or the state, so a sentence that applies none of their symbols but is written at a sort of their terms, which can constrain how many elements the sort has and so which of their terms are one element, does not keep the ticket (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact the fixed theory does not decide, and k-rust-a8's SPLITGATE2 ruling: an unread sentence blocks the split wherever it could bear on the fact). The edit makes the labelled rule t423-condnf-unread (kore.k section 5b) count an unread sentence as bearing only where it applies a symbol of the fact's closure (before CONDNFGAPS it dropped clause (ii), sortsTouch, from the rule's closure test; since CONDNFGAPS every unread sentence bears). native/controls/c1221-ksplitgate3-t423-unread-sort-bears tells it apart from kore.k: its unread axiom, S has at most two elements, applies no symbol and decides by the pigeonhole that e is b's element, so the end is {a}; kore.k answered KK-WAVE0-L3-UNSTATED, and taken, the split on whether e is b's element was made and the answer was the conditioned list of e cut by b and a under their meet (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE3), while c1221's expectation was waived. Since FORCEDEQ kore.k reads c1221's axiom as a carrier bound and records e and b as one set (rules forcedeq-pigeonhole and forcedeq-meet), so c1221 reached {a} with no split and the gate this edit changes was not reached there; c1221's waiver and this mutant's mutation waiver went, and it was recorded a survivor, needing a killer (FORCEDEQ, 2026-12-02; not run). Since FCTICKET (2026-12-05; k-rust-a8's ruling of 2026-12-05) no undecided verdict counts as no clash in FORCEDEQ's consistency test (rule fc-consistent-theory-silent), so no forced pair is recorded at c1221 and the gate is reached there again: kore.k answers KK-WAVE0-L3-UNSTATED (measured, krust krun of the kcompile of FCTICKET's kore.k, answer.ts --expect), c1221's expectation waiver and this mutant's mutation waiver (FLOW.toml, while_waived c1221) are restored, and the mutant's side there is SPLITGATE3's measure (the conditioned list), not re-run: a difference at a waived program, as before FORCEDEQ, with no kill re-measured since. P3CUT5 (2026-12-10) restores the rule's closure test (i) and (ii) (an unread sentence apart from the closure can bear only through no model, P3), so the edit drops (ii), sortsTouch, from the rule as it now stands. Measured at P3CUT5 (kink-flow run --full on c1221, c5780 and the t330 controls, kcompile of P3CUT5's kore.k over CLOSECOUPLE and READHOOK): c1221 agrees (N1E, measured: since FCP3 3ceb74db33 c1221 answers its end {a} with no split, by rules forcedeq-pigeonhole and forcedeq-meet, each of whose -dropped mutants answers the ticket there, so the gate is not reached; unstg5-split-gate-dropped agrees there too), and c5780 (a bound at Sb that applies none of the fact's symbols, Sb in the closure through the written subsort axiom) is unknown, its baseline the ticket and the mutant's answer another. KILLDOC (main a2e3ee9d5f: a ruled ticket baseline kills where its document refutes the mutant's value; RULED.toml lists c5780 and c5782 ticket-value): kink-flow run --full on c5780, c5782, c5783, c5784 and c5785 kills it, killed_by c5780 and c5782."
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool sortsTouch(Sy, P, Ss)\n       orBool unreadBears(Us, Sy, Fs, Ss)"
-  replace = "rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)\n    => intersectSet(symsIn(P), Fs) =/=K .Set\n       orBool unreadBears(Us, Sy, Fs, Ss)"
+  find = "rule [t423-condnf-unread]: unreadBears(ListItem(unreadSen(_, _:KorePattern, _, senInfo(Gs, Ts, _, V:Bool, _))) Us, Sy, Fs, Ss)\n    => intersectSet(Gs, Fs) =/=K .Set\n       orBool sortsTouch(V, Ts, Ss)\n       orBool unreadBears(Us, Sy, Fs, Ss)"
+  replace = "rule [t423-condnf-unread]: unreadBears(ListItem(unreadSen(_, _:KorePattern, _, senInfo(Gs, _, _, _, _))) Us, Sy, Fs, Ss)\n    => intersectSet(Gs, Fs) =/=K .Set\n       orBool unreadBears(Us, Sy, Fs, Ss)"
 
 # t423-condnf-unread-apart-set-aside-taken is retired (P3CUT5, 2026-12-10). Its edit restored rule
 # [t423-condnf-unread]'s closure test (i) and (ii), setting aside an unread sentence that meets
@@ -1281,11 +1281,21 @@ misunderstanding = "a sentence no reader takes is taken to bear on the fact a sp
 
 [[mutation]]
 id = "closecouple-coupling-dropped"
-misunderstanding = "the split gate's closure (rule t423-condnf-closure, kore.k section 5b) is taken to follow only the sorts its sentences are written at, as if each sort's carrier could be chosen apart from every other's; a collection sort's carrier is fixed by its element sorts' (kk:t34-collection-values, settled: a SET.Set sort over E is the finite sets of E's elements), so a sentence at E constrains the collections over E and one at a collection constrains its element sorts with no written sentence between them. The edit makes the labelled rule t423-condnf-closure-couple the identity on the closure's sorts (CLOSECOUPLE, 2026-12-10). native/controls/c5783-closecouple-nojunk-element-decides tells it apart from kore.k: E's no-junk sentence with the one generator a makes SL = SET.Set over E two elements, and e, apart from d as c is, is c, so the end is {done}; kore.k puts SL's element sort E in the closure, the no-junk sentence meets it and bears, and kore.k answers KK-WAVE0-L3-UNSTATED; taken, the no-junk sentence meets nothing of the closure and rule t423-condnf-nojunk-apart sets it aside, the split on whether st(e) meets st(c) is taken, and the answer is the conditioned list of st(e) and done, a value against the end at a text with a model (measured on main e1fab83898's kore.k, which has no coupling: kink-flow --baselines-only, does-not-hold). Killer: c5783, whose document records {done}, refuting the mutant's value at the head's ticket (L5PREP4's KILLDOC: a ticket baseline is killed where the document refutes the mutant's value) [premise: collections]. Measured on readhook over main a2e3ee9d5f (RULED.toml lists c5783 ticket-value): kink-flow run --full on c5782, c5783 and c5784 kills it, killed_by c5783"
+misunderstanding = "the split gate's closure (rule t423-condnf-closure, kore.k section 5b) is taken to follow only the sorts its sentences are written at, as if each sort's carrier could be chosen apart from every other's; a collection sort's carrier is fixed by its element sorts' (kk:t34-collection-values, settled: a SET.Set sort over E is the finite sets of E's elements), so a sentence at E constrains the collections over E and one at a collection constrains its element sorts with no written sentence between them. The edit made the labelled rule t423-condnf-closure-couple the identity on the closure's sorts (CLOSECOUPLE, 2026-12-10). Since SENTCLASS that rule also joins the attribute-injection groups (rule sentclass-attr-injection-couples), which this mutation keeps, so the edit now gives the closure no collection sort (cplOf lists none) and leaves the rule as written. native/controls/c5783-closecouple-nojunk-element-decides tells it apart from kore.k: E's no-junk sentence with the one generator a makes SL = SET.Set over E two elements, and e, apart from d as c is, is c, so the end is {done}; kore.k puts SL's element sort E in the closure, the no-junk sentence meets it and bears, and kore.k answers KK-WAVE0-L3-UNSTATED; taken, the no-junk sentence meets nothing of the closure and rule t423-condnf-nojunk-apart sets it aside, the split on whether st(e) meets st(c) is taken, and the answer is the conditioned list of st(e) and done, a value against the end at a text with a model (measured on main e1fab83898's kore.k, which has no coupling: kink-flow --baselines-only, does-not-hold). Killer: c5783, whose document records {done}, refuting the mutant's value at the head's ticket (L5PREP4's KILLDOC: a ticket baseline is killed where the document refutes the mutant's value) [premise: collections]. Measured on readhook over main a2e3ee9d5f (RULED.toml lists c5783 ticket-value): kink-flow run --full on c5782, c5783 and c5784 kills it, killed_by c5783"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-closure-couple]: coupleClose(cpl(At, Hs), Sy, Ss) => coupleNext(cpl(At, Hs), Sy, Ss, Ss |Set couplePart(At, Sy, Hs, Ss))"
-  replace = "rule [t423-condnf-closure-couple]: coupleClose(cpl(_, _), _, Ss) => Ss"
+  find = "rule cplOf(At) => cpl(At, collSortsIn(At, attrIds(At)))"
+  replace = "rule cplOf(At) => cpl(At, .List)"
+
+[[mutation]]
+id = "sentclass-attr-injection-uncoupled"
+misunderstanding = "the split gate's closure (rule t423-condnf-closure, kore.k section 5b) is taken to grow only through sentences and collection sorts, as if a symbol whose one way and one value are held by its attributes alone (kk:t396-ctor-attribute-alone's constructors-unless-equated, kk:t400-ctor-functional's one-value) left its argument sorts' carriers free of its result sort's. Such a symbol injects its arguments' carriers into its result's in every model of the text under those defaults, so a sentence at the result sort can decide whether two arguments are one element, with no sentence applying the symbol. The edit makes rule sentclass-attr-injection-couples list no group: kore.k before SENTCLASS. native/controls/c5960-sentclass-attr-inj-bound-decides tells it apart: w : E -> W carries constructor{}() alone and \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket (W in the closure through E, the sentence at W bearing), and the mutant splits on whether st(b) meets st(a) and answers the conditioned list of two finals, measured at main 65e2bd504e (kink-flow --baselines-only, does-not-hold against the control's document): a value the document refutes (KILLDOC: c5960 is a ruled ticket-value program)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false))
+    => ListItem(SetItem(R) |Set listSet(sortList(As)))'''
+  replace = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, _:KoreSort, false))
+    => .List'''
 
 # t423-condnf-nojunk-base-dropped is retired (P3CUT4, 2026-12-10). Its edit dropped one of the three tests rule
 # [t423-condnf-nojunk-apart] asked beside elemMeets (njBase, njOnlyGens, njReadsAt) before it set
@@ -7111,9 +7121,9 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))'''
   replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), Fa, .Map, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))'''
+    => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), Fa, .Map, At, Sy), senClass(St, At, Sy, Rd))'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill; their
@@ -7128,7 +7138,7 @@ misunderstanding = "a hooked function's equation axiom held also as an equality 
 #     effect of either edit is that a concatenation F's entries in the context's two maps stay as
 #     written where kore.k drops the order sentences (unit and associativity of t34 [ruling.kore]
 #     (2)(b)). Nothing else changes: the sentences themselves, the facts (factsOf, equatedOf, the
-#     SPLITGATE sets unreadSens and readSens) and the matcher (collValues, collMatch over the facts)
+#     SPLITGATE Lists senClass gives) and the matcher (collValues, collMatch over the facts)
 #     read the text, not these maps.
 #   - The maps are read by cxEqs and cxEqualities. Their readers: fnBoundOf (fnBoundEq requires
 #     fnSym, no hook, so a hooked concatenation gives no item either way); hbFalseText and hookApp's
@@ -7244,7 +7254,7 @@ misunderstanding = "two set values read inside a SET hook's own sentence (HOOKEQ
 # read, kore.k before ITEINST2) and t340-ite-sentence-false-taken (rule t340-ite-sentence-false =>
 # false: no ite sentence decided false) are each retired-by-construction (support removal; k-rust-a8's
 # ruling 2 of 2026-12-02 06:25): each leaves the sentence unread, so the symbols it applies stay in
-# unreadSyms's U and their applications answer KK-WAVE0-S2-HOOK-EQ where kore.k gave a value or a
+# cxUnread's U and their applications answer KK-WAVE0-S2-HOOK-EQ where kore.k gave a value or a
 # nomodel, never another value. The final full run confirms it.
 
 [[mutation]]
@@ -8197,8 +8207,8 @@ id = "unstg1-nojunk-generated-dropped"
 misunderstanding = "UNSTG1: the rule t423-condnf-nojunk-generated is removed: a no-junk sentence that meets the split's closed set is held as bearing on the split's fact even where it has a base, no over-count and its sort in the set, as if a sentence stating only that every element of S is a generator's value could decide whether one ground term meets another. By meaning it cannot: cutting S's carrier to the elements the generators build keeps every ground term's value and every other sentence, so the sentence adds no fact and removes no model (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)). Expected killer native/controls/c99-kerr-t100-unit-unruled: under the rule its conditioned list; removed, unsupported(\"KK-WAVE0-L3-UNSTATED\"). A ticket is no kill (a8's OVERASK): survivor, needs killer (UNSTG1, 2026-12-02)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    requires njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
-  replace = '''    requires false andBool njAt(P) andBool elemMeets(Sy, P, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+  find = '''    requires njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+  replace = '''    requires false andBool njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
 
 # t192-nojunk-empty-dropped is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the
@@ -8238,9 +8248,9 @@ misunderstanding = "UNSTG2: the rule t423-condnf-cc-open is removed: where a con
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => ccVerdict(Cx, L, T) ==K ccOpen
-       andThenBool notBool unreadBearsOn'''
+       andThenBool notBool gateBears'''
   replace = '''    => false andThenBool ccVerdict(Cx, L, T) ==K ccOpen
-       andThenBool notBool unreadBearsOn'''
+       andThenBool notBool gateBears'''
 
 [[mutation]]
 id = "unstg2-cc-meets-dropped"
@@ -8317,11 +8327,11 @@ id = "unstg5-split-gate-dropped"
 misunderstanding = "UNSTG5: the split gate's test of an unread sentence (rule t423-condnf-unread) is dropped: no sentence kore.k does not read blocks a split, whatever it bears on. By meaning the loosening of k-rust-a8's ruling of 2026-12-02 (UNSTG4 (4)) lets through only a sentence that bears on which branch's condition holds; one that could deny every model is a whole-text question (b), and a conditioned list is no end of a text with no model. Expected killers were native/controls/c3571-condnfnarrow-nojunk-no-base-nomodel and c3573-condnfnarrow2-nojunk-three-apart-nomodel, whose ends are nomodel {t192} and where the unread no-junk sentence is what leaves no model; measured once (UNSTG6: krust 48414cea98 krun on mac-worker of the mutant's own kcompile, scratch branch m-unstg5-1 at 19cbc331c6, answer.ts --expect), both still answer unsupported(\"KK-WAVE0-L3-UNSTATED\") dropped (which rule keeps the ticket there is not identified; for a8), no kill (survivor, needs killer: its one differing program is waived); native/controls/c1221-ksplitgate3-t423-unread-sort-bears answers a conditioned list dropped against its end {a} (kore.k: the ticket, waived), a kill by value at a waived program, as t423-condnf-unread-sort-dropped's (FLOW.toml, while_waived c1221). Ruling (a)'s case (a branch's own steps applying the unread sentence) has no killer here: a sentence kore.k does not read puts its symbols in unreadSyms, and the evaluation answers KK-EQ-OFF-FORM at any application of them (uncoveredBy's first rule), so a branch that would apply it ends at a ticket; a read constructor equation applied in a branch gives its value or stands (rule [t12-ctor-equation-undecided]), denoting its own element in every model (argued, not measured; for a8). UNSTG7B (main's merge): the edit's find follows main's rule, which since CONDNFGAPS holds every unread sentence left in the gate's List as bearing; since main's FORCEDEQ c1221 reaches {a} with no split (its waiver gone), so the gate this edit drops is not reached there and the kill at c1221 no longer stands: survivor, needs killer (not run). FCTICKET (2026-12-05): no forced pair is recorded at c1221 any more (rule fc-consistent-theory-silent), c1221 reaches the gate and answers KK-WAVE0-L3-UNSTATED again under its expectation waiver, so dropped the gate would split there as at UNSTG6 (by the rules, not run); no mutation waiver for this mutant is restored, and its status is unchanged until it is measured. P3CUT5 (2026-12-10; the find follows rule t423-condnf-unread as it now stands, its closure test): measured (kink-flow run --full on c1221, c5780 and the t330 controls), c1221 agrees dropped (N1E, measured: since FCP3 3ceb74db33 c1221 answers {a} with no split, by rules forcedeq-pigeonhole and forcedeq-meet, so the gate is not reached), and c5780 (an unread bound at Sb, in the closure through the written subsort axiom) is unknown, its baseline the ticket and the mutant's answer another. KILLDOC (main a2e3ee9d5f): kink-flow run --full on c5780, c5782, c5783, c5784 and c5785 kills it, killed_by c5780, c5782, c5783 and c5784"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, P:KorePattern, _)) Us, Sy, Fs, Ss)
-    => intersectSet(symsIn(P), Fs) =/=K .Set
-       orBool sortsTouch(Sy, P, Ss)
+  find = '''  rule [t423-condnf-unread]: unreadBears(ListItem(unreadSen(_, _:KorePattern, _, senInfo(Gs, Ts, _, V:Bool, _))) Us, Sy, Fs, Ss)
+    => intersectSet(Gs, Fs) =/=K .Set
+       orBool sortsTouch(V, Ts, Ss)
        orBool unreadBears(Us, Sy, Fs, Ss)'''
-  replace = '''  rule [t423-condnf-unread]: unreadBears(ListItem(stated(_, _:KorePattern, _)) Us, Sy, Fs, Ss)
+  replace = '''  rule [t423-condnf-unread]: unreadBears(ListItem(unreadSen(_, _:KorePattern, _, _)) Us, Sy, Fs, Ss)
     => unreadBears(Us, Sy, Fs, Ss)'''
 
 [[mutation]]
