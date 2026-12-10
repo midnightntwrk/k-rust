@@ -47,6 +47,9 @@ Standalone constructors are structs annotated with `#[k::constructor(sort = ...,
 Constructor families put `#[k::constructors(sort = ..., result = ...)]` (readable) or `#[k::constructors(sort = ..., reference)]` on an enum and attach syntax to its variants; every variant constructs `sort` itself, and the enum is not a sort.
 A family whose productions need a sort of their own declares that sort in `k::sorts!`, for example `Freezer: KItem;` (every sort is a `KItem` anyway, [declared or not](#framework-and-builtin-sorts)), and names it with `sort = Freezer`.
 The family form is preferred when a closed set of alternatives shares an open result sort; the standalone form remains useful for declarations owned independently.
+A variant may carry `#[cfg(...)]`, which removes its production where the condition is false.
+A family's variant names must be distinct even when their conditions exclude each other, as in `#[cfg(a)] Foo` beside `#[cfg(not(a))] Foo`, which Rust admits: the name is the production's identity (its K symbol, its entry in a precedence chain), and none of these carries the condition.
+To vary a variant by configuration, declare the enum twice under exclusive `#[cfg(...)]` conditions on the enum.
 
 ## Helper attributes
 
