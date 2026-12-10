@@ -552,6 +552,17 @@ impl ProjectionSection {
         self.definition_count().is_some()
     }
 
+    /// Whether `run` judges mutants under the projection when the flow does not name the
+    /// projections it judges (`[run] projections` absent, [`super::FlowManifest::run_projections`]):
+    /// a projection not marked `run = false` that is a definition-sourced metric, or neither a
+    /// snapshot, a peers projection nor an implementation's metric (which `compare` alone judges).
+    #[must_use]
+    pub fn judged_by_run_by_default(&self) -> bool {
+        self.run
+            && (self.is_definition_metric()
+                || (!self.is_snapshot() && !self.is_peers() && self.kind != ProjectionKind::Metric))
+    }
+
     /// Whether the projection measures a metric that depends on the host, reported only.
     #[must_use]
     pub fn is_host_dependent(&self) -> bool {
@@ -772,13 +783,7 @@ pub(super) fn run_domains_hold(
             continue;
         };
         let judged_by_run = match run_projections {
-            None => {
-                projection.run
-                    && (projection.is_definition_metric()
-                        || (!projection.is_snapshot()
-                            && !projection.is_peers()
-                            && projection.kind != ProjectionKind::Metric))
-            }
+            None => projection.judged_by_run_by_default(),
             Some(names) => names.iter().any(|name| name == &projection.name),
         };
         if !judged_by_run {

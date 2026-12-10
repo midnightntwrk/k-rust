@@ -2262,13 +2262,7 @@ impl FlowManifest {
         match &self.run_projections {
             None => all
                 .into_iter()
-                .filter(|projection| {
-                    projection.run
-                        && (projection.is_definition_metric()
-                            || (!projection.is_snapshot()
-                                && !projection.is_peers()
-                                && projection.kind != ProjectionKind::Metric))
-                })
+                .filter(ProjectionSection::judged_by_run_by_default)
                 .collect(),
             Some(names) => names
                 .iter()
