@@ -34,10 +34,17 @@ under t290's rest that literal may denote the other zero of its format, so t290 
 and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
 native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated. A sentence above that
 says t290 does not bear speaks of the operands' literals, not of the end's spelling.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+gives"), superseding the open set above: abs at the literal's zero is one datum under every reading of abs-zero and
+of t290, so the unnamed application c(abs(1.0e-50f)), the text's own literal inside it, denotes the
+end in every model;
+naming a value alone parts nothing, so the strict end is that list, and the
+[default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+differs from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t290-float-literal-neg-zero"]
+finals = ['Lblc{}(Lblabs{}(\dv{SortF{}}("1.0e-50f")))']
 
 [default_end]
 defaults = { float-abs-zero = "abs-positive-zero", float-zero-literal-sign = "written-sign" }

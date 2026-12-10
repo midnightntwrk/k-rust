@@ -38,11 +38,23 @@ label of the registry row rangemap-choice-key-or-range, and the mutation
 t469-choice-key-or-range-choice-range-taken-non-int, which leaves the verdict open there, gives the end
 conditioned on which range is chosen.
 The end: the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))).
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+gives"), superseding the open set above: under every reading of t469 and t716 the two finals W1, t(ch(M)) cut by
+t("x"), and W2, u under \ceil(\and(t("x"), t(ch(M)))), denote the end in every model: under choice-key
+W2's predicate is bottom, under choice-range either may hold (../SCHEMA.md 2.3, CONDNF);
+naming a value alone parts nothing, so the strict end is that list, and the
+[default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+differs from it by meaning (EXACT_STRICT_DEFAULT).
+The default end rests on choice-key alone (the apart holds under every reading of t716), so its
+defaults name rangemap-choice-key-or-range only.
 '''
 
 [[end]]
-open = ["kk:t469-rangemap-element-choice-writings", "kk:t716-rangemap-choice-which-key"]
+finals = [
+  '''\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), \not{SortS{}}(Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x")))))''',
+  '''\and{SortS{}}(Lblu{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x"))))))''',
+]
 
 [default_end]
 finals = ['''Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))))''']
-defaults = { rangemap-choice-key-or-range = "choice-key", rangemap-choice-which-key = "rest" }
+defaults = { rangemap-choice-key-or-range = "choice-key" }

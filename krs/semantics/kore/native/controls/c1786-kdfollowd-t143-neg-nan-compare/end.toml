@@ -34,10 +34,16 @@ the ticket of a hook at an unnamed argument (KK-WAVE0-S2-HOOK-ARG). A host --Flo
 of its own choosing. c980-kdweaker-keq-neg-nan-number rests on the same decided reading but cannot
 tell the two apart while its expectation is waived (KK-UNNAMED-DATA): ==K over the unnamed NaN is the
 unnamed application under both.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+gives"), superseding the open set above: neg is total, so under every reading of neg-nan the unnamed application
+c(eq(neg(NaN), neg(NaN))) denotes the end in every model, neg-nan's c(false) included;
+naming a value alone parts nothing, so the strict end is that list, and the
+[default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+differs from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = "kk:t143-float-special-operands"
+finals = ['Lblc{}(Lbleq{}(Lblneg{}(\dv{SortF{}}("NaN")), Lblneg{}(\dv{SortF{}}("NaN"))))']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("false"))']

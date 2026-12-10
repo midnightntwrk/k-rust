@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2132-choicekeys-t716-same-keys-two-maps.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane CHOICEKEYS: RANGEMAP.choice at two different range maps that bind the same keys, compared; the
@@ -32,6 +31,11 @@
 #   to same under the predicate (W2), and same is final. Under t716-value-order-taken the one final is same.
 #   Before lane CHOICEKEYS kore.k answered KK-WAVE0-L3-UNSTATED here (krust krun, 2026-11-30).
 #   The end: the two finals, in CONDNF's normal form.
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: under every reading of t469 and t716 the two finals above fix
+#   the end in every model, least-first's and value-order's (one key at both maps, so W1's cut is bottom)
+#   and choice-range's (a range of each map) alike; naming a value alone parts nothing, so the strict end
+#   is those two finals, the default-mode end as well, and it is not repeated.
 
 [inputs]
 DEF = { "$file" = "c2132-choicekeys-t716-same-keys-two-maps.kore" }

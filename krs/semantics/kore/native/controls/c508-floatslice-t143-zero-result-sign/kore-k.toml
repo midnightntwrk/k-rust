@@ -39,6 +39,13 @@
 #   float-zero-literal-sign) and t143's per-case policy (row float-zero-result-sign). The policy picks
 #   signed-limits at sub(1.0, 1.0) and nan-and-negative-zero at add(-0.0f, -0.0f), so no one pick is the
 #   reading this end rests on, and `defaults` names the policy itself (k-rust-a8, 2026-11-30).
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: each result is a zero under every reading of zero-result-sign and of t290
+#   (1556-1559), so the unnamed applications c(sub(1.0, 1.0), add(-0.0f, -0.0f)), the text's own literals
+#   inside them, denote the end in every model;
+#   naming a value alone parts nothing, so the strict end is that list, and the
+#   [default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+#   differs from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c508-floatslice-t143-zero-result-sign.kore" }

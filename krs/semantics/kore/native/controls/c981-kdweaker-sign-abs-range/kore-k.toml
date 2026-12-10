@@ -58,6 +58,13 @@
 #   t90-out-of-range-literal-rest-taken) gives that unnamed application again; rest at abs-infinity
 #   (t143-abs-infinity-rest-taken) an unnamed sign; a hook that does not read the literal as the
 #   infinity it names keeps its ticket, KK-WAVE0-S2-FLOAT-RANGE.
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: sign and abs are total, so under every reading of t90's out-of-range-literal
+#   and of abs-infinity the unnamed application c(sign(abs(1.0e39f))), as the rest reading above has it,
+#   denotes the end in every model, overflow-to-infinity's c(false) included;
+#   naming a value alone parts nothing, so the strict end is that list, and the
+#   [default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+#   differs from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c981-kdweaker-sign-abs-range.kore" }

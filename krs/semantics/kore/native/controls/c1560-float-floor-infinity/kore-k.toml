@@ -35,6 +35,13 @@
 #   answers KK-WAVE0-S2-FLOAT-NAN; under rest (t143-floor-infinity-rest-taken: one value no sentence
 #   names) the application floor(Infinity) stands unnamed in the c-term. The two operands' signs and
 #   formats tell a reader that drops either from the operand it gives back.
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: floor is total and each token one element under every reading of
+#   floor-infinity and of t144, so the unnamed applications c(floor(Infinity), floor(-Infinityf)), the
+#   text's own tokens inside them, denote the end in every model;
+#   naming a value alone parts nothing, so the strict end is that list, and the
+#   [default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+#   differs from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c1560-float-floor-infinity.kore" }

@@ -27,6 +27,13 @@
 #   kk:t290-float-literal-neg-zero. The default end above follows from the registry's decided readings
 #   (rows float-neg-zero, neg-flip-zero; float-abs-zero, abs-positive-zero; float-zero-literal-sign,
 #   written-sign; kcore/open-points.toml).
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: neg and abs are total and one-valued under every reading of neg-zero,
+#   abs-zero and t290, so the unnamed applications c(neg(0.0f), neg(-0.0), abs(-0.0f)), the text's own
+#   literals inside them, denote the end in every model;
+#   naming a value alone parts nothing, so the strict end is that list, and the
+#   [default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+#   differs from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c512-floatslice-t143-neg-zero.kore" }

@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2133-choicekeys-t716-disjoint-maps-apart.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane CHOICEKEYS: RANGEMAP.choice at two range maps that bind no key in common, compared.
@@ -27,6 +26,11 @@
 #   (kk:t06-final-configuration). Before lane CHOICEKEYS kore.k answered the unstated apart fact's ticket,
 #   KK-WAVE0-L3-UNSTATED, there (krust krun, 2026-11-30).
 #   The end: the one final p(ch(M1), ch(M2)).
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: under every reading of t469 and t716 ch(M1) and ch(M2) are
+#   never one element, so the start is final in every model and the one list [p(ch(M1), ch(M2))] fixes the
+#   end under each, least-first's p(0, 20) included; naming a value alone parts nothing, so the strict end
+#   is that final, the default-mode end as well, and it is not repeated.
 
 [inputs]
 DEF = { "$file" = "c2133-choicekeys-t716-disjoint-maps-apart.kore" }

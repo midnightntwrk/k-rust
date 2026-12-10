@@ -32,14 +32,15 @@ variables, as c640): where it shares none, T is final, cut by the left side (W1)
 to same under the predicate (W2), and same is final. Under t716-value-order-taken the one final is same.
 Before lane CHOICEKEYS kore.k answered KK-WAVE0-L3-UNSTATED here (krust krun, 2026-11-30).
 The end: the two finals, in CONDNF's normal form.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+gives"), superseding the open set above: under every reading of t469 and t716 the two finals above fix
+the end in every model, least-first's and value-order's (one key at both maps, so W1's cut is bottom)
+and choice-range's (a range of each map) alike; naming a value alone parts nothing, so the strict end
+is those two finals, the default-mode end as well, and it is not repeated.
 '''
 
 [[end]]
-open = ["kk:t469-rangemap-element-choice-writings", "kk:t716-rangemap-choice-which-key"]
-
-[default_end]
 finals = [
   '''\and{SortS{}}(Lblp{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")))))), \not{SortS{}}(\exists{SortS{}}(VarAlpha0:SortKItem{}, Lblp{}(VarAlpha0:SortKItem{}, VarAlpha0:SortKItem{}))))''',
   '''\and{SortS{}}(Lblsame{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblp{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")))))), \exists{SortS{}}(VarAlpha0:SortKItem{}, Lblp{}(VarAlpha0:SortKItem{}, VarAlpha0:SortKItem{})))))''',
 ]
-defaults = { rangemap-choice-key-or-range = "choice-key", rangemap-choice-which-key = "rest" }
