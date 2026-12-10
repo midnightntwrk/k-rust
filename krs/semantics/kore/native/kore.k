@@ -1600,7 +1600,9 @@ module KORE-NATIVE
   // MAP.concat give their unit as the law does. A left side or an equation's argument pattern that
   // applies a symbol carrying a unit attribute and holds a variable is not matched (section 4,
   // ticketUnitMatch): under the law c(X, Y) holds an element t at X = t, Y = e as well, so a syntactic
-  // match would miss valuations.
+  // match would miss valuations. A ground one whose c-application has e() as an argument is matched
+  // as the law's other side (section 4, rule [t100-unit-law-pattern]; lane N4C5182), so a left side
+  // the step does not evaluate reads the law as the terms it builds do.
   // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope names nothing (c(K, e()) is
   // no pattern of the text), so it states nothing and is read as absent (k-rust-a8's ruling of
   // 2026-11-30; unitBy, below), before the shape test. Before, it answered ticketUnitUndeclared
@@ -6350,6 +6352,38 @@ module KORE-NATIVE
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => undecided(unsupported(ticketUnitMatch()))
     requires unitOpen(Fa, `kore'App`(G, Gs, Gp))
+  // A ground pattern c(P, e()) or c(e(), P) at a constructor c with unitLaw(e) (lane N4C5182). The
+  // theory holds c(K, e()) = K and c(e(), K) = K at every K (kk:t100-ctor-unit [ruling.kore] (2),
+  // settled, no reading). An application denotes the union of its values at the elements of its
+  // arguments' sets (introduction-to-matching-logic.tex:704-715), so c(P, e()) denotes the union
+  // over the elements k of P of c({k}, e()), each {k} by the law: P's set, in every model of the
+  // text, whatever e's and P's sets are. So the pattern and P hold the same elements of T, and the
+  // match is P's. Without this rule the step reads the law only on the terms it builds (evUnit,
+  // section 7), never on a left side, which it does not evaluate: a left side's c(a, e()) against
+  // the start's a met two heads, c's apartness from a withheld (equatedSym, the t100 repair under
+  // kk:t396-ctor-attribute-alone's default constructors-unless-equated), and the verdict was the
+  // unstated fact's, a conditioned list true in every model where the text decides {found}
+  // (native/controls/c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step). Only where the
+  // pattern is ground (a pattern holding a variable is unitOpen's, above, which this rule does not
+  // reach) and T is no application of c, so a term the same-head rule reads as c's keeps that rule.
+  // The same symbols as evUnit (ctorSym: no function, no hook; unitLaw, not unitOther's shape). The
+  // law not read here is mutation t100-unit-law-pattern-unread.
+  rule [t100-unit-law-pattern]: match(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns))), T:KorePattern)
+    => match(facts(Fu, Di, In, At, Sy), unitRest(unitOf(Sy, At, G), P1, P2), T)
+    requires unitDrops(unitOf(Sy, At, G), P1, P2) andBool ctorSym(Sy, At, G) andBool notBool headedBy(T, G)
+             andBool freeVars(`kore'App`(G, Gs, `kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns))), .Set) ==K .Set [priority(29)]
+  syntax Bool ::= unitDrops(UnitLaw, KorePattern, KorePattern)       [function, total, symbol(unitDrops)]   // c's unit law, its two arguments
+                | headedBy(KorePattern, KoreSymbolId)               [function, total, symbol(headedBy)]
+  syntax KorePattern ::= unitRest(UnitLaw, KorePattern, KorePattern) [function, total, symbol(unitRest)]
+  rule unitDrops(unitLaw(E:KoreSymbolId), P1:KorePattern, P2:KorePattern)
+    => P2 ==K `kore'App`(E, .KoreSorts, .KorePatterns) orBool P1 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
+  rule unitDrops(_, _, _) => false [owise]
+  // The right unit law first, as unitVal reads it; otherwise P1 is e() (unitDrops), the left law.
+  rule unitRest(unitLaw(E:KoreSymbolId), P1:KorePattern, P2:KorePattern) => P1
+    requires P2 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
+  rule unitRest(_, _, P2:KorePattern) => P2 [owise]
+  rule headedBy(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), G:KoreSymbolId) => F ==K G
+  rule headedBy(_, _) => false [owise]
   // A conjunction: both operands against the same T, their valuations merged as an application's
   // arguments' are (mergeSub), and the verdict by andDone below.
   rule [t234-lhs-and-match]: match(Fa, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) ), T:KorePattern)

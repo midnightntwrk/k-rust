@@ -924,10 +924,13 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
     );
 }
 
-/// A `total` hook whose value the definition does not give on its arguments, such as `chrChar`
-/// of a surrogate code point (which K's string syntax writes and KORE's string literals cannot),
-/// is not an unsupported hook: the application denotes that value and stays as it is, and a
-/// context that does not depend on the value still simplifies (`false andBool _` is `false`).
+/// A `total` hook whose value the definition does not give on its arguments, such as
+/// `2.0 ^Float 0.5` (no sentence of K's text and no decided row states it: kk:t535-float-pow-exact
+/// rules exact powers only), is not an unsupported hook: `function{}()` beside `total{}()` states
+/// exactly one value, which no sentence names (kk:t296-total-silent-hook), so the application
+/// denotes that value and stays as it is, defined, reading nothing and warned of nowhere (a value
+/// left open by design), and a context that does not depend on the value still simplifies
+/// (`false andBool _` is `false`).
 ///
 /// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
 /// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
@@ -936,23 +939,26 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 /// before CHRROWS t712's own row), where outside a run's scope the application at a `total`
 /// symbol is left unevaluated, defined at defined arguments and naming the point, so it is
 /// warned of no more either. Moved by LP7FIX: where the readings taken give no value beside
-/// `total{}()`'s one value, the withholding is warned of again.)
+/// `total{}()`'s one value, the withholding was warned of again. Moved by REACH: the source was
+/// that `chrChar(55296)` at a `total` symbol, whose decided no value under
+/// `scalar-values-only` meets the declaration's one value, so the text has no model there
+/// under the registry's defaults (a default-mode run records the contradiction, a strict run
+/// stops; `builtin::string`'s and `hook_open_points`' pins). That is no value the definition
+/// leaves open, so this pin's source is now an application no reading reaches.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
         r#"
-            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
-            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-            hooked-symbol chr{}(SortInt{}) : SortString{}
-                [function{}(), total{}(), hook{}("STRING.chr")]
-            hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
-                [function{}(), total{}(), hook{}("STRING.eq")]
+            hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+            hooked-symbol pow{}(SortFloat{}, SortFloat{}) : SortFloat{}
+                [function{}(), total{}(), hook{}("FLOAT.pow")]
+            hooked-symbol eqFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
+                [function{}(), total{}(), hook{}("FLOAT.eq")]
             hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                 [function{}(), total{}(), hook{}("BOOL.and")]
             "#,
     );
-    // U+D800, the first surrogate code point.
-    let unspecified = r#"chr{}(\dv{SortInt{}}("55296"))"#;
+    let unspecified = r#"pow{}(\dv{SortFloat{}}("2.0"), \dv{SortFloat{}}("0.5"))"#;
     let input = term(&definition, unspecified);
 
     let (result, diagnostics) =
@@ -962,21 +968,12 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         input
     );
-    // Moved (LP7FIX, a8's ruling of 2026-12-05): the readings taken give the application no value
-    // beside the one value `total{}()` states, which no entry settles yet; the application is
-    // withheld in both modes and the withholding is warned of, naming the point.
-    let printed = format!("{diagnostics:?}");
-    assert!(
-        diagnostics.len() == 1
-            && printed.contains("STRING.chr")
-            && printed.contains("string-surrogate-code-points"),
-        "{printed}"
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
 
     let guarded = term(
         &definition,
         &format!(
-            r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), eqString{{}}({unspecified}, \dv{{SortString{{}}}}("x")))"#
+            r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), eqFloat{{}}({unspecified}, \dv{{SortFloat{{}}}}("1.0")))"#
         ),
     );
     let (result, _) =
@@ -985,6 +982,100 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         term(&definition, r#"\dv{SortBool{}}("false")"#)
     );
+}
+
+/// `chrChar(55296)` at a symbol declared `function{}()` and `total{}()`, simplified outside every
+/// run (no reading scope), stays as written, defined, with no warning and no reading taken.
+///
+/// Whether a String holds a surrogate code point is string-surrogate-code-points' point
+/// (kk:t802-string-surrogate-characters), whose decided default `scalar-values-only` gives the
+/// application no value. Inside a run that no value meets the one value the declaration states,
+/// and the text has no model there under the defaults (ruling REACH: a default-mode run records
+/// the hook's contradiction of the declaration, a strict run stops at the point;
+/// `builtin::string`'s and `hook_open_points`' pins). Work in no scope takes no reading, so
+/// what it holds of the application is only what every model of the text gives it: `total{}()`
+/// states that it has exactly one value at defined arguments, so it is defined. Its value is
+/// named by no sentence, so it is left as written. A defined application at an open point is
+/// a value left open by design and is warned of nowhere, and discarded by `false andBool _` it
+/// leaves no definedness obligation. Contrast, differing in `total{}()` alone: the same
+/// application at a symbol declared `function{}()` only has a definedness no reading taken here
+/// decides, so it is warned of, naming the point, and discarded it leaves its `\ceil`.
+#[test]
+fn a_surrogate_chr_at_a_total_symbol_outside_a_run_stays_defined_unwarned_and_reads_nothing() {
+    let definition = definition(
+        r#"
+            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            hooked-symbol chr{}(SortInt{}) : SortString{}
+                [function{}(), total{}(), hook{}("STRING.chr")]
+            hooked-symbol partialChr{}(SortInt{}) : SortString{}
+                [function{}(), hook{}("STRING.chr")]
+            hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
+                [function{}(), total{}(), hook{}("STRING.eq")]
+            hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                [function{}(), total{}(), hook{}("BOOL.and")]
+            "#,
+    );
+    // U+D800, the first surrogate code point.
+    let application = |symbol: &str| format!(r#"{symbol}{{}}(\dv{{SortInt{{}}}}("55296"))"#);
+    let discarded = |symbol: &str| {
+        term(
+            &definition,
+            &format!(
+                r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), eqString{{}}({}, \dv{{SortString{{}}}}("x")))"#,
+                application(symbol)
+            ),
+        )
+    };
+
+    let total = term(&definition, &application("chr"));
+    let (result, diagnostics) =
+        diagnostic::collect(|| simplify(&definition, &total, SimplificationOptions::default()));
+    let result = result.expect("no error");
+    assert_eq!(result.term, total);
+    assert_eq!(result.constraints(), []);
+    assert_eq!(result.readings(), []);
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    let (result, _) = diagnostic::collect(|| {
+        simplify(
+            &definition,
+            &discarded("chr"),
+            SimplificationOptions::default(),
+        )
+    });
+    let result = result.expect("no error");
+    assert_eq!(
+        result.term,
+        term(&definition, r#"\dv{SortBool{}}("false")"#)
+    );
+    assert_eq!(result.constraints(), []);
+
+    let partial = term(&definition, &application("partialChr"));
+    let (result, diagnostics) =
+        diagnostic::collect(|| simplify(&definition, &partial, SimplificationOptions::default()));
+    let result = result.expect("no error");
+    assert_eq!(result.term, partial);
+    assert_eq!(result.readings(), []);
+    let printed = format!("{diagnostics:?}");
+    assert!(
+        diagnostics.len() == 1
+            && printed.contains("STRING.chr")
+            && printed.contains("string-surrogate-code-points"),
+        "{printed}"
+    );
+    let (result, _) = diagnostic::collect(|| {
+        simplify(
+            &definition,
+            &discarded("partialChr"),
+            SimplificationOptions::default(),
+        )
+    });
+    let result = result.expect("no error");
+    assert_eq!(
+        result.term,
+        term(&definition, r#"\dv{SortBool{}}("false")"#)
+    );
+    assert_eq!(result.constraints(), [Predicate::Ceil(partial)]);
 }
 
 /// A `total` hook without an evaluator or equations denotes a value whatever its arguments, which

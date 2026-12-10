@@ -597,6 +597,7 @@ programs = [
   "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml",
   "native/controls/c5787-anywhere2-t818-root-class-apart/kore-k.toml",
   "native/controls/c580-collslice-list-range-push/kore-k.toml",
+  "native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml",
   "native/controls/c581-collslice-t356-range-off-range/kore-k.toml",
   "native/controls/c582-collslice-t356-range-negative/kore-k.toml",
   "native/controls/c6-t424-6-inside/kore-k.toml",
