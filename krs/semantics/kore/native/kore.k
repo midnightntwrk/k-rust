@@ -6975,11 +6975,13 @@ module KORE-NATIVE
   rule match(_, \dv { _:KoreSort } ( _:KoreString ), `kore'ElemVar`(_:KoreId, _:KoreSort))
     => undecided(unsupported(ticketNonGround())) [priority(25)]
 
-  // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match;
-  // with a variable, apart where one is a variable on a cycle the family's finiteness excludes
-  // (cycleIn), else undecided.
+  // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match,
+  // unless one is a term of one value on a cycle the family's finiteness excludes (unnCycle, below);
+  // with a variable, apart where one is a variable on such a cycle (cycleIn), else undecided.
   syntax Match ::= sameAt(Facts, KItem, KItem)                         [function, total, symbol(sameAt)]   // KItems: mergeSub's valuation values (CASTST2)
                  | sameAtBy(Bool, Facts, KorePattern, KorePattern)     [function, total, symbol(sameAtBy)]
+                 | sameGround(Bool, Facts, KorePattern, KorePattern)   [function, total, symbol(sameGround)]
+                 | sameGroundBack(Bool, Facts, KorePattern, KorePattern) [function, total, symbol(sameGroundBack)]
                  | cycleVerdict(Bool)                                  [function, total, symbol(cycleVerdict)]
   rule sameAt(Fa, U:KorePattern, W:KorePattern) => sameAtBy(freeVars(U, .Set) ==K .Set andBool freeVars(W, .Set) ==K .Set, Fa, U, W)
   // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub, the
@@ -6989,8 +6991,57 @@ module KORE-NATIVE
   // mergeSub's copy Th[V <- Th2[V]], and the .Map seeds. An argument of another sort would mean
   // that invariant broke: the invariant ticket, never apart or a match.
   rule sameAt(_, _, _) => undecided(unsupported(ticketOffSort())) [owise]
-  rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
+  rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => sameGround(unnCycle(Fa, U, W), Fa, U, W)
   rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
+  // Two ground subterms U and W, one of which, Y, has exactly one value (valuesIn: each symbol's
+  // one-value fact, as an unnamed value f() has by f's functional axiom, kk:t14-total-no-equation)
+  // and is held strictly below the other on a path cycleIn reads (cycBelow, below: constructors of
+  // a family and injections along the written subsort relation, every test on the path as for a
+  // variable) (N3S4, 2026-12-10). cycleIn's argument shows that Y' = T has no solution for any
+  // element Y' (kk:t710-ctor-terms-finite under its decided default generated, and through an
+  // injection kk:t711-ctor-cycle-through-inj under its decided default injection-inclusion: no
+  // element of a family is a proper subterm of itself), whatever the values of T's other subterms.
+  // A universal statement holds at every element, so at Y's one element too (DECISIONS 2026-12-10,
+  // N3S2 (3)), and both occurrences of Y are the one ground term, so they denote that one element:
+  // in every model U and W share no element, apart (rule [t710-unnamed-value-acyclic]). Where Y
+  // has no one-value fact (a residual, an application of a symbol with none) its denotation may hold
+  // several elements, or none, and one of them may be the other's: the match decides as before.
+  // The readings that leave the cycle open (t710's one-step, t711's injection-leaf) make cycAt give
+  // false, so they reach match here as at a variable. Controls: native/controls/c5771-n1c-t710-
+  // unnamed-cycle-ground (f() against s(f())) and c5772-n1c-t711-unnamed-cycle-inj-ground (through
+  // inj), both {other}. Alternative (MUTATIONS.toml t710-unnamed-value-cycle-unread): the cycle
+  // left unread at a ground term, so the match decides there, as before N3S4. The order of the
+  // tests is cost only, each later one asked where the earlier holds: Y written strictly inside T
+  // (unnOccurs, a syntactic walk; cycBelow holds only where it does), then the path (cycBelow, whose
+  // family tests read the whole theory at each node), then Y's one value (valuesIn), since this is
+  // asked at every ground pair a variable met twice binds. Each test is dispatched by a rule, not by
+  // a short-circuiting andThenBool or orBool, so no test is an operand a backend may skip.
+  syntax Bool ::= unnCycle(Facts, KorePattern, KorePattern)            [function, total, symbol(unnCycle)]
+                | unnCyclePath(Bool, Facts, KorePattern, KorePattern)  [function, total, symbol(unnCyclePath)]
+                | unnCycleBy(Bool, Facts, KorePattern)                 [function, total, symbol(unnCycleBy)]
+                | unnOccurs(KorePattern, KorePattern)                  [function, total, symbol(unnOccurs)]
+                | unnOccursIn(KorePattern, KorePatterns)               [function, total, symbol(unnOccursIn)]
+                | unnOccursAt(Bool, KorePattern, KorePattern, KorePatterns) [function, total, symbol(unnOccursAt)]
+                | unnOccursNext(Bool, KorePattern, KorePatterns)     [function, total, symbol(unnOccursNext)]
+  rule unnOccurs(Y:KorePattern, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => unnOccursIn(Y, Ps)
+  rule unnOccurs(_, _) => false [owise]
+  rule unnOccursIn(_, .KorePatterns) => false
+  rule unnOccursIn(Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => unnOccursAt(Y ==K P, Y, P, Ps)
+  rule unnOccursAt(true, _, _, _) => true
+  rule unnOccursAt(false, Y:KorePattern, P:KorePattern, Ps:KorePatterns) => unnOccursNext(unnOccurs(Y, P), Y, Ps)
+  rule unnOccursNext(true, _, _) => true
+  rule unnOccursNext(false, Y:KorePattern, Ps:KorePatterns) => unnOccursIn(Y, Ps)
+  rule unnCycle(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), T:KorePattern)
+    => unnCyclePath(unnOccurs(`kore'App`(F, Ss, Ps), T), Fa, `kore'App`(F, Ss, Ps), T)
+  rule unnCycle(_, _, _) => false [owise]
+  rule unnCyclePath(true, Fa, Y:KorePattern, T:KorePattern) => unnCycleBy(cycBelow(Fa, Y, T, false), Fa, Y)
+  rule unnCyclePath(false, _, _, _) => false
+  rule [t710-unnamed-value-acyclic]: unnCycleBy(true, Fa, Y:KorePattern) => valuesIn(Fa, Y) ==K noWhy
+  rule unnCycleBy(false, _, _) => false
+  rule sameGround(true, _, _, _) => apart
+  rule sameGround(false, Fa, U:KorePattern, W:KorePattern) => sameGroundBack(unnCycle(Fa, W, U), Fa, U, W)
+  rule sameGroundBack(true, _, _, _) => apart
+  rule sameGroundBack(false, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
   rule cycleVerdict(true) => apart
   rule cycleVerdict(false) => undecided(unsupported(ticketNonGround()))
 
@@ -7127,6 +7178,11 @@ module KORE-NATIVE
   rule cycleIn(Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => cycBelow(Fa, `kore'ElemVar`(X, S), T, false)
   rule cycleIn(_, _, _) => false [owise]
   rule cycBelow(_, Y:KorePattern, `kore'ElemVar`(X:KoreId, S:KoreSort), C:Bool) => C andBool Y ==K `kore'ElemVar`(X, S)
+  // Y met as a subterm, Y a ground application of one value (unnCycle, sameAt's ground case): the
+  // path's end, as the variable is in the rule above. A variable Y never equals an application, so
+  // the rule leaves cycleIn's walk as it was.
+  rule cycBelow(_, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool) => C
+    requires Y ==K `kore'App`(F, Ss, Ps) [priority(45)]
   rule cycBelow(Fa, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool)
     => cycAt(cycFam(Fa, F) andBool Ss ==K .KoreSorts, cycInj(Fa, F, Ss), Fa, Y, Ps, C)
   rule cycBelow(_, _, _, _) => false [owise]
