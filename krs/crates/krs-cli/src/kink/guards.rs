@@ -166,6 +166,17 @@ pub(crate) struct GuardNames {
 type Unmatched = String;
 
 impl GuardNames {
+    #[cfg(test)]
+    pub(crate) fn empty() -> Self {
+        Self {
+            definition: String::new(),
+            nodes: Vec::new(),
+            sentences: BTreeMap::new(),
+            read: Box::new(|_| None),
+            texts: Mutex::new(BTreeMap::new()),
+        }
+    }
+
     /// The names of the guards of `definition` (the emitted `definition.k`) by `map` and `ir`, its
     /// source map and Definition IR, reading authored files with `read`.
     pub(crate) fn new(
