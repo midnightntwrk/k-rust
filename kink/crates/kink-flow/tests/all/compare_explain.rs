@@ -271,13 +271,13 @@ mod kink_tier {
     }
 
     /// A cell agreement pruning decided keeps no ends record, since no mutant run was made: the
-    /// mutant runs the baseline's own trace on the program. `compare --explain` names it as
-    /// pruned rather than as a missing ends record, and the difference stays open; once a
-    /// `--prune off` run records the mutant's ends, they are read, and the mutant, which agrees
-    /// with the specification, does not explain the leg's answer.
+    /// mutant runs the baseline's own trace on the program, so its ends are the specification's.
+    /// `compare --explain` judges a difference against them with no record read, and gives the
+    /// explanation a `--prune off` run, which records the mutant's ends, gives: unexplained, on a
+    /// core program and on a `scope = "compare"` one alike.
     #[test]
     #[ignore = "kink"]
-    fn a_pruned_cell_is_named_as_pruned_by_explain() {
+    fn a_pruned_cell_is_judged_by_the_specifications_ends() {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
             "kink-flow-compare-explain-pruned-{}",
             std::process::id()
@@ -290,48 +290,63 @@ mod kink_tier {
             mutations: Some(mutations.clone()),
             ..CommandFiles::default()
         };
+        let explain = |dir: &Path| {
+            let (document, _) = command(
+                dir,
+                "compare",
+                CommandFiles::default(),
+                &["--explain", "--mutations", list],
+            );
+            reconciled(&document);
+            document
+        };
+        let unexplained =
+            json!({"outcome": "unexplained", "matching": [], "unread": [], "readings": []});
+        let pruned = |run: &Value| {
+            run["mutations"][0]["executed"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{run:#}"))
+                .iter()
+                .filter(|cell| cell["pruned"] == true)
+                .count()
+        };
+
         let (run, _) = command(&dir, "run", files(), &["--full"]);
         assert!(run["refusal"].is_null(), "{run:#}");
-        let executed = &run["mutations"][0]["executed"];
-        assert_eq!(executed[0]["pruned"], true, "{run:#}");
-        let (document, _) = command(
-            &dir,
-            "compare",
-            CommandFiles::default(),
-            &["--explain", "--mutations", list],
-        );
-        let explain = &entry(&document, "three")["explain"];
-        assert_eq!(explain["outcome"], "open", "{document:#}");
-        assert_eq!(
-            explain["unread"][0]["mutation"], "clear-to-one",
-            "{document:#}"
-        );
-        assert!(
-            explain["unread"][0]["reason"]
-                .as_str()
-                .unwrap()
-                .starts_with("pruned (agrees by coverage)"),
-            "{document:#}"
-        );
-        reconciled(&document);
+        assert_eq!(pruned(&run), 1, "{run:#}");
+        let (run, _) = command(&dir, "run", files(), &["--full", "--program", "five"]);
+        assert!(run["refusal"].is_null(), "{run:#}");
+        assert_eq!(pruned(&run), 1, "{run:#}");
+        let document = explain(&dir);
+        for program in ["three", "five"] {
+            assert_eq!(
+                entry(&document, program)["explain"],
+                unexplained,
+                "{document:#}"
+            );
+        }
+        assert_eq!(document["explanations"]["records_read"], 0, "{document:#}");
 
         let (live, _) = command(&dir, "run", files(), &["--full", "--prune", "off"]);
         assert!(live["refusal"].is_null(), "{live:#}");
-        assert_ne!(
-            live["mutations"][0]["executed"][0]["pruned"], true,
-            "{live:#}"
-        );
-        let (document, _) = command(
+        assert_eq!(pruned(&live), 0, "{live:#}");
+        let (live, _) = command(
             &dir,
-            "compare",
-            CommandFiles::default(),
-            &["--explain", "--mutations", list],
+            "run",
+            files(),
+            &["--full", "--program", "five", "--prune", "off"],
         );
-        assert_eq!(
-            entry(&document, "three")["explain"],
-            json!({"outcome": "unexplained", "matching": [], "unread": [], "readings": []}),
-            "{document:#}"
-        );
+        assert!(live["refusal"].is_null(), "{live:#}");
+        assert_eq!(pruned(&live), 0, "{live:#}");
+        let document = explain(&dir);
+        for program in ["three", "five"] {
+            assert_eq!(
+                entry(&document, program)["explain"],
+                unexplained,
+                "{document:#}"
+            );
+        }
+        assert_eq!(document["explanations"]["records_read"], 2, "{document:#}");
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -102,10 +102,12 @@ pub fn outcome(standings: &[(String, Standing)]) -> Value {
     json!({"outcome": outcome, "matching": matching, "unread": unread})
 }
 
-/// Why a cell agreement pruning decided is not read: the mutant runs the baseline's own trace on
-/// the program (its coverage never reached the edit), so it agrees and keeps no ends record.
-const PRUNED: &str = "pruned (agrees by coverage): the program's baseline run never reached the \
-                      mutant's edit, so the mutant runs its trace and no ends record is kept";
+/// Why a pruned cell ([`Explainer::pruned`]) is not read where the answer's own view entry is not
+/// `different` against the specification: its ends are the specification's, which settle only
+/// such an entry.
+const PRUNED: &str = "pruned (agrees by coverage): the mutant runs the baseline's trace on the \
+                      program, and the answer's view entry is not `different` against the \
+                      specification";
 
 /// The explanations of one compare command.
 pub(super) struct Explainer<'a> {
@@ -280,13 +282,14 @@ impl<'a> Explainer<'a> {
     }
 
     /// The mutant `entry`'s side of the program whose results row is `row`, from its ends
-    /// record; why not where the record is missing or no side.
+    /// record; `None` where agreement pruning decided the cell ([`Self::pruned`]), whose side is
+    /// the specification's own; why not where the record is missing or no side.
     fn side(
         &mut self,
         entry: usize,
         row: &ProgramRow,
         finished: bool,
-    ) -> Result<MutantSide, String> {
+    ) -> Result<Option<MutantSide>, String> {
         if !row.counts() {
             return Err("the program is no comparable program of the current results".to_owned());
         }
@@ -360,7 +363,7 @@ impl<'a> Explainer<'a> {
                         );
                     }
                     (None, None) if self.pruned(identity, &digest_str, row, Some(program)) => {
-                        return Err(PRUNED.to_owned());
+                        return Ok(None);
                     }
                     (None, None) => {
                         return Err(
@@ -375,7 +378,7 @@ impl<'a> Explainer<'a> {
                 let store = self.store.as_ref().map_err(Clone::clone)?;
                 let Some(record) = store.read(identity, &digest_str) else {
                     if self.pruned(identity, &digest_str, row, None) {
-                        return Err(PRUNED.to_owned());
+                        return Ok(None);
                     }
                     return Err(
                         "no ends record: `run` did not record the mutant's run of the program \
@@ -421,13 +424,13 @@ impl<'a> Explainer<'a> {
             finished,
         )
         .ok_or("the mutant's run lists no end")?;
-        Ok(MutantSide {
+        Ok(Some(MutantSide {
             refused_everywhere: refused_everywhere(&summaries),
             ends,
             words,
             summaries,
             acceptance,
-        })
+        }))
     }
 
     /// The standing of mutant `entry` on the answer `stated` (its canonical refusal
@@ -441,7 +444,13 @@ impl<'a> Explainer<'a> {
     ) -> Standing {
         let (stated, canonical) = answer;
         let side = match self.side(entry, question.row, question.finished) {
-            Ok(side) => side,
+            Ok(Some(side)) => side,
+            // A pruned cell: the mutant runs the baseline's own trace on the program, so its ends
+            // are the specification's, and an answer whose view entry is `different` against
+            // those differs from the mutant's as well. Judging the mutant's ends, as a
+            // `--prune off` run records them, gives the same standing.
+            Ok(None) if question.differs => return Standing::Differs,
+            Ok(None) => return Standing::Unread(PRUNED.to_owned()),
             Err(reason) => return Standing::Unread(reason),
         };
         let definition = Definition::Ends {
@@ -580,6 +589,7 @@ impl<'a> Explainer<'a> {
                 not_compared,
                 incomplete,
                 finished,
+                differs: true,
             };
             let Some(entries) = out["views"].as_array_mut() else {
                 continue;
@@ -603,6 +613,17 @@ impl<'a> Explainer<'a> {
                 entry["explain"] = self.explain(&question, view, side);
             }
         }
+        // The verdict of `implementation`'s view entry under `view` against the specification.
+        let entry_differs = |rows: &[Value], implementation: &str, view: &str| {
+            selected
+                .iter()
+                .zip(rows)
+                .find(|(selected, _)| selected.name == implementation)
+                .and_then(|(_, out)| out["views"].as_array())
+                .into_iter()
+                .flatten()
+                .any(|entry| entry["view"] == view && entry["verdict"] == "different")
+        };
         for check_row in checked {
             if !matches!(
                 check_row["verdict"].as_str(),
@@ -656,6 +677,7 @@ impl<'a> Explainer<'a> {
                             not_compared,
                             incomplete,
                             finished,
+                            differs: entry_differs(rows, &implementation.name, &view.name),
                         },
                         view,
                         side,
@@ -696,6 +718,9 @@ struct Judging<'q> {
     not_compared: &'q [String],
     incomplete: &'q [&'q str],
     finished: bool,
+    /// Whether the answer's view entry is `different` against the specification on the program,
+    /// which settles a pruned mutant's standing ([`Explainer::standing`]).
+    differs: bool,
 }
 
 /// The text line of an entry's explanation, `None` where it has none.
