@@ -703,6 +703,7 @@ fn compared_selected(
         (None, update)
     };
     let not_compared = spec.result.not_compared.clone();
+    let observable_left_out = spec.result.observable_left_out.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
     let mut explainer = if options.explain {
         match explain::Explainer::new(
@@ -925,10 +926,15 @@ fn compared_selected(
                     }
                     held = Some(views);
                 }
-                let ends = match &definition {
-                    Definition::Ends { ends, words, .. } => Some((ends, words)),
+                let (ends, observable_ends) = match &definition {
+                    Definition::Ends {
+                        ends,
+                        observable_ends,
+                        words,
+                        ..
+                    } => (Some((ends, words)), Some(observable_ends)),
                     Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => {
-                        None
+                        (None, None)
                     }
                 };
                 // The channels to ask for with their positions, or why the trace views are not
@@ -1366,19 +1372,19 @@ fn compared_selected(
                                 // Two tickets are never compared as two reasons.
                                 let compares_refusal =
                                     acceptance == Acceptance::Rejected && silence.is_none();
-                                let refusal = match (&stated.end, refused, ends) {
+                                let refusal = match (&stated.end, refused, observable_ends) {
                                     (
                                         StatedEnd::Rejected {
                                             refused: Some(written),
                                             ..
                                         },
                                         Some(canonical),
-                                        Some((ends, _)),
+                                        Some(observable_ends),
                                     ) if compares_refusal => vocabulary
                                         .judge_refusal(&RefusalQuestion {
                                             refused: written,
-                                            ends,
-                                            not_compared: &not_compared,
+                                            ends: observable_ends,
+                                            not_compared: &observable_left_out,
                                         })
                                         .map(|judged| Some((canonical, judged))),
                                     // A program the definition rejects before it runs has no end,
@@ -1494,10 +1500,15 @@ fn compared_selected(
                 }
             }
             if !checks.is_empty() {
-                let ends = match &definition {
-                    Definition::Ends { ends, words, .. } => Some((ends, words)),
+                let (ends, observable_ends) = match &definition {
+                    Definition::Ends {
+                        ends,
+                        observable_ends,
+                        words,
+                        ..
+                    } => (Some((ends, words)), Some(observable_ends)),
                     Definition::None { .. } | Definition::Prefix | Definition::Rejected { .. } => {
-                        None
+                        (None, None)
                     }
                 };
                 // An answer's view row against the definition's side, judged as above: the
@@ -1507,20 +1518,20 @@ fn compared_selected(
                              stated: &Stated,
                              canonical: Option<&Value>|
                  -> Result<Value, String> {
-                    let refusal = match (&stated.end, canonical, ends) {
+                    let refusal = match (&stated.end, canonical, observable_ends) {
                         (
                             StatedEnd::Rejected {
                                 refused: Some(written),
                                 ..
                             },
                             Some(canonical),
-                            Some((ends, _)),
+                            Some(observable_ends),
                         ) if acceptance == Acceptance::Rejected => Some((
                             canonical.clone(),
                             vocabulary.judge_refusal(&RefusalQuestion {
                                 refused: written,
-                                ends,
-                                not_compared: &not_compared,
+                                ends: observable_ends,
+                                not_compared: &observable_left_out,
                             })?,
                         )),
                         _ => None,

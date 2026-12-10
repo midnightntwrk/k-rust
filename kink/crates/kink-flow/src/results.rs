@@ -593,9 +593,13 @@ pub struct ProgramResult {
     /// that have leaves); `None` for a comparable result, whose final configurations are its
     /// baseline row's.
     pub final_configuration: Option<Vec<String>>,
-    /// Each end's summary, `{head, class}`, in the order of the baseline row's whole-term (or
-    /// cells) side ([`Self::final_terms`]; `evidence::EndReader::summary`): comparable only,
-    /// `None` otherwise. Outside the key and
+    /// The observable final configurations as KORE text, blanking only `unobservable` cells while
+    /// retaining non-compared observable cells (for declared-end classification when projections
+    /// narrow compared cells beyond `unobservable`); `None` when `state == observable_state` (so
+    /// `final_terms()` is already the observable configuration set) or for non-comparable runs.
+    pub observable_ends: Option<Vec<String>>,
+    /// Each end's summary, `{head, class}`, in the order of [`Self::observable_terms`]
+    /// (`evidence::EndReader::summary`): comparable only, `None` otherwise. Outside the key and
     /// the run digest; a record names its writer's build, so every record this build reads has
     /// it.
     pub ends: Option<Value>,
@@ -665,6 +669,7 @@ impl ProgramResult {
             cause: Some(cause),
             baseline: None,
             final_configuration: None,
+            observable_ends: None,
             ends: None,
             coverage: None,
             parsed_productions: Vec::new(),
@@ -697,6 +702,16 @@ impl ProgramResult {
                 .map(|terms| terms.iter().map(String::as_str).collect()),
         }
     }
+
+    /// The observable final configurations as KORE text: `observable_ends` when the specification
+    /// narrowed compared cells beyond `unobservable`, otherwise [`Self::final_terms`].
+    #[must_use]
+    pub fn observable_terms(&self) -> Option<Vec<&str>> {
+        match &self.observable_ends {
+            Some(terms) => Some(terms.iter().map(String::as_str).collect()),
+            None => self.final_terms(),
+        }
+    }
 }
 
 /// The whole-term (or cells) value of a baseline row: the first side that holds one, as the
@@ -725,6 +740,18 @@ pub fn record_final_configuration(record: &Value) -> Option<Vec<&str>> {
             .iter()
             .map(Value::as_str)
             .collect(),
+    }
+}
+
+/// A result record's observable final configurations as KORE text, as
+/// [`ProgramResult::observable_terms`] gives them: `observable_ends` when present (a narrowed
+/// specification retaining non-compared observable cells for declared-end classification),
+/// otherwise [`record_final_configuration`].
+#[must_use]
+pub fn record_observable_configuration(record: &Value) -> Option<Vec<&str>> {
+    match record.get("observable_ends").filter(|v| !v.is_null()) {
+        Some(ends) => ends.as_array()?.iter().map(Value::as_str).collect(),
+        None => record_final_configuration(record),
     }
 }
 
@@ -1040,6 +1067,7 @@ impl<'a> BaselineRunner<'a> {
         self.ends.get_or_init(|| {
             EndReader::of(&self.spec.compiled)
                 .projecting(self.spec.result.cells().cloned())
+                .observing(self.spec.result.observable_cells().cloned())
                 .rendering(self.renderer.clone(), self.spec.result.not_compared.clone())
         })
     }
@@ -1188,8 +1216,9 @@ impl<'a> BaselineRunner<'a> {
     }
 
     /// kink-campaign's `TicketJudge` of this command's mutant calls (a8's ruling, 2026-12-01: a
-    /// ticket answer is never a kill): a side's own ends, each projected by the flow's second slot
-    /// and classed by the baseline definition's declared-end functions (`AdmittedSpec::ticket`),
+    /// ticket answer is never a kill): a side's own ends, each projected to its observable cells
+    /// (`projected::project_observable`) and classed by the baseline definition's declared-end
+    /// functions (`AdmittedSpec::ticket`),
     /// the one observer a baseline row's `incomplete` and a waived program's mutant guard read.
     /// `None` where the flow declares no incomplete end, so no run answers with a ticket. A test
     /// `waived` names gets no ticket here: a waived program's reference is its case's stated value,
@@ -1212,7 +1241,7 @@ impl<'a> BaselineRunner<'a> {
             }
             let projected = ends
                 .iter()
-                .map(|end| crate::projected::project(&self.spec.result, end))
+                .map(|end| crate::projected::project_observable(&self.spec.result, end))
                 .collect::<Vec<_>>();
             let known = memo.borrow().get(&projected).cloned();
             let ticket = known.unwrap_or_else(|| {
@@ -1576,6 +1605,7 @@ impl<'a> BaselineRunner<'a> {
                         cause: Some(observed_nothing_cause(record)),
                         baseline: None,
                         final_configuration: None,
+                        observable_ends: None,
                         ends: None,
                         coverage: run.baseline_coverage.first().cloned(),
                         parsed_productions: Vec::new(),
@@ -1589,6 +1619,41 @@ impl<'a> BaselineRunner<'a> {
                         host: None,
                     };
                 }
+                let narrowed = self.spec.result.state != self.spec.result.observable_state;
+                let (observable_ends, ends) = match final_ends(&evidence.run) {
+                    Some(compared) => {
+                        let observable_set;
+                        let summarized = if narrowed {
+                            observable_set = evidence
+                                .ends
+                                .iter()
+                                .map(|end| {
+                                    crate::projected::project_observable(&self.spec.result, end)
+                                })
+                                .collect::<BTreeSet<_>>();
+                            &observable_set
+                        } else {
+                            compared
+                        };
+                        let summaries = if self.stop.is_none() {
+                            self.end_reader().summaries(summarized)
+                        } else {
+                            self.end_reader()
+                                .halted_summaries(summarized, &evidence.stop_ends)
+                        };
+                        // What each end rests on, from the run's leaves (`compare`'s definition
+                        // side); an end whose paths took no reading states none.
+                        let summaries = self.end_reader().with_readings(
+                            summaries,
+                            summarized,
+                            &evidence.end_readings,
+                        );
+                        let stored = narrowed
+                            .then(|| summarized.iter().map(Pattern::to_string).collect::<Vec<_>>());
+                        (stored, Some(summaries))
+                    }
+                    None => (None, None),
+                };
                 ProgramResult {
                     class: if prefix.is_some() {
                         ResultClass::ComparablePrefix
@@ -1598,18 +1663,8 @@ impl<'a> BaselineRunner<'a> {
                     cause: None,
                     baseline: Some(baseline_row(evidence)),
                     final_configuration: None,
-                    ends: final_ends(&evidence.run).map(|ends| {
-                        let summaries = if self.stop.is_none() {
-                            self.end_reader().summaries(ends)
-                        } else {
-                            self.end_reader()
-                                .halted_summaries(ends, &evidence.stop_ends)
-                        };
-                        // What each end rests on, from the run's leaves (`compare`'s definition
-                        // side); an end whose paths took no reading states none.
-                        self.end_reader()
-                            .with_readings(summaries, ends, &evidence.end_readings)
-                    }),
+                    observable_ends,
+                    ends,
                     coverage: run.baseline_coverage.first().cloned(),
                     parsed_productions: Vec::new(),
                     wall_ms: None,
@@ -1640,6 +1695,7 @@ impl<'a> BaselineRunner<'a> {
                     )),
                     baseline: None,
                     final_configuration: None,
+                    observable_ends: None,
                     ends: None,
                     coverage: live.coverage.clone(),
                     parsed_productions: Vec::new(),
@@ -1668,6 +1724,7 @@ impl<'a> BaselineRunner<'a> {
                     cause: Some(stop.cause(&live.run.census, self.observable_rules())),
                     baseline: None,
                     final_configuration: None,
+                    observable_ends: None,
                     ends: None,
                     coverage: live.coverage.clone(),
                     parsed_productions: Vec::new(),
@@ -1695,6 +1752,7 @@ impl<'a> BaselineRunner<'a> {
                 )),
                 baseline: None,
                 final_configuration: None,
+                observable_ends: None,
                 ends: None,
                 coverage: live.and_then(|live| live.coverage.clone()),
                 parsed_productions: Vec::new(),
@@ -1725,6 +1783,7 @@ impl<'a> BaselineRunner<'a> {
             cause: Some(cause),
             baseline: None,
             final_configuration: None,
+            observable_ends: None,
             ends: None,
             coverage: None,
             parsed_productions: Vec::new(),
@@ -1841,6 +1900,7 @@ impl<'a> BaselineRunner<'a> {
                 )),
                 baseline: None,
                 final_configuration: None,
+                observable_ends: None,
                 ends: None,
                 coverage,
                 parsed_productions: Vec::new(),
@@ -2009,6 +2069,7 @@ impl<'a> BaselineRunner<'a> {
             )),
             baseline: None,
             final_configuration,
+            observable_ends: None,
             ends: None,
             coverage,
             parsed_productions: Vec::new(),
@@ -2818,10 +2879,12 @@ fn record_facts(
     facts
 }
 
-/// The members of a result record that hold its ends: the baseline row (comparable only) and the
-/// diagnostic run's leaves. [`write_record`] writes them from the [`ProgramResult`] itself, and a
-/// program's row holds its record without them ([`ProgramRow::record`]).
-pub const RECORD_ENDS: [&str; 2] = ["baseline", "final_configuration"];
+/// The members of a result record that hold its ends: the baseline row (comparable only), the
+/// diagnostic run's leaves, and (when compared cells are narrowed beyond `unobservable`) the
+/// observable ends retained for declared-end classification. [`write_record`] writes them from
+/// the [`ProgramResult`] itself, and a program's row holds its record without them
+/// ([`ProgramRow::record`]).
+pub const RECORD_ENDS: [&str; 3] = ["baseline", "final_configuration", "observable_ends"];
 
 /// The record facts of `result` ([`record_facts`]), its coverage read under `spec`.
 pub fn record_value(
@@ -2890,6 +2953,9 @@ pub fn write_record(
             ),
         ])
         .collect::<Vec<_>>();
+    if let Some(observable_ends) = result.observable_ends.as_deref() {
+        members.push((RECORD_ENDS[2], Member::Texts(Some(observable_ends))));
+    }
     members.sort_by(|a, b| a.0.cmp(b.0));
     let write = || {
         store.write_streamed(path, |out| {
@@ -3070,6 +3136,22 @@ fn verify_record(record: &Value, result: &ProgramResult) -> Vec<String> {
             stored_digest.unwrap_or("null"),
             now.as_deref().unwrap_or("null"),
         ));
+    }
+    let cached_observable = record
+        .get("observable_ends")
+        .filter(|v| !v.is_null())
+        .and_then(|v| {
+            v.as_array()?
+                .iter()
+                .map(Value::as_str)
+                .collect::<Option<Vec<_>>>()
+        });
+    let live_observable = result
+        .observable_ends
+        .as_ref()
+        .map(|ends| ends.iter().map(String::as_str).collect::<Vec<_>>());
+    if cached_observable != live_observable {
+        differences.push("observable_ends differs from live run".into());
     }
     differences
 }
@@ -4468,6 +4550,7 @@ fn program_row<'r>(
             program,
             Err("the case is refused, so it has no baseline run"),
             &[],
+            &[],
             None,
         );
         ProgramRow {
@@ -5095,6 +5178,7 @@ mod tests {
             cause: None,
             baseline: Some(CampaignReport::baseline_row(&evidence)),
             final_configuration: None,
+            observable_ends: None,
             ends: Some(json!([])),
             coverage: None,
             parsed_productions: Vec::new(),
@@ -5127,19 +5211,48 @@ mod tests {
         let mut unknown = ProgramResult::refused("a cause".into());
         unknown.class = ResultClass::Unknown;
         unknown.final_configuration = Some(vec!["Lblz{}()".into(), "\"\\n\u{e9}".into()]);
-        for result in [comparable(&deep_list(3)), unknown] {
+        let mut narrowed = comparable(&deep_list(3));
+        narrowed.observable_ends = Some(vec!["Lblobs{}()".into()]);
+        for result in [comparable(&deep_list(3)), narrowed, unknown] {
             let facts = record_facts(&key, digest, "p", &result, Value::Null);
             let path = directory.join("record.json");
             write_record(&store, &path, &facts, &result).unwrap();
             let mut whole = facts.clone();
             whole["baseline"] = json!(result.baseline);
             whole["final_configuration"] = json!(result.final_configuration);
+            if let Some(observable_ends) = &result.observable_ends {
+                whole["observable_ends"] = json!(observable_ends);
+            }
             assert_eq!(fs::read_to_string(&path).unwrap(), canonical_json(&whole));
             assert_eq!(
                 record_final_configuration(&whole),
                 result.final_terms(),
                 "{whole:#}"
             );
+            assert_eq!(
+                record_observable_configuration(&whole),
+                result.observable_terms(),
+                "{whole:#}"
+            );
+            assert_eq!(verify_record(&whole, &result), Vec::<String>::new());
+            if result.observable_ends.is_some() {
+                let mut mutated = whole.clone();
+                mutated["observable_ends"] = json!(["Lblother{}()"]);
+                assert!(
+                    verify_record(&mutated, &result)
+                        .iter()
+                        .any(|d| d.contains("observable_ends")),
+                    "{mutated:#}"
+                );
+                let mut stripped = whole.clone();
+                stripped.as_object_mut().unwrap().remove("observable_ends");
+                assert!(
+                    verify_record(&stripped, &result)
+                        .iter()
+                        .any(|d| d.contains("observable_ends")),
+                    "{stripped:#}"
+                );
+            }
         }
         fs::remove_dir_all(&directory).unwrap();
     }

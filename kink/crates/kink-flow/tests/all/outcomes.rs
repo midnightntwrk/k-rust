@@ -486,6 +486,8 @@ fn an_outcome_written_under_another_identity_is_ignored() {
             compared: Some(vec!["k".into()]),
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         },
         None,
         None,

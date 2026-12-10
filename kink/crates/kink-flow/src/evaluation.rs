@@ -479,6 +479,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let result_key = crate::results::result_key(
             execution,

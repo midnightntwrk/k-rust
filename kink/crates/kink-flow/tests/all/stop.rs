@@ -427,6 +427,8 @@ fn a_context_without_a_stop_is_the_context_before_stops() {
         compared: Some(vec!["k".into()]),
         not_compared: Vec::new(),
         unobservable: Vec::new(),
+        observable_state: kink_campaign::StateProjection::WholeTerm,
+        observable_left_out: Vec::new(),
     };
     let build = kink_patch::sha256(b"kink build");
     let keys = |value: &Value| {

@@ -77,6 +77,14 @@ pub struct ResultProjection {
     pub not_compared: Vec<String>,
     /// Every cell the specification declares unobservable, in configuration preorder.
     pub unobservable: Vec<String>,
+    /// What declared-end classification reads: [`StateProjection::WholeTerm`] when nothing is
+    /// unobservable, else [`StateProjection::Cells`] over [`Self::observable_left_out`] (only
+    /// unobservable cells, plus any enclosing Map cell whose key is/holds an unobservable cell or
+    /// any unwalkable `*` collection ancestor — never cells merely omitted from
+    /// `[[projection]] compare`).
+    pub observable_state: StateProjection,
+    /// The cells whose content [`Self::observable_state`] leaves out, in configuration preorder.
+    pub observable_left_out: Vec<String>,
 }
 
 impl ResultProjection {
@@ -84,6 +92,16 @@ impl ResultProjection {
     #[must_use]
     pub fn cells(&self) -> Option<&CellProjection> {
         match &self.state {
+            StateProjection::Cells(projection) => Some(projection),
+            _ => None,
+        }
+    }
+
+    /// The cell projection for declared-end classification; `None` when no cell is left out
+    /// (every cell is observable).
+    #[must_use]
+    pub fn observable_cells(&self) -> Option<&CellProjection> {
+        match &self.observable_state {
             StateProjection::Cells(projection) => Some(projection),
             _ => None,
         }
@@ -233,6 +251,8 @@ pub fn result_projection(
                 compared: None,
                 not_compared: Vec::new(),
                 unobservable: Vec::new(),
+                observable_state: StateProjection::WholeTerm,
+                observable_left_out: Vec::new(),
             });
         }
         Err(refusal) => return Err(ResultRefusal::Layout(refusal)),
@@ -293,10 +313,13 @@ fn unnarrowed(layout: &CellLayout) -> Result<ResultProjection, ResultRefusal> {
                 && !enclosing.contains(&at)
         })
         .collect::<Vec<_>>();
+    let not_compared = names(layout, &left_out);
     Ok(ResultProjection {
+        observable_state: state.clone(),
+        observable_left_out: not_compared.clone(),
         state,
         compared: Some(names(layout, &compared)),
-        not_compared: names(layout, &left_out),
+        not_compared,
         unobservable: names(layout, &unobservable(layout)),
     })
 }
@@ -388,13 +411,58 @@ fn narrowed_to(
                 .map_err(ResultRefusal::Layout)?,
         )
     };
+    let (observable_state, observable_left_out) = observable_projection(layout)?;
 
     Ok(ResultProjection {
         state,
         compared: Some(names(layout, &chosen)),
         not_compared: names(layout, &left_out),
         unobservable: names(layout, &unobservable(layout)),
+        observable_state,
+        observable_left_out,
     })
+}
+
+/// The projection that declared-end classification reads: blanks only unobservable cells, never
+/// cells merely omitted from `[[projection]] compare`. When a Map (`multiplicity == "*"`) has an
+/// unobservable cell at or inside its key cell (which is valid when narrowing omits that Map), the
+/// whole enclosing Map cell is left out instead so `CellLayout::projection` never fails with
+/// `MapKeyLeftOut`.
+fn observable_projection(
+    layout: &CellLayout,
+) -> Result<(StateProjection, Vec<String>), ResultRefusal> {
+    let cells = layout.cells();
+    let mut obs_left_out = Vec::new();
+    for at in layout.maximal_unobservable() {
+        let mut promoted = at;
+        loop {
+            if let Some((_, collection)) = layout.map_key(promoted) {
+                promoted = collection;
+                continue;
+            }
+            if let Some(holder) = layout.ancestors(promoted).find(|&h| {
+                cells[h].multiplicity == CellMultiplicity::Star && cells[h].collection.is_none()
+            }) {
+                promoted = holder;
+                continue;
+            }
+            break;
+        }
+        obs_left_out.push(promoted);
+    }
+    obs_left_out.sort_unstable();
+    obs_left_out.dedup();
+    let kept = obs_left_out
+        .iter()
+        .copied()
+        .filter(|&at| !layout.ancestors(at).any(|anc| obs_left_out.contains(&anc)))
+        .collect::<Vec<_>>();
+    let state = if kept.is_empty() {
+        StateProjection::WholeTerm
+    } else {
+        StateProjection::Cells(layout.projection(&kept).map_err(ResultRefusal::Layout)?)
+    };
+    Ok((state, names(layout, &kept)))
 }
 
 /// Whether some production of `definition` carries `unobservable`: every cell a configuration

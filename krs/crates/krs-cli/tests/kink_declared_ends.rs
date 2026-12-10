@@ -1479,3 +1479,101 @@ fn an_answer_with_no_trace_view_states_no_observations() {
     // none).
     assert_status(&output, 0);
 }
+
+/// Decoupling declared ends from `[[projection]] compare`: when a spec's `#[k::end(finished)]` and
+/// `#[k::end(refused)]` inspect `<k>` and `<n>`, a corpus with only a single projection
+/// `compare = ["n"]` and a native implementation omitting `k` classifies finished and refused ends
+/// (including typed refusal reasons) without needing a dummy projection that compares `k` — both
+/// on a cold run and on a cached re-run. By contrast, an explicitly `#[k::cell(unobservable)]`
+/// cell inspected by a declared end still leaves that end `undecided`.
+#[test]
+fn compare_classifies_declared_ends_when_projection_omits_control_cell() {
+    let package = Package::new(None, &[("halt", "[inputs]\nn = 0\n")]);
+    package.write(
+        "narrow/FLOW.toml",
+        &format!(
+            "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\n\
+             time_ms = 600000\n\n[[program]]\ncases = \"cases/*.toml\"\n\n\
+             [[projection]]\nname = \"result\"\ncompare = [\"n\"]\n\n\
+             [[implementation]]\nname = \"rejecting\"\ncommand = [\"sh\", \"fake.sh\", \"rejects\"]\n\
+             given = \"inputs\"\nomits = [\"k\"]\n\
+             views = [{{ projection = \"result\", required = true }}]\n\n\
+             [[implementation]]\nname = \"wrong-reason\"\ncommand = [\"sh\", \"fake.sh\", \"wrong-reason\"]\n\
+             given = \"inputs\"\nomits = [\"k\"]\n\
+             views = [{{ projection = \"result\" }}]\n"
+        ),
+    );
+    package.write("narrow/fake.sh", FAKE);
+    package.write(
+        "narrow/cases/halt.toml",
+        "[inputs]\nn = 0\n\n[expect]\nhalt = \"stuck\"\nclass = \"finished\"\ncompare = [\"n\"]\ncells = { n = 0 }\n",
+    );
+    package.write(
+        "narrow/cases/trap.toml",
+        "[inputs]\nn = 1\n\n[expect]\nhalt = \"stuck\"\nclass = \"refused\"\nend = \"crate::trapped\"\nreason = 1\ncompare = [\"n\"]\ncells = { n = 1 }\n",
+    );
+    // Run `compare` and `coverage` twice: first cold (live baseline), second warm (cached
+    // `observable_ends` record).
+    for _ in 0..2 {
+        let output = package.kink("compare", &["--corpus", "narrow"]);
+        assert_status(&output, 0);
+        let document = json_of(&output);
+        let row = |implementation: &str, case: &str| {
+            document["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| {
+                    row["implementation"] == implementation
+                        && row["program"] == format!("cases/{case}.toml")
+                })
+                .unwrap_or_else(|| panic!("no row for {implementation} on {case}: {document:#}"))
+        };
+        assert_eq!(row("rejecting", "halt")["views"][0]["verdict"], "equal");
+        assert_eq!(row("rejecting", "trap")["views"][0]["verdict"], "equal");
+        assert_eq!(
+            row("wrong-reason", "trap")["views"][0]["verdict"],
+            "different"
+        );
+
+        let covered = json_of(&package.kink("coverage", &["--corpus", "narrow"]));
+        let halt = program(&covered, "cases/halt.toml");
+        assert_eq!(halt["ends"][0]["declared"], "finished", "{halt:#}");
+        assert_eq!(halt["ends"][0]["declared_by"], "crate::halted", "{halt:#}");
+        assert_eq!(halt["expectation"]["verdict"], "holds", "{halt:#}");
+        assert_eq!(halt.get("declared_end"), None, "{halt:#}");
+
+        let trap = program(&covered, "cases/trap.toml");
+        assert_eq!(trap["ends"][0]["declared"], "refused", "{trap:#}");
+        assert_eq!(trap["ends"][0]["declared_by"], "crate::trapped", "{trap:#}");
+        assert_eq!(trap["ends"][0]["reason"], json!(1), "{trap:#}");
+        assert_eq!(trap["expectation"]["verdict"], "holds", "{trap:#}");
+        assert_eq!(trap.get("declared_end"), None, "{trap:#}");
+    }
+
+    // Explicitly marking `<n>` unobservable leaves `trapped` (which inspects `n`) undecided.
+    let unobs_lib = LIBRARY.replace(
+        "    #[k::cell]\n    pub n: Int,",
+        "    #[k::cell(unobservable)]\n    pub n: Int,",
+    );
+    package.write("src/lib.rs", &unobs_lib);
+    package.write(
+        "unobs/FLOW.toml",
+        &format!(
+            "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\n\
+             time_ms = 600000\n\n[[program]]\ncases = \"cases/*.toml\"\n\n\
+             [[projection]]\nname = \"k\"\ncompare = [\"k\"]\n"
+        ),
+    );
+    package.write("unobs/cases/trap.toml", "[inputs]\nn = 1\n");
+    let output = package.kink("coverage", &["--corpus", "unobs"]);
+    let document = json_of(&output);
+    let trap = program(&document, "cases/trap.toml");
+    assert_eq!(trap["ends"][0]["declared"], "undecided", "{trap:#}");
+    assert_eq!(
+        trap["declared_end"]["finding"], "end-undecided",
+        "{trap:#}"
+    );
+    let detail = trap["ends"][0]["declared_detail"].as_str().unwrap();
+    assert!(detail.contains("unobservable"), "{detail}");
+}

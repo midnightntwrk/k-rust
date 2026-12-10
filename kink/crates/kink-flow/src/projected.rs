@@ -1221,6 +1221,16 @@ pub fn project(projection: &ResultProjection, end: &Pattern) -> Pattern {
     }
 }
 
+/// `end` as declared-end classification reads it: only unobservable cells left out as `\top`
+/// (`ResultProjection::observable_cells`), the counter erased.
+#[must_use]
+pub fn project_observable(projection: &ResultProjection, end: &Pattern) -> Pattern {
+    match projection.observable_cells() {
+        Some(cells) => cells.project(end).into_owned(),
+        None => k_rust::backend::counter_erased(end).into_owned(),
+    }
+}
+
 /// The comparison of a K flow's ends under a projection's own second slot (`projection`): both
 /// sides projected by it, equal or not as sets. The baseline's ends are its record's, already
 /// projected by the record's slot, whose left-out cells the projection leaves out too (its cells
@@ -1308,7 +1318,7 @@ pub fn mutant_acceptance(
                 .collect()
         })
     };
-    let (_, summaries) = mutant_summaries(ends, result, stop, finished, declared)?;
+    let (_, _, summaries) = mutant_summaries(ends, result, stop, finished, declared)?;
     let acceptance = ends_acceptance_of(
         &summaries,
         "the mutant's run",
@@ -1320,11 +1330,12 @@ pub fn mutant_acceptance(
 }
 
 /// The mutant's distinct ends as the baseline's record keeps a program's ends
-/// ([`mutant_side`]), and one summary per end in their order, as a program row's `ends` summarizes
-/// the baseline's: `halt` under `[stop]`, and the class `declared` gives each end off the stop
-/// (the reading [`mutant_acceptance`] decides acceptance by, and `compare --explain` judges an
-/// answer against, `crate::compare::explain`), with the report a K flow's `[[end]]` gives beside
-/// it (its facts, `crate::declared_ends::EndReport`).
+/// ([`mutant_side`]), its distinct observable ends (only unobservable cells left out, used for
+/// declared-end and refusal classification), and one summary per observable end in their order,
+/// as a program row's `ends` summarizes the baseline's: `halt` under `[stop]`, and the class
+/// `declared` gives each end off the stop (the reading [`mutant_acceptance`] decides acceptance
+/// by, and `compare --explain` judges an answer against, `crate::compare::explain`), with the
+/// report a K flow's `[[end]]` gives beside it (its facts, `crate::declared_ends::EndReport`).
 ///
 /// # Errors
 ///
@@ -1335,35 +1346,39 @@ pub fn mutant_summaries(
     stop: bool,
     finished: bool,
     declared: impl FnOnce(&[Pattern]) -> Option<Vec<(DeclaredEnd, EndReport)>>,
-) -> Result<(BTreeSet<Pattern>, Vec<Value>), String> {
+) -> Result<(BTreeSet<Pattern>, BTreeSet<Pattern>, Vec<Value>), String> {
     whole(ends)?;
-    let projected = ends
-        .patterns()?
-        .iter()
-        .map(|end| project(result, end))
-        .collect::<Vec<_>>();
-    if projected.is_empty() {
+    let raw = ends.patterns()?;
+    if raw.is_empty() {
         return Err(
             "the mutant's run lists no end (every path takes an undefined step, which is no end \
              in kink's record): whether it accepts the program is not known"
                 .to_owned(),
         );
     }
+    let compared = raw
+        .iter()
+        .map(|end| project(result, end))
+        .collect::<BTreeSet<_>>();
+    let observable = raw
+        .iter()
+        .map(|end| project_observable(result, end))
+        .collect::<Vec<_>>();
     let stopped = ends
         .stop_ends
         .iter()
-        .filter_map(|&index| projected.get(index))
+        .filter_map(|&index| observable.get(index))
         .collect::<BTreeSet<_>>();
-    let distinct = projected.iter().collect::<BTreeSet<_>>();
+    let distinct_obs = observable.iter().collect::<BTreeSet<_>>();
     let halt = |end: &Pattern| stop.then(|| stopped.contains(end));
-    let mut summaries = distinct
+    let mut summaries = distinct_obs
         .iter()
         .map(|end| match halt(end) {
             Some(at_stop) => json!({"halt": if at_stop { "stop" } else { "own" }}),
             None => json!({}),
         })
         .collect::<Vec<_>>();
-    let own = distinct
+    let own = distinct_obs
         .iter()
         .enumerate()
         .filter(|(_, end)| halt(end) != Some(true))
@@ -1392,8 +1407,8 @@ pub fn mutant_summaries(
             }
         }
     }
-    let distinct = distinct.into_iter().cloned().collect();
-    Ok((distinct, summaries))
+    let distinct_obs = distinct_obs.into_iter().cloned().collect();
+    Ok((compared, distinct_obs, summaries))
 }
 
 /// The verdict under an `accepts` projection of a program whose baseline's acceptance is
@@ -1702,6 +1717,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let mutant =
             || mutant_acceptance(&none, &whole, false, true, |_: &[Pattern]| Some(Vec::new()));
@@ -1893,6 +1910,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let refused = mutant_side(&cut, &whole).unwrap_err();
         assert!(refused.contains("not complete"), "{refused}");
@@ -1978,6 +1997,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let finished = || DeclaredEnd::Finished {
             item: "crate::halted".into(),
@@ -2160,6 +2181,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let refused = || DeclaredEnd::Refused {
             item: "crate::trapped".into(),
@@ -2273,6 +2296,8 @@ mod tests {
             compared: None,
             not_compared: Vec::new(),
             unobservable: Vec::new(),
+            observable_state: kink_campaign::StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
         };
         let refused = mutant_acceptance(&mutant, &whole, false, true, |_: &[Pattern]| {
             Some(vec![DeclaredEnd::Refused {
@@ -2460,5 +2485,88 @@ mod tests {
                     .to_owned()
             )
         );
+    }
+
+    /// When a narrowed projection omits `<k>`, two raw mutant ends that differ only in `<k>`
+    /// (one stopped, one own) collapse to one compared end while remaining distinct in
+    /// `observable_ends` and `summaries`, so the own end is still classified without being masked
+    /// by the stopped end.
+    #[test]
+    fn mutant_summaries_keeps_observable_ends_distinct_when_compared_ends_collapse() {
+        use crate::mutant_ends::{Across, MutantEnds};
+        use crate::outcomes::RunPolls;
+        use k_rust::kore::ast::Sort;
+        use kink_campaign::{CellProjection, StateProjection, UnobservedPosition};
+
+        let projection = CellProjection::new(vec![UnobservedPosition {
+            path: vec![0],
+            symbols: vec!["LblT".into()],
+            cell: "k".into(),
+            sort: Sort::Application {
+                name: "SortKCell".into(),
+                arguments: Vec::new(),
+            },
+            heads: vec!["LblK".into()],
+            through: Vec::new(),
+        }])
+        .unwrap();
+        let narrowed = ResultProjection {
+            state: StateProjection::Cells(projection),
+            compared: Some(vec!["out".into()]),
+            not_compared: vec!["k".into()],
+            unobservable: Vec::new(),
+            observable_state: StateProjection::WholeTerm,
+            observable_left_out: Vec::new(),
+        };
+        let mutant = MutantEnds {
+            program_id: "p".into(),
+            ends: vec![
+                "LblT{}(LblK{}(\\dv{SortInt{}}(\"1\")), LblOut{}(\\dv{SortInt{}}(\"7\")))"
+                    .to_owned(),
+                "LblT{}(LblK{}(\\dv{SortInt{}}(\"2\")), LblOut{}(\\dv{SortInt{}}(\"7\")))"
+                    .to_owned(),
+            ],
+            stop_ends: vec![0],
+            one_sided_ends: Vec::new(),
+            undefined_steps: false,
+            complete: true,
+            across: Across::default(),
+            polls: RunPolls {
+                count: 5,
+                bound: 50,
+                cut: false,
+            },
+        };
+        let mut classified = Vec::new();
+        let (compared, observable, summaries) =
+            mutant_summaries(&mutant, &narrowed, true, true, |ends| {
+                classified.extend(ends.iter().map(ToString::to_string));
+                Some(
+                    ends.iter()
+                        .map(|_| {
+                            (
+                                DeclaredEnd::Refused {
+                                    item: "crate::trapped".into(),
+                                    reason: None,
+                                    text: Some("2".into()),
+                                    incomplete: false,
+                                },
+                                crate::declared_ends::EndReport::default(),
+                            )
+                        })
+                        .collect(),
+                )
+            })
+            .unwrap();
+        // Both raw ends collapse to one compared end (`<k> -> \top`), while observable ends keep
+        // both distinct so only the non-stopped own end (`2`) is classified.
+        assert_eq!(compared.len(), 1, "{compared:?}");
+        assert_eq!(observable.len(), 2, "{observable:?}");
+        assert_eq!(summaries.len(), 2, "{summaries:#?}");
+        assert_eq!(summaries[0]["halt"], "stop", "{summaries:#?}");
+        assert_eq!(summaries[1]["halt"], "own", "{summaries:#?}");
+        assert_eq!(summaries[1]["declared"], "refused", "{summaries:#?}");
+        assert_eq!(classified.len(), 1, "{classified:?}");
+        assert!(classified[0].contains("\"2\""), "{classified:?}");
     }
 }

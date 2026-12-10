@@ -462,9 +462,10 @@ mod kink_tier {
     }
 
     /// Under the `baselines-only` stake (`reference/checks.toml`), when a flow declares two end
-    /// classes (`finished` reading `<out>` and `refused` reading `<out>` and `<reason>`) and the
-    /// projection omits `<reason>`, KINK cannot rule out `refused` and marks
-    /// `expectation.verdict = "inconclusive"` and `declared_end.finding = "end-undecided"`.
+    /// classes (`finished` reading `<out>` and `refused` reading `<out>` and `<reason>`) and
+    /// `<reason>` is `unobservable=""` (with projection `compare = ["out"]`), KINK cannot rule out
+    /// `refused` and marks `expectation.verdict = "inconclusive"` and
+    /// `declared_end.finding = "end-undecided"`.
     /// `run --baselines-only` MUST exit 3 (`EXIT_UNANSWERED`), both unlocked and under `--locked`
     /// even when `kink.lock` recorded `expectation = "inconclusive"`.
     #[test]
@@ -482,7 +483,7 @@ module ENDCHECK
   imports ENDCHECK-SYNTAX
   imports INT
   imports BOOL
-  configuration <T> <k> $PGM:Prog </k> <out> 0 </out> <reason> 0 </reason> </T>
+  configuration <T> <k> $PGM:Prog </k> <out> 0 </out> <reason unobservable=""> 0 </reason> </T>
 
   rule [done]: <k> ok => .K </k> <out> _ => 1 </out>
 

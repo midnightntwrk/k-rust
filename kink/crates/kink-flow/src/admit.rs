@@ -1299,6 +1299,7 @@ impl<'a> InputSession<'a> {
             program,
             ends,
             &self.spec.result.not_compared,
+            &self.spec.result.observable_left_out,
             stop,
         )
     }
@@ -1321,14 +1322,15 @@ impl<'a> InputSession<'a> {
             program,
             baseline,
             &self.spec.result.not_compared,
+            &self.spec.result.observable_left_out,
             stop,
         )
     }
 
-    /// Whether some of `ends`, a mutant run's ends as the flow's second slot projects them, each
-    /// where no rule applies, is of an end the flow declares incomplete: the mutant answers that
-    /// program with a ticket there, which is never a kill (`search::waived`). The classes are read
-    /// as a baseline's are (`crate::expect::incomplete_end`), by the baseline definition's own
+    /// Whether some of `ends`, a mutant run's observable ends (`projected::project_observable`),
+    /// each where no rule applies, is of an end the flow declares incomplete: the mutant answers
+    /// that program with a ticket there, which is never a kill (`search::waived`). The classes are
+    /// read as a baseline's are (`crate::expect::incomplete_end`), by the baseline definition's own
     /// declared-end functions, one observer for both sides, so an edit of a declared end's
     /// function changes no class. False where the flow declares no incomplete end.
     pub fn ends_at_ticket(&self, ends: &[k_rust::kore::ast::Pattern]) -> bool {
@@ -1345,10 +1347,13 @@ impl<'a> InputSession<'a> {
         baseline: &crate::expect::Baseline<'_>,
         stop: bool,
     ) -> serde_json::Value {
-        let not_compared = &self.spec.result.not_compared;
+        let observable_left_out = &self.spec.result.observable_left_out;
         crate::expect::with_declared(
             self.renderer,
-            &|ends| self.spec.reported_ends(self.renderer, ends, not_compared),
+            &|ends| {
+                self.spec
+                    .reported_ends(self.renderer, ends, observable_left_out)
+            },
             self.spec.ends.as_deref(),
             program,
             &mut row,

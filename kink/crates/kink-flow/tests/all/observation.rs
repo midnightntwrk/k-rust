@@ -349,6 +349,8 @@ fn a_key_and_a_context_without_observe_are_the_ones_before_observations() {
         compared: None,
         not_compared: Vec::new(),
         unobservable: Vec::new(),
+        observable_state: kink_campaign::StateProjection::WholeTerm,
+        observable_left_out: Vec::new(),
     };
     let program = kink_patch::sha256(b"program");
     let observe = json!({"points": [], "logs": [{"name": "out", "cell": "out", "at": []}]});

@@ -474,10 +474,10 @@ impl Search<'_, '_> {
     }
 
     /// Whether the mutant's ends record `ends` has an end of an end the flow declares incomplete
-    /// (`crate::admit::InputSession::ends_at_ticket`): each end as the flow's second slot projects
-    /// it, as a baseline's end is read for its row's `incomplete`, and, under a `[stop]`, only the
-    /// ends no path reached at its last stop, the ends at which no rule applies. False with no
-    /// record or no end, where the ruling is inconclusive anyway.
+    /// (`crate::admit::InputSession::ends_at_ticket`): each end projected to its observable cells
+    /// (`projected::project_observable`), as a baseline's end is read for its row's `incomplete`,
+    /// and, under a `[stop]`, only the ends no path reached at its last stop, the ends at which no
+    /// rule applies. False with no record or no end, where the ruling is inconclusive anyway.
     fn mutant_at_ticket(&self, ends: Option<&MutantEnds>) -> bool {
         let Some(ends) = ends else {
             return false;
@@ -490,7 +490,7 @@ impl Search<'_, '_> {
             .iter()
             .enumerate()
             .filter(|(index, _)| !stop || !ends.stop_ends.contains(index))
-            .map(|(_, end)| crate::projected::project(&self.spec.result, end))
+            .map(|(_, end)| crate::projected::project_observable(&self.spec.result, end))
             .collect::<Vec<_>>();
         !own.is_empty() && self.inputs.ends_at_ticket(&own)
     }
@@ -523,10 +523,17 @@ impl Search<'_, '_> {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
+        let observable_texts = patterns
+            .iter()
+            .map(|end| crate::projected::project_observable(view, end).to_string())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
         let ends = Baseline {
             class: ResultClass::Comparable.as_str(),
             cause: None,
             ends: Some(texts.iter().map(String::as_str).collect()),
+            observable_ends: Some(observable_texts.iter().map(String::as_str).collect()),
         };
         let program = &self.manifest.programs[self.candidates[c].index];
         self.inputs

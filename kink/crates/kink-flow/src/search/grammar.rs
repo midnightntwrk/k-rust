@@ -1123,7 +1123,7 @@ impl Search<'_, '_> {
                 self.spec.declared_ends(
                     &self.manifest.end_renderer,
                     ends,
-                    &self.spec.result.not_compared,
+                    &self.spec.result.observable_left_out,
                 )
             },
         )

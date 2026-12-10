@@ -3102,6 +3102,9 @@ mod kink_tier {
             "{unexplained:#}"
         );
 
+        // A projection that compares only `<k>` leaves `<out>` out of the comparison slot, but
+        // `<out>` is observable, so `printed` (which reads `<out>`) is still decided as `finished`
+        // both live and on a cached re-run (via `observable_ends`).
         let dir = flow(
             "left-out",
             &format!(
@@ -3110,7 +3113,32 @@ mod kink_tier {
                 program("print", "print 3 ;")
             ),
         );
-        let (document, _) = coverage(&dir);
+        for _ in 0..2 {
+            let (document, status) = coverage(&dir);
+            assert_eq!(
+                declared(program_row(&document, "print")),
+                json!(["finished", "printed", null, null]),
+                "{document:#}"
+            );
+            assert_eq!(status, EXIT_YES, "{document:#}");
+        }
+
+        // An explicitly `unobservable` cell is blanked in observable ends too, so a declared end
+        // that depends on `<out unobservable="">` remains `undecided` (`end-undecided`).
+        let unobs = scratch("left-out-unobservable");
+        write(
+            &unobs.join("ends.k"),
+            &ENDS_K.replace("<out> 0 </out>", "<out unobservable=\"\"> 0 </out>"),
+        );
+        write(
+            &unobs.join("FLOW.toml"),
+            &format!(
+                "{SPEC}\n[[end]]\nclass = \"finished\"\nfunction = \"printed\"\n\n\
+                 [[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+                program("print", "print 3 ;")
+            ),
+        );
+        let (document, _) = coverage(&unobs);
         let print = program_row(&document, "print");
         assert_eq!(print["ends"][0]["declared"], "undecided", "{document:#}");
         assert_eq!(
@@ -3119,8 +3147,9 @@ mod kink_tier {
         );
         let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
         assert!(detail.contains("`printed`"), "{detail}");
-        assert!(detail.contains("leaves cells out"), "{detail}");
-        // A class that does not depend on the left-out cell is decided whatever it holds.
+        assert!(detail.contains("unobservable"), "{detail}");
+
+        // A class that does not depend on the uncompared cell is also decided.
         let dir = flow(
             "left-out-decided",
             &format!(
