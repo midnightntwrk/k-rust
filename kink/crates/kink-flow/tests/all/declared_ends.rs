@@ -2668,14 +2668,20 @@ mod kink_tier {
     /// baseline's complete set) but never completes its ends, so the case neither accepts nor
     /// refutes its answer: undecided (`ruled_undecided`), the row `unknown`, never `survived`. Unlisted, the program is in O and its baseline is no
     /// reference, so every mutant that changes it is `unknown`
-    /// (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`).
+    /// (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`). Listed, the flow also
+    /// declares an acceptance projection, under which the ruled program still counts (K016):
+    /// `todo-fix`'s difference there is one the case cannot judge, so the projection is `unknown`.
     #[test]
     #[ignore = "kink"]
     fn a_ruled_ticket_baseline_kills_where_its_case_refutes_the_mutant() {
         let todo = json!(["cases/todo.toml"]);
         for listed in [false, true] {
             let (name, extra) = if listed {
-                ("ticket-ruled", "\n[ruled]\nprograms = \"RULED.toml\"\n")
+                (
+                    "ticket-ruled",
+                    "\n[ruled]\nprograms = \"RULED.toml\"\n\n\
+                     [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
+                )
             } else {
                 ("ticket-ruled-unlisted", "")
             };
@@ -2742,8 +2748,83 @@ mod kink_tier {
                     ),
                     "{document:#}"
                 );
+                // K016: under the acceptance projection the ruled program still counts.
+                // `todo-fix` finishes where the baseline is refused at its ticket, a difference
+                // the document cannot judge under an acceptance, and O (`print.toml`) agrees:
+                // the projection is `unknown` (`ruled-undecided`), never `survived`.
+                let accepts = mutation_row(&document, "todo-fix")["projections"]
+                    .as_array()
+                    .and_then(|projections| {
+                        projections
+                            .iter()
+                            .find(|projection| projection["name"] == "accepts")
+                    })
+                    .cloned()
+                    .unwrap_or_default();
+                assert_eq!(
+                    (&accepts["status"], &accepts["reason"]),
+                    (&json!("unknown"), &json!("ruled-undecided")),
+                    "{accepts:#}"
+                );
             }
         }
+    }
+
+    /// Lazy `prune` reads a ruled program's cell as `--full` does (DEEPREVIEW K015, K020).
+    /// `both-off` makes `print` print one more and `todo` print its argument: `print.toml` (in O)
+    /// kills it, and so does `todo.toml`, ruled as `ticket-value`, whose document refutes the
+    /// mutant's `<out>` 8. First-kill stops at `print.toml`, so lazy prune, judging it, asks
+    /// `todo.toml`'s cell, which the waived phase over that program alone answers: a kill, as
+    /// `--full`'s `killed_by` lists it, so `print.toml` is no sole discharger in either mode.
+    #[test]
+    #[ignore = "kink"]
+    fn lazy_prune_reads_a_ruled_cell_as_full_does() {
+        let dir = ticket_flow(
+            "ticket-ruled-prune",
+            &format!("{PRINTS_SEVEN}, {AT_TICKET}"),
+            "\n[ruled]\nprograms = \"RULED.toml\"\n",
+        );
+        write(
+            &dir.join("RULED.toml"),
+            "source = \"a unit test's ruling\"\n\
+             programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
+        );
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"both-off\"\nmisunderstanding = \"print adds one, todo prints\"\n\n  \
+             [[mutation.edit]]\n  rule = \"run\"\n  find = \"_ => I\"\n  replace = \"_ => I +Int 1\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"print I ;\"\n",
+        );
+        let files = || CommandFiles {
+            mutations: Some(mutations.clone()),
+            ..CommandFiles::default()
+        };
+        let (run, _) = command(&dir, "run", files(), &["--full"]);
+        assert_eq!(
+            mutation_row(&run, "both-off")["killed_by"],
+            json!(["cases/print.toml", "cases/todo.toml"]),
+            "{run:#}"
+        );
+        let decisions = |document: &Value| {
+            json!([
+                document["redundant"],
+                document["removable"]["cases"],
+                document["kept"]
+            ])
+        };
+        let (lazy, _) = command(&dir, "prune", files(), &[]);
+        let (full, _) = command(&dir, "prune", files(), &["--full"]);
+        assert!(lazy["redundant"].is_array(), "{lazy:#}");
+        assert_eq!(decisions(&lazy), decisions(&full), "{lazy:#}\n{full:#}");
+        let sole = |document: &Value| {
+            document["kept"].as_array().into_iter().flatten().any(|kept| {
+                kept["reasons"].as_array().into_iter().flatten().any(|reason| {
+                    reason["reason"] == "sole-discharger" && reason["id"] == "both-off"
+                })
+            })
+        };
+        assert!(!sole(&lazy), "{lazy:#}");
     }
 
     /// A ruled program's cell whose run gave no answer keeps the row undecided (L5PREP5,
