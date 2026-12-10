@@ -39,21 +39,30 @@ under \ceil(\and(g(E, m1), \exists X. g(X, X))) (W2), and b is final, no left si
 has no value the start denotes nothing, and so does each of the two finals (g(E, m1) has no element, so
 neither the cut state nor the \ceil holds): the two finals are the end in every model of the defaults.
 The binder is written \exists{SortS{}}, the state's sort, as at c1990-cutvar-var-cut-steps; the
-normal form renames the variable, as kore.k's end writer does. The writer's spelling of this end is not
-measured: kore.k does not reach it.
+normal form renames the variable, as kore.k's end writer does. b's final also carries \ceil(E), E's
+definedness: the meet's \ceil already entails it (g is strict, so g(E, m1) has an element only where E
+has one), so the conjunct changes no denotation, and it is written because kore.k's end writer states
+a residual of unknown definedness's \ceil beside the meet (measured: the mutation
+t423-condnf-unread-split-taken, which takes the split here, writes exactly these two finals; kink-flow
+run --full, N3S4).
 The strict end. Under injective-word E and m1 are apart and the one final is g(E, m1), whose element
-exists only where E has one; under the readings of t468 other than rest (closure-none: E has no value,
-and the start none) the end differs from the two finals above in what it writes. Open on
-kk:t469-rangemap-element-choice-writings and kk:t468-rand-uuid-results.
-What kore.k reaches. kore.k reads j(1) at the Range place as a constructor of the text's own (rule
-t761-range-foreign-element) and E as t468's rest, a residual of unknown definedness ([t468-range-foreign-rest]);
-the matcher then asks whether E and m1 are apart and meets no fact, and section 5b keeps the ticket
-([t423-condnf-read]): kore.k answers unsupported("KK-WAVE0-L3-UNSTATED") (kink-flow run --baselines-only,
-N3S4). The work that would reach the end, reading such an element with the reading's one-way and apart
-facts so that the split rests on the reading, is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT);
-until it is built FLOW.toml waives the expectation. Built, this control kills
-t469-injective-attribute-injective-word-taken (one final against two), whose mutation waiver names
-that ticket.
+exists only where E has one. t468's readings part the end too: closure-none gives E no value, so the
+start denotes nothing and there is no final; any-member gives E one value, and whether it is m1 stays
+open (the two finals, E defined); rest gives one value or none per interpretation (the two finals
+above). Open on kk:t469-rangemap-element-choice-writings and kk:t468-rand-uuid-results.
+What kore.k reaches. kore.k answers unsupported("KK-WAVE0-L3-UNSTATED") here (kink-flow run
+--baselines-only, N3S4, on the merge of main f8cf5e3224). Which rule keeps the ticket is not traced; the
+reading of j(1) at the Range place is rule t761-range-foreign-element's (a constructor of the text's
+own), and the ticket is the unstated fact's, met at the question whether E and m1 share an element.
+The split gate keeps it: the mutation t423-condnf-unread-split-taken, which splits where that gate
+keeps the ticket, reaches the two finals above (kink-flow run --full, N3S4). The work that would reach
+the end, reading such an element with the reading's one-way and apart facts so that the split rests on
+the reading, is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT); until it is built FLOW.toml waives
+the expectation.
+What this control tells. Under t469-injective-attribute-injective-word-taken (injective-word: r|-> one
+way at every argument) the run ends {g(E, m1)}, injective-word's end above, against the two finals of
+the default, while kore.k reaches its waived ticket: a waived program's kill (kink-flow run --full,
+N3S4), so that mutation's waiver went.
 '''
 
 [[end]]
@@ -61,7 +70,7 @@ open = ["kk:t469-rangemap-element-choice-writings", "kk:t468-rand-uuid-results"]
 
 [default_end]
 finals = [
-  '''\and{SortS{}}(Lblb{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \exists{SortS{}}(X:SortR{}, Lblg{}(X:SortR{}, X:SortR{})))))''',
+  '''\and{SortS{}}(Lblb{}(), \ceil{SortR{}, SortS{}}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \exists{SortS{}}(X:SortR{}, Lblg{}(X:SortR{}, X:SortR{})))))''',
   '''\and{SortS{}}(Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \not{SortS{}}(\exists{SortS{}}(X:SortR{}, Lblg{}(X:SortR{}, X:SortR{}))))''',
 ]
 defaults = { rangemap-element-injective = "injectivity-unless-equated", random-and-uuid-results = "rest" }

@@ -6992,7 +6992,7 @@ module KORE-NATIVE
   // Y met as a subterm, Y a ground application of one value (unnCycle, sameAt's ground case): the
   // path's end, as the variable is in the rule above. A variable Y never equals an application, so
   // the rule leaves cycleIn's walk as it was.
-  rule [t710-unnamed-value-held]: cycBelow(_, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool) => C
+  rule cycBelow(_, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool) => C
     requires Y ==K `kore'App`(F, Ss, Ps) [priority(45)]
   rule cycBelow(Fa, Y:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), C:Bool)
     => cycAt(cycFam(Fa, F) andBool Ss ==K .KoreSorts, cycInj(Fa, F, Ss), Fa, Y, Ps, C)
