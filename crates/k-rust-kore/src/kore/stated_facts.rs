@@ -15,7 +15,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ast::{Definition, Module, Pattern, Sentence, Sort, Variable, VariableKind};
-use super::errata::{Declarations, matching_in, unit_no_confusion_under_sort_parameters};
+use super::errata::{
+    Declarations, expanded_axiom, matching_in, unit_no_confusion_under_sort_parameters,
+};
 use super::query::{attribute, sentence_attributes};
 use super::silence::Silence;
 
@@ -116,6 +118,28 @@ pub fn passed_silence(declarations: &Declarations<'_>, sentence: &Sentence) -> O
     (attribute(sentence_attributes(sentence), "simplification").is_none()
         && unit_no_confusion_under_sort_parameters(declarations, sentence))
     .then_some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS)
+}
+
+/// The fact a sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`] states, read as
+/// its aliases expand it: kk:t833-erratum-parametric-variant (settled) rules such a sentence, an
+/// axiom whose sort variables its pattern does not use, a fact of the text, its pattern read as
+/// written ((2), (3)), so its F2 or F3 form states the apartness or one way it writes. `None` for
+/// every other sentence. [`stated_fact`] does not read it, for the readers that still pass it
+/// (the backend's load, whose run answers unsupported there: DEEPREVIEW K035); the boundary
+/// checker reads it with this.
+#[must_use]
+pub fn variant_fact(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<StatedFact> {
+    passed_silence(declarations, sentence)?;
+    let expanded = expanded_axiom(declarations, sentence);
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    } = expanded.as_ref().unwrap_or(sentence)
+    else {
+        return None;
+    };
+    form(declarations, parameters, pattern)
 }
 
 fn form(
@@ -506,7 +530,7 @@ impl StatedFacts {
             .collect()
     }
 
-    fn record(&mut self, fact: StatedFact) {
+    pub(crate) fn record(&mut self, fact: StatedFact) {
         match fact {
             StatedFact::OneValue(symbol) => {
                 self.one_value.insert(symbol);

@@ -1068,7 +1068,9 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # nonzero divisor and none at 0 (rules t31-hook-eq-int-division, t31-hook-eq-int-div-zero-fails), and
 # a polynomial sentence on a grid of d + 1 integers per variable (rule t340-hook-eq-int-degree-bound):
 # c3950 reaches nomodel(kk:t31-int-division, kk:t340-hook-eq-values) and c3951
-# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect).
+# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect). Since Q39
+# (k-rust-a8, 2026-12-11) c3950's end is nomodel(kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation):
+# the zero divisor's no model is t836 (c)'s hook form, t31 its premise.
 
 # c3950's shape with quot at INT.tdiv replaced by len at STRING.length (HOOKSUP3): len(S) = plus(len(S), 1)
 # under STRING.length and INT.add is false at every string, so the text has no model

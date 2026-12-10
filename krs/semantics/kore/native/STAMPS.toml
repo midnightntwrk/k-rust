@@ -52,7 +52,8 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn carries_unit("
-encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e, declared or not (t100 (4) as written governs: k-rust-a8 under DEEPREVIEW K005)"
+encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e, at no (2) (i) shape (unit_law.rs unit_shape: (i)'s sufficient condition as kore.k's t100-unit-shape-no-form reads it, and every unit naming an e declared nowhere)"
+open = "the (2) (i) exclusion follows k-rust-a8's rulings of 2026-12-11 on BOUNDALIAS2 (t100 (4)'s errata apply only at (2)'s form and (2) (ii) shapes; an undeclared e is a (2) (i) shape, narrowing K005), which t100's entry does not state yet; owner: ERRATA2B (kore.k's side, t100-unit-any-e-marks, with RULEHASH part 2b). Restamp when the entry states it."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -69,7 +70,7 @@ kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/silence.rs"
 item = "UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS"
 encodes = "[ruling.kore] (4): 'where a text holds [a parametric variant], its entry names it as a point on which this entry is silent'; the silence is named under t100"
-open = "the doc says no ruling states what the variant states, but kk:t833-erratum-parametric-variant (3) (settled) reads it as the fact it states; stated_facts.rs passed_silence withholds that fact (conservative: fewer facts, never another one). Owner: whoever next touches k-rust-kore's stated facts; not trivial."
+open = "BOUNDALIAS2 (DEEPREVIEW K035): the doc now says kk:t833-erratum-parametric-variant (3) reads the variant as the fact it states, and the boundary reads that fact (stated_facts.rs variant_fact). stated_fact and the backend's load still pass it at this silence, and krust's run answers unsupported there (c5562's pinned refusal): the krust side of K035 is open. Owner: a lane that may move krust's answers."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -84,9 +85,8 @@ entry = "kk:t100-ctor-unit"
 narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/boundary.rs"
-item = "let unit_repaired = |declared: &Declared<'_>|"
-encodes = "[ruling.kore] (4)-(5): at a constructor carrying unit{}() and no assoc, comm or idem, the unit law makes its no confusion false, so the boundary withholds t396's and t493's facts there"
-open = "unit_repaired holds at every unit{}-carrying declaration whatever its shape, while (2)(i) (2026-12-04) rules that at a shape where no form of the law is well sorted the attribute states nothing and the end is the text's other sentences' (c5152, c5153), and (2)(ii) leaves the well-sorted other shapes open. Facts are withheld there that (2)(i) keeps. Impact unmeasured. Owner: BOUNDALIAS (boundary.rs)."
+item = "let unit_repaired ="
+encodes = "[ruling.kore] (2), (4)-(5): at a constructor carrying unit{}() at (2)'s form and no assoc, comm or idem, the unit law makes its no confusion false, so the boundary withholds t396's and t493's facts there; at a (2) (i) shape the attribute states nothing and the facts stand (unit_law.rs unit_shape); at every other shape (2) (ii)'s open point is Unjudged (unit-shape-open, BOUNDALIAS2, DEEPREVIEW K006); a unit attribute naming only undeclared symbols is a (2) (i) shape, and the facts stand"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -168,7 +168,15 @@ kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/silence.rs"
 item = "UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS"
 encodes = "the parametric variant's sentences, which (3) reads as facts"
-open = "see the kk:t100-ctor-unit row of silence.rs: the silence withholds the fact (3) states."
+open = "see the kk:t100-ctor-unit row of silence.rs: the boundary reads the fact (3) states (BOUNDALIAS2); the backend's load still passes it."
+
+[[stamp]]
+entry = "kk:t833-erratum-parametric-variant"
+narrow = "083606eba460ffec6fa0ee4f8e2f931ef4e21a4a11c8f98a3358a37ccd65d77f"
+kind = "rust"
+dependent = "crates/k-rust-kore/src/kore/stated_facts.rs"
+item = "pub fn variant_fact("
+encodes = "(2), (3): the variant states its pattern, a fact read as written (its F2 or F3 form), on the sentence as its aliases expand it ((6)); the boundary reads it so, and its meeting with the unit law ((5)) is variant-beside-unit-law (Unjudged)"
 
 [[stamp]]
 entry = "kk:t833-erratum-parametric-variant"
@@ -181,7 +189,7 @@ encodes = "the opposite of (3): the variant left out as t100's erratum"
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
-narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
+narrow = "23a8abdd7f73caee30234a8aacf403f7a19e0cddf0a59989f71888b19a1c7fa0"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn idempotent_set_concatenation("
@@ -189,7 +197,7 @@ encodes = "(4): axiom{R} \\equals{S, R}(f(K:S, K:S), K:S), unconditional, up to 
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
-narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
+narrow = "23a8abdd7f73caee30234a8aacf403f7a19e0cddf0a59989f71888b19a1c7fa0"
 kind = "mutation"
 dependent = "kerr-errata-read"
 encodes = "the opposite of (4): the idempotency axiom read as a fact"
@@ -202,6 +210,14 @@ narrow = "fcc3e7f1cae3281708ad7b6729e39e4c25ee8984e8bfa169abf9b7a11b2bf83e"
 kind = "label"
 dependent = "KORE-NATIVE.t207-held-open-cell-set-idem"
 encodes = "(3)'s held-open sentence: t35's shape at f hooked SET.concat at (S, S) : S, S hooked SET.Set and a cell collection's sort by t405 (5)'s test; held out under t207's name"
+
+[[stamp]]
+entry = "kk:t207-hook-result-sort"
+narrow = "4873020584188091e0bc8f4fe7965440e6dfbd42babaa2f5b36599071847ead6"
+kind = "rust"
+dependent = "crates/k-rust-kore/src/kore/errata.rs"
+item = "pub fn held_open("
+encodes = "(3)'s first form, the held-open sentence: t35's shape at f hooked SET.concat at (S, S) : S, S hooked SET.Set and a cell collection's sort by t405 (5)'s test, as its aliases expand it; HeldOpen::T207CellSetIdempotence, held out by the boundary and named by erratumSentences (BOUNDALIAS2). The backend's load does not hold it out yet."
 
 # ---- kk:t446-cell-collection-nojunk-erratum ------------------------------------------------------
 
