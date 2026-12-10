@@ -242,7 +242,7 @@ encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance 
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
+narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -251,14 +251,14 @@ open = "returns None at a sort hooked LIST.List, which (5)'s test admits (a List
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
+narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
+narrow = "13ffd8407e1a1d081bada7d7b0302b3f308ccbc585ad8eb351ff7b43c416b394"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
