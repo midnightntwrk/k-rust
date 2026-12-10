@@ -11,7 +11,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{IrIdentityError, NodeOrigin, StableItemId, ir::validated_id};
 
-pub use crate::catalog::{BuiltinOperation, HookOperation};
+pub use crate::catalog::{BuiltinOperation, HookOperation, TokenOperation};
 
 /// An application reference whose declared identity depends on the IR layer.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -29,7 +29,8 @@ pub enum ApplicationRef<D, S> {
     Generated(GeneratedOperation<S>),
 }
 
-/// A function K generates for every sort `S` (`k::is!` and `k::project!`).
+/// A function K generates for a sort `S` (`k::is!`, `k::project!`, and
+/// `k::builtin::token::{to_string, from_string}`).
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GeneratedOperation<S> {
@@ -38,6 +39,12 @@ pub enum GeneratedOperation<S> {
     /// K's partial projection `{T}:>S` (`project:S`): one argument of sort `K`,
     /// result `S`; undefined when the argument is not an `S`.
     SortProjection(S),
+    /// Total conversion from an unhooked `[token]` sort `S` to `String`
+    /// (`STRING.token2string`; `Id2String` for `Id`).
+    TokenToString(S),
+    /// Total conversion from `String` to an unhooked `[token]` sort `S`
+    /// (`STRING.string2token`; `String2Id` for `Id`).
+    TokenFromString(S),
 }
 
 impl<S> GeneratedOperation<S> {
@@ -45,7 +52,10 @@ impl<S> GeneratedOperation<S> {
     #[must_use]
     pub const fn sort(&self) -> &S {
         match self {
-            Self::SortPredicate(sort) | Self::SortProjection(sort) => sort,
+            Self::SortPredicate(sort)
+            | Self::SortProjection(sort)
+            | Self::TokenToString(sort)
+            | Self::TokenFromString(sort) => sort,
         }
     }
 
@@ -61,6 +71,8 @@ impl<S> GeneratedOperation<S> {
         Ok(match self {
             Self::SortPredicate(sort) => GeneratedOperation::SortPredicate(map(sort)?),
             Self::SortProjection(sort) => GeneratedOperation::SortProjection(map(sort)?),
+            Self::TokenToString(sort) => GeneratedOperation::TokenToString(map(sort)?),
+            Self::TokenFromString(sort) => GeneratedOperation::TokenFromString(map(sort)?),
         })
     }
 }
@@ -409,6 +421,15 @@ pub enum ProductionAttribute<S, D> {
         /// Closed hook identity.
         operation: HookOperation,
     },
+    /// Compiler-synthesized token conversion hook (`STRING.token2string` or
+    /// `STRING.string2token`) on a monomorphic user `[token]` sort production.
+    /// Definition IR only.
+    TokenHook {
+        /// Attribute provenance.
+        origin: NodeOrigin,
+        /// Closed token conversion identity.
+        operation: TokenOperation,
+    },
     /// Declares a constructor production as a reversible static alias.
     Alias {
         /// Attribute provenance.
@@ -717,6 +738,7 @@ impl<S, D> ProductionAttribute<S, D> {
             | Self::Function { origin }
             | Self::Total { origin }
             | Self::Hook { origin, .. }
+            | Self::TokenHook { origin, .. }
             | Self::Alias { origin, .. }
             | Self::Desugar { origin, .. }
             | Self::Token { origin, .. }
@@ -754,7 +776,10 @@ impl<S, D> ProductionAttribute<S, D> {
             Self::Documentation { .. } => None,
             Self::Function { .. } => Some(crate::ProductionAttributeFamily::Function),
             Self::Total { .. } => Some(crate::ProductionAttributeFamily::Total),
-            Self::Hook { .. } | Self::RawHook { .. } | Self::ProjectHook { .. } => {
+            Self::Hook { .. }
+            | Self::TokenHook { .. }
+            | Self::RawHook { .. }
+            | Self::ProjectHook { .. } => {
                 Some(crate::ProductionAttributeFamily::Hook)
             }
             Self::Alias { .. } => Some(crate::ProductionAttributeFamily::Alias),

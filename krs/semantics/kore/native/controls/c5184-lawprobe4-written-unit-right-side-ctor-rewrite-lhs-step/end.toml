@@ -57,12 +57,14 @@ equatedSym: since Q23 equatedOf marks only the unit and law cells, not a written
 is neither, so c passes (when LAWPROBE4 measured, the criterion marked a left side's head, rule
 [t493-unless-equated-equation]: equatedHead(A), and c, which the written law equates only from the right
 side, passed then too). The apart verdict is the default's own fact; the default then
-leaves the text no model, which the whole-text check (kore.k section 5b, rule
-[lawfix2-written-var-eq-default-apart], LAWFIX2) decides before any step: :20's variable side makes every
-element of S a c-term's, a's element among them (a's written one-value sentence), and the default puts c
-apart from a. Without that rule (mutation lawfix2-written-var-eq-default-apart-dropped) the run answered
-the start's final done({check(a())}) (LAWPROBE4, measured), a value where the default end is nomodel;
-{found} is stated-laws-only's end, no default.
+leaves the text no model: :20's variable side makes every element of S a c-term's, a's element among
+them (a's written one-value sentence), and the default puts c apart from a. From LAWFIX2 until P3CUT2
+(2026-12-10) a whole-text check decided that before any step (rule
+lawfix2-written-var-eq-default-apart, kore.k section 5b; without it, mutation
+lawfix2-written-var-eq-default-apart-dropped, the run answered the start's final done({check(a())}),
+LAWPROBE4, measured). P3CUT2 deleted that rule and retired the mutation: kore.k decides no model
+existence, and the end is P3's, held by the [[p3]] record below (RULED.toml, p3). {found} is
+stated-laws-only's end, no default.
 '''
 
 [[end]]

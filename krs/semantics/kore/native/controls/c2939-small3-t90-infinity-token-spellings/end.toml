@@ -13,31 +13,38 @@ four rewrite axioms of one priority, go => d(Infinity), d(+Infinityd) => e, d(-I
 d(Infinityf) => g, each token a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
 to (3)).
 The tokens. Each is a string of FLOAT-SYNTAX's second production (domains.md:1496): an optional
-sign, Infinity, an optional suffix. kk:t90-float-literal-forms (3) reads that production as naming,
-by the token's sign and its suffix's format, the infinite value of that sign in that format, and
-domains.md:1541 gives a format its infinite values, one of each sign (a8's ruling of 2026-11-30,
-KK-WAVE0-S2-FLOAT-INFINITY's token part). Infinity and +Infinityd have one sign, positive (no sign
-and + are one sign), and one format, binary64 (no suffix and d both name it, domains.md:1484-1490),
-so they name one datum, in every interpretation; that holds under both of
-kk:t144-float-comparisons's readings, which part on which value the token names, not on what its
-spelling contributes. Infinityf is of binary32, another format: precisionFloat and exponentBitsFloat,
-functions (1511, 1519), tell a datum of binary32 from every datum of binary64, so it names another
-datum under both of t144's readings.
+sign, Infinity, an optional suffix. Which value such a token names is kk:t144-float-comparisons's
+point float-infinity-token-order: the literal sentence gives the token no value, and no other
+sentence does (t144 (6); a8's ruling Q25, 2026-12-11, which struck kk:t90-float-literal-forms (3)'s
+reading of the production as naming the infinite value of the token's sign and format, the basis
+this paragraph gave before, from a8's ruling of 2026-11-30, KK-WAVE0-S2-FLOAT-INFINITY's token
+part). Under t144's decided ends (registry parameter float-infinity-token-order) the token names
+the value above every other, or with a minus sign the value below every other, of its suffix's
+format. Infinity and +Infinityd have one sign, positive (no sign and + are one sign), and one
+format, binary64 (no suffix and d both name it, domains.md:1484-1490), so under ends they name one
+datum, binary64's value above every other. Infinityf is of binary32, another format: precisionFloat
+and exponentBitsFloat, functions (1511, 1519), tell a datum of binary32 from every datum of binary64,
+and under both of t144's readings a token names a value of its suffix's format, so it names another
+datum under both.
 go steps to d(Infinity), which has a value (a constructor at a token), so go is no final. From
 d(Infinity) an axiom applies where its d-term and that term are one element; d is a constructor, so
-where the two arguments are one datum. d(+Infinityd) => e applies; d(Infinityf) => g does not.
+where the two arguments are one datum. Under ends d(+Infinityd) => e applies; d(Infinityf) => g does
+not, under either reading.
 Under t144's decided ends (registry parameter float-infinity-token-order): -Infinity names
 binary64's negative infinity, the value below every other, and Infinity its positive one, the value
 above every other; signFloat, a function, tells them apart (1532-1536), so d(-Infinity) => f does
 not apply. e is a constructor and no left side; the end is {e}.
 Under t144's reading rest, the text's own column: the token names some value of its suffix's format
 per interpretation, finite ones among them, so whether Infinity and -Infinity name one datum is open
-per interpretation, and the finals are {e} or {e, f}. The ends differ, so the strict end is t144's
+per interpretation, and so, since Q25 struck t90 (3)'s pairing, is whether Infinity and +Infinityd
+name one datum (no sentence carries the sign + to no sign, or one spelling's value to the other's):
+the finals are {e} or {e, f} where they do, and other lists where they do not. The ends differ, so
+the strict end is t144's
 open point, and the end in default mode is ends's {e}, the [default_end] below. The rule at go is the
 only one there and its right side has a value under each reading, so kk:t03-applied-rule-blocks's
 question does not arise.
-What this control tells. Two spellings of one token are one datum, the other sign and the other
-format apart. A kore.k that keeps each spelling its own datum (the probe
+What this control tells. Under t144's ends, two spellings of one token are one datum, the other sign
+and the other format apart. A kore.k that keeps each spelling its own datum (the probe
 t90-infinity-token-spelling-distinct-taken) applies no axiom from d(Infinity) and ends at it; one
 that drops the sign ends at {e, f}; one that drops the format at {e, g}; one that leaves the pair
 undecided answers KK-WAVE0-S2-FLOAT-INFINITY, as kore.k did before SMALL3.

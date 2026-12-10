@@ -791,6 +791,11 @@ fn the_bundled_prelude_s_names_are_reserved() {
                 .iter()
                 .map(|operation| operation.spec().k_module),
         )
+        .chain(
+            krs_ir::TokenOperation::ALL
+                .iter()
+                .map(|operation| operation.spec().id_k_module),
+        )
         .chain([
             krs_ir_levels::k_surface::ML_SYNTAX_MODULE,
             krs_ir_levels::k_surface::MAP_SYMBOLIC_MODULE,

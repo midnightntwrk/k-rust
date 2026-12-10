@@ -777,6 +777,24 @@ struct NamingPass {
     named_sorts: Vec<(String, String, OriginStack)>,
     /// Each production's symbol, with the production and its provenance.
     named_productions: Vec<(String, String, OriginStack)>,
+    /// Compiler-synthesized monomorphic token conversion productions
+    /// (`STRING.token2string` / `STRING.string2token`) for user `#[k::token]`
+    /// sorts, keyed by `(sort_id, operation)` in deterministic order.
+    token_conversions: BTreeMap<(StableItemId, krs_ir::TokenOperation), SynthesizedTokenConversion>,
+}
+
+/// One compiler-synthesized monomorphic token conversion production for a user
+/// `#[k::token]` sort in Definition IR.
+#[derive(Clone, Debug)]
+struct SynthesizedTokenConversion {
+    /// Assigned Definition IR symbol identity (`krsTokenToString_<hash>` / `krsTokenFromString_<hash>`).
+    symbol: SymbolIdentity,
+    /// The Semantic module that declares the user token sort.
+    owner_module: ModuleId,
+    /// Whether every use stays inside `owner_module` (not split config, not spec, not other modules).
+    private: bool,
+    /// Whether a split configuration module uses this conversion and therefore declares it.
+    in_configuration_module: bool,
 }
 
 /// The configuration of the configured module `<NS>`, moved into a module
@@ -1235,7 +1253,31 @@ impl NamingPass {
             }
         }
         pass.overload_roots = overload_roots(theory)?;
+        pass.token_conversions = plan_token_conversions(
+            theory,
+            &pass,
+            &mut identities,
+            &mut emitted,
+            &generated,
+        )?;
         Ok(pass)
+    }
+
+    /// Returns the synthesized token conversion symbol for `(sort, operation)`.
+    fn token_conversion(
+        &self,
+        sort: &StableItemId,
+        operation: krs_ir::TokenOperation,
+    ) -> Result<&SymbolIdentity, LoweringError> {
+        self.token_conversions
+            .get(&(sort.clone(), operation))
+            .map(|entry| &entry.symbol)
+            .ok_or_else(|| {
+                LoweringError::unsupported_shape(
+                    "token conversion reference",
+                    format!("no synthesized token conversion for {sort} ({operation})"),
+                )
+            })
     }
 
     /// Returns the symbol of the overload family root of `id`, when `id`
@@ -1597,6 +1639,21 @@ fn lower_module(
 
     for production in productions {
         sentences.push(lower_production_sentence(production, names, origins)?);
+    }
+
+    if part.has_semantics() {
+        for sort in module.sorts() {
+            for operation in krs_ir::TokenOperation::ALL {
+                if let Some(entry) = names.token_conversions.get(&(sort.id().clone(), operation))
+                    && entry.owner_module == *module.id()
+                    && !entry.in_configuration_module
+                {
+                    sentences.push(lower_token_conversion_production(
+                        sort, operation, entry, names, origins,
+                    )?);
+                }
+            }
+        }
     }
 
     for (index, precedence) in module
@@ -1974,6 +2031,16 @@ pub(crate) struct RuleLowering {
 }
 
 impl RuleLowering {
+    /// The synthesized token conversion labels, with their semantic operation and sort.
+    pub(crate) fn token_conversions(
+        &self,
+    ) -> impl Iterator<Item = (&str, krs_ir::TokenOperation, &StableItemId)> {
+        self.names
+            .token_conversions
+            .iter()
+            .map(|((sort, operation), entry)| (entry.symbol.emitted_name(), *operation, sort))
+    }
+
     /// The naming of `theory`, as [`lower_semantic_theory`] computes it.
     pub(crate) fn new(theory: &SemanticTheory) -> Result<Self, LoweringError> {
         Ok(Self {
@@ -2147,6 +2214,14 @@ fn configuration_declarations(
                     declares.insert(other.id().clone());
                 }
             }
+        }
+    }
+    for entry in names.token_conversions.values() {
+        if !entry.in_configuration_module
+            && mentioned.contains(entry.symbol.id())
+            && !whole.contains(&entry.owner_module)
+        {
+            supplies.insert(entry.owner_module.clone());
         }
     }
     let subsorts = configuration_subsorts(
@@ -2671,6 +2746,19 @@ fn lower_configuration_module(
         sentences.push(lower_production_sentence(production, names, origins)?);
     }
     sentences.push(lower_configuration(configuration, names, origins)?);
+    for owner in theory.modules().iter().filter(|module| !module.is_spec()) {
+        for sort in owner.sorts() {
+            for operation in krs_ir::TokenOperation::ALL {
+                if let Some(entry) = names.token_conversions.get(&(sort.id().clone(), operation))
+                    && entry.in_configuration_module
+                {
+                    sentences.push(lower_token_conversion_production(
+                        sort, operation, entry, names, origins,
+                    )?);
+                }
+            }
+        }
+    }
     let mut imports = BTreeSet::from([names.syntax_module(module.id())?]);
     for import in module.imports() {
         if !split.reaching.contains(import) {
@@ -4593,6 +4681,12 @@ fn lower_authored_production_attributes(
                     origin,
                     operation: *operation,
                 },
+                ProductionAttribute::TokenHook { operation, .. } => {
+                    ProductionAttribute::TokenHook {
+                        origin,
+                        operation: *operation,
+                    }
+                }
                 ProductionAttribute::Alias { recursive, .. } => ProductionAttribute::Alias {
                     origin,
                     recursive: *recursive,
@@ -4849,9 +4943,27 @@ fn lower_term(
                     ApplicationRef::Declared(names.production(production)?.id().clone())
                 }
                 ApplicationRef::Builtin(operation) => ApplicationRef::Builtin(*operation),
-                ApplicationRef::Generated(operation) => ApplicationRef::Generated(
-                    operation.try_map_sort(|sort| lower_sort_ref(sort, names))?,
-                ),
+                ApplicationRef::Generated(operation) => match operation {
+                    krs_ir::GeneratedOperation::TokenToString(SemanticSortRef::Declared(sort)) => {
+                        ApplicationRef::Declared(
+                            names
+                                .token_conversion(sort, krs_ir::TokenOperation::ToString)?
+                                .id()
+                                .clone(),
+                        )
+                    }
+                    krs_ir::GeneratedOperation::TokenFromString(SemanticSortRef::Declared(
+                        sort,
+                    )) => ApplicationRef::Declared(
+                        names
+                            .token_conversion(sort, krs_ir::TokenOperation::FromString)?
+                            .id()
+                            .clone(),
+                    ),
+                    _ => ApplicationRef::Generated(
+                        operation.try_map_sort(|sort| lower_sort_ref(sort, names))?,
+                    ),
+                },
             },
             {
                 let mut lowered = arguments
@@ -5074,6 +5186,432 @@ pub(crate) fn main_semantic_module(modules: &[SemanticModule]) -> Option<&Semant
         }
     }
     Some(configured)
+}
+
+fn collect_token_conversions_in_term(
+    term: &SemanticTerm,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    match term.kind() {
+        SemanticTermKind::Variable { .. } | SemanticTermKind::Token { .. } => {}
+        SemanticTermKind::Application {
+            application,
+            arguments,
+            ..
+        } => {
+            if let ApplicationRef::Generated(operation) = application {
+                match operation {
+                    krs_ir::GeneratedOperation::TokenToString(SemanticSortRef::Declared(sort)) => {
+                        uses.insert((sort.clone(), krs_ir::TokenOperation::ToString));
+                    }
+                    krs_ir::GeneratedOperation::TokenFromString(SemanticSortRef::Declared(
+                        sort,
+                    )) => {
+                        uses.insert((sort.clone(), krs_ir::TokenOperation::FromString));
+                    }
+                    _ => {}
+                }
+            }
+            for argument in arguments {
+                collect_token_conversions_in_term(argument, uses);
+            }
+        }
+        SemanticTermKind::KSequence { items, .. } => {
+            for item in items {
+                collect_token_conversions_in_term(item, uses);
+            }
+        }
+        SemanticTermKind::Map(operands) => {
+            for operand in operands.operands() {
+                collect_token_conversions_in_term(operand, uses);
+            }
+        }
+        SemanticTermKind::List(operands) => {
+            for operand in operands.operands() {
+                collect_token_conversions_in_term(operand, uses);
+            }
+        }
+        SemanticTermKind::Set(operands) => {
+            for operand in operands.operands() {
+                collect_token_conversions_in_term(operand, uses);
+            }
+        }
+        SemanticTermKind::Cell { children, .. } => {
+            for child in children {
+                collect_token_conversions_in_term(child, uses);
+            }
+        }
+        SemanticTermKind::Rewrite { from, to } => {
+            collect_token_conversions_in_term(from, uses);
+            collect_token_conversions_in_term(to, uses);
+        }
+        SemanticTermKind::As { pattern, .. } => {
+            collect_token_conversions_in_term(pattern, uses);
+        }
+        SemanticTermKind::Or { alternatives } => {
+            for alternative in alternatives {
+                collect_token_conversions_in_term(alternative, uses);
+            }
+        }
+        SemanticTermKind::Matches {
+            subject, pattern, ..
+        } => {
+            collect_token_conversions_in_term(subject, uses);
+            collect_token_conversions_in_term(pattern, uses);
+        }
+        SemanticTermKind::Let {
+            pattern,
+            value,
+            body,
+            ..
+        } => {
+            collect_token_conversions_in_term(pattern, uses);
+            collect_token_conversions_in_term(value, uses);
+            collect_token_conversions_in_term(body, uses);
+        }
+    }
+}
+
+fn collect_token_conversions_in_predicate(
+    predicate: &krs_ir_levels::SemanticMlPredicate,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    predicate.visit(&mut |node| match node.kind() {
+        krs_ir_levels::IrMlKind::Equals { left, right, .. } => {
+            collect_token_conversions_in_term(left, uses);
+            collect_token_conversions_in_term(right, uses);
+        }
+        krs_ir_levels::IrMlKind::Ceil { term, .. } => {
+            collect_token_conversions_in_term(term, uses);
+        }
+        krs_ir_levels::IrMlKind::Top
+        | krs_ir_levels::IrMlKind::Bottom
+        | krs_ir_levels::IrMlKind::Not { .. }
+        | krs_ir_levels::IrMlKind::And { .. }
+        | krs_ir_levels::IrMlKind::Or { .. }
+        | krs_ir_levels::IrMlKind::Implies { .. }
+        | krs_ir_levels::IrMlKind::Exists { .. } => {}
+    });
+}
+
+fn collect_token_conversions_in_fixed_cell_clause(
+    clause: &FixedCellClause<krs_ir::SemanticId, SemanticTerm>,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    collect_token_conversions_in_term(clause.before(), uses);
+    match clause.after() {
+        CellPost::Preserve | CellPost::Local => {}
+        CellPost::Replace { term } => collect_token_conversions_in_term(term, uses),
+    }
+}
+
+fn collect_token_conversions_in_configuration_rewrite(
+    body: &FixedConfigurationRewrite<krs_ir::SemanticId, SemanticTerm>,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    for clause in body.clauses() {
+        match clause {
+            ConfigurationClause::Fixed(fixed) => {
+                collect_token_conversions_in_fixed_cell_clause(fixed, uses);
+            }
+            ConfigurationClause::Instances(entry) => {
+                for instance in entry.instances() {
+                    match instance {
+                        krs_ir::InstanceClause::Kept { children, .. } => {
+                            for child in children {
+                                collect_token_conversions_in_fixed_cell_clause(child, uses);
+                            }
+                        }
+                        krs_ir::InstanceClause::Removed { children, .. }
+                        | krs_ir::InstanceClause::Created { children, .. } => {
+                            for child in children {
+                                collect_token_conversions_in_term(child.term(), uses);
+                            }
+                        }
+                    }
+                }
+            }
+            ConfigurationClause::Optional(optional) => {
+                for presence in std::iter::once(optional.before()).chain(optional.after()) {
+                    if let krs_ir::Presence::Present { term } = presence {
+                        collect_token_conversions_in_term(term, uses);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn collect_token_conversions_in_configuration_pattern(
+    pattern: &FixedConfigurationPattern<krs_ir::SemanticId, SemanticTerm>,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    for cell in pattern.cells() {
+        collect_token_conversions_in_term(cell.pattern(), uses);
+    }
+}
+
+fn collect_token_conversions_in_initializer_cells(
+    cells: &[FixedInitializerCell<krs_ir::SemanticId, SemanticTerm>],
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    for cell in cells {
+        match cell.content() {
+            FixedInitializerContent::Term { term } => {
+                collect_token_conversions_in_term(term, uses);
+            }
+            FixedInitializerContent::Children { children } => {
+                collect_token_conversions_in_initializer_cells(children, uses);
+            }
+        }
+    }
+}
+
+fn collect_token_conversions_in_rule(
+    rule: &krs_ir_levels::SemanticRule,
+    uses: &mut BTreeSet<(StableItemId, krs_ir::TokenOperation)>,
+) {
+    match rule.relational_body() {
+        RuleBodyRef::Term(body) => {
+            collect_token_conversions_in_term(body.from(), uses);
+            collect_token_conversions_in_term(body.to(), uses);
+        }
+        RuleBodyRef::Configuration { body, .. } => {
+            collect_token_conversions_in_configuration_rewrite(body, uses);
+        }
+        RuleBodyRef::Predicate(body) => {
+            collect_token_conversions_in_predicate(body.lhs(), uses);
+            collect_token_conversions_in_predicate(body.rhs(), uses);
+        }
+    }
+    if let Some(context) = rule.function_context() {
+        collect_token_conversions_in_configuration_pattern(context.cells(), uses);
+    }
+    for condition in rule.requires().into_iter().chain(rule.ensures()) {
+        match condition {
+            krs_ir_levels::SemanticCondition::Bool(condition) => {
+                collect_token_conversions_in_term(condition.term(), uses);
+            }
+            krs_ir_levels::SemanticCondition::Predicate(predicate) => {
+                collect_token_conversions_in_predicate(predicate, uses);
+            }
+        }
+    }
+}
+
+/// Scans `theory` for every user `#[k::token]` sort conversion (`TokenToString` /
+/// `TokenFromString`), deduplicates per `(sort, operation)` in deterministic order,
+/// and assigns each synthesized monomorphic production its `SymbolIdentity`, owning
+/// module, and visibility.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Scans every module's rules, context aliases, and configuration initializers once to synthesize deduplicated token conversions with exact visibility."
+)]
+fn plan_token_conversions(
+    theory: &SemanticTheory,
+    pass: &NamingPass,
+    identities: &mut Claims,
+    emitted: &mut Claims,
+    generated: &BTreeMap<String, String>,
+) -> Result<
+    BTreeMap<(StableItemId, krs_ir::TokenOperation), SynthesizedTokenConversion>,
+    LoweringError,
+> {
+    let mut sort_owners = BTreeMap::<StableItemId, (&ModuleId, &krs_ir_levels::SemanticSort)>::new();
+    for module in theory.modules() {
+        for sort in module.sorts() {
+            sort_owners.insert(sort.id().clone(), (module.id(), sort));
+        }
+    }
+    #[derive(Default)]
+    struct TokenConversionUsage {
+        users: BTreeSet<ModuleId>,
+        used_in_split_config: bool,
+        used_in_loose_claim: bool,
+    }
+    let mut usage =
+        BTreeMap::<(StableItemId, krs_ir::TokenOperation), TokenConversionUsage>::new();
+    for module in theory.modules() {
+        let mut module_uses = BTreeSet::new();
+        let mut loose_claim_uses = BTreeSet::new();
+        for alias in module.context_aliases() {
+            collect_token_conversions_in_configuration_pattern(alias.body(), &mut module_uses);
+        }
+        for rule in module.rules().iter().chain(module.pattern_parts()) {
+            collect_token_conversions_in_rule(rule, &mut module_uses);
+            if !module.is_spec() && rule.kind() == krs_ir::SentenceKind::Claim {
+                collect_token_conversions_in_rule(rule, &mut loose_claim_uses);
+            }
+        }
+        let mut config_uses = BTreeSet::new();
+        if let Some(configuration) = module.configuration() {
+            collect_token_conversions_in_initializer_cells(
+                configuration.initializer(),
+                &mut config_uses,
+            );
+            for variable in configuration.variables() {
+                if let Some(default) = variable.default() {
+                    collect_token_conversions_in_term(default, &mut config_uses);
+                }
+            }
+        }
+        let split_config = pass.configuration_module(module.id()).is_some();
+        for key in module_uses {
+            usage
+                .entry(key)
+                .or_default()
+                .users
+                .insert(module.id().clone());
+        }
+        for key in loose_claim_uses {
+            usage.entry(key).or_default().used_in_loose_claim = true;
+        }
+        for key in config_uses {
+            let entry = usage.entry(key).or_default();
+            entry.users.insert(module.id().clone());
+            entry.used_in_split_config |= split_config;
+        }
+    }
+    let mut planned = BTreeMap::new();
+    for ((sort_id, operation), use_info) in usage {
+        let (owner_module, sort_decl) = sort_owners.get(&sort_id).copied().ok_or_else(|| {
+            LoweringError::unsupported_shape(
+                "token conversion sort",
+                format!("no declaring module for token sort {sort_id}"),
+            )
+        })?;
+        let owner = stable_symbol_text(sort_decl.id(), sort_decl.explicit_symbol());
+        let (tag, prefix) = match operation {
+            krs_ir::TokenOperation::ToString => ("to-string", "krsTokenToString"),
+            krs_ir::TokenOperation::FromString => ("from-string", "krsTokenFromString"),
+        };
+        let id = SymbolId::new(format!(
+            "token-conversion:{tag}:{}",
+            lower_hex(owner.as_bytes())
+        ))?;
+        let name = format!("{prefix}_{}", short_hash(&owner));
+        validate_label_name_at("production symbol", &name, Some(sort_decl.origin().origin()))
+            .map_err(|error| error.within(sort_decl.id()))?;
+        let description = format!(
+            "synthesized `{}` for token sort `{}`",
+            operation.spec().k_hook,
+            sort_decl.id().item_name()
+        );
+        claim(
+            identities,
+            id.as_str().to_owned(),
+            description.clone(),
+            CollisionNamespace::SymbolId,
+            sort_decl.origin(),
+        )?;
+        claim(
+            emitted,
+            name.clone(),
+            description.clone(),
+            CollisionNamespace::EmittedSymbol,
+            sort_decl.origin(),
+        )?;
+        if let Some(clash) = generated.get(&name) {
+            return Err(LoweringError::GeneratedSymbolCollision {
+                value: name,
+                owner: description,
+                generated: clash.clone(),
+                origin: sort_decl.origin().origin().clone(),
+            });
+        }
+        let symbol = SymbolIdentity::new(id, name, SymbolKind::Production)?;
+        let in_configuration_module = use_info.used_in_split_config
+            && pass.configuration.as_ref().is_some_and(|split| {
+                split.configured == *owner_module || split.reaching.contains(owner_module)
+            });
+        // Mark `private` when every use lives strictly inside the declaring semantics module.
+        // If a spec module, loose claim (emitted in `<MAIN>-SPEC`), dependent package module,
+        // or split configuration module uses the conversion, keep it exported from `<NS>`
+        // (never in `<NS>-SYNTAX`, so never program syntax).
+        let private = !in_configuration_module
+            && !use_info.used_in_split_config
+            && !use_info.used_in_loose_claim
+            && use_info.users.len() == 1
+            && use_info.users.contains(owner_module);
+        planned.insert(
+            (sort_id, operation),
+            SynthesizedTokenConversion {
+                symbol,
+                owner_module: owner_module.clone(),
+                private,
+                in_configuration_module,
+            },
+        );
+    }
+    Ok(planned)
+}
+
+/// Synthesizes a monomorphic `[function, total, (private), hook(STRING.token2string | STRING.string2token)]`
+/// production in Definition IR for a user `#[k::token]` sort.
+fn lower_token_conversion_production(
+    sort: &krs_ir_levels::SemanticSort,
+    operation: krs_ir::TokenOperation,
+    entry: &SynthesizedTokenConversion,
+    names: &NamingPass,
+    origins: &mut OriginPass,
+) -> Result<DefinitionSentence, LoweringError> {
+    let tag = match operation {
+        krs_ir::TokenOperation::ToString => "to-string",
+        krs_ir::TokenOperation::FromString => "from-string",
+    };
+    let sort_ref = DefinitionSortRef::Declared(names.sort_id(sort.id())?);
+    let string_ref = DefinitionSortRef::Builtin(krs_ir::BuiltinSort::String);
+    let (arg_sort, result_sort) = match operation {
+        krs_ir::TokenOperation::ToString => (sort_ref, string_ref),
+        krs_ir::TokenOperation::FromString => (string_ref, sort_ref),
+    };
+    let at = |role: &'static str, origins: &mut OriginPass| {
+        origins.lower(sort.origin(), role, Some(sort.id()), Some(tag))
+    };
+    let items = vec![
+        ProductionItem::terminal(
+            at("token-conversion-name", origins)?,
+            entry.symbol.emitted_name(),
+        )
+        .map_err(|error| LoweringError::unsupported_shape("token conversion", error.to_string()))?,
+        ProductionItem::terminal(at("token-conversion-open", origins)?, "(").map_err(|error| {
+            LoweringError::unsupported_shape("token conversion", error.to_string())
+        })?,
+        ProductionItem::non_terminal(
+            at("token-conversion-arg", origins)?,
+            krs_ir::ProductionFieldId::new("arg").expect("valid field id"),
+            arg_sort,
+        ),
+        ProductionItem::terminal(at("token-conversion-close", origins)?, ")").map_err(|error| {
+            LoweringError::unsupported_shape("token conversion", error.to_string())
+        })?,
+    ];
+    let mut attributes = vec![
+        ProductionAttribute::Function {
+            origin: at("token-conversion-function", origins)?,
+        },
+        ProductionAttribute::Total {
+            origin: at("token-conversion-total", origins)?,
+        },
+    ];
+    if entry.private {
+        attributes.push(ProductionAttribute::Private {
+            origin: at("token-conversion-private", origins)?,
+        });
+    }
+    attributes.push(ProductionAttribute::TokenHook {
+        origin: at("token-conversion-hook", origins)?,
+        operation,
+    });
+    let sentence = ProductionSentence::new(
+        at("token-conversion", origins)?,
+        entry.symbol.clone(),
+        result_sort,
+        items,
+        attributes,
+    )
+    .map_err(|error| LoweringError::unsupported_shape("token conversion", error.to_string()))?;
+    Ok(DefinitionSentence::Production(sentence))
 }
 
 /// Claimed names: each name's owner and its authored provenance.
