@@ -11,6 +11,8 @@
 //! This pass runs on the resolved `SemanticModule` list right before `admit_rules`, preserving:
 //! - Every item of the root package outside `policy.helper_modules` (so forgotten local helpers
 //!   in the definition's own modules are never silently erased).
+//! - Every production asserted `program`, program syntax or not (the partition warns where the
+//!   assertion cannot hold).
 //! - Every non-function item everywhere (sorts, subsorts, constructors, program syntax, macros,
 //!   rewrite rules, `anywhere` rules, declared ends, overloads, precedence/associativity groups).
 //! - Every function reachable from root claims/spec modules, configuration initializers,
@@ -253,6 +255,17 @@ fn is_prunable_function(
         return false;
     }
     if is_program_syntax(production, instance_keys) {
+        return false;
+    }
+    // A production asserted `program` is one its author states programs write, so it is a root
+    // whether or not the assertion holds: where it cannot hold, the partition keeps it out of
+    // the program syntax and says why (`krs::partition::not-program-syntax`), and pruning it
+    // would drop that warning with the production, the assertion failing silently.
+    if production
+        .attributes()
+        .iter()
+        .any(|attribute| matches!(attribute, ProductionAttribute::Program { .. }))
+    {
         return false;
     }
     if crate::ends::semantic_mark(production).is_some() {
