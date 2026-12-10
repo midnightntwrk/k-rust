@@ -22,8 +22,8 @@
 # rule, a DEFAULTS.toml row and the -taken mutant of apart, so it is kore.k's to take.
 # constructor-terms-finite (kk:t710-ctor-terms-finite) and constructor-cycle-through-injection
 # (kk:t711-ctor-cycle-through-inj) are cited since NONGROUND (native/DEFAULTS.toml: kore.k section
-# 4b's t710-generated-acyclic and t711-injection-inclusion, at a start with free variables, and
-# section 3's t710-generated-no-base since FINCOUNT).
+# 4b's t710-generated-acyclic and t711-injection-inclusion, at a start with free variables; section 3's
+# t710-generated-no-base, since FINCOUNT, was carved out as P3 by P3CUT2 and P3CUT3).
 # unparsekore-results (kk:t741-kreflection-unparsekore, decided any-member by KCore's rel64) is no
 # longer owed (kdt741print): kore.k section 11, PRINTKORE, computes it (rule
 # t741-unparsekore-any-member), and DEFAULTS.toml cites that label.

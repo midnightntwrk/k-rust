@@ -1,18 +1,35 @@
-# N1's inert points (k-rust-a8's decision 3 of 2026-12-10, N1C2): a decided and taken point no reading
-# of which moves an end on any text inside the boundary (native/BOUNDARY.toml, DECISIONS.md 2026-12-09).
-# Such a point owes no witness: n1met.ts counts it met, apart as inert, and keeps it decided, taken and
-# in the denominator. Each row is argued from the point's entry and the boundary's test, per point; it
-# is no exemption from being taken (native/DEFAULTS-EXEMPT.toml is that). n1met.ts fails where an inside
-# program names a listed point's entry and rests on its decision, which would be a witness the claim
-# says cannot exist.
+# N1's inert points: decided points that owe no witness. n1met.ts counts each met, apart, and keeps it
+# decided and in the denominator. Each row is argued from the point's entry and the boundary's test.
+#
+# kind = "no-end-moves" (k-rust-a8's decision 3 of 2026-12-10, N1C2): a decided and taken point no
+# reading of which moves an end on any text inside the boundary (native/BOUNDARY.toml, DECISIONS.md
+# 2026-12-09). It is no exemption from being taken (native/DEFAULTS-EXEMPT.toml is that). n1met.ts fails
+# where an inside program names a listed point's entry and rests on its decision, which would be a
+# witness the claim says cannot exist.
+#
+# kind = "p3-only" (k-rust-a8's ruling of 2026-12-10 on N1B2, DECISIONS.md 2026-12-10): a decided
+# point whose readings part only on whether the text has a model. The choice among them is P3's;
+# kore.k computes P1 and P2, and its answer stands under either reading (P3_BESIDE). So no rule of
+# kore.k takes it, and it needs neither taken nor witnessed. By T3 a value claim holds in models only:
+# where every reading but the default leaves the text no model, the end in every model is the default's.
+# So n1met.ts fails where an inside program names the entry, rests on the decision, and lacks a [[p3]]
+# record under = "reading" (native/controls/*/end.toml, P3_READING) for some other reading of the
+# point: two readings that may both have models might part its end.
 #
 # Each row: `id`, the point's id as n1met.ts writes it (`kk:` + entry, then `/` + point where the
-# entry's registry row names one), and `reason`.
+# entry's registry row names one), `kind`, and `reason`.
 
 [[point]]
 id = "kk:t443-hookless-token-beyond-regex"
+kind = "no-end-moves"
 reason = "t443 is a K-level point: whether #token(t, S) at a hookless token sort has a value for a t its sort's lexical class does not parse. Its (6): no reading of it adds a sentence to a written KORE text, and what the KORE text's \\dv{S}(L) denotes at a sort with hasDomainValues{}() and no hook{}() is kk:t440-hookless-token-dv's point, keyed on the written text alone. kore.k reads KORE texts only, so at every text, inside the boundary or not, a reading of t443 changes no sentence kore.k reads and no end; the readings that move such an end are t440's (witnessed by native/controls/c360-tokslice-hookless-value and c5730-n1c-t766-junk-token-apart). SAME-POINT.toml ties t443 to t440 for reach alone. The readings part only by whether a token's text is among those the sort's productions parse, which a KORE text does not carry (no regular expression, no token production of the sort: kk:t440-hookless-token-dv [ruling.kore] (3)); native/UNMUTATED.toml's rows for no-value and rest record that no edit of kore.k can key on it."
 
 [[point]]
 id = "kk:t464-total-attribute-alone"
+kind = "no-end-moves"
 reason = "t464 asks what total{}() states on a symbol f without function{}(): at least one value at every argument (at-least-one, decided) or nothing (states-nothing). With f's one value stated (written, or by a decided default: kk:t400-ctor-functional's one-value where its test selects f, kk:t397-functional-attribute-alone's functional-axiom where f carries functional{}()), each application of f is one element, so non-empty, under both readings, and no end moves. The readings part only where f's one value is unstated: f outside t400's test (anywhere{}(), the case K's text gives an overloaded production) and carrying no functional{}(). The boundary's checker (kore::boundary, slice 3) asks the one value of every symbol a ground step reaches that is no function symbol, whether or not the end turns on it, and t464's decided at-least-one states no upper bound, so every such text is outside: native/controls/c134-kd400-t464-total-unselected (its BOUNDARY row: f's apartness from a and b, its one value and its one way unstated, and S's no junk), c1255 and c4150, the programs whose strict sets name t464, the last killing t464-states-nothing-taken by value. kompileShape refuses to shape such an f: kompile declares an anywhere symbol with anywhere{}(), functional{}() and injective{}() and no total{}(). The row rests on the checker as it stands: c134's end turns only on f(a) being non-empty, which total{}() states under the default, so if the checker is ruled to over-ask f's one value there, c134 with its other facts written is a witness candidate and the row goes."
+
+[[point]]
+id = "kk:t770-io-result-error-sorts"
+kind = "p3-only"
+reason = "t770 (io-result-sort-membership, decided inclusive) asks whether the either-or sentence of IOInt and IOString (domains.md:2505-2513) closes their carriers (exhaustive) or states the inclusions alone (inclusive). Its readings part only on whether a model exists: a text that gives IOInt an element beyond its injections (kk:t770-io-result-error-sorts (4)) has no model under exhaustive, since that element would be an injected Int or IOError, which kk:t401-inj-ctor-distinct excludes; and where no such element exists the readings agree. kore.k gives native/controls/c1065-sort-io-result-sorts the inclusive end by writing no closure sentence, and the P3 record carries the rest: c1065's [[p3]] under = \"reading\" at exhaustive. Its DEFAULTS.toml row went with the rule t770-io-result-inclusive, deleted with the whole-text no-model code by P3CUT2 (d187d7ef06). DECISIONS.md 2026-12-10."

@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c5664-n1b-round-nan-unhosted (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5664-N1B-ROUND-NAN-UNHOSTED"
+argument = '''
+The text: constructors go, c (of one F argument) and d, written as c5655-floatinf3-unnamed-results-consumed
+writes go, c and d, with their one-value, no-confusion (each pair of the three), injectivity and
+no-junk axioms; rnd hooked FLOAT.round at (F, I, I) : F, function{}() and no total{}(), as K's text
+declares roundFloat (domains.md:1609), with no one-value axiom; F hooked FLOAT.Float and I INT.Int.
+go => c(rnd(NaN, 2, 1)) and c(X) => d. NaN is binary64's NaN literal (domains.md:1484-1490, 1497). No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The step c(X) => d is a step of every c-term (c(v) is one element by its one-value axiom).
+The target format. (2, 1) has an exponent width of 1, a format like any other
+(kk:t141-float-thin-formats, settled: NaN has a literal at it). Both fields are positive, so
+kk:t442-float-nonpositive-format-field does not bear.
+rnd(NaN, 2, 1): a NaN operand and a format of positive fields, kk:t847-float-round-special-operands's
+point nan-operand. Its readings: nan-propagates (a NaN of the target format whose datum no sentence
+names, a value that is no number carried on) and nan-no-value (a NaN is outside what "round a
+floating-point number" describes: no value). The registry decides nan-propagates (parameter
+float-round-nan-operand): one element of (2, 1).
+The steps and the strict end. Under nan-propagates the application is an element v, go's one successor
+is c(v), one element, and c(X) => d gives it d, which no left side holds: {d}, whichever NaN datum v
+is. Under nan-no-value go's right side denotes nothing (kk:t10-fn-innermost) and
+kk:t03-applied-rule-blocks decides (applied-blocks: {}; undefined-rhs-does-not-block: {go}). The count
+of d is the written one-value axiom's. The strict end is open on t847 and t03.
+The default end. Under the default recorded below the application is an element, so t03's point does
+not arise: {d}.
+What kore.k answers: rule t847-nan-propagates-unhosted (N1B): the target format is one the host does
+not compute, and a NaN's place asks no host, so the value is the unnamed NaN of (2, 1), and the run
+reaches d.
+What this control tells. A reader that answers the format's ticket at every operand there (the
+reading before N1B at an infinity) gives no end; a residual of unknown definedness gives d under the
+application's \ceil, apart from {d}.
+'''
+
+[[end]]
+open = ["kk:t847-float-round-special-operands", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-round-nan-operand = "nan-propagates" }

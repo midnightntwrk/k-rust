@@ -1,0 +1,26 @@
+[]
+module C5668-N1B-SPECIAL-OPERAND-ROWS-CONSUMED
+  sort SortS{} []
+  // F is Float's domain and I Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rt is hooked FLOAT.root, rnd FLOAT.round and lg FLOAT.log, each a function and not total, as K's text declares rootFloat, roundFloat and logFloat (domains.md:1607, 1609, 1614): no one-value axiom
+  hooked-symbol Lblrt{}(SortF{}, SortI{}) : SortF{} [function{}(), hook{}("FLOAT.root")]
+  hooked-symbol Lblrnd{}(SortF{}, SortI{}, SortI{}) : SortF{} [function{}(), hook{}("FLOAT.round")]
+  hooked-symbol Lbllg{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.log")]
+  // go steps to c of rootFloat(NaN, 2), roundFloat(NaN, 24, 8), logFloat(NaN) and logFloat(Infinity) (binary64 operands)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrt{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("2")), Lblrnd{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("24"), \dv{SortI{}}("8")), Lbllg{}(\dv{SortF{}}("NaN")), Lbllg{}(\dv{SortF{}}("Infinity")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(W:SortF{}, X:SortF{}, Y:SortF{}, Z:SortF{}), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}, K3:SortF{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}), Lbld{}())) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}), \and{SortF{}}(X3:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, \exists{SortS{}}(X3:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
