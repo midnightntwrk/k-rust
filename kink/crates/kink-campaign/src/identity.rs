@@ -221,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 44] = [
+pub const OUTSIDE_IDENTITY: [Outside; 45] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -349,6 +349,14 @@ pub const OUTSIDE_IDENTITY: [Outside; 44] = [
                  (`owed`, a8's ruling Q30): every command recomputes it from the flow's `[owed]` \
                  list and its results (digest.rs with_owed), and the context holding it is \
                  compared whole, so a change of the set misses every record",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "RULED_PROGRAMS_DOMAIN",
+        reason: "the domain of the tier-1 context's digest of the programs judged by their ruling \
+                 (`ruled`, Q37c): every command recomputes it from the flow's `[ruled]` list and \
+                 its results (digest.rs with_ruled), and the context holding it is compared \
+                 whole, so a change of the set misses every record",
     },
     Outside {
         krate: "kink-flow",
