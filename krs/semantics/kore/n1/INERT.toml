@@ -21,8 +21,22 @@
 # record under = "reading" (native/controls/*/end.toml, P3_READING) for some other reading of the
 # point: two readings that may both have models might part its end.
 #
+# kind = "default-adds-nothing" (k-rust-a8's ruling of 2026-12-11, at t770; DECISIONS.md 2026-12-11):
+# a decided point whose default adds no sentence to Th_∅. On every text the theory under the default
+# is Th_∅'s, so every default end is the strict end, and Q23's witness clause (a default end that
+# differs by meaning from the strict end) cannot be met by construction. There is also no sentence for
+# a labelled rule of kore.k to take. So the point is exempt from both the witness and the taken clause.
+# It must instead show that another reading moves an end, through a mutation killer. The row names
+# `killer`, a program whose strict end names the point's entry (n1met.ts fails otherwise), and
+# `mutation`, the native/MUTATIONS.toml mutation taking that reading, once one is written.
+# n1met.ts counts the point met only when native/kink.lock records that mutation killed at that
+# program. Until then the point is unmet, with the kill owed. A program resting on the decision is no
+# contradiction here: its strict end is open on the point where another reading moves the end or
+# leaves no model.
+#
 # Each row: `id`, the point's id as n1met.ts writes it (`kk:` + entry, then `/` + point where the
-# entry's registry row names one), `kind`, and `reason`.
+# entry's registry row names one), `kind`, and `reason`; at a default-adds-nothing point, also
+# `killer` and, once written, `mutation`.
 
 [[point]]
 id = "kk:t443-hookless-token-beyond-regex"
@@ -43,3 +57,9 @@ reason = "t464 asks what total{}() states on a symbol f without function{}(): at
 id = "kk:t330-ovl-fun-ctor"
 kind = "no-end-moves"
 reason = "t330 (constructor-overloading-function, decided overload-equal) asks, of the K source, whether a constructor production overloading a function takes the function's value at the arguments the overload covers (overload-equal) or builds terms of its own there (distinct), where the restriction and the constructor's sentences cannot both hold (t330 (3)). Its readings are of the K source's convention. In a KORE text every written axiom holds at every valuation and no reading of an attribute narrows or removes one (t330 [ruling.kore]; k-rust-a8, 2026-12-03), and kompile writes both the overload axiom and the constructor's no-confusion axioms (t330's kore.txt:92, 116, 130, 132). So at every KORE text each reading leaves the theory as written, and no reading moves an end: where the written sentences contradict, the text has no model under both (native/controls/c1616-kdt493ctl-t330-plusexp-overload, c1810-kdoverload-t330-capgas-overload), where the function's value is an injected element they both hold (kk:t331-ovl-fun-lhs (2), settled: c5775, c5777 and c5785, re-argued by N1WIT after DEEPREVIEW K133), and where the text writes no opposing constructor sentence the written equality decides the value (c4510-c1810end-t330-written-overload-decides). t330's distinct states the constructor apart from no injection into its sort (kk:t197-overload-ctor#distinct states only that two members of a family build different terms). Where the opposing fact is stated by a mark and not written (capGas's or plusExp's injective{}() at the overload axiom's left side, with its injectivity axiom left out, as c5777 leaves capGas's), the mark's meaning is kk:t493-injective-attribute-alone's: its decided injectivity-unless-equated, as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; DEEPREVIEW K024), states the no confusion at an overload axiom's left side, and the written overload axiom holds beside it, so where two covered arguments get one value the text has no model, under either reading of t330. A constructor{}() mark on such a symbol is read the same way by kk:t396-ctor-attribute-alone's constructors-unless-equated, which names the same cells. In kompile's output the overloaded constructor carries no constructor{}() (t330's kore.txt:8). kore.k reads the written overload axiom (rules t330-overload-equal and t330-overload-equal-read, DEFAULTS.toml's row); mutation t330-distinct-taken, which reads it as no sentence, misreads the KORE text, and c4510 kills it. N1WIT (2026-12-11)."
+
+[[point]]
+id = "kk:t770-io-result-error-sorts"
+kind = "default-adds-nothing"
+killer = "native/controls/c1065-sort-io-result-sorts"
+reason = "t770 (io-result-sort-membership, decided inclusive) asks whether domains.md:2505-2506's either-or sentence exhausts IOInt's and IOString's carriers. inclusive reads it as naming what the sorts contain (t770 (1): every Int and every IOError is an IOInt, every String and every IOError an IOString). A KORE text states exactly that by the subsort axioms kompile writes for IOInt ::= Int | IOError and IOString ::= String | IOError. So inclusive adds no sentence to Th_∅, and on every text the default end is the strict end (a8's ruling of 2026-12-11; n1/README.md, \"t330 inert, t427 and t829 witnessed, t770 still unmet\"). Neither of the other kinds fits. exhaustive (every IOInt is an injected Int or IOError) moves an end on a text where both readings have models: an IOInt value no sentence names, at an IOInt left unclosed (DEEPREVIEW K027; README, \"t770 is not p3-only\"). So t770 is not no-end-moves, and not p3-only. The killer is a8's candidate, native/controls/c1065-sort-io-result-sorts. Its strict end is open on t770, and its default end {c(extra(), inj{IOError,IOFile}(#EOF))} rests on inclusive. There, exhaustive leaves the text no model (its [[p3]] record under = \"reading\"). So a mutation taking exhaustive is killed there only where it moves kore.k's answer away from that end. No such mutation exists: t770-exhaustive-taken was retired with the whole-text no-model code (P3CUT2; MUTATIONS.toml). So the row names no mutation, and the kill is owed. A text of K027's kind (a total f : -> IOInt with no equation, IOInt unclosed, rules at its two injections) is the other candidate. There both readings have models and the ends differ, but no control writes it yet (N1WIT's finding, sent to KRULES)."

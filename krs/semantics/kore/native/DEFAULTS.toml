@@ -1946,8 +1946,10 @@ labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 # value where both have models: a ground IOInt term whose value no sentence names, at an IOInt left
 # unclosed, may denote an element beyond the injections under inclusive and not under exhaustive (n1
 # README, "t770 is not p3-only", DEEPREVIEW K027). No rule of kore.k reads the point now; kore.k adds
-# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. The point is
-# decided and untaken (an unmet N1 point) until a labelled rule or an exemption takes it.
+# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. inclusive
+# adds no sentence to Th_∅, so no labelled rule can take it: n1/INERT.toml lists the point
+# default-adds-nothing (a8, 2026-12-11), exempt from this file and from a witness. It is met once
+# kink.lock records a mutation taking exhaustive killed at its named killer.
 
 # JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
