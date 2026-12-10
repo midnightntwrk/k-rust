@@ -27504,6 +27504,14 @@ module KORE-NATIVE
   // whether they are one is open too.
   rule dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
     requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
+  // Two literals of formats with a field of 1 (fSome of ticketFloatFormat), of different texts
+  // (DEEPREVIEW K147): each names one datum of its format (kk:t141-float-thin-formats, settled: a
+  // literal at such a format has a value, NaN and Infinity have literals there), and the reader keeps
+  // none of value, sign, format or NaN-ness, so whether the two are one element (1.0p1x8 against
+  // 1.00p1x8) or apart (1.0p1x2 against NaNp1x2, 1.0p1x8 against 0.0p1x8 or 1.0p1x9) is not computed:
+  // the format's ticket, as rule [t141-thin-format-literal-one-value]'s comment states, never matched.
+  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
+    requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]
   syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
                 | isFOvf(FDat)   [function, total, symbol(isFOvf)]
   rule isFRange(fSome(T)) => T ==String ticketFloatRange()
@@ -30651,6 +30659,17 @@ module KORE-NATIVE
     => noWidthHook(hookOf(At, F)) andBool noWidthDecl(Sy, At, hookOf(At, F), Sy:Map [ F ] orDefault F, Ss)
     requires F in_keys(Sy)
   rule noWidthApp(_, _, _) => false [owise]
+  // F is declared a function (DEEPREVIEW K153): kk:t405-hook-attribute reason (14) routes a hook
+  // described nowhere at its signature to kk:t468-rand-uuid-results only where it is declared function
+  // and not total (its function attribute bounds the application to at most one value, t468 (1);
+  // kk:t823-mint-no-width (9)), and rules no declaration that is neither. The rest t468 decides
+  // presumes that bound, so a declaration without function{}() keeps the gate's ticket, as at
+  // silentParamApp and undSym. noWidthApp itself stays as it is, so that MINTWIDTH and PARAM2 still
+  // leave every instance of no width out; only PARAM5 and PARAM6 read noWidthFn (the gate and the
+  // value, below), and a declaration without function{}() falls to the gate's ticketParam.
+  syntax Bool ::= noWidthFn(Map, KorePattern) [function, total, symbol(noWidthFn)]
+  rule [t405-no-width-function-only]: noWidthFn(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => fnAttr(At, F)
+  rule noWidthFn(_, _) => false [owise]
   rule t823Hook(H) => H ==String "MINT.integer" orBool H ==String "MINT.round" orBool H ==String "MINT.bitwidth"
   rule noWidthHook(H) => t823Hook(H) orBool mintParamSig(hookSig(H)) orBool listMIntParamHook(H)   // PARAM6: msig's hooks and LIST's MInt variants
   // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt, roundMInt and bitwidthMInt as
@@ -30700,15 +30719,15 @@ module KORE-NATIVE
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
              andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool notBool listMIntParamApp(Sy, At, P)
-             andBool noWidthApp(Sy, At, P)
+             andBool noWidthApp(Sy, At, P) andBool noWidthFn(At, P)
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
              andBool notBool substApp(Sy, At, P) andBool notBool mintParamApp(Sy, At, P) andBool notBool listMIntParamApp(Sy, At, P)
-             andBool noWidthApp(Sy, At, P)
+             andBool noWidthApp(Sy, At, P) andBool noWidthFn(At, P)
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => noWidthAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
     requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
              andBool notBool substApp(cxSy(Cx), cxAt(Cx), P) andBool notBool mintParamApp(cxSy(Cx), cxAt(Cx), P) andBool notBool listMIntParamApp(cxSy(Cx), cxAt(Cx), P)
-             andBool noWidthApp(cxSy(Cx), cxAt(Cx), P)
+             andBool noWidthApp(cxSy(Cx), cxAt(Cx), P) andBool noWidthFn(cxAt(Cx), P)
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
@@ -30846,7 +30865,19 @@ module KORE-NATIVE
   // at every sortInjection{}() symbol is the mutation t841-inj-link-any-injection-taken.
   syntax Bool ::= injLinkAt(Facts, Bool) [function, total, symbol(injLinkAt)]   // facts, injAt
   rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => true requires injRelAt(Fa, F, Ss)
-  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injLinkAt(Fa, injAt(Fa, F, Ss)) [owise]
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injLinkAt(Fa, injAt(Fa, F, Ss)) andBool injPairWritten(Fa, Ss) [owise]
+  // The written pair must be a pair of the subsort relation (DEEPREVIEW K152): t399's conventions add
+  // the triangle and the injectivity along the relation of the pairs some axiom's subsort{A, B}()
+  // writes, closed under transitivity, and nothing off it (kk:t399-inj-coherence-convention
+  // [ruling.kore] (3), (4); kk:t413 (2)-(4): off it the injection is not stated one-to-one). A
+  // one-value sentence of inj{A, B} with no such attribute states one value and nothing more. The
+  // relation is known once section 18 has read the written pairs (subPairsKey in the attribute map,
+  // convWith); a read made before then keeps the written-pair link as before, which this rule does
+  // not narrow (KRULES' limit: the axioms are not in the facts there).
+  syntax Bool ::= injPairWritten(Facts, KoreSorts) [function, total, symbol(injPairWritten)]
+  rule [t399-inj-link-relation-only]: injPairWritten(facts(Fu, _, _, At, _), `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => subBelow(A, B) in Fu requires subPairsKey in_keys(At)
+  rule injPairWritten(_, _) => true [owise]
   rule injLinkAt(_, false) => false
   rule [t841-inj-link-unstated]: injLinkAt(Fa, true) => oneInjSym(injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
   // A fact of F at sort arguments that nothing above gives: ticketInj where F is an injection the

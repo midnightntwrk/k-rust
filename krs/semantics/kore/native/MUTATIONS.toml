@@ -10265,3 +10265,29 @@ misunderstanding = '''KRULES (kore.k section 12, keptStop, rule [t30-kept-unwrit
   file = "kore.k"
   find = '''  rule [t30-kept-unwritable-conditioned]: keptStop(Ds, evStop(unwritable(_, _))) => evStop(silentAnswer()) requires Ds =/=K .List'''
   replace = '''  rule [t30-kept-unwritable-conditioned]: keptStop(_, evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''
+
+[[mutation]]
+id = "t141-thin-format-pair-matched"
+misunderstanding = '''KRULES (kore.k section 11, rule [t141-thin-format-pair-undecided]; DEEPREVIEW K147, K54-01): two Float literals of formats with a field of 1 and of different texts are matched (one element), since the reader holds each as the one term fSome(KK-WAVE0-S2-FLOAT-FORMAT) and litMatch decides by ==K. Against kk:t141-float-thin-formats (settled: a literal at such a format has a value, NaN and Infinity have literals there, isNaN(NaNp1x2) is true) and kk:t726's format by suffix: 1.0p1x2 and NaNp1x2, 1.0p1x8 and 0.0p1x8, 1.0p1x8 and 1.0p1x9 are apart. The edit drops the rule. Killer: none; the fixed kore.k answers the format's ticket at such a pair, not the argued end, so no witness control is written (KRULES; listed as missing). [premise: numbers]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
+    requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]'''
+  replace = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
+    requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() andBool false [priority(39)]'''
+
+[[mutation]]
+id = "t399-inj-link-written-pair-taken"
+misunderstanding = '''KRULES (kore.k section 18, rule [t399-inj-link-relation-only]; DEEPREVIEW K152, K61-02): a written one-value sentence of the one sortInjection{}() symbol at a pair no subsort{A, B}() attribute writes is read as a link of t399's conventions, so inj{A, B} is one-to-one there and the triangle composes through it. Against kk:t399-inj-coherence-convention [ruling.kore] (3), (4) (the conventions along the relation the subsort attributes write, nothing off it) and kk:t413 (2)-(4). The edit takes every written pair. Killer: none; the fixed kore.k answers the missing fact's ticket at such a text, not the argued conditioned end, so no witness control is written (KRULES; listed as missing). [premise: conventions]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => subBelow(A, B) in Fu requires subPairsKey in_keys(At)'''
+  replace = '''    => true requires subPairsKey in_keys(At)'''
+
+[[mutation]]
+id = "t405-no-width-non-function-rest"
+misunderstanding = '''KRULES (kore.k section 16, rule [t405-no-width-function-only]; DEEPREVIEW K153, K61-03): a MINT-family hook at an instance of no width, declared neither function nor total, takes kk:t468-rand-uuid-results's decided rest (an at-most-one residual). Against kk:t405-hook-attribute reason (14) (it rules no such declaration), kk:t823-mint-no-width (9) and t468 (1) (the at-most-one bound is the function attribute's). The edit drops the function test. Killer: none; the fixed kore.k keeps the gate's ticket there, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t405-no-width-function-only]: noWidthFn(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => fnAttr(At, F)'''
+  replace = '''  rule [t405-no-width-function-only]: noWidthFn(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => true'''

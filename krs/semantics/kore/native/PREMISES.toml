@@ -1443,3 +1443,7 @@ t207-cell-set-decided-unread = ["defaults"]
 t836-concat-no-value-total-named-t836 = ["hooks"]
 t356-list-make-in-range-ticket = ["hooks"]
 t30-kept-unwritable-passed = ["final"]
+# KRULES (DEEPREVIEW K147, K152, K153): each edit reinstates the rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t141-thin-format-pair-matched = ["numbers"]
+t399-inj-link-written-pair-taken = ["conventions"]
+t405-no-width-non-function-rest = ["hooks"]
