@@ -22995,7 +22995,10 @@ module KORE-NATIVE
   //     there (libSig); the gate reads it by collValueSA (collRead, rule t34-ground-library-lhs-value,
   //     lane COLLHIDE2) and the match reaches t34-collection-values-compared (section 4). Leaving
   //     either on the gate's ticket is kore.k's old gap, no reading, so no mutant.
-  //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
+  //   - The valuations. t38 [ruling.kore] (2) and (3) rule one frame and two; k frames follow by the
+  //     same derivation from t36 [ruling.kore] (2)-(3) and t34 [ruling.kore] (3), the nested
+  //     concatenation having no value where two operands share a key and else being the map of all
+  //     their pairs: a concatenation of element patterns E1 .. En
   //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
   //     of m, no two the same pair (a concatenation whose operands have a key in common has no
   //     value, t36 [ruling.kore] (2)), and the frames take m's other pairs, split among them in every
@@ -23118,7 +23121,8 @@ module KORE-NATIVE
   rule libSig(_, _, _) => false [owise]
   // A pattern's frames, by its collection sort and whether its signature is the library's (libSig):
   // any number at the library's Set and List sorts (kk:t812-collection-patterns-two-frames
-  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3)); and any number at
+  // [ruling.kore] (2), (3)) and at Map (kk:t38-collection-patterns [ruling.kore] (3) at two frames,
+  // more by the derivation from t36 (2)-(3) under "Matching a collection pattern"); and any number at
   // a Set cell collection's sort (lane MULTIFRAME2): t812 (3) defers the concatenation at a shared
   // instance there to kk:t207-hook-result-sort (5), whose registry default hook-carries (parameter
   // hook-at-declared-sort, "one Set theory for library and cell Sets, with idempotence left out at
