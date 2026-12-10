@@ -21,8 +21,8 @@ them; so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. r is a con
 symbol name is read.
 The operands. A Bytes value is a finite sequence of bytes, 0 to 255 (kk:t405-hook-attribute [ruling]
 D). Each operand is built by Int2Bytes at BE, the given number of low-order bytes of the integer, most
-significant first (kk:t180-int2bytes-length (2)), since kore.k reads no \dv of a Bytes sort written in
-a text (gap G10): write "ab" for i2b(2, 24930, BE) = [0x61, 0x62] (24930 = 0x6162), "c" for
+significant first (kk:t180-int2bytes-length (2)), a choice of this control and not a necessity (kore.k
+reads a \dv of a Bytes sort written in a text since G11, rule t405-bytes-dv-read): write "ab" for i2b(2, 24930, BE) = [0x61, 0x62] (24930 = 0x6162), "c" for
 i2b(1, 99, BE) = [0x63], "abc" for i2b(3, 6382179, BE) = [0x61, 0x62, 0x63] (6382179 = 0x616263) and
 "abcd" for i2b(4, 1633837924, BE) = [0x61, 0x62, 0x63, 0x64] (1633837924 = 0x61626364).
 The start is r(cat("ab", "c"), len("abc"), rev("abc"), sub("abcd", 1, 3), upd("ab", 0, 99)).
