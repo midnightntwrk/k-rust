@@ -35,6 +35,16 @@
 #   range written with it have no stated value, so each application that reads such a range is held, a
 #   residual of unknown definedness, and its final differs from this one by value at ink(4, M2) (lanes
 #   COLLRESID2, COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS). Neither is the final.
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTSWEEP2; ../SCHEMA.md 2.3, "Which list
+#   an assignment gives"), superseding the open set above. No rule applies, so in every model the finals are
+#   exactly the states the start denotes, and a final that holds an application carries its definedness
+#   pointwise (k-rust-a8's EXISTLOSS correction; native/controls/c1414-range5-t469-choice-empty). So the
+#   start with every argument that reads a range (3 to 13; 1 and 2 read only the unit map) held as written denotes the end in every model under every reading of kk:t790-hook-constant-recognition, its
+#   other arguments being values every reading states. The readings name values (or no value) that list
+#   leaves unnamed, and no two of them name one element by different spellings (Q10's case), so naming
+#   alone parts nothing: kk:t790-hook-constant-recognition moves the end under no assignment and leaves the open set. The strict end
+#   is that list, exact, and the [default_end] below, under the decided reading, stands beside it and differs
+#   from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c1780-rangebuf-t790-kywd-renamed.kore" }

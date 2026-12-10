@@ -1,11 +1,12 @@
 # Where kore.k owes a value, by program: native/tools/boundary.ts's verdict on each program's text and
 # start (DECISIONS.md, 2026-12-09; tracker 3.11 Q12). Written by native/tools/expect.ts (rule BOUNDARY);
-# do not edit it by hand. A program outside accepts unsupported(_) and open(_) beside its recorded end
-# in each of its documents (but at a recorded refused end); inside and unjudged ones state the end alone.
+# do not edit it by hand. A program outside accepts unsupported(_) and, for S a non-empty set of open points
+# the registry leaves undecided, open(S) beside its recorded end in each of its documents (but at a recorded
+# refused end; expect.ts's ACCEPTED_ANSWERS); inside and unjudged ones state the end alone.
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1591; inside 880, outside 443, unjudged 268.
+# Programs: 1592; inside 881, outside 443, unjudged 268.
 
 checker = "kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8254,6 +8255,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c582-collslice-t356-range-negative"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5841-strictsweep2-t525-minvalue-held"
 verdict = "inside"
 
 [[program]]
