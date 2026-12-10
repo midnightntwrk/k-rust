@@ -5591,7 +5591,8 @@ mod tests {
                 },
             }],
         };
-        resolve(&manifest, &loaded, &mutation).expect("edit on rule after unicode terminators resolves");
+        resolve(&manifest, &loaded, &mutation)
+            .expect("edit on rule after unicode terminators resolves");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

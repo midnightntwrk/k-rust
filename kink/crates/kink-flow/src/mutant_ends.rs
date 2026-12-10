@@ -320,11 +320,7 @@ impl MutantEnds {
     /// [`Self::of`] once the pair's slots are known to give a record: from the mutant's evidence,
     /// `None` where a side timed out or failed, a judgement was refused, a claim was contradicted,
     /// a short-circuit reading counted or no polls were counted.
-    fn of_evidence(
-        program_id: &str,
-        evidence: &TestEvidence,
-        require_bound: bool,
-    ) -> Option<Self> {
+    fn of_evidence(program_id: &str, evidence: &TestEvidence, require_bound: bool) -> Option<Self> {
         let SideRun::Sides { sides } = &evidence.run else {
             return None;
         };

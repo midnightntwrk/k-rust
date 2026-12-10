@@ -5030,9 +5030,7 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
     #[ignore = "kink"]
     fn widened_token_regex_with_macros_kills_via_mutant_accepts_and_full_program_selection() {
         use kink_campaign::ScheduleMode;
-        use kink_flow::search::{
-            NO_SELECTED_PROGRAM, NOT_KILLED_ON_SELECTION, RunOptions,
-        };
+        use kink_flow::search::{NO_SELECTED_PROGRAM, NOT_KILLED_ON_SELECTION, RunOptions};
         use serde_json::json;
 
         let dir = scratch("widened-token-macro-and-selection");
@@ -5150,12 +5148,18 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
             programs: vec!["bad-hex".to_owned()],
             ..RunOptions::default()
         };
-        let (selected_kill, ok) =
-            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("hex-allows-lower-g"));
+        let (selected_kill, ok) = kink_flow::search::run(
+            &loaded_manifest,
+            &loaded_list,
+            &select_bad("hex-allows-lower-g"),
+        );
         assert!(ok, "{selected_kill:#}");
         // Uncalibrated stated-only selection ran `run_alone` unbounded in polls and says so.
         assert!(selected_kill["poll_floor"].is_null(), "{selected_kill:#}");
-        assert_eq!(selected_kill["poll_floor_over"], "unbounded", "{selected_kill:#}");
+        assert_eq!(
+            selected_kill["poll_floor_over"], "unbounded",
+            "{selected_kill:#}"
+        );
         let hex = row(&selected_kill, "hex-allows-lower-g");
         assert_eq!(
             killed_as(hex),
@@ -5194,8 +5198,11 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
 
         // Bug 2b: `--full --program bad-hex` on a grammar mutation that still rejects `bad-hex`
         // at parse reports `not-killed-on-selection` without `no-selected-comparable-program`.
-        let (selected_survive, ok) =
-            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("unwrap-keyword"));
+        let (selected_survive, ok) = kink_flow::search::run(
+            &loaded_manifest,
+            &loaded_list,
+            &select_bad("unwrap-keyword"),
+        );
         assert!(ok, "{selected_survive:#}");
         let unwrap = row(&selected_survive, "unwrap-keyword");
         assert_eq!(unwrap["status"], NOT_KILLED_ON_SELECTION, "{unwrap:#}");

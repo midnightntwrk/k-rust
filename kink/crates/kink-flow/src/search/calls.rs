@@ -760,9 +760,7 @@ impl Search<'_, '_> {
                 .map(str::to_owned)
                 .collect::<Vec<_>>()
         });
-        let live_ref = live_ids
-            .as_deref()
-            .zip(live.map(|(_, plan)| plan));
+        let live_ref = live_ids.as_deref().zip(live.map(|(_, plan)| plan));
         assemble_plan_report(
             &cached_runs,
             &pruned_ids,

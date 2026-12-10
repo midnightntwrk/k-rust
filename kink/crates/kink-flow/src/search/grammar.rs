@@ -106,8 +106,8 @@ impl Search<'_, '_> {
         // only one it judges.
         let stated_alone =
             order.is_empty() && self.selection.is_some() && cases.iter().any(|case| case.stated);
-        let open = (order.is_empty() && self.within_case.is_none() && !stated_alone)
-            || self.gated();
+        let open =
+            (order.is_empty() && self.within_case.is_none() && !stated_alone) || self.gated();
         let mut preferred = Vec::with_capacity(2);
         if self.within_case.is_none() {
             if let Some(id) = self.try_killers.get(&mutation.id) {
@@ -212,9 +212,8 @@ impl Search<'_, '_> {
                             &mut stated,
                         );
                     }
-                    let mut value = self.decided_grammar_row(
-                        row, &decision, facts, resolved, &order, &cases,
-                    );
+                    let mut value =
+                        self.decided_grammar_row(row, &decision, facts, resolved, &order, &cases);
                     if self.project_decided(
                         &mut value,
                         mutation,
@@ -280,8 +279,7 @@ impl Search<'_, '_> {
                 &mut alone,
             );
         }
-        let mut value =
-            self.decided_grammar_row(row, &decision, facts, resolved, &order, &cases);
+        let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order, &cases);
         if self.project_decided(
             &mut value,
             mutation,
@@ -537,14 +535,8 @@ impl Search<'_, '_> {
         (generation, cases, order): (&CandidateGeneration<'_>, &[reparse::Case], &[usize]),
         alone: &mut Alone,
     ) -> (Value, bool) {
-        let mut value = self.decided_grammar_row(
-            row.clone(),
-            decision,
-            facts.clone(),
-            resolved,
-            order,
-            cases,
-        );
+        let mut value =
+            self.decided_grammar_row(row.clone(), decision, facts.clone(), resolved, order, cases);
         if !matches!(
             value["status"].as_str(),
             Some("killed" | "survived" | "unknown")
@@ -1344,11 +1336,7 @@ impl Search<'_, '_> {
     /// with reason `baseline-findings` (kink-campaign's fold of a mutant-scope failure that
     /// precedes execution, over the programs of O), the findings named with their verdicts, and
     /// no call.
-    pub(super) fn baseline_findings_row(
-        &self,
-        row: Map<String, Value>,
-        order: &[usize],
-    ) -> Value {
+    pub(super) fn baseline_findings_row(&self, row: Map<String, Value>, order: &[usize]) -> Value {
         let ids = order
             .iter()
             .map(|&c| self.candidates[c].id.to_owned())
@@ -1356,11 +1344,7 @@ impl Search<'_, '_> {
         self.baseline_findings_row_over(row, &ids)
     }
 
-    fn baseline_findings_row_over(
-        &self,
-        mut row: Map<String, Value>,
-        ids: &[String],
-    ) -> Value {
+    fn baseline_findings_row_over(&self, mut row: Map<String, Value>, ids: &[String]) -> Value {
         let report = self
             .assemble_scope_failure(ids, MutantScopeFailure::BaselineFindings)
             .expect("a mutant-scope failure with no test is a valid plan");

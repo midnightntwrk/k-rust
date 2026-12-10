@@ -1772,8 +1772,7 @@ fn refused_flip_preserves_sentences_rules_and_detail_even_without_occurrences() 
     assert_eq!(item["status"], "refused", "{item:#}");
     assert_eq!(item["reason"], "not-judged", "{item:#}");
     assert_eq!(
-        item["detail"],
-        "kink-flow read rule `wake` but could not slice its source text",
+        item["detail"], "kink-flow read rule `wake` but could not slice its source text",
         "{item:#}"
     );
     let sentences = item["sentences"].as_array().unwrap();
