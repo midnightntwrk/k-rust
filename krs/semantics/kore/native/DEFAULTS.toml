@@ -303,6 +303,14 @@ parameter = "bytes-conversion-added-enum-constructor"
 reading = "kk:t495-bytes-foreign-enum-value#described"
 labels = ["KORE-NATIVE.t495-int2bytes-described", "KORE-NATIVE.t495-bytes2int-described"]
 
+# t444 (N1E): Int2Bytes without a length at a negative integer with Unsigned, the length bound read
+# and the value apart from every shorter Bytes literal. Alternative rest, t444-rest-taken (c5786).
+[[default]]
+entry = "kk:t444-int2bytes-nolen-unsigned-negative"
+parameter = "int-to-bytes-unsigned-negative"
+reading = "kk:t444-int2bytes-nolen-unsigned-negative#length-bound"
+labels = ["KORE-NATIVE.t444-unsigned-negative-length-bound", "KORE-NATIVE.t444-shorter-literal-apart"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"

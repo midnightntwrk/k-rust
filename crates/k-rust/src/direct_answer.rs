@@ -838,6 +838,9 @@ pub fn search_error_reason(error: &BackendError) -> Reason {
         Some(BackendErrorKind::StackSegmentRefused | BackendErrorKind::SolverInit) => {
             Reason::HostDependent
         }
+        // A watch the search ran under refused it at a sentence krust does not decide: the text's
+        // answer is unsupported there, by the refusal's ticket.
+        Some(BackendErrorKind::UndecidedText { ticket, .. }) => Reason::Unsupported(ticket),
         // A search sets no stop condition; should one be reported, it is a kind this table
         // does not answer.
         // BackendErrorKind is this crate's own, so a kind added to it fails to compile here until

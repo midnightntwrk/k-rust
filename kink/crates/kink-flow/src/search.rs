@@ -529,6 +529,11 @@ pub const UNDECIDED_ON_SELECTION: &str = "undecided-on-selection";
 /// result that can kill, so the mutant ran on none.
 pub const NO_SELECTED_PROGRAM: &str = "no-selected-comparable-program";
 
+/// The reason of a listed projection left `unknown` by a program judged by its ruling (`[ruled]`)
+/// whose cell under it is undecided while nothing kills under it: the document judges only a
+/// decided answer (`search::waived`, "Programs judged by their ruling").
+pub const RULED_UNDECIDED: &str = "ruled-undecided";
+
 /// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program but whose selection
 /// holds waived programs the waived phase judges (`search::waived`, `Search::waived_alone`), none
 /// of which kills: the mutant ran on those, judged by the one decision (its candidate fixes and

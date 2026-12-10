@@ -9221,6 +9221,9 @@ fn adapter_failure_detail(failure: &ExecutionAdapterFailure) -> String {
         ExecutionAdapterFailure::StopCondition(msg) => {
             labelled_detail("stop condition refused", msg)
         }
+        ExecutionAdapterFailure::UndecidedText { message, .. } => {
+            labelled_detail("undecided text", message)
+        }
         ExecutionAdapterFailure::Cancelled => "execution cancelled".to_owned(),
     }
 }
@@ -9247,6 +9250,13 @@ impl From<&ExecutionAdapterFailure> for ExecutionFailureKind {
             | ExecutionAdapterFailure::ContractViolation(_)
             | ExecutionAdapterFailure::UninhabitedVariable(_) => Self::Infrastructure,
             ExecutionAdapterFailure::StopCondition(_) => Self::StopCondition,
+            // The refusal is met only at ends that rest on an open deferred-definedness atom: what
+            // is undecided is the definedness of an operand a short circuit discards.
+            ExecutionAdapterFailure::UndecidedText {
+                open_definedness: true,
+                ..
+            } => Self::ShortCircuitReading,
+            ExecutionAdapterFailure::UndecidedText { ticket, .. } => Self::UndecidedText { ticket },
             ExecutionAdapterFailure::Cancelled => Self::Cancelled,
         }
     }

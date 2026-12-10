@@ -1137,6 +1137,46 @@ pub(crate) fn time_off_the_clock() -> std::time::Duration {
 /// moved, so that step would be charged the time spent here: it would meet its deadline that
 /// much earlier in its own work than without `action`.
 pub(crate) fn off_the_clock<T>(polls: u64, action: impl FnOnce() -> T) -> (T, bool) {
+    lifting_the_deadline(|| {
+        // The budget's stop is the record's own and is dismissed inside it; the mode is not read.
+        // Work off the run's clock is off its count of polls too: it describes the run.
+        let (value, record) = off_the_run_count(|| {
+            with_poll_budget(
+                polls,
+                StepTimeoutMode::Manual(std::time::Duration::ZERO),
+                action,
+            )
+        });
+        (value, record.budget_exhausted)
+    })
+}
+
+/// Runs `action`, work the run does for itself whose time must not decide its outcome, off the
+/// run's clock with a budget of `polls` polls of its own, as [`off_the_clock`] does, but on the
+/// run's count of polls ([`counting_run_polls`]): returns its value and whether it spent the
+/// budget.
+///
+/// Its polls and charges count in the run as the run's own, so the run's bound of polls stops
+/// it, and is spent by it, as it stops and is spent by any work of the run; `polls` bounds it
+/// besides. A poll the budget refuses is counted in the run all the same, as is every poll the
+/// run's bound lets pass. The step deadline is lifted as by [`off_the_clock`], so the clock
+/// never stops it, and the step meets its deadline at the same point of its own work; the run's
+/// count bounds it instead, as a function of the work alone. Restored on every exit.
+pub(crate) fn off_the_clock_counted<T>(polls: u64, action: impl FnOnce() -> T) -> (T, bool) {
+    lifting_the_deadline(|| {
+        // The budget's stop is the caller's own and is dismissed inside it; the mode is not read.
+        let (value, record) = with_poll_budget(
+            polls,
+            StepTimeoutMode::Manual(std::time::Duration::ZERO),
+            action,
+        );
+        (value, record.budget_exhausted)
+    })
+}
+
+/// Runs `action` with the step deadline lifted, and restores it moved later by the time `action`
+/// took, which is added to [`time_off_the_clock`] ([`off_the_clock`]). Restored on every exit.
+fn lifting_the_deadline<T>(action: impl FnOnce() -> T) -> T {
     #[cfg(not(target_arch = "wasm32"))]
     struct Restore {
         started: Instant,
@@ -1158,16 +1198,7 @@ pub(crate) fn off_the_clock<T>(polls: u64, action: impl FnOnce() -> T) -> (T, bo
         started: Instant::now(),
         deadline: REGISTRY.with(|registry| registry.borrow_mut().deadline.take()),
     };
-    // The budget's stop is the record's own and is dismissed inside it; the mode is not read.
-    // Work off the run's clock is off its count of polls too: it describes the run.
-    let (value, record) = off_the_run_count(|| {
-        with_poll_budget(
-            polls,
-            StepTimeoutMode::Manual(std::time::Duration::ZERO),
-            action,
-        )
-    });
-    (value, record.budget_exhausted)
+    action()
 }
 
 /// Meet a stop for lack of native stack and dismiss it, as a site that only refines a sound
@@ -1814,6 +1845,43 @@ mod tests {
             )
         });
         assert_eq!((inner, outer, used), (2, Some(4), 4));
+        assert!(registry_is_empty());
+    }
+
+    /// Work off the clock on the run's count counts its polls and charges in the run, is stopped
+    /// by the run's bound and spends it, and is bounded by its own budget besides.
+    #[test]
+    fn work_off_the_clock_on_the_run_count_is_counted_and_bounded_by_both() {
+        let ((passed, spent), used) = counting_run_polls(None, || {
+            off_the_clock_counted(5, || {
+                charge(2);
+                (0..3).all(|_| polled().is_none())
+            })
+        });
+        assert_eq!((passed, spent, used), (true, false, 5));
+        // Its own budget: the poll it refuses is the run's all the same.
+        let ((outcomes, spent), used) = counting_run_polls(None, || {
+            off_the_clock_counted(2, || (0..3).map(|_| polled()).collect::<Vec<_>>())
+        });
+        assert!(outcomes[..2].iter().all(Option::is_none), "{outcomes:?}");
+        assert!(outcomes[2].is_some(), "{outcomes:?}");
+        assert!(spent);
+        assert_eq!(used, 3);
+        // The run's bound stops it, and stays spent after it.
+        let (((first, second), spent, after), used) = counting_run_polls(Some(1), || {
+            let (polls, spent) = off_the_clock_counted(10, || (polled(), polled()));
+            (polls, spent, polled())
+        });
+        assert_eq!(
+            (first, second, spent, after, used),
+            (
+                None,
+                Some(StopCause::PollBound(1)),
+                false,
+                Some(StopCause::PollBound(1)),
+                1
+            )
+        );
         assert!(registry_is_empty());
     }
 

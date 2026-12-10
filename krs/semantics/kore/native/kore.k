@@ -21467,6 +21467,46 @@ module KORE-NATIVE
   syntax HVal ::= described2(HVal, HVal) [function, total, symbol(described2)]   // the values at the two treatments
   rule [t495-described-agree]: described2(V1:HVal, V2:HVal) => V1 requires V1 ==K V2
   rule [t495-described-part]: described2(V1:HVal, V2:HVal) => hUnnamed requires V1 =/=K V2
+  // Int2Bytes without a length at a negative integer with Unsigned (N1E; kk:t444-int2bytes-nolen-
+  // unsigned-negative, decided length-bound, registry row int-to-bytes-unsigned-negative). The second
+  // variant, Int2Bytes(Int, Endianness, Signedness), carries no hook (domains.md:2084): it is declared
+  // function and total with symbol(Int2BytesNoLen), which kompile writes as the id LblInt2BytesNoLen,
+  // and K's text states its value only where some Bytes converts back to the integer (t444 (4)). No
+  // Bytes read unsigned is negative, so at I < 0 with Unsigned no sentence names the value: the
+  // application is one Bytes (its one-value fact, the declaration's total{}() beside function{}()),
+  // the unnamed application itself (section 7, uncovered). What the text states of it there is the
+  // length sentence (2077-2079): the array is at least N+1 bits long, rounded up to the nearest byte,
+  // where N is the index of the highest bit set in the magnitude of the integer. That magnitude is
+  // -I whatever the signedness, so the value has at least (log2Int(-I) + 8) / 8 bytes in every model
+  // (t444's length-bound: one byte at -1, two at -256). kore.k reads that bound and nothing else: the
+  // value is apart from every Bytes literal shorter than the bound (the literal denotes an array of
+  // its own length, kk:t405-hook-attribute (12)), the empty array among them; against a literal no
+  // shorter, which bytes the value holds no sentence says, and the match keeps the answer an
+  // unnamed application's head gives (ticketDvMatch). The symbol is recognised as K's production by
+  // the id kompile writes for it, Lbl followed by its symbol(_) argument, as the BYTES constants are
+  // (t790's decided by-id, constMark), and by its declaration: a function, no hook, result sort
+  // hooked BYTES.Bytes, its arguments read as an integer and two of BYTES' constants (argIn). Only
+  // an application with a written or stated one value is read (oneValueWhy): without it, whether the
+  // application has a value at all is another point (kk:t13-fn-no-equation). The order does not
+  // bear on the length, but an order outside LE and BE is t495's foreign value, which this rule does
+  // not read.
+  // Alternative: rest, t444-rest-taken (the bound not read: no sentence bounds the value, and every
+  // match at it answers as at any unnamed application's head).
+  syntax HVal ::= hBytesMin(Int)       [symbol(hBytesMin)]                       // an unnamed Bytes of at least this many bytes
+                | i2bNoLenHV(HArgs)    [function, total, symbol(i2bNoLenHV)]     // the integer, the order, the signedness, read
+  rule headHValAt(false, facts(Fu, Di, In, At, Sy), G:KoreSymbolId,
+                  `kore'Patterns`(I:KorePattern, `kore'Patterns`(E:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns))))
+    => i2bNoLenHV(argIn(At, Sy, I, argIn(At, Sy, E, argIn(At, Sy, S, hargs(.List)))))
+    requires symString(G) ==String "LblInt2BytesNoLen" andBool fnAttr(At, G) andBool hookOf(At, G) ==String ""
+             andBool domainSort(At, resultAt(Sy, G), "BYTES.Bytes")
+             andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy
+    [priority(40)]
+  rule [t444-unsigned-negative-length-bound]: i2bNoLenHV(hargs(ListItem(hInt(I)) ListItem(hEnum(E)) ListItem(hEnum(G))))
+    => hBytesMin((log2Int(0 -Int I) +Int 8) /Int 8)
+    requires I <Int 0 andBool isEndian(E) andBool G ==String "unsignedBytes"
+  rule i2bNoLenHV(_) => hNoRead [owise]
+  rule [t444-shorter-literal-apart]: unnClassMatch(hBytesMin(L), dvLitBytes(T))
+    => #if lengthString(T) <Int L #then apart #else unnWhich(false) #fi
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
   // An order or signedness argument whose two marks part, under t790's rest (reached only by the
   // mutant t790-rest-taken; the decided by-id, [t790-marks-by-id], names a constant there): no
