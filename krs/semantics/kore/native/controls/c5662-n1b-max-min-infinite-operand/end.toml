@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c5662-n1b-max-min-infinite-operand (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5662-N1B-MAX-MIN-INFINITE-OPERAND"
+argument = '''
+The text: constructors go and c (of two F arguments), K-shaped as c5660-n1b-root-infinite-operand
+writes them; mx hooked FLOAT.max and mn FLOAT.min, each function{}() and no total{}(), as K's text
+declares maxFloat and minFloat (domains.md:1622-1623), with no one-value axiom; F hooked FLOAT.Float.
+One rewrite axiom: go => c(mx(1.0, Infinity), mn(-0.0, -Infinity)), every literal of binary64
+(domains.md:1484-1490). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The operands. Which value each token names is kk:t144-float-comparisons's point: under its reading
+ends (registry parameter float-infinity-token-order, decided) Infinity is above every other value of
+binary64 and -Infinity below every other; under its rest kk:t846-float-max-min-special-operands's point
+infinite-operand does not arise as stated ((5)). 1.0 and -0.0 are numbers whatever zero -0.0 names.
+The two applications. Each has an infinity and no NaN among two operands of one format: t846's point
+infinite-operand ((5)). Its readings:
+- order-extends. The maximum (minimum) is the operand higher (lower) in the floats' order, which t144's
+  ends extend by the two ends: mx(1.0, Infinity) is Infinity and mn(-0.0, -Infinity) is -Infinity, the
+  operand itself (kk:t523-float-max-min (2) names an operand, no rounding).
+- unnamed-or-none. The text alone: per interpretation no value or one Float no sentence names.
+The registry decides order-extends (parameter float-max-min-infinite-operand).
+The steps and the strict end. Under order-extends both arguments are elements, go's one successor is
+c(Infinity, -Infinity), one element (c's one-value axiom), apart from go and matched by no left side,
+so final (kk:t06-final-configuration): {c(Infinityp53x11, -Infinityp53x11)} in the tokens' one
+spelling (a8's ruling of 2026-12-10). Where an application has no value go's right side denotes
+nothing and kk:t03-applied-rule-blocks decides. The strict end is open on t846, t144 and t03.
+The default end. Under the defaults recorded below both applications are values, so t03's point does
+not arise: {c(Infinityp53x11, -Infinityp53x11)}.
+What kore.k answers: rule t846-infinite-operand-order-extends (N1B) at both applications, that end.
+What this control tells. t846-infinite-operand-rest-taken (the residual) gives c of the two
+applications under their \ceil; t846-infinite-operand-first-operand-taken (the first operand whatever
+the order) gives c(1.0, -0.0). Each is another end.
+'''
+
+[[end]]
+open = ["kk:t846-float-max-min-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
+defaults = { float-max-min-infinite-operand = "order-extends", float-infinity-token-order = "ends" }

@@ -1,0 +1,15 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5667-n1b-declaration-silences-consumed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PROVISIONAL
+
+[inputs]
+DEF = { "$file" = "c5667-n1b-declaration-silences-consumed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5667-N1B-DECLARATION-SILENCES-CONSUMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
