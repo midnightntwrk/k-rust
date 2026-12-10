@@ -633,11 +633,14 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # sorts (kore.k section 12, c1Decl, rule t207-hook-at-declared-sort-element-range). Control:
 # native/controls/c2186-kdt469apart-t469-hook-declared-sort. Removing the rule gives the gate's ticket
 # back (the mutation t207-hook-at-declared-sort-element-range-unread, a support removal).
+# C623's rule t207-ite-instance-off-sort-no-value (a KEQUAL.ite written one value at a failing instance
+# has no model under hook-carries) was whole-text no-model code that P3CUT2 (d187d7ef06) deleted, the
+# question being P3's. The row no longer cites its label (N1B2).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-ite-instance-off-sort-no-value","KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -1598,11 +1601,14 @@ labels = ["KORE-NATIVE.t186-replace-empty-description"]
 # outside every family, [t407-overload-equal-outside]); both rows cite its label. Control
 # c4980-wholeinja-rhs-apart-covered-value, strict open on t197 and t407, [default_end] {c}. The
 # injective variants of forms A and E (WHOLEINJ-A2, WHOLEINJ-E2) were deleted in Q31 (t493's row).
+# Since P3CUT2 (d187d7ef06) neither rule exists. Forms A and E belonged to the whole-text no-model
+# check, which no run reached, and the no-model question is P3's. So this row and the next cite
+# neither label (N1B2). c4930 and c4980 keep their ends.
 [[default]]
 entry = "kk:t197-overload-ctor"
 parameter = "overload-covered-arguments"
 reading = "kk:t197-overload-ctor#overload-equal"
-labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart"]
+labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down"]
 
 # OVLSLICE increment 2 (kore.k section 3b, rule [t407-overload-equal-uncovered], with the meet test
 # ovlMeetClosed): overload-equal at uncovered arguments of a meet-closed family, a pattern of the
@@ -1627,7 +1633,9 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # constructor outside every family), [t407-overload-equal-injection] (a member against inj{A,S}(v))
 # and [t407-overload-equal-outside-family] (the family-wide clean test of the outside verdict) each
 # read kk:t407-overload-uncovered#overload-equal, the pick at a meet-closed family; the strict ends
-# of their controls stop at this row (open on t407): c4952, c4953, c4955.
+# of their controls stop at this row (open on t407): c4952, c4953, c4955. P3CUT3 (79a3158bab) wrote
+# [t407-overload-equal-outside-clean]'s value in place, since it answered false at every text, and
+# retired the rule; so the row no longer cites its label (N1B2).
 # OVLFIX5 (k-rust-a8's ruling of 2026-12-04 on clean): rules [t407-overload-equal-clean-occurs] (every
 # symbol a sentence applies counts toward ovlFamClean, the one-value form aside) and
 # [t407-overload-equal-uncovered-clean] (the meet-closed uncovered verdict asks the family clean) read
@@ -1673,7 +1681,7 @@ entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
@@ -1884,17 +1892,14 @@ point = "uncovered-argument"
 reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-no-value"
 labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
-# T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
-# wholeNoModel beside the unit law's check): a symbol t401's scope test selects at a sort named
-# SortIOInt{} or SortIOString{} with no hook attribute (kk:t798-hookless-library-sort-recognition
-# [ruling.kore] (5)), the sort with a sort below it and the symbol's term with a value, is an element
-# no sentence excludes, and the run goes on. Alternative exhaustive: t770-exhaustive-taken
-# (c1065-sort-io-result-sorts, nomodel(kk:t401-inj-ctor-distinct) taken).
-[[default]]
-entry = "kk:t770-io-result-error-sorts"
-parameter = "io-result-sort-membership"
-reading = "kk:t770-io-result-error-sorts#inclusive"
-labels = ["KORE-NATIVE.t770-io-result-inclusive"]
+# T770's row (io-result-sort-membership, inclusive) is removed (N1B2). Its one label,
+# t770-io-result-inclusive (kore.k section 18, read by wholeNoModel), was deleted by P3CUT2 (d187d7ef06)
+# with the whole-text no-model code. kk:t770-io-result-error-sorts's readings part only on whether the
+# text has a model: exhaustive closes IOInt and IOString, so a constructor added at them leaves none
+# under kk:t401-inj-ctor-distinct. That question is P3's, and no rule of kore.k reads the point now.
+# kore.k adds no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals.
+# The point is decided and untaken until a labelled rule or an exemption class for P3-only points
+# takes it.
 
 # JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
@@ -1947,11 +1952,14 @@ labels = ["KORE-NATIVE.t307-req-predicate-default"]
 # (c2125-kdnomutstruct-t764-maps-array-text, whose text holds arr and lookup's equation in range, so
 # that under maps its no model follows from the text itself, STRUCT4; and
 # c1250-kdt764val-t764-rest-pair; each nomodel(kk:t764-array-sort#maps) taken against its finals).
+# Since P3CUT2 (d187d7ef06) the whole-text check and rule t764-rest-keeps-models are gone: whether
+# maps leaves a model is P3's, and kore.k reads rest only at the pair. So the row cites
+# t764-rest-pair-open alone (N1B2).
 [[default]]
 entry = "kk:t764-array-sort"
 parameter = "array-value-identity"
 reading = "kk:t764-array-sort#rest"
-labels = ["KORE-NATIVE.t764-rest-pair-open", "KORE-NATIVE.t764-rest-keeps-models"]
+labels = ["KORE-NATIVE.t764-rest-pair-open"]
 
 # KDADDLIT (kore.k section 11, dvNone; section 16, bareSort): a \dv whose decoded text is no literal
 # of its sort, at a sort kk:t405-hook-attribute (11)-(13) does not settle (a hooked sort other than
@@ -1982,11 +1990,15 @@ labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bar
 # taking each other with no base (c5105: s(U) : T, r(T) : U), so the text no model;
 # t710-one-step-taken's third edit makes it false, and t710-generated-no-base-family-dropped
 # reads generated one sort at a time (c5105).
+# Since P3CUT2 (d187d7ef06) and P3CUT3 (79a3158bab, the no-base guards carved out as P3), neither
+# t710-generated-no-base nor t710-generated-no-base-family exists: a sort with no finite term leaves
+# the text no model, which is P3's question. So the row cites the cycle readers alone (N1B2). c2198
+# and c5105 keep their ends.
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family", "KORE-NATIVE.t407-overload-equal-cycle-member"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"

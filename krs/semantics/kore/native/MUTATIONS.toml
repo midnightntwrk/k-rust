@@ -9770,10 +9770,14 @@ misunderstanding = "The two-format zero divisor at an infinite dividend keeps th
   file = "kore.k"
   find = '''rule [t145-infinity-pair-some-value]: fArithInf(false, _, _, _, _) => hUnnamed'''
   replace = '''rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, A, B) => #if P ==K ipZeroDivisor #then hTicket(tLess(fTk(A), fTk(B))) #else hUnnamed #fi'''
-# N1B: no probe of t141-thin-format-literal-one-value. Its only alternative, the format's ticket where
-# the one-value fact is asked (kore.k before N1B), is no value: on c5666 the mutant's run passes the
-# work budget (4 x the baseline's polls) and is undecided, so no program can kill it. c5666's
-# baseline pins the end {c(1.0p1x8)}.
+
+[[mutation]]
+id = "t90-uncomputed-literal-ticketed"
+misunderstanding = "A probe, no reading: a Float literal of a format kore.k does not compute (a field of 1, fSome) answers that format's ticket where its one-value fact is asked, as if the fact needed its datum (kore.k's reading before N1B), against kk:t141-float-thin-formats (settled): the format is one like any other and the literal has a value, so the \\dv is one element whichever datum it names, and held where only that fact is asked it stays as written (dvValue's owise); the ticket bears only where a hook or a match asks the datum. The edit is at the rule t141-thin-format-literal-one-value (kore.k, litWhy). Restored by N1B2 (an undecided run is no argument that the mutant is unkillable). native/controls/c5666-n1b-uncomputed-format-literal-held tells it apart, an owed value end {c(1.0p1x8)}, taken the format's ticket KK-WAVE0-S2-FLOAT-FORMAT, but only past the flow's work budget (4 x the baseline's 76629 polls; it kills it at work_factor = 40), so FLOW.toml waives it as undecided at c5666 by the work budget; c5663-n1b-round-infinite-operand is undecided there by a short-circuit reading [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()'''
+  replace = '''rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => why(unsupported(T)) requires T ==String ticketFloatFormat()'''
 
 [[mutation]]
 id = "t449-memset-run-host-dest-kept"
