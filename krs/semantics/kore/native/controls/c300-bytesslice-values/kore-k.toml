@@ -18,9 +18,9 @@
 #   pairwise apart; and two rewrite axioms: go => mid(i2b(2, -2, BE)) and mid(X) => c(len(X),
 #   b2i(X, BE, Us), b2i(X, LE, Sg), get(X, 1), b2i(rev(X), BE, Us), b2i(sub(cat(X, i2b(1, 7, LE)), 1, 3),
 #   BE, Us), b2i(upd(X, 0, 1), BE, Us), b2i(rat(i2b(4, 0, BE), 1, X), BE, Us), b2i(mset(i2b(3, 7, LE), 1,
-#   0, -1), BE, Us)). The run starts at go. No sort or symbol name is read; the four constants are read
-#   by their symbol attribute (HOOK-PLAN.md 6.2 (c), BYTESSLICE's interim reading), and the ids agree
-#   with it, so the end does not rest on which of the two marks names the constant. (The sorts keep the
+#   0, -1), BE, Us)). The run starts at go. No sort name is read; the four constants are read by their
+#   ids (kk:t790-hook-constant-recognition's decided by-id), and their symbol attributes agree with them,
+#   so the end does not rest on which of the two marks names the constant. (The sorts keep the
 #   names E and G, not the SortEndianness and SortSignedness kompile writes; the end reads no sort name.)
 #   The values. A Bytes value is a finite sequence of bytes, 0 to 255 (kk:t405-hook-attribute [ruling] D).
 #   - i2b(2, -2, BE) = [0xff, 0xfe]: the 2 low-order bytes of -2 in two's complement, 0xfffe, most

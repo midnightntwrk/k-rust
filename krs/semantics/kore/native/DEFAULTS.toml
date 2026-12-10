@@ -2052,12 +2052,12 @@ parameter = "constructor-cycle-through-injection"
 reading = "kk:t711-ctor-cycle-through-inj#injection-inclusion"
 labels = ["KORE-NATIVE.t711-injection-inclusion"]
 
-# T260 (kore.k section 18, a cell below its collection; t260NoModel, read by wholeNoModel beside t770's
-# check): a written subsort pair of a cell's sort into its cell collection's sort (instanceSort) is
-# kept in the closed relation as every written pair, so the triangle at C < Y < SortKItem{} relates a
-# cell's injection into KItem to the collection inj{C, Y}(c)'s, and the run goes on. Alternative apart:
-# t260-apart-taken (c2051-kdt260apart-cell-meets-collection, nomodel(kk:t399-inj-coherence-convention)
-# taken against {ok()}). KDC2051: the reading's value inj{C, Y}(c) = the collection of the one instance c
+# T260 (kore.k section 18, a cell below its collection, t260Items): a written subsort pair of a cell's
+# sort into its cell collection's sort (instanceSort) is kept in the closed relation as every written
+# pair, so the triangle at C < Y < SortKItem{} relates a cell's injection into KItem to the collection
+# inj{C, Y}(c)'s, and the run goes on. Apart has no mutation: its only effect was a no model, P3's,
+# and P3CUT2 retired t260-apart-taken with the whole-text check (t260NoModel, wholeNoModel) that read
+# it. KDC2051: the reading's value inj{C, Y}(c) = the collection of the one instance c
 # (rule t260-one-cell-collection-value, t260OneCell) lets the whole-text no-junk restriction keep the
 # cell's own pair below its collection (njCellPair, rule kdc2051-cell-below-kept; c2051 at the count).
 [[default]]
