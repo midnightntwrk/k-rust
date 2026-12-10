@@ -8084,11 +8084,11 @@ module KORE-NATIVE
   rule <k> ngChecked(true, S:KoreSort, P:KorePattern) => groundChecked(true, S, P) </k>
   rule <k> ngChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
-  // A ground start reads the text's context (ctxOf, convCtx, freePremCx), then modelOf: the rules
+  // A ground start reads the text's context (ctxOf, convCtx, freePremCx, cplCx), then modelOf: the rules
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -9740,6 +9740,46 @@ module KORE-NATIVE
   rule factRel(Cx, L:KorePattern, T:KorePattern) => factRelBy(Cx, cplOf(cxAt(Cx)), L, T)
   rule [t423-condnf-closure]: factRelBy(Cx, C:Cpl, L:KorePattern, T:KorePattern)
     => elemClose(cxSens(Cx), cxSy(Cx), C, rel(symsIn(L) |Set symsIn(T), coupleClose(C, cxSy(Cx), elemSorts(cxSy(Cx), L) |Set elemSorts(cxSy(Cx), T))))
+  // SENTCLASS: a symbol's injection couples its sorts (rule [sentclass-attr-injection-couples]). Where
+  // f : S1 .. Sn -> R has one way (f(x) and f(y) meet only in f(x and y)) and one value at every
+  // argument, f is an injection of S1 x .. x Sn into R in every model, so R's carrier bounds the
+  // Si's and theirs bound R's: a sentence at R can decide whether two elements of Si are one, with no
+  // sentence applying f (native/controls/c5810-sentclass-attr-inj-bound-decides: w : E -> W carrying
+  // constructor{}() alone, \forall X Y:W. X = Y, and the fact a = b at E, which W's bound decides
+  // through w). Where either fact is a written sentence (F in Fu, F in In) that sentence applies f and
+  // the closure takes f's sorts with it (elemPass), so only a symbol both of whose facts are held
+  // otherwise (an attribute under its decided default: t396's one way and t400's one value of a
+  // constructor, t493's and t801's one way, t397's and t465's one value) is listed here. Each such
+  // symbol's sorts are one group: a group with a sort in the set joins it, as a collection sort and
+  // its element sorts do above. The groups are computed once per run (cplCx, after convCtx and
+  // freePremCx, at the facts the evaluation reads) and kept in the attribute map under cplKey, a
+  // key no KORE name is (as subPairsKey). Coupling only grows the closure, so a sentence that bore
+  // still bears; the no-junk rules that set a sentence aside each carry their own argument.
+  // The alternative (mutation sentclass-attr-injection-uncoupled) lists no group: kore.k before
+  // SENTCLASS, which split c5810 on a = b and answered its conditioned list.
+  syntax KItem ::= "cplKey" [symbol(cplKey)]
+  syntax Ctx ::= cplCx(Ctx) [function, total, symbol(cplCx)]
+  syntax List ::= cplGroups(Facts, List)             [function, total, symbol(cplGroups)]    // the facts, the symbols left (symIds)
+                | cplGroupOf(Facts, KoreSymbolId, KItem) [function, total, symbol(cplGroupOf)]   // the facts, F, F's entry in the symbols
+                | cplGroupsIn(Map)                   [function, total, symbol(cplGroupsIn)]  // attributes
+  syntax Set ::= injCouple(List, Set)                [function, total, symbol(injCouple)]    // the groups, the sorts
+  rule cplCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us))
+    => ectx(facts(Fu, Di, In, At:Map [ cplKey <- cplGroups(facts(Fu, Di, In, At, Sy), symIds(At)) ], Sy), E, Q, U, Us)
+  rule cplCx(Cx) => Cx [owise]
+  rule cplGroupsIn(At) => listOr(At:Map [ cplKey ] orDefault .List, .List)   // .List at no entry
+  rule cplGroups(_, .List) => .List
+  rule cplGroups(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
+    => cplGroupOf(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F) cplGroups(facts(Fu, Di, In, At, Sy), L)
+  rule cplGroups(Fa, ListItem(_) L) => cplGroups(Fa, L) [owise]
+  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false))
+    => ListItem(SetItem(R) |Set listSet(sortList(As)))
+    requires As =/=K .KoreSorts andThenBool notBool F in Fu andThenBool notBool F in In
+             andThenBool oneWayWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
+             andThenBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
+  rule cplGroupOf(_, _, _) => .List [owise]
+  rule injCouple(.List, _) => .Set
+  rule injCouple(ListItem(G:Set) Gs, Ss) => #if intersectSet(G, Ss) =/=K .Set #then G #else .Set #fi |Set injCouple(Gs, Ss)
+  rule injCouple(ListItem(_) Gs, Ss) => injCouple(Gs, Ss) [owise]
   // The collection sorts: each name with attributes (attrIds: every sort and symbol the scope
   // declares) that a collection hook names (njCollHooked, the hooks njCollHook lists).
   rule cplOf(At) => cpl(At, collSortsIn(At, attrIds(At)))
@@ -9747,7 +9787,7 @@ module KORE-NATIVE
   rule collSortsIn(At, ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) collSortsIn(At, L)
     requires njCollHooked(At, N)
   rule collSortsIn(At, ListItem(_) L) => collSortsIn(At, L) [owise]
-  rule [t423-condnf-closure-couple]: coupleClose(cpl(At, Hs), Sy, Ss) => coupleNext(cpl(At, Hs), Sy, Ss, Ss |Set couplePart(At, Sy, Hs, Ss))
+  rule [t423-condnf-closure-couple]: coupleClose(cpl(At, Hs), Sy, Ss) => coupleNext(cpl(At, Hs), Sy, Ss, Ss |Set couplePart(At, Sy, Hs, Ss) |Set injCouple(cplGroupsIn(At), Ss))
   rule coupleClose(_, _, Ss) => Ss [owise]   // not reached: cplOf gives a cpl
   rule coupleNext(C, Sy, Ss, Ts) => #if Ts <=Set Ss #then Ss #else coupleClose(C, Sy, Ts) #fi
   rule couplePart(_, _, .List, _) => .Set
@@ -12706,8 +12746,8 @@ module KORE-NATIVE
   // [t423-condnf-closure-sorts]), whether it writes a sort variable (termSortVars), and whether it
   // is a constructor equation (ctorEqAx, which ccCx and offSyms read). Each is a function of P, its
   // attributes, the attribute map and the symbols alone. The symbol map is the signature's and no
-  // later rule writes it; the attribute map the facts hold (cxAt) has the keys section 3b and
-  // section 16 add after this point (ovlNjKey, attrIdx(ovlInvIdx), schemaKey(..), subPairsKey),
+  // later rule writes it; the attribute map the facts hold (cxAt) has the keys sections 3b, 5b and
+  // 16 add after this point (ovlNjKey, attrIdx(ovlInvIdx), schemaKey(..), subPairsKey, cplKey),
   // which ctorEqAx reads none of (it reads KORE names, the bare, named and hook indexes and
   // dvNamedKey), so ctorEqAx has one value at both maps.
   syntax SenInfo ::= senInfo(Set, Set, Set, Bool, Bool) [symbol(senInfo)]   // symsIn(P), factSorts(Sy, P), elemFactSorts(Sy, P), termSortVars(P) =/=K .Set, ctorEqAx(P, As, At, Sy)

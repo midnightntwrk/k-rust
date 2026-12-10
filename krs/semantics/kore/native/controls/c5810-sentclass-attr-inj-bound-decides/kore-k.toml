@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5810-sentclass-attr-inj-bound-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Sorts T, E and W; constants a and b at E, st : E -> T and done : T, each with its written
+#   one-value axiom and no attribute; w : E -> W carrying constructor{}() and no written sentence; the
+#   sentence \forall X:W. \forall Y:W. X = Y; and the rewrite axiom st(a) => done at T. The start is st(b).
+#   The theory under the decided defaults. w carries constructor{}() and heads the left side of no
+#   equation, so kk:t396-ctor-attribute-alone's default constructors-unless-equated states w's one way:
+#   w(x) and w(y) meet only in w(x and y), so at apart x and y they share no element. kk:t400-ctor-functional's
+#   default one-value states that a term of w has exactly one value at every argument. The written sentence
+#   holds where it denotes the whole carrier (an \equals is \top or \bottom, introduction-to-matching-logic.tex:
+#   960-964), so W has at most one element, and so exactly one (carriers are not empty). For any two
+#   elements x and y of E, w(x) and w(y) are each that one element, so they meet, and by w's one way x and y
+#   are not apart: they are one element. So E has exactly one element, a and b denote it, st(b) is st(a), the
+#   rewrite axiom applies at the start (kk:t02-step-successors's conventions), and done is final, apart from
+#   nothing it needs to be. A model: E = {u}, W = {w(u)}, T = {st(u), done} with st(u) and done apart. The
+#   default end is {done}.
+#   The strict end. Without t396's one way or t400's one value, w constrains nothing of E: E may have two
+#   elements, a and b apart, where st(b) need not meet st(a) and st(b) is final, or one, where the end is
+#   {done}. The end differs between those readings, so the strict end is open on both entries.
+#   Why it is a SENTCLASS control. The fact the run splits on, whether st(b) meets st(a), is decided only
+#   through E's carrier, which W's carrier bounds through w's attribute facts. No sentence of the text applies
+#   w, so a gate closure that grows by written sentences alone never reaches W, sets the sentence at W aside
+#   (rule [t423-condnf-unread]), takes the split, and answers the conditioned list of st(b) where it does not
+#   meet st(a) and done where it does: a wrong end at a text with a model (kore.k at main 65e2bd504e answered
+#   two conditioned finals, measured by kink-flow --baselines-only: does-not-hold). With w's sorts coupled
+#   in the closure (rule [sentclass-attr-injection-couples]: a symbol whose one way and one value are both
+#   held and neither is written injects its arguments' carriers into its result's, so a bound on either
+#   side bounds the other) W is in the closure from E, the sentence at W meets it, and the split keeps the
+#   ticket, an answer the boundary accepts outside it.
+
+[inputs]
+DEF = { "$file" = "c5810-sentclass-attr-inj-bound-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5810-SENTCLASS-ATTR-INJ-BOUND-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
