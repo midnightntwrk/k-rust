@@ -643,9 +643,13 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
 # FFIFREE (2026-11-30): FFI.free at one argument of a sort N and the result sort SortK{}, .K where N
 # is below SortKItem{} (t207-free-below-kitem-unit; unwritable where the text declares no dotk{}(),
-# t207-free-below-kitem-unwritable) and no value where it is not (t207-free-not-kitem-no-value)
-# (kore.k section 11, freeOne). Controls c3579, c3661 and c3580; rest's reading there,
-# t207-free-below-kitem-rest-taken (two edits) and t207-free-not-kitem-rest-taken, the residual.
+# t207-free-below-kitem-unwritable) and, since T207FREE (k-rust-a8, 2026-12-11, DEEPREVIEW Q21 (c):
+# the description's value carried to the declared argument sort), .K where it is not as well
+# (t207-free-not-kitem-unit; unwritable without dotk{}(), t207-free-not-kitem-unwritable), where
+# FFIFREE gave no value (kore.k section 11, freeOne). Controls c3579, c3661 and c3580; rest's reading
+# there, t207-free-below-kitem-rest-taken (two edits) and t207-free-not-kitem-rest-taken, the
+# residual; the old no-value answer, t207-free-not-kitem-no-value-taken. No control reaches
+# t207-free-not-kitem-unwritable (an N outside KItem with no dotk{}()).
 # MULTIFRAME2 (kk:t812-collection-patterns-two-frames (3), which defers to (5) here): a Set cell
 # collection's pattern of any number of frames is matched at the library Set's disjoint splits (kore.k
 # section 12, framesRuled, rule t207-hook-at-declared-sort-cell-set-frames). Control:
@@ -663,7 +667,7 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-unit", "KORE-NATIVE.t207-free-not-kitem-unwritable"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k

@@ -19870,14 +19870,17 @@ module KORE-NATIVE
   //   R SortK{} and A SortKItem{}, K's signature: fsUnit, .K (kk:t778-ffi-hooks-ffitype (2));
   //   R SortK{} and A below SortKItem{} in the closed subsort relation (subBelow, section 18): fsUnit,
   //     .K, rule [t207-free-below-kitem-unit];
-  //   R SortK{} and A neither: fsNone, no value, rule [t207-free-not-kitem-no-value];
+  //   R SortK{} and A neither: fsUnit, .K, rule [t207-free-not-kitem-unit];
   //   fsUnit due where the text declares no dotk{}() : SortK{}: fsNoDotk, the value stated and no
   //     symbol of the text to write it, the end unwritable (SCHEMA 2.3; freeArgs at fsNoDotk);
   // at another number of arguments: fsArity, t405 B's third kind, rule [t405-free-arity-third-kind].
-  // The rows are the registry row hook-at-declared-sort's (decided hook-carries), quoted above.
+  // The rows at one argument are kk:t207-hook-result-sort's hook-carries reading (decided default,
+  // registry row hook-at-declared-sort): the description carried to the declared sorts, never to
+  // another arity. fsNone, no value at an argument, is reached by no rule of the default: only the
+  // mutation t207-free-not-kitem-no-value-taken writes it (MUTATIONS.toml).
   syntax FreeSig ::= "fsUnit"   [symbol(fsUnit)]
                    | "fsNoDotk" [symbol(fsNoDotk)]
-                   | "fsNone"   [symbol(fsNone)]
+                   | "fsNone"   [symbol(fsNone)]   // the mutation's class only, above
                    | "fsResOff" [symbol(fsResOff)]
                    | "fsArity"  [symbol(fsArity)]
                    | freeSig(Set, Map, KItem)       [function, total, symbol(freeSig)]
@@ -19899,19 +19902,25 @@ module KORE-NATIVE
   // to .K (kk:t778-ffi-hooks-ffitype (2)). The alternative, taken (MUTATIONS.toml):
   // t207-free-below-kitem-rest-taken, rest's reading at (7), a residual where not total.
   rule [t207-free-below-kitem-unit]: freeOne(true, faBelow, true) => fsUnit
-  // The same row: N not below SortKItem{}, so an element of N is no argument of the operation, the
-  // graph holds no pair, and the application has no value (the absence of a pair is the absence of a
-  // value, since K's text states the operation's value, kk:t778-ffi-hooks-ffitype (2)). The
-  // alternative, taken: t207-free-not-kitem-rest-taken, a residual where not total.
-  rule [t207-free-not-kitem-no-value]: freeOne(true, faNot, _) => fsNone
+  // The same reading at N not below SortKItem{}: an element of N is an argument at the declared
+  // signature (N) : K, and the description's value sentence, "The function returns `.K`"
+  // (ffi.md:178), names no condition on the argument, so carried to N it is .K at every element of N
+  // (kk:t207-hook-result-sort's hook-carries, "at an argument sort at which K's text does not state H,
+  // the description's value is carried to the declared sort's elements"; k-rust-a8, 2026-12-11,
+  // DEEPREVIEW Q21 (c)). The alternatives, taken (MUTATIONS.toml): t207-free-not-kitem-rest-taken,
+  // rest's reading at (7), a residual where not total; t207-free-not-kitem-no-value-taken, no value,
+  // the answer kore.k gave before Q21.
+  rule [t207-free-not-kitem-unit]: freeOne(true, faNot, true) => fsUnit
   // The value .K due as at fsUnit, where the text declares no dotk{}() : SortK{} (fsNoDotk,
   // freeArgs below). At K's signature, (SortKItem{}) : SortK{}, kk:t778-ffi-hooks-ffitype (2) states
-  // it. Below SortKItem{} it is hook-carries' at kk:t207-hook-result-sort (7), the registry's decided
-  // default, as at [t207-free-below-kitem-unit]; the alternative, taken in the same mutant
-  // (t207-free-below-kitem-rest-taken), a residual where not total.
+  // it. At any other argument sort it is hook-carries' at kk:t207-hook-result-sort (7), the registry's
+  // decided default, as at [t207-free-below-kitem-unit] and [t207-free-not-kitem-unit]; the
+  // alternatives, taken in the same mutants (t207-free-below-kitem-rest-taken,
+  // t207-free-not-kitem-rest-taken), a residual where not total.
   rule freeOne(true, faKItem, false) => fsNoDotk
   rule [t207-free-below-kitem-unwritable]: freeOne(true, faBelow, false) => fsNoDotk
-  syntax HArgs ::= "hargsFreeNone"           [symbol(hargsFreeNone)]    // FFI.free's arguments, each one element, where its graph holds no pair
+  rule [t207-free-not-kitem-unwritable]: freeOne(true, faNot, false) => fsNoDotk
+  syntax HArgs ::= "hargsFreeNone"           [symbol(hargsFreeNone)]    // FFI.free's arguments, each one element, at fsNone (the mutation's class only)
                  | "hargsFreeThird"          [symbol(hargsFreeThird)]   // FFI.free's arguments at another arity, each one element
                  | "hargsFreeThirdOne"       [symbol(hargsFreeThirdOne)]    // those, and the symbol's one value stated
                  | "hargsFreeThirdRest"      [symbol(hargsFreeThirdRest)]   // those, and no one value stated
@@ -19923,7 +19932,7 @@ module KORE-NATIVE
   rule freeArgs(Fa, fsResOff, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs))
   rule freeArgs(Fa, fsNone, Vs:KorePatterns) => freeNoneArgs(valuesInAll(Fa, Vs))
   // fsNoDotk: the value is .K, the empty sequence, an element of SortK{} (kk:t104-kseq-attributes),
-  // the same in every model (kk:t778-ffi-hooks-ffitype (2); below SortKItem{} under the decided
+  // the same in every model (kk:t778-ffi-hooks-ffitype (2); at another argument sort under the decided
   // default, above), and the text declares no dotk{}() : SortK{}, its one writing. No reading parts
   // the value, and no term of the text's own symbols denotes it: the end unwritable at SortK{} and
   // t778 (k-rust-a8's ruling of 2026-11-30; ../SCHEMA.md 2.3, unwritable), the run's terminal end,
