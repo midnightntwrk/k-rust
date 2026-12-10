@@ -1256,11 +1256,11 @@ misunderstanding = "a state cut by a left side L with variables (split on as the
 
 [[mutation]]
 id = "t423-condnf-unread-split-taken"
-misunderstanding = "a verdict that answers the missing fact's ticket KK-WAVE0-L3-UNSTATED is split on whatever source the fact is missing from, as if every such ticket marked a fact the theory does not decide, so a verdict resting on a fact of a hooked symbol, which the hook convention's equations may state (kk:t405-hook-attribute [ruling.kore] (2)) and kore.k does not read, is split on too (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact a fixed theory does not decide; where the theory states it the end is no conditioned list, and here t469 (1) states r|-> one way at proper ranges, so the two range maps are two elements in every model and the end is unconditioned). kore.k from CONDEND2 to SPLITGATE. The edit is the labelled rule t423-condnf-read (kore.k section 5b), made true. Until T469APART native/controls/c1784-kdfollowc-t469-rangemap-nonlinear told it apart from kore.k (taken, the start g(m1, m2) was split on \\exists X. g(X, X): a conditioned list of finals, against kore.k's KK-WAVE0-L3-UNSTATED, and against c1784's end {g(m1, m2)}), krust krun of the mutant's own kcompile and answer.ts (SPLITGATE), while c1784's expectation was waived; since T469APART the matcher reads r|->'s one way there (rule t469-element-proper-range-one-way), the verdict is apart under both and no split is asked (by the rules, not measured). Since N3S5 (2026-12-10) the rule supplies a hooked symbol's one-way fact only where its hook states it: at r|-> not at a pair with a Range element written with a constructor of the text's own (elemNoOneWay), where neither the hook's equations nor, under t469's default, the attribute state it; native/controls/c5795-n3s4-t469-nonpair-range-element, where the mutant reached the argued end against kore.k's waived ticket (N3S4), now ends there under both (kink-flow run --full --only, N3S5: agrees at c5795 and c1784). The mutant rests on a mutation waiver (FLOW.toml): wherever the rule keeps the ticket kore.k ends in a ticket, which no control's end states, so no program can kill it"
+misunderstanding = "a verdict that answers the missing fact's ticket KK-WAVE0-L3-UNSTATED is split on whatever source the fact is missing from, as if every such ticket marked a fact the theory does not decide, so a verdict resting on a fact of a hooked symbol, which the hook convention's equations may state (kk:t405-hook-attribute [ruling.kore] (2)) and kore.k does not read, is split on too (against kk:t423-unstated-fact-conditional-end, settled, (6)(ii): the split's ground is a fact a fixed theory does not decide; where the theory states it the end is no conditioned list, and here t469 (1) states r|-> one way at proper ranges, so the two range maps are two elements in every model and the end is unconditioned). kore.k from CONDEND2 to SPLITGATE. The edit is the labelled rule t423-condnf-read (kore.k section 5b), made true. Until T469APART native/controls/c1784-kdfollowc-t469-rangemap-nonlinear told it apart from kore.k (taken, the start g(m1, m2) was split on \\exists X. g(X, X): a conditioned list of finals, against kore.k's KK-WAVE0-L3-UNSTATED, and against c1784's end {g(m1, m2)}), krust krun of the mutant's own kcompile and answer.ts (SPLITGATE), while c1784's expectation was waived; since T469APART the matcher reads r|->'s one way there (rule t469-element-proper-range-one-way), the verdict is apart under both and no split is asked (by the rules, not measured). N3S5 (2026-12-10) left r|->'s one-way fact out of the supply at a pair with a Range element written with a constructor of the text's own (elemNoOneWay), reading t469's default as stating nothing there; T469R5 (2026-12-11) removed that again: under rule 5 injective{}() states r|-> one way at every argument (k-rust-a8's ruling on DEEPREVIEW Q11), kore.k reads it there (rule t801-unless-equated-one-way), and at native/controls/c5795-n3s4-t469-nonpair-range-element the matcher takes the two range maps apart and no split is asked. The mutant rests on a mutation waiver (FLOW.toml): wherever the rule keeps the ticket kore.k ends in a ticket, which no control's end states, so no program can kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-read]: splitReadBy(Cx, H, Ls, L:KorePattern, T:KorePattern)\n    => match(readSupplied(cxFa(Cx), H, elemNoOneWay(Cx, H, L, T, .Set), Ls), L, T)\n       ==K match(cxFa(Cx), L, T)"
-  replace = "rule [t423-condnf-read]: splitReadBy(_:Ctx, _, _, _:KorePattern, _:KorePattern)\n    => true"
+  find = "rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)\n    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)\n       ==K match(cxFa(Cx), L, T)"
+  replace = "rule [t423-condnf-read]: splitRead(_:Ctx, _:KorePattern, _:KorePattern)\n    => true"
 
 [[mutation]]
 id = "t423-condnf-unread-sort-dropped"
@@ -2404,11 +2404,13 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-word i
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""'''
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")'''
 
 [[mutation]]
 id = "t811-exact-pattern-taken"
@@ -2425,7 +2427,8 @@ misunderstanding = "kk:t801-injective-function-symbol's reading injective-gloss 
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
 
@@ -2436,7 +2439,8 @@ misunderstanding = "kk:t801-injective-function-symbol's reading unique-output is
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(_, _, _:KoreSymbolId) => false'''
   [[mutation.edit]]
@@ -6212,23 +6216,27 @@ misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is 
   find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
 
-# FOLLOWC: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
-# rangemap-element-injective, default injectivity-unless-equated). The one-way fact of r|-> is asked
-# where a non-linear left side binds one variable at two range maps of one head; under the default
-# kore.k does not read it (the ticket), under injective-word it reads it from the attribute.
+# T469R5: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
+# rangemap-element-injective, default injectivity-unless-equated, which under rule 5 states r|->'s
+# one way at every argument, k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q11). Its mutant before,
+# t469-injective-attribute-injective-word-taken (FOLLOWC), read the attribute at r|-> at every
+# argument, which is now the default's rule: no rule 5 pattern applies at r|->, so injective-word
+# states there what the default states, and that mutant is retired (no edit tells the two apart).
+# This mutant is injective-gloss: rule t801-unless-equated-one-way's hook operand as it stood before.
 [[mutation]]
-id = "t469-injective-attribute-injective-word-taken"
-misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective-word is taken at injective-attribute: injective{}() on r|-> (hook{}(\"RANGEMAP.elementRng\")) states that two applications of r|-> at different arguments never share a value, whatever sentences stand, so kore.k reads r|->'s one-way fact from the attribute (against the registry's decided default injectivity-unless-equated, parameter rangemap-element-injective: the attribute states nothing beyond r|->'s equations, which the hook convention adds at every proper range, kk:t405-hook-attribute [ruling.kore] (2), so kore.k reads no one-way fact from it at r|->). The edit is at the labelled rule t801-unless-equated-one-way (kore.k section 3, injFunctionOneWay): at the hook RANGEMAP.elementRng the hook operand and the criterion's operand are dropped. native/controls/c1784-kdfollowc-t469-rangemap-nonlinear tells it apart from kore.k: the start g([0, 1) r|-> 1, [0, 1) r|-> 2) beside g(X, X) => b; under the default the two range maps' apartness asks r|->'s one-way fact, which kore.k does not read, and the run answers unsupported(KK-WAVE0-L3-UNSTATED); taken, the two are apart and the run ends {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, which is c1784's end, the text's under every reading (t469 (1) makes r|-> injective at proper ranges): a ticket against finals, not two readings parting (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). Since T469APART kore.k reads that one way at two ground elements at proper Int ranges (rule t469-element-proper-range-one-way) and reaches c1784's end too, so c1784 no longer tells them apart (by the rules, not measured). Where the two readings part by meaning, at a Range element that is no RangeMap:Range pair (kk:t761-library-constructor-sorts (5) states no no-junk, so such elements exist in some model of every text; a further constructor of Range, as the probe's j, builds one), kore.k answers a ticket (KK-WAVE0-S2-RANGE-ARG, and KK-WAVE0-S2-HOOK-EQ with a sentence over r|-> there: probes by krust krun of kore.k, T469FIX); since N3S4 (2026-12-10) native/controls/c5795-n3s4-t469-nonpair-range-element holds such an element inside the boundary and kills the mutant as a waived program: kore.k reaches the control's waived ticket KK-WAVE0-L3-UNSTATED (TICKETS.toml, KK-RANGE-NONPAIR-ELEMENT, NOT BUILT then), and the mutant ends {g(elem(j(1), 1), [0, 1) r|-> 1)}, injective-word's end, against the default's conditioned pair (kink-flow run --full), so its mutation waiver went. Since N3S5 (2026-12-10) kore.k reaches c5795's conditioned pair (the split gate no longer supplies r|->'s one way at such an element, rule t423-condnf-read's elemNoOneWay; kink-flow run --baselines-only), and c5795, its waiver gone, kills the mutant as an unwaived program, the mutant's value against kore.k's (kink-flow run --full --only on c5795 and c1784, N3S5: killed by c5795, c1784 agrees). This edit is injective-word's statement, the attribute adding r|->'s no confusion at every argument, and moves an answer only where the attribute is written (T469FIX, a8's ruling 1)"
+id = "t469-injective-attribute-injective-gloss-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective-gloss is taken at injective-attribute: injective{}() on r|-> (hook{}(\"RANGEMAP.elementRng\")) states one output for each input, which function{}() already states (user_manual.md:540-544), so it adds no sentence and kore.k reads no one-way fact of r|-> from it (against the registry's decided default injectivity-unless-equated, parameter rangemap-element-injective, which under rule 5 states r|->'s no confusion with itself at every argument, r|-> being at none of rule 5's named patterns, k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q11). The edit puts back the hook operand of rule t801-unless-equated-one-way (kore.k section 3) as it stood before T469R5, hookOf(At, F) ==String \"\" alone, so the attribute is read at no hooked symbol; r|-> stays one way at two ground elements at proper Int ranges by what an element is (rule t469-element-proper-range-one-way, which holds under every reading). N3S5's elemNoOneWay, which made kore.k reach the gloss's own end (t423's conditioned pair) at a Range element written with a constructor of the text's own, is not put back: it declared functions of its own, and a mutation edit stays inside one rule. native/controls/c5795-n3s4-t469-nonpair-range-element kills it: g(X, X) => b at g(elem(j(1), 1), [0, 1) r|-> 1), j a constructor of Range of the text's own, apart from RangeMap:Range by a written axiom; under the default the two range maps are apart and kore.k ends done({g(E, m1)}), c5795's end; taken, the one-way fact is unread, the split gate (rule t423-condnf-read) supplies it and keeps the ticket, and the run ends unsupported(\"KK-WAVE0-L3-UNSTATED\"), a ticket at an owed program (kink-flow run --full --only on c5795, c1784, c2011, c1755 and c1450, T469R5, measured for t801-injective-gloss-taken, whose edit is the same at r|->, and for this mutant after the fix). At proper Int ranges the two agree (native/controls/c1784-kdfollowc-t469-rangemap-nonlinear)."
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")
        andBool notBool equatedSym(F) in Fu'''
   replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
-       andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
 
 # T469APART: r|->'s one way at proper Int ranges, by what an element is (kk:t469-rangemap-element-choice-writings
 # (1), the hook convention kk:t405-hook-attribute [ruling.kore] (2); t469's default reason under row

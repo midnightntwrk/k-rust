@@ -230,9 +230,12 @@ labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-e
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Since rule 5 (k-rust-a8,
 # 2026-12-09; Q23) the criterion marks only the unit cells and the law cells (patterns (a) and (c),
-# whose laws equate the symbol's terms at different arguments): a function's
-# own equations no longer withhold the fact (at the real sites, KEVM's bool2Word and WASM's
-# unwrapInt, the equations' model is injective; kore.k section 3). Alternatives:
+# whose laws equate the symbol's terms at different arguments): a function's own equations give
+# its values and withhold the fact only where they contradict it (k-rust-a8's ruling of 2026-12-11
+# on DEEPREVIEW Q11), which they do at no real site (KEVM's bool2Word and WASM's unwrapInt, whose
+# equations' model is injective; kore.k section 3). The rule's hook operand leaves the
+# fact unread at a hooked symbol but r|-> (RANGEMAP.elementRng), which is t469's row (DEFCITE-B
+# below, T469R5). Alternatives:
 # injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
 # and unique-output have no mutation yet (READINGS-BASELINE.toml).
 [[default]]
@@ -1814,25 +1817,26 @@ reading = "kk:t469-rangemap-element-choice-writings/choice-empty#empty-no-value"
 labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 
 # DEFCITE-B (kore.k section 3, injFunctionOneWay): injective{}() on r|-> (hook{}("RANGEMAP.elementRng"))
-# states nothing beyond r|->'s equations, which the hook convention adds at every proper range
-# (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
-# no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
-# function symbols out. What the hook convention's equations give, r|-> one way at proper Int ranges
-# by what an element is (t469 (1), under every reading), the matcher reads at two ground elements
-# there (T469APART, rule t469-element-proper-range-one-way, keyed on the hook, never the attribute;
+# states r|->'s injectivity at every argument (T469R5, k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW
+# Q11): under rule 5 (2026-12-09, Q23) the default withholds it only at the named patterns (a unit
+# cell, a same-head anywhere symbol, a law cell), at none of which r|-> stands, and no sentence of the
+# hook convention (kk:t405-hook-attribute [ruling.kore] (2)) equates r|-> at different arguments. The
+# rule t801-unless-equated-one-way reads the one-way fact at r|-> as at a function symbol with no
+# hook (its hook operand admits RANGEMAP.elementRng); its earlier exclusion of r|->, "the attribute
+# states nothing beyond the hook's equations", was the withdrawn left-side criterion. What the hook
+# convention's equations give, r|-> one way at proper Int ranges by what an element is (t469 (1),
+# under every reading), the matcher also reads at two ground elements there (T469APART, rule
+# t469-element-proper-range-one-way, keyed on the hook, never the attribute;
 # native/controls/c2096-kdt469apart-t469-no-attribute pins that; the fact holds under every reading,
-# so it has no mutant, a8, T469FIX3). Alternatives:
-# injective-word, t469-injective-attribute-injective-word-taken (FOLLOWC), which also reads the
-# attribute at every argument; since T469APART it answers as kore.k does at
-# native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, and at every Int-key text whose values are
-# stated; where the two readings part by meaning (a Range element that is no RangeMap:Range pair,
-# kk:t761 (5))
-# kore.k answers a ticket (T469FIX), so it rests on a mutation waiver (FLOW.toml), its equivalence
-# argument with the owner; injective-gloss adds no sentence, as the default does at r|-> at every
-# signature kk:t405 [ruling.kore] (2) covers, and at one it does not cover under the decided
-# hook-carries (kk:t207-hook-result-sort (7)), where the symbol is RANGEMAP.elementRng at its declared
-# sorts and t469's point governs as at a covered one (a8, 2026-11-30, T469PSIG), so no edit expresses
-# it and it has no mutant. At (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
+# so it has no mutant, a8, T469FIX3). Alternatives: injective-word states at r|-> what the default
+# states, since no rule 5 pattern applies there, so no edit tells it apart and it has no mutant
+# (its mutant t469-injective-attribute-injective-word-taken, the default's rule since T469R5, is
+# retired); injective-gloss adds no sentence, t469-injective-attribute-injective-gloss-taken (the
+# hook operand back to "" alone), which native/controls/c5795-n3s4-t469-nonpair-range-element kills:
+# at a Range element that is no RangeMap:Range pair (kk:t761 (5)) the default makes elem(j(1), 1)
+# and [0, 1) r|-> 1 apart and the end {g(E, m1)}, which kore.k reaches; under the gloss the end is
+# t423's conditioned pair, and the mutant answers KK-WAVE0-L3-UNSTATED, a ticket at an owed program. At
+# (Range, N) : R, N hooked INT.Int, kore.k answers KK-WAVE0-S2-HOOK now (TICKETS.toml,
 # KK-HOOK-DECLARED-SORT-UNREAD; native/controls/c2186-kdt469apart-t469-hook-declared-sort;
 # READINGS-BASELINE.toml).
 [[default]]
