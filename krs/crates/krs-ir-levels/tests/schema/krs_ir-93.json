@@ -212,120 +212,111 @@
         "string_to_bool": "UNIT"
       },
       "70": {
-        "string_replace_all": "UNIT"
-      },
-      "71": {
-        "string_to_int_base": "UNIT"
-      },
-      "72": {
-        "string_from_int_base": "UNIT"
-      },
-      "73": {
         "bytes_from_string": "UNIT"
       },
-      "74": {
+      "71": {
         "bytes_to_string": "UNIT"
       },
-      "75": {
+      "72": {
         "k_equal_eq": "UNIT"
       },
-      "76": {
+      "73": {
         "k_equal_ne": "UNIT"
       },
-      "77": {
+      "74": {
         "k_equal_ite": "UNIT"
       },
-      "78": {
+      "75": {
         "float_add": "UNIT"
       },
-      "79": {
+      "76": {
         "float_sub": "UNIT"
       },
-      "80": {
+      "77": {
         "float_mul": "UNIT"
       },
-      "81": {
+      "78": {
         "float_div": "UNIT"
       },
-      "82": {
+      "79": {
         "float_neg": "UNIT"
       },
-      "83": {
+      "80": {
         "float_equal": "UNIT"
       },
-      "84": {
+      "81": {
         "float_not_equal": "UNIT"
       },
-      "85": {
+      "82": {
         "float_less": "UNIT"
       },
-      "86": {
+      "83": {
         "float_less_equal": "UNIT"
       },
-      "87": {
+      "84": {
         "float_greater": "UNIT"
       },
-      "88": {
+      "85": {
         "float_greater_equal": "UNIT"
       },
-      "89": {
+      "86": {
         "float_abs": "UNIT"
       },
-      "90": {
+      "87": {
         "float_floor": "UNIT"
       },
-      "91": {
+      "88": {
         "float_ceil": "UNIT"
       },
-      "92": {
+      "89": {
         "float_trunc": "UNIT"
       },
-      "93": {
+      "90": {
         "float_round": "UNIT"
       },
-      "94": {
+      "91": {
         "float_root": "UNIT"
       },
-      "95": {
+      "92": {
         "float_sqrt": "UNIT"
       },
-      "96": {
+      "93": {
         "float_min": "UNIT"
       },
-      "97": {
+      "94": {
         "float_max": "UNIT"
       },
-      "98": {
+      "95": {
         "float_is_nan": "UNIT"
       },
-      "99": {
+      "96": {
         "float_is_infinite": "UNIT"
       },
-      "100": {
+      "97": {
         "float_sign": "UNIT"
       },
-      "101": {
+      "98": {
         "float_precision": "UNIT"
       },
-      "102": {
+      "99": {
         "float_exponent_bits": "UNIT"
       },
-      "103": {
+      "100": {
         "float_max_value": "UNIT"
       },
-      "104": {
+      "101": {
         "float_from_int": "UNIT"
       },
-      "105": {
+      "102": {
         "float_to_int": "UNIT"
       },
-      "106": {
+      "103": {
         "io_write": "UNIT"
       },
-      "107": {
+      "104": {
         "io_putc": "UNIT"
       },
-      "108": {
+      "105": {
         "io_log": "UNIT"
       }
     }
@@ -2473,16 +2464,6 @@
         }
       }
     ]
-  },
-  "TokenOperation": {
-    "ENUM": {
-      "0": {
-        "to_string": "UNIT"
-      },
-      "1": {
-        "from_string": "UNIT"
-      }
-    }
   },
   "TransformationOriginKind": {
     "ENUM": {

@@ -41,8 +41,9 @@
 // `world`), and kore.k reads the same set as `worldClass` (section 11, KKWORLD), with `worldHook(H)`
 // true exactly where `worldClass(H)` is not `wNone`. The tool evaluates both at every probed H, as
 // above, and compares { H | worldHook(H) } with N1's W rows; it also requires the two kore.k sets to be
-// disjoint (hookArgs routes a hook by one of them only). A hook row with no class is exit 2. The same
-// limit holds: a string outside the probe set is never probed.
+// disjoint (hookArgs routes a hook by one of them only). Every library hook has a class by
+// construction (W where [world] lists it, P otherwise); a [world] hook that is no library hook is
+// refused by treeHookSets, exit 2. The same limit holds: a string outside the probe set is never probed.
 //
 //   The library's hook names likewise (LIBHOOK, 2026-11-30): kore.k reads them as `libraryHook(H)`
 // (section 11), which tells a hook string of K's library from one that names no hook of it

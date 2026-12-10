@@ -1139,6 +1139,7 @@ fn token_bracket_subsort_precedence_and_associativity_are_complete() {
                 .try_into()
                 .unwrap(),
             }],
+            prune_empty_groups: false,
         },
     );
 
@@ -1167,6 +1168,7 @@ fn token_bracket_subsort_precedence_and_associativity_are_complete() {
                     },
                 ],
             }],
+            prune_empty_groups: false,
         },
     );
 

@@ -28,7 +28,8 @@ use super::nonce::{expansion_nonce, rule_application_selector};
 use super::productions::strictness_key_function;
 use super::terms::{WireSlots, wire_sort_reference};
 use super::tokens::{
-    call_site_cfg_attributes, call_site_ident, sort_type_tokens, spelling, variant_marker_function,
+    call_site_cfg_attributes, call_site_ident, is_cfg_attribute, sort_type_tokens, spelling,
+    variant_marker_function,
 };
 use crate::environment::MacroEnvironment;
 use crate::provenance::host_provenance;
@@ -79,7 +80,7 @@ pub(super) fn enum_stand_in(
     let attributes = item
         .attrs
         .iter()
-        .filter(|attribute| attribute.path().is_ident("doc") || attribute.path().is_ident("cfg"));
+        .filter(|attribute| attribute.path().is_ident("doc") || is_cfg_attribute(attribute));
     let visibility = &item.vis;
     let name = &item.ident;
     let dead_code =
@@ -99,9 +100,10 @@ pub(super) fn enum_stand_in(
         let Ok(variant_cfg) = call_site_cfg_attributes(&variant.attrs) else {
             return TokenStream::new();
         };
-        let attributes = variant.attrs.iter().filter(|attribute| {
-            attribute.path().is_ident("doc") || attribute.path().is_ident("cfg")
-        });
+        let attributes = variant
+            .attrs
+            .iter()
+            .filter(|attribute| attribute.path().is_ident("doc") || is_cfg_attribute(attribute));
         let ident = &variant.ident;
         let fields = match &variant.fields {
             syn::Fields::Named(_) => quote!({}),
@@ -200,29 +202,42 @@ fn constructors_inner(
     let outer_path = declaration.sort();
     let family_sort_key = format_ident!("__krs_enum_family_sort_{nonce:016x}");
     let item = declaration.item();
+    let variant_cfgs = declaration
+        .variants()
+        .iter()
+        .map(|variant| call_site_cfg_attributes(&variant.variant().attrs))
+        .collect::<crate::Result<Vec<_>>>()?;
+    let has_variant_cfg = variant_cfgs.iter().any(|attrs| !attrs.is_empty());
+
     // A readable family's `result = S` is the result sort its strict
     // variants inherit. The path is written once, so it reaches rustc once,
     // at its authored tokens, as this alias's definition, which each strict
     // variant's key names; a path that resolves to nothing is one error, at
     // the path, however many variants are strict.
-    let family_result = attribute.result().filter(|_| {
-        declaration
-            .variants()
-            .iter()
-            .any(|variant| variant.strictness().is_some())
-    });
+    let strict_variant_cfgs: Vec<&[Attribute]> = declaration
+        .variants()
+        .iter()
+        .zip(variant_cfgs.iter())
+        .filter(|(variant, _)| variant.strictness().is_some())
+        .map(|(_, attrs)| attrs.as_slice())
+        .collect();
+    let family_result = attribute
+        .result()
+        .filter(|_| !strict_variant_cfgs.is_empty());
     let family_result_alias = family_result.map(|result| {
         format_ident!(
             "__KrsFamilyResult_{nonce:016x}",
             span = syn::spanned::Spanned::span(result)
         )
     });
+    let family_result_variant_cfg = any_variant_cfg_attribute(&strict_variant_cfgs);
     let family_result_witness =
         family_result
             .zip(family_result_alias.as_ref())
             .map(|(result, alias)| {
                 quote! {
                     #(#cfg)*
+                    #family_result_variant_cfg
                     #[doc(hidden)]
                     #[allow(dead_code, non_camel_case_types)]
                     type #alias = #result;
@@ -234,22 +249,33 @@ fn constructors_inner(
     let mut rule_applications = Vec::new();
     let mut variant_expansions = Vec::new();
     let mut rule_application_selectors = BTreeMap::new();
-    for (index, variant) in declaration.variants().iter().enumerate() {
+    for ((index, variant), variant_cfg) in declaration
+        .variants()
+        .iter()
+        .enumerate()
+        .zip(variant_cfgs.iter())
+    {
+        let combined_cfg = cfg
+            .iter()
+            .chain(variant_cfg.iter())
+            .cloned()
+            .collect::<Vec<_>>();
         let marker = format_ident!("__KrsEnumVariant_{nonce:016x}_{index}");
         let variant_key = format_ident!("__krs_enum_variant_{nonce:016x}_{index}");
         let associated = variant_marker_function(variant.name());
         marker_types.push(quote! {
-            #(#cfg)*
+            #(#combined_cfg)*
             #[doc(hidden)]
             struct #marker;
 
-            #(#cfg)*
+            #(#combined_cfg)*
             #[doc(hidden)]
             fn #variant_key() -> ::core::any::TypeId {
                 ::core::any::TypeId::of::<#marker>()
             }
         });
         associated_keys.push(quote! {
+            #(#variant_cfg)*
             #[doc(hidden)]
             #[allow(non_snake_case)]
             pub fn #associated() -> ::core::any::TypeId {
@@ -270,7 +296,7 @@ fn constructors_inner(
         let variant_name = variant.name().to_string();
         let application_path = format!("{enum_name}::{variant_name}");
         rule_applications.push(quote! {
-            #(#cfg)*
+            #(#combined_cfg)*
             impl #facade::__KrsRuleApplication<#selector> for #enum_ident {
                 fn __krs_rule_application(
                     _authored_path: &str,
@@ -300,13 +326,17 @@ fn constructors_inner(
             family_result_alias.as_ref(),
             nonce,
             index,
-            &cfg,
+            &combined_cfg,
         )?);
     }
 
+    // If every variant is gated off by per-variant `#[cfg]`, these family-level
+    // key helpers have no active caller.
+    let key_helper_allow = has_variant_cfg.then(|| quote!(#[allow(dead_code)]));
     let open_sort_key = quote! {
         #(#cfg)*
         #[doc(hidden)]
+        #key_helper_allow
         fn #family_sort_key() -> ::core::any::TypeId {
             ::core::any::TypeId::of::<#outer_path>()
         }
@@ -318,6 +348,7 @@ fn constructors_inner(
         nonce,
         &enum_name,
         &cfg,
+        has_variant_cfg,
         fallback,
     )?;
 
@@ -332,6 +363,7 @@ fn constructors_inner(
     // rustc would report them as never constructed.
     let dead_code =
         (!matches!(item.vis, syn::Visibility::Public(_))).then(|| quote!(#[allow(dead_code)]));
+    let impl_dead_code = has_variant_cfg.then(|| dead_code.clone()).flatten();
 
     Ok(quote! {
         #dead_code
@@ -339,6 +371,7 @@ fn constructors_inner(
 
         #(#cfg)*
         #[doc(hidden)]
+        #key_helper_allow
         fn #enum_key() -> ::core::any::TypeId {
             ::core::any::TypeId::of::<#enum_ident>()
         }
@@ -350,6 +383,7 @@ fn constructors_inner(
         #(#marker_types)*
 
         #(#cfg)*
+        #impl_dead_code
         impl #enum_ident {
             #(#associated_keys)*
         }
@@ -360,6 +394,46 @@ fn constructors_inner(
         #family_grammar
 
         #(#ends)*
+    })
+}
+
+/// Composes a `#[cfg(...)]` guard that holds whenever at least one of the given
+/// variants is active; returns `None` when any variant is unconditional (or the
+/// slice is empty).
+fn any_variant_cfg_attribute(variant_cfgs: &[&[Attribute]]) -> Option<TokenStream> {
+    fn strip_trailing_comma(tokens: &TokenStream) -> TokenStream {
+        let mut trees: Vec<proc_macro2::TokenTree> = tokens.clone().into_iter().collect();
+        if matches!(
+            trees.last(),
+            Some(proc_macro2::TokenTree::Punct(punct)) if punct.as_char() == ','
+        ) {
+            trees.pop();
+        }
+        trees.into_iter().collect()
+    }
+
+    if variant_cfgs.is_empty() || variant_cfgs.iter().any(|attrs| attrs.is_empty()) {
+        return None;
+    }
+    let clauses = variant_cfgs
+        .iter()
+        .map(|attrs| {
+            let preds = attrs
+                .iter()
+                .filter_map(|attr| match &attr.meta {
+                    syn::Meta::List(list) => Some(strip_trailing_comma(&list.tokens)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            match preds.as_slice() {
+                [single] => single.clone(),
+                many => quote!(all(#(#many),*)),
+            }
+        })
+        .collect::<Vec<_>>();
+    Some(match clauses.as_slice() {
+        [single] => quote!(#[cfg(#single)]),
+        many => quote!(#[cfg(any(#(#many),*))]),
     })
 }
 
@@ -374,6 +448,10 @@ fn enum_precedence_group_name(
         .emitted_name(declaration.enum_name(), ordinal)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Family grammar expansion carries the enum's metadata and cfg flags."
+)]
 fn expand_enum_family_grammar(
     env: &dyn MacroEnvironment,
     facade: &Path,
@@ -381,6 +459,7 @@ fn expand_enum_family_grammar(
     nonce: u64,
     enum_name: &str,
     cfg: &[Attribute],
+    prune_empty_groups: bool,
     fallback: TokenRange,
 ) -> crate::Result<TokenStream> {
     let mut output = Vec::new();
@@ -406,9 +485,10 @@ fn expand_enum_family_grammar(
                 key: ledger.define(declaration.precedence_chain_key())?,
                 groups,
             }],
+            prune_empty_groups,
         };
         ledger.finish()?;
-        let descriptor = grammar_macro_descriptor(
+        output.push(grammar_macro_descriptor(
             facade,
             &factory,
             &name,
@@ -416,8 +496,8 @@ fn expand_enum_family_grammar(
             &grammar,
             &provenance,
             None,
-        );
-        output.push(quote!(#(#cfg)* #descriptor));
+            cfg,
+        ));
     }
     if let Some(anchors) = declaration.associativity_provenance()? {
         let provenance = host_provenance(env, facade, fallback, &anchors);
@@ -452,9 +532,10 @@ fn expand_enum_family_grammar(
         let grammar = WireGrammarDescriptor::Associativity {
             key: ledger.define(declaration.associativity_declaration_key())?,
             sentences,
+            prune_empty_groups,
         };
         ledger.finish()?;
-        let descriptor = grammar_macro_descriptor(
+        output.push(grammar_macro_descriptor(
             facade,
             &factory,
             &name,
@@ -462,8 +543,8 @@ fn expand_enum_family_grammar(
             &grammar,
             &provenance,
             None,
-        );
-        output.push(quote!(#(#cfg)* #descriptor));
+            cfg,
+        ));
     }
     Ok(quote!(#(#output)*))
 }

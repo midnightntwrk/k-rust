@@ -505,14 +505,19 @@ fn status_line(output: &Output) -> String {
         .to_owned()
 }
 
-/// The `run` member of the JSON report of a run, which is `krs-exec/8`.
+/// The `run` member of the JSON report of a run: `krs-exec/8`, or `krs-exec/11` where the run
+/// took readings of `KCore`'s registry, which that version alone carries.
 fn report(name: &str, program: &str, arguments: &[&str]) -> (Option<i32>, Json) {
     let mut all = arguments.to_vec();
     all.extend(["--output", "json"]);
     let output = run(name, program, &all);
     let document: Json = serde_json::from_slice(&output.stdout)
         .unwrap_or_else(|error| panic!("{name}: {error}: {}", text(&output.stderr)));
-    assert_eq!(document["schema"], "krs-exec/8", "{name}");
+    let read = document["run"]["readings"]
+        .as_array()
+        .is_some_and(|readings| !readings.is_empty());
+    let schema = if read { "krs-exec/11" } else { "krs-exec/8" };
+    assert_eq!(document["schema"], schema, "{name}: {document}");
     (output.status.code(), document["run"].clone())
 }
 
@@ -637,6 +642,13 @@ fn the_json_report_states_the_class_of_the_end() {
     let (status, finished) = report("json-quit", "quit 3", &[]);
     assert_eq!(status, Some(3));
     assert_eq!(finished["halt"], "stuck");
+    // Its one step takes readings (`krs-exec/11`); the refusal below takes no step and none.
+    assert!(
+        finished["readings"]
+            .as_array()
+            .is_some_and(|readings| !readings.is_empty()),
+        "{finished}"
+    );
     assert_eq!(
         finished["end"],
         json!({"class": "finished", "item": "crate::drained"})
@@ -646,6 +658,12 @@ fn the_json_report_states_the_class_of_the_end() {
     assert_eq!(status, Some(0));
     assert_eq!(refused["halt"], "stuck");
     assert_eq!(refused["steps"], 0);
+    assert!(
+        refused
+            .get("readings")
+            .is_none_or(|readings| readings.as_array().is_some_and(Vec::is_empty)),
+        "{refused}"
+    );
     assert_eq!(
         refused["end"],
         json!({"class": "refused", "item": "crate::too_big", "reason": 12, "reason_text": "12"})
@@ -1280,8 +1298,10 @@ fn a_batch_answers_each_case_as_krs_run_answers_its_run() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert_eq!(
         text(&output.stdout),
-        "ended.toml#finished: ran, finished after 1 step, at `crate::drained`\n\
-         ended.toml#refused: ran, refused after 1 step, at `crate::trap`: `trap 7`\n\
+        "ended.toml#finished: ran, finished after 1 step, at `crate::drained`\n  \
+         readings of `KCore`'s registry: constructor-term-value-count = one-value, functional-attribute-meaning = functional-axiom\n\
+         ended.toml#refused: ran, refused after 1 step, at `crate::trap`: `trap 7`\n  \
+         readings of `KCore`'s registry: constructor-term-value-count = one-value, functional-attribute-meaning = functional-axiom\n\
          ended.toml#refused-input: ran, refused after 0 steps, at `crate::too_big`: `12`\n\
          krs cases: 3 cases: 0 met, 0 unmet, 0 inconclusive, 0 refused, 3 ran (0 at no declared end)\n"
     );
@@ -1337,8 +1357,10 @@ fn batch_of_every_end(ended: &str) {
     json_records_of_every_end(&files, &json_arguments);
 }
 
-/// The JSON records of [`batch_of_every_end`]'s batch: `krs-cases/5`, each carrying the class
-/// of its end as `krs run --output json` does, and a summary that counts `undeclared`.
+/// The JSON records of [`batch_of_every_end`]'s batch: `krs-cases/5`, or `krs-cases/8` with
+/// `readings` and `reading_mode` for a run that took readings of `KCore`'s registry (the two
+/// runs that take a step, and `undefined`'s), each carrying the class of its end as
+/// `krs run --output json` does, and a summary that counts `undeclared`.
 fn json_records_of_every_end(files: &[(&str, &str)], json_arguments: &[&str]) {
     let output = krs("cases", files, json_arguments);
     assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
@@ -1346,10 +1368,18 @@ fn json_records_of_every_end(files: &[(&str, &str)], json_arguments: &[&str]) {
         .lines()
         .map(|line| serde_json::from_str::<Json>(line).unwrap())
         .collect::<Vec<_>>();
+    let reading = [
+        "all.toml#finished",
+        "all.toml#refused",
+        "all.toml#undefined",
+    ];
     assert!(
-        records
-            .iter()
-            .all(|record| record["schema"] == "krs-cases/5"),
+        records.iter().all(|record| {
+            let read = reading.iter().any(|case| record["case"] == *case);
+            record["schema"] == if read { "krs-cases/8" } else { "krs-cases/5" }
+                && record.get("readings").is_some() == read
+                && record.get("reading_mode").is_some() == read
+        }),
         "{records:?}"
     );
     let record = |name: &str| {
@@ -1413,7 +1443,9 @@ fn a_case_is_unanswered_at_an_undecided_end_and_refused_at_overlapping_ends() {
     );
 }
 
-/// A batch of the definition that declares no end keeps its version, its records and its summary.
+/// A batch of the definition that declares no end keeps its version, its records and its summary,
+/// but for a record whose run took readings of `KCore`'s registry, which lists them under a
+/// version of its own (`krs-cases/7`).
 #[test]
 fn a_batch_of_a_definition_that_declares_no_end_says_what_it_said() {
     let cases = [
@@ -1433,7 +1465,8 @@ fn a_batch_of_a_definition_that_declares_no_end_says_what_it_said() {
     assert_eq!(
         text(&output.stdout),
         "plain.toml#rest: ran, stuck after 0 steps\n\
-         plain.toml#lose: ran, undefined after 0 steps\n\
+         plain.toml#lose: ran, undefined after 0 steps\n  \
+         readings of `KCore`'s registry: constructor-term-value-count = one-value, functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks\n\
          krs cases: 2 cases: 0 met, 0 unmet, 0 inconclusive, 0 refused, 2 ran\n"
     );
     let output = krs_in(
@@ -1443,11 +1476,33 @@ fn a_batch_of_a_definition_that_declares_no_end_says_what_it_said() {
         &files,
         &["plain.toml", "--jobs", "1", "--output", "json"],
     );
+    let stdout = text(&output.stdout);
+    let lines = stdout.lines().collect::<Vec<_>>();
+    assert_eq!(lines.len(), 3, "{stdout}");
     assert_eq!(
-        text(&output.stdout),
-        "{\"case\":\"plain.toml#rest\",\"halt\":\"stuck\",\"schema\":\"krs-cases/4\",\"steps\":0,\"verdict\":\"ran\"}\n\
-         {\"case\":\"plain.toml#lose\",\"halt\":\"undefined\",\"schema\":\"krs-cases/4\",\"steps\":0,\"verdict\":\"ran\"}\n\
-         {\"schema\":\"krs-cases/4\",\"status\":0,\"summary\":{\"cases\":2,\"inconclusive\":0,\"met\":0,\"ran\":2,\"refused\":0,\"unmet\":0}}\n"
+        lines[0],
+        "{\"case\":\"plain.toml#rest\",\"halt\":\"stuck\",\"schema\":\"krs-cases/4\",\"steps\":0,\"verdict\":\"ran\"}"
+    );
+    // `lose`'s run took readings, so its record is `krs-cases/7`; the registry's digest is the
+    // build's, so it is checked present, not pinned.
+    let mut lose: Json = serde_json::from_str(lines[1]).unwrap();
+    let digest = lose["reading_mode"]
+        .as_object_mut()
+        .and_then(|mode| mode.remove("registry_sha256"));
+    assert!(digest.is_some_and(|digest| digest.is_string()), "{stdout}");
+    assert_eq!(
+        lose,
+        json!({"case": "plain.toml#lose", "halt": "undefined", "schema": "krs-cases/7",
+        "steps": 0, "verdict": "ran", "reading_mode": {"mode": "default"},
+        "readings": [
+            {"parameter": "constructor-term-value-count", "reading": "one-value"},
+            {"parameter": "functional-attribute-meaning", "reading": "functional-axiom"},
+            {"parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks"},
+        ]})
+    );
+    assert_eq!(
+        lines[2],
+        "{\"schema\":\"krs-cases/4\",\"status\":0,\"summary\":{\"cases\":2,\"inconclusive\":0,\"met\":0,\"ran\":2,\"refused\":0,\"unmet\":0}}"
     );
 }
 

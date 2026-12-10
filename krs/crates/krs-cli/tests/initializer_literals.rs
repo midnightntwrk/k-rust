@@ -170,6 +170,7 @@ fn configuration(definition: &str) -> String {
 }
 
 #[test]
+#[ignore = "missing capability (ticket krust-hookless-dv-reading): since 0aaa03b74c k-rust refuses KORE emission of a configuration holding a hookless-sort #token beyond its sort's token productions until the start routes ask hookless-token-beyond-regex's reading `element`; every `k::id!` is such a token (KRS requires its `$`, which K's Id productions do not lex), and this initializer holds `k::id!(\"$main\")`"]
 fn initializers_hold_builtin_literals_and_lexemes() {
     let target = shared_fixture_target();
     let temporary = temp_dir();

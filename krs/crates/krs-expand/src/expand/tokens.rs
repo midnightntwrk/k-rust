@@ -5,9 +5,10 @@ use krs_diagnostic::codes::expand;
 use krs_syntax::TermLiteral;
 use proc_macro2::{Group, Span, TokenStream, TokenTree};
 use quote::{ToTokens, format_ident, quote};
+use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::spanned::Spanned;
-use syn::{Attribute, Ident, Meta, Path};
+use syn::{Attribute, Ident, MacroDelimiter, Meta, Path};
 
 pub(super) fn wire_literal(literal: &TermLiteral) -> krs_ir::DescriptorLiteral {
     match literal {
@@ -108,12 +109,31 @@ pub(super) fn call_site_ident(ident: &Ident) -> crate::Result<Ident> {
     syn::parse_str(&ident.to_string()).map_err(ExpandError::from)
 }
 
+pub(super) fn is_cfg_attribute(attribute: &Attribute) -> bool {
+    attribute
+        .path()
+        .get_ident()
+        .is_some_and(|ident| ident.unraw() == "cfg")
+}
+
 pub(super) fn call_site_cfg_attributes(attributes: &[Attribute]) -> crate::Result<Vec<Attribute>> {
     let mut parsed = Vec::new();
     for attribute in attributes
         .iter()
-        .filter(|attribute| attribute.path().is_ident("cfg"))
+        .filter(|attribute| is_cfg_attribute(attribute))
     {
+        match &attribute.meta {
+            Meta::List(list)
+                if matches!(list.delimiter, MacroDelimiter::Paren(_))
+                    && !list.tokens.is_empty() => {}
+            _ => {
+                return Err(ExpandError::new(
+                    expand::CFG_REPRODUCTION,
+                    attribute.span(),
+                    "`#[cfg(...)]` requires a parenthesized condition",
+                ));
+            }
+        }
         let mut attributes =
             Attribute::parse_outer.parse_str(&attribute.to_token_stream().to_string())?;
         if attributes.len() != 1 {

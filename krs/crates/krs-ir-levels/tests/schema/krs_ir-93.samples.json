@@ -64,50 +64,6 @@
         }
       },
       "application_source": "generated"
-    },
-    {
-      "application": {
-        "token_to_string": {
-          "sort": {
-            "disambiguator": "",
-            "item_kind": "sort",
-            "item_name": "Value",
-            "module_path": [
-              "syntax"
-            ],
-            "package": {
-              "cargo_name": "schema",
-              "cargo_source": "workspace",
-              "cargo_version": "0.1.0",
-              "k_namespace": "ORG-EXAMPLE-SCHEMA"
-            }
-          },
-          "sort_source": "declared"
-        }
-      },
-      "application_source": "generated"
-    },
-    {
-      "application": {
-        "token_from_string": {
-          "sort": {
-            "disambiguator": "",
-            "item_kind": "sort",
-            "item_name": "Value",
-            "module_path": [
-              "syntax"
-            ],
-            "package": {
-              "cargo_name": "schema",
-              "cargo_source": "workspace",
-              "cargo_version": "0.1.0",
-              "k_namespace": "ORG-EXAMPLE-SCHEMA"
-            }
-          },
-          "sort_source": "declared"
-        }
-      },
-      "application_source": "generated"
     }
   ],
   "Arguments": [
@@ -7110,10 +7066,6 @@
     {
       "application": "index",
       "application_source": "collection_method"
-    },
-    {
-      "application": "to_string",
-      "application_source": "token"
     }
   ],
   "DescriptorApplicationReference": [
@@ -15462,44 +15414,6 @@
         },
         "sort_source": "declared"
       }
-    },
-    {
-      "token_to_string": {
-        "sort": {
-          "disambiguator": "",
-          "item_kind": "sort",
-          "item_name": "Value",
-          "module_path": [
-            "syntax"
-          ],
-          "package": {
-            "cargo_name": "schema",
-            "cargo_source": "workspace",
-            "cargo_version": "0.1.0",
-            "k_namespace": "ORG-EXAMPLE-SCHEMA"
-          }
-        },
-        "sort_source": "declared"
-      }
-    },
-    {
-      "token_from_string": {
-        "sort": {
-          "disambiguator": "",
-          "item_kind": "sort",
-          "item_name": "Value",
-          "module_path": [
-            "syntax"
-          ],
-          "package": {
-            "cargo_name": "schema",
-            "cargo_source": "workspace",
-            "cargo_version": "0.1.0",
-            "k_namespace": "ORG-EXAMPLE-SCHEMA"
-          }
-        },
-        "sort_source": "declared"
-      }
     }
   ],
   "GrammarDescriptor": [
@@ -15669,7 +15583,8 @@
         "key": {
           "ordinal": 0,
           "role": "sort_declaration"
-        }
+        },
+        "prune_empty_groups": true
       },
       "grammar_kind": "precedence"
     },
@@ -15679,6 +15594,7 @@
           "ordinal": 0,
           "role": "sort_declaration"
         },
+        "prune_empty_groups": true,
         "sentences": [
           {
             "associativity": "left",
@@ -20946,52 +20862,6 @@
         "result": {
           "sort": "bytes"
         }
-      }
-    },
-    {
-      "attribute_kind": "token_hook",
-      "operation": "to_string",
-      "origin": {
-        "key": "source-map",
-        "origin": [
-          {
-            "frame_type": "ranged",
-            "kind": "authored",
-            "range": {
-              "end_byte": 3,
-              "file": {
-                "content_sha256": "a000000000000000000000000000000000000000000000000000000000000000",
-                "package": {
-                  "cargo_name": "schema",
-                  "cargo_source": "workspace",
-                  "cargo_version": "0.1.0",
-                  "k_namespace": "ORG-EXAMPLE-SCHEMA"
-                },
-                "package_relative_path": "src/lib.rs"
-              },
-              "start_byte": 0
-            }
-          },
-          {
-            "frame_type": "transformation",
-            "item": {
-              "disambiguator": "",
-              "item_kind": "sort",
-              "item_name": "Value",
-              "module_path": [
-                "syntax"
-              ],
-              "package": {
-                "cargo_name": "schema",
-                "cargo_source": "workspace",
-                "cargo_version": "0.1.0",
-                "k_namespace": "ORG-EXAMPLE-SCHEMA"
-              }
-            },
-            "kind": "semantic_ir",
-            "label": "transform"
-          }
-        ]
       }
     }
   ],
@@ -33749,7 +33619,8 @@
         "key": {
           "ordinal": 0,
           "role": "sort_declaration"
-        }
+        },
+        "prune_empty_groups": true
       },
       "grammar_kind": "precedence"
     },
@@ -33759,6 +33630,7 @@
           "ordinal": 0,
           "role": "sort_declaration"
         },
+        "prune_empty_groups": true,
         "sentences": [
           {
             "associativity": "left",

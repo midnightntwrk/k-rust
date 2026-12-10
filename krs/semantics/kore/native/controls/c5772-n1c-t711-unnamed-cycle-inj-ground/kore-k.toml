@@ -37,6 +37,13 @@
 #   What this control tells. t711-injection-leaf-taken, and the reading one-step of t710 (its mutation
 #   t710-one-step-taken is retired, MUTATIONS.toml, P3CUT2), leave the comparison undecided; the default
 #   names other.
+#   What kore.k reaches. Since N3S4 kore.k reads the cycle at the ground f(), one element by its
+#   functional axiom, through the injection as at a variable (rule t710-unnamed-value-acyclic, the path's
+#   injection read by rule t711-injection-inclusion): the two are apart, and the run ends {other}. Before,
+#   it answered KK-EQ-SILENT. Under the mutations t710-unnamed-value-cycle-unread (the cycle unread at a
+#   ground term) and t711-injection-leaf-taken (the path stopped at the injection) the run is left to the
+#   match, and here it uses more than kink-flow's work budget, four times this run's polls, so it gives no
+#   complete answer (kink-flow run --full, N3S4); c5771 kills the first by value, c2091 the second.
 
 [inputs]
 DEF = { "$file" = "c5772-n1c-t711-unnamed-cycle-inj-ground.kore" }

@@ -717,3 +717,122 @@ fn an_initializer_map_remainder_is_the_base_its_entries_are_written_over() {
     assert!(base < entry, "the rest is the first argument:\n{text}");
     assert!(!text.contains("map_payload"), "no map payload:\n{text}");
 }
+
+#[test]
+fn enum_variant_cfg_propagates_to_markers_impls_fields_and_registrations() {
+    let source = r#"
+#[k::constructors(sort = Expr, result = KResult)]
+#[cfg(feature = "outer")]
+#[k::precedence(left(A) > left(B))]
+pub enum ExprSyntax {
+    #[k::syntax("a")]
+    A,
+    #[cfg(feature = "inner")]
+    #[k::syntax("b({x})")]
+    B { x: InnerSort },
+}
+"#;
+    let expansion = expand(source).expect("variant cfg expands cleanly");
+    let text = &expansion.generated.text;
+    // The registration table at the bottom must gate B's constructor & grammar factories
+    // under both the enum's cfg and the variant's cfg, while A and family grammar only
+    // carry the enum's cfg.
+    let table = &text[table_start(&expansion)..];
+    assert!(
+        table.contains(r#"#[cfg(feature = "outer")] #[cfg(feature = "inner")]"#)
+            || table.contains(r#"#[cfg (feature = "outer")] #[cfg (feature = "inner")]"#)
+            || (table.contains("feature = \"outer\"") && table.contains("feature = \"inner\"")),
+        "expected both outer and inner cfg on variant registrations:\n{table}"
+    );
+    // Every factory registration in the table for this outer-gated enum must carry `outer`.
+    let registrations: Vec<&str> = table
+        .lines()
+        .filter(|line| line.contains("__krs_enum_"))
+        .collect();
+    assert!(
+        registrations.len() >= 4,
+        "expected variant + family grammar registrations in table:\n{table}"
+    );
+    // Count how many registrations mention `feature = "inner"`: exactly 2 (B's constructor + B's grammar).
+    let inner_count = table.matches(r#"feature = "inner""#).count();
+    assert_eq!(
+        inner_count, 2,
+        "expected exactly 2 registrations (constructor + grammar) gated by inner cfg:\n{table}"
+    );
+    // Family precedence & associativity registrations must ALSO carry the outer cfg!
+    let outer_count = table.matches(r#"feature = "outer""#).count();
+    assert_eq!(
+        outer_count, 6,
+        "expected all 6 registrations (2 variants x 2 + precedence + associativity) gated by outer cfg:\n{table}"
+    );
+    // Field helper for `InnerSort` must be gated by `inner`, and variant marker + rule application too.
+    assert!(
+        text.contains("InnerSort"),
+        "expected InnerSort field helper in expansion:\n{text}"
+    );
+    // All registrations in this file carry `#[cfg]`, so `let _ = registrar;` must be emitted.
+    assert!(
+        table.contains("let _ = registrar;"),
+        "expected unused-registrar suppression when every registration is cfg-gated:\n{table}"
+    );
+}
+
+#[test]
+fn malformed_variant_cfg_fails_at_attribute_span() {
+    for bad in [
+        "#[cfg]",
+        r#"#[cfg = "x"]"#,
+        "#[cfg()]",
+        r#"#[cfg[feature = "a"]]"#,
+        r#"#[cfg{feature = "a"}]"#,
+    ] {
+        let source = format!(
+            "#[k::constructors(sort = Expr, result = KResult)]\npub enum Bad {{\n    {bad}\n    A,\n}}\n"
+        );
+        let diagnostics = expand(&source).expect_err("malformed cfg must be refused");
+        assert_eq!(
+            diagnostics.len(),
+            1,
+            "expected one diagnostic for {bad}: {diagnostics:?}"
+        );
+        assert_eq!(
+            diagnostics[0].code,
+            krs_diagnostic::codes::expand::CFG_REPRODUCTION,
+            "unexpected code for {bad}: {diagnostics:?}"
+        );
+    }
+}
+
+#[test]
+fn raw_cfg_and_trailing_comma_strict_variant_cfg_expand_to_valid_rust() {
+    let source = r#"
+#[k::constructors(sort = Expr, result = EvalVal)]
+pub enum ExprSyntax {
+    #[r#cfg(feature = "a",)]
+    #[k::strict]
+    #[k::syntax("a({x})")]
+    A { x: Expr },
+    #[cfg(feature = "b",)]
+    #[cfg(feature = "c",)]
+    #[k::strict]
+    #[k::syntax("b({x})")]
+    B { x: Expr },
+}
+"#;
+    let expansion = expand(source).expect("raw cfg and trailing commas expand cleanly");
+    let text = &expansion.generated.text;
+    assert!(
+        !text.contains(", ,") && !text.contains(",,"),
+        "trailing comma produced invalid double comma in composed cfg:\n{text}"
+    );
+    let table = &text[table_start(&expansion)..];
+    assert_eq!(
+        table.matches(r#"feature = "a""#).count(),
+        2,
+        "expected raw `r#cfg` variant registrations in table:\n{table}"
+    );
+    assert!(
+        table.contains("let _ = registrar;"),
+        "expected unused-registrar suppression:\n{table}"
+    );
+}

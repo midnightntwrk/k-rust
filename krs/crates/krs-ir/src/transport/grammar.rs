@@ -1130,6 +1130,11 @@ stage_shape! {
             key: ProvenanceKey => [keep],
             /// Direct partial-order edges.
             chains: Vec<DescriptorPrecedenceChain> => [keep],
+            /// Whether groups with no surviving variant productions (from
+            /// per-variant `#[cfg]` on an enum family) are dropped before
+            /// lowering instead of being reported as dangling.
+            #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+            prune_empty_groups: bool => [keep],
         },
         /// One macro declaration containing one or more associativity sentences.
         Associativity {
@@ -1137,6 +1142,11 @@ stage_shape! {
             key: ProvenanceKey => [keep],
             /// Typed associativity sentences.
             sentences: Vec<DescriptorAssociativitySentence> => [keep],
+            /// Whether groups with no surviving variant productions (from
+            /// per-variant `#[cfg]` on an enum family) are dropped before
+            /// lowering instead of being reported as dangling.
+            #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+            prune_empty_groups: bool => [keep],
         },
         /// The stacked token productions of one `#[k::token]` carrier, in
         /// attribute order: one production per attribute, all on one sort.
@@ -3197,7 +3207,7 @@ impl GrammarDescriptor {
                 validate_sort_reference(subsort, provenance)?;
                 validate_sort_reference(supersort, provenance)
             }
-            Self::Precedence { key, chains } => {
+            Self::Precedence { key, chains, .. } => {
                 require_key(key, provenance)?;
                 if chains.is_empty() {
                     return Err(GrammarTransportError::EmptyCollection(
@@ -3216,7 +3226,7 @@ impl GrammarDescriptor {
             }
             Self::Lexical { lexicals } => validate_lexicals(lexicals, provenance),
             Self::Layout { regexes } => validate_layout(regexes, provenance),
-            Self::Associativity { key, sentences } => {
+            Self::Associativity { key, sentences, .. } => {
                 require_key(key, provenance)?;
                 if sentences.is_empty() {
                     return Err(GrammarTransportError::EmptyCollection(
@@ -3851,7 +3861,7 @@ impl GrammarDescriptor {
                 keys.define(&subsort.key, ProvenanceRole::SubsortSubSort)?;
                 keys.define(&supersort.key, ProvenanceRole::SubsortSuperSort)?;
             }
-            Self::Precedence { key, chains } => {
+            Self::Precedence { key, chains, .. } => {
                 keys.define(key, ProvenanceRole::PrecedenceDeclaration)?;
                 for chain in chains {
                     keys.define(&chain.key, ProvenanceRole::PrecedenceChain)?;
@@ -3871,7 +3881,7 @@ impl GrammarDescriptor {
                     keys.define(&regex.key, ProvenanceRole::LayoutRegex)?;
                 }
             }
-            Self::Associativity { key, sentences } => {
+            Self::Associativity { key, sentences, .. } => {
                 keys.define(key, ProvenanceRole::AssociativityDeclaration)?;
                 for sentence in sentences {
                     keys.define(&sentence.key, ProvenanceRole::AssociativitySentence)?;
@@ -4940,6 +4950,7 @@ mod traversal_tests {
                     key: key(2),
                     groups: crate::AtLeastTwo::new(group(), group(), Vec::new()),
                 }],
+                prune_empty_groups: false,
             },
             StageGrammarDescriptor::Associativity {
                 key: key(3),
@@ -4948,6 +4959,7 @@ mod traversal_tests {
                     associativity: GroupAssociativity::Left,
                     groups: vec![group()],
                 }],
+                prune_empty_groups: false,
             },
         ];
         for descriptor in descriptors {
