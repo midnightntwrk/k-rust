@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5831-errata2b-t406-comm-no-form-fn-eq.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, B and C, no subsort between them. a of A, b of B, ok of C, each one element by a
+#   written sentence, each sort's elements those of its one symbol by a written no-junk sentence; f at
+#   (A, B) : C carrying function{}() and comm{}(). The one equation e is f(X, Y) = ok, at every X of A and
+#   Y of B, under the premise \top. No rewrite axiom. The start is f(a(), b()), ground.
+#   No law. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a commutativity law exchanges two operands
+#   of f, so each stands at both positions; an argument of sort A takes a pattern of A or, through inj, of
+#   a sort below A. No sort is at or below both A and B, so no form of the law is a well-sorted sentence:
+#   the shape is of (5) (i), the attribute states nothing, and f heads no law of it.
+#   The end. e applies at every argument: its premise is \top and its left side's arguments are variables,
+#   so f(a(), b()) denotes ok (kk:t02-step-successors's equations give a function's value). ok has no
+#   rewrite step: the start's one successor configuration is ok, final (kk:t06-final-configuration). No
+#   point of an attribute bears: function{}() states f's at most one value, which e states too, and
+#   comm{}() states nothing here. The end is {ok}.
+#   What this control tells. A reader that takes f for a law symbol at every shape (mutation
+#   t406-shape-no-form-law-cell, as before Q29) reads e's left side as applying a law it cannot enumerate
+#   at a declaration other than c : S, S -> S, and answers that ticket where the theory as ruled owes the
+#   value above.
+
+[inputs]
+DEF = { "$file" = "c5831-errata2b-t406-comm-no-form-fn-eq.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5831-ERRATA2B-T406-COMM-NO-FORM-FN-EQ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblok\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

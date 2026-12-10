@@ -2467,7 +2467,7 @@ misunderstanding = "A unit{}() of kk:t100-ctor-unit [ruling.kore] (2) (i)'s shap
 
 [[mutation]]
 id = "t406-shape-no-form-law-cell"
-misunderstanding = "KILLER-PENDING"
+misunderstanding = "t406 (5) read as before Q29: assoc{}(), comm{}() or idem{}() makes its symbol a law cell at every shape, (5) (i)'s included, where no form of the law is a well-sorted sentence and the attribute states nothing (k-rust-a8, 2026-12-11, Q29). The mutant makes convFormed true everywhere, so a symbol of no law shape is read as heading the law. Killed by value at native/controls/c5831-errata2b-t406-comm-no-form-fn-eq (inside, owed): f : A, B -> C carries comm{}() and function{}(), a shape of (5) (i) (A and B apart, neither at or below C), and its written equation f(X, Y) = ok() gives f(a(), b()) the end ok(); the mutant reads f as a law symbol at a declaration that is no c : S, S -> S, so its run no longer meets the owed end ok() (lawBy's branch, which would answer the ticket KK-EQ-CONVLAW-LHS, is the expected route; the run records only that the result differs). Measured (ERRATA2B, 2026-12-11, kink-flow run --full --only t406-shape-no-form-law-cell --only t406-conv-law-equated-dropped over c5831, c4995, c4996, c5040, c5041 and c5570, every baseline holding): killed under answer and kore-text, sole killer c5831; t406-conv-law-equated-dropped stays killed by c4995."
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t406-shape-no-form]: convFormed(D:KItem, At:Map, F:KoreSymbolId, Rel:KItem, Lo:KItem) =>'''
