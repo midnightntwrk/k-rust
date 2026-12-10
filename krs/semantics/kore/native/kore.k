@@ -9525,8 +9525,9 @@ module KORE-NATIVE
   //     (finPlainSort is the reason, not njNoOther's declared comparison; k-rust-a8, 2026-12-03
   //     18:40). So the test is inj's in effect; it is written over every bare-parameter symbol, the declaration's
   //     result read at the instance (instResult), and needs no attribute. ITEREAD's exception for
-  //     ite's one-value sentence (njIteOne) went with P3CUT3: it was live only at the whole-text
-  //     check, whose count let ite through, since njNoOther holds ite as another symbol at S.
+  //     ite's one-value sentence (njIteOne) went with P3CUT3: njNoOther holds ite as another symbol at
+  //     S unless the no-junk sentence lists ite as a generator, so it changed a value only at such a
+  //     text, where the sentence is now held as bearing (a ticket, never a value; see below).
   // Every other unread sentence, and a no-junk sentence that meets the closure (which lies within
   // [t423-condnf-closure]'s set, so it meets that too), stays in the gate's List, where
   // [t423-condnf-unread] holds it as bearing.
@@ -9590,12 +9591,13 @@ module KORE-NATIVE
   // conjunct changes no value: at every guard value both forms give the same Bool.
   // ITEREAD's exemption of ite's one-value sentence (njIteOne, rules [iteread-nojunk-onevalue] and
   // [iteread-coll-exempt]) is gone (P3CUT3): ite's declared result is a sort variable, so njNoOther
-  // fails at every S unless ite is a generator of the sentence (njNoOtherDecl), and njOnlyGens, the
-  // conjunct beside njReadsAt in [t423-condnf-nojunk-apart], is false wherever ite is declared; the
-  // exemption could make njReadsAt true only where the set-aside failed anyway (it was live at the
-  // whole-text check, whose count let ite through, and P3CUT2 retired that check). Where a text did
-  // list ite as a generator, ite's one-value sentence is now uncovered and the sentence held as
-  // bearing: a ticket, never a value.
+  // fails at every S unless ite is a generator of the sentence (njNoOtherDecl), and then njOnlyGens,
+  // the conjunct beside njReadsAt in [t423-condnf-nojunk-apart], is false; there the exemption could
+  // make njReadsAt true only where the set-aside failed anyway (it was live at the whole-text check,
+  // whose count let ite through, and P3CUT2 retired that check). Where a text does list ite as a
+  // generator, ite's one-value sentence is now uncovered and the sentence held as bearing: a ticket
+  // where the exemption gave a value. No control has that shape (kompile writes no-junk sentences
+  // over constructors, and ite is a hooked function); the loss is a ticket, never a wrong value.
   rule [t423-condnf-nojunk-readforms]: njReadForms(Fu, At, Sy, S:KoreSort, ListItem(readSen(P:KorePattern)) L)
     => njReadBy(njAtS(Sy, S, P), Fu, At, Sy, S, P) andBool njReadForms(Fu, At, Sy, S, L)
   rule njReadBy(true, Fu, At, Sy, S:KoreSort, P:KorePattern)
