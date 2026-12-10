@@ -154,8 +154,6 @@ t423-condnf-nojunk-inj-passed-taken = ["ends"]
 # CARRIERBOUND: the apart count (cbPick, read by FORCEDEQ's pigeonhole since P3CUT2 retired rule
 # t842-carrier-bound-nomodel) counting the valued patterns with no written apartness.
 t842-carrier-bound-apart-dropped-taken = ["ends"]
-# FINCARRIER: the one constructor s : S -> S at Bool that no sentence applies (a model: s the identity).
-t405-bool-self-permutation-dropped = ["ends"]
 # CONDNFGAPS: section 4b's split (rule ng-split-verdict-varies) without section 5b's gate, and with
 # the gate's read-forms test given no read sentences.
 ng-split-gate-dropped-taken = ["ends"]
@@ -1061,18 +1059,6 @@ t806-or-default-non-int-key-no-value-taken = ["collections"]
 # T764VAL: kk:t764-array-sort's representations taken at its pair, against the decided default rest
 # (registry row array-value-identity).
 t764-representations-taken = ["defaults"]
-# kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (registry row
-# constructor-attribute-meaning) states no junk with overload members among the generators
-# ([ruling.kore] (4), reason (14)).
-t396-nojunk-member-generator-dropped = ["defaults"]
-# KDMEMGUARD: the same no junk taken to count a member carrying function{}() or hook{}() too,
-# against t396 (14) as narrowed (KCore's ruling of 2026-12-05); its killer's end nomodel rests on
-# the decided defaults constructors-unless-equated and generated.
-t396-nojunk-member-function-counted = ["defaults"]
-# PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
-# junk with every instance of a sort-parametric constructor among the generators ((14),
-# "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
-t396-ctor-instance-at-sort-dropped = ["defaults"]
 # KDVARMEM: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
 # junk with every instance of a sort-parametric overload member carrying neither function{}() nor
 # hook{}() among the generators ((14), KCore 2026-12-05), refused where kore.k does not read it
@@ -1244,8 +1230,6 @@ wtbase2-nojunk-at-sort-var-dropped = ["ends"]
 wtbase3-nojunk-base-stated-dropped = ["ends"]
 wtbase3-nojunk-base-instance-dropped = ["ends"]
 njparam-nojunk-onevalue-inst-dropped = ["ends"]
-ovlinj-unlisted-admitted = ["ml-meaning", "conventions"]
-iteread-nojunk-onevalue-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
 forcedeq-pigeonhole-dropped = ["ml-meaning"]
@@ -1276,7 +1260,6 @@ listhole-nojunk-coll-closed-dropped = ["collections"]
 listhole-nojunk-coll-inj-dropped = ["collections"]
 kdc2051-cell-inj-any = ["collections"]
 listhole-nojunk-coll-alone-dropped = ["collections"]
-iteread-coll-exempt-dropped = ["ends"]
 # FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
 # the decided operand-sign.
 t819-exact-value-sign-taken = ["defaults"]
@@ -1325,7 +1308,6 @@ c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
 # OVLFIX2 (kore.k section 3b): t407's overload-equal, the decided pick at a meet-closed family, not read of a member heading only its family's overload axioms, of a member against an injection, and of a family whose pair has no meet.
-ovlfix2-outside-clean-unread = ["defaults"]
 ovlfix2-injection-unread = ["defaults"]
 ovlfix2-no-meet-unread = ["defaults"]
 # OVLFIX3 (kore.k section 3b, rule [t407-overload-equal-outside-family]): a member read apart from an outside constructor though another member of its family heads a written equation that the overload axioms carry to it.

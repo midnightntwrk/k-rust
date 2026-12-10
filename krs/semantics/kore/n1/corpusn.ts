@@ -25,7 +25,12 @@
 //   - a hook the text uses (`h:<hook>`): a hook of a symbol some axiom applies (by name through the
 //     text's own declarations), or the hook of a sort the text declares;
 //   - a repair (`r:<entry>`): a sentence kompileBoundary sets aside as a registered erratum
-//     (t35, t100, t446) or as t493-same-head-anywhere.
+//     (t35, t100, t446) or as t493-same-head-anywhere;
+//   - in the census only, a library sort the text declares (`d:<sort>`) and a library symbol with no
+//     hook some sentence applies (`s:<symbol>`, the binding's applied_symbols), the library being the
+//     universe compiles' (n1.ts's treeLibrary, N1.json's declaration and symbol rows). They map N1's
+//     points (n1met.ts) and are no constructs of N2 or N3: the join reads only N2_KINDS (N1D2,
+//     2026-12-10; whether T4 owes them is not decided here).
 // A program exercises a construct when its text (or, for a hook, its start) contains it: containment,
 // an upper bound on what its run reaches (README.md).
 //
@@ -40,7 +45,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type Json, type Obj, isEntry, isObj, layout, loadBinding, readToml, sha256 } from '../native/n3/n3.ts'
-import { type Facts, type HandRow, type HandRows, type Located, type Native, factsOf, heads, hookTable, outerKeys, parse } from './n1.ts'
+import { type Facts, type HandRow, type HandRows, type Located, type Native, appliedBy, factsOf, heads, hookTable, outerKeys, parse, treeLibrary } from './n1.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PACKAGE = dirname(HERE)
@@ -55,7 +60,11 @@ type Binding = Native & {
   kompileBoundaryNative(definitionText: string, mainModule: string): string
   buildIdentityNative?: () => string
 }
-const FUNCTIONS = ['parseKoreDefinitionNative', 'parseKoreNative', 'kompileBoundaryNative', 'decodeKoreLabelNative']
+const FUNCTIONS = ['parseKoreDefinitionNative', 'parseKoreNative', 'kompileBoundaryNative', 'decodeKoreLabelNative', 'appliedSymbolsNative']
+// The kinds of construct N2 and N3 count (README.md, "The go-ahead counts"); the census's `declaration`
+// and `symbol` constructs serve N1's mapping alone.
+const N2_KINDS = ['grammar', 'attribute', 'hook', 'repair']
+type Library = { sorts: Set<string>; symbols: Set<string> }
 
 type Boundary = { verdict: string; repairs: { module: string; sentence: number; entry: string }[] }
 
@@ -67,11 +76,14 @@ const grammarRows = (): HandRow[] =>
 
 type TextConstructs = { constructs: Set<string>; modules: string[]; imports: Set<string> }
 
-/** The constructs a whole text holds, with the hooks its start (a pattern, if given) applies. */
-function constructsOf(b: Binding, rows: HandRow[], text: string, start: string | null): TextConstructs {
+/**
+ * The constructs a whole text holds, with the hooks its start (a pattern, if given) applies; with
+ * `library`, also the library sorts it declares and the library symbols it applies (`d:`, `s:`).
+ */
+function constructsOf(b: Binding, rows: HandRow[], text: string, start: string | null, library: Library | null): TextConstructs {
   const p = parse(b, text)
   const hookOf = hookTable(p.located)
-  const f: Facts = factsOf(p.located, hookOf)
+  const f: Facts = factsOf(p.located, hookOf, library === null ? () => [] : appliedBy(b))
   for (const k of outerKeys(p.json)) f.attributeKeys.add(k)
   if (f.attributeKeys.size > 0) f.structure.add('attributes')
   f.structure.add('definition')
@@ -89,6 +101,10 @@ function constructsOf(b: Binding, rows: HandRow[], text: string, start: string |
   for (const k of f.attributeKeys) out.add(`a:${k}`)
   for (const h of f.hooksApplied) out.add(`h:${h}`)
   for (const s of p.located) if (s.hook !== undefined && s.sentence.tag === 'Sort') out.add(`h:${s.hook}`)
+  if (library !== null) {
+    for (const n of f.sortsDeclared) if (library.sorts.has(n)) out.add(`d:${n}`)
+    for (const n of f.symbolsApplied) if (library.symbols.has(n)) out.add(`s:${n}`)
+  }
   const imports = new Set<string>()
   for (const s of p.located as Located[]) if (s.sentence.tag === 'Import' && typeof s.sentence.module === 'string') imports.add(s.sentence.module)
   return { constructs: out, modules: p.modules, imports }
@@ -99,7 +115,7 @@ function boundaryOf(b: Binding, text: string, module: string): Boundary {
 }
 
 const kindOfConstruct = (id: string): string =>
-  id.startsWith('g-') ? 'grammar' : id.startsWith('a:') ? 'attribute' : id.startsWith('h:') ? 'hook' : id.startsWith('r:') ? 'repair' : 'other'
+  id.startsWith('g-') ? 'grammar' : id.startsWith('a:') ? 'attribute' : id.startsWith('h:') ? 'hook' : id.startsWith('r:') ? 'repair' : id.startsWith('d:') ? 'declaration' : id.startsWith('s:') ? 'symbol' : 'other'
 
 // ---------------------------------------------------------------------------------------------------
 // The census of the reference kompile outputs.
@@ -109,6 +125,7 @@ type CensusConstruct = { kind: string; decoded?: string; definitions: number; in
 
 function census(b: Binding, entries: string, anyCount: boolean): void {
   const rows = grammarRows()
+  const library = treeLibrary(b)
   const seen = new Set<string>()
   const defs: CensusDefinition[] = []
   const constructs = new Map<string, { defs: number; inside: number; examples: string[] }>()
@@ -134,7 +151,7 @@ function census(b: Binding, entries: string, anyCount: boolean): void {
     const source = (argv.join(' ').match(/([\w.-]+\.(?:k|md))\b/) ?? [])[1] ?? '?'
     const d: CensusDefinition = { sha256: sha, source, cacheEntry: `${a}/${e}`, main: '', mainFrom: '', verdict: 'error', bytes: bytes.length }
     try {
-      const c = constructsOf(b, rows, text, null)
+      const c = constructsOf(b, rows, text, null, library)
       // The main module (boundary3.ts's rule): the argv's --main-module, else the one module no other
       // imports, else the one named as the source's upper-cased base name, else the last written.
       const mm = argv.indexOf('--main-module')
@@ -174,7 +191,7 @@ function census(b: Binding, entries: string, anyCount: boolean): void {
   const doc: Obj = {
     corpusn: 'the denominator of N2/N3: the constructs the distinct reference kompile outputs use (n1/README.md, "The go-ahead counts")',
     source: { entries: entries.replace(homedir(), '~'), binding: b.buildIdentityNative?.() ?? null, definitions: defs.length, verdicts },
-    counts: Object.fromEntries(['grammar', 'attribute', 'hook', 'repair'].map(k => [k, Object.values(out).filter(c => c.kind === k).length])),
+    counts: Object.fromEntries([...N2_KINDS, 'declaration', 'symbol'].map(k => [k, Object.values(out).filter(c => c.kind === k).length])),
     constructs: out as unknown as Json,
     definitions: defs as unknown as Json,
   }
@@ -252,7 +269,8 @@ type Program = {
 function join_(b: Binding, runFile: string, outFile: string | null): void {
   if (!existsSync(CENSUS)) throw new Error(`no ${CENSUS}: run \`bun n1/corpusn.ts census\` first`)
   const census = JSON.parse(readFileSync(CENSUS, 'utf8')) as { source: Obj; constructs: Record<string, CensusConstruct> }
-  const real = census.constructs
+  // N2 and N3 count the kinds N2_KINDS names; the census's declaration and symbol constructs are N1's.
+  const real = Object.fromEntries(Object.entries(census.constructs).filter(([, c]) => N2_KINDS.includes(c.kind)))
   const boundaryDoc = readToml<{ checker: string; program: { id: string; verdict: string }[] }>(join(NATIVE, 'BOUNDARY.toml'))
   const boundary = new Map(boundaryDoc.program.map(p => [p.id, p.verdict]))
   const run = JSON.parse(readFileSync(runFile, 'utf8')) as Obj
@@ -277,7 +295,7 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
         if (def === null) throw new Error('no DEF file')
         const text = readFileSync(join(PACKAGE, dir, def), 'utf8')
         const start = pgm === null ? null : readFileSync(join(PACKAGE, dir, pgm), 'utf8')
-        const c = constructsOf(b, rows, text, start)
+        const c = constructsOf(b, rows, text, start, null)
         const repairs: string[] = []
         if (module !== null && c.modules.includes(module)) for (const r of boundaryOf(b, text, module).repairs) { c.constructs.add(`r:${r.entry}`); repairs.push(r.entry) }
         tc = { constructs: [...c.constructs].sort(), repairs: [...new Set(repairs)].sort() }

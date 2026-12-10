@@ -1,0 +1,12 @@
+# K/KORE twins (README.md, "N1: open points met"): a K-level entry whose subject leaves the KORE level of
+# its point to another entry, both entries being points of their own with their own registry rows, so
+# the alias fold (an unsettled entry whose readings all `same_as` one row's point) does not join them.
+# n1met.ts adds the KORE-level entry's claims to the K-level point's reach, and nothing else: the point
+# keeps its decision and its witnesses. A tie belongs here only where the K-level entry's own text says
+# that the other entry states its point at the KORE level. n1met.ts refuses an entry that is no open
+# point's, a kore_level that is no entry, a tie of an entry to itself, a pair tied twice, or no reason.
+
+[[tie]]
+entry = "kk:t443-hookless-token-beyond-regex"
+kore_level = "kk:t440-hookless-token-dv"
+reason = "t443's subject: \"The K level only: what a written KORE text's \\dv{S}(L) denotes is kk:t440-hookless-token-dv's point.\" A #token(t, S) at a hookless token sort is written in KORE as such a \\dv, so t440's claims (\\dv, hasDomainValues, SortKConfigVar) are where real output holds t443's point."

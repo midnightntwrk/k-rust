@@ -137,3 +137,4 @@ reason = '''Array offers fixed-sized maps from Int to KItem, to be used only thr
 
 [rules]
 sort = ["SortArray"]
+symbol = ["Lblarr'LParUndsCommUndsCommUndsRParUnds'ARRAY-IN-K'Unds'Array'Unds'List'Unds'Int'Unds'KItem"]
