@@ -1659,6 +1659,9 @@ impl KillCells for Session<'_, '_, '_> {
             self.search.schedule = ScheduleMode::Full;
             self.search.selection = Some(Selection {
                 candidates: BTreeSet::from([waived]),
+                // The phase's selection is this one program for every mutation, so no row
+                // narrows it further.
+                per_row: None,
                 ids: vec![program.to_owned()],
                 outside: BTreeSet::new(),
             });
