@@ -606,7 +606,7 @@ labels = ["KORE-NATIVE.t850-range-foreign-rest", "KORE-NATIVE.t850-range-foreign
 
 # kore.k section 11, LOGSTRING, logStrValue: t468's point at a text's IO.logString declared a function
 # and not total with no one-value fact written, which kk:t851-io-log-string-not-total takes (DEEPREVIEW
-# Q26 (b) carried to IO.logString by k-rust-a8, 2026-12-12, cluster K114; lane ENTRIES5). The hook is
+# Q26 (b) carried to IO.logString by k-rust-a8, 2026-12-11, cluster K114; lane ENTRIES5). The hook is
 # described (kk:t524-io-log-string (2)), so kk:t405-hook-attribute (14) does not route it to t468's row.
 # The application is the residual of unknown definedness (rest), which denotes exactly its values. The
 # rule carried t468's label before (t468-log-string-rest, on row random-and-uuid-results).

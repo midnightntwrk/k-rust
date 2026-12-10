@@ -24,7 +24,8 @@ N's carrier is both empty and one element, so no interpretation of get satisfies
 no model, by the model definition alone (introduction-to-matching-logic.tex:704-713). The entry that
 states it is t465, its reason (5): a fact giving its symbol no value at some argument leaves the text
 no model. t465 supplies the one value, so it is named alone (k-rust-a8 relaying KCore's ruling by
-role, 2026-12-05, as NAMEPREC at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied):
+role, 2026-12-05, recorded by NAMEPREC at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied,
+whose own no model ENTRIES5 withdrew, as no entry states INT.add's absence there):
 kk:t836-written-facts-no-denotation's clause (c) leaves a no value beside the one value function{}()
 beside total{}() states to t465 (t836 reason (6), "Narrowed (the hook form)"), so t836 is not named.
 t177 supplies the premise and is not named either.

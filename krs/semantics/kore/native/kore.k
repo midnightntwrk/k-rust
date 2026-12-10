@@ -20697,7 +20697,7 @@ module KORE-NATIVE
   //   none stated, the symbol a function: at most one value, and the text's own declaration does not
   //     say it has one, so whether it has one is kk:t468-rand-uuid-results's point, which
   //     kk:t851-io-log-string-not-total takes at IO.logString (DEEPREVIEW Q26 (b), carried to IO.logString
-  //     by k-rust-a8, 2026-12-12, K114: the hook is described, so kk:t405-hook-attribute (14) does not
+  //     by k-rust-a8, 2026-12-11, K114: the hook is described, so kk:t405-hook-attribute (14) does not
   //     route it), decided rest by its registry row log-string-not-total-results: a residual of unknown
   //     definedness, hRest (rule t851-log-string-rest), which denotes exactly the application's values.
   // The value is the same at every string, so the argument is not read as a literal: it must be one

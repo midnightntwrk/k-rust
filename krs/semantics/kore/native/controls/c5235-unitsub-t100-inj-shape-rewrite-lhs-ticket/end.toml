@@ -5,7 +5,7 @@
 # the unit's sort by a written subsort, in c5182's wrapper form, the c-term at a rewrite axiom's left
 # side): the module whose theory is read, the end, and the argument for it from the entries' rulings.
 # Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
-# The directory keeps its name from the end it argued until ENTRIES5 (2026-12-12), the ticket KK-UNIT-SHAPE.
+# The directory keeps its name from the end it argued until ENTRIES5 (2026-12-11), the ticket KK-UNIT-SHAPE.
 module = "C5235-UNITSUB-T100-INJ-SHAPE-REWRITE-LHS-TICKET"
 argument = '''
 The text (a bare :N is a line of c5235-unitsub-t100-inj-shape-rewrite-lhs-ticket.kore): sorts T, U and P;

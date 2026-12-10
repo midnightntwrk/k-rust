@@ -1,7 +1,7 @@
 id = "t851-io-log-string-not-total"
 kind = "text"
 family = "kequal"
-subject = '''Whether #log(String) (IO.logString), where a text declares it function and not total with no one-value fact written, has a value at an argument; here #log("hello"). K's own declaration is total, and what K's text states of its value there is kk:t524-io-log-string's; which entry takes the point at a declaration without total is DEEPREVIEW Q26 (b)'s, carried to IO.logString (k-rust-a8, 2026-12-12, cluster K114).'''
+subject = '''Whether #log(String) (IO.logString), where a text declares it function and not total with no one-value fact written, has a value at an argument; here #log("hello"). K's own declaration is total, and what K's text states of its value there is kk:t524-io-log-string's; which entry takes the point at a declaration without total is DEEPREVIEW Q26 (b)'s, carried to IO.logString (k-rust-a8, 2026-12-11, cluster K114).'''
 rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t524-io-log-string"]
 
 [text]
