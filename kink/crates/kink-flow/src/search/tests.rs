@@ -714,8 +714,12 @@ mod jobs {
                 if relative == Path::new(REPORT_FILE) {
                     continue;
                 }
-                let text = fs::read_to_string(&path).unwrap();
-                let mut value = serde_json::from_str(&text).unwrap_or(Value::String(text));
+                // The baseline memo (`memo/baseline/<spec>.bin`) is binary: compared byte for byte.
+                let bytes = fs::read(&path).unwrap();
+                let mut value = match String::from_utf8(bytes) {
+                    Ok(text) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
+                    Err(binary) => Value::from(binary.into_bytes()),
+                };
                 untimed(&mut value);
                 files.insert(relative, value);
             }

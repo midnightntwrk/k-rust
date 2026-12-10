@@ -86,7 +86,7 @@
 //! itself knows only K.
 
 use crate::{
-    admit::{AdmittedSpec, FlowAdmission, InputSession, ProgramAdmission, admit_spec},
+    admit::{AdmittedSpec, FlowAdmission, InputSession, ProgramAdmission},
     cli::{CommandSpelling, Verb},
     digest::execution_digest,
     manifest::{FlowManifest, ManifestFile, Membership, ProjectionSection},
@@ -356,7 +356,18 @@ impl CorpusCoverage {
 /// against its current result record in the cache directory `cache` (default `.kink-flow/` next
 /// to `FLOW.toml`), read without running a program or writing anything ([`expect_recorded`]).
 pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmission {
-    let (record, admitted) = admit_spec(manifest);
+    let cache_dir = cache_directory(manifest, cache);
+    let mut admission_mismatches = Vec::new();
+    let (record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache_dir,
+            read_only: true,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         return FlowAdmission {
             record,

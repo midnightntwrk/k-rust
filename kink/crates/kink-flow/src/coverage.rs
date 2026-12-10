@@ -351,7 +351,7 @@
 //! selected, and the level's `obligations` and `covered`) and its counts `undecided`; a selected
 //! rule's guard keeps its combinations and every other guard drops them, so without a selection
 //! the document is what it was. A name that selects no rule whose condition states requirements
-//! is refused before any mutant runs ([`stale_mcdc`]).
+//! is refused before any mutant runs ([`stale_mcdc_derived`]).
 //!
 //! The derived part of the document (every family but the rules' items, the targets and the
 //! summary) is a function of the rules' items as the front end annotated them ([`derive`]), so a
@@ -359,7 +359,6 @@
 //! target and count.
 
 use crate::{
-    admit::admit_spec,
     cli::{CommandSpelling, FrontEnd, Verb, shell_word},
     digest::ExecutionDigest,
     evidence::EndReader,
@@ -536,6 +535,70 @@ pub struct CoverageOptions {
     /// `--memory-reserve GIB`, in KiB: the memory `--jobs` keeps free when admitting a job
     /// (`None`: a tenth of the host's total).
     pub memory_reserve_kib: Option<u64>,
+    /// `--only ID`: run only these derived condition flips (repeatable; leaves the lock unwritten).
+    pub only: Vec<String>,
+    /// `--try SPEC`: try a program first on a condition flip without hand-editing `kink.lock`
+    /// (repeatable): `PROG` (with a single `--only ID`) or `FLIP=PROG`.
+    pub try_killers: Vec<crate::search::TryKiller>,
+}
+
+/// Why `--only` or `--try` cannot be used with `options`, or `None`.
+#[must_use]
+pub fn coverage_options_conflict(options: &CoverageOptions) -> Option<String> {
+    if !options.only.is_empty() {
+        if options.tier == Tier::One {
+            return Some(
+                "--only selects condition flips, and --tier 1 runs none: drop --only or --tier 1"
+                    .to_owned(),
+            );
+        }
+        if options.locked {
+            return Some(
+                "--locked compares a run of every flip with its lock, and --only selects a \
+                 subset: drop one of them"
+                    .to_owned(),
+            );
+        }
+    }
+    if options.try_killers.is_empty() {
+        return None;
+    }
+    if options.tier == Tier::One {
+        return Some(
+            "--try names a killer hint for a condition flip, and --tier 1 runs none".to_owned(),
+        );
+    }
+    if options.verify {
+        return Some(
+            "--verify re-proves the records of a run without ad-hoc killer hints: drop --try"
+                .to_owned(),
+        );
+    }
+    if options.locked {
+        return Some(
+            "--locked compares the run with its lock without ad-hoc killer hints: drop --locked \
+             or --try"
+                .to_owned(),
+        );
+    }
+    let mut seen = BTreeSet::new();
+    for hint in &options.try_killers {
+        let flip_id = match &hint.mutation {
+            Some(id) => id.as_str(),
+            None if options.only.len() == 1 => options.only[0].as_str(),
+            None => {
+                return Some(format!(
+                    "--try {} without `FLIP=` requires exactly one `--only ID` (or use `--try \
+                     FLIP={}`)",
+                    hint.program, hint.program
+                ));
+            }
+        };
+        if !seen.insert(flip_id.to_owned()) {
+            return Some(format!("--try names flip `{flip_id}` more than once"));
+        }
+    }
+    None
 }
 
 impl CoverageOptions {
@@ -630,6 +693,8 @@ pub fn settle_lock(
         Some("depth")
     } else if options.parser_productions {
         Some("parser-productions")
+    } else if !options.only.is_empty() {
+        Some("only")
     } else {
         None
     };
@@ -678,6 +743,7 @@ pub fn coverage_front(
     front: &FrontEnd<'_>,
     lock: Option<&Lock>,
 ) -> (Value, bool) {
+    let original_manifest = manifest;
     let all_compare_only = manifest.has_compare_only_programs()
         && manifest
             .programs
@@ -717,13 +783,6 @@ pub fn coverage_front(
     // was not asked for.
     let tier_two = matches!(front.derived, Derived::Flips(_) | Derived::Planned { .. })
         && options.tier == Tier::Two;
-    say(
-        front.progress,
-        Line::CoverageStarts {
-            tier_two,
-            programs: manifest.programs.len(),
-        },
-    );
     // The depth every baseline run of the command collects at: the deepest family's.
     let depth = manifest.coverage.collection_depth(options.depth);
     let parser_productions_on = options.parser_productions(manifest);
@@ -739,10 +798,69 @@ pub fn coverage_front(
             Value::Null,
         ))
     };
+    let refuse_options = |reason: &str, detail: String| {
+        let mut record = AdmissionRecord::new(&original_manifest.spec.main_module);
+        record.refusal = Some(AdmissionRefusal {
+            stage: "coverage".into(),
+            reason: reason.into(),
+            detail,
+        });
+        (refused(&record), false)
+    };
+    if let Some(detail) = coverage_options_conflict(options) {
+        return refuse_options("invalid-options", detail);
+    }
+    for hint in &options.try_killers {
+        match original_manifest
+            .programs
+            .iter()
+            .find(|program| program.id == hint.program)
+        {
+            None => {
+                return refuse_options(
+                    "unknown-program",
+                    format!("--try: no program of the corpus has id `{}`", hint.program),
+                );
+            }
+            Some(program) if program.scope.is_compare_only() => {
+                return refuse_options(
+                    "invalid-options",
+                    format!(
+                        "--try: program `{}` has `scope = \"compare\"` and does not participate \
+                         in `coverage`",
+                        hint.program
+                    ),
+                );
+            }
+            Some(_) => {}
+        }
+    }
+    say(
+        front.progress,
+        Line::CoverageStarts {
+            tier_two,
+            programs: manifest.programs.len(),
+        },
+    );
     say(front.progress, Line::AdmittingSpecification);
-    let (mut record, admitted) = admit_spec(manifest);
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: options.verify,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
-        return (refused(&record), false);
+        let mut doc = refused(&record);
+        if !admission_mismatches.is_empty() {
+            doc["mismatches"] = json!(admission_mismatches);
+        }
+        return (doc, false);
     };
     // The one scope of every family; a front end's flip that changes a sentence outside it is
     // moved to the list's `not_generated` before anything reads the list.
@@ -767,15 +885,68 @@ pub fn coverage_front(
         record.refusal = Some(refusal);
         return (refused(&record), false);
     }
+    let mut try_killers = BTreeMap::new();
+    if !options.only.is_empty() || !options.try_killers.is_empty() {
+        if let Some(reason) = derived.none_reason() {
+            record.refusal = Some(AdmissionRefusal {
+                stage: "coverage".into(),
+                reason: "invalid-options".into(),
+                detail: format!("--only / --try require condition flips ({reason})"),
+            });
+            return (refused(&record), false);
+        }
+        let known_flips: BTreeSet<&str> = derived.ids().collect();
+        for id in &options.only {
+            if !known_flips.contains(id.as_str()) {
+                record.refusal = Some(AdmissionRefusal {
+                    stage: "coverage".into(),
+                    reason: "unknown-flip".into(),
+                    detail: format!(
+                        "--only {id}: no derived condition flip has this id ({} flips derived)",
+                        known_flips.len()
+                    ),
+                });
+                return (refused(&record), false);
+            }
+        }
+        for hint in &options.try_killers {
+            let flip_id = hint
+                .mutation
+                .as_deref()
+                .unwrap_or_else(|| options.only[0].as_str());
+            if !known_flips.contains(flip_id) {
+                record.refusal = Some(AdmissionRefusal {
+                    stage: "coverage".into(),
+                    reason: "unknown-flip".into(),
+                    detail: format!(
+                        "--try: no derived condition flip has id `{flip_id}` ({} flips derived)",
+                        known_flips.len()
+                    ),
+                });
+                return (refused(&record), false);
+            }
+            try_killers.insert(flip_id.to_owned(), hint.program.clone());
+        }
+    }
     let prepared = match (front.derived, derived) {
         (Derived::Planned { prepare, .. }, Derived::Unjudged(obligations)) if tier_two => {
+            let filtered;
+            let to_prepare = if options.only.is_empty() {
+                obligations
+            } else {
+                let mut list = obligations.clone();
+                list.entries
+                    .retain(|entry| options.only.iter().any(|id| id == &entry.id));
+                filtered = list;
+                &filtered
+            };
             say(
                 front.progress,
                 Line::CoveragePreparingFlips {
-                    obligations: obligations.entries.len(),
+                    obligations: to_prepare.entries.len(),
                 },
             );
-            let mut list = prepare(manifest, obligations);
+            let mut list = prepare(manifest, to_prepare);
             list.not_generated.clone_from(&obligations.not_generated);
             for entry in &mut list.entries {
                 crate::flips::retain_in_scope(entry, &spec, &scope);
@@ -867,7 +1038,6 @@ pub fn coverage_front(
         }
     }
     let mut inputs = inputs.session(&spec);
-    let cache = cache_directory(manifest, options.cache.as_deref());
     say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::with_depth(&spec, manifest, depth) {
         Ok(runner) => runner,
@@ -887,7 +1057,9 @@ pub fn coverage_front(
         jobs.as_ref(),
         StoredRuns::Kept,
     );
-    let mut ok = update.ok();
+    let mut mismatches = admission_mismatches;
+    mismatches.extend(update.mismatches.iter().cloned());
+    let mut ok = update.ok() && mismatches.is_empty();
     let items = rule_items(&spec, manifest, &scope, &update.rows);
     let syntax = syntax_family(&spec, manifest, &update.rows, &items);
     let parser_productions =
@@ -903,7 +1075,7 @@ pub fn coverage_front(
         settings.clone(),
         programs,
         Some((items, syntax, parser_productions)),
-        update.mismatches.clone(),
+        mismatches,
         runner.baseline_runs(),
     ));
     document["spec"]["execution_digest"] = execution.value();
@@ -1071,118 +1243,130 @@ pub fn coverage_front(
             Err(reason) => equations::unread(reason),
         };
     }
-    // The ids the obligation waivers name are the derived document's: derived once for every
-    // check.
+    // The ids the obligation waivers, invariants, and `[coverage] mcdc` name are the derived
+    // document's: derive in place once without deep-cloning the JSON DOM, run every pre-mutant
+    // check, then `unwaive` before running flips (the final `derive` after `run_flips` is
+    // idempotent).
     let section = &manifest.coverage;
-    let probe = (!section.argued.is_empty() || !section.invariants.is_empty()).then(|| {
-        let mut probe = document.clone();
-        derive(&mut probe, front.spelling);
-        probe
-    });
-    if let Some(refusal) = probe
-        .as_ref()
-        .and_then(|probe| {
-            stale_waivers(probe, manifest, derived).or_else(|| invariant_refusal(probe, manifest))
-        })
-        .or_else(|| stale_mcdc(&document, manifest, front.spelling))
-    {
-        record.refusal = Some(refusal);
-        return (refused(&record), false);
-    }
-    // Under `[citations] form = "kk"`, each cite of an obligation waiver is an obligation of the
-    // definition, or the waiver fails (module documentation, "Waived obligations").
-    if section.citations == CitationForm::Kk
-        && let Some(probe) = probe.as_ref()
-    {
-        document[WAIVER_CITATIONS] = citation_failures(probe, manifest, derived);
-    }
-    // Each invariant resolved by the front end, and each waived item's connection to its own,
-    // before any mutant runs (module documentation, "Waived obligations").
-    if let Some(probe) = probe.as_ref().filter(|_| !section.invariants.is_empty()) {
-        let checked = invariants::resolve(manifest, &spec, front.invariants, &execution).and_then(
-            |resolved| {
-                for (index, invariant) in section.invariants.iter().enumerate() {
-                    if let Some((_, identity)) = resolved.get(&invariant.name) {
-                        document["settings"]["invariants"][index]["identity"] = identity.clone();
-                    }
-                }
-                invariants::connections(
-                    probe,
-                    &spec,
-                    manifest,
-                    &resolved,
-                    inputs.backend(),
-                    &execution,
-                    &cache,
-                    options.verify,
-                )
-                .map(|connections| (resolved, connections))
-            },
-        );
-        match checked {
-            Ok((resolved, connections)) => {
-                let mut checks = connections.checks;
-                // Whether each item's checks rest on functions, which both checks presuppose
-                // (`invariants`, "The function"), before the evidence: an item they do not is
-                // credited and refuted by nothing, so its evidence is not read.
-                for (id, check) in checks
-                    .as_object_mut()
-                    .into_iter()
-                    .flat_map(|checks| checks.iter_mut())
-                {
-                    let Some((invariant, _)) = check["invariant"]
-                        .as_str()
-                        .and_then(|name| resolved.get(name))
-                    else {
-                        continue;
-                    };
-                    let seeds = connections
-                        .symbols
-                        .get(id)
-                        .cloned()
-                        .unwrap_or_else(|| BTreeSet::from([invariant.symbol.clone()]));
-                    check["function"] = invariants::function_check(
-                        &invariant.symbol,
-                        &seeds,
-                        |seeds| scope.closure_of(seeds),
-                        &spec.data,
-                    );
-                }
-                // The evidence of each invariant on the corpus's runs (`evidence`).
-                let found = evidence::evidence(
-                    probe,
-                    &resolved,
-                    &checks,
-                    &mut evidence::Context {
-                        spec: &spec,
-                        manifest,
-                        update: &update,
-                        inputs: &mut inputs,
-                        depth,
-                        execution: &execution,
-                        cache: &cache,
-                        verify: options.verify,
-                    },
-                );
-                for (id, value) in found.items {
-                    checks[id.as_str()]["evidence"] = value;
-                }
-                document[WAIVER_CHECKS] = checks;
-                document[INVARIANT_RUNS] = found.runs;
-            }
-            Err(refusal) => {
-                record.refusal = Some(refusal);
-                return (refused(&record), false);
-            }
+    let mcdc_named = matches!(&section.mcdc, crate::manifest::Mcdc::Rules(names) if !names.is_empty());
+    let needs_probe = !section.argued.is_empty() || !section.invariants.is_empty() || mcdc_named;
+    if needs_probe {
+        derive_with(&mut document, front.spelling, true);
+        if let Some(refusal) = stale_waivers(&document, manifest, derived)
+            .or_else(|| invariant_refusal(&document, manifest))
+            .or_else(|| stale_mcdc_derived(&document, manifest))
+        {
+            record.refusal = Some(refusal);
+            return (refused(&record), false);
         }
+        // Under `[citations] form = "kk"`, each cite of an obligation waiver is an obligation of
+        // the definition, or the waiver fails (module documentation, "Waived obligations").
+        if section.citations == CitationForm::Kk && !section.argued.is_empty() {
+            let citations = citation_failures(&document, manifest, derived);
+            document[WAIVER_CITATIONS] = citations;
+        }
+        // Each invariant resolved by the front end, and each waived item's connection to its own,
+        // before any mutant runs (module documentation, "Waived obligations").
+        if !section.invariants.is_empty() {
+            let resolved = match invariants::resolve(manifest, &spec, front.invariants, &execution)
+            {
+                Ok(resolved) => resolved,
+                Err(refusal) => {
+                    record.refusal = Some(refusal);
+                    return (refused(&record), false);
+                }
+            };
+            for (index, invariant) in section.invariants.iter().enumerate() {
+                if let Some((_, identity)) = resolved.get(&invariant.name) {
+                    document["settings"]["invariants"][index]["identity"] = identity.clone();
+                }
+            }
+            let connections = match invariants::connections(
+                &document,
+                &spec,
+                manifest,
+                &resolved,
+                inputs.backend(),
+                &execution,
+                &cache,
+                options.verify,
+            ) {
+                Ok(connections) => connections,
+                Err(refusal) => {
+                    record.refusal = Some(refusal);
+                    return (refused(&record), false);
+                }
+            };
+            let mut checks = connections.checks;
+            // Whether each item's checks rest on functions, which both checks presuppose
+            // (`invariants`, "The function"), before the evidence: an item they do not is
+            // credited and refuted by nothing, so its evidence is not read.
+            for (id, check) in checks
+                .as_object_mut()
+                .into_iter()
+                .flat_map(|checks| checks.iter_mut())
+            {
+                let Some((invariant, _)) = check["invariant"]
+                    .as_str()
+                    .and_then(|name| resolved.get(name))
+                else {
+                    continue;
+                };
+                let seeds = connections
+                    .symbols
+                    .get(id)
+                    .cloned()
+                    .unwrap_or_else(|| BTreeSet::from([invariant.symbol.clone()]));
+                check["function"] = invariants::function_check(
+                    &invariant.symbol,
+                    &seeds,
+                    |seeds| scope.closure_of(seeds),
+                    &spec.data,
+                );
+            }
+            // The evidence of each invariant on the corpus's runs (`evidence`).
+            let found = evidence::evidence(
+                &document,
+                &resolved,
+                &checks,
+                &mut evidence::Context {
+                    spec: &spec,
+                    manifest,
+                    update: &update,
+                    inputs: &mut inputs,
+                    depth,
+                    execution: &execution,
+                    cache: &cache,
+                    verify: options.verify,
+                },
+            );
+            for (id, value) in found.items {
+                checks[id.as_str()]["evidence"] = value;
+            }
+            document[WAIVER_CHECKS] = checks;
+            document[INVARIANT_RUNS] = found.runs;
+        }
+        unwaive(&mut document);
     }
-    document["families"]["flips"] = match prepared.as_ref().map_or(derived, Derived::Flips) {
+    let filtered_flips;
+    let flips_to_run = match prepared.as_ref().map_or(derived, Derived::Flips) {
+        Derived::Flips(list) if !options.only.is_empty() && prepared.is_none() => {
+            let mut selected = list.clone();
+            selected
+                .entries
+                .retain(|entry| options.only.iter().any(|id| id == &entry.id));
+            filtered_flips = selected;
+            Derived::Flips(&filtered_flips)
+        }
+        other => other,
+    };
+    document["families"]["flips"] = match flips_to_run {
         Derived::Flips(list) if tier_two && all_compare_only => flips_not_run(
             Some(list.entries.len()),
             "every program of the flow has `scope = \"compare\"`, leaving none for tier-2 flips",
         ),
         Derived::Flips(list) if tier_two => {
-            let (family, searched) = run_flips(
+            let (mut family, searched) = run_flips(
                 &mut document,
                 list,
                 crate::search::DerivedContext {
@@ -1198,6 +1382,7 @@ pub fn coverage_front(
                         crate::search::RunMode::Search
                     },
                     recorded: lock.map(Lock::killers).unwrap_or_default(),
+                    try_killers,
                     spelling: front.spelling,
                     vocabulary: front.implementations,
                     jobs,
@@ -1205,6 +1390,9 @@ pub fn coverage_front(
                     progress: front.progress,
                 },
             );
+            if !options.only.is_empty() {
+                family["only"] = json!(options.only);
+            }
             ok &= searched;
             family
         }
@@ -1925,19 +2113,13 @@ fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
 /// with no authored condition asks for obligations no condition has, and a document that
 /// silently left them out would read as if the author's selection had none open. It is refused
 /// before any mutant runs (stage `coverage`, reason `mcdc-stale`), naming every such name.
-fn stale_mcdc(
-    document: &Value,
-    manifest: &FlowManifest,
-    spelling: &dyn CommandSpelling,
-) -> Option<AdmissionRefusal> {
+fn stale_mcdc_derived(probe: &Value, manifest: &FlowManifest) -> Option<AdmissionRefusal> {
     let crate::manifest::Mcdc::Rules(names) = &manifest.coverage.mcdc else {
         return None;
     };
     if names.is_empty() {
         return None;
     }
-    let mut probe = document.clone();
-    derive(&mut probe, spelling);
     let selected = probe["families"]["requirements"]["mcdc"]["rules"]
         .as_array()
         .into_iter()
@@ -4681,6 +4863,10 @@ fn open_programs(programs: &[Value]) -> BTreeSet<String> {
 /// the targets. A document whose specification was refused, or that is no coverage document, is
 /// left as it is. Applying it twice gives what applying it once does.
 pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
+    derive_with(document, spelling, false);
+}
+
+fn derive_with(document: &mut Value, spelling: &dyn CommandSpelling, probe: bool) {
     if document["schema"] != COVERAGE_SCHEMA {
         return;
     }
@@ -4818,7 +5004,9 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         if !requirements.is_empty() && selects(&name) {
             requirements.extend(mcdc_requirements(&name, &id, item, &entered));
             mcdc_rules.push(id.clone());
-        } else if let Some(guard) = item.get_mut("guard").and_then(Value::as_object_mut) {
+        } else if !probe
+            && let Some(guard) = item.get_mut("guard").and_then(Value::as_object_mut)
+        {
             guard.remove("combinations");
         }
         if obligation && !covered && heating {
@@ -5012,78 +5200,6 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         families["parser_productions"] = Value::Null;
         None
     };
-    // The rule windows family, where the document built it (depth above 1); `null` otherwise.
-    let rule_items_now = families["rules"]["items"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    let window_derived = if families["rule_windows"].is_object() {
-        Some(windows::derive(
-            &mut families["rule_windows"],
-            &rule_items_now,
-            &waived_entries,
-            &named,
-        ))
-    } else {
-        families["rule_windows"] = Value::Null;
-        None
-    };
-    // The syntax paths family, where the document built it (depth above 1), naming its paths by
-    // the syntax family's derived names; `null` otherwise.
-    let syntax_items_now = families["syntax"]["items"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    let path_derived = if families["syntax_paths"].is_object() {
-        Some(paths::derive(
-            &mut families["syntax_paths"],
-            &syntax_items_now,
-            &waived_entries,
-            &open,
-            &named,
-        ))
-    } else {
-        families["syntax_paths"] = Value::Null;
-        None
-    };
-    // The equation windows family, where the document built it (depth above 1); `null`
-    // otherwise.
-    let equation_derived = if families["equation_windows"].is_object() {
-        Some(equations::derive(
-            &mut families["equation_windows"],
-            &rule_items_now,
-            &waived_entries,
-            &named,
-        ))
-    } else {
-        families["equation_windows"] = Value::Null;
-        None
-    };
-    targets.extend(requirement_targets);
-    targets.extend(syntax_targets);
-    if let Some((_, parser_targets)) = &parser_derived {
-        targets.extend(parser_targets.iter().cloned());
-    }
-    if let Some(derived) = &window_derived {
-        targets.extend(derived.targets.iter().cloned());
-    }
-    if let Some(derived) = &path_derived {
-        targets.extend(derived.targets.iter().cloned());
-    }
-    if let Some(derived) = &equation_derived {
-        targets.extend(derived.targets.iter().cloned());
-    }
-    let rule_names = document["families"]["rules"]["items"]
-        .as_array()
-        .map_or(&[][..], Vec::as_slice)
-        .iter()
-        .filter_map(|item| {
-            Some((
-                (item["module"].as_str()?.to_owned(), item["index"].as_u64()?),
-                item.clone(),
-            ))
-        })
-        .collect::<BTreeMap<_, _>>();
     // An unreached flip waits on the reached truths that explain it; a unique-cause pair
     // explains no reach.
     let requirement_ids = requirement_items
@@ -5105,13 +5221,104 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
                 ids
             },
         );
-    let flips = derive_flips(
-        &mut document["families"]["flips"],
-        &rule_names,
-        &requirement_ids,
-        &fuzz,
-        &waived_entries,
-    );
+    // Borrow `rules.items` and `syntax.items` directly without deep-cloning them by temporarily
+    // taking each target family out of `families` (`Map::remove`) and re-inserting it.
+    let (window_derived, path_derived, equation_derived, flips) = {
+        let families = document["families"]
+            .as_object_mut()
+            .expect("families is an object");
+        let window_derived = if families
+            .get("rule_windows")
+            .is_some_and(Value::is_object)
+        {
+            let mut rw = families.remove("rule_windows").unwrap();
+            let rules_slice = families
+                .get("rules")
+                .and_then(|r| r.get("items"))
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            let derived =
+                windows::derive(&mut rw, rules_slice, &waived_entries, &named, !probe);
+            families.insert("rule_windows".into(), rw);
+            Some(derived)
+        } else {
+            families.insert("rule_windows".into(), Value::Null);
+            None
+        };
+        let path_derived = if families
+            .get("syntax_paths")
+            .is_some_and(Value::is_object)
+        {
+            let mut sp = families.remove("syntax_paths").unwrap();
+            let syntax_slice = families
+                .get("syntax")
+                .and_then(|s| s.get("items"))
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            let derived =
+                paths::derive(&mut sp, syntax_slice, &waived_entries, &open, &named, !probe);
+            families.insert("syntax_paths".into(), sp);
+            Some(derived)
+        } else {
+            families.insert("syntax_paths".into(), Value::Null);
+            None
+        };
+        let equation_derived = if families
+            .get("equation_windows")
+            .is_some_and(Value::is_object)
+        {
+            let mut ew = families.remove("equation_windows").unwrap();
+            let rules_slice = families
+                .get("rules")
+                .and_then(|r| r.get("items"))
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice);
+            let derived =
+                equations::derive(&mut ew, rules_slice, &waived_entries, &named, !probe);
+            families.insert("equation_windows".into(), ew);
+            Some(derived)
+        } else {
+            families.insert("equation_windows".into(), Value::Null);
+            None
+        };
+        let mut flips_family = families.remove("flips").unwrap_or(Value::Null);
+        let rule_names = families
+            .get("rules")
+            .and_then(|r| r.get("items"))
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .filter_map(|item| {
+                Some((
+                    (item["module"].as_str()?.to_owned(), item["index"].as_u64()?),
+                    item,
+                ))
+            })
+            .collect::<BTreeMap<_, _>>();
+        let flips = derive_flips(
+            &mut flips_family,
+            &rule_names,
+            &requirement_ids,
+            &fuzz,
+            &waived_entries,
+        );
+        families.insert("flips".into(), flips_family);
+        (window_derived, path_derived, equation_derived, flips)
+    };
+    targets.extend(requirement_targets);
+    targets.extend(syntax_targets);
+    if let Some((_, parser_targets)) = &parser_derived {
+        targets.extend(parser_targets.iter().cloned());
+    }
+    if let Some(derived) = &window_derived {
+        targets.extend(derived.targets.iter().cloned());
+    }
+    if let Some(derived) = &path_derived {
+        targets.extend(derived.targets.iter().cloned());
+    }
+    if let Some(derived) = &equation_derived {
+        targets.extend(derived.targets.iter().cloned());
+    }
     targets.extend(flips.iter().map(|(_, target)| target.clone()));
     let applied = waive(document, &failed);
     apply_pending(document);
@@ -5490,6 +5697,7 @@ fn unwaive(document: &mut Value) {
                 item.insert("status".into(), status);
             }
             item.remove("waiver");
+            item.remove("waived_by");
             item.remove("waiver_lapsed");
             item.remove("waiver_check");
             item.remove("waiver_failed");
@@ -5798,8 +6006,20 @@ fn apply_pending(document: &mut Value) {
         }
     }
     // Fail closed if a synthetic document passed directly to `derive` names a flip absent from
-    // `items` (in live runs `stale_pending` refuses this before mutants run).
+    // `items` (in live runs `stale_pending` refuses this before mutants run). Under `--only`,
+    // unselected flips are intentionally absent from `items` and their pending markers are
+    // skipped rather than reported missing.
+    let selected_only: Option<BTreeSet<&str>> = flips
+        .get("only")
+        .and_then(Value::as_array)
+        .map(|only| only.iter().filter_map(Value::as_str).collect());
     for (flip, ticket, _) in &markers {
+        if selected_only
+            .as_ref()
+            .is_some_and(|only| !only.contains(flip.as_str()))
+        {
+            continue;
+        }
         if !matched.contains(flip) {
             not_pending.push(json!({
                 "id": flip,
@@ -6157,7 +6377,7 @@ fn derive_parser_productions(
 /// comparable run of its mutant. A family that did not run is left as it is.
 fn derive_flips(
     family: &mut Value,
-    rules: &BTreeMap<(String, u64), Value>,
+    rules: &BTreeMap<(String, u64), &Value>,
     requirements: &BTreeMap<(String, String), Vec<String>>,
     fuzz: &str,
     waived: &BTreeMap<String, Value>,
@@ -6168,7 +6388,11 @@ fn derive_flips(
     }
     let mut targets = Vec::new();
     let empty = Vec::new();
-    let items = family["items"].as_array().cloned().unwrap_or_default();
+    let items = family
+        .get_mut("items")
+        .and_then(Value::as_array_mut)
+        .map(std::mem::take)
+        .unwrap_or_default();
     let mut derived = Vec::new();
     for mut item in items {
         let mut sentences = Vec::<Value>::new();
@@ -6182,7 +6406,7 @@ fn derive_flips(
                     occurrence["module"].as_str().unwrap_or_default().to_owned(),
                     occurrence["index"].as_u64().unwrap_or(0),
                 );
-                let rule = rules.get(&key);
+                let rule = rules.get(&key).copied();
                 let id = rule.and_then(|rule| rule["id"].as_str()).map(str::to_owned);
                 occurrence["rule"] = json!(id);
                 if let (Some(rule), Some(id)) = (rule, &id)
@@ -6454,6 +6678,137 @@ fn expectations_line(document: &Value) -> Option<String> {
         format!("{stating_none} programs state none")
     };
     Some(format!("expectations: {counts}; {none}\n"))
+}
+
+/// Compact a derived coverage document in place for `--output summary-json`: replace per-item
+/// program-ID witness arrays across every family and open target with `*_count` integers and drop
+/// heavy per-rule witness structures (`guard`, `binders`, `uncounted`, `touched_only_by`,
+/// `inspected_by`, `operand_of`, `built_by`, flip `witnesses`), while preserving all structured
+/// counts, measures, open obligations (`targets`), flip statuses and killers, waivers, pending
+/// markers, and `lock` status.
+pub fn compact(document: &mut Value) {
+    if document["schema"] != COVERAGE_SCHEMA {
+        return;
+    }
+    let replace_len = |object: &mut Map<String, Value>, array_key: &str, count_key: &str| {
+        if let Some(value) = object.remove(array_key)
+            && let Some(array) = value.as_array()
+        {
+            object.insert(count_key.to_owned(), json!(array.len()));
+        }
+    };
+    if let Some(targets) = document.get_mut("targets").and_then(Value::as_array_mut) {
+        for target in targets.iter_mut().filter_map(Value::as_object_mut) {
+            replace_len(target, "programs", "programs_count");
+        }
+    }
+    let Some(families) = document.get_mut("families").and_then(Value::as_object_mut) else {
+        return;
+    };
+    if let Some(items) = families
+        .get_mut("rules")
+        .and_then(|f| f.get_mut("items"))
+        .and_then(Value::as_array_mut)
+    {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            replace_len(item, "matched_by", "matched_by_count");
+            replace_len(item, "fired_by", "fired_by_count");
+            item.remove("uncounted");
+            item.remove("touched_only_by");
+            item.remove("guard");
+            item.remove("binders");
+            if let Some(krs) = item.get_mut("krs").and_then(Value::as_object_mut) {
+                replace_len(krs, "matched_by", "matched_by_count");
+            }
+            if let Some(cool) = item
+                .get_mut("heating")
+                .and_then(|h| h.get_mut("cool"))
+                .and_then(Value::as_object_mut)
+            {
+                replace_len(cool, "matched_by", "matched_by_count");
+                replace_len(cool, "fired_by", "fired_by_count");
+                cool.remove("uncounted");
+            }
+        }
+    }
+    if let Some(items) = families
+        .get_mut("requirements")
+        .and_then(|f| f.get_mut("items"))
+        .and_then(Value::as_array_mut)
+    {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            replace_len(item, "covered_by", "covered_by_count");
+            replace_len(item, "entered_by", "entered_by_count");
+            replace_len(item, "undecided_by", "undecided_by_count");
+            replace_len(item, "truncated_by", "truncated_by_count");
+            item.remove("witness");
+            item.remove("touched_only_by");
+        }
+    }
+    if let Some(syntax) = families.get_mut("syntax").and_then(Value::as_object_mut) {
+        syntax.remove("binders");
+        if let Some(items) = syntax.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(item, "reached_by", "reached_by_count");
+                item.remove("uncounted");
+                item.remove("touched_only_by");
+                for key in TOUCHES {
+                    item.remove(key);
+                }
+            }
+        }
+    }
+    if let Some(items) = families
+        .get_mut("parser_productions")
+        .and_then(|f| f.get_mut("items"))
+        .and_then(Value::as_array_mut)
+    {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            replace_len(item, "reached_by", "reached_by_count");
+            item.remove("uncounted");
+            item.remove("touched_only_by");
+        }
+    }
+    for name in ["rule_windows", "syntax_paths", "equation_windows"] {
+        let Some(family) = families.get_mut(name).and_then(Value::as_object_mut) else {
+            continue;
+        };
+        if let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(item, "covered_by", "covered_by_count");
+                if name == "syntax_paths" {
+                    replace_len(item, "programs", "programs_count");
+                }
+                item.remove("uncounted");
+                item.remove("touched_only_by");
+            }
+        }
+        if let Some(outside) = family
+            .get_mut("outside_universe")
+            .and_then(Value::as_array_mut)
+        {
+            for entry in outside.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(entry, "covered_by", "covered_by_count");
+            }
+        }
+    }
+    if let Some(items) = families
+        .get_mut("flips")
+        .and_then(|f| f.get_mut("items"))
+        .and_then(Value::as_array_mut)
+    {
+        for item in items.iter_mut().filter_map(Value::as_object_mut) {
+            if let Some(occurrences) = item.get_mut("occurrences").and_then(Value::as_array_mut) {
+                for occ in occurrences.iter_mut().filter_map(Value::as_object_mut) {
+                    replace_len(occ, "reached_by", "reached_by_count");
+                    replace_len(occ, "true_by", "true_by_count");
+                    replace_len(occ, "false_by", "false_by_count");
+                    replace_len(occ, "undecided_by", "undecided_by_count");
+                }
+            }
+            item.remove("witnesses");
+        }
+    }
 }
 
 /// The `--output text` rendering of a coverage document: the counts, the expectations' verdicts

@@ -411,13 +411,23 @@ fn definition(
             "digest": digest,
         })
     };
-    let (mut record, admitted) = crate::admit::admit_spec(&selected);
+    let cache = crate::results::cache_directory(&selected, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        &selected,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         document["spec"] = spec_value(&record, None);
         return (document, EXIT_UNASKED);
     };
     let mut inputs = inputs.session(&spec);
-    let cache = crate::results::cache_directory(&selected, options.cache.as_deref());
     let runner = match crate::results::BaselineRunner::new(&spec, &selected) {
         Ok(runner) => runner,
         Err(error) => {

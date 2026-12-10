@@ -553,6 +553,12 @@ pub fn render(document: &Value) -> String {
         .expect("JSON values encode")
 }
 
+/// Like [`render`], annotating an owned `document` in place without deep-cloning the JSON DOM.
+pub fn render_owned(mut document: Value) -> String {
+    crate::determination::annotate(&mut document);
+    serde_json::to_string_pretty(&document).expect("JSON values encode")
+}
+
 /// One edited rule of a mutation: `{module, index, file, label, start_line, end_line, edits,
 /// before, after}`; `after` is null for a deleted rule. An edited grammar declaration (PJ-34) has
 /// `kind: "grammar"` besides: `module` and `index` name the item its edits address, `label` the

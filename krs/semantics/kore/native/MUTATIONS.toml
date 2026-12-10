@@ -10279,12 +10279,16 @@ id = "t818-premise-symbols-bound"
 misunderstanding = '''KRULES (kore.k section 3, anySideBound, rule [t818-two-roots-bound]; DEEPREVIEW K131, K07-01): an anywhere equation applying a member of R(F) below its roots or in its premise bounds nothing, so at t818's own text (seq in the premise \in(X0, seq(S1, S2)) and below the right side's root) no pair is recorded for seq. Against kk:t818-kore-anywhere-apart (7) ("Two terms whose R are disjoint are apart under congruence-apart, whatever the functions below the sides' roots compute") and its congruence-apart answer: seq(skip, brk) shares no element with brk, with skip or with seq(brk, skip). The edit restores the test of the symbols below the roots and in the premise. Killer: none written; t818's text has no rewrite axiom, and no control asks the pair at a step (KRULES; listed as missing). [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
-  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
-  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, _, _, _) => true'''
-  replace = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
-  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
-  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set'''
+  find = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)'''
+  replace = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)'''
+  replace = '''  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, _, _, _) => true'''
+  replace = '''  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set'''
 
 [[mutation]]
 id = "t818-declaration-key-read"
@@ -10313,11 +10317,9 @@ misunderstanding = '''KRULES (kore.k sections 5a' and 5a'', appFreeDecl and appS
   [[mutation.edit]]
   file = "kore.k"
   find = '''       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
-       andBool appLawFree(At, F)
-  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+       andBool appLawFree(At, F)'''
   replace = '''       andBool notBool symHas(At, F, #token("hook", "KoreId"))
-       andBool appLawFree(At, F)
-  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+       andBool appLawFree(At, F)'''
 
 [[mutation]]
 id = "t423-held-app-laws-unread"
@@ -10390,32 +10392,56 @@ id = "t405-rat-hooks-foreign"
 misunderstanding = '''KRULES (kore.k section 11, libraryHook, rule [t405-rat-library-hooks]; DEEPREVIEW K140, K40-01): rat.md's 13 hooks (RAT.add, .div, .eq, .ge, .gt, .le, .lt, .max, .min, .mul, .ne, .pow, .sub) are read as strings that name no hook of K's library, so a written RAT-hooked symbol takes kk:t405-hook-attribute reason (14)'s answer (the unnamed application at a total symbol, t468's rest at a function-only one). Against reason (14) itself, which needs no sentence of K's text to describe H (rat.md describes each operation beside its production), and t405 [ruling.kore] (2) with kk:t207-hook-result-sort (7): Rat carries no sort hook, so every signature is t207's point, whose strict end is open and whose default is hook-carries' graph; kore.k keeps the gate's ticket. The edit makes the 13 names foreign again. Killer: none; no control holds a RAT hook string, and the fixed kore.k answers a ticket there, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => true
-  rule libraryHook("RAT.div") => true
-  rule libraryHook("RAT.eq") => true
-  rule libraryHook("RAT.ge") => true
-  rule libraryHook("RAT.gt") => true
-  rule libraryHook("RAT.le") => true
-  rule libraryHook("RAT.lt") => true
-  rule libraryHook("RAT.max") => true
-  rule libraryHook("RAT.min") => true
-  rule libraryHook("RAT.mul") => true
-  rule libraryHook("RAT.ne") => true
-  rule libraryHook("RAT.pow") => true
-  rule libraryHook("RAT.sub") => true'''
-  replace = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => false
-  rule libraryHook("RAT.div") => false
-  rule libraryHook("RAT.eq") => false
-  rule libraryHook("RAT.ge") => false
-  rule libraryHook("RAT.gt") => false
-  rule libraryHook("RAT.le") => false
-  rule libraryHook("RAT.lt") => false
-  rule libraryHook("RAT.max") => false
-  rule libraryHook("RAT.min") => false
-  rule libraryHook("RAT.mul") => false
-  rule libraryHook("RAT.ne") => false
-  rule libraryHook("RAT.pow") => false
-  rule libraryHook("RAT.sub") => false'''
+  find = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => true'''
+  replace = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.div") => true'''
+  replace = '''  rule libraryHook("RAT.div") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.eq") => true'''
+  replace = '''  rule libraryHook("RAT.eq") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.ge") => true'''
+  replace = '''  rule libraryHook("RAT.ge") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.gt") => true'''
+  replace = '''  rule libraryHook("RAT.gt") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.le") => true'''
+  replace = '''  rule libraryHook("RAT.le") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.lt") => true'''
+  replace = '''  rule libraryHook("RAT.lt") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.max") => true'''
+  replace = '''  rule libraryHook("RAT.max") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.min") => true'''
+  replace = '''  rule libraryHook("RAT.min") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.mul") => true'''
+  replace = '''  rule libraryHook("RAT.mul") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.ne") => true'''
+  replace = '''  rule libraryHook("RAT.ne") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.pow") => true'''
+  replace = '''  rule libraryHook("RAT.pow") => false'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule libraryHook("RAT.sub") => true'''
+  replace = '''  rule libraryHook("RAT.sub") => false'''
 
 [[mutation]]
 id = "t475-string2json-no-value-unsorted"
