@@ -40,12 +40,16 @@
 #   to that ticket from FORCEDEQ to FCTICKET; since FCTICKET kore.k answers it itself and they leave the
 #   answer unchanged (by the rules, not run). Without the \forall axiom the text has the model
 #   {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final, and the end is that conditioned list.
-#   P3CUT5 (2026-12-10), measured (kink-flow run --full on c1221 with P3CUT5's kore.k): kore.k still
-#   answers KK-WAVE0-L3-UNSTATED here, but not from rule [t423-condnf-unread]. The mutants
-#   t423-condnf-unread-sort-dropped (the sort clause dropped) and unstg5-split-gate-dropped (the gate's
-#   unread test dropped whole) both answer the same ticket here, so this control kills neither. Which
-#   rule keeps the ticket is not identified. Their killer is native/controls/c5780-p3cut5-subsort-bound-decides,
-#   under KILLDOC.
+#   N1E (2026-12-10), measured: kore.k answers {a}, this end, with no split (MAINRUN e1fab83898 and
+#   P3CUT5 alike; the "ticket" and "not re-run" statements above are superseded). Rules
+#   [forcedeq-pigeonhole] and [forcedeq-meet] decide it: the \forall axiom bounds S to two elements, a
+#   is written apart from b and from e, so in every model e is b's element (the pigeonhole of the
+#   argument above, from written sentences alone), and the matcher meets e with b. kink-flow run --full
+#   on c1221: forcedeq-pigeonhole-dropped and forcedeq-meet-dropped each answer KK-WAVE0-L3-UNSTATED
+#   (the split gate's ticket), forcedeq-written-dropped agrees; without the \forall axiom the answer is
+#   the conditioned list. So the split gate is not reached here, and the unread-gate mutants
+#   t423-condnf-unread-sort-dropped and unstg5-split-gate-dropped agree at c1221 for that reason; their
+#   killer is native/controls/c5780-p3cut5-subsort-bound-decides, under KILLDOC.
 
 [inputs]
 DEF = { "$file" = "c1221-ksplitgate3-t423-unread-sort-bears.kore" }

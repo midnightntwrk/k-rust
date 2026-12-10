@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c5786-n1e-t444-unsigned-negative-length-bound
+# (README.md, "Controls"; N1E): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5786-N1E-T444-UNSIGNED-NEGATIVE-LENGTH-BOUND"
+argument = '''
+N1E (2026-12-10): the inside witness of kk:t444-int2bytes-nolen-unsigned-negative.
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+G with the constants LE, BE, Signed and Unsigned declared as kompile writes K's (their ids
+LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes, LblunsignedBytes and the symbol attributes
+of domains.md:2044, 2054); Int2BytesNoLen at (N, E, G) : B declared as BYTES-HOOKED declares the
+second variant of Int2Bytes (domains.md:2084): function{}(), total{}(), functional{}(), the id
+LblInt2BytesNoLen and symbol'Kywd'{}("Int2BytesNoLen"), no hook and no equation (module BYTES'
+equations, 2245-2259, are not written: kk:t444-int2bytes-nolen-unsigned-negative (1), a text that
+imports BYTES-HOOKED without BYTES); constructors st at (B) : S and bad, with their one-value, one-way
+and no-confusion sentences and the no junk of S, E and G; the one rewrite axiom
+st(\dv{B}("")) => bad. The start is st(Int2BytesNoLen(-1, BE, Unsigned)).
+The value. Int2BytesNoLen is total and functional, so Int2BytesNoLen(-1, BE, Unsigned) is exactly
+one Bytes (its one-value sentence), and no sentence names it: no equation is written, and no
+unsigned representation is negative (kk:t444-int2bytes-nolen-unsigned-negative (4)).
+The step. The rule's left side holds the state where that Bytes is the empty array \dv{B}("")
+(kk:t405-hook-attribute (12): the \dv of the empty string denotes .Bytes), st one way.
+- Under t444's length-bound, the registry's decided default (row int-to-bytes-unsigned-negative), the
+  value is at least N+1 bits long rounded up to a byte, N the index of the highest bit set in the
+  magnitude of -1, which is 0: at least one byte, so not the empty array. The left side does not hold,
+  no other rewrite axiom is written, and the start is final (kk:t06-final-configuration): the end is
+  {st(Int2BytesNoLen(-1, BE, Unsigned))}.
+- Under t444's rest the value is a Bytes no sentence names or bounds, the empty array in some models
+  and another in others: whether the step is taken is the unstated fact of
+  kk:t423-unstated-fact-conditional-end, and the end is the conditioned list of bad and the start.
+Both readings have models (the entry's (6)). The strict end is open on
+kk:t444-int2bytes-nolen-unsigned-negative; the default end, under length-bound, is the start.
+What this control tells. kore.k's rule t444-unsigned-negative-length-bound reads the bound and puts
+the value apart from every Bytes literal shorter than it; mutation t444-rest-taken drops the bound.
+'''
+
+[[end]]
+open = "kk:t444-int2bytes-nolen-unsigned-negative"
+
+[default_end]
+finals = ['Lblst{}(LblInt2BytesNoLen{}(\dv{SortN{}}("-1"), LblbigEndianBytes{}(), LblunsignedBytes{}()))']
+defaults = { int-to-bytes-unsigned-negative = "length-bound" }
