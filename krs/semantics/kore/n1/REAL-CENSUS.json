@@ -2,11 +2,11 @@
  "corpusn": "the denominator of N2/N3: the constructs the distinct reference kompile outputs use (n1/README.md, \"The go-ahead counts\")",
  "source": {
   "entries": "~/.cache/k-rust/reference-outputs/v1/entries",
-  "binding": "0.8.0+src.8d5d2775d2bf315d6cf390d24f8b63cd",
+  "binding": "0.8.0+src.1109595ba710f0c9c5ca4dbd206ce398",
   "definitions": 440,
   "verdicts": {
-   "inside": 424,
-   "unjudged": 16
+   "inside": 425,
+   "unjudged": 15
   }
  },
  "counts": {
@@ -22,7 +22,7 @@
    "kind": "attribute",
    "decoded": "UNIQUE_ID",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -44,7 +44,7 @@
    "kind": "attribute",
    "decoded": "anywhere",
    "definitions": 20,
-   "insideDefinitions": 9,
+   "insideDefinitions": 10,
    "examples": [
     "test.k",
     "test.k",
@@ -55,7 +55,7 @@
    "kind": "attribute",
    "decoded": "assoc",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -75,7 +75,7 @@
    "kind": "attribute",
    "decoded": "cell",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -97,7 +97,7 @@
    "kind": "attribute",
    "decoded": "concat",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -108,7 +108,7 @@
    "kind": "attribute",
    "decoded": "concrete",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -119,7 +119,7 @@
    "kind": "attribute",
    "decoded": "constructor",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -163,7 +163,7 @@
    "kind": "attribute",
    "decoded": "element",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -185,7 +185,7 @@
    "kind": "attribute",
    "decoded": "freshGenerator",
    "definitions": 351,
-   "insideDefinitions": 336,
+   "insideDefinitions": 337,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -196,7 +196,7 @@
    "kind": "attribute",
    "decoded": "function",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -207,7 +207,7 @@
    "kind": "attribute",
    "decoded": "functional",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -218,7 +218,7 @@
    "kind": "attribute",
    "decoded": "hasDomainValues",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -229,7 +229,7 @@
    "kind": "attribute",
    "decoded": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -240,7 +240,7 @@
    "kind": "attribute",
    "decoded": "idem",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -251,7 +251,7 @@
    "kind": "attribute",
    "decoded": "impure",
    "definitions": 351,
-   "insideDefinitions": 336,
+   "insideDefinitions": 337,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -262,7 +262,7 @@
    "kind": "attribute",
    "decoded": "injective",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -273,7 +273,7 @@
    "kind": "attribute",
    "decoded": "klabel",
    "definitions": 13,
-   "insideDefinitions": 10,
+   "insideDefinitions": 11,
    "examples": [
     "test.k",
     "test.k",
@@ -348,7 +348,7 @@
    "kind": "attribute",
    "decoded": "org.kframework.attributes.Location",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -359,7 +359,7 @@
    "kind": "attribute",
    "decoded": "org.kframework.attributes.Source",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -370,7 +370,7 @@
    "kind": "attribute",
    "decoded": "owise",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -403,7 +403,7 @@
    "kind": "attribute",
    "decoded": "simplification",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -414,7 +414,7 @@
    "kind": "attribute",
    "decoded": "smt-hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -436,7 +436,7 @@
    "kind": "attribute",
    "decoded": "smtlib",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -447,7 +447,7 @@
    "kind": "attribute",
    "decoded": "sortInjection",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -458,7 +458,7 @@
    "kind": "attribute",
    "decoded": "subsort",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -469,7 +469,7 @@
    "kind": "attribute",
    "decoded": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -502,7 +502,7 @@
    "kind": "attribute",
    "decoded": "token",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -513,7 +513,7 @@
    "kind": "attribute",
    "decoded": "topCellInitializer",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -524,7 +524,7 @@
    "kind": "attribute",
    "decoded": "total",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -535,7 +535,7 @@
    "kind": "attribute",
    "decoded": "unit",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -546,7 +546,7 @@
    "kind": "attribute",
    "decoded": "update",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -566,7 +566,7 @@
   "d:SortBool": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -605,7 +605,7 @@
   "d:SortFloat": {
    "kind": "declaration",
    "definitions": 141,
-   "insideDefinitions": 130,
+   "insideDefinitions": 131,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -615,7 +615,7 @@
   "d:SortGeneratedCounterCell": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -625,7 +625,7 @@
   "d:SortGeneratedCounterCellOpt": {
    "kind": "declaration",
    "definitions": 337,
-   "insideDefinitions": 322,
+   "insideDefinitions": 323,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -635,7 +635,7 @@
   "d:SortGeneratedTopCell": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -645,7 +645,7 @@
   "d:SortGeneratedTopCellFragment": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -705,7 +705,7 @@
   "d:SortInt": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -745,7 +745,7 @@
   "d:SortK": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -755,7 +755,7 @@
   "d:SortKCell": {
    "kind": "declaration",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -765,7 +765,7 @@
   "d:SortKCellOpt": {
    "kind": "declaration",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -775,7 +775,7 @@
   "d:SortKConfigVar": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -785,7 +785,7 @@
   "d:SortKItem": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -805,7 +805,7 @@
   "d:SortList": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -815,7 +815,7 @@
   "d:SortMInt": {
    "kind": "declaration",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -825,7 +825,7 @@
   "d:SortMap": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -861,7 +861,7 @@
   "d:SortSet": {
    "kind": "declaration",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -891,7 +891,7 @@
   "d:SortString": {
    "kind": "declaration",
    "definitions": 158,
-   "insideDefinitions": 142,
+   "insideDefinitions": 143,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -911,7 +911,7 @@
   "g-attributes": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -921,7 +921,7 @@
   "g-definition": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -931,7 +931,7 @@
   "g-module": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -941,7 +941,7 @@
   "g-pattern-and": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -951,7 +951,7 @@
   "g-pattern-application": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -961,7 +961,7 @@
   "g-pattern-bottom": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -981,7 +981,7 @@
   "g-pattern-dv": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -991,7 +991,7 @@
   "g-pattern-element-variable": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1001,7 +1001,7 @@
   "g-pattern-equals": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1011,7 +1011,7 @@
   "g-pattern-exists": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1021,7 +1021,7 @@
   "g-pattern-implies": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1031,7 +1031,7 @@
   "g-pattern-in": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1041,7 +1041,7 @@
   "g-pattern-not": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1051,7 +1051,7 @@
   "g-pattern-or": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1071,7 +1071,7 @@
   "g-pattern-set-variable": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1081,7 +1081,7 @@
   "g-pattern-top": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1091,7 +1091,7 @@
   "g-sentence-alias": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1101,7 +1101,7 @@
   "g-sentence-axiom": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1111,7 +1111,7 @@
   "g-sentence-hooked-sort": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1121,7 +1121,7 @@
   "g-sentence-hooked-symbol": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1131,7 +1131,7 @@
   "g-sentence-import": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1141,7 +1141,7 @@
   "g-sentence-sort": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1151,7 +1151,7 @@
   "g-sentence-symbol": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1161,7 +1161,7 @@
   "g-sort-application": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1171,7 +1171,7 @@
   "g-sort-variable": {
    "kind": "grammar",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1181,7 +1181,7 @@
   "h:BOOL.Bool": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1191,7 +1191,7 @@
   "h:BOOL.and": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1201,7 +1201,7 @@
   "h:BOOL.andThen": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1211,7 +1211,7 @@
   "h:BOOL.eq": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1221,7 +1221,7 @@
   "h:BOOL.implies": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1231,7 +1231,7 @@
   "h:BOOL.ne": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1241,7 +1241,7 @@
   "h:BOOL.not": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1251,7 +1251,7 @@
   "h:BOOL.or": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1261,7 +1261,7 @@
   "h:BOOL.orElse": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1271,7 +1271,7 @@
   "h:BOOL.xor": {
    "kind": "hook",
    "definitions": 372,
-   "insideDefinitions": 356,
+   "insideDefinitions": 357,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1565,7 +1565,7 @@
   "h:FLOAT.Float": {
    "kind": "hook",
    "definitions": 137,
-   "insideDefinitions": 126,
+   "insideDefinitions": 127,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1877,7 +1877,7 @@
   "h:INT.Int": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1887,7 +1887,7 @@
   "h:INT.abs": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1897,7 +1897,7 @@
   "h:INT.add": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1907,7 +1907,7 @@
   "h:INT.and": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1917,7 +1917,7 @@
   "h:INT.bitRange": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1927,7 +1927,7 @@
   "h:INT.ediv": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1937,7 +1937,7 @@
   "h:INT.emod": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1947,7 +1947,7 @@
   "h:INT.eq": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1957,7 +1957,7 @@
   "h:INT.ge": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1967,7 +1967,7 @@
   "h:INT.gt": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1977,7 +1977,7 @@
   "h:INT.le": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -1997,7 +1997,7 @@
   "h:INT.lt": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2007,7 +2007,7 @@
   "h:INT.max": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2017,7 +2017,7 @@
   "h:INT.min": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2027,7 +2027,7 @@
   "h:INT.mul": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2037,7 +2037,7 @@
   "h:INT.ne": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2047,7 +2047,7 @@
   "h:INT.not": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2057,7 +2057,7 @@
   "h:INT.or": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2093,7 +2093,7 @@
   "h:INT.shl": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2103,7 +2103,7 @@
   "h:INT.shr": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2113,7 +2113,7 @@
   "h:INT.signExtendBitRange": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2131,7 +2131,7 @@
   "h:INT.sub": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2141,7 +2141,7 @@
   "h:INT.tdiv": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2151,7 +2151,7 @@
   "h:INT.tmod": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2161,7 +2161,7 @@
   "h:INT.xor": {
    "kind": "hook",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2297,7 +2297,7 @@
   "h:KEQUAL.eq": {
    "kind": "hook",
    "definitions": 352,
-   "insideDefinitions": 337,
+   "insideDefinitions": 338,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2307,7 +2307,7 @@
   "h:KEQUAL.ite": {
    "kind": "hook",
    "definitions": 352,
-   "insideDefinitions": 337,
+   "insideDefinitions": 338,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2317,7 +2317,7 @@
   "h:KEQUAL.ne": {
    "kind": "hook",
    "definitions": 352,
-   "insideDefinitions": 337,
+   "insideDefinitions": 338,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2466,7 +2466,7 @@
   "h:LIST.List": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2476,7 +2476,7 @@
   "h:LIST.concat": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2486,7 +2486,7 @@
   "h:LIST.element": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2524,7 +2524,7 @@
   "h:LIST.in": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2544,7 +2544,7 @@
   "h:LIST.push": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2564,7 +2564,7 @@
   "h:LIST.size": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2582,7 +2582,7 @@
   "h:LIST.unit": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2620,7 +2620,7 @@
   "h:MAP.Map": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2630,7 +2630,7 @@
   "h:MAP.concat": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2640,7 +2640,7 @@
   "h:MAP.difference": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2650,7 +2650,7 @@
   "h:MAP.element": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2660,7 +2660,7 @@
   "h:MAP.in_keys": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2670,7 +2670,7 @@
   "h:MAP.inclusion": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2680,7 +2680,7 @@
   "h:MAP.keys": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2698,7 +2698,7 @@
   "h:MAP.lookup": {
    "kind": "hook",
    "definitions": 435,
-   "insideDefinitions": 419,
+   "insideDefinitions": 420,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2708,7 +2708,7 @@
   "h:MAP.lookupOrDefault": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2718,7 +2718,7 @@
   "h:MAP.remove": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2728,7 +2728,7 @@
   "h:MAP.removeAll": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2738,7 +2738,7 @@
   "h:MAP.size": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2748,7 +2748,7 @@
   "h:MAP.unit": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2758,7 +2758,7 @@
   "h:MAP.update": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2768,7 +2768,7 @@
   "h:MAP.updateAll": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -2786,7 +2786,7 @@
   "h:MINT.MInt": {
    "kind": "hook",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3227,7 +3227,7 @@
   "h:SET.Set": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3237,7 +3237,7 @@
   "h:SET.concat": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3247,7 +3247,7 @@
   "h:SET.difference": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3257,7 +3257,7 @@
   "h:SET.element": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3267,7 +3267,7 @@
   "h:SET.in": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3277,7 +3277,7 @@
   "h:SET.inclusion": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3287,7 +3287,7 @@
   "h:SET.intersection": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3317,7 +3317,7 @@
   "h:SET.size": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3327,7 +3327,7 @@
   "h:SET.union": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3337,7 +3337,7 @@
   "h:SET.unit": {
    "kind": "hook",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3347,7 +3347,7 @@
   "h:STRING.String": {
    "kind": "hook",
    "definitions": 158,
-   "insideDefinitions": 142,
+   "insideDefinitions": 143,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3375,7 +3375,7 @@
   "h:STRING.concat": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3385,7 +3385,7 @@
   "h:STRING.countAllOccurrences": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3395,7 +3395,7 @@
   "h:STRING.eq": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3405,7 +3405,7 @@
   "h:STRING.find": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3415,7 +3415,7 @@
   "h:STRING.findChar": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3425,7 +3425,7 @@
   "h:STRING.float2string": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3435,7 +3435,7 @@
   "h:STRING.ge": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3445,7 +3445,7 @@
   "h:STRING.gt": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3455,7 +3455,7 @@
   "h:STRING.int2string": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3465,7 +3465,7 @@
   "h:STRING.le": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3475,7 +3475,7 @@
   "h:STRING.length": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3485,7 +3485,7 @@
   "h:STRING.lt": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3495,7 +3495,7 @@
   "h:STRING.ne": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3505,7 +3505,7 @@
   "h:STRING.replace": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3515,7 +3515,7 @@
   "h:STRING.replaceAll": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3525,7 +3525,7 @@
   "h:STRING.replaceFirst": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3535,7 +3535,7 @@
   "h:STRING.rfind": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3545,7 +3545,7 @@
   "h:STRING.rfindChar": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3585,7 +3585,7 @@
   "h:STRING.substr": {
    "kind": "hook",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3623,7 +3623,7 @@
   "r:kk:t35-set-concat-overlap": {
    "kind": "repair",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3632,8 +3632,8 @@
   },
   "r:kk:t446-cell-collection-nojunk-erratum": {
    "kind": "repair",
-   "definitions": 40,
-   "insideDefinitions": 32,
+   "definitions": 50,
+   "insideDefinitions": 42,
    "examples": [
     "test.k",
     "test.k",
@@ -3653,7 +3653,7 @@
   "s:Lbl'-LT-'generatedCounter'-GT-'": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3663,7 +3663,7 @@
   "s:Lbl'-LT-'generatedTop'-GT-'": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3673,7 +3673,7 @@
   "s:Lbl'-LT-'generatedTop'-GT-'-fragment": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -3683,7 +3683,7 @@
   "s:Lbl'-LT-'k'-GT-'": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -4775,7 +4775,7 @@
   "s:Lbl'Unds'dividesInt'UndsUnds'INT-COMMON'Unds'Bool'Unds'Int'Unds'Int": {
    "kind": "symbol",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -4943,7 +4943,7 @@
   "s:LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool": {
    "kind": "symbol",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5031,7 +5031,7 @@
   "s:LblString2Bool'LParUndsRParUnds'STRING-COMMON'Unds'Bool'Unds'String": {
    "kind": "symbol",
    "definitions": 135,
-   "insideDefinitions": 124,
+   "insideDefinitions": 125,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5099,7 +5099,7 @@
   "s:LblfreshInt'LParUndsRParUnds'INT'Unds'Int'Unds'Int": {
    "kind": "symbol",
    "definitions": 349,
-   "insideDefinitions": 334,
+   "insideDefinitions": 335,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5129,7 +5129,7 @@
   "s:LblgetGeneratedCounterCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5139,7 +5139,7 @@
   "s:LblinitGeneratedCounterCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5149,7 +5149,7 @@
   "s:LblinitGeneratedTopCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5159,7 +5159,7 @@
   "s:LblinitKCell": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5179,7 +5179,7 @@
   "s:LblisBool": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5218,7 +5218,7 @@
   "s:LblisFloat": {
    "kind": "symbol",
    "definitions": 141,
-   "insideDefinitions": 130,
+   "insideDefinitions": 131,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5228,7 +5228,7 @@
   "s:LblisGeneratedCounterCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5238,7 +5238,7 @@
   "s:LblisGeneratedCounterCellOpt": {
    "kind": "symbol",
    "definitions": 337,
-   "insideDefinitions": 322,
+   "insideDefinitions": 323,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5248,7 +5248,7 @@
   "s:LblisGeneratedTopCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5258,7 +5258,7 @@
   "s:LblisGeneratedTopCellFragment": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5328,7 +5328,7 @@
   "s:LblisInt": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5368,7 +5368,7 @@
   "s:LblisK": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5378,7 +5378,7 @@
   "s:LblisKCell": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5388,7 +5388,7 @@
   "s:LblisKCellOpt": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5398,7 +5398,7 @@
   "s:LblisKConfigVar": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5408,7 +5408,7 @@
   "s:LblisKItem": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5428,7 +5428,7 @@
   "s:LblisList": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5438,7 +5438,7 @@
   "s:LblisMap": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5474,7 +5474,7 @@
   "s:LblisSet": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5504,7 +5504,7 @@
   "s:LblisString": {
    "kind": "symbol",
    "definitions": 158,
-   "insideDefinitions": 142,
+   "insideDefinitions": 143,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5584,7 +5584,7 @@
   "s:LblnoGeneratedCounterCell": {
    "kind": "symbol",
    "definitions": 337,
-   "insideDefinitions": 322,
+   "insideDefinitions": 323,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5594,7 +5594,7 @@
   "s:LblnoKCell": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5624,7 +5624,7 @@
   "s:Lblproject'Coln'Bool": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5663,7 +5663,7 @@
   "s:Lblproject'Coln'Float": {
    "kind": "symbol",
    "definitions": 141,
-   "insideDefinitions": 130,
+   "insideDefinitions": 131,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5673,7 +5673,7 @@
   "s:Lblproject'Coln'GeneratedCounterCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5683,7 +5683,7 @@
   "s:Lblproject'Coln'GeneratedCounterCellOpt": {
    "kind": "symbol",
    "definitions": 337,
-   "insideDefinitions": 322,
+   "insideDefinitions": 323,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5693,7 +5693,7 @@
   "s:Lblproject'Coln'GeneratedTopCell": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5703,7 +5703,7 @@
   "s:Lblproject'Coln'GeneratedTopCellFragment": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5763,7 +5763,7 @@
   "s:Lblproject'Coln'Int": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5803,7 +5803,7 @@
   "s:Lblproject'Coln'K": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5813,7 +5813,7 @@
   "s:Lblproject'Coln'KCell": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5823,7 +5823,7 @@
   "s:Lblproject'Coln'KCellOpt": {
    "kind": "symbol",
    "definitions": 439,
-   "insideDefinitions": 423,
+   "insideDefinitions": 424,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5833,7 +5833,7 @@
   "s:Lblproject'Coln'KItem": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5853,7 +5853,7 @@
   "s:Lblproject'Coln'List": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5863,7 +5863,7 @@
   "s:Lblproject'Coln'Map": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5899,7 +5899,7 @@
   "s:Lblproject'Coln'Set": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -5929,7 +5929,7 @@
   "s:Lblproject'Coln'String": {
    "kind": "symbol",
    "definitions": 158,
-   "insideDefinitions": 142,
+   "insideDefinitions": 143,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -6079,7 +6079,7 @@
   "s:append": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -6089,7 +6089,7 @@
   "s:dotk": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -6099,7 +6099,7 @@
   "s:inj": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -6109,7 +6109,7 @@
   "s:kseq": {
    "kind": "symbol",
    "definitions": 440,
-   "insideDefinitions": 424,
+   "insideDefinitions": 425,
    "examples": [
     "test.k",
     "no-dup-rules.k",
@@ -6221,7 +6221,7 @@
   {"sha256":"d1b7c3468b0c8b3a7075a243024b95f606605f4a5ac08e0e05d97b98f5572aa4","source":"var-eq.k","cacheEntry":"30/30610fb8d9cb436f409e329468dd1c340fe91e39f632f909ddc3b69907221ca4","main":"VAR-EQ","mainFrom":"root","verdict":"inside","bytes":111524},
   {"sha256":"ac3ebf705b35fd69334352968ebdf2be7060af5a43682f0923b5dd5ddb616c70","source":"test.k","cacheEntry":"30/3078e3605e3ce073ca799355ba1dc18ae85c67c8f9ab0cf47db17d12c1d8c821","main":"TEST","mainFrom":"root","verdict":"inside","bytes":393177},
   {"sha256":"601fadb1039bbc756170849129d242eaa2a994ff7fd48a092e3a094d97917dc5","source":"test.k","cacheEntry":"31/313f10ba8243365493bc39059822d51001ae515351cce41c15453418b7387919","main":"SY","mainFrom":"argv","verdict":"inside","bytes":246258},
-  {"sha256":"e197ca2369a5b6d5c953117f6e32a576006a238bd9afbc793b52f72e0b934e61","source":"test.k","cacheEntry":"31/31ab2c02e76a2c406758f3a58387d0884b601554f19813add9ad0fa9c48f9caa","main":"TEST","mainFrom":"root","verdict":"unjudged","bytes":238211},
+  {"sha256":"e197ca2369a5b6d5c953117f6e32a576006a238bd9afbc793b52f72e0b934e61","source":"test.k","cacheEntry":"31/31ab2c02e76a2c406758f3a58387d0884b601554f19813add9ad0fa9c48f9caa","main":"TEST","mainFrom":"root","verdict":"inside","bytes":238211},
   {"sha256":"011e1e267ab6cbdba0e4794833585e7cd169a617c74dd289b8119093200e5218","source":"verif.k","cacheEntry":"31/31d51e0f092d9343d67367a787dda4142bb8b03df599a263c2faec8f8190c117","main":"VERIF","mainFrom":"root","verdict":"inside","bytes":783418},
   {"sha256":"0e732cf8611440f583a4d4d4d07e753952ff83305492eedb9b6792399a84a8b6","source":"kmir.md","cacheEntry":"32/32c978d9e6d54771fa8dad3ef3401777718014590e03d0383e14b810ef96111a","main":"KMIR","mainFrom":"argv","verdict":"inside","bytes":5849171},
   {"sha256":"5fa0d77e5c33d5e664568d7fcb37bf508abbcfb45f7727241faa4e27edbfeafb","source":"with-config.k","cacheEntry":"33/3355eaf1414191711cf541154ad603486bf279a24eb29b522ebb6d9f15f7e9c9","main":"WITH-CONFIG","mainFrom":"root","verdict":"inside","bytes":315831},

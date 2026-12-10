@@ -10,6 +10,9 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
+#   1b. tools/countopen.ts --self-test and --check, under the same runtimes (STRICTSWEEP): an owed
+#      control's strict end names t397, t400 and t493 wherever a constructor term's count decides
+#      the end (the criterion in its header);
 #   2. ../tools/check.ts, under bun: every catalogue entry's entry.toml has the form SCHEMA.md
 #      states (its schema and registry causes, section 5), against kcore/open-points.toml; it reads
 #      TOML alone and no KORE;
@@ -179,6 +182,10 @@ check() {
 for runtime in "${runtimes[@]}"; do
   check "expect.ts --check ($runtime)" "$runtime" native/tools/expect.ts \
     --binding "$binding/dist/index.js" --definition "$definition" --check
+  check "countopen.ts --self-test ($runtime)" "$runtime" native/tools/countopen.ts \
+    --binding "$binding/dist/index.js" --self-test
+  check "countopen.ts --check ($runtime)" "$runtime" native/tools/countopen.ts \
+    --binding "$binding/dist/index.js" --check
 done
 check "check.ts (bun)" bun tools/check.ts
 check "expect.ts --self-test (bun)" bun native/tools/expect.ts \

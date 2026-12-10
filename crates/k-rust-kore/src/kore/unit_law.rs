@@ -56,7 +56,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, VariableKind};
-use super::errata::{Declarations, matching_in};
+use super::errata::{Declarations, expanded_axiom, matching_in};
 use super::query::attribute;
 use super::silence::Silence;
 use super::stated_facts::{StatedFact, StatedFacts, passed_silence, stated_fact, stated_facts};
@@ -900,9 +900,9 @@ impl fmt::Display for VariantNoModel<'_> {
 ///   is not ruled);
 /// - the variant is (4)(a)'s, `\not(\and(c(..), d(..)))` in either order, `c` a unit law's symbol
 ///   ([`unit_laws`]) and `d` a symbol of its sort declared once without sort parameters. The
-///   form's heads are taken as written: t833 (6) reads the sentence with each alias application
-///   expanded, and no expansion is computed here, so a head that names no symbol declaration (an
-///   alias) leaves the sentence unread;
+///   form's heads are those of the sentence with each alias application expanded (t833 (6)); a
+///   sentence whose expansion does not end is read as written, and a head that names no symbol
+///   declaration leaves it unread;
 /// - the element: an element of some application of `d`. Where `d` is `e`, `e()` has one by the
 ///   law itself (every element `a` of `S` is in `c(a, e())`, and carriers are not empty,
 ///   introduction-to-matching-logic.tex:704-707); where `d` is `c`, so has `c(a, e())`, `{a}`;
@@ -950,10 +950,21 @@ pub fn variant_no_model_by_attribute<'a>(
         return None;
     }
     let index = Declarations::indexed(definition);
+    // A variant is read as its aliases expand it (kk:t833-erratum-parametric-variant (6), as
+    // t100 (4)'s form is, 00dc47dfde): its heads are those of the expanded pattern.
+    let expanded: Vec<Option<Sentence>> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .map(|sentence| expanded_axiom(&index, sentence))
+        .collect();
     let variants: Vec<VariantShape<'_>> = modules
         .iter()
         .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| variant_shape(&index, sentence))
+        .zip(&expanded)
+        .filter_map(|(sentence, expanded)| {
+            passed_silence(&index, sentence)?;
+            variant_shape(expanded.as_ref().unwrap_or(sentence))
+        })
         .collect();
     if variants.is_empty() {
         return None;
@@ -979,7 +990,7 @@ pub fn variant_no_model_by_attribute<'a>(
                 .into_iter()
                 .find_map(|(c, other)| {
                     let law = laws.iter().find(|law| law.symbol == c)?;
-                    let declaration = declarations.get(other)?;
+                    let (&other, declaration) = declarations.get_key_value(other)?;
                     let element = other == law.unit || other == law.symbol || facts.valued(other);
                     (declaration.result_sort == law.sort && element)
                         .then(|| found(law, VariantCase::Apart { other }))
@@ -1081,10 +1092,10 @@ enum VariantShape<'s> {
     OneWay(&'s str),
 }
 
-/// The shape of `sentence` where it is a parametric variant of kk:t100-ctor-unit [ruling.kore]
-/// (4)'s form ([`passed_silence`]) whose pattern uses no sort variable.
-fn variant_shape<'s>(index: &Declarations<'_>, sentence: &'s Sentence) -> Option<VariantShape<'s>> {
-    passed_silence(index, sentence)?;
+/// The shape of `sentence`, a parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form
+/// ([`passed_silence`], which the caller asks of the sentence as written) as its aliases expand
+/// it, where its pattern uses no sort variable.
+fn variant_shape(sentence: &Sentence) -> Option<VariantShape<'_>> {
     let Sentence::Axiom { pattern, .. } = sentence else {
         return None;
     };
@@ -1560,12 +1571,12 @@ mod tests {
     }
 
     /// The parametric-variant reader reads exactly what kk:t833-erratum-parametric-variant rules:
-    /// (4)(a)'s form under `axiom{R}` at `d = x`, `x` written one value, is read; the same with
-    /// its connectives at `R` (a pattern using its sort variable, which (5) does not rule) and
-    /// the same at `d` an alias of `x` (whose expansion (6) reads, and which is not computed here)
-    /// are not, though each stands at the sort-parameter silence.
+    /// (4)(a)'s form under `axiom{R}` at `d = x`, `x` written one value, is read, and so is the
+    /// same at `d` an alias of `x`, read as the alias expands it ((6)); the same with its
+    /// connectives at `R` (a pattern using its sort variable, which (5) does not rule) is not,
+    /// though each stands at the sort-parameter silence.
     #[test]
-    fn the_variant_reader_reads_no_sort_variable_and_no_alias_head() {
+    fn the_variant_reader_reads_no_sort_variable_and_an_alias_head_expanded() {
         let body = |other: &str, sort: &str| {
             module(&format!(
                 "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
@@ -1583,18 +1594,20 @@ mod tests {
                 .iter()
                 .any(|sentence| passed_silence(&index, sentence).is_some())
         };
-        let read = body("Lblx", "SortS{}");
-        assert_eq!(
-            variant(&read).as_deref(),
-            Some(
-                "an axiom whose sort parameters its pattern does not use states Lblc apart from \
-                 Lblx, beside the unit law of Lblc with Lble"
-            )
-        );
-        for unread in [body("Lblx", "R"), body("Lbly", "SortS{}")] {
-            assert!(at_silence(&unread), "{unread}");
-            assert_eq!(variant(&unread), None, "{unread}");
+        for read in [body("Lblx", "SortS{}"), body("Lbly", "SortS{}")] {
+            assert!(at_silence(&read), "{read}");
+            assert_eq!(
+                variant(&read).as_deref(),
+                Some(
+                    "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+                     Lblx, beside the unit law of Lblc with Lble"
+                ),
+                "{read}"
+            );
         }
+        let unread = body("Lblx", "R");
+        assert!(at_silence(&unread), "{unread}");
+        assert_eq!(variant(&unread), None, "{unread}");
     }
 
     /// (4)(b)'s variant beside a constructor the caller's load states apart from `e` under every
