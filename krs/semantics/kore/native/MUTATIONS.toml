@@ -1278,6 +1278,14 @@ misunderstanding = "a sentence no reader takes is taken to bear on the fact a sp
 # it decides nothing of the fact at a text with a model; P3CUT5 made the edit kore.k's own, so its
 # find text no longer occurs in kore.k.
 
+[[mutation]]
+id = "closecouple-coupling-dropped"
+misunderstanding = "the split gate's closure (rule t423-condnf-closure, kore.k section 5b) is taken to follow only the sorts its sentences are written at, as if each sort's carrier could be chosen apart from every other's; a collection sort's carrier is fixed by its element sorts' (kk:t34-collection-values, settled: a SET.Set sort over E is the finite sets of E's elements), so a sentence at E constrains the collections over E and one at a collection constrains its element sorts with no written sentence between them. The edit makes the labelled rule t423-condnf-closure-couple the identity on the closure's sorts (CLOSECOUPLE, 2026-12-10). native/controls/c5783-closecouple-nojunk-element-decides tells it apart from kore.k: E's no-junk sentence with the one generator a makes SL = SET.Set over E two elements, and e, apart from d as c is, is c, so the end is {done}; kore.k puts SL's element sort E in the closure, the no-junk sentence meets it and bears, and kore.k answers KK-WAVE0-L3-UNSTATED; taken, the no-junk sentence meets nothing of the closure and rule t423-condnf-nojunk-apart sets it aside, the split on whether st(e) meets st(c) is taken, and the answer is the conditioned list of st(e) and done, a value against the end at a text with a model (measured on main e1fab83898's kore.k, which has no coupling: kink-flow --baselines-only, does-not-hold). Killer: c5783, whose document records {done}, refuting the mutant's value at the head's ticket (L5PREP4's KILLDOC: a ticket baseline is killed where the document refutes the mutant's value) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-closure-couple]: coupleClose(cpl(At, Hs), Sy, Ss) => coupleNext(cpl(At, Hs), Sy, Ss, Ss |Set couplePart(At, Sy, Hs, Ss))"
+  replace = "rule [t423-condnf-closure-couple]: coupleClose(cpl(_, _), _, Ss) => Ss"
+
 # t423-condnf-nojunk-base-dropped is retired (P3CUT4, 2026-12-10). Its edit dropped one of the three tests rule
 # [t423-condnf-nojunk-apart] asked beside elemMeets (njBase, njOnlyGens, njReadsAt) before it set
 # aside a no-junk sentence that meets nothing of the fact's element closure. Those tests established
