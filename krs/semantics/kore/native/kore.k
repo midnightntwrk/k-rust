@@ -18897,7 +18897,9 @@ module KORE-NATIVE
   rule mintLitOf(_, _) => dvLitNone [owise]
   // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
   rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
-  // mint-literal-out-of-range's pick, out of range under some reading: kk:t427-mint-literal-width#residue.
+  // mint-literal-out-of-range's pick at t427's point, a literal out of range under both readings:
+  // kk:t427-mint-literal-width#residue. The same rule gives a half-range literal (-1p8, 255p8) its
+  // residue, which kk:t810-mint-carrier (settled) names, no longer t427's point (DEEPREVIEW K105).
   rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires N >=Int 0 andBool notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
   // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): a width below 0.
   // MInt{N}'s values are the machine integers of N bits (t427 (1)), and below 0 bits there are none:
@@ -19539,7 +19541,7 @@ module KORE-NATIVE
   // The tickets of MINTSLICE's points (native/TICKETS.toml).
   syntax String ::= ticketMIntWidth()     [function, total, symbol(ticketMIntWidth)]      // two widths at one sort (t427 (4))
                   | ticketMIntSignedNeg() [function, total, symbol(ticketMIntSignedNeg)]  // /sMInt, %sMInt at a negative operand (t441, not ruled)
-                  | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // t427's point under rest (t427-rest-taken)
+                  | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // the mutant t427-rest-taken's answer wherever [t427-mint-literal-residue] reads: t427's point (out of range under both readings) and the half-range literals kk:t810-mint-carrier names (DEEPREVIEW K105)
                   | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's quotients under modulus-dividend (t441-modulus-dividend-taken)
                   | ticketMIntUnnamed()   [function, total, symbol(ticketMIntUnnamed)]    // t441's point under some-value (t441-some-value-taken)
                   | ticketMIntHostWidth() [function, total, symbol(ticketMIntHostWidth)]  // the host call needs the width written as a sort
