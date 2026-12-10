@@ -36,7 +36,8 @@ use serde_json::{Value, json};
 /// (`unstated-fact`, `equated-constructor`, `overload-vs-no-confusion` and
 /// `recursive-alias-applied` are outside; every other clause is unjudged: `unread-axiom`,
 /// `alias-expansion-unread`, `fact-in-unread-axiom`,
-/// `one-value-at-some-instances`, `law-on-constructor`, `no-junk-unstated`,
+/// `one-value-at-some-instances`, `law-on-constructor`, `unit-shape-open`,
+/// `variant-beside-unit-law`, `overload-member-fact`, `no-junk-unstated`,
 /// `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
 /// `injection-off-relation`, `subsort-cycle`, `injections-meet-unruled`,
 /// `no-junk-omits-subsort`, `evaluated-fact-unstated`, `many-valued-right-side`,

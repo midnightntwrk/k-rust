@@ -47,16 +47,17 @@
 #   each hook gives its operation's value, one element (kk:t405-hook-attribute (A)).
 #   The spelling of the end. Each MInt value is written "<unsigned>p8". 0p8, 1p8 and 125p8 have top bit 0
 #   and are spelled reading-free (t427 (2)). 250p8, 128p8, 251p8, 255p8, 254p8 and 253p8 have
-#   2^7 <= v < 2^8: under one account of what a literal's "value" is (the signed one) no machine integer
-#   of 8 bits has it, and t427 (9) says that entry does not rule such a literal, so no settled sentence
-#   spells these six values as a \dv. The registry's decided default for t427's point (parameter
-#   mint-literal-out-of-range, default residue, kcore/open-points.toml) states that it also settles
-#   these half-range literals uniformly: each is the machine integer whose unsigned value is v modulo
-#   2^8, here v itself, the value named above; and the mutations t427-no-value-taken and t427-rest-taken
-#   (native/MUTATIONS.toml) take another reading of t427 at a literal "out of range under some reading
-#   of value", which a half-range literal is. So the strict end is open on kk:t427-mint-literal-width,
-#   and the end under the default is the one written in [default_end]. The values themselves are
-#   settled by t497, t499 and t500: only their spelling as a \dv leans on t427's default.
+#   2^7 <= v < 2^8, half-range literals, which t427 (9) leaves to another entry. kk:t810-mint-carrier
+#   (settled, d2fe22cba4) names each: "A literal vpN with -2^(N-1) <= v < 2^N names the one machine
+#   integer of N bits whose signed or unsigned reading is v". So under every reading of t427 each of the
+#   six is the machine integer whose unsigned reading is v, the value named above, and none is at t427's
+#   point (its (5): v < -2^(N-1) or v >= 2^N). No literal of the text, the start or the end is at that
+#   point, so t427 does not bear, and the strict end names it nowhere (DEEPREVIEW K105, C024-01; N1WIT,
+#   2026-12-11). Until N1WIT this control named t427 in a strict open set and rested a default end on
+#   mint-literal-out-of-range = residue, on the registry row's reason ("That also settles the half-range
+#   literals"), which predates t810. The mutations t427-no-value-taken and t427-rest-taken still move
+#   this end: kore.k's rule t427-mint-literal-residue reads half-range literals too, so a mutant of it
+#   misreads t810 here, not t427.
 #   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 #   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 #   by the apart axiom, so it is final (kk:t06-final-configuration).
@@ -70,7 +71,7 @@
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 #   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
-#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
