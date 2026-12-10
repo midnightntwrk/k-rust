@@ -1467,13 +1467,13 @@ module KORE-NATIVE
   // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
   // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
   // symbol's (a sort and a symbol never share a name, section 1). unitMark gives markNamed where
-  // some such attribute names a symbol declared in scope, markUnnamed where every such attribute
-  // names none, markNone where there is no such attribute. An e declared nowhere names nothing, so
-  // whether c carries unit{}(e()) is not read (a8's ruling on KERR Q3, 2026-11-27): a sentence of
-  // (a)'s or (b)'s form at such symbols alone gives ticketUnitUndeclared, not t100's id (t100Of),
-  // and the theory read answers unsupported with it (errataCheck, at judge). In (a) the mark of
-  // the two applications is joined (|M), so a declared unit at either symbol, in either order of
-  // the conjuncts, makes the sentence t100's erratum.
+  // there is some such attribute, e declared in scope or not, markNone where there is none. The
+  // condition is keyed on the attribute's form, "for any e" (t100 [ruling.kore] (4) as written;
+  // k-rust-a8's ruling of 2026-12-11, BOUNDALIAS: the entries as written govern, so a8's statement
+  // of 2026-11-30 that an undeclared e makes the attribute state nothing here yields): an e declared
+  // nowhere is an e. Whether the attribute states the law is (2)'s question, read apart (unitOf).
+  // In (a) the mark of the two applications is joined (|M), so a unit at either symbol, in either
+  // order of the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
                     | "markNamed"   [symbol(markNamed)]
                     | "markUnnamed" [symbol(markUnnamed)]
@@ -1488,12 +1488,12 @@ module KORE-NATIVE
     => markIn(Sy, L, M |M markOf(E in_keys(Sy))) requires U ==K #token("unit", "KoreId")
   rule markIn(Sy, ListItem(_) L, M) => markIn(Sy, L, M) [owise]
   rule markOf(true)  => markNamed
-  // An attribute unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and
-  // the text means exactly the text without it (k-rust-a8's ruling of 2026-11-30, retiring
-  // KK-UNIT-UNDECLARED): it adds no mark, so a sentence of (a)'s or (b)'s form at symbols whose unit
-  // attributes all name nothing is no erratum and is read as the fact it states. markUnnamed is
-  // built by no rule since; its rules keep the join total.
-  rule [a8-unit-undeclared-no-mark]: markOf(false) => markNone
+  // An attribute unit{}(e{}()) whose e is declared nowhere is still of (4)'s form, "for any e", so it
+  // marks its symbol (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, above), and a sentence of (a)'s
+  // or (b)'s form at it is t100's erratum. From 2026-11-30 until then it added no mark
+  // (a8-unit-undeclared-no-mark; mutation unit-undeclared-no-mark). markUnnamed is built by no
+  // rule; its rules keep the join total.
+  rule [t100-unit-any-e-marks]: markOf(false) => markNamed
   rule markNone    |M M           => M
   rule markNamed   |M _           => markNamed
   rule markUnnamed |M markNamed   => markNamed
@@ -1604,10 +1604,12 @@ module KORE-NATIVE
   // match would miss valuations. A ground one whose c-application has e() as an argument is matched
   // as the law's other side (section 4, rule [t100-unit-law-pattern]; lane N4C5182), so a left side
   // the step does not evaluate reads the law as the terms it builds do.
-  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope names nothing (c(K, e()) is
-  // no pattern of the text), so it states nothing and is read as absent (k-rust-a8's ruling of
-  // 2026-11-30; unitBy, below), before the shape test. Before, it answered ticketUnitUndeclared
-  // (unitUndeclared; a8's ruling on KERR Q3, 2026-11-27), which no rule builds now.
+  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope states no law: c(K, e()) is no
+  // pattern of the text, so no form of the law is a well-sorted sentence, t100 [ruling.kore] (2)(i),
+  // where the attribute states nothing and c heads no unit law. unitBy reads it so, before the shape
+  // test. (It is still t100 (4)'s erratum condition, which is keyed on the form for any e: unitMark,
+  // section 3.) Before, it answered ticketUnitUndeclared (unitUndeclared; a8's ruling on KERR Q3,
+  // 2026-11-27), which no rule builds now.
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
                    | "unitOther"            [symbol(unitOther)]
@@ -1623,11 +1625,11 @@ module KORE-NATIVE
   rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, Sy:Map [ F ] orDefault F, unitAttrs(attrsAt(At, F)))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
-  // An undeclared unit (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED): an attribute
-  // unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and the symbol is
-  // read as if it were absent: unitAt reads the other unit attributes, and with none left the symbol
-  // carries no unit (noUnit), neither the law nor t100 (4)'s condition. unitUndeclared is built by
-  // no rule since.
+  // An undeclared unit (t100 [ruling.kore] (2)(i); KK-UNIT-UNDECLARED retired 2026-11-30): an
+  // attribute unit{}(e{}()) whose e is declared nowhere states no law, no form of the law being a
+  // well-sorted sentence, so unitAt reads the other unit attributes, and with none left the symbol
+  // heads no unit law (noUnit). t100 (4)'s erratum condition is read apart, on the form (unitMark).
+  // unitUndeclared is built by no rule since.
   rule [a8-unit-undeclared-absent]: unitBy(Sy, D:SymDecl, Us)
     => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
   // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
@@ -6503,7 +6505,7 @@ module KORE-NATIVE
     requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
-  // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent).
+  // symbol states no law (t100 [ruling.kore] (2)(i); a8-unit-undeclared-absent).
   rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => unitOf(Sy, At, G) =/=K noUnit andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]

@@ -576,7 +576,10 @@ fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool
 }
 
 /// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
-/// a symbol applied to no argument.
+/// a symbol applied to no argument, declared in the text or not: kk:t100-ctor-unit [ruling.kore]
+/// (4)'s condition is the attribute's form, "for any e", and no entry excepts an `e` declared
+/// nowhere (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, K005). Whether the attribute states the
+/// unit law is (2)'s question, not this one.
 fn carries_unit(declarations: &Declarations<'_>, symbol: &Symbol) -> bool {
     let Some((declared, _, attributes)) = declarations.sole(&symbol.name) else {
         return false;
