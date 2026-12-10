@@ -27,12 +27,12 @@
 #   No open point bears: the injectivity is written, not read of injective{}() (kk:t493-injective-attribute-
 #   alone is not reached), and c's element is written at :13, not read of functional{}()
 #   (kk:t397-functional-attribute-alone is not reached).
-#   What this control kills. Before INJGUARD kore.k gave k(a) its written equation's value c (section 7,
-#   writtenVal, writtenBy at eqHolds) and answered done({c}), a value on a text with no model (main
-#   d80ccb654c and kdt330fix bf6f53b420, T330FIX2's probe). Since INJGUARD k has a written no-confusion
-#   sentence (:20), so the equation's value is not given and kore.k answers the ticket KK-EQ-CTOR-NOCONF
-#   (rule [injguard-written-no-confusion-holds]; a FLOW waiver: a ticket against the no-model end, no value
-#   answered). The mutation injguard-written-no-confusion-ignored answers done({c}) here (its killer).
+#   What this control shows. Before INJGUARD kore.k gave k(a) its written equation's value c (section 7,
+#   writtenVal, writtenBy at eqHolds) and answered done({c}) (main d80ccb654c and kdt330fix bf6f53b420,
+#   T330FIX2's probe). From INJGUARD to P3CUT4 k's written no-confusion sentence (:20) withheld that value
+#   (the ticket KK-EQ-CTOR-NOCONF, rule [injguard-written-no-confusion-holds]). Every fact at k(a) is
+#   written, so the value holds vacuously at this text with no model (OBLIGATIONS.md T3, "Consequence"),
+#   and P3CUT4 (2026-12-10) cut the guard: kore.k answers done({c}) beside the [[p3]] record below.
 
 [inputs]
 DEF = { "$file" = "c4512-injguard-ctor-eqs-injective-nomodel.kore" }

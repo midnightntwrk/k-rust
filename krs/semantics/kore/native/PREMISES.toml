@@ -135,18 +135,11 @@ t423-condnf-unread-split-taken = ["ends"]
 # symbols, not counted as bearing on the fact (rule t423-condnf-unread made to count only a sentence
 # that applies a symbol of the closure; clause (ii) dropped, before CONDNFGAPS).
 t423-condnf-unread-sort-dropped = ["ends"]
-# CONDNFNARROW: a no-junk sentence apart from the fact's element closure set aside with no base among
-# its disjuncts (rule t423-condnf-nojunk-apart's base test dropped).
-t423-condnf-nojunk-base-dropped = ["ends"]
-# CONDNFNARROW2: the base taken as enough to set the sentence aside (no over-count test).
-t423-condnf-nojunk-base-only-taken = ["ends"]
 # CONDNFGAPS (a): an unread sentence apart from the fact's closure set aside, as before (rule
 # t423-condnf-unread's closure test restored), though it may leave the text no model.
 t423-condnf-unread-apart-set-aside-taken = ["ends"]
-# CONDNFGAPS (b): a no-junk sentence set aside whatever the read sentences at its sort (rule
-# t423-condnf-nojunk-apart's read-forms test dropped), and a one-value sentence at sort arguments
-# counted among the forms the establishment covers.
-t423-condnf-nojunk-readforms-dropped-taken = ["ends"]
+# CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
+# covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
@@ -675,8 +668,6 @@ t451-values-refuses-when-one-value = ["defaults"]
 "ctorprem3-unread-ctor-ignored" = ["equations"]
 "ctorprem4-nojunk-lists-ctor-counted" = ["equations"]
 "ctorprem4-nojunk-omits-ctor-ignored" = ["equations"]
-# INJGUARD: a written constructor equation's value given beside its head's written no-confusion.
-"injguard-written-no-confusion-ignored" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]

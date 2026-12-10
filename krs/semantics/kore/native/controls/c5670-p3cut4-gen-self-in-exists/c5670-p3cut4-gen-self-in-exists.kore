@@ -1,0 +1,27 @@
+[]
+module C5670-P3CUT4-GEN-SELF-IN-EXISTS
+  // T ::= a | b | c, one no-junk sentence; the start a, the rewrite axiom b => c
+  sort SortT{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortT{} []
+  symbol Lblb{}() : SortT{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lbltt{}() : SortB{} []
+  symbol Lblff{}() : SortB{} []
+  symbol Lblq{}() : SortB{} [function{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbltt{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblff{}())) [functional{}()]
+  // c apart from a and from b; tt apart from ff; a and b not stated apart
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbltt{}(), Lblff{}())) []
+  // q() = ff
+  axiom{R} \implies{R} (\top{R}(), \equals{SortB{}, R} (Lblq{}(), \and{SortB{}} (Lblff{}(), \top{SortB{}}()))) []
+  // q() = tt where no element Y of T is other than a and c; the \in conjunct names Y on both sides
+  axiom{R} \implies{R} (\not{R} (\exists{R} (Y:SortT{}, \and{R} (\in{SortT{}, R} (Y:SortT{}, Y:SortT{}), \and{R} (\not{R} (\in{SortT{}, R} (Y:SortT{}, Lbla{}())), \not{R} (\in{SortT{}, R} (Y:SortT{}, Lblc{}())))))), \equals{SortB{}, R} (Lblq{}(), \and{SortB{}} (Lbltt{}(), \top{SortB{}}()))) []
+  axiom{} \or{SortT{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \rewrites{SortT{}} (Lblb{}(), Lblc{}()) []
+endmodule []

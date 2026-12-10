@@ -36,13 +36,12 @@
 #   open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
 #   (constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
 #   statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite").
-#   What this probes (PARNOBASE, a sort no plain constructor builds). kore.k's no-base readers take
-#   their candidates from the declared results of constructors without sort parameters (finFamCands),
-#   so X is no candidate and is read as built, and they find S built through s(X). The text's
-#   sort-parametric constructor gives X a generator of its own, so the refusal (finVarResOpen, rule
-#   [t710-var-result-refused]) reruns the fixpoint over every plain sort of the scope; X is left out, and
-#   the run answers KK-NOBASE-VAR-RESULT-UNREAD, not go's finals (a precision waiver in FLOW.toml: the
-#   end is the no model above, which no reader decides yet).
+#   What this probes (PARNOBASE, a sort no plain constructor builds). Until P3CUT3 kore.k's no-base
+#   readers (finFamCands, and the refusal finVarResOpen, rule [t710-var-result-refused]) answered
+#   KK-NOBASE-VAR-RESULT-UNREAD here, never go's finals. Whether a sort has a finite term to build its
+#   carrier from is a question of whether the text has a model, P3, which kore.k does not compute
+#   (the projections decision of 2026-12-09); P3CUT3 (2026-12-10) cut those readers, and the run
+#   answers go's finals, which hold vacuously beside the [[p3]] record of the no model above.
 
 [inputs]
 DEF = { "$file" = "c5421-parnobase-var-result-plain-sort-nomodel.kore" }

@@ -509,19 +509,9 @@ reason = "depends on c1754's waived expectation (CTORPREM): kore.k answers KK-WA
 # reaches the gate. FCTICKET (2026-12-05) undid this for c3572: no undecided verdict counts as no
 # clash (rule fc-consistent-theory-silent), nothing is recorded, c3572 reaches the gate again and
 # answers its ticket under a waiver (c3572's expectation waiver, below).
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-nojunk-base-only-taken"
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, needs killer (UNSTG1): c3573 reaches its end nomodel (kk:t836-written-facts-no-denotation since NJIDS, KCore's ruling of 2026-12-04) since rule t192-nojunk-apart-term decides it before any step, under this mutant too, so c3573 no longer tells it apart. Before UNSTG1 it depended on c3573's waived expectation: taken, the sentence at D is set aside on its base a alone, the split on whether ys(z) is ys(w)'s element is made and c3573 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3573's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the over-count test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
-
-[[waiver]]
-check = "mutation"
-mutation = "t423-condnf-nojunk-base-dropped"
-cites = "kk:t840-axiom-denotes-empty-set"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel (kk:t840-axiom-denotes-empty-set since NJIDS2, KCore's ruling of 2026-12-04) since rule t192-nojunk-empty decides it before any step, under this mutant too, so c3571 no longer tells it apart. Before UNSTG1 it depended on c3571's waived expectation: taken, the sentence at E is set aside with no base, the split on whether ys(z) is ys(w)'s element is made and c3571 answers the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c3571's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; wherever the base test keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart until kore.k decides that such a sentence leaves no model"
+# The two waivers of the mutants of c3571 and c3573 (t423-condnf-nojunk-base-dropped and
+# t423-condnf-nojunk-base-only-taken) lapsed when P3CUT4 (2026-12-10) retired the mutants: rule
+# [t423-condnf-nojunk-apart] no longer asks a base or a count, those being P3.
 
 # CONDNFGAPS (k-rust-a8's ruling of 2026-12-01 on CONDNF3's measures (a) and (b)): every unread
 # sentence left in the split gate's List bears (rule t423-condnf-unread), and a no-junk sentence is
@@ -666,22 +656,10 @@ reason = "the premise b = d at the start k(b) is a fact the theory does not deci
 # plus answer.ts.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-# INJGUARD (k-rust-a8's ruling 1 of 2026-12-04: the site guard, a soundness stopgap; ticket flips
-# fixed forward, the whole-text check of ruling 2 deciding most back to values). A written equation
-# between constructor terms that applies at Q(Vs), where Q has a written no-confusion sentence (its
-# injectivity or a written apart pair naming Q), gives no value: kore.k answers KK-EQ-CTOR-NOCONF
-# (rule injguard-written-no-confusion-holds). `reaches` by krust 48414cea98 krun of kdinjguard
-# a6e39d25b0's kore.k at nice 19 on the desktop, read by answer.ts --expect.
-# c4512's waiver (KK-EQ-CTOR-NOCONF against its end nomodel(kk:t836-written-facts-no-denotation))
-# went with WHOLEINJ: the whole-text check (kore.k section 5, injEqNoModel) decides the no model
-# there before the run reaches k(a) (WHOLEINJ's desk-kc of 6b7637902b, answer.ts --expect: equal).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4530-injguard-ctor-eqs-injective-consistent/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\"))" } }] }
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-CTOR-NOCONF"
-reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which accepts the ticket here): c4512's shape with k(b) = d (:26), c and d written apart (:20), so the text has a model (end.toml's: the naturals, k the successor) and the end is the value {c}; kore.k does not decide that k's written equations and its injectivity leave a model, so it answers the ticket at k(a), not :25's value: a value-to-ticket flip, fixed forward. a8's ruling 2's whole-text check (WHOLEINJ) decides this text's pairs separated (the two equations' arguments apart and their right sides written apart), but separated pairs do not show the text has a model, so the check does not lift the site guard and the ticket stands (WHOLEINJ's desk-kc of 6b7637902b: KK-EQ-CTOR-NOCONF)"
+# INJGUARD (k-rust-a8's ruling 1 of 2026-12-04, a site guard answering KK-EQ-CTOR-NOCONF at a written
+# constructor equation beside its head's written no-confusion) is cut (P3CUT4, 2026-12-10): both are
+# sentences of Th_R, so the guard changed answers only on texts with no model (P3). c4530's expectation
+# waiver and the mutation waiver of injguard-written-no-confusion-ignored (retired) lapsed with it.
 
 # WHOLEINJ (k-rust-a8's ruling 2 of 2026-12-04: a whole-text check of a written no-confusion
 # sentence beside written equalities, kore.k section 5, injEqNoModel and injEqOpen). Where it
@@ -842,13 +820,6 @@ reason = "KK-EQ-CTOR-NOCONF (INJGUARD, k-rust-a8's ruling 1 of 2026-12-04, which
 # waiver is written here, since check.py's end-defaults check reads a mutant at kk:t197-overload-ctor
 # for c4532's and c4533's defaults. t407-distinct-taken keeps c4532-t197written-twin-covered-down,
 # which still answers its value {c} (WHOLEINJ2's desk-kc).
-
-[[waiver]]
-check = "mutation"
-mutation = "injguard-written-no-confusion-ignored"
-cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-EQ-CTOR-NOCONF"
-reason = "survivor, no killer by value (re-argued in P3CUT3, 2026-12-10). The rule the edit turns off, [injguard-written-no-confusion-holds], withholds the value of a written equation between constructor terms at Q (KK-EQ-CTOR-NOCONF) where Q's written no-confusion sentence (its injectivity, or a written apart pair naming Q) and Q's written equations might hold together in no model. Every one of those facts is written: where they hold together the equation's value holds in every model, and where they do not the text has no model and a value is vacuously sound (OBLIGATIONS.md T3's Consequence). The mutant gives that value: at c4512, a no-model text with a [[p3]] record, its {c} stands beside the record (expect.ts P3_BESIDE), and at c4530, a text with a model, {c} is the end the head misses (its expectation waiver). So no program can kill it by value, and the guard is a P3 guard in the TIEP3 pattern, whose cut is a8's to rule on. The former reason (killer c4512, masked by the whole-text check injEqNoModel) lapsed when P3CUT and P3CUT2 removed that check."
 
 # CTORPREM3's gate on main (k-rust-a8's ruling (1) of 2026-12-02, a soundness fix closed forward).
 # c1615: t491's kompiled text, the finals done(idx(a, cons(inj(1), nil))) under the registry's default;
@@ -2774,3 +2745,37 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # no-junk sentence beside the KRYPTO hooks BN128Add and BN128Mul, and c5645 at the subsort axiom of
 # CellCell below its Map cell collection's sort. P3CUT takes those checks out of kore.k's run. On the
 # merge of main both controls hold, so kink-flow reported the waivers lapsed and they are removed.
+
+# P3CUT4 (2026-12-10): the four mutants of the no-junk set-aside's read-sentence classifier, read only
+# through njReadsAt inside the split gate (rule [t423-condnf-nojunk-generated]). Wherever one changes
+# the answer the head's gate holds the no-junk sentence as bearing and answers the ticket
+# KK-WAVE0-L3-UNSTATED, and kink kills no mutant on a program whose baseline is a ticket: reason class
+# ticket-baseline. Before P3CUT (whole-text no-model checks) and P3CUT4 (the apart rule's model tests)
+# their killers were nomodel controls, whose ends now accept a value (OBLIGATIONS.md T3).
+[[waiver]]
+check = "mutation"
+mutation = "c10reads-nojunk-onepoint-self"
+cites = "kk:t746-definedness-equality-membership"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only adds an acceptance to the set-aside's classifier, so wherever it changes the answer it turns the head's ticket into a value. At native/controls/c5670-p3cut4-gen-self-in-exists (an outside soundness control with a model) the mutant, applied to kore.k by hand, answers the split's conditioned list {a /\\ not b, c /\\ ceil(a /\\ b)}, which the document refutes (does-not-hold; its default end is {a}); the head answers the ticket there, so kink cannot kill it."
+
+[[waiver]]
+check = "mutation"
+mutation = "t396nj-dv-plain-kept"
+cites = "kk:t815-dv-outside-domain"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only adds an acceptance to the set-aside's classifier (a \\dv at a restricted sort with no domain values classed kept), so wherever it changes the answer it turns the head's ticket into a value. At native/controls/c5671-p3cut4-gen-dv-plain (an outside soundness control with a model) the mutant, applied to kore.k by hand, answers the split's conditioned list {a /\\ not b, c /\\ ceil(a /\\ b)}, which the document refutes (does-not-hold; its default end is {a}); the head answers the ticket there, so kink cannot kill it."
+
+[[waiver]]
+check = "mutation"
+mutation = "kdc2051-cell-inj-any"
+cites = "kk:t260-cell-collection-subsort"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only adds an acceptance to the set-aside (every read injection into a cell collection over S taken to leave the restriction closed, njCollInj), so wherever it changes the answer it turns the head's ticket into a value, a wrong one where the injection's values decide the split's fact beside the no-junk sentence, as c5670 and c5671 show for the classifier's other two acceptances. Its recorded killers (c4504, then c4994 since KILLERS2) are nomodel controls whose ends now accept a value. No control of its own shape is written (the coordinator's decision of 2026-12-10)."
+
+[[waiver]]
+check = "mutation"
+mutation = "c10reads2-nojunk-onepoint-depth1"
+cites = "kk:t745-propositional-connectives-quantifiers"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and a ticket is never a kill."

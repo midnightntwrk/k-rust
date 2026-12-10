@@ -33,10 +33,10 @@ kk:t836-written-facts-no-denotation (written facts demand, at the one applicatio
 {x1} and {x2} at the carrier the no-junk sentence confines to a's one element; its clause (i), reason
 (6i)'s second form, through the at-most part, which names this control), not by kk:t192-sort-no-constructor, which states only that a
 carrier is not empty (c3981's end.toml).
-What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
-start is read, at every valuation of Y, and answers nomodel(kk:t836-written-facts-no-denotation), the
-default end; section 4b's gate is not reached, so the gate mutations below answer the same here and this
-control no longer tells them apart (READINGS-BASELINE). Before CONDNFDECIDE:
+What kore.k answered from CONDNFDECIDE until the P3CUT series. Rule [t192-nojunk-one-collapse] decided
+the no model before the start was read, at every valuation of Y, and answered
+nomodel(kk:t836-written-facts-no-denotation), the default end; section 4b's gate was not reached
+(READINGS-BASELINE). Before CONDNFDECIDE:
 What kore.k answered. kore.k did not decide that the text has no model. r1's verdict at check(Y, z)
 varies by valuation, and rule [ng-split-verdict-varies] takes section 5b's gate with the same
 arguments as rule [t423-condnf-var-split], the whole List of sentences among them: the no-junk
@@ -45,12 +45,20 @@ but inj{E, D}'s one-value axiom, a read sentence at D at sort arguments, is no f
 covers (rule [t423-condnf-nojunk-readforms]), so the sentence is held as bearing and the ticket
 stands: kore.k answers the non-ground start's interim unsupported("KK-WAVE0-S2-NONGROUND"), which is
 not this end (FLOW.toml's waiver).
-What this control kills. The mutation ng-split-readforms-dropped-taken (MUTATIONS.toml) passes section
+Since the P3CUT series took the whole-text no-model checks out of kore.k's run (whether the text has a
+model is P3), section 4b's gate is reached again. Since P3CUT4 (2026-12-10) rule
+[t423-condnf-nojunk-apart] sets aside every unread no-junk sentence apart from the element closure,
+asking no base, count or read form (those establish only that a model exists, P3): the split is made
+and kore.k answers c2093's list, found under W2's predicate and other under its \not, a value that
+holds vacuously at this text with no model (OBLIGATIONS.md T3, "Consequence"), beside the [[p3]]
+record below.
+What this control killed. The mutation ng-split-readforms-dropped-taken (MUTATIONS.toml) passes section
 4b's gate no read sentences, so the read-forms test holds there whatever is read: taken, the sentence
 is set aside, the split is made and the answer is c2093's list, found under W2's predicate and other
-under its \not, a value where the end is no model. The mutations that drop the gate at section 4b
-(ng-split-gate-dropped-taken) or drop the read-forms test everywhere
-(t423-condnf-nojunk-readforms-dropped-taken) give the same list here.
+under its \not, a value where the end is no model. The mutation that drops the gate at section 4b
+(ng-split-gate-dropped-taken) gives the same list here, as did the one that dropped the read-forms
+test everywhere (t423-condnf-nojunk-readforms-dropped-taken, retired by P3CUT4). Since P3CUT4 kore.k
+answers that list itself, so this control tells neither mutation apart.
 '''
 
 [[end]]

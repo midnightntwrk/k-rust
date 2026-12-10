@@ -26,7 +26,7 @@
 #   apartness are written, so neither t400 nor a convention is added: nomodel {t836}. Without the
 #   sentences at D the text is c2093's, whose end is the list of found under W2's predicate and other
 #   under its \not.
-#   What kore.k answers (CONDNFGAPS; since UNSTG1 the whole-text check rule [t192-nojunk-apart-term]
+#   What kore.k answered (CONDNFGAPS; from UNSTG1 until the P3CUT series the whole-text check rule [t192-nojunk-apart-term]
 #   answers this end before any step, under the id kk:t192-sort-no-constructor before NJIDS; the
 #   paragraph records CONDNFGAPS's reading). kore.k does not decide that the text has no model. r1's verdict at check(Y, z)
 #   varies by valuation, and section 4b's split (rule [ng-split-verdict-varies]) takes section 5b's gate
@@ -35,9 +35,16 @@
 #   rule [t423-condnf-nojunk-count] holds it as bearing and the ticket stands: kore.k answers the
 #   non-ground start's interim unsupported("KK-WAVE0-S2-NONGROUND"), which is not this end (FLOW.toml's
 #   waiver).
-#   What this control kills. The mutation ng-split-gate-dropped-taken (MUTATIONS.toml) drops section 5b's
+#   Since the P3CUT series took the whole-text no-model checks out of kore.k's run (whether the text has a
+#   model is P3), section 4b's gate is reached again. Since P3CUT4 (2026-12-10) rule
+#   [t423-condnf-nojunk-apart] sets aside every unread no-junk sentence apart from the element closure,
+#   asking no base, count or read form (those establish only that a model exists, P3): the split is made
+#   and kore.k answers c2093's list, found under W2's predicate and other under its \not, a value that
+#   holds vacuously at this text with no model (OBLIGATIONS.md T3, "Consequence"), beside the [[p3]]
+#   record below.
+#   What this control killed. The mutation ng-split-gate-dropped-taken (MUTATIONS.toml) drops section 5b's
 #   unread-sentence gate from rule [ng-split-verdict-varies]: taken, the split is made and the answer is
-#   c2093's list, found under W2's predicate and other under its \not, a value where the end is no model.
+#   c2093's list, which kore.k now answers itself, so this control no longer tells it apart.
 
 [inputs]
 DEF = { "$file" = "c3982-condnfgaps-ng-nojunk-three-apart-nomodel.kore" }
