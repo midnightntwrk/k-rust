@@ -87,7 +87,8 @@ pub use implementation::{
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
-    Count, DEFAULT_PROJECTION, Direction, MaxRegression, Membership, MetricSection, MetricSource,
+    Count, DEFAULT_PROJECTION, Direction, DomainFloor, MaxRegression, Membership, MetricSection,
+    MetricSource,
     ProjectionDomain, ProjectionKind, ProjectionSection, RecordCell, Relation,
     UNRESOLVED_MEMBERSHIP, compare_cells, default_projection,
 };
@@ -164,6 +165,13 @@ pub struct FlowManifest {
     /// open where the baseline's complete run reads none. `false` without the key, under which
     /// every run, slot, key and verdict is the one before the key existed.
     pub run_determinacy: bool,
+    /// `[run] executed_cells_only`: under first-kill, a row's search under the projections stops
+    /// once a listed projection kills, and every other listed projection is judged on the cells
+    /// already run, `killed` or `not-judged`, never a status that says it is not killed
+    /// (README, "Kills under each projection"). `false` without the key, under which every run,
+    /// row and lock is the one before the key existed. In no digest, key or lock header: no run
+    /// of the definition reads it.
+    pub run_executed_cells_only: bool,
     /// `[stop]`: where every program's run ends besides its own end, when the manifest says;
     /// `None`: every run ends where its paths end.
     pub stop: Option<StopSection>,
@@ -1546,6 +1554,8 @@ pub struct ManifestFile {
     pub run_projections: Option<Vec<String>>,
     /// `[run] determinacy`, as [`FlowManifest::run_determinacy`].
     pub run_determinacy: bool,
+    /// `[run] executed_cells_only`, as [`FlowManifest::run_executed_cells_only`].
+    pub run_executed_cells_only: bool,
     /// `[stop]`, as [`FlowManifest::stop`], its rules as written.
     pub stop: Option<StopSection>,
     /// `[observe]`, as [`FlowManifest::observe`], its names as written.
@@ -1738,7 +1748,7 @@ impl ManifestFile {
             .transpose()?
             .unwrap_or_default();
         let record_cells = projection::record_cells(&projections);
-        let (run_projections, run_determinacy) = top
+        let (run_projections, run_determinacy, run_executed_cells_only) = top
             .get("run")
             .map(|value| {
                 run_section(
@@ -1747,7 +1757,7 @@ impl ManifestFile {
                 )
             })
             .transpose()?
-            .unwrap_or((None, false));
+            .unwrap_or((None, false, false));
         let mut coverage = top
             .get("coverage")
             .map(coverage)
@@ -1891,6 +1901,7 @@ impl ManifestFile {
             stop,
             observe,
             coverage,
+            run_executed_cells_only,
             implementations,
             checks,
             mutation_waivers,
@@ -1961,6 +1972,7 @@ impl ManifestFile {
             stop: self.stop,
             observe: self.observe,
             coverage: self.coverage,
+            run_executed_cells_only: self.run_executed_cells_only,
             implementations: self.implementations,
             checks: self.checks,
             mutation_waivers: self.mutation_waivers,
@@ -1987,7 +1999,8 @@ impl ManifestFile {
 /// `[owed]` or `[ruled]` (`name`) of a manifest in `directory` whose programs are `programs`
 /// ([`OwedSection`], [`RuledSection`]): `programs`, a path relative to the manifest's directory
 /// that stays inside it, of a list whose keys are `source` (nonblank) and `programs` (distinct
-/// ids, each a program of the flow).
+/// ids, each a program of the flow, written as the id or as `{ program = ID, why = WHY }`, the
+/// producer's nonblank reason for listing it, which kink does not read).
 fn program_list(
     section: &Table,
     name: &str,
@@ -2028,9 +2041,40 @@ fn program_list(
         .map(|program| (program.id.as_str(), program.scope))
         .collect::<BTreeMap<_, _>>();
     let mut listed = BTreeSet::new();
-    for (i, id) in ids.iter().enumerate() {
-        let Value::String(id) = id else {
-            return Err(refuse(format!("`programs[{i}]` is no string")));
+    for (i, entry) in ids.iter().enumerate() {
+        // An entry is the program's id, or a table of its id (`program`) and why the producer
+        // lists it (`why`, a nonblank string kink reads nothing from), so that a list's counts
+        // can be told apart by why.
+        let id = match entry {
+            Value::String(id) => id,
+            Value::Table(entry) => {
+                if let Some(other) = entry.keys().find(|k| *k != "program" && *k != "why") {
+                    return Err(refuse(format!(
+                        "`programs[{i}]`: unknown key `{other}`: an entry states `program` and \
+                         `why` alone"
+                    )));
+                }
+                match entry.get("why") {
+                    None => {}
+                    Some(Value::String(why)) if !why.trim().is_empty() => {}
+                    Some(_) => {
+                        return Err(refuse(format!(
+                            "`programs[{i}].why` must be a nonblank string"
+                        )));
+                    }
+                }
+                let Some(Value::String(id)) = entry.get("program") else {
+                    return Err(refuse(format!(
+                        "`programs[{i}].program` must be a program id"
+                    )));
+                };
+                id
+            }
+            _ => {
+                return Err(refuse(format!(
+                    "`programs[{i}]` is neither a program id nor a table of one"
+                )));
+            }
         };
         match known.get(id.as_str()) {
             None => {
@@ -2059,8 +2103,9 @@ fn program_list(
     })
 }
 
-/// `[run]`: its `projections` (`None` when absent), and its `determinacy` (`false` when absent;
-/// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it.
+/// `[run]`: its `projections` (`None` when absent), its `determinacy` (`false` when absent;
+/// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it, and
+/// its `executed_cells_only` (`false` when absent; [`FlowManifest::run_executed_cells_only`]).
 /// Each projection is a name of `projections` (the flow's
 /// projections, the implicit `default` included) that is no snapshot projection and no metric
 /// an implementation states, nonempty and without repeats. A snapshot projection relates an
@@ -2071,9 +2116,24 @@ fn program_list(
 fn run_section(
     value: &Value,
     projections: &[ProjectionSection],
-) -> Result<(Option<Vec<String>>, bool), ManifestError> {
+) -> Result<(Option<Vec<String>>, bool, bool), ManifestError> {
     let section = table(value, "run")?;
-    known_keys(section, "run", &["projections", "determinacy"])?;
+    known_keys(
+        section,
+        "run",
+        &["projections", "determinacy", "executed_cells_only"],
+    )?;
+    let executed_cells_only = match section.get("executed_cells_only") {
+        None => false,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "run.executed_cells_only",
+                "expected a boolean: true stops a first-kill row's search under the projections \
+                 at its first kill under one, and judges the others on the cells already run",
+            ));
+        }
+    };
     let determinacy = match section.get("determinacy") {
         None => false,
         Some(Value::Boolean(value)) => *value,
@@ -2085,7 +2145,7 @@ fn run_section(
         }
     };
     if !section.contains_key("projections") {
-        return Ok((None, determinacy));
+        return Ok((None, determinacy, executed_cells_only));
     }
     let listed = names(section, "run", "projections", "projection names")?;
     if listed.is_empty() {
@@ -2166,7 +2226,7 @@ fn run_section(
             ));
         }
     }
-    Ok((Some(listed), determinacy))
+    Ok((Some(listed), determinacy, executed_cells_only))
 }
 
 /// The projections of a flow that declares `declared`: those, or the one [`default_projection`]

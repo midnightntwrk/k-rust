@@ -39,9 +39,10 @@
 //! fact of the definition and the corpus.
 
 use crate::{
-    manifest::{FlowManifest, ManifestError, Membership},
+    manifest::{DomainFloor, FlowManifest, ManifestError, Membership},
     pattern::{KrsPatternPackages, PatternList, declared_patterns},
-    query::{HitCell, query_cells},
+    query::{HitCell, QueryFloor, query_cells},
+    search::PollFloor,
 };
 use serde_json::Value;
 use std::{collections::BTreeMap, path::Path, sync::Arc};
@@ -76,6 +77,22 @@ pub fn resolve(
     sources: PatternSources<'_>,
     cache: Option<&Path>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
+    resolve_under(manifest, sources, cache, QueryFloor::Own("corpus"))
+}
+
+/// [`resolve`], its chain runs' floor of polls taken as `floor` says; each resolved domain names
+/// the floor it was resolved under ([`DomainFloor`]).
+///
+/// # Errors
+///
+/// As [`resolve`]'s, and `--poll-floor corpus` refused where the result cache holds no current
+/// record of a program the selection leaves out.
+fn resolve_under(
+    manifest: &FlowManifest,
+    sources: PatternSources<'_>,
+    cache: Option<&Path>,
+    floor: QueryFloor<'_>,
+) -> Result<Option<FlowManifest>, ManifestError> {
     let behavioral = unresolved(manifest);
     if behavioral.is_empty() {
         return Ok(None);
@@ -90,7 +107,7 @@ pub fn resolve(
     };
     let mut resolved = vec![BTreeMap::<String, Membership>::new(); behavioral.len()];
     let mut asked_any = false;
-    let (document, _) = query_cells(manifest, &asked, cache, &mut |document, _, cells| {
+    let (document, _) = query_cells(manifest, &asked, cache, floor, &mut |document, _, cells| {
         asked_any = true;
         let rows = programs_by_id(document);
         for (slot, &index) in behavioral.iter().enumerate() {
@@ -135,6 +152,20 @@ pub fn resolve(
             }
         }
     });
+    if document["poll_floor"]["outcome"] == "refused" {
+        return Err(ManifestError::new(
+            "--poll-floor",
+            document["poll_floor"]["detail"].as_str().unwrap_or_default(),
+        ));
+    }
+    let resolved_floor = asked_any.then(|| DomainFloor {
+        poll_floor: document["poll_floor"].as_u64(),
+        over: match floor {
+            QueryFloor::Own(over) => over,
+            QueryFloor::Corpus(_) => "corpus",
+            QueryFloor::Given(_) => "given",
+        },
+    });
     if !asked_any {
         // The specification or the list was refused: no pattern was asked, and the command's
         // own admission refuses the specification as this one did.
@@ -164,6 +195,7 @@ pub fn resolve(
     for (slot, index) in behavioral.into_iter().enumerate() {
         if let Some(domain) = manifest.projections[index].domain.as_mut() {
             domain.resolved = Some(Arc::new(std::mem::take(&mut resolved[slot])));
+            domain.resolved_floor = resolved_floor;
         }
     }
     Ok(Some(manifest))
@@ -177,9 +209,10 @@ fn resolve_selected(
     keep: impl Fn(&crate::manifest::Program) -> bool,
     sources: PatternSources<'_>,
     cache: Option<&Path>,
+    floor: QueryFloor<'_>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
     if manifest.programs.iter().all(&keep) {
-        return resolve(manifest, sources, cache);
+        return resolve_under(manifest, sources, cache, floor);
     }
     let filtered = FlowManifest {
         programs: manifest
@@ -190,7 +223,7 @@ fn resolve_selected(
             .collect(),
         ..manifest.clone()
     };
-    let Some(resolved_filtered) = resolve(&filtered, sources, cache)? else {
+    let Some(resolved_filtered) = resolve_under(&filtered, sources, cache, floor)? else {
         return Ok(None);
     };
     let mut out = manifest.clone();
@@ -201,6 +234,7 @@ fn resolve_selected(
     {
         if let (Some(dst_domain), Some(src_domain)) = (&mut dst.domain, src.domain) {
             dst_domain.resolved = src_domain.resolved;
+            dst_domain.resolved_floor = src_domain.resolved_floor;
         }
     }
     Ok(Some(out))
@@ -224,27 +258,37 @@ pub fn resolve_for_verification(
         |program| program.scope.includes_verification(),
         sources,
         cache,
+        QueryFloor::Own("corpus"),
     )
 }
 
 /// Like [`resolve`], but resolves behavioral domains over only the named program `ids` (e.g. from
 /// `run --program` / `--programs-from`), so unselected programs never trigger baseline runs or
-/// pattern queries.
+/// pattern queries. The chain runs' floor of polls is the selection's, as the mutants' is, unless
+/// `poll_floor` (`run --poll-floor`) states the corpus's or a number.
 ///
 /// # Errors
 ///
-/// Same as [`resolve`].
+/// Same as [`resolve`], and `--poll-floor corpus` refused where the result cache holds no current
+/// record of a program the selection leaves out.
 pub fn resolve_for_ids(
     manifest: &FlowManifest,
     ids: &[String],
     sources: PatternSources<'_>,
     cache: Option<&Path>,
+    poll_floor: Option<PollFloor>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
+    let floor = match poll_floor {
+        None => QueryFloor::Own("selection"),
+        Some(PollFloor::Corpus) => QueryFloor::Corpus(manifest),
+        Some(PollFloor::Given(polls)) => QueryFloor::Given(polls),
+    };
     resolve_selected(
         manifest,
         |program| ids.iter().any(|id| id == &program.id),
         sources,
         cache,
+        floor,
     )
 }
 
