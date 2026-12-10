@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c5651-floatinf3-indeterminate-sum-quotient
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5651-FLOATINF3-INDETERMINATE-SUM-QUOTIENT"
+argument = '''
+The text: c5650-floatinf3-sum-quotient-negative-limits's, with the one rewrite axiom go =>
+c(add(Infinity, -Infinity), div(Infinity, Infinity)), every token binary64 (no suffix,
+domains.md:1484-1490, 1496). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of add or div.
+The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+float-infinity-token-order); under its rest kk:t849-float-arith-infinite-operand's points do not arise
+as stated ((4)). So t144 is open in the strict end and its default is recorded.
+The point. Infinity +Float -Infinity is +Float of two infinities of opposite signs, Infinity /Float
+Infinity /Float of two infinities: each is t849's point indeterminate ((3), (7): "Infinity +Float
+-Infinity and -Infinity +Float Infinity; ... Infinity /Float Infinity, ..."). x + y with x and y
+tending to opposite ends approaches every real value and either end; x / y with both tending to ends
+every value of the quotient's sign; the limit reasoning of (4) gives no value ((7)). Its readings:
+indeterminate-nan, a NaN of the operands' format whose datum no sentence names ((7), (9)), and
+unnamed-or-none. The registry decides indeterminate-nan (parameter float-arith-indeterminate).
+infinity-limit is no reading of this point.
+The steps and the strict end: as at c5650; the strict end is open on t144, t849 and t03.
+The default end. Under float-arith-indeterminate = indeterminate-nan and float-infinity-token-order =
+ends each application is one element, a NaN of binary64 whose datum no sentence names, written as the
+unnamed application, as c4521 writes its NaN and c5649 its own. Its operands are written in their one
+spelling: a token Infinity of one sign and format is one element under every reading of t144
+(t144-infinity-token-one-value, t90-infinity-token-spellings-one), and an end holds one spelling per
+element (a8's ruling of 2026-12-10, DECISIONS.md): [-]Infinity and the format's pNxM, the spelling
+kore.k gives a computed infinity. go's right side has a value, so t03's point does not arise:
+{c(add(Infinityp53x11, -Infinityp53x11), div(Infinityp53x11, Infinityp53x11))}.
+What this control tells. A gate that reads either pair as infinite-operand writes an infinity, a value
+no reading names; one that holds the tokens as written ("Infinity", "-Infinity") writes another
+pattern of the same element, against the ruling's one spelling. The unnamed application is also what
+unnamed-or-none writes where it gives a value, so this control does not tell indeterminate-nan from it.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lbladd{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11")), Lbldiv{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("Infinityp53x11")))']
+defaults = { float-arith-indeterminate = "indeterminate-nan", float-infinity-token-order = "ends" }

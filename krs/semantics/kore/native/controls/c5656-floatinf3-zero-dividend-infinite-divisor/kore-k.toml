@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5656-floatinf3-zero-dividend-infinite-divisor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5653-floatinf3-infinite-divisor's, the one rewrite axiom go => c(div(0.0, -Infinity),
+#   div(-0.0, Infinity), div(-0.0, -Infinity)), every literal binary64 (no suffix, domains.md:1484-1490).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go and of every c-term, and none of div.
+#   The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+#   float-infinity-token-order); under its rest kk:t849-float-arith-infinite-operand's points do not arise
+#   as stated ((4)). The literal -0.0 is the zero below 0 under kk:t290-float-literal-neg-zero's decided
+#   written-sign (registry parameter float-zero-literal-sign); under its other reading the literal is the
+#   zero 0.0 and the second and third quotients change sign. So t144 and t290 are open in the strict end
+#   and their defaults are recorded.
+#   The point. Each is /Float of a zero dividend by an infinity: t849's point infinite-divisor, which takes
+#   "a finite x, a zero included" ((3), (5)). At a zero x, x / y is 0 at every real y. Its readings:
+#   limit-signed-zero (the zero of the product of the operands' signs: "at a zero x, the side is the
+#   product of the zero's side and the divisor's sign", so 0.0 /Float -Infinity is -0.0),
+#   limit-positive-zero (0.0 of the format at every pair) and unnamed-or-none. The registry decides
+#   limit-signed-zero (parameter float-arith-infinite-divisor). Under it 0.0 /Float -Infinity and
+#   -0.0 /Float Infinity are -0.0, and -0.0 /Float -Infinity is 0.0, each of binary64.
+#   The steps and the strict end: as at c5653; the strict end is open on t144, t290, t849 and t03.
+#   The default end. Under the defaults below the three applications are -0.0, -0.0 and 0.0 of binary64,
+#   go's right side has a value, and t03's point does not arise: {c(-0.0p53x11, -0.0p53x11, 0.0p53x11)},
+#   each value in its one spelling (as kore.k writes a zero, fZeroDv and floatDv).
+#   What this control tells. c5653 has no zero dividend; this one pins the zero dividend at the same rule
+#   (t849-infinite-divisor-signed-zero). limit-positive-zero gives 0.0 at the first and second arguments
+#   (t849-infinite-divisor-positive-zero-taken); a gate that reads the dividend's sign alone gives 0.0 at
+#   the first and -0.0 at the third; each is a value against the default's.
+
+[inputs]
+DEF = { "$file" = "c5656-floatinf3-zero-dividend-infinite-divisor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5656-FLOATINF3-ZERO-DIVIDEND-INFINITE-DIVISOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

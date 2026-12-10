@@ -881,7 +881,7 @@ labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 entry = "kk:t145-float-arith-two-formats"
 parameter = "float-arith-mixed-formats"
 reading = "kk:t145-float-arith-two-formats#some-value"
-labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
+labels = ["KORE-NATIVE.t145-mixed-formats-some-value", "KORE-NATIVE.t145-infinity-pair-some-value"]
 
 # N3EQ (kore.k, FLOATSLICE, fArithInf): +Float, -Float, *Float and /Float at an infinity beside a
 # number or a second infinity of one format, at the pairs of t849's point infinite-operand, are the
@@ -896,6 +896,32 @@ parameter = "float-arith-infinite-operand"
 point = "infinite-operand"
 reading = "kk:t849-float-arith-infinite-operand/infinite-operand#infinity-limit"
 labels = ["KORE-NATIVE.t849-infinite-operand-limit"]
+
+# N3EQ3 (kore.k, FLOATINF, fArithInf): t849's other three points at one format. indeterminate and
+# zero-times-infinity are a NaN of the operands' format whose datum no sentence names (hNaNAny);
+# infinite-divisor is the zero of the operands' format of the product of the operands' signs
+# (fZeroOf). Controls: c5649 and c5651 (indeterminate), c5652 (zero-times-infinity), c5653
+# (infinite-divisor). At two formats t145's some-value (above) writes each as the unnamed application.
+[[default]]
+entry = "kk:t849-float-arith-infinite-operand"
+parameter = "float-arith-indeterminate"
+point = "indeterminate"
+reading = "kk:t849-float-arith-infinite-operand/indeterminate#indeterminate-nan"
+labels = ["KORE-NATIVE.t849-indeterminate-nan"]
+
+[[default]]
+entry = "kk:t849-float-arith-infinite-operand"
+parameter = "float-zero-times-infinity"
+point = "zero-times-infinity"
+reading = "kk:t849-float-arith-infinite-operand/zero-times-infinity#indeterminate-nan"
+labels = ["KORE-NATIVE.t849-zero-times-infinity-nan"]
+
+[[default]]
+entry = "kk:t849-float-arith-infinite-operand"
+parameter = "float-arith-infinite-divisor"
+point = "infinite-divisor"
+reading = "kk:t849-float-arith-infinite-operand/infinite-divisor#limit-signed-zero"
+labels = ["KORE-NATIVE.t849-infinite-divisor-signed-zero"]
 
 # KDFOLLOWB (kore.k, FLOATSLICE, fDivZero and fArith; q-floatm's measured row, policy per-case): /Float
 # at a zero divisor is, at a nonzero dividend, the infinity of the quotient's sign, the token kore.k
