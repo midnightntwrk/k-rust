@@ -291,7 +291,7 @@ fn binder_and_body(sentence: &mut Sentence) -> (&mut Variable, &mut Pattern) {
 }
 
 #[test]
-fn the_set_and_map_cell_collection_forms_match_and_nothing_else_in_the_fixture() {
+fn the_set_map_and_list_cell_collection_forms_match_and_nothing_else_in_the_fixture() {
     let definition = cell_collection_definition();
     let verdicts = verdicts(&definition);
     let matched = verdicts
@@ -304,6 +304,7 @@ fn the_set_and_map_cell_collection_forms_match_and_nothing_else_in_the_fixture()
         [
             ("set-collection", Some(Erratum::T446)),
             ("map-collection", Some(Erratum::T446)),
+            ("list-collection", Some(Erratum::T446)),
         ]
     );
     assert_eq!(Erratum::T446.id(), "kk:t446-cell-collection-nojunk-erratum");
@@ -463,16 +464,16 @@ fn an_optional_cells_no_junk_is_not_the_erratum() {
     assert_eq!(matching(&definition, &sentence), None);
 }
 
-/// A `List` cell collection's no-junk is not the erratum (t446 (4)): t405 (5)'s test is stated at
-/// `SET.Set` and `MAP.Map` only, and leaves `LIST.List` to kk:t207-hook-result-sort. The sort is
-/// a collection that holds the `<item>` cells all the same: its parts, read as a `Set`'s, pass,
-/// with the instance sort `ItemCell`, while the t405 (5) test itself does not hold of it.
+/// A `List` cell collection's no-junk is the erratum (t446 [ruling.kore] (1), since f6a79f93bb):
+/// t405 (5)'s reader's test tells a `List` collection's sort (t813), with the instance sort
+/// `ItemCell`, though (5)'s convention, which [`cell_collection_sort`] asks after, is stated at
+/// `SET.Set` and `MAP.Map` only.
 #[test]
-fn a_list_cell_collections_no_junk_is_not_the_erratum() {
+fn a_list_cell_collections_no_junk_is_the_erratum() {
     let definition = cell_collection_definition();
     assert_eq!(
         matching(&definition, &labelled(&definition, "list-collection")),
-        None
+        Some(Erratum::T446)
     );
     let parts = cell_collection_parts(&definition, "SortItemCellList").unwrap();
     assert_eq!(parts.hook, CellCollectionHook::List);
@@ -481,7 +482,7 @@ fn a_list_cell_collections_no_junk_is_not_the_erratum() {
     assert!(!cell_collection_sort(&definition, "SortItemCellList"));
     assert_eq!(
         cell_collection_instance_sort(&definition, "SortItemCellList"),
-        None
+        Some(&sort("SortItemCell"))
     );
     let list = collections(&definition)
         .into_iter()

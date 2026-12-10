@@ -2895,7 +2895,6 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#7: Lbly" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#7: SortYCell{}, Lbly" },
-  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C2774-LISTCELL-T446-LIST-NOJUNK-DROPPED#24: inj, SortYCell{}, SortYL{}" },
 ]
 
 [[program]]

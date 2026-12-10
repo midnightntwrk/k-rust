@@ -33,8 +33,8 @@ pub enum Erratum {
     /// `c(x, e())` and `c(e(), x)` are both `x`, so `c` is not one way.
     T100,
     /// kk:t446-cell-collection-nojunk-erratum, [ruling.kore] (1): the one-step no-junk sentence
-    /// `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the sort `Y` of a `Set` or
-    /// `Map` cell collection, `C` its instance sort, scoped by kk:t405-hook-attribute
+    /// `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the sort `Y` of a `Set`, `Map`
+    /// or `List` cell collection, `C` its instance sort, scoped by kk:t405-hook-attribute
     /// [ruling.kore] (5)'s test of a cell collection's sort. It states that every element of `Y`
     /// is the injection of one instance. K's text states what the elements of `Y` are, the
     /// finite collections of instances built from the unit, the element and the concatenation,
@@ -286,16 +286,17 @@ pub fn set_concatenation_idempotency<'d>(
 ///
 /// - `inj` is the symbol declared with `sortInjection{}()`: the applied symbol's one declaration
 ///   carries that attribute, whatever its name;
-/// - `Y` is a sort applied to no arguments, declared with `hook{}("SET.Set")` or
-///   `hook{}("MAP.Map")`, that passes kk:t405-hook-attribute [ruling.kore] (5)'s test of a cell
-///   collection's sort ([`cell_collection_sort`]);
-/// - `C` is that test's instance sort ([`cell_collection_instance_sort`]).
+/// - `Y` is a sort applied to no arguments, declared with `hook{}("SET.Set")`, `hook{}("MAP.Map")`
+///   or `hook{}("LIST.List")`, that passes kk:t405-hook-attribute [ruling.kore] (5)'s reader's
+///   test of a cell collection's sort, which tells a `List` collection's sort too (t813);
+/// - `C` is that test's instance sort ([`cell_collection_instance_sort`]): the argument sort of
+///   `Y`'s element for `SET.Set` and `LIST.List`, its second for `MAP.Map`.
 ///
 /// Not this form (t446 [ruling.kore] (4)): an optional cell's no-junk, whose sort carries no
-/// collection hook and whose `\or` has the absent cell as a further operand; a `List` cell
-/// collection, which kk:t405-hook-attribute leaves to kk:t207-hook-result-sort; a sentence at
-/// `Y` with any further disjunct; and a sentence of the same meaning in another form. Each of
-/// those stays in the theory with what it states.
+/// collection hook and whose `\or` has the absent cell as a further operand; a sentence at `Y`
+/// with any further disjunct; and a sentence of the same meaning in another form. Each of those
+/// stays in the theory with what it states. (Until BOUNDALIAS a `List` cell collection's
+/// sentence was read as not this form, after t446 (1)'s reading before f6a79f93bb.)
 fn cell_collection_injection_no_junk(declarations: &Declarations<'_>, sentence: &Sentence) -> bool {
     let definition = declarations.definition;
     let Sentence::Axiom {
