@@ -15,24 +15,34 @@
 #   (7). Under rest fr(a) is an element of K or none per interpretation, and where none,
 #   kk:t03-applied-rule-blocks's readings part as well; under hook-carries fr is the library operation's
 #   graph at the declared sorts. The strict end is open on both.
-#   The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
-#   (kcore/open-points.toml; its reason, at FFI.free: "Where it does not [declare N below SortKItem], an
-#   element of N is no argument of the operation, the graph holds no pair, and the application has no
-#   value") and rule-blocks-with-undefined-result's applied-blocks. The library operation takes a KItem to
-#   .K (kk:t778-ffi-hooks-ffitype (2)), and no sentence makes a, an element of N, a KItem; so the graph at
-#   (N) : K holds no pair at a. K's text states the operation's value, so the point is not silent, and
-#   the absence of a pair is the absence of a value. fr(a) has no value, c(fr(a)) denotes nothing
-#   (kk:t10-fn-innermost (2)), go's rule applies and gives no successor under applied-blocks, and go has
-#   no final: the end {} (kore.k section 11, KKWORLD, [t207-free-not-kitem-no-value]).
+#   The end under the registry's decided defaults, hook-at-declared-sort's hook-carries and
+#   rule-blocks-with-undefined-result's applied-blocks. Under hook-carries fr is the library operation at
+#   its declared signature, its arguments taken at the declared sorts: at an argument sort at which K's
+#   text does not state the hook, the description's value is carried to the declared sort's elements
+#   (kk:t207-hook-result-sort's hook-carries reading; k-rust-a8, 2026-12-11, DEEPREVIEW Q21 (c)). #free's
+#   one value sentence, "The function returns `.K`" (ffi.md:178; kk:t778-ffi-hooks-ffitype (2)), names
+#   no condition on its argument, so carried to N it gives .K at every element of N, a among them,
+#   whether or not N is below KItem. The arity is #free's own, one argument, so nothing of
+#   [ruling.kore] (2)'s arity sentence (DEEPREVIEW Q15) bears. So fr(a) is dotk{}()
+#   (kk:t104-kseq-attributes; kore.k section 11, KKWORLD, [t207-free-not-kitem-unit], then
+#   [t778-ffi-free-unit]), one element, and c(fr(a)) is c(dotk()), one element; applied-blocks does not
+#   bear, no application on the way having no value. go's rule applies at go, and c(dotk()) is its one
+#   successor, final (kk:t06-final-configuration). The end is that one final, as at c3579.
+#   Before DEEPREVIEW Q21 this end was {}, argued from a registry sentence alone (kcore/open-points.toml,
+#   now struck): "an element of N is no argument of the operation, the graph holds no pair, and the
+#   application has no value". No sentence of K's text states that absence, and hook-carries takes the
+#   argument at the declared sort.
 #   What this control tells. t207-free-not-kitem-rest-taken, rest's reading at (7), gives the residual
-#   c(fr(a)); that is not {}. Before FFIFREE kore.k answered the ticket KK-T207-FFI-FREE-SIG here.
+#   c(fr(a)); that is not c(dotk()). t207-free-not-kitem-no-value-taken, no value at an argument sort
+#   outside KItem (the answer before Q21), gives go no successor, {}. Before FFIFREE kore.k answered the
+#   ticket KK-T207-FFI-FREE-SIG here.
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 #   A rewrite axiom whose left side's head the run reaches writes c; under readings of the open points above at which that rule applies, such a term is at the end.
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
-#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below. (STRICTSWEEP wrote this paragraph while the default end was {}, where no c-term was at the end; since Q21 the default run reaches c(dotk()), and the same three points part it.)
 
 [inputs]
 DEF = { "$file" = "c3580-ffifree-t207-free-not-kitem-none.kore" }
@@ -41,4 +51,4 @@ MODULE = "C3580-FFIFREE-T207-FREE-NOT-KITEM-NONE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
