@@ -220,6 +220,8 @@ pub(crate) fn run_session(
             .map(|program| program.id.clone())
             .collect::<BTreeSet<_>>()
     });
+    // The corpus's manifest, whose left-out programs `--poll-floor corpus` reads the records of.
+    let corpus = manifest;
     let narrowed;
     let manifest = match &selection {
         Some(ids) => {
@@ -437,6 +439,31 @@ pub(crate) fn run_session(
         None
     };
     let mut inputs = inputs.session(&spec);
+    // `--poll-floor corpus`: the floor of polls is the corpus's, so the largest baseline polls of
+    // the counting programs the selection leaves out are read from their stored result records,
+    // before any baseline of the selection runs. No program runs for it: where a record is
+    // absent the run refuses, naming the programs, and judges nothing.
+    let left_out_floor = match (options.poll_floor, &outside) {
+        (Some(PollFloor::Corpus), Some(outside)) => {
+            let left_out = corpus
+                .programs
+                .iter()
+                .filter(|program| outside.contains(&program.id))
+                .collect::<Vec<_>>();
+            match crate::results::stored_rows(&spec, corpus, &mut inputs, &runner, &cache, &left_out)
+            {
+                Ok(rows) => rows
+                    .iter()
+                    .filter(|row| row.counts())
+                    .filter_map(|row| row.record.as_ref()?["polls"].as_u64())
+                    .max(),
+                Err(absent) => {
+                    return (annotated(floor_refused(&absent, options.schedule)), false);
+                }
+            }
+        }
+        _ => None,
+    };
     // A stored result is never a timeout, so no cached row needs a re-run here: a
     // program whose baseline timed out was run live by this command's results update.
     let update = crate::results::update_results_with(
@@ -541,7 +568,12 @@ pub(crate) fn run_session(
     // programs judged by their ruling (`[ruled]`) count, so the floor is taken before they leave
     // O, and no mutant's bound of polls moves with the list; they join the waived ones, in
     // `FLOW.toml`'s order.
-    let floor = poll_floor(&candidates);
+    // A selection's floor is its own unless `--poll-floor` states the corpus's (the selection's
+    // and the left-out programs' together) or a number.
+    let floor = match options.poll_floor {
+        Some(PollFloor::Given(polls)) => polls,
+        _ => poll_floor(&candidates).max(left_out_floor.unwrap_or(0)),
+    };
     let mut candidates = candidates;
     candidates.retain(|candidate| !ruled.contains(candidate.id));
     let waived_from = candidates.len();
@@ -1042,7 +1074,7 @@ pub(crate) fn run_session(
             }
             search.fill_projections(&mut row);
             if search.selection.is_some() {
-                on_selection(&mut row);
+                on_selection(&mut row, PollFloor::over(options.poll_floor, true));
             }
             row["action"] = json!(
                 front
@@ -1212,12 +1244,12 @@ pub(crate) fn run_session(
     // corpus's largest baseline polls.
     document["work_factor"] = json!(manifest.budget.work_factor);
     document["poll_floor"] = json!(search.floor);
-    // Over what the floor was taken: the corpus's comparable programs, or a selection's alone.
-    document["poll_floor_over"] = json!(if search.selection.is_some() {
-        "selection"
-    } else {
-        "corpus"
-    });
+    // Over what the floor was taken: the corpus's counting programs, a selection's alone, or
+    // the number `--poll-floor` gave (`given`).
+    document["poll_floor_over"] = json!(PollFloor::over(
+        options.poll_floor,
+        search.selection.is_some()
+    ));
     if let Some(part) = &list_part {
         document[crate::compose::SELECTION] = part.clone();
     }
@@ -2058,6 +2090,32 @@ pub fn selection_conflict(
     None
 }
 
+/// The document of a selection's run that `--poll-floor corpus` refuses: the result cache holds
+/// no current record of the programs `absent`, which the selection leaves out, so the corpus's
+/// floor is not known without running them. Its `poll_floor` says so in place of a floor
+/// (`{outcome: "refused", over: "corpus", absent, detail}`); `programs_selected` names the
+/// selection, as on any document of a selection's run.
+fn floor_refused(absent: &[String], schedule: ScheduleMode) -> Value {
+    let detail = format!(
+        "--poll-floor corpus reads the stored baseline of every program the selection leaves out, \
+         and the result cache holds no current record of {} of them: {}; run their baselines \
+         (run --baselines-only) or give --poll-floor N",
+        absent.len(),
+        absent.join(", ")
+    );
+    let mut document = mutation_list_refused(&detail, schedule);
+    if let Some(object) = document.as_object_mut() {
+        object.remove("mutation_list");
+    }
+    document["poll_floor"] = json!({
+        "outcome": "refused",
+        "over": "corpus",
+        "absent": absent,
+        "detail": detail,
+    });
+    document
+}
+
 /// The run document of a run whose selection of programs is refused
 /// ([`program_selection`]): it names the schedule and the refusal (`programs_selected: {outcome:
 /// "refused", detail}`), and has no specification and no mutation row, since the selection is
@@ -2219,9 +2277,11 @@ fn expand_try_killers(
 /// row, with reason [`NO_SELECTED_PROGRAM`]. A `timeout` or
 /// `unknown` that rests on the mutant's runs of the selected programs (`executed` lists some) is
 /// [`UNDECIDED_ON_SELECTION`] for the same reason, with the status those runs give as
-/// `selected_status` and its reason kept; one decided before any program runs (a mutant-scope
-/// failure, whose `executed` is empty) is the mutation's own and stays.
-pub(super) fn on_selection(row: &mut Value) {
+/// `selected_status`, its reason kept, and `undecided_at` naming the floor of polls its runs were
+/// bounded under (`undecided at the selection floor`, or the `corpus` or `given` one of
+/// `--poll-floor`, `floor_over`); one decided before any program runs (a mutant-scope failure,
+/// whose `executed` is empty) is the mutation's own and stays.
+pub(super) fn on_selection(row: &mut Value, floor_over: &str) {
     if row["status"] == "survived" {
         row["status"] = json!(NOT_KILLED_ON_SELECTION);
     } else if row["status"] == "error" && row["reason"] == "no-comparable-program" {
@@ -2236,6 +2296,7 @@ pub(super) fn on_selection(row: &mut Value) {
         if ran && (entry["status"] == "timeout" || entry["status"] == "unknown") {
             entry["selected_status"] = entry["status"].take();
             entry["status"] = json!(UNDECIDED_ON_SELECTION);
+            entry["undecided_at"] = json!(format!("undecided at the {floor_over} floor"));
         }
     };
     undecided(row);

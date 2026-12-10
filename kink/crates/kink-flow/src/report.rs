@@ -782,9 +782,11 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
         }
         crate::search::UNDECIDED_ON_SELECTION => {
             "nothing to do for the selection's verdict: no selected program killed it and some \
-             selected program's run of the mutant did not decide (selected_status, reason, the \
-             cause of each executed program), and the run asked nothing of the corpus (a program \
-             left out may kill it); run without --program and --programs-from for its verdict"
+             selected program's run of the mutant did not decide at the run's floor of polls \
+             (undecided_at: the selection's floor unless --poll-floor gave the corpus's or a \
+             number; selected_status, reason, the cause of each executed program), and the run \
+             asked nothing of the corpus (a program left out may kill it); run without --program \
+             and --programs-from for its verdict"
         }
         "equivalent" if reason == Some(crate::search::VALID_CONDITION_REASON) => {
             "nothing can kill it: the edit only adds to a requires conditions that hold of every \

@@ -3266,6 +3266,76 @@ pub fn update_results(
 /// only what the document reads ([`ProgramRow::keep_judged_only`]). So what the command holds of
 /// a program past its job is the job's answer (its test and result, without coverage) until its
 /// row, then its row's `row`.
+/// `run --poll-floor corpus` on a selection: the rows of `programs` (the corpus's programs the
+/// selection leaves out, `manifest` the corpus's) as their stored result records give them, each
+/// made as [`update_results`] makes the row of a program whose record is current, so no program
+/// runs; or the ids of those whose current record is absent. A program kink rejects, or whose
+/// inputs are refused, has no baseline in any run and is the row such a run gives it, not an
+/// absent record.
+pub(crate) fn stored_rows<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    programs: &[&Program],
+) -> Result<Vec<ProgramRow>, Vec<String>> {
+    let execution = execution_digest(manifest, spec);
+    let store = Store::new(cache);
+    let directory = cache.join("results").join(execution.digest.to_string());
+    let context = ProgramContext {
+        spec_digest: spec_digest(manifest, &spec.loaded.files),
+        execution,
+        build: crate::evaluation::evaluation_identity().ok(),
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify: false,
+    };
+    let mut rows = Vec::new();
+    let mut absent = Vec::new();
+    let mut mismatches = Vec::new();
+    for program in programs {
+        let prepared = if program.rejected.is_some() {
+            None
+        } else {
+            match inputs.read(program) {
+                Err(refusal) => Some(PreparedProgram::Refused(None, refusal)),
+                Ok(case) => {
+                    let digest = program_digest(program, &case);
+                    let (key, path, stored) =
+                        stored_record(manifest, runner.depth(), &context, program, digest);
+                    if stored.is_none() {
+                        absent.push(program.id.clone());
+                        continue;
+                    }
+                    Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                        case: Some(case),
+                        digest,
+                        key,
+                        path,
+                        stored,
+                        first: true,
+                        outcome: None,
+                    })))
+                }
+            }
+        };
+        rows.push(program_row(
+            spec,
+            manifest,
+            inputs,
+            runner,
+            &context,
+            program,
+            &mut mismatches,
+            prepared,
+        ));
+    }
+    if absent.is_empty() { Ok(rows) } else { Err(absent) }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r, 's>(
     spec: &AdmittedSpec,

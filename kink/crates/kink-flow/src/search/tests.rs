@@ -1969,7 +1969,7 @@ mod jobs {
 fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
     let restated = |row: Value| {
         let mut row = row;
-        session::on_selection(&mut row);
+        session::on_selection(&mut row, "selection");
         row
     };
     let ran = json!([{"program": "p", "outcome": "unknown", "cause": "stack-stop"}]);
@@ -1986,9 +1986,14 @@ fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
         }));
         assert_eq!(row["status"], UNDECIDED_ON_SELECTION, "{row:#}");
         assert_eq!(row["selected_status"], status);
+        assert_eq!(row["undecided_at"], "undecided at the selection floor");
         assert_eq!(row["reason"], "work-budget");
         assert_eq!(row["projections"][0]["status"], UNDECIDED_ON_SELECTION);
         assert_eq!(row["projections"][0]["selected_status"], status);
+        assert_eq!(
+            row["projections"][0]["undecided_at"],
+            "undecided at the selection floor"
+        );
         assert_eq!(row["projections"][1]["status"], NOT_KILLED_ON_SELECTION);
         assert_eq!(row["projections"][2]["status"], "killed");
         assert!(row["projections"][2].get("selected_status").is_none());
