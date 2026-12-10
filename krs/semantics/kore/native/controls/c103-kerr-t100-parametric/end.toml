@@ -29,9 +29,12 @@ a dependence of t833's steps and not a statement of t100's.
 What this control tells. A reader that leaves the variant out as t100's erratum gives c98's end
 {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry
 gives nomodel({kk:t100-ctor-unit}) (kerr-parametric-read-as-fact); this end tells both from it.
-What kore.k computes. The end (KDKERRPARAM, 2026-12-01: rules t833-variant-b and
-t833-variant-states-no-model); before, the retired ticket KK-ERRATUM-PARAMETRIC (a8's ruling of
-2026-11-27, KERR-3, which named the silence t833 now rules).
+What kore.k computes. kore.k keeps the variant in the theory as the fact it states (t833 (3): the
+errata filter gives it no id), and
+decides no model existence since P3CUT2, which deleted the check that named this no model
+(t833-variant-states-no-model): the end is P3's, held by its [[p3]] record (RULED.toml, p3). Before
+KDKERRPARAM it answered the retired ticket KK-ERRATUM-PARAMETRIC (a8's ruling of 2026-11-27,
+KERR-3, which named the silence t833 now rules).
 '''
 
 [[end]]
