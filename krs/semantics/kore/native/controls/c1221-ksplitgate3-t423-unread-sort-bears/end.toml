@@ -19,7 +19,7 @@ disjoint, gives each one element and leaves e none but b's. So t400's point does
 The step at e. e is b's element, so b => a applies (kk:t02-step-successors [ruling.kore] (1) and
 (2)) and e steps to a's element. At a no rule applies: a is apart from b (written). So a is final,
 and the end is {a} in every model.
-What kore.k does here. Since FCTICKET (k-rust-a8's ruling of 2026-12-05) kore.k answers the
+What kore.k did here from FCTICKET to FCP3 (now: N1E below). Since FCTICKET (k-rust-a8's ruling of 2026-12-05) kore.k answered the
 interim unsupported("KK-WAVE0-L3-UNSTATED") under a FLOW.toml precision waiver (measured: krust
 krun of the kcompile of FCTICKET's kore.k, answer.ts --expect). Rule [forcedeq-pigeonhole] still
 reads the \forall axiom as t842's check reads a carrier bound (n = 2) and makes e and b one set ({a},
@@ -40,12 +40,11 @@ b and a under their meet, SPLITGATE3's measure), and since FCTICKET the gate is 
 to that ticket from FORCEDEQ to FCTICKET; since FCTICKET kore.k answers it itself and they leave the
 answer unchanged (by the rules, not run). Without the \forall axiom the text has the model
 {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final, and the end is that conditioned list.
-P3CUT5 (2026-12-10), measured (kink-flow run --full on c1221 with P3CUT5's kore.k): kore.k still
-answers KK-WAVE0-L3-UNSTATED here, but not from rule [t423-condnf-unread]. The mutants
-t423-condnf-unread-sort-dropped (the sort clause dropped) and unstg5-split-gate-dropped (the gate's
-unread test dropped whole) both answer the same ticket here, so this control kills neither. Which
-rule keeps the ticket is not identified. Their killer is native/controls/c5780-p3cut5-subsort-bound-decides,
-under KILLDOC.
+N1E (2026-12-10, measured; supersedes every "ticket" statement above): kore.k answers this end {a}
+by rules [forcedeq-pigeonhole] and [forcedeq-meet], recorded with no consistency test since FCP3
+(3ceb74db33). Sound: the written bound and a's written apartness from b and e put e and b in one
+element in every model, and whether the theory has a model is P3's; each rule's -dropped mutant
+answers KK-WAVE0-L3-UNSTATED here.
 '''
 
 [[end]]
