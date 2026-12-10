@@ -11,10 +11,11 @@
 // reads a final pattern at sort KorePattern and a module name at sort KoreId.
 //
 // For each program of slice 1 it writes the kink case document `kore-k.toml` beside the program,
-// which native/FLOW.toml reads: its inputs (DEF the text, PGM the start, MODULE the module whose
-// theory is read, READINGS the hypotheses) and the end it expects, `[expect] ends`, as the content
-// of kore.k's answer cell: `{ cells = { answer = "<content>" } }`, the answer cell holding that
-// content and every other cell left out.
+// which native/FLOW.toml reads (a legacy case's, native/LEGACY-FLOW.toml): its inputs (DEF the
+// text, PGM the start, MODULE the module whose theory is read, READINGS the hypotheses) and the end
+// it expects, `[expect] ends`, as the content of kore.k's answer cell:
+// `{ cells = { answer = "<content>" } }`, the answer cell holding that content and every other cell
+// left out.
 //   - texts/<id>/: every catalogue entry with `[ruling.kore].end` (../SCHEMA.md 2.3). Its text is
 //     the one `.kore` file of `[text].files`, its start `start.kore`, its module the text's one
 //     module.
@@ -1907,7 +1908,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     ? []
     : [`#`, `# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):`, ...p.argument.split("\n").map((l) => `#   ${l}`)];
   return [
-    `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
+    `# A kink case of the native kore.k (${p.id.startsWith(`${CASES_DIR}/`) ? "native/LEGACY-FLOW.toml" : "native/FLOW.toml"}): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
     ...(p.defaultMode && p.backend === undefined && p.argument === undefined && !p.decided ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
