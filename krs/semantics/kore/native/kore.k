@@ -10721,6 +10721,147 @@ module KORE-NATIVE
   syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
+  // A no-junk sentence whose generators' image is closed under every symbol that can give an element
+  // of its sort (N3S7, 2026-12-11; native/controls/c5770-n1c-t451-choice-inspected, KItem's no-junk
+  // sentence beside SET.choice). The property: \or{S}(D1, .., Dn) cannot decide a fact about ground
+  // terms where every way the text has of putting an element in S's carrier puts one of the
+  // generators' values there, and the sentences kore.k reads at S hold on those values alone. Then,
+  // as at [t423-condnf-nojunk-generated], take any model M of the other sentences and cut S's carrier
+  // to C, the generators' values at arguments in the cut carriers, and every collection sort over S
+  // to the collections of C's elements: each ground term keeps its value, so the fact the split rests
+  // on is the same fact in the cut model, which is a model of every sentence, this one with them. So
+  // the sentence adds no model's fact beyond the other sentences' and removes no model they have,
+  // and it does not bear (kk:t423-unstated-fact-conditional-end (6)(ii)). The rule above asks that
+  // every symbol of result S be a generator and that no sort lie below S; this rule widens both, each
+  // widening argued at the cut:
+  //   - A symbol hooked SET.choice or MAP.choice at the library's signature (chHookAt: (Set) : KItem,
+  //     (Map) : KItem, the element at KItem, (KItem, KItem) for a map) with S its result is no
+  //     generator and stays: its value at a collection is one of the collection's members (keys)
+  //     under every reading of kk:t451-collection-member-order ((1): a member, the same at every
+  //     occurrence; at the empty collection no value), and the members of a collection in the cut
+  //     collection sort lie in C. The restriction of a total order on S's carrier to C is one on C,
+  //     so the cut model's choice is still the least member under one order, t451's decided default
+  //     value-order (4), and least-first and greatest-first hold as before. The collection sort is
+  //     closed under its own unit, element and concatenation alone, as [listhole-nojunk-coll-closed]
+  //     asks (njCollClosed).
+  //   - A sort X below S (subBelow(X, S), the closed written relation of section 18) is admitted where
+  //     inj{X, S} is a generator of the sentence for every declared injection symbol (njInst at that
+  //     instance, NJINST): an injected element is then a generator's value, in C. Pairs of the
+  //     closure are asked as written ones are (kompile lists every sort below KItem in KItem's
+  //     sentence), so no triangle of kk:t399-inj-coherence-convention is relied on.
+  //   - A read sentence at S applying a generator's instance F{Ss} (the subsort axiom
+  //     \exists V:S. V = inj{X, S}(Y) among them) is covered: njInjIntoA's reason (an injection builds
+  //     elements of S no generator builds, CONDNFINJ) does not hold of a generator, whose values at
+  //     arguments in the cut carriers are C's by C's definition; and its one-value sentence at S,
+  //     \exists V:S. V = F{Ss}(X1, .., Xn) at distinct variables, is witnessed in the cut model by the
+  //     term itself, one element of C at every valuation into the cut carriers (njMcOneValGen). An
+  //     application of an injection that is no generator still fails, as at the rule above.
+  // The other conjuncts are the rule above's: S plain (finPlainSort: no hook fixes its carrier, no
+  // domain value), every other symbol at S a generator (njNoOther's walk), the collections over S
+  // closed (njCollClosed), every other read sentence at S of a covered form and witnessed (njFormOk,
+  // njOneWayOk, njOneValInst, njWit, njCollFree). The cut keeps C non-empty by a base whose
+  // arguments lie at sorts no set-aside cuts (njMcBase: a stated generator, as njBaseOne asks, applied
+  // at sorts each of which carries a hook that is no collection's, or at none): such a sort is no
+  // finPlainSort and no collection sort, so neither this rule nor the one above restricts it, and its
+  // carrier is M's, non-empty (kk:t192-sort-no-constructor (1)). So the cut composes with the cuts of
+  // the other sentences these rules set aside (the carriers cut together, the substructure the
+  // uncut carriers generate under the text's symbols): every element of S there is a generator's
+  // value or a member of a collection whose items came before it, so a generator's value, and S's
+  // part is not empty. At c5770 S's own no-junk sentence \or{S}(\exists X0. t(X0), u, \bottom) is
+  // set aside by the rule above, and the joint cut keeps it: S's carrier becomes t(C) and u.
+  // The rule takes only the sentences the rule above does not (its three tests read again, the
+  // second line of the guard), so the two are apart: where both would pass a sentence the rule above
+  // takes it, and its own mutant (unstg1-nojunk-generated-dropped) is told apart where it was.
+  // Alternative (MUTATIONS.toml t451-nojunk-member-closed-dropped): no such sentence set aside, kore.k
+  // before N3S7, which keeps c5770's KK-EQ-SILENT.
+  rule [t451-nojunk-member-closed]: njKeep(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
+    requires njAt(P) andBool intersectSet(njSortOf(P), Ss) =/=K .Set andBool elemMeets(I, Fs, Ss)
+             andBool notBool (njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P) andBool njReadsAt(Fu, At, Sy, P, As))
+             andBool njMcClosed(facts(Fu, Di, In, At, Sy), P)
+             andBool njMcReads(Fu, At, Sy, P, As)
+  syntax Bool ::= njMcClosed(Facts, KorePattern)                    [function, total, symbol(njMcClosed)]
+                | njMcBase(Facts, KoreSort, KorePatterns)           [function, total, symbol(njMcBase)]       // .., S, the disjuncts
+                | njMcFixed(Map, KorePattern)                       [function, total, symbol(njMcFixed)]      // attributes, a disjunct
+                | njMcFixedArgs(Map, KorePatterns)                  [function, total, symbol(njMcFixedArgs)]
+                | njMcFixedSort(Map, KoreSort)                      [function, total, symbol(njMcFixedSort)]
+                | njMcBelow(Set, KoreSort, Set, List, List)         [function, total, symbol(njMcBelow)]      // the facts' first Set, S, the generators, the lower sorts, the injections
+                | njMcLows(Set, KoreSort, Set, List, List)          [function, total, symbol(njMcLows)]
+                | njMcLowInjs(KoreSort, KoreSort, Set, List)        [function, total, symbol(njMcLowInjs)]    // X, S, the generators, the injections
+                | njMcNoOther(Map, Map, KoreSort, Set, List)        [function, total, symbol(njMcNoOther)]
+                | njMcNoOtherDecl(Map, Map, KoreSort, Set, KoreSymbolId, KItem, List) [function, total, symbol(njMcNoOtherDecl)]
+                | njMcReads(Set, Map, Map, KorePattern, List)       [function, total, symbol(njMcReads)]      // the facts' first Set, attributes, symbols, the sentence, the List
+                | njMcForms(Set, Map, Map, KoreSort, Set, List)     [function, total, symbol(njMcForms)]      // .., S, the generators, the List
+                | njMcReadBy(Bool, Set, Map, Map, KoreSort, Set, KorePattern) [function, total, symbol(njMcReadBy)]
+                | njMcOneValGen(KoreSort, Set, KorePattern)         [function, total, symbol(njMcOneValGen)]  // S, the generators, the sentence
+                | njMcInjInto(Map, KoreSort, Set, KorePattern)      [function, total, symbol(njMcInjInto)]    // symbols, S, the generators, a pattern
+                | njMcInjAll(Map, KoreSort, Set, List)              [function, total, symbol(njMcInjAll)]
+  rule njMcClosed(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => finPlainSort(At, S) andBool njMcBase(facts(Fu, Di, In, At, Sy), S, Ds)
+       andBool njMcBelow(Fu, S, njGens(Ds), pairLows(writtenPairs(At), .Set), injSymsIn(At, symIds(At)))
+       andBool njMcNoOther(At, Sy, S, njGens(Ds), symIds(At))
+       andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+  rule njMcClosed(_, _) => false [owise]
+  rule njMcBase(_, _, .KorePatterns) => false
+  rule njMcBase(facts(Fu, Di, In, At, Sy), S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
+    => (njBaseOne(facts(Fu, Di, In, At, Sy), S, D) andBool njMcFixed(At, D)) orBool njMcBase(facts(Fu, Di, In, At, Sy), S, Ds)
+  rule njMcBase(_, _, _) => false [owise]
+  rule njMcFixed(At, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njMcFixed(At, D)
+  rule njMcFixed(At, `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns)) => njMcFixedArgs(At, Xs)
+  rule njMcFixed(_, _) => false [owise]
+  rule njMcFixedArgs(_, .KorePatterns) => true
+  rule njMcFixedArgs(At, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => njMcFixedSort(At, T) andBool njMcFixedArgs(At, Xs)
+  rule njMcFixedArgs(_, _) => false [owise]
+  // a declared sort with no sort argument whose hook is no collection's
+  rule njMcFixedSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookOf(At, N) =/=String "" andBool notBool njCollHook(hookOf(At, N))
+    requires N in_keys(At)
+  rule njMcFixedSort(_, _) => false [owise]
+  rule njMcBelow(Fu, S:KoreSort, Gs:Set, Ls:List, Is:List)
+    => notBool sortHasBelow(S) in Fu orBool (Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))
+  rule njMcLows(_, _, _, .List, _) => true
+  rule njMcLows(Fu, S:KoreSort, Gs:Set, ListItem(X:KoreSort) Ls, Is:List)
+    => (notBool subBelow(X, S) in Fu orBool njMcLowInjs(X, S, Gs, Is)) andBool njMcLows(Fu, S, Gs, Ls, Is)
+  rule njMcLows(Fu, S:KoreSort, Gs:Set, ListItem(_) Ls, Is:List) => njMcLows(Fu, S, Gs, Ls, Is) [owise]
+  rule njMcLowInjs(_, _, _, .List) => true
+  rule njMcLowInjs(X:KoreSort, S:KoreSort, Gs:Set, ListItem(F:KoreSymbolId) L)
+    => njInst(F, `kore'Sorts`(X, `kore'Sorts`(S, .KoreSorts))) in Gs andBool njMcLowInjs(X, S, Gs, L)
+  rule njMcLowInjs(X:KoreSort, S:KoreSort, Gs:Set, ListItem(_) L) => njMcLowInjs(X, S, Gs, L) [owise]
+  // njNoOther's walk (njNoOtherDecl), a member choice at S passing beside a generator
+  rule njMcNoOther(_, _, _, _, .List) => true
+  rule njMcNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L) => njMcNoOtherDecl(At, Sy, S, Gs, D, Sy:Map [ D ] orDefault D, L)
+    requires D in_keys(Sy)
+  rule njMcNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njMcNoOther(At, Sy, S, Gs, L) [owise]
+  rule njMcNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId, Sd:SymDecl, L:List)
+    => (D in Gs orBool chHookAt(choiceOp(hookOf(At, D)), Sy, At, D)
+        orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")))))
+       andBool njMcNoOther(At, Sy, S, Gs, L)
+  rule njMcNoOtherDecl(At, Sy, S:KoreSort, Gs:Set, _, _, L:List) => njMcNoOther(At, Sy, S, Gs, L) [owise]
+  // njReadsAt's forms (njReadForms, njReadBy), a generator's instance covered
+  rule njMcReads(Fu, At, Sy, \or { S:KoreSort } ( Ds:KorePatterns ), As:List) => njMcForms(Fu, At, Sy, S, njGens(Ds), As)
+  rule njMcReads(_, _, _, _, _) => false [owise]
+  rule njMcForms(_, _, _, _, _, .List) => true
+  rule njMcForms(Fu, At, Sy, S:KoreSort, Gs:Set, ListItem(readSen(P:KorePattern, _)) L)
+    => njMcReadBy(njAtS(Sy, S, P), Fu, At, Sy, S, Gs, P) andBool njMcForms(Fu, At, Sy, S, Gs, L)
+  rule njMcForms(Fu, At, Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njMcForms(Fu, At, Sy, S, Gs, L) [owise]
+  rule njMcReadBy(true, Fu, At, Sy, S:KoreSort, Gs:Set, P:KorePattern)
+    => (njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njMcOneValGen(S, Gs, P)) andBool notBool njMcInjInto(Sy, S, Gs, P)
+       andBool njWitAt(true, At, Sy, S, P) andBool njCollFree(At, Sy, S, P)
+  rule njMcReadBy(false, Fu, At, Sy, S:KoreSort, _, P:KorePattern) => njReadBy(false, Fu, At, Sy, S, P)
+  rule njMcOneValGen(S:KoreSort, Gs:Set, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) ) ))
+    => T ==K S andBool njInst(F, `kore'Sorts`(A, As)) in Gs andBool distinctVars(Xs, .Set)
+  rule njMcOneValGen(S:KoreSort, Gs:Set, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
+                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, T) ) ))
+    => T ==K S andBool njInst(F, `kore'Sorts`(A, As)) in Gs andBool distinctVars(Xs, .Set)
+  rule njMcOneValGen(_, _, _) => false [owise]
+  // njInjIntoA's walk, an application of a generator's instance passed over
+  rule njMcInjInto(Sy, S:KoreSort, Gs:Set, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => (notBool njInst(F, Ss) in Gs andBool njInjAt(S, Sy:Map [ F ] orDefault F, Ss)) orBool njMcInjAll(Sy, S, Gs, patList(Ps))
+    requires F in_keys(Sy)
+  rule njMcInjInto(Sy, S:KoreSort, Gs:Set, P:KorePattern) => njMcInjAll(Sy, S, Gs, subPatterns(P)) [owise]
+  rule njMcInjAll(_, _, _, .List) => false
+  rule njMcInjAll(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L) => njMcInjInto(Sy, S, Gs, P) orBool njMcInjAll(Sy, S, Gs, L)
+  rule njMcInjAll(Sy, S:KoreSort, Gs:Set, ListItem(_) L) => njMcInjAll(Sy, S, Gs, L) [owise]
   rule njKeep(ListItem(U) Us, As:List, Fa, R) => ListItem(U) njKeep(Us, As, Fa, R) [owise]
   // One value of a symbol applied at sort arguments, at a witness sort other than S (NJPARAM;
   // k-rust-a8's ruling of 2026-12-02 00:20 on t423-condnf-nojunk-exists-inst-taken, which asks

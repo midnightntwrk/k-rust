@@ -4931,6 +4931,38 @@ misunderstanding = "SET.choice's (MAP.choice's) one value at a collection with a
   replace = '''  rule chGuardBy(W, itemsOk(_)) => W'''
 
 [[mutation]]
+id = "t451-nojunk-member-closed-dropped"
+misunderstanding = "N3S7: the rule t451-nojunk-member-closed is removed: a no-junk sentence whose generators' image is closed under every symbol that can give an element of its sort (a member choice, a listed injection from a sort below) is held as bearing on the split's fact, as if a sentence stating only that every element of S is a generator's value could decide whether one ground term meets another where every ground term at S already denotes a generator's value. By meaning it cannot: cutting S's carrier to the generators' image keeps every ground term's value and every other sentence (kk:t423-unstated-fact-conditional-end (6)(ii); kore.k's argument beside the rule). The edit makes the rule's guard false, kore.k before N3S7. native/controls/c5770-n1c-t451-choice-inspected kills it: KItem's no-junk sentence \\or{KItem}(\\exists Val:N. inj{N, KItem}(Val), \\bottom) beside ch hooked SET.choice; kore.k sets it aside and reaches the conditioned pair, the mutant keeps the gate's ticket KK-EQ-SILENT (kink-flow run --only, N3S7)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires njAt(P) andBool intersectSet(njSortOf(P), Ss) =/=K .Set andBool elemMeets(I, Fs, Ss)'''
+  replace = '''    requires false andBool njAt(P) andBool intersectSet(njSortOf(P), Ss) =/=K .Set andBool elemMeets(I, Fs, Ss)'''
+
+[[mutation]]
+id = "t451-nojunk-member-choice-dropped"
+misunderstanding = "N3S7: a symbol hooked SET.choice or MAP.choice at the library's signature whose result is S is counted as another symbol at S beside a no-junk sentence at S, as if choice could give an element outside the collection it chooses from (against kk:t451-collection-member-order (1): a member of the collection, under every reading). The edit is rule t451-nojunk-member-closed's njMcNoOtherDecl: the member choice no longer passes. native/controls/c5770-n1c-t451-choice-inspected kills it: ch : Set -> KItem at KItem's no-junk sentence; the mutant keeps the gate's ticket KK-EQ-SILENT where kore.k reaches the conditioned pair (kink-flow run --only, N3S7)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (D in Gs orBool chHookAt(choiceOp(hookOf(At, D)), Sy, At, D)'''
+  replace = '''    => (D in Gs'''
+
+[[mutation]]
+id = "t451-nojunk-below-listed-dropped"
+misunderstanding = "N3S7: a no-junk sentence at S with a sort below S is held as bearing even where every sort below S has its injection into S listed as a generator, as if an injected element could lie outside the generators' image when the injection is itself a generator. The edit is rule t451-nojunk-member-closed's njMcBelow: no sort may lie below S, as [t423-condnf-nojunk-generated] asks. native/controls/c5770-n1c-t451-choice-inspected kills it: N < KItem with inj{N, KItem} KItem's one generator; the mutant keeps the gate's ticket KK-EQ-SILENT where kore.k reaches the conditioned pair (kink-flow run --only, N3S7)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "  rule njMcBelow(Fu, S:KoreSort, Gs:Set, Ls:List, Is:List)\n    => notBool sortHasBelow(S) in Fu orBool (Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))"
+  replace = "  rule njMcBelow(Fu, S:KoreSort, _:Set, _:List, _:List)\n    => notBool sortHasBelow(S) in Fu"
+
+[[mutation]]
+id = "t451-nojunk-generator-read-dropped"
+misunderstanding = "N3S7: a read sentence at S applying a generator's instance F{Ss} (the subsort axiom's one-value sentence of inj{X, S}) is held uncovered beside S's no-junk sentence, as if the generator's values could lie outside the generators' image; njInjIntoA's reason (an injection builds elements of S no generator builds, CONDNFINJ) is read of a listed injection too. The edit is rule t451-nojunk-member-closed's njMcReadBy: the forms and the injection test of [t423-condnf-nojunk-readforms]. native/controls/c5770-n1c-t451-choice-inspected kills it: the subsort axiom N < KItem is a read one-value sentence of inj{N, KItem} at KItem; the mutant keeps the gate's ticket KK-EQ-SILENT where kore.k reaches the conditioned pair (kink-flow run --only, N3S7)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "  rule njMcReadBy(true, Fu, At, Sy, S:KoreSort, Gs:Set, P:KorePattern)\n    => (njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P) orBool njMcOneValGen(S, Gs, P)) andBool notBool njMcInjInto(Sy, S, Gs, P)"
+  replace = "  rule njMcReadBy(true, Fu, At, Sy, S:KoreSort, _:Set, P:KorePattern)\n    => (njFormOk(P) orBool njOneWayOk(Fu, P) orBool njOneValInst(Fu, Sy, S, P)) andBool notBool njInjIntoA(Sy, S, P)"
+
+[[mutation]]
 id = "t197-distinct-taken"
 misunderstanding = "kk:t197-overload-ctor's reading distinct is taken at a covered pair: the overload restriction is dropped and the family's productions build different terms everywhere, so a pattern of the general production Q is apart from a term of its more specific overload P (against the registry's decided default overload-equal, parameter overload-covered-arguments, OVLSLICE: P(t) is the element Q(.., inj(t), ..) at covered arguments, user_manual.md:387-389). The edit is rule [t197-overload-equal]'s right side, which becomes apart. native/controls/c380-ovl-covered-lower kills it: the start sumEI(a, v) against r = sumEE(X, Y) => c; under the default r applies at X = a, Y = inj(v) and the end is {c}; taken, r does not apply and the end is {sumEI(a, v)}, kore.k's answer before OVLSLICE [T197WRITTEN, 2026-12-04: the killer named here (c380-ovl-covered-lower) writes kore.txt:78's no-confusion and sumEI's one-value sentence beside the overload axiom, so it ends nomodel(kk:t836-written-facts-no-denotation) before any step (kore.k section 3b, ovlConfNoModel) under this mutant as under kore.k: it no longer kills it. Its twin without the written no-confusion, where t197/t407 still bear, is native/controls/c4531-t197written-twin-covered-lower (T197WRITTEN2); the recorded kill stands (the owner's MUTANTS rule), and the twin's own run checks that it reaches the edited rule.]"
 [[mutation.edit]]
