@@ -501,6 +501,7 @@ mod heavy {
     compiled_catalogue_sweep_of_residue: "residue.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_rulecondfail: "rulecondfail.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_scopeforge: "scopeforge.k" BOTH 0 / 1,
+    compiled_catalogue_sweep_of_scout: "scout.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_strictheat: "strictheat.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_strictness: "strictness.k" BOTH 0 / 1,
     compiled_catalogue_sweep_of_strictunary: "strictunary.k" BOTH 0 / 1,

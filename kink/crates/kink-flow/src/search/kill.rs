@@ -383,7 +383,9 @@ impl Search<'_, '_> {
             }
             // The preferred killer alone: no slice, but a heartbeat while it runs.
             let beat = self.progress.slice_started(0, 1, 1);
-            let alone = progress::with_heartbeat(beat, || self.call(generation, &[k], &target));
+            let alone = progress::with_heartbeat(beat, calls::programs_finished, || {
+                self.call(generation, &[k], &target)
+            });
             match alone {
                 (wall_ms, Err(error)) => {
                     calls.push((vec![k], json!("error"), wall_ms));
@@ -766,7 +768,9 @@ impl Search<'_, '_> {
                     .progress
                     .slice_started(done, live_order.len(), slice.len());
                 let (wall_ms, result) =
-                    progress::with_heartbeat(beat, || self.call(generation, &slice, target));
+                    progress::with_heartbeat(beat, calls::programs_finished, || {
+                        self.call(generation, &slice, target)
+                    });
                 self.mutant_ran = false;
                 wall_total += wall_ms;
                 let live = match result {
@@ -1766,7 +1770,9 @@ impl Search<'_, '_> {
             self.call_limit = (merged.is_none() && size < total).then_some(size);
             self.mutant_ran = merged.is_some();
             let (wall_ms, result) =
-                progress::with_heartbeat(beat, || self.call(generation, &call, target));
+                progress::with_heartbeat(beat, calls::programs_finished, || {
+                    self.call(generation, &call, target)
+                });
             self.call_limit = None;
             self.mutant_ran = false;
             if merged.is_some() {

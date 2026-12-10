@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5660-n1b-root-infinite-operand.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constructors go and c (of two F arguments), K-shaped as c4431-floatsup-t819-root-negative-zero
+#   writes go and c, with their one-value, no-confusion, injectivity and no-junk axioms, so
+#   kk:t400-ctor-functional's test leaves them out; rt hooked FLOAT.root at (F, I) : F, function{}() and no
+#   total{}(), as K's text declares rootFloat (domains.md:1607), with no one-value axiom; F hooked
+#   FLOAT.Float and I INT.Int. One rewrite axiom: go => c(rt(Infinity, 2), rt(-Infinity, 3)). Infinity and
+#   -Infinity are binary64's tokens (domains.md:1484-1490, 1496). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The operands. Which value each token names is kk:t144-float-comparisons's point: under its reading
+#   ends (registry parameter float-infinity-token-order, decided) Infinity names the value above every
+#   other of binary64 and -Infinity the one below; under its rest kk:t844-float-root-special-operands's
+#   point infinite-operand does not arise as stated. So t144 is open in the strict end.
+#   The two applications. rt(Infinity, 2) is Infinity at N = 2 >= 1, and rt(-Infinity, 3) is -Infinity at
+#   the odd N = 3 >= 1: both are t844's point infinite-operand ((4)). Its readings:
+#   - infinity-limit. For N >= 1 the Nth root is strictly increasing and unbounded on the positive reals,
+#     and at an odd N on all the reals, so its limit toward an end of the order is that end: rt(Infinity,
+#     2) is Infinity and rt(-Infinity, 3) is -Infinity, each of binary64, the operand's format.
+#   - unnamed-or-none. The text alone: per interpretation no value or one Float no sentence names.
+#   The registry decides infinity-limit (parameter float-root-infinite-operand).
+#   The steps and the strict end. Under infinity-limit both arguments are elements, go's one successor is
+#   c(Infinity, -Infinity), one element (c's one-value axiom), apart from go and matched by no left side,
+#   so final (kk:t06-final-configuration): {c(Infinityp53x11, -Infinityp53x11)}, written in the tokens'
+#   one spelling (kore.k's hInf; a8's ruling of 2026-12-10, one spelling per element). Under
+#   unnamed-or-none an application may have no value, where go's right side denotes nothing and
+#   kk:t03-applied-rule-blocks decides ({} under applied-blocks, {go} under undefined-rhs-does-not-block),
+#   or a value no sentence names. The strict end is open on t844, t144 and t03.
+#   The default end. Under the defaults recorded below both applications are values, so t03's point does
+#   not arise: {c(Infinityp53x11, -Infinityp53x11)}.
+#   What kore.k answers: rule t844-infinite-operand-limit (N1B) at both applications, that end.
+#   What this control tells. Under t844-infinite-operand-rest-taken (unnamed-or-none read by the
+#   declaration, the residual) kore.k gives c of the two applications under their \ceil, not this end; a
+#   reader that drops the sign of -Infinity at the odd root gives c(Infinity, Infinity).
+
+[inputs]
+DEF = { "$file" = "c5660-n1b-root-infinite-operand.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5660-N1B-ROOT-INFINITE-OPERAND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

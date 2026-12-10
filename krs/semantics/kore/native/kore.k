@@ -26621,6 +26621,16 @@ module KORE-NATIVE
   // probe t90-out-of-range-one-value-unread.
   rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _, _, _))) => noWhy
   rule litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
+  // A literal of a format with a field of 1 (fSome of ticketFloatFormat; N1B): kk:t141-float-thin-formats
+  // (settled) makes the format one like any other, at which a literal has a value (1478-1483; t141 (1),
+  // (2)), Infinity and NaN included, and a literal at or above the format's threshold has some value
+  // under both readings of t90's out-of-range-literal (as at t90-out-of-range-one-value). The reader
+  // has already parted the literal's form (fBody, fDec: a form t90 gives no value is dvLitNone), so
+  // the \dv is one element, which datum kore.k does not compute: its one-value fact needs no host.
+  // What needs the datum (a hook, a match of two such literals) keeps the format's ticket. Alternative:
+  // the format's ticket here too (kore.k before N1B), no value; c5666 pins the held end, and no probe
+  // is kept (on c5666 the mutant's run passes the work budget, so no program can kill it).
+  rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
   // ticketFloatRange) on either side: undecided, that literal's ticket against the other operand's (as
@@ -27557,27 +27567,33 @@ module KORE-NATIVE
   // overflow an infinity, an underflow a zero, neither F), and from the narrower one is F itself.
   // Dispatched by Bool (fRoundZ, fRoundBy), so each case is apart by its pattern.
   rule fRoundAt(fldNone, _, _, _) => hNoValueDecided
-  rule fRoundAt(fldTk(T), D, _, _) => fRoundTk(fNaNLit(D), T)
+  rule fRoundAt(fldTk(T), D, P, E) => fRoundTk(D, T, P, E)
   rule fRoundAt(fldHost, fVal(F), P, E) => fRoundZ(F ==Float 0.0, F, P, E)
   rule fRoundAt(fldHost, D, _, _) => hTicket(fTk(D)) [owise]
-  // A NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): "Round a floating-point number"
-  // (1579-1580) has no referent at a NaN, which is no number (1541), and no other sentence or decided
-  // row states roundFloat's value there (kk:t142-float-inexact-rounding rules numbers;
-  // kk:t143-float-special-operands's round-zero a zero). 1580-1582's "The resulting Float will yield
-  // the specified values" speaks of a result where one exists and states none. So only the declaration
-  // constrains the application: hDeclSilent, decided by the text's own one-value fact (section 9's
-  // declSilentEv). K declares roundFloat a function, not total (1609): at such a text t468's point
-  // (kk:t405-hook-attribute reason (14)), decided rest, the residual. Alternative: t468's any-member
-  // there, the unnamed application (t468-any-member-taken-round).
-  //   A declaration reading needs no format premise (FLOATNAN4, k-rust-a8's ruling (2) of 2026-12-01):
-  // at a NaN no sentence states the value whatever the target format, so a target format of positive
-  // fields the host does not compute (fldTk) takes the same reading at a NaN literal
-  // (t142-round-nan-declared-unhosted); a field of 0 or less is kk:t442's no value (fldNone, stated,
-  // above), and at any other operand the format's ticket stays.
-  syntax HVal ::= fRoundTk(Bool, String) [function, total, symbol(fRoundTk)]   // a NaN literal, the format's ticket
-  rule [t142-round-nan-declared]: fRoundAt(fldHost, fNaN(_, _), _, _) => hDeclSilent
-  rule [t142-round-nan-declared-unhosted]: fRoundTk(true, _) => hDeclSilent
-  rule fRoundTk(false, T) => hTicket(T)
+  // A NaN or an infinite operand at a target format of positive fields, by
+  // kk:t847-float-round-special-operands (N1B; before it, FLOATNAN3 read a NaN by the declaration),
+  // each point decided:
+  //   - nan-operand (roundFloat(NaN, 24, 8), roundFloat(NaNf, 53, 11), roundFloat(NaN, 2, 3)):
+  //     registry parameter float-round-nan-operand, decided nan-propagates. There is no number to
+  //     round, and a value that is no number, moved into a format, is carried on: a NaN of the target
+  //     format (P, E) whose datum no sentence names (hNaNAny; rules t847-nan-propagates and, at a
+  //     target format the host does not compute, t847-nan-propagates-unhosted: no host is asked).
+  //     Alternative: nan-no-value (t847-nan-no-value-taken).
+  //   - infinite-operand (roundFloat(Infinity, 24, 8), roundFloat(-Infinity, 2, 3)): registry
+  //     parameter float-round-infinite-operand, decided infinity-kept, under
+  //     kk:t144-float-comparisons's decided ends (float-infinity-token-order). An infinity's place is
+  //     the end of the order on its side, and the target format's infinity of that sign holds that
+  //     place, so no rounding arises: the infinity of the operand's sign in (P, E) (hInf; rules
+  //     t847-infinity-kept and t847-infinity-kept-unhosted). Alternative: unnamed-or-none
+  //     (t847-infinity-rest-taken).
+  // A field of 0 or less is kk:t442's no value (fldNone, stated, above), and at a literal kore.k does
+  // not compute the literal's or the format's ticket stays.
+  syntax HVal ::= fRoundTk(FDat, String, Int, Int) [function, total, symbol(fRoundTk)]   // the operand, the format's ticket, P, E
+  rule [t847-nan-propagates]: fRoundAt(fldHost, fNaN(_, _), P, E) => hNaNAny(P, E)
+  rule [t847-infinity-kept]: fRoundAt(fldHost, fInf(Neg, _, _), P, E) => hInf(Neg, P, E)
+  rule [t847-nan-propagates-unhosted]: fRoundTk(fNaN(_, _), _, P, E) => hNaNAny(P, E)
+  rule [t847-infinity-kept-unhosted]: fRoundTk(fInf(Neg, _, _), _, P, E) => hInf(Neg, P, E)
+  rule fRoundTk(_, T, _, _) => hTicket(T) [owise]
   rule [t143-round-zero-round-keeps-zero]: fRoundZ(true, F, P, E) => fZeroOf(signFloat(F), P, E)
   // The zero of a sign (negative) at a format the host computes, as kore.k writes a zero result whose
   // sign a rule decides: the positive one by kore.k (hPosZero), the negative one built on the host as
@@ -27821,8 +27837,8 @@ module KORE-NATIVE
   // at *Float and /Float (t849 (4)). kore.k writes that token (hInf), as at
   // t143-zero-divisor-signed-limits, asking the host only for a number's sign (rule
   // t849-infinite-operand-limit). A past-range literal held as fInf by fArg (t90's
-  // overflow-to-infinity) is the same infinity, so the same point. What keeps the infinity ticket
-  // (lane N3EQ3, 2026-12-10) The entry's other three points, each decided (t849's [[default]]s, under
+  // overflow-to-infinity) is the same infinity, so the same point. Since
+  // lane N3EQ3 (2026-12-10) the entry's other three points, each decided (t849's [[default]]s, under
   // t144's ends), are read too:
   //   - indeterminate ((7): Infinity +Float -Infinity and its sign variants, Infinity -Float Infinity
   //     and -Infinity -Float -Infinity, the four quotients of two infinities), decided indeterminate-nan
@@ -27843,8 +27859,19 @@ module KORE-NATIVE
   // application (hUnnamed), as t145-mixed-formats-some-value writes it at two numbers (rule
   // t145-infinity-pair-some-value). Its operands are written in their one spelling (dvValue,
   // t90-infinity-token-canonical-spelling: a8's ruling of 2026-12-10, one spelling per element).
-  // What keeps the infinity ticket (fArithInf's owise), a precision gap, no value: an infinite
-  // dividend by a zero, t143's point zero-divisor ((3)), whose decided row speaks of a nonzero number.
+  // An infinite dividend by a zero (N1B) is t143's point zero-divisor, which t849 (3) leaves to t143.
+  // Its decided row float-zero-divisor (policy per-case) picks signed-limits at every nonzero dividend,
+  // "finite or infinite" in the row's own words: x divided by a number tending to 0 from the zero's
+  // side grows without bound with the quotient's sign, and an infinity is a nonzero end of the order
+  // under t144's ends, so the value is the infinity of the operands' format whose sign is the product
+  // of the operands' signs (Infinity /Float -0.0 is -Infinity; rule
+  // t143-zero-divisor-infinite-dividend, as t143-zero-divisor-signed-limits writes a finite
+  // dividend's). With that point a value, each of the five points has one at one format, so t145's
+  // some-value reads every two-format infinity pair as the unnamed application (no guard: Infinity
+  // /Float 0.0f is one Float none names, as 1.0 /Float 0.0f is at t145-mixed-formats-some-value).
+  // Alternatives: t143-infinite-dividend-rest-taken, t143-infinite-dividend-sign-dividend-taken and
+  // t145-zero-divisor-infinity-ticket-taken. fArithInf is reached only at a pair fInfPair admits, and
+  // its rules cover each point at one format and every point at two, so it has no owise.
   // Alternatives: t849-infinite-operand-rest-taken, t849-indeterminate-rest-taken,
   // t849-zero-times-infinity-held-zero-taken, t849-infinite-divisor-positive-zero-taken and
   // t145-infinity-pair-rest-taken, each a reading of its point the registry did not decide; and the
@@ -27884,8 +27911,8 @@ module KORE-NATIVE
   rule [t849-indeterminate-nan]: fArithInf(true, ipIndet, _, A, _) => hNaNAny(fDatP(A), fDatE(A))
   rule [t849-zero-times-infinity-nan]: fArithInf(true, ipZeroInf, _, A, _) => hNaNAny(fDatP(A), fDatE(A))
   rule [t849-infinite-divisor-signed-zero]: fArithInf(true, ipDivisor, _, A, B) => fZeroOf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))
-  rule [t145-infinity-pair-some-value]: fArithInf(false, P, _, _, _) => hUnnamed requires P =/=K ipZeroDivisor
-  rule fArithInf(_, _, _, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule [t143-zero-divisor-infinite-dividend]: fArithInf(true, ipZeroDivisor, _, A, B) => hInf(fDatNeg(A) =/=Bool fDatNeg(B), fDatP(A), fDatE(A))
+  rule [t145-infinity-pair-some-value]: fArithInf(false, _, _, _, _) => hUnnamed
   // A NaN literal as either operand, the other a datum kore.k holds of the same format (fNaNOne), but a
   // NaN dividend at a zero divisor of its format (t143-zero-divisor-nan-dividend, below: t143's
   // zero-divisor point, which kk:t837-float-arith-nan-operand (5) leaves those two quotients to):
@@ -28477,6 +28504,21 @@ module KORE-NATIVE
   // expFloat, sinFloat, cosFloat and atanFloat at a finite nonzero binary64 operand
   // (t725-nonzero-nearest-even, above) and atan2Float at an irrational angle of binary64
   // (t532-irrational-angle-nearest-even, below) reach the datum since FLOATSUP.
+  //   N1B, kk:t848-float-log-tan-asin-acos-special-operands, which takes the four's non-finite
+  // operands of binary64, each point decided:
+  //   - nan-operand (logFloat(NaN), tanFloat(NaN), asinFloat(NaN), acosFloat(NaN), the NaN of
+  // binary64): registry parameter float-transcendental-nan-operand, decided nan-propagates. The operand
+  // is no number, and a value that is no number is carried on: a NaN of binary64 whose datum no
+  // sentence names (hNaNAny; rule t848-nan-propagates). Alternative: nan-no-value
+  // (t848-nan-no-value-taken).
+  //   - log-infinity (logFloat(Infinity) of binary64): registry parameter float-log-infinity, decided
+  // infinity-limit, under kk:t144-float-comparisons's decided ends (float-infinity-token-order). The
+  // natural logarithm is strictly increasing and unbounded on the positive reals, so its limit toward
+  // the top end is that end: Infinity of binary64 (hInf; rule t848-log-infinity-limit, at fPartOf,
+  // which knows the hook). Alternative: unnamed-or-none (t848-log-infinity-rest-taken).
+  // t848 (5)'s silences with no reading (logFloat(-Infinity), tanFloat, asinFloat and acosFloat at
+  // either infinity) keep the declaration reading below (rule t531-infinity-declared), and a NaN of
+  // another format, which t848 (8) leaves, keeps FLOATNAN's:
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states a value (t531
   // (6) lists a NaN operand as not ruled; kk:t824-float-log-tan-asin-acos-operands (9) likewise), so
   // only the declaration constrains the application: rule t531-nan-declared answers hDeclSilent, which
@@ -28488,7 +28530,8 @@ module KORE-NATIVE
   syntax HVal ::= fPart(Float, FDat) [function, total, symbol(fPart)]   // the operand of value 0's image, the operand
   rule [t531-zero-sign-unnamed]: fPart(A, fVal(F)) => hZeroAny(53, 11) requires fB64(F) andBool F ==Float A
   rule fPart(A, fVal(F)) => hTicket(ticketFloatPointUnread()) requires notBool (fB64(F) andBool F ==Float A)
-  rule [t531-nan-declared]: fPart(_, fNaN(_, _)) => hDeclSilent
+  rule [t848-nan-propagates]: fPart(_, fNaN(53, 11)) => hNaNAny(53, 11)
+  rule [t531-nan-declared]: fPart(_, fNaN(N, M)) => hDeclSilent requires notBool (N ==Int 53 andBool M ==Int 11)
   rule [t531-infinity-declared]: fPart(_, fInf(_, _, _)) => hDeclSilent
   rule fPart(_, fSome(T)) => hTicket(T)
   rule fPart(_, fMaybe(T)) => hTicket(T)
@@ -28507,6 +28550,7 @@ module KORE-NATIVE
   rule lxIn(fxAsin, F) => absFloat(F) <=Float 1.0
   rule lxIn(fxAcos, F) => absFloat(F) <=Float 1.0
   rule fPartOf(X, fVal(F)) => fPartAt(lxIn(X, F), X, F) requires fB64(F) andBool F =/=Float lxZero(X)
+  rule [t848-log-infinity-limit]: fPartOf(fxLog, fInf(false, 53, 11)) => hInf(false, 53, 11)
   rule fPartOf(X, D) => fPart(lxZero(X), D) [owise]
   rule [t824-irrational-nearest-even]: fPartAt(true, X, F) => fNear(lxHost(X, F))
   rule [t824-off-domain-declared]: fPartAt(false, _, _) => hDeclSilent
@@ -28817,14 +28861,32 @@ module KORE-NATIVE
   //     maxFloat is a function, so the application is one element of the two, the text naming none:
   //     the unnamed application hUnnamed (rule t821-one-value-datum-unnamed), never the host's datum,
   //     nor an order of formats, which no sentence states.
-  // A NaN and a token are not ruled (t523 (5), t814 (7), t821 (7)). A token beside a number: the
-  // token's ticket. A NaN literal as either operand, the other a datum kore.k holds (fNaNPair; FLOATNAN,
-  // k-rust-a8's ruling of 2026-11-30): no sentence states the value, so only the declaration constrains
-  // it: rule t523-nan-declared answers hDeclSilent, decided by the text's own one-value fact (section
-  // 9's declSilentEv). K declares maxFloat and minFloat functions, not total (1622-1623): at such a text
-  // t468's point (t405 (14)), decided rest, the residual. Alternative: t468's any-member there, the
-  // unnamed application (t468-any-member-taken-maxmin). Dispatched by
-  // Bool (fMaxMinBy, fMaxMinZ, fMaxMinZZ, fMaxMinTwo, fMaxMinNan), so no two rules overlap.
+  // A NaN and a token are not ruled by t523 (5), t814 (7) or t821 (7); at two operands of one format
+  // kk:t846-float-max-min-special-operands takes them (N1B), each point decided:
+  //   - nan-operand (a NaN literal beside a held datum of the same format, fNaNOne: maxFloat(NaN, 1.0),
+  //     maxFloat(NaN, Infinity), maxFloat(NaN, NaN)): registry parameter float-max-min-nan-operand,
+  //     decided nan-propagates. A NaN is ordered with nothing (1636-1638), so no operand is at least as
+  //     high as the other, and a value that is no number is carried on: a NaN of the operands' format
+  //     whose datum no sentence names (hNaNAny; rule t846-nan-propagates). Alternative: nan-no-value
+  //     (t846-nan-no-value-taken).
+  //   - infinite-operand (an infinity, no NaN, one format, fInfOne: maxFloat(Infinity, 1.0),
+  //     minFloat(-Infinity, -0.0)): registry parameter float-max-min-infinite-operand, decided
+  //     order-extends, under kk:t144-float-comparisons's decided ends (float-infinity-token-order).
+  //     The ends are in the order, so the maximum (minimum) is the operand at least as high (low) as
+  //     both, that operand itself, with no rounding and no choice of format (t523 (2), (3)): the
+  //     operand of the larger (smaller) rank fRk, the infinities at +1 and -1 and a number at 0
+  //     (rule t846-infinite-operand-order-extends; two infinities of one sign are one datum, so either
+  //     operand). Alternatives: unnamed-or-none (t846-infinite-operand-rest-taken), the first operand
+  //     whatever the order (t846-infinite-operand-first-operand-taken).
+  // A NaN beside a datum of another format (fNaNPair, not fNaNOne) is t846 (8)'s not-ruled pair (the
+  // format question is t821's and t145's kind): no sentence states the value, so only the declaration
+  // constrains it (FLOATNAN, k-rust-a8's ruling of 2026-11-30): rule t523-nan-declared answers
+  // hDeclSilent, decided by the text's own one-value fact (section 9's declSilentEv). K declares
+  // maxFloat and minFloat functions, not total (1622-1623): at such a text t468's point (t405 (14)),
+  // decided rest, the residual. Alternative: t468's any-member there, the unnamed application
+  // (t468-any-member-taken-maxmin). A token beside a number of another format, or beside a literal
+  // kore.k does not compute: the ticket. Dispatched by Bool (fMaxMinBy, fMaxMinZ, fMaxMinZZ,
+  // fMaxMinTwo, fMaxMinSp, fMaxMinNan), so no two rules overlap.
   // Alternatives: t814-zero-beside-number-unnamed-taken, t814-zero-sign-by-value-taken,
   // t814-one-zero-twice-unnamed-taken, t814-two-zeros-ordered-taken; t821-common-format-taken and
   // t523-two-formats-called (the host at two formats, t821 (6)'s common format), t821-values-differ-unnamed-taken,
@@ -28835,8 +28897,23 @@ module KORE-NATIVE
                 | fMaxMinZZ(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinZZ)] // one sign, max
                 | fMaxMinTwo(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinTwo)] // two formats: one value, the second operand
   rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)
-  rule fMaxMin(_, A, B) => fMaxMinNan(fNaNPair(A, B), A, B) [owise]
-  syntax HVal ::= fMaxMinNan(Bool, FDat, FDat) [function, total, symbol(fMaxMinNan)]   // a NaN operand beside a held datum, the operands
+  rule fMaxMin(Max, A, B) => fMaxMinSp(fNaNOne(A, B), fInfOne(A, B), Max, A, B) [owise]
+  syntax HVal ::= fMaxMinSp(Bool, Bool, Bool, FDat, FDat) [function, total, symbol(fMaxMinSp)]   // t846's nan-operand, its infinite-operand, max, the operands
+                | fDatHV(FDat)                           [function, total, symbol(fDatHV)]      // a number or an infinity, as the value it is
+  syntax Bool ::= fInfOne(FDat, FDat)                    [function, total, symbol(fInfOne)]     // an infinity beside a number or an infinity, one format
+  rule fInfOne(A, B) => fRankable(A) andBool fRankable(B) andBool (isFInf(A) orBool isFInf(B))
+                        andBool fDatP(A) ==Int fDatP(B) andBool fDatE(A) ==Int fDatE(B)
+  rule fDatHV(fVal(F)) => hFloat(F)
+  rule fDatHV(fInf(Neg, N, M)) => hInf(Neg, N, M)
+  rule fDatHV(D) => hTicket(fTk(D)) [owise]
+  rule [t846-nan-propagates]: fMaxMinSp(true, _, _, A, _) => hNaNAny(fDatP(A), fDatE(A))
+  syntax HVal ::= fMaxMinPick(Bool, FDat, FDat)         [function, total, symbol(fMaxMinPick)] // the first operand picked, the operands
+  rule [t846-infinite-operand-order-extends]: fMaxMinSp(false, true, Max, A, B)
+    => fMaxMinPick(Max ==Bool (fRk(A) >=Int fRk(B)), A, B)
+  rule fMaxMinPick(true, A, _) => fDatHV(A)
+  rule fMaxMinPick(false, _, B) => fDatHV(B)
+  rule fMaxMinSp(false, false, _, A, B) => fMaxMinNan(fNaNPair(A, B), A, B)
+  syntax HVal ::= fMaxMinNan(Bool, FDat, FDat) [function, total, symbol(fMaxMinNan)]   // a NaN operand beside a held datum of another format, the operands
   rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hDeclSilent
   rule fMaxMinNan(false, A, B) => hTicket(tLess(fTk(A), fTk(B)))
   rule [t523-max-host]: fMaxMinBy(true, true, X, Y)  => hFloat(maxFloat(X, Y))
@@ -28893,13 +28970,28 @@ module KORE-NATIVE
   // a field below 1 (fFmtTk; floatDv's \dv read back by that reader; fField), as at fArith.
   rule fRoot(fVal(F), _) => hTicket(ticketFloatForm()) requires precisionFloat(F) <Int 1 orBool exponentBitsFloat(F) <Int 1
   rule fRoot(D, _) => hTicket(fTk(D)) [owise]
-  // A NaN literal (FLOATNAN3, k-rust-a8's ruling (a) of 2026-12-01): t522 (6) lists a NaN operand as
-  // not ruled, and "the Nth root" names nothing at what is no number (1541); no decided row reads
-  // rootFloat at a NaN. So only the declaration constrains the application: hDeclSilent, decided by
-  // the text's own one-value fact (section 9's declSilentEv). K declares rootFloat a function, not
-  // total (1607): at such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the
-  // residual. Alternative: t468's any-member there, the unnamed application (t468-any-member-taken-root).
-  rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hDeclSilent
+  // A NaN or an infinite operand, which t522 (6) and kk:t819-float-root-off-domain (9) leave unruled,
+  // by kk:t844-float-root-special-operands (N1B), each point decided:
+  //   - nan-operand (a NaN literal and N >= 1: rootFloat(NaN, 2), rootFloat(NaNf, 3)): registry
+  //     parameter float-root-nan-operand, decided nan-propagates. There is no number to take the root
+  //     of, and a value that is no number is carried on: a NaN of the operand's format whose datum no
+  //     sentence names (hNaNAny; rule t844-nan-propagates). Alternative: nan-no-value
+  //     (t844-nan-no-value-taken).
+  //   - infinite-operand (Infinity and N >= 1, or -Infinity and an odd N >= 1): registry parameter
+  //     float-root-infinite-operand, decided infinity-limit, under kk:t144-float-comparisons's decided
+  //     ends (float-infinity-token-order). The Nth root is strictly increasing and unbounded on the
+  //     positive reals, and at an odd N on all the reals, so its limit toward an end is that end: the
+  //     infinity of the operand's sign and format (hInf; rule t844-infinite-operand-limit).
+  //     Alternative: unnamed-or-none (t844-infinite-operand-rest-taken).
+  // t844's silences with no reading stay as they were: a NaN at N <= 0 (FLOATNAN3, k-rust-a8's ruling
+  // (a) of 2026-12-01: only the declaration constrains the application, hDeclSilent, decided by the
+  // text's own one-value fact in section 9's declSilentEv; at K's declaration, function and not total
+  // (1607), t468's point, decided rest, the residual; alternative t468-any-member-taken-root), and an
+  // infinity at N <= 0 or -Infinity at an even N (the infinity's ticket, the owise rule above).
+  rule [t844-nan-propagates]: fRoot(fNaN(P, E), N) => hNaNAny(P, E) requires N >=Int 1
+  rule [t522-root-nan-declared]: fRoot(fNaN(_, _), N) => hDeclSilent requires N <Int 1
+  rule [t844-infinite-operand-limit]: fRoot(fInf(Neg, P, E), N) => hInf(Neg, P, E)
+    requires N >=Int 1 andBool (notBool Neg orBool N %Int 2 ==Int 1)
   // A zero operand and N >= 1 (FLOATSUP, 2026-12-03): the root of 0 is 0, the value both zeros have
   // (1638), so the one question is which zero, kk:t819-float-root-off-domain's point (readings
   // operand-sign and exact-value-sign, registry parameter float-root-zero-sign, decided
