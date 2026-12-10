@@ -5,6 +5,7 @@
 # the unit's sort by a written subsort, in c5182's wrapper form, the c-term at a rewrite axiom's left
 # side): the module whose theory is read, the end, and the argument for it from the entries' rulings.
 # Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+# The directory keeps its name from the end it argued until ENTRIES5 (2026-12-11), the ticket KK-UNIT-SHAPE.
 module = "C5235-UNITSUB-T100-INJ-SHAPE-REWRITE-LHS-TICKET"
 argument = '''
 The text (a bare :N is a line of c5235-unitsub-t100-inj-shape-rewrite-lhs-ticket.kore): sorts T, U and P;
@@ -23,35 +24,72 @@ counterpart are well sorted, both sides of c's result sort T. (2)(ii) names this
 T with e : T, T < U): there K's text states no form of the law and no entry holds the point (kore.k's
 ticket KK-UNIT-SHAPE names it). (2)(i), where the attribute states nothing, is only where no argument
 sort of c is, or is above, the operand's or the unit's sort (c5152, the same declaration with no subsort).
-The point parts the end. Where the right unit law through inj holds, a has an element u (:16), inj{T,U}(u)
-and inj{T,U}(e()) are one element each (:21, :15), and the law at K := u makes c(inj{T,U}(a()),
-inj{T,U}(e())) a's set {u}: r's left side and the start denote one set, the start steps to found
-(kk:t02-step-successors [ruling.kore] (2), (3)), its only successor, final (:23;
-kk:t06-final-configuration), and the finals are {found} (under kk:t396-ctor-attribute-alone's default
-constructors-unless-equated c heads the law's equation, so it is stated apart from no constructor; a
-model: T = {u, z}, a = {u}, e = {z}, U = inj(T), c(inj(x), inj(z)) = c(inj(z), inj(x)) = {x},
-c(inj(u), inj(u)) = {u}, P = {check(u), check(z), q}, found = {q}). Where no law holds, c heads no
-equation and under that default is a constructor of T with no confusion, so c(inj{T,U}(a()),
-inj{T,U}(e())) shares no element with a(), check is one way, r's left side shares no element with the
-start, and the finals are {check(a())} (the term model). These two are not every side of the point: a
-one-sided law is a (ii) form too. No entry rules which holds, so no catalogue end is stated here.
-The conditioned list is not the end either. kk:t423-unstated-fact-conditional-end's conditioned end is
-the end where the theory does not decide the fact and no convention and no reading adds a sentence that
-does; here the fact, whether c(inj{T,U}(a()), inj{T,U}(e())) and a() share an element, is exactly what
-the convention's law of t100 (2)(ii)'s open point would decide.
-The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
-(native/TICKETS.toml, family KK-UNIT), as at native/controls/c1343-t100-unit-shape-one-law-sorted: it
-names that undecided point. A value end, {found} or {check(a())}, takes a side no entry takes.
-What this probes. The matcher at r's left side meets c(inj(a()), inj(e())) against the start's a(), two
-heads. A reader that takes the shape for (i) decides c a constructor heading no equation, fails r at the
-head and answers {check(a())}: a wrong value, since where the law holds the finals are {found}. One that
-marks c as equated (unitOther) and then splits on the apart fact as if no convention could decide it
-answers the conditioned list: not the end argued here, but no wrong value. Its finals are guarded by
-whether r's left side and the start share an element, which is r's own applicability, so the list
-denotes the finals in every model of the text (OBLIGATIONS.md T3), and a convention the point may
-adopt only narrows those models; it is true on every side of the point (native/FLOW.toml waives it as
-precision).
+What no sentence decides. Write L for r's left side check(c(inj{T,U}(a()), inj{T,U}(e()))). Whether the
+start check(a()) and L share an element turns on whether c(inj{T,U}(a()), inj{T,U}(e())) and a() do,
+check being one element at each argument (:18). No written sentence relates c, a or e (:23 speaks of
+check and found). The right unit law through inj would make c(inj{T,U}(a()), inj{T,U}(e())) a's set, but
+it is t100 (2)(ii)'s open point, which no entry holds. Under kk:t396-ctor-attribute-alone's decided
+default constructors-unless-equated, c is a law cell (t396's statement, rule 5's pattern (c): a unit{}()
+of another shape where some form of the unit law is well sorted, t100 (2)(ii)), so the attribute states
+neither c's injectivity nor c apart from a. So the text with the decided defaults states neither side of
+the meet.
+The finals in every model. Take the count readings under which the one-value sentences :15-:19 are
+whole (the count, below). Then the start check(a()) is one element p and L is one element. In a model
+where p is L's element, r applies at p and gives p the one successor q, found's element
+(kk:t02-step-successors [ruling.kore] (2), (3)); q is in no rule's left side, r being the one rule and
+found apart from every check-term (:23), so q is final (kk:t06-final-configuration), and p is not. In a
+model where p is not L's element, no rule applies at p, so p is final and is the one final. So in every
+model the finals are exactly what the two patterns
+\and{SortP{}}(Lblcheck{}(Lbla{}()), \not{SortP{}}(L)) and
+\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Lbla{}()), L)))
+denote together: the first is p where p is not L's element and nothing where it is, the second q where
+check(a()) and L meet and nothing where they do not, a predicate denoting the whole carrier or nothing
+(../SCHEMA.md 2.3, CONDNF). The derivation reads :15-:19, :23 and r, and no fact of c.
+Why this list is the end, and not a ticket. ../SCHEMA.md 2.3, "Which list an assignment gives": the
+strict end is the most decided list that the theory with no open point decided fixes, and it is open on
+each point where the meaning of that list moves with the point's reading. The list above holds in every
+model of the text whichever side of the meet a model takes, so it holds in every model of each theory
+that decides the meet: a decision of t100 (2)(ii) that adds the right unit law through inj narrows the
+models to those where p is L's element, where the list denotes {found}; a reading of t396 that states c
+apart from a (no-confusion and constructors-for-sort do, whatever sentences stand) narrows the models to
+those where p is not L's element, where the list denotes {check(a())}. Each such theory fixes a more decided list, and the list above holds in every one of its
+models, so none of those points parts the end (2.3, "Naming alone parts nothing", the same rule at a
+fact a reading decides). And no more decided list is fixed with neither side decided: the text with the
+decided defaults has a model of each side. Where the meet holds: T = {u, z}, a = {u}, e = {z},
+U = inj(T), c(inj(x), inj(z)) = c(inj(z), inj(x)) = {x}, c(inj(u), inj(u)) = {u}; P = {check(u),
+check(z), q}, check injective, found = {q}; every written sentence holds, a and e are apart, T's no
+junk holds (u is a, z is e) and c, a law cell, has no fact of t396 stated against the law; the finals are
+{found}. Where it fails: the term model, c free, where c(inj{T,U}(a()), inj{T,U}(e())) is a c-term
+apart from a; the finals are {check(a())}. So the meet is the one fact the finals turn on. So the conditioned list is a value, the end of the text: the ticket
+KK-UNIT-SHAPE, which names an undecided point the run would need, is not, since the run needs no
+decision of that point. (The earlier document argued the ticket because the list's guard is exactly the
+fact (2)(ii)'s point would decide; a guard that a decision would settle, in every model correctly, is no
+reason to withhold the list.)
+The count (as at native/controls/c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step;
+native/tools/countopen.ts, rule 1). found is a constant of P with constructor{}() and functional{}() (:13),
+its one-value sentence written (:19); check likewise (:12, :18). kk:t400-ctor-functional's reader's test
+([ruling.kore] (3)) selects them. The finals claim needs found's at-most part, and the start's: under
+kk:t400-ctor-functional's one-value, the registry's decided default (constructor-term-value-count), the
+one-value sentences are stated whole, and under kk:t397-functional-attribute-alone's functional-axiom,
+the registry's decided default (functional-attribute-meaning), the attribute states one value at every
+argument; either gives the at-most parts, and the argument above holds. Under at-least-one and
+stated-laws-only together, the one-value sentences keep their at-least parts alone and nothing else bounds
+found: found may denote two elements q1 and q2, and r's step reaches q1 alone in one model and both in
+another (kk:t423-unstated-fact-conditional-end (7)'s two models, as at c5182), so no pattern list gives
+the finals in every model. No symbol carries injective{}(), so kk:t493-injective-attribute-alone does not
+reach them. The strict end is open on {t397, t400}, and the [default_end], under their decided defaults,
+is the conditioned list above.
+What this probes. The matcher at r's left side meets c(inj{T,U}(a()), inj{T,U}(e())) against the
+start's a(), two heads, at a symbol t396's default leaves unseparated from a (a law cell by (2)(ii)). A
+reader that takes the shape for (i) decides c a constructor apart from a, fails r at the head and answers
+{check(a())}: a wrong value, since in a model where the meet holds the finals are {found}. A reader that
+reads the right unit law through inj answers {found}: a wrong value, since no entry states that law. The
+end is the split on the meet.
 '''
 
 [[end]]
-unsupported = "KK-UNIT-SHAPE"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblcheck{}(Lbla{}()), \not{SortP{}}(Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}())))))', '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Lbla{}()), Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}()))))))']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

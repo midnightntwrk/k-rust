@@ -531,15 +531,16 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # The row's other choice rules (DEEPREVIEW K159: C032a-01, C033a-03; T207FREE, 2026-12-11), each a
 # rule kore.k computes this row's rest by and which LIBHOOK, LOGSTRING, PARAM5 and the declared-silent
 # readers added without a label here: t468-foreign-rest (a hook string that names no library hook,
-# declared a function and not total: c2308, c5643), t468-log-string-rest (IO.logString with no
-# one-value fact: c4000), t468-no-width-rest (a MInt hook at a sort parameter with no width: c3652,
-# c4081, c4082), and t468-declared-none-rest with its head reader t468-declared-none-rest-head (a
-# hook whose value at a point is t468's, with no one-value fact written).
+# declared a function and not total: c2308, c5643), t468-no-width-rest (a MInt hook at a sort
+# parameter with no width: c3652, c4081, c4082), and t468-declared-none-rest with its head reader
+# t468-declared-none-rest-head (a hook whose value at a point is t468's, with no one-value fact
+# written). IO.logString with no one-value fact (c4000, c4001) was this row's until ENTRIES5
+# (DEEPREVIEW K114): its rule is t851-log-string-rest, on row log-string-not-total-results below.
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t468-range-foreign-rest-concat", "KORE-NATIVE.t468-range-foreign-rest-at", "KORE-NATIVE.t468-foreign-rest", "KORE-NATIVE.t468-log-string-rest", "KORE-NATIVE.t468-no-width-rest", "KORE-NATIVE.t468-declared-none-rest", "KORE-NATIVE.t468-declared-none-rest-head"]
+labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t468-range-foreign-rest-concat", "KORE-NATIVE.t468-range-foreign-rest-at", "KORE-NATIVE.t468-foreign-rest", "KORE-NATIVE.t468-no-width-rest", "KORE-NATIVE.t468-declared-none-rest", "KORE-NATIVE.t468-declared-none-rest-head"]
 
 [[default]]
 entry = "kk:t787-io-world-results"
@@ -602,6 +603,20 @@ entry = "kk:t850-rangemap-foreign-range-results"
 parameter = "rangemap-foreign-range-results"
 reading = "kk:t850-rangemap-foreign-range-results#rest"
 labels = ["KORE-NATIVE.t850-range-foreign-rest", "KORE-NATIVE.t850-range-foreign-rest-at"]
+
+# kore.k section 11, LOGSTRING, logStrValue: t468's point at a text's IO.logString declared a function
+# and not total with no one-value fact written, which kk:t851-io-log-string-not-total takes (DEEPREVIEW
+# Q26 (b) carried to IO.logString by k-rust-a8, 2026-12-11, cluster K114; lane ENTRIES5). The hook is
+# described (kk:t524-io-log-string (2)), so kk:t405-hook-attribute (14) does not route it to t468's row.
+# The application is the residual of unknown definedness (rest), which denotes exactly its values. The
+# rule carried t468's label before (t468-log-string-rest, on row random-and-uuid-results).
+# Alternatives: closure-none, t851-closure-none-taken (c4000: {} in place of c(lg("hello")));
+# any-member, t851-any-member-taken (c4001: {d} in place of d conditioned on lg("A")'s definedness).
+[[default]]
+entry = "kk:t851-io-log-string-not-total"
+parameter = "log-string-not-total-results"
+reading = "kk:t851-io-log-string-not-total#rest"
+labels = ["KORE-NATIVE.t851-log-string-rest"]
 
 [[default]]
 entry = "kk:t741-kreflection-unparsekore"

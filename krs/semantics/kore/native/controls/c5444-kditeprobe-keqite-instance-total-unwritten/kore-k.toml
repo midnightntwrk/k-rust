@@ -46,7 +46,7 @@
 #   (c) is not named: it reaches a hook's no value beside a written one-value sentence, or beside the one
 #   value a declared functional{}() states, and the text holds neither (no one-value sentence of pick is
 #   written, and pick declares no functional{}()); a one value that function{}() beside total{}() states
-#   is t465's, as at native/controls/c4462-singlesb3-t465-hook-no-value-unapplied (t836 reason (6), the
+#   is t465's, as at native/controls/c5340-hooknv-t465-total-get-past-end (t836 reason (6), the
 #   narrowed hook form). kk:t397-functional-attribute-alone does not arise: pick carries no functional{}().
 #   kk:t190-eq-ens-total does not bear: the text writes no equation. t207's hook-carries is the consumed
 #   reading, named in defaults, not among the ids. The default end is nomodel(kk:t465-total-with-function).

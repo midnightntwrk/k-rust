@@ -13,7 +13,8 @@
 #   rewrite axiom d => f(a). Each constant denotes one element, and no two share one.
 #   e's form. Its marks state two numbers, 40 and 200: kk:t425-eq-owise-beside-another-priority's
 #   form ([ruling.kore], "The form"), and its candidates are 40 and 200. e''s 50 lies in [40, 200],
-#   but "Where it bears" asks also for "a premise that holds together with r's": e' applies where
+#   so the restricted forms differ, but "Where it bears" has them differ "in what they denote, and stay open,
+#   only where that axiom's premise holds together with r's": e' applies where
 #   X0 is b, e where X0 is a, and a and b are apart (the text's \not(\and(a, b))), so no argument
 #   holds both premises. "Where r's written premise excludes the applications of every such
 #   sibling ... each restriction negates what the premises already exclude": under both candidates

@@ -15,21 +15,22 @@ paragraph says how a string is logged, an effect; .K is stated of #logToFile and
 so the hook attribute adds no sentence at any argument (kk:t405-hook-attribute A, [ruling.kore] (2)).
 Here, unlike K's own declaration, the text does not declare lg total: function{}() gives at most one
 value at each argument (kk:t405-hook-attribute (5)), and no sentence of the text says lg("hello") has
-one. Whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14); the
-brief's existence before unnamed: a hook's result is an existing unnamed value only where the text
-itself declares it total), which the registry decides rest (row random-and-uuid-results): in each
-model lg("hello") is one K or nothing, which one unstated, so the application is a residual of
-unknown definedness.
+one. Whether it has one is kk:t468-rand-uuid-results's point, which kk:t851-io-log-string-not-total
+takes at IO.logString declared function and not total with no one-value fact (its (2)-(4); DEEPREVIEW
+Q26 (b) carried to IO.logString, K114: the hook is described, by t524 (2), so kk:t405-hook-attribute
+(14) does not route it), and which the registry decides rest (row log-string-not-total-results): in
+each model lg("hello") is one K or nothing, which one unstated, so the application is a residual of
+unknown definedness, which denotes exactly lg("hello")'s values.
 The step. go's one rewrite axiom has no requires and no competitor. Its right side c(lg("hello"))
 denotes one element where lg("hello") has a value and nothing where it has none; under rest the run
 does not decide which, and the residual stands in the final as written: c(lg("hello")) is go's one
 successor in each model where it denotes, and no axiom rewrites it (kk:t06-final-configuration). So
-the strict end is open on t468, and the end under its decided default is {c(lg("hello"))}.
-What this control tells. Under t468's closure-none (no value), go's rule gives go no successor, {}
-(t468-closure-none-taken-logstring). Against c1121, where the one-value fact is written and the end is
+the strict end is open on t851, and the end under its decided default is {c(lg("hello"))}.
+What this control tells. Under t851's closure-none (no value), go's rule gives go no successor, {}
+(t851-closure-none-taken). Against c1121, where the one-value fact is written and the end is
 the unnamed application, it pins that kore.k reads the text's own declaration, not K's.
 t03 in the strict end (CTRLT03, 2026-12-10). The argument above already reads t03 at its default
-applied-blocks without naming it ("Under t468's closure-none (no value), go's rule gives go no successor, {}"). go's one rewrite axiom has no requires and no
+applied-blocks without naming it ("Under t851's closure-none (no value), go's rule gives go no successor, {}"). go's one rewrite axiom has no requires and no
 competitor. Where lg("hello") has no value, its right side c(lg("hello")) denotes nothing, so the axiom gives
 go no successor (kk:t02-step-successors). Whether go is then final is kk:t03-applied-rule-blocks's
 question. kk:t06-final-configuration states that a configuration to which no rule can be applied is
@@ -39,7 +40,7 @@ was tried and failed, no other rule is left, and go is final: {go}. So in a mode
 value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
 applied-blocks one. Under rest too, the one final c(lg("hello")) with its definedness condition absorbed
 is the end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in
-each model where lg("hello") has no value. The strict end is therefore open on t03 beside t468, as at
+each model where lg("hello") has no value. The strict end is therefore open on t03 beside t851, as at
 native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 applied-blocks (registry parameter rule-blocks-with-undefined-result) beside rest, and its finals are
 unchanged.
@@ -53,8 +54,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t468-rand-uuid-results", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t851-io-log-string-not-total"]
 
 [default_end]
 finals = ['Lblc{}(Lbllg{}(\dv{SortString{}}("hello")))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { log-string-not-total-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
