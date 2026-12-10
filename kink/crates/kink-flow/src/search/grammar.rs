@@ -99,9 +99,15 @@ impl Search<'_, '_> {
         // (`no-comparable-program`, `baseline-findings`), as for a rule mutation. A cell of a
         // stated program has an empty O and is judged by its run alone, bounded as if its
         // baseline had counted the corpus's floor of polls ([`Search::floor`], which no cell
-        // changes; kink-campaign `WorkBudget::alone_limit`). A cell names no recorded killer:
-        // its one case is the only one it judges.
-        let open = (order.is_empty() && self.within_case.is_none()) || self.gated();
+        // changes; kink-campaign `WorkBudget::alone_limit`). A `--program` selection holding only
+        // stated parse-rejected cases (`stated_alone`) is likewise judged by those stated cases'
+        // reparses and runs alone (mirroring `Search::waived_alone`), rather than failing with
+        // `no-selected-comparable-program`. A cell names no recorded killer: its one case is the
+        // only one it judges.
+        let stated_alone =
+            order.is_empty() && self.selection.is_some() && cases.iter().any(|case| case.stated);
+        let open = (order.is_empty() && self.within_case.is_none() && !stated_alone)
+            || self.gated();
         let mut preferred = Vec::with_capacity(2);
         if self.within_case.is_none() {
             if let Some(id) = self.try_killers.get(&mutation.id) {
@@ -132,9 +138,23 @@ impl Search<'_, '_> {
         // runs alone), with the applications named.
         let dangling = mutant.dangling_applications();
         if !dangling.is_empty() {
-            let value = self.dangling_grammar_row(row, facts, &dangling, &order);
+            let value = self.dangling_grammar_row(row, facts, &dangling, &order, &cases);
             self.set_mutation_level();
             return self.with_alone(value, &generation, &mut alone, open);
+        }
+        // When the baseline has unassumed findings and at least one comparable or stated program
+        // exists, report `baseline-findings` directly before `set_grammar_inputs` can exclude all
+        // comparable programs and degrade an empty `order` to `no-comparable-program`.
+        if self.gated() && (!order.is_empty() || stated_alone || self.within_case.is_some()) {
+            with_grammar_facts(&mut row, facts);
+            let ids = self.grammar_manifest_ids(&order, &cases);
+            let mut value = self.baseline_findings_row_over(row, &ids);
+            if let Some(row) = value.as_object_mut() {
+                let rules = row["rules"].clone();
+                reparse::read_call(row, &rules, &cases);
+            }
+            self.set_mutation_level();
+            return self.with_alone(value, &generation, &mut alone, true);
         }
         // A preferred killer (`--try` hint, then lock's recorded killer) that is a stated case
         // the mutant parses is the killer while it kills, whatever O gives: it runs first.
@@ -163,12 +183,12 @@ impl Search<'_, '_> {
                     }
                     continue;
                 }
+                alone.for_row = true;
                 if !alone.ran
                     && let Err(error) = self.run_alone(&generation, &mut alone)
                 {
                     return self.corpus_error(row, error, &Calls::default(), Vec::new());
                 }
-                alone.for_row = true;
                 if let Some(killer) = alone.cases.iter().find(|case| {
                     case.program == *preferred_id
                         && matches!(case.verdict, reparse::Verdict::Killed(_))
@@ -192,8 +212,9 @@ impl Search<'_, '_> {
                             &mut stated,
                         );
                     }
-                    let mut value =
-                        self.decided_grammar_row(row, &decision, facts, resolved, &order);
+                    let mut value = self.decided_grammar_row(
+                        row, &decision, facts, resolved, &order, &cases,
+                    );
                     if self.project_decided(
                         &mut value,
                         mutation,
@@ -259,7 +280,8 @@ impl Search<'_, '_> {
                 &mut alone,
             );
         }
-        let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
+        let mut value =
+            self.decided_grammar_row(row, &decision, facts, resolved, &order, &cases);
         if self.project_decided(
             &mut value,
             mutation,
@@ -515,8 +537,14 @@ impl Search<'_, '_> {
         (generation, cases, order): (&CandidateGeneration<'_>, &[reparse::Case], &[usize]),
         alone: &mut Alone,
     ) -> (Value, bool) {
-        let mut value =
-            self.decided_grammar_row(row.clone(), decision, facts.clone(), resolved, order);
+        let mut value = self.decided_grammar_row(
+            row.clone(),
+            decision,
+            facts.clone(),
+            resolved,
+            order,
+            cases,
+        );
         if !matches!(
             value["status"].as_str(),
             Some("killed" | "survived" | "unknown")
@@ -609,9 +637,14 @@ impl Search<'_, '_> {
             ahead
         };
         let full = self.schedule == ScheduleMode::Full;
-        let for_row = undecided || full || preferred_stated_ahead;
+        let eligible_for_alone = matches!(
+            value["status"].as_str(),
+            Some("killed" | "survived" | "unknown" | "timeout")
+        );
+        let for_row = eligible_for_alone && (undecided || full || preferred_stated_ahead);
         if !open
             && !alone.ran
+            && eligible_for_alone
             && (for_row || self.projections_need_alone(&value, &alone.cases))
             && alone.cases.iter().any(reparse::pending)
         {
@@ -676,7 +709,7 @@ impl Search<'_, '_> {
             }
         }
         self.judge_grammar_projections(&mut value, &alone.cases);
-        if full {
+        if full && !open {
             full_grammar_cells(&mut value, &alone.cases);
         }
         (value, false)
@@ -821,16 +854,9 @@ impl Search<'_, '_> {
                 status("survived", reparse::SAME_PARSE_EQUIVALENT)
             };
         }
-        let plan = MutantPlan {
-            selection: None,
-            mutant_id: MutantId(0),
-            tests: Vec::new(),
-            mutant_failure: Some(failure),
-            claims: Withdrawal::default(),
-            inconsistent_pairs: Vec::new(),
-        };
+        let ids = self.grammar_manifest_ids(&[], cases);
         let name = self
-            .assemble(&[], Some((&[], &plan)))
+            .assemble_scope_failure(&ids, failure)
             .map_or("error", |report| status_name(report.status));
         status(name, &kebab(&format!("{failure:?}")))
     }
@@ -992,13 +1018,25 @@ impl Search<'_, '_> {
             return Ok(());
         }
         let started = Instant::now();
+        let mut options = self.call_options();
+        if self.floor == 0
+            && (self.selection.is_some() || self.within_case.is_some())
+            && !self.floor_given
+        {
+            // A `--program` selection (or single cell) of stated parse-rejected cases alone ran no
+            // comparable baseline to calibrate `P_max` (`self.floor == 0`); a `0`-poll work bound
+            // would cut every run alone before its first step. Run unbounded in polls (still
+            // bounded by `budget.time_ms` / `max_steps`) and record `alone_unbounded` /
+            // `row_alone_unbounded` so the document and row metadata report that honestly.
+            options.run.work = kink_campaign::WorkBudget::Unbounded;
+            self.alone_unbounded = true;
+            if alone.for_row && self.program_order().is_empty() {
+                self.row_alone_unbounded = true;
+            }
+        }
         let run = self
             .runner
-            .call_alone(
-                &tests,
-                std::slice::from_ref(generation),
-                &self.call_options(),
-            )
+            .call_alone(&tests, std::slice::from_ref(generation), &options)
             .map_err(|failure| CorpusError {
                 reason: "campaign-refused".into(),
                 detail: format!(
@@ -1110,10 +1148,16 @@ impl Search<'_, '_> {
         facts: Facts,
         resolved: &ResolvedMutation,
         order: &[usize],
+        cases: &[reparse::Case],
     ) -> Value {
         with_grammar_facts(&mut row, facts);
         if let Err(rejection) = self.spec.validator.validate(&resolved.patch) {
-            return self.not_admitted_grammar_row(row, MutantScopeFailure::from(&rejection), order);
+            return self.not_admitted_grammar_row(
+                row,
+                MutantScopeFailure::from(&rejection),
+                order,
+                cases,
+            );
         }
         let (status, killer, reason, case) = match decision {
             reparse::Decision::Killed(case) => {
@@ -1131,17 +1175,23 @@ impl Search<'_, '_> {
                 ("unknown", None, Some(reason), case)
             }
             reparse::Decision::Agree => {
-                // Every program of O agrees with no run: a survivor of O (its stated cases are
-                // read after, [`Self::with_alone`]).
+                // Every program of O agrees with no run (or no comparable program was selected and
+                // only stated rejections remain): a survivor of O (its stated cases are read
+                // after, [`Self::with_alone`]).
                 row.insert("status".into(), json!("survived"));
                 row.insert("reason".into(), Value::Null);
-                row.insert(
-                    "detail".into(),
-                    json!(
-                        "both the baseline and the mutant reject every program of O, the mutant \
-                         at parse: each agrees, with no run"
-                    ),
-                );
+                let detail = if order.is_empty() {
+                    if self.within_case.is_some() {
+                        "the stated rejection's run alone decides the cell"
+                    } else {
+                        "no comparable program was selected; the selected stated rejections decide \
+                         the row"
+                    }
+                } else {
+                    "both the baseline and the mutant reject every program of O, the mutant at \
+                     parse: each agrees, with no run"
+                };
+                row.insert("detail".into(), json!(detail));
                 return finish(row, None, None, RowCalls::default(), Vec::new());
             }
             reparse::Decision::Call => unreachable!("a call's row is the search's"),
@@ -1167,6 +1217,7 @@ impl Search<'_, '_> {
         facts: Facts,
         dangling: &[String],
         order: &[usize],
+        cases: &[reparse::Case],
     ) -> Value {
         with_grammar_facts(&mut row, facts);
         row.insert(
@@ -1177,7 +1228,24 @@ impl Search<'_, '_> {
                 dangling.join(", ")
             )),
         );
-        self.not_admitted_grammar_row(row, MutantScopeFailure::Rejected, order)
+        self.not_admitted_grammar_row(row, MutantScopeFailure::Rejected, order, cases)
+    }
+
+    /// Non-empty manifest ids for folding a mutant-scope failure on a grammar row: `order`'s
+    /// candidate ids when comparable programs exist, else `cases`'s program ids (stated-only
+    /// selections / cells), else a single synthetic id so `derive_mutant_report` never rejects an
+    /// empty manifest.
+    fn grammar_manifest_ids(&self, order: &[usize], cases: &[reparse::Case]) -> Vec<String> {
+        if !order.is_empty() {
+            return order
+                .iter()
+                .map(|&c| self.candidates[c].id.to_owned())
+                .collect();
+        }
+        if !cases.is_empty() {
+            return cases.iter().map(|case| case.program.clone()).collect();
+        }
+        vec!["_".to_owned()]
     }
 
     /// The row of a grammar mutation whose mutant is refused before it runs (`failure`, a
@@ -1187,17 +1255,11 @@ impl Search<'_, '_> {
         row: Map<String, Value>,
         failure: MutantScopeFailure,
         order: &[usize],
+        cases: &[reparse::Case],
     ) -> Value {
-        let plan = MutantPlan {
-            selection: None,
-            mutant_id: MutantId(0),
-            tests: Vec::new(),
-            mutant_failure: Some(failure),
-            claims: Withdrawal::default(),
-            inconsistent_pairs: Vec::new(),
-        };
+        let ids = self.grammar_manifest_ids(order, cases);
         let report = self
-            .assemble(&[], Some((order, &plan)))
+            .assemble_scope_failure(&ids, failure)
             .expect("a mutant-scope failure with no test is a valid plan");
         let reason = Some(kebab(&format!("{failure:?}")));
         verdict_row(
@@ -1284,24 +1346,23 @@ impl Search<'_, '_> {
     /// no call.
     pub(super) fn baseline_findings_row(
         &self,
-        mut row: Map<String, Value>,
+        row: Map<String, Value>,
         order: &[usize],
     ) -> Value {
+        let ids = order
+            .iter()
+            .map(|&c| self.candidates[c].id.to_owned())
+            .collect::<Vec<_>>();
+        self.baseline_findings_row_over(row, &ids)
+    }
+
+    fn baseline_findings_row_over(
+        &self,
+        mut row: Map<String, Value>,
+        ids: &[String],
+    ) -> Value {
         let report = self
-            .assemble(
-                &[],
-                Some((
-                    order,
-                    &MutantPlan {
-                        selection: None,
-                        mutant_id: MutantId(0),
-                        tests: Vec::new(),
-                        mutant_failure: Some(MutantScopeFailure::BaselineFindings),
-                        claims: Withdrawal::default(),
-                        inconsistent_pairs: Vec::new(),
-                    },
-                )),
-            )
+            .assemble_scope_failure(ids, MutantScopeFailure::BaselineFindings)
             .expect("a mutant-scope failure with no test is a valid plan");
         row.insert(
             "findings".into(),

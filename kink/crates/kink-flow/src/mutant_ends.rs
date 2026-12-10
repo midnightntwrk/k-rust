@@ -257,7 +257,7 @@ impl MutantEnds {
         {
             return None;
         }
-        Self::of_evidence(program_id, evidence)
+        Self::of_evidence(program_id, evidence, true)
     }
 
     /// The record of the mutant's request of a test (Foldiboy round 2, R2-1): under a stop set
@@ -290,7 +290,7 @@ impl MutantEnds {
                 {
                     return None;
                 }
-                Self::of_evidence(program_id, request)?
+                Self::of_evidence(program_id, request, true)?
             }
             None => Self::of(program_id, run, evidence)?,
         };
@@ -309,16 +309,22 @@ impl MutantEnds {
     /// The record of a test the mutant ran alone, with no baseline run beside it (kink-campaign
     /// `run_mutant_alone`, PJ-34 `mutant-accepts`), read from its evidence by the rules
     /// [`Self::of`] reads a pair's mutant evidence by; `None` where those rules write none. Its
-    /// [`Across::baseline`] is `None`, since there is no baseline end.
+    /// [`Across::baseline`] is `None`, since there is no baseline end, and an unbounded run alone
+    /// (`notes.max_polls == None` and `!notes.poll_bound`, never cached) is accepted when it
+    /// counted polls.
     #[must_use]
     pub fn alone(program_id: &str, evidence: &TestEvidence) -> Option<Self> {
-        Self::of_evidence(program_id, evidence)
+        Self::of_evidence(program_id, evidence, false)
     }
 
     /// [`Self::of`] once the pair's slots are known to give a record: from the mutant's evidence,
     /// `None` where a side timed out or failed, a judgement was refused, a claim was contradicted,
     /// a short-circuit reading counted or no polls were counted.
-    fn of_evidence(program_id: &str, evidence: &TestEvidence) -> Option<Self> {
+    fn of_evidence(
+        program_id: &str,
+        evidence: &TestEvidence,
+        require_bound: bool,
+    ) -> Option<Self> {
         let SideRun::Sides { sides } = &evidence.run else {
             return None;
         };
@@ -335,7 +341,18 @@ impl MutantEnds {
         {
             return None;
         }
-        let polls = RunPolls::of(notes)?;
+        let polls = RunPolls::of(notes).or_else(|| {
+            if !require_bound && !notes.poll_bound {
+                let count = notes.polls?;
+                Some(RunPolls {
+                    count,
+                    bound: count,
+                    cut: false,
+                })
+            } else {
+                None
+            }
+        })?;
         let across = Across::of(notes);
         let complete = across.mutant.is_some()
             || sides

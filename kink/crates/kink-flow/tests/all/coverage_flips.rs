@@ -1738,3 +1738,115 @@ fn coverage_pending_tracks_consistency_open_flips_and_fails_on_stale_lapse_or_re
         }
     }
 }
+
+/// A front-end-refused flip that has no resolved occurrences (e.g. spelling failed before
+/// occurrences were placed) still populates `item["sentences"]` and `verdicts`'s `rules = [...]`
+/// from its `DerivedEntry::sentences`, while preserving `detail`.
+#[test]
+#[ignore = "kink"]
+fn refused_flip_preserves_sentences_rules_and_detail_even_without_occurrences() {
+    let dir = guards("refused-sentences-preserved");
+    let (base_doc, base_status) = coverage(&dir, &["--tier", "1"], Derived::default());
+    assert_eq!(base_status, EXIT_YES, "{base_doc:#}");
+    let wake = sentence(&base_doc, "wake");
+    let list = DerivedList {
+        entries: vec![DerivedEntry {
+            id: "flip--wake--unspelled".into(),
+            operator: "flip".into(),
+            text: "X >Int 0".into(),
+            atom: json!({"kind": "boolean", "head": "IntGreater", "rust": "X >Int 0"}),
+            occurrences: Vec::new(),
+            sentences: Some(vec![wake.clone()]),
+            judged: Judged::Refused {
+                reason: "not-judged".into(),
+                next: Some("fix the speller".into()),
+                detail: "kink-flow read rule `wake` but could not slice its source text".into(),
+            },
+        }],
+        not_generated: Vec::new(),
+        none: None,
+    };
+    let (doc, status) = coverage(&dir, &[], Derived::Flips(&list));
+    assert_eq!(status, EXIT_YES, "{doc:#}");
+    let item = &doc["families"]["flips"]["items"][0];
+    assert_eq!(item["status"], "refused", "{item:#}");
+    assert_eq!(item["reason"], "not-judged", "{item:#}");
+    assert_eq!(
+        item["detail"],
+        "kink-flow read rule `wake` but could not slice its source text",
+        "{item:#}"
+    );
+    let sentences = item["sentences"].as_array().unwrap();
+    assert_eq!(sentences.len(), 1, "{item:#}");
+    let rule_id = sentences[0]["rule"].as_str().unwrap();
+    let rendered = verdicts(&doc).unwrap();
+    assert!(
+        rendered.contains(&format!("rules = [\n  \"{rule_id}\",\n]")),
+        "expected non-empty rules in verdicts:\n{rendered}"
+    );
+    assert!(
+        rendered.contains("negates = \"X >Int 0\""),
+        "expected Rust-spelled negates in verdicts:\n{rendered}"
+    );
+    let text = kink_flow::coverage::text(&doc).unwrap();
+    assert!(
+        text.contains("kink-flow read rule `wake` but could not slice its source text"),
+        "expected detail in text output:\n{text}"
+    );
+    // Re-running `coverage::derive` on an already-derived document is idempotent.
+    let mut rederived = doc.clone();
+    kink_flow::coverage::derive(&mut rederived, &kink_flow::KinkFlowSpelling);
+    assert_eq!(
+        rederived["families"]["flips"]["items"][0]["sentences"],
+        doc["families"]["flips"]["items"][0]["sentences"],
+        "{rederived:#}"
+    );
+
+    // Multi-sentence refused flip with partial occurrences (one sentence placed in `occurrences`,
+    // one only in `sentences`) preserves BOTH rules in `item["sentences"]` and `verdicts`, while
+    // an out-of-scope (claim-helper) sentence in `entry.sentences` is stripped and never leaks.
+    let halted = sentence(&base_doc, "halted");
+    let low = sentence(&base_doc, "low");
+    let multi = DerivedList {
+        entries: vec![DerivedEntry {
+            id: "flip--multi--partial".into(),
+            operator: "flip".into(),
+            text: "X >Int 0".into(),
+            atom: json!({"kind": "boolean", "head": "IntGreater", "rust": "X >Int 0"}),
+            occurrences: vec![Occurrence {
+                sentence: wake.clone(),
+                reach: Reach::Match,
+            }],
+            sentences: Some(vec![wake, low, halted]),
+            judged: Judged::Refused {
+                reason: "not-judged".into(),
+                next: Some("fix the speller".into()),
+                detail: "second sentence could not be spelled".into(),
+            },
+        }],
+        not_generated: Vec::new(),
+        none: None,
+    };
+    let (scoped_doc, scoped_status) =
+        coverage_marked(&dir, &[], Derived::Flips(&multi), &["halted"]);
+    assert_eq!(scoped_status, EXIT_YES, "{scoped_doc:#}");
+    let scoped_item = &scoped_doc["families"]["flips"]["items"][0];
+    let scoped_rules = scoped_item["sentences"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["label"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert!(
+        scoped_rules.iter().any(|l| l.ends_with("wake")),
+        "expected wake in sentences: {scoped_rules:?}"
+    );
+    assert!(
+        scoped_rules.iter().any(|l| l.ends_with("low")),
+        "expected unplaced in-scope sibling `low` in sentences: {scoped_rules:?}"
+    );
+    assert!(
+        !scoped_rules.iter().any(|l| l.ends_with("halted")),
+        "excluded claim-helper `halted` must not leak into sentences: {scoped_rules:?}"
+    );
+}

@@ -5018,6 +5018,299 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
         assert_eq!(plus["killer_change"], "no-longer-kills", "{plus:#}");
     }
 
+    /// Regression test for:
+    /// 1. Grammar-widening `[token]` regex mutations on a definition with a `[macro]` rule (bare
+    ///    `macros_kore` sentences) must not fail `equivalent_compilation` with `infrastructure`:
+    ///    they must kill cleanly via `mutant-accepts` on the stated parse-rejected witness (both
+    ///    at row level and under projections).
+    /// 2. `--full --program <stated-rejected-case>` on a grammar mutation must run `run_alone` on
+    ///    the selected stated-rejected witness rather than reporting `no-selected-comparable-program`
+    ///    (while still reporting `no-selected-comparable-program` on rule mutations).
+    #[test]
+    #[ignore = "kink"]
+    fn widened_token_regex_with_macros_kills_via_mutant_accepts_and_full_program_selection() {
+        use kink_campaign::ScheduleMode;
+        use kink_flow::search::{
+            NO_SELECTED_PROGRAM, NOT_KILLED_ON_SELECTION, RunOptions,
+        };
+        use serde_json::json;
+
+        let dir = scratch("widened-token-macro-and-selection");
+        write(
+            &dir.join("hex.k"),
+            concat!(
+                "module HEX-SYNTAX\n",
+                "  syntax HexLit ::= r\"0x[0-9A-Fa-f]+\" [token]\n",
+                "  syntax Exp ::= HexLit\n",
+                "               | \"alias\" HexLit [macro, symbol(aliasHex)]\n",
+                "               | \"wrap\" HexLit [symbol(wrapHex)]\n",
+                "endmodule\n",
+                "module HEX\n",
+                "  imports HEX-SYNTAX\n",
+                "  configuration <k> $PGM:Exp </k>\n",
+                "  syntax Exp ::= \"done\" [symbol(done)]\n",
+                "  rule alias H:HexLit => H\n",
+                "  rule [finish]: H:HexLit => done\n",
+                "  rule [unwrap]: wrap H:HexLit => H\n",
+                "endmodule\n",
+            ),
+        );
+        let manifest = dir.join("FLOW.toml");
+        write(
+            &manifest,
+            concat!(
+                "[spec]\n",
+                "entry = \"hex.k\"\n",
+                "main_module = \"HEX\"\n",
+                "syntax_module = \"HEX-SYNTAX\"\n\n",
+                "[stop]\n",
+                "before = [\"HEX.finish\"]\n\n",
+                "[[projection]]\n",
+                "name = \"accepts\"\n",
+                "kind = \"accepts\"\n\n",
+                "[[projection]]\n",
+                "name = \"k-cell\"\n",
+                "compare = [\"k\"]\n\n",
+                "[[program]]\n",
+                "id = \"ok-hex\"\n",
+                "text = \"alias 0x1f\"\n\n",
+                "[[program]]\n",
+                "id = \"bad-hex\"\n",
+                "text = \"0xg\"\n",
+                "expect = { rejected = \"parse\" }\n",
+            ),
+        );
+        let mutations = dir.join("MUTATIONS.toml");
+        // Bug 1 + Bug 2d (dangling grammar mutant under `--full --program bad-hex`):
+        // must not panic on empty comparable `order`, must report `not-admitted` (`rejected`),
+        // and must NOT invoke `run_alone`.
+        write(
+            &mutations,
+            concat!(
+                "[[mutation]]\n",
+                "id = \"hex-allows-lower-g\"\n",
+                "misunderstanding = \"hex regex admits lowercase g\"\n",
+                "  [[mutation.edit]]\n",
+                "  file = \"hex.k\"\n",
+                "  line = 2\n",
+                "  find = \"0x[0-9A-Fa-f]+\"\n",
+                "  replace = \"0x[0-9A-Fa-g]+\"\n\n",
+                "[[mutation]]\n",
+                "id = \"unwrap-keyword\"\n",
+                "misunderstanding = \"unrelated grammar change still rejecting bad-hex\"\n",
+                "  [[mutation.edit]]\n",
+                "  file = \"hex.k\"\n",
+                "  line = 5\n",
+                "  find = \"\\\"wrap\\\"\"\n",
+                "  replace = \"\\\"box\\\"\"\n\n",
+                "[[mutation]]\n",
+                "id = \"dangling-wrap\"\n",
+                "misunderstanding = \"removes wrap production while rule still applies it\"\n",
+                "  [[mutation.edit]]\n",
+                "  file = \"hex.k\"\n",
+                "  line = 5\n",
+                "  find = \"| \\\"wrap\\\" HexLit [symbol(wrapHex)]\"\n",
+                "  replace = \"\"\n\n",
+                "[[mutation]]\n",
+                "id = \"finish-rule\"\n",
+                "misunderstanding = \"rule-only mutation\"\n",
+                "  [[mutation.edit]]\n",
+                "  rule = \"HEX.unwrap\"\n",
+                "  find = \"=> H\"\n",
+                "  replace = \"=> done\"\n",
+            ),
+        );
+
+        // Bug 1: full run with macro rules must NOT hit `infrastructure`; `hex-allows-lower-g`
+        // kills cleanly via `mutant-accepts` on `bad-hex`, including under all projections.
+        let (full_run, ok) = flow_support::corpus_run(&manifest, &mutations);
+        assert!(ok, "{full_run:#}");
+        let hex = row(&full_run, "hex-allows-lower-g");
+        assert_eq!(
+            killed_as(hex),
+            json!(["killed", "bad-hex", "mutant-accepts"]),
+            "{hex:#}"
+        );
+        assert_eq!(hex["killer_source"], "alone", "{hex:#}");
+        for proj in hex["projections"].as_array().unwrap() {
+            assert_eq!(
+                json!([proj["status"], proj["killer"], proj["direction"]]),
+                json!(["killed", "bad-hex", "mutant-accepts"]),
+                "projection should kill via mutant-accepts, not infrastructure: {proj:#}"
+            );
+        }
+
+        // Bug 2a: `--full --program bad-hex` on `hex-allows-lower-g` executes `run_alone` and
+        // kills cleanly via `mutant-accepts`.
+        let loaded_manifest = FlowManifest::read(&manifest).unwrap();
+        let loaded_list = kink_flow::MutationList::read(&mutations).unwrap();
+        let select_bad = |only: &str| RunOptions {
+            schedule: ScheduleMode::Full,
+            only: vec![only.to_owned()],
+            programs: vec!["bad-hex".to_owned()],
+            ..RunOptions::default()
+        };
+        let (selected_kill, ok) =
+            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("hex-allows-lower-g"));
+        assert!(ok, "{selected_kill:#}");
+        // Uncalibrated stated-only selection ran `run_alone` unbounded in polls and says so.
+        assert!(selected_kill["poll_floor"].is_null(), "{selected_kill:#}");
+        assert_eq!(selected_kill["poll_floor_over"], "unbounded", "{selected_kill:#}");
+        let hex = row(&selected_kill, "hex-allows-lower-g");
+        assert_eq!(
+            killed_as(hex),
+            json!(["killed", "bad-hex", "mutant-accepts"]),
+            "{hex:#}"
+        );
+        assert_eq!(hex["killer_source"], "alone", "{hex:#}");
+        assert_eq!(hex["killed_by"], json!(["bad-hex"]), "{hex:#}");
+        for proj in hex["projections"].as_array().unwrap() {
+            assert_eq!(
+                json!([proj["status"], proj["killer"], proj["direction"]]),
+                json!(["killed", "bad-hex", "mutant-accepts"]),
+                "{proj:#}"
+            );
+        }
+
+        // With `--poll-floor corpus`, the stored corpus floor bounds `run_alone` instead.
+        let mut corpus_floor_opts = select_bad("hex-allows-lower-g");
+        corpus_floor_opts.poll_floor = Some(kink_flow::search::PollFloor::Corpus);
+        let (selected_corpus_floor, ok) =
+            kink_flow::search::run(&loaded_manifest, &loaded_list, &corpus_floor_opts);
+        assert!(ok, "{selected_corpus_floor:#}");
+        assert_eq!(
+            selected_corpus_floor["poll_floor"], full_run["poll_floor"],
+            "{selected_corpus_floor:#}"
+        );
+        assert_eq!(
+            selected_corpus_floor["poll_floor_over"], "corpus",
+            "{selected_corpus_floor:#}"
+        );
+        assert_eq!(
+            killed_as(row(&selected_corpus_floor, "hex-allows-lower-g")),
+            json!(["killed", "bad-hex", "mutant-accepts"]),
+            "{selected_corpus_floor:#}"
+        );
+
+        // Bug 2b: `--full --program bad-hex` on a grammar mutation that still rejects `bad-hex`
+        // at parse reports `not-killed-on-selection` without `no-selected-comparable-program`.
+        let (selected_survive, ok) =
+            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("unwrap-keyword"));
+        assert!(ok, "{selected_survive:#}");
+        let unwrap = row(&selected_survive, "unwrap-keyword");
+        assert_eq!(unwrap["status"], NOT_KILLED_ON_SELECTION, "{unwrap:#}");
+        assert!(unwrap["reason"].is_null(), "{unwrap:#}");
+
+        // Bug 2c: `--full --program bad-hex` on a dangling/not-admitted grammar mutation does not
+        // panic on empty `order`, reports `not-admitted` (`rejected`), and invokes no `run_alone`.
+        let (selected_dangling, ok) =
+            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("dangling-wrap"));
+        assert!(ok, "{selected_dangling:#}");
+        let dangling_row = row(&selected_dangling, "dangling-wrap");
+        assert_eq!(dangling_row["status"], "not-admitted", "{dangling_row:#}");
+        assert_eq!(dangling_row["reason"], "rejected", "{dangling_row:#}");
+        assert_eq!(dangling_row["calls"], json!([]), "{dangling_row:#}");
+
+        // Bug 2d: `--full --program bad-hex` on a rule-only mutation still reports
+        // `no-selected-comparable-program`.
+        let (selected_rule, ok) =
+            kink_flow::search::run(&loaded_manifest, &loaded_list, &select_bad("finish-rule"));
+        assert!(ok, "{selected_rule:#}");
+        let rule_row = row(&selected_rule, "finish-rule");
+        assert_eq!(
+            (&rule_row["status"], &rule_row["reason"]),
+            (&json!(NOT_KILLED_ON_SELECTION), &json!(NO_SELECTED_PROGRAM)),
+            "{rule_row:#}"
+        );
+
+        // Bug 2e: `--full --program bad-hex` on a baseline with unassumed findings reports
+        // `unknown` / `baseline-findings`, not `no-selected-comparable-program`, and runs nothing.
+        let gated_dir = scratch("widened-token-gated-selection");
+        write(
+            &gated_dir.join("gated.k"),
+            concat!(
+                "module GATED-SYNTAX\n",
+                "  syntax HexLit ::= r\"0x[0-9A-Fa-f]+\" [token]\n",
+                "  syntax Exp ::= HexLit\n",
+                "endmodule\n",
+                "module GATED\n",
+                "  imports GATED-SYNTAX\n",
+                "  imports INT\n",
+                "  configuration <k> $PGM:Exp </k>\n",
+                "  syntax Int ::= ambig(Int) [function]\n",
+                "  rule ambig(X:Int) => 1\n",
+                "  rule ambig(X:Int) => 2\n",
+                "endmodule\n",
+            ),
+        );
+        let gated_manifest = gated_dir.join("FLOW.toml");
+        write(
+            &gated_manifest,
+            concat!(
+                "[spec]\n",
+                "entry = \"gated.k\"\n",
+                "main_module = \"GATED\"\n",
+                "syntax_module = \"GATED-SYNTAX\"\n\n",
+                "[[program]]\n",
+                "id = \"ok-hex\"\n",
+                "text = \"0x1\"\n\n",
+                "[[program]]\n",
+                "id = \"bad-hex\"\n",
+                "text = \"0xg\"\n",
+                "expect = { rejected = \"parse\" }\n",
+            ),
+        );
+        let gated_mutations = gated_dir.join("MUTATIONS.toml");
+        write(
+            &gated_mutations,
+            concat!(
+                "[[mutation]]\n",
+                "id = \"hex-allows-lower-g\"\n",
+                "misunderstanding = \"hex regex admits lowercase g\"\n",
+                "  [[mutation.edit]]\n",
+                "  file = \"gated.k\"\n",
+                "  line = 2\n",
+                "  find = \"0x[0-9A-Fa-f]+\"\n",
+                "  replace = \"0x[0-9A-Fa-g]+\"\n\n",
+                "[[mutation]]\n",
+                "id = \"hex-narrow-rejects-all\"\n",
+                "misunderstanding = \"narrowed hex regex rejects ok-hex at parse\"\n",
+                "  [[mutation.edit]]\n",
+                "  file = \"gated.k\"\n",
+                "  line = 2\n",
+                "  find = \"0x[0-9A-Fa-f]+\"\n",
+                "  replace = \"0x[A-F]+\"\n",
+            ),
+        );
+        let gated_m = FlowManifest::read(&gated_manifest).unwrap();
+        let gated_l = kink_flow::MutationList::read(&gated_mutations).unwrap();
+        let (gated_run, ok) =
+            kink_flow::search::run(&gated_m, &gated_l, &select_bad("hex-allows-lower-g"));
+        assert!(ok, "{gated_run:#}");
+        let gated_row = row(&gated_run, "hex-allows-lower-g");
+        assert_eq!(gated_row["status"], "unknown", "{gated_row:#}");
+        assert_eq!(gated_row["reason"], "baseline-findings", "{gated_row:#}");
+        assert_eq!(gated_row["calls"], json!([]), "{gated_row:#}");
+        // Full run on a gated baseline where a narrowing grammar mutation rejects `ok-hex` at
+        // parse must still report `unknown / baseline-findings` with empty `killed_by` (neither
+        // degrading to `no-comparable-program` nor listing `ok-hex` as a killer).
+        let (gated_full, ok) = kink_flow::search::run(
+            &gated_m,
+            &gated_l,
+            &RunOptions {
+                schedule: ScheduleMode::Full,
+                only: vec!["hex-narrow-rejects-all".to_owned()],
+                ..RunOptions::default()
+            },
+        );
+        assert!(ok, "{gated_full:#}");
+        let narrow_row = row(&gated_full, "hex-narrow-rejects-all");
+        assert_eq!(narrow_row["status"], "unknown", "{narrow_row:#}");
+        assert_eq!(narrow_row["reason"], "baseline-findings", "{narrow_row:#}");
+        assert_eq!(narrow_row["killed_by"], json!([]), "{narrow_row:#}");
+        assert_eq!(narrow_row["calls"], json!([]), "{narrow_row:#}");
+    }
+
     /// PJ-35 (U35a): one judgement for every mutant, and a mutation may edit rules beside grammar
     /// declarations. A case both grammars parse alike that kills is a kill, direction
     /// `runs-differently`: `*` made right-associative with the `add` rule made a subtraction parses
