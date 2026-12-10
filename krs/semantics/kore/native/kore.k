@@ -24119,8 +24119,9 @@ module KORE-NATIVE
   //     registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range;
   //     native/DEFAULTS.toml) picks unsigned-index at an update whose top bit is 1 and whose U lies in
   //     the list, rule [t456-update-unsigned-index], and no-value at every other point t456 names:
-  //     [t456-get-off-range], [t456-update-off-range]. No width is read from the sort (t454); the
-  //     literal's suffix gives it.
+  //     [t456-get-off-range], [t456-update-off-range]. The width is the index literal's suffix, which
+  //     marks the width the sort's parameter writes (t454 (6), [ruling.kore] (4); t427 (4)); a
+  //     literal whose suffix the sort's own marks contradict is t829's and t800's (MINTSLICE, litOf).
   //   - E in L (LIST.in, total) is true where E is an item of L and false otherwise, at the empty list
   //     too (kk:t504-list-membership-list2set (2)): the matcher's verdict over L's items (crossOne), one
   //     item one element with E deciding true whatever the others give, every item apart false, else
