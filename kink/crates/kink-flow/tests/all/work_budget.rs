@@ -91,6 +91,7 @@ fn search_with(manifest: &Path, schedule: kink_campaign::ScheduleMode) -> Value 
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),

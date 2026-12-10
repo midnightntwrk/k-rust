@@ -159,6 +159,12 @@ pub fn unjudged_verdict(verdict: &str) -> bool {
 /// The status of a projection judged flow-side whose programs do not decide it.
 pub const UNDECIDED: &str = "undecided";
 
+/// The status, under `[run] executed_cells_only`, of a projection no cell run up to the row's
+/// first kill under some listed projection kills (README, "Kills under each projection"): the
+/// mutant is detected, and this projection was not judged past that point, so it says neither
+/// that the projection kills the mutant nor that it does not. Diagnostic only.
+pub const NOT_JUDGED: &str = "not-judged";
+
 /// How `run` judges one listed projection.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Judge {

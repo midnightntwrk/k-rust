@@ -135,9 +135,9 @@ t423-condnf-unread-split-taken = ["ends"]
 # symbols, not counted as bearing on the fact (rule t423-condnf-unread made to count only a sentence
 # that applies a symbol of the closure; clause (ii) dropped, before CONDNFGAPS).
 t423-condnf-unread-sort-dropped = ["ends"]
-# CONDNFGAPS (a): an unread sentence apart from the fact's closure set aside, as before (rule
-# t423-condnf-unread's closure test restored), though it may leave the text no model.
-t423-condnf-unread-apart-set-aside-taken = ["ends"]
+# CONDNFGAPS (a)'s t423-condnf-unread-apart-set-aside-taken is retired (P3CUT5): its edit is kore.k's rule.
+# CLOSECOUPLE: the closure's sorts not closed under collection coupling (kk:t34-collection-values).
+closecouple-coupling-dropped = ["collections"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
@@ -653,11 +653,13 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
 "t407-overload-equal-taken-unclosed" = ["defaults"]
 "t330-distinct-taken" = ["defaults"]
-# T330FIX: a written no-confusion sentence of a constructor overloading a function narrowed again.
-"t330fix-narrowing-restored" = ["ml-meaning"]
+# P3CUT5: a written apart pair naming a constructor overloading a function read as stating nothing.
+"t330-written-apart-unread" = ["ml-meaning"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
+# READHOOK: an equation at a hooked function's application read by the split gate.
+"readhook-hook-equation-read" = ["equations"]
 "t12-ctor-equation-undecided-stops-taken" = ["equations"]
 "t12-ctor-equation-no-model-stands-taken" = ["equations"]
 "ctorprem-premise-undecided-stands" = ["equations"]

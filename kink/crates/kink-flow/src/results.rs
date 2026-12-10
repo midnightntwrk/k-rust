@@ -864,6 +864,23 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().set_slim_store();
     }
 
+    /// Keeps the preparation of the mutant its calls prepare across those calls (kink-campaign
+    /// `BaselineSession::set_keep_prepared_mutants`): `run`'s kill search, which makes several
+    /// calls of one mutant (its slices, its waived programs, the search under its projections),
+    /// each of which would otherwise compile, load and check the mutant again, and gives it to
+    /// the forks of those calls ([`Self::shared_mutant_loads`]).
+    pub fn keep_prepared_mutants(&self) {
+        self.session.borrow_mut().set_keep_prepared_mutants();
+    }
+
+    /// Drops every mutant load this runner's session holds (kink-campaign
+    /// `BaselineSession::drop_mutant_loads`): the kill search's turn to a new mutation, so that
+    /// the last mutation's kept preparation ([`Self::keep_prepared_mutants`]) is neither held
+    /// through the new one's calls nor given to their forks.
+    pub(crate) fn drop_mutant_loads(&self) {
+        self.session.borrow_mut().drop_mutant_loads();
+    }
+
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth
@@ -3249,6 +3266,76 @@ pub fn update_results(
 /// only what the document reads ([`ProgramRow::keep_judged_only`]). So what the command holds of
 /// a program past its job is the job's answer (its test and result, without coverage) until its
 /// row, then its row's `row`.
+/// `run --poll-floor corpus` on a selection: the rows of `programs` (the corpus's programs the
+/// selection leaves out, `manifest` the corpus's) as their stored result records give them, each
+/// made as [`update_results`] makes the row of a program whose record is current, so no program
+/// runs; or the ids of those whose current record is absent. A program kink rejects, or whose
+/// inputs are refused, has no baseline in any run and is the row such a run gives it, not an
+/// absent record.
+pub(crate) fn stored_rows<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    programs: &[&Program],
+) -> Result<Vec<ProgramRow>, Vec<String>> {
+    let execution = execution_digest(manifest, spec);
+    let store = Store::new(cache);
+    let directory = cache.join("results").join(execution.digest.to_string());
+    let context = ProgramContext {
+        spec_digest: spec_digest(manifest, &spec.loaded.files),
+        execution,
+        build: crate::evaluation::evaluation_identity().ok(),
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify: false,
+    };
+    let mut rows = Vec::new();
+    let mut absent = Vec::new();
+    let mut mismatches = Vec::new();
+    for program in programs {
+        let prepared = if program.rejected.is_some() {
+            None
+        } else {
+            match inputs.read(program) {
+                Err(refusal) => Some(PreparedProgram::Refused(None, refusal)),
+                Ok(case) => {
+                    let digest = program_digest(program, &case);
+                    let (key, path, stored) =
+                        stored_record(manifest, runner.depth(), &context, program, digest);
+                    if stored.is_none() {
+                        absent.push(program.id.clone());
+                        continue;
+                    }
+                    Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                        case: Some(case),
+                        digest,
+                        key,
+                        path,
+                        stored,
+                        first: true,
+                        outcome: None,
+                    })))
+                }
+            }
+        };
+        rows.push(program_row(
+            spec,
+            manifest,
+            inputs,
+            runner,
+            &context,
+            program,
+            &mut mismatches,
+            prepared,
+        ));
+    }
+    if absent.is_empty() { Ok(rows) } else { Err(absent) }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r, 's>(
     spec: &AdmittedSpec,

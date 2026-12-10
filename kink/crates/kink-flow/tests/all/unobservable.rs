@@ -1626,6 +1626,105 @@ fn run_judges_the_listed_projections_within_their_domain() {
     );
 }
 
+/// `[run] executed_cells_only` (DECISIONS, 2026-12-10, from PERFMAP): a first-kill row's search
+/// under the projections stops once a listed projection kills, and every other listed projection
+/// is judged on the cells run up to that kill, `killed` or `not-judged`, never a status that says
+/// no program kills it. The fixture of `run_judges_the_listed_projections_within_their_domain`:
+/// `emit-offset` is killed at `other` under `out` and `whole`, so `both` no longer runs for
+/// `mine` (domain `["both"]`), which is `not-judged`, and `acc`, `unknown` at `other`, is
+/// `not-judged` too. `note-offset`, which no projection kills (`both` kills the row on no cell a
+/// projection reads), still has `other` run for its projections and its statuses as without the
+/// key. The verdicts are the same from the stores, from a lock's killers with no store, and
+/// under `--locked`.
+#[test]
+fn executed_cells_only_judges_the_other_projections_on_the_cells_run() {
+    let text = format!(
+        "{}\n[[program]]\nid = \"other\"\ntext = \"emit(3)\"\n",
+        plain_projected(
+            "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+             [[projection]]\nname = \"mine\"\ncompare = [\"out\"]\ndomain = [\"both\"]\n\n\
+             [[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n\
+             [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n\
+             [run]\nprojections = [\"mine\", \"acc\", \"out\", \"whole\"]\n\
+             executed_cells_only = true\n\n",
+        )
+    );
+    let dir = fixture("executed-only", &[("listed", &text)]);
+    let manifest = dir.join("FLOW-listed.toml");
+    let list = expecting("", "");
+    let first = locked_search(&manifest, &list, false);
+    assert_eq!(first["lock"]["status"], "created", "{:#}", first["lock"]);
+    let rows = first["mutations"].as_array().unwrap();
+    let note = &rows[0];
+    assert_eq!(note["id"], "note-offset");
+    assert_eq!(
+        note["projections"],
+        json!([
+            {"name": "mine", "status": "survived", "killer": null, "reason": null},
+            {"name": "acc", "status": "unknown", "killer": null, "reason": "no-finished-end"},
+            {"name": "out", "status": "survived", "killer": null, "reason": null},
+            {"name": "whole", "status": "survived", "killer": null, "reason": null},
+        ]),
+        "{note:#}"
+    );
+    assert_eq!(
+        note["projection_search"]["calls"],
+        json!([{"programs": ["other"], "status": "survived"}]),
+        "{note:#}"
+    );
+    let emit = &rows[1];
+    assert_eq!(emit["id"], "emit-offset");
+    let judged = json!([
+        {"name": "mine", "status": "not-judged", "killer": null, "reason": null},
+        {"name": "acc", "status": "not-judged", "killer": null, "reason": null},
+        {"name": "out", "status": "killed", "killer": "other", "reason": null},
+        {"name": "whole", "status": "killed", "killer": "other", "reason": null},
+    ]);
+    assert_eq!(emit["projections"], judged, "{emit:#}");
+    assert_eq!(emit["killer"], "other", "{emit:#}");
+    assert!(emit.get("projection_search").is_none(), "{emit:#}");
+    let counts = &first["projection_counts"];
+    let mine = counts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tally| tally["name"] == "mine")
+        .unwrap_or_else(|| panic!("{counts:#}"));
+    assert_eq!(mine["counts"]["not-judged"], 1, "{counts:#}");
+    let lock = fs::read_to_string(dir.join("kink.lock")).unwrap();
+    assert!(lock.contains("An entry `not-judged`"), "{lock}");
+    assert!(
+        lock.contains("{ name = \"mine\", status = \"not-judged\" }"),
+        "{lock}"
+    );
+    // From the stores: no call, the same verdicts, and the lock unchanged.
+    let warm = locked_search(&manifest, &list, true);
+    assert_eq!(warm["lock"]["status"], "unchanged", "{:#}", warm["lock"]);
+    assert_eq!(warm["mutations"][1]["projections"], judged);
+    assert_eq!(
+        warm["mutations"][0]["projections"], note["projections"],
+        "{:#}",
+        warm["mutations"][0]
+    );
+    // From the lock's killers alone, with no store: the same verdicts.
+    fs::remove_dir_all(dir.join(".kink-flow")).unwrap();
+    let seeded = locked_search(&manifest, &list, true);
+    assert_eq!(
+        seeded["lock"]["status"], "unchanged",
+        "{:#}",
+        seeded["lock"]
+    );
+    assert_eq!(seeded["mutations"][1]["projections"], judged);
+    // Without the key the fixture is the one of the test above: `mine` killed by `both`.
+    fs::write(&manifest, text.replace("executed_cells_only = true\n", "")).unwrap();
+    let without = search(&manifest);
+    assert_eq!(
+        without["mutations"][1]["projections"][0],
+        json!({"name": "mine", "status": "killed", "killer": "both", "reason": null}),
+        "{without:#}"
+    );
+}
+
 /// `plain_projected(extra)` with the program `other` (`emit(3)`) after `both`.
 fn with_other(extra: &str) -> String {
     format!(
