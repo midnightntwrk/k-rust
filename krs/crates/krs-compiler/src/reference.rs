@@ -509,29 +509,7 @@ impl<'a> Expansion<'a> {
                     let function =
                         rust_ident(&krs_syntax::end_item_name(&name.unraw().to_string()))?;
                     let word = end.word();
-                    let (binders, pattern) = match &fields {
-                        syn::Fields::Unit => (Vec::new(), application),
-                        syn::Fields::Unnamed(_) => (Vec::new(), quote!(#application())),
-                        syn::Fields::Named(record) => {
-                            let bound = record
-                                .named
-                                .iter()
-                                .filter_map(|field| field.ident.clone())
-                                .collect::<Vec<_>>();
-                            let binders = record
-                                .named
-                                .iter()
-                                .filter_map(|field| {
-                                    let name = field.ident.as_ref()?;
-                                    // A binder names only its sort: a collection's element types
-                                    // are the field's.
-                                    let sort = krs_syntax::binder_sort_type(&field.ty);
-                                    Some(quote!(#name: #sort))
-                                })
-                                .collect::<Vec<_>>();
-                            (binders, quote!(#application { #(#bound),* }))
-                        }
-                    };
+                    let (binders, pattern) = constructor_end_binders(&fields, application);
                     let sort = constructor_sort(item, &name)?;
                     let (result, body) = match end.class() {
                         krs_ir::EndClass::Finished => (TokenStream::new(), TokenStream::new()),
@@ -1036,6 +1014,36 @@ fn originates_in(
         && origin.end_byte as usize <= authored.end
 }
 
+/// The binders and the cell pattern of a constructor's `#[k::end(..)]` fn: one binder per named
+/// field, which the pattern binds by name; a unit or tuple constructor binds nothing.
+fn constructor_end_binders(
+    fields: &syn::Fields,
+    application: TokenStream,
+) -> (Vec<TokenStream>, TokenStream) {
+    match fields {
+        syn::Fields::Unit => (Vec::new(), application),
+        syn::Fields::Unnamed(_) => (Vec::new(), quote!(#application())),
+        syn::Fields::Named(record) => {
+            let bound = record
+                .named
+                .iter()
+                .filter_map(|field| field.ident.clone())
+                .collect::<Vec<_>>();
+            let binders = record
+                .named
+                .iter()
+                .filter_map(|field| {
+                    let name = field.ident.as_ref()?;
+                    // A binder names only its sort: a collection's element types are the field's.
+                    let sort = krs_syntax::binder_sort_type(&field.ty);
+                    Some(quote!(#name: #sort))
+                })
+                .collect::<Vec<_>>();
+            (binders, quote!(#application { #(#bound),* }))
+        }
+    }
+}
+
 /// Whether `attribute` is `#[cfg(..)]`, written plainly or as the raw identifier `r#cfg`.
 fn is_cfg_attribute(attribute: &syn::Attribute) -> bool {
     attribute
@@ -1244,10 +1252,6 @@ fn contains_use_tree(items: &[syn::Item], expected: &str) -> bool {
     })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Origin-scoped constructor lookup pairs identity with the authored enum span."
-)]
 fn has_enum_variant_constructor(
     descriptor_index: &DescriptorIndex<'_>,
     package: &krs_ir::PackageId,
@@ -1267,10 +1271,54 @@ fn has_enum_variant_constructor(
     })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Enum projection threads source origin and bundle context together."
-)]
+/// Takes out of `item` the variants a `#[cfg]` (the variant's or the enum's) configured out: those
+/// with such a condition and no collected constructor that originates in the item. A family none
+/// of whose variants is configured out keeps its variants as written, with their punctuation:
+/// rebuilding the list would drop a trailing comma, and the item would differ from its authored
+/// form though nothing was taken out of it. A family left with no variant is no family: it loses
+/// its family helpers, and the result is `true`.
+fn drop_configured_out_variants(
+    item: &mut syn::ItemEnum,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
+    package: PathScope<'_>,
+    module_path: &[String],
+    descriptor_index: &DescriptorIndex<'_>,
+) -> bool {
+    let family_configured_out = configured_out(&item.attrs);
+    let kept = item
+        .variants
+        .iter()
+        .map(|variant| {
+            has_enum_variant_constructor(
+                descriptor_index,
+                package.package,
+                module_path,
+                &item.ident,
+                &variant.ident,
+                file,
+                authored,
+            ) || !(configured_out(&variant.attrs) || family_configured_out)
+        })
+        .collect::<Vec<_>>();
+    if kept.contains(&false) {
+        item.variants = std::mem::take(&mut item.variants)
+            .into_pairs()
+            .zip(kept)
+            .filter_map(|(pair, kept)| kept.then_some(pair))
+            .collect();
+    }
+    if !item.variants.is_empty() {
+        return false;
+    }
+    item.attrs.retain(|attribute| {
+        !attribute_is(attribute, "constructors")
+            && !attribute_is(attribute, "precedence")
+            && !attribute_is(attribute, "cons_list")
+    });
+    true
+}
+
 fn materialize_enum_productions(
     item: &mut syn::ItemEnum,
     file: &SourceFile<'_>,
@@ -1285,30 +1333,7 @@ fn materialize_enum_productions(
     }
     let declaration = krs_syntax::EnumConstructorDeclaration::from_attributed_item(item.clone())
         .map_err(ReferenceExpansionError::KrsSyntax)?;
-    let family_configured_out = configured_out(&item.attrs);
-    let mut retained = syn::punctuated::Punctuated::new();
-    for output_variant in std::mem::take(&mut item.variants) {
-        let active = has_enum_variant_constructor(
-            descriptor_index,
-            package.package,
-            module_path,
-            declaration.enum_name(),
-            &output_variant.ident,
-            file,
-            authored,
-        );
-        if !active && (configured_out(&output_variant.attrs) || family_configured_out) {
-            continue;
-        }
-        retained.push(output_variant);
-    }
-    item.variants = retained;
-    if item.variants.is_empty() {
-        item.attrs.retain(|attribute| {
-            !attribute_is(attribute, "constructors")
-                && !attribute_is(attribute, "precedence")
-                && !attribute_is(attribute, "cons_list")
-        });
+    if drop_configured_out_variants(item, file, authored, package, module_path, descriptor_index) {
         return Ok(Vec::new());
     }
     // A family already written in the reference form, such as the KItem
@@ -1408,10 +1433,6 @@ fn materialize_enum_productions(
 /// Writes the reference form of a readable `#[k::syntax_list]` enum (KF-020):
 /// the `reference` marker, `k::Term<..>` field types, and the strictness
 /// result on the cons variant's strictness attribute.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Syntax-list projection threads source origin and bundle context together."
-)]
 fn materialize_syntax_list(
     item: &mut syn::ItemEnum,
     file: &SourceFile<'_>,
