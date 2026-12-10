@@ -1,0 +1,125 @@
+id = "t100-ctor-unit"
+kind = "text"
+family = "attributes"
+subject = "A constructor production with unit(.E) and no assoc: what the K text says of the unit, and what the sentences kompile writes state of it."
+retro = ["A1"]
+origin = "kcore-spec fixture c3-ctor-unit"
+rests_on = ["kk:t02-step-successors", "kk:t228-ctor-distinct"]
+
+[text]
+files = ["t100-ctor-unit.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual says that the unit attribute indicates that the production has a unit and that K generates the axioms of that concept; the kompiled text holds no unit axiom, keeps plus a constructor (injective, and with no element in common with .E or x), and carries unit{}(Lbl'Stop'E{}()) as an attribute of the symbol only. The attribute carries the law, which a convention adds, and the no-confusion axioms of plus are errata ([ruling.kore] (2), (4))."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "By the K text, the production Exp \"+\" Exp [unit(.E)] has the unit .E: for every E of sort Exp, E + .E and .E + E denote what E denotes."
+reason = """
+(1) The manual says that the unit attribute indicates that a production has a unit, and that K generates axioms related to the concept into the definition (user_manual.md:958-963). The text names .E as the unit of + (the attribute's argument). So the K text states the unit law of + with .E.
+(2) The manual's sentence names the four attributes separately and puts no condition on unit: it does not say that unit means anything only beside assoc. The production carries no assoc, and the unit law is stated all the same.
+(3) What the kompiled text states is ruled in [ruling.kore]: no sentence writes the law, the attribute unit{}() carries it and a convention keyed on it adds it, and the written sentences that state its negation are errata.
+(4) The implementations' evidence (notes 1 and 2), weighed with the text. At the controls native/controls/c97-kerr-t100-unit and c98-kerr-t100-unit-step, whose start is plus(x, .E), both measured implementations leave plus(x, .E) unreduced, where the law makes it x; at c173-nomodel-unit-c-unvalued one leaves c(a, e) unreduced, where the law makes it a; and at c106-kerr-t100-b-swapped, whose written sentences contradict the law, one computes a final where [ruling.kore] (3) and (4) give no model. None of it carries. A term left as it stands is no value claimed for it: it says that the law was not applied, not that the law fails, and it gives plus(x, .E) no meaning apart from x's, whatever the reason the law was not applied. One of them runs every symbol declared without function{}() as a free constructor, a hypothesis its answers name: at plus that is the no-confusion the law contradicts, the content of the errata of [ruling.kore] (4), so its answers are those of a theory this entry rules out, not evidence against the law. At c106 the sentence that contradicts the law carries an attribute under which that implementation leaves it out of what it runs (note 2), so its final is the answer of a theory without that sentence, and no meaning offered against no model for the text as written; a final computed from a theory with no model would be supported by nothing in any case. The law stands, and so do the errata of [ruling.kore] (4) and c106's no model."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:958-963 (K 7.1.337)"
+quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit. In general, you should not need to apply these attributes to productions yourself, however, they do have certain special meaning to K. K will generate axioms related to each of these concepts into your definition for you automatically."
+
+[ruling.kore]
+statement = '''(1) What is written. The kompiled text writes no axiom that equates Lblplus{}(X, Lbl'Stop'E{}()) or Lblplus{}(Lbl'Stop'E{}(), X) with X: the unit law stands only as the attribute unit{}(Lbl'Stop'E{}()) on the declaration of Lblplus, which also carries constructor{}() and injective{}() (kore.txt:8). It writes the functional axioms of Lblplus, Lbl'Stop'E and Lblx (kore.txt:24, 16, 30) and four no-confusion axioms: of .E and plus (kore.txt:18), of .E and x (kore.txt:20), of plus with itself (kore.txt:26), and of plus and x (kore.txt:28).
+(2) The attribute states the law: a convention. KORE's text leaves the meaning of an attribute to the implementation and says that its semantic information should correspond to axioms declared explicitly (kore-syntax.md:223-228). The implementation that writes and reads this KORE is K, and where K's text gives an attribute a meaning, that is its meaning (kk:t02-step-successors, [ruling.kore], for priority). K's manual gives unit one: the production has a unit, and K generates the axioms of the concept into the definition (user_manual.md:958-963; this entry's [ruling]). It speaks of the attribute as it stands in the text the compiler writes: its internal attribute index lists unit among the attributes typically generated by the compiler and used internally, and no backend ignores it (user_manual.md:3104-3107, 3115, 3140-3142). The axioms the manual says K generates are sentences of that text; where they are not written, a convention states them, as kk:t02-step-successors states priority's. So the unit law is a convention keyed on unit{}(), of the kind that adds a sentence. At each symbol c : S, S -> S whose declaration, a symbol or hooked-symbol sentence (not a sort declaration, which may also carry unit{}()), carries unit{}(e()) with e a symbol of no argument and result sort S, the theory holds axiom{R} \equals{S, R}(c(K:S, e()), K:S) and axiom{R} \equals{S, R}(c(e(), K:S), K:S): the right and left unit laws, in the form kompile writes where it writes them (texts/t398-hooked-algebraic-attribute/kore.txt:21-22). At a declaration of another shape (other arities or sorts, an argument of unit{}() that is no such application, more than one unit{}()) K's text states no form of the law, and the point is open; no entry holds it yet. This ruling is of unit only: the same sentence of the manual speaks of assoc, comm and idem, which are not ruled here.
+(3) Against the written sentences. Here the convention adds plus(K, .E) = K and plus(.E, K) = K, and these contradict three written axioms. .E and x are one element each (kore.txt:16, 30) and different (kore.txt:20). plus(.E, .E) is .E, which kore.txt:18 says shares no element with any plus term. plus(x, .E) is x, which kore.txt:28 says shares none. plus(x, .E) and plus(.E, x) are both x, so their conjunction is x, while kore.txt:26 puts it within plus(x and .E, .E and x); a conjunction of two different elements is empty (introduction-to-matching-logic.tex:1017-1027), and a symbol applied to the empty set is empty (:704-715), so x would be within the empty set. With the convention and these three axioms the written text has no model. A written sentence that contradicts a convention does not narrow its scope (kk:t401-inj-ctor-distinct, [ruling.kore] (7)).
+(4) The three axioms are errata. They are not the text's own statements: kompile wrote them, and K's text does not state them. It states the unit law ([ruling]), with which each is false in every model of the K text by the steps of (3), .E and x being different constructors there (kk:t228-ctor-distinct (2)); and kk:t228-ctor-distinct (4) reads the tutorial's distinctness of constructors at no production with unit. A convention's scope is no route by which a written sentence leaves the theory; an erratum is one: a sentence the compiler writes that the K text does not state, ruled by its exact form and dropped by that ruling (kk:t401-inj-ctor-distinct, [ruling.kore] (7), its last point). That is the route here, as for the idempotency axiom of _Set_ (kk:t35-set-concat-overlap, [ruling.kore] (4)). The form (stated explicitly 2026-11-27: the words are tightened, and the form and what this entry rules are unchanged). Let c be a symbol whose declaration carries unit{}(e()), for any e. (a) An axiom axiom{} \not{S}(\and{S}(c(X1:S1, ..., Xn:Sn), d(Y1:T1, ..., Ym:Tm))), d any symbol, in either order of its two conjuncts: c's application first, as at kore.txt:28, or d's first, as at kore.txt:18. (b) An axiom axiom{} \implies{S}(\and{S}(c(X1:S1, ..., Xn:Sn), c(Y1:S1, ..., Yn:Sn)), c(\and{S1}(X1:S1, Y1:S1), ..., \and{Sn}(Xn:Sn, Yn:Sn))), its inner \and pairs strictly in the order written: in each \and{Si}, the variable of the premise's first conjunct first and that of its second conjunct second, as at kore.txt:26. A sentence that exchanges the two operands of any inner pair is not of the form; exchanging the premise's two conjuncts together with every inner pair gives the written form under a renaming of the variables. Each is unconditional (nothing around the \not or the \implies), its variables pairwise different element variables, matched up to their renaming. Each axiom carries no sort parameters (axiom{}, as written above), and its symbols are applied with exactly the sort arguments kore.txt:18, 26 and 28 write, which is none: c{}(...) and d{}(...), as Lblplus{}, Lbl'Stop'E{} and Lblx{} there. A parametric variant (an axiom with sort parameters, such as axiom{R}, or c or d applied with a sort argument) is outside the form: it is not this erratum, the form is never extended to it by analogy, and where a text holds one, its entry names it as a point on which this entry is silent. The axiom's own attributes, constructor{}() among them, are not part of the match: the sentence is the form. An alias application in the sentence is read as what it denotes, the alias's right side at the instance its sort arguments write with its arguments in place of its variables (kk:t480-alias-sort-instance (2)): an alias is an abbreviation, so the sentence compared is the one its aliases expand to, and a sentence that expands to the form is of it, whether or not it spells it with an alias; otherwise one sentence would leave or stay in the theory by its notation. Not ruled here: an application whose denotation no entry gives (kk:t480-alias-sort-instance (4); kk:t481-recursive-alias). In this text the form matches kore.txt:18 ((a), the conjuncts exchanged), 28 ((a)) and 26 ((b)); kore.txt:20 does not match it, neither .E nor x carrying unit{}(). A sentence of another form that states the negation of the law, such as a hand-written \not{S}(\equals{S, S}(c(X:S, e()), X:S)), is not this erratum: it stays in the theory, and the text has no model there by (3)'s principle. Every implementation excludes the errata by this entry's id and form, whoever wrote the text; reading them is a mutation a case kills. Each is also a finding about the compiler.
+(5) What remains. Without the errata, the written sentences and the convention have a model: .E, x and the binary trees built by plus from x, with plus(t, .E) = plus(.E, t) = t; every other sentence of (1) holds there, and so does Exp's no-junk axiom (kore.txt:32). That holds under kk:t396-ctor-attribute-alone's reading stated-laws-only. The declaration of plus keeps constructor{}() (kore.txt:8), and under that entry's readings no-confusion and constructors-for-sort the attribute states plus's no confusion with itself and with .E and x, the content of the errata; the convention contradicts it by (3), and the text has no model under those readings. kk:t396-ctor-attribute-alone, [ruling.kore] (4), hands the unit case to this entry, and this entry does not settle that entry's point: what constructor{}() states at a symbol that also carries unit{}() stays open with it. What the K text states beyond the unit law is open too: whether the tutorial's distinctness reaches plus at the arguments the unit law does not equate (plus(x, x) against x) is not ruled (kk:t228-ctor-distinct (4)), and the theory states neither answer.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = '''symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("plus"), unit{}(Lbl'Stop'E{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:28"
+quote = '''axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblx{}())) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:24"
+quote = '''axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:18"
+quote = '''axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblplus{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:20"
+quote = '''axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:26"
+quote = '''axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()] // no confusion same constructor'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "../t398-hooked-algebraic-attribute/kore.txt:21-22 (K 7.1.337)"
+quote = '''axiom{R}\equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(K:SortSet{},Lbl'Stop'Set{}()),K:SortSet{}) [unit{}()] // right unit axiom{R}\equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(Lbl'Stop'Set{}(),K:SortSet{}),K:SortSet{}) [unit{}()] // left unit'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3104-3107 (K 7.1.337)"
+quote = "Some attributes should not generally appear in user code, except in some unusual or complex examples. Such attributes are typically generated by the compiler and used internally."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3115 (K 7.1.337)"
+quote = "| `unit` | prod | all |"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3140-3142 (K 7.1.337)"
+quote = "-   `Backend` - the backends that do *not* ignore this attribute; possible values: 1.  `all` - all backends"
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1017-1027 (K 7.1.337)"
+quote = '''That follows because for any two variables $x$ and $y$ of same sort, $x \wedge y$ is interpreted as either a singleton set when $x$ and $y$ are interpreted as the same element, or as the empty set otherwise.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[[note]]
+implementation = "haskell"
+text = '''Measured only (2026-11-30). record32's compare (kink-flow compare at main abee0a85a2) read the reference-k-direct leg's committed answers (the Haskell backend's kore-rpc and kore-exec). native/controls/c97-kerr-t100-unit (request 2e81efca82d14f4b, native/answers-l2/8f6466db....json): the one final Lblplus{}(Lblx{}(), Lbl'Stop'E{}()), plus(x, .E) unreduced. native/controls/c173-nomodel-unit-c-unvalued (request 89f05358aad9f802, native/answers-l2/884839fd....json): the one final Lblc{}(Lbla{}(), Lble{}()), c(a, e) unreduced. At c97 the adapter's free-constructor marking leaves one symbol unmarked (form-free-constructors-left 1; native/adapters/reference-k-direct.mts:47-49 names the unit mark among the marks that keep a symbol), which fits plus, the one symbol carrying unit{}(); at c173 the unit symbol c is a constructor by its own written constructor{}(), so the marking does not reach it there either (its left 1 is likely e, kept by anywhere{}()). Likely cause, not read in source: the unit law is not applied to a hand-written symbol that carries unit{}() with no unit axiom written. At c98-kerr-t100-unit-step and c106-kerr-t100-b-swapped the leg gives no end (backend-internal-error). Reason (4) weighs this.'''
+
+[[note]]
+implementation = "llvm"
+text = '''Measured (2026-11-30), with one cause read in source. record32's compare read the llvm-direct leg's committed answers. native/controls/c97-kerr-t100-unit (request 2e81efca82d14f4b, native/answers-llvm/45f92342....json) and c98-kerr-t100-unit-step (request 8dd35e3151e543d5, native/answers-llvm/aaac7038....json): the one final Lblplus{}(Lblx{}(), Lbl'Stop'E{}()), plus(x, .E) unreduced (at c98 the rule x => .E does not match the unreduced term). c106-kerr-t100-b-swapped (request 3ea7c5550f4203d6, native/answers-llvm/7d1c34b1....json): the one final Lblplus{}(Lblx{}(), Lblx{}()), where the ruling gives no model. Each answer lists assumes = ["free-constructors"]: the leg skips the stated facts (non-executable{}(); native/adapters/llvm-direct.mts:46-52; llvm-stated-facts-skipped 4 at c97 and c98, 5 at c106) and reads every symbol declared without function{}() as a free constructor (llvm-direct.mts:61-66), plus among them. Read in source, K 7.1.337's llvm-backend v0.1.140 (submodule f02284f0): kore_axiom_declaration::is_required (llvm-backend/src/main/native/llvm-backend/lib/ast/AST.cpp:1302-1315) leaves out of what the backend compiles every axiom carrying constructor{}(), functional{}(), unit{}() or non-executable{}() among others, so c106's sentence that contradicts the law (its line 17, which carries constructor{}()) is not in the theory the backend runs. Likely cause of the unreduced terms, not read in source: the unit law is not applied to a hand-written symbol that carries unit{}() with no unit axiom written. At c173-nomodel-unit-c-unvalued the leg gives no end (backend-internal-error). Reason (4) weighs this.'''
+
+[[observe]]
+file = "kore.txt"
+contains = "unit{}(Lbl'Stop'E{}())]"
+
+[[observe]]
+file = "kore.txt"
+absent = "// left unit"
+
+[[observe]]
+file = "kore.txt"
+absent = "// right unit"

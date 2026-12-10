@@ -1,0 +1,25 @@
+[]
+module C5810-BOUNDALIAS-T100-ALIAS-ERRATUM-STEP
+  // native/controls/c98-kerr-t100-unit-step's text, its (4)(a) sentence with x written through the
+  // alias al: al{}(Y) stands for x(), whatever Y is
+  sort SortExp{} []
+  symbol Lbl'Stop'E{}() : SortExp{} []
+  symbol Lblplus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(Lbl'Stop'E{}())]
+  symbol Lblx{}() : SortExp{} []
+  alias al{}(SortExp{}) : SortExp{} where al{}(Y:SortExp{}) := Lblx{}() []
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbl'Stop'E{}())) [functional{}()]
+  // t100 [ruling.kore] (4)(a), the conjuncts exchanged: an erratum
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblplus{}(Y0:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // neither .E nor x carries unit{}(): a fact
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbl'Stop'E{}(), Lblx{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblplus{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  // t100 (4)(b): an erratum
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), Lblplus{}(Y0:SortExp{}, Y1:SortExp{})), Lblplus{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}), \and{SortExp{}} (X1:SortExp{}, Y1:SortExp{}))) [constructor{}()]
+  // al applied at the ground argument x(): as written no form of t100 (4); it expands to
+  // \not(\and(plus(X0, X1), x())), (4)(a)'s form, an erratum
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblplus{}(X0:SortExp{}, X1:SortExp{}), al{}(Lblx{}()))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblx{}())) [functional{}()]
+  axiom{} \or{SortExp{}} (Lbl'Stop'E{}(), \exists{SortExp{}} (X0:SortExp{}, \exists{SortExp{}} (X1:SortExp{}, Lblplus{}(X0:SortExp{}, X1:SortExp{}))), Lblx{}(), \bottom{SortExp{}}()) [constructor{}()]
+  // one rewrite axiom, x => .E; the start is plus(x, .E)
+  axiom{} \rewrites{SortExp{}} (Lblx{}(), Lbl'Stop'E{}()) []
+endmodule []

@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c5725-feed3-t526-int2mint-residue (README.md,
+# "Controls"). Written by hand (lane FEED3); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c5724's shape at an argument past the width: Int2MInt(300) at
+# MInt{8}, whose value is a residue, not the argument.
+module = "C5725-FEED3-T526-INT2MINT-RESIDUE"
+argument = '''
+The text: c5724-feed3-t526-int2mint-width-instance's, at Sort8 declared with nat{}("8") in place of
+Sort64, c's place MInt{Sort8}, and the rewrite axiom go => c(Int2MInt{Sort8}(300)), in kompile's form.
+The start is go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The instance. As in c5724 (kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2), (4)):
+Int2MInt{Sort8} is (Int) : MInt{Sort8}, the argument place a sort of INT.Int's domain, the result
+place a sort MInt{X} of the sort hooked MINT.MInt, so the instance passes, and K's text states
+MINT.integer there.
+The width. No MInt literal is written; Sort8's name and its nat{}() each write one numeral, 8, so every
+reading of kk:t800-mint-kore-width's point gives the width 8 (its (4)): no default is leaned on. The
+width is the result sort's, the sort context's (kk:t526-int-to-mint (1)).
+The value. kk:t526-int-to-mint (settled, form hook-value): Int2MInt(I) at MInt{N} is the machine
+integer of N bits congruent to I modulo 2^N. At I = 300, N = 8: 300 = 256 + 44, so it is the machine
+integer whose unsigned value is 44; 0 <= 44 < 2^7, so its signed value is 44 too, the literal 44p8
+(kk:t427-mint-literal-width (2), under every reading of its point). 300 itself is no value of 8 bits
+(300 >= 2^8), so no reading writes 300p8. The hook gives the operation's value, one element
+(kk:t405-hook-attribute (A)), and c at a value is one element, a constructor term.
+The step. go's one successor is c(44p8): the rule's left side is go with no requires
+(kk:t01-rule-applies), its right side has one value (kk:t10-fn-innermost), so
+kk:t03-applied-rule-blocks does not bear (kk:t02-step-successors). No left side meets a c-term (the
+apart axiom), so c(44p8) is final (kk:t06-final-configuration).
+The end: the final c(44p8). Its count is open on {t397, t400, t493} as c5724's is (c carries
+injective{}() without function{}()); c(44p8) under t397's and t400's decided defaults. No other
+unsettled entry bears.
+What this control tells (lane FEED3). kore.k reads MINT.integer at a width since FEED3 (rule
+t526-int-to-mint-residue); c5724's argument 5 is its own residue, so c5724 does not tell a value
+reduced modulo 2^N from the argument itself. Here they differ: the mutant c1-int2mint-no-residue
+(the argument taken as the unsigned value) writes c(300p8), which is no end.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lblc{}(\dv{SortMInt{Sort8{}}}("44p8"))''']

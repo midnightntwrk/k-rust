@@ -244,6 +244,7 @@ t493-unique-output-taken = ["defaults"]
 t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
+t100-unit-shape-no-form-law-cell = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
@@ -632,7 +633,6 @@ t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
 t529-no-model-taken = ["defaults"]
-t529-rest-taken = ["defaults"]
 t766-only-dvs-taken = ["defaults"]
 t206-rest-taken = ["defaults"]
 t206-empty-some-value-taken = ["defaults"]
@@ -1123,8 +1123,8 @@ t141-isnan-unnamed-nan-unnamed = ["hooks"]
 t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
-# KDSMALL2 (a8's addition): an undeclared unit attribute read as naming a unit at t100 (4)'s erratum condition.
-unit-undeclared-marks-erratum = ["errata"]
+# BOUNDALIAS (K005): an undeclared unit attribute read as adding no mark at t100 (4)'s erratum condition (KDSMALL2's reading, now a regression mutant).
+unit-undeclared-no-mark = ["errata"]
 # KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
 # outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
 t815-not-valid-taken = ["defaults"]
@@ -1409,3 +1409,5 @@ t790-declared-sort-unread = ["hooks"]
 t177-get-empty-any-index-unread = ["hooks"]
 # N3S4 (kore.k section 4b, rule [t710-unnamed-value-acyclic]): a ground term of one value on a constructor cycle left to the match (against t710's generated and t711's injection-inclusion at that one element).
 t710-unnamed-value-cycle-unread = ["defaults"]
+# FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt at a width taken as its argument, not its residue modulo 2^W (against kk:t526-int-to-mint).
+c1-int2mint-no-residue = ["hooks"]

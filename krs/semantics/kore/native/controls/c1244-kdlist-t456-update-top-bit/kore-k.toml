@@ -7,8 +7,9 @@
 #   LIST.updateMInt at an MInt index whose top bit is 1 and whose unsigned value lies in the list,
 #   kk:t456-list-mint-variants-off-range (7)'s point, at a width small enough that a list of three items
 #   holds the index.
-#   The text: c1023's, the sort with no attribute named Two in place of Sixtyfour (no name is read, and no
-#   width is read from the sort argument: kk:t454-sort-parametric-hook-signature); um hooked
+#   The text: c1023's, the sort with no attribute named Two in place of Sixtyfour (no name is read: a
+#   literal marks its sort's width, so 2p2 makes Two write 2, kk:t454-sort-parametric-hook-signature
+#   (6), kk:t427-mint-literal-width (4)); um hooked
 #   LIST.updateMInt at (L, M{Two}, KItem) : L, function{}() and not total (domains.md:979).
 #   The literal. 2p2 has width 2 and integer 2, with 2^(2-1) <= 2 < 2^2: only the unsigned reading of
 #   "value" gives 2 (the signed values of 2 bits are -2 to 1), so it is one of the half-range literals

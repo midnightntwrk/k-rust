@@ -7,7 +7,13 @@ argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 KSHAPE3: sub's added one-value axiom states one value at each argument and names none; at the edges
-every reading of t171 gives one, "", so it closes nothing here.
+every reading of t171 gives one, "", so there it closes nothing. Its variables range over every
+string and every pair of integers, so it also states one value at ("abc", 1, 1), an empty range inside
+the string, where kk:t171-substr-empty-range's reading prose-holds gives substrString no value, and the
+hook attribute states that sub has none there (kk:t405-hook-attribute (B)). Under prose-holds the
+text therefore has no model (t171 prose-holds, its consequence; kk:t465-total-with-function), and a
+finals end holds there vacuously (../SCHEMA.md 2.3, `finals`: the end claims nothing about whether the
+theory has a model).
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
 declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
 c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom
@@ -58,8 +64,10 @@ others' alternatives. Under t397's default the end is {c("", "")} whichever t400
 and so under both decided defaults: the [default_end] below, the end this control stated strictly
 before KDHOURS4.
 What this control tells. kore.k answered the point's ticket KK-WAVE0-S2-SUBSTR-EMPTY at every empty
-range before (STRSLICE's first slice); this end is the same under each of t171's readings, so no
-reading of t171 is taken here and t171 is not open.
+range before (STRSLICE's first slice). The start reaches only the edge ranges, where every reading of
+t171 gives "", so this end is the same under each of t171's readings: under prose-holds vacuously,
+the text having no model there (KSHAPE3, above). So no reading of t171 is taken here and t171 is not
+open.
 '''
 
 [[end]]
