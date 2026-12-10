@@ -436,6 +436,7 @@ c1-map-remove-all-unbound-no-value = ["collections"]
 c1-map-keys-empty-no-value = ["collections"]
 c1-set-difference-operands-swapped = ["collections"]
 c1-set-intersection-as-difference = ["collections"]
+c1-set-union-as-concat = ["hooks", "collections"]   # FEED2: |Set at a right side (rule t503-set-union)
 c1-set-inclusion-strict-at-equal = ["collections"]
 c1-list2set-keeps-repeats = ["collections"]
 # MAPSET7: the Map and Set hooks of kk:c22-map-hooks and kk:c29-set-hooks (kore.k section 12 (c)).

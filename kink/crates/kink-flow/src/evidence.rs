@@ -391,11 +391,15 @@ pub enum DeclaredEnd {
     /// A declared `refused` end holds: its item, and its reason's document (`None` where the
     /// value has none the front end writes: for a K flow, any value but a string,
     /// `crate::declared_ends::string_document`) and text (`None` where the end has no reason
-    /// function: no reason is stated there, which is not a reason of empty text).
+    /// function: no reason is stated there, which is not a reason of empty text), and whether the
+    /// flow declares the end `incomplete` (its reason a ticket, the work that would give the
+    /// program a value, not a rejection of the program; a front end that declares no incomplete
+    /// ends gives `false`).
     Refused {
         item: String,
         reason: Option<Value>,
         text: Option<String>,
+        incomplete: bool,
     },
     /// No declared end holds: a gap.
     None,
@@ -405,13 +409,16 @@ pub enum DeclaredEnd {
     /// Ends of both classes hold, so the definition contradicts itself there: the first of each.
     Overlap { finished: String, refused: String },
     /// Declared `refused` ends that give different refusals hold, and no `finished` one: the
-    /// definition gives several refusal answers there, each its end's item and its reason's text
-    /// (`None` where the end has no reason function), in the definition's order; no entry holds
+    /// definition gives several refusal answers there, each its end's item, its reason's text
+    /// (`None` where the end has no reason function) and whether the flow declares the end
+    /// `incomplete` (as a refused end's), in the definition's order; no entry holds
     /// its reason's document (a K flow's is in its report beside the class,
     /// `crate::declared_ends::EndReport`, so a krs entry's `reason` is null). The class is
     /// `refused` (every end that holds rejects the program), but no one refusal is the
     /// definition's: compare and checks read it as several ends (`several-ends`).
-    Several { ends: Vec<(String, Option<String>)> },
+    Several {
+        ends: Vec<(String, Option<String>, bool)>,
+    },
 }
 
 impl DeclaredEnd {
@@ -429,18 +436,26 @@ impl DeclaredEnd {
     }
 
     /// Adds the class to an end summary (module documentation, "Declared ends"): `declared`,
-    /// with `declared_by` for a finished or a refused end, `reason` and `reason_text` for a
-    /// refused one (each null where the end states no reason), `declared_ends` for several
-    /// refusals (each `{declared_by, reason, reason_text}`, as a refused end's), and
+    /// with `declared_by` for a finished or a refused end, `reason`, `reason_text` and
+    /// `incomplete` for a refused one (`reason` and `reason_text` each null where the end states
+    /// no reason; `incomplete` true where the flow declares the end incomplete, so its reason is
+    /// a ticket and the end no rejection), `declared_ends` for several refusals (each
+    /// `{declared_by, reason, reason_text, incomplete}`, as a refused end's), and
     /// `declared_detail` for one undecided, of both classes, or of several refusals.
     pub fn annotate(&self, summary: &mut Value) {
         summary["declared"] = json!(self.word());
         match self {
             Self::Finished { item } => summary["declared_by"] = json!(item),
-            Self::Refused { item, reason, text } => {
+            Self::Refused {
+                item,
+                reason,
+                text,
+                incomplete,
+            } => {
                 summary["declared_by"] = json!(item);
                 summary["reason"] = reason.clone().unwrap_or(Value::Null);
                 summary["reason_text"] = json!(text);
+                summary["incomplete"] = json!(incomplete);
             }
             Self::None => {}
             Self::Undecided(detail) => summary["declared_detail"] = json!(detail),
@@ -453,15 +468,20 @@ impl DeclaredEnd {
             Self::Several { ends } => {
                 summary["declared_ends"] = ends
                     .iter()
-                    .map(|(item, text)| {
-                        json!({"declared_by": item, "reason": null, "reason_text": text})
+                    .map(|(item, text, incomplete)| {
+                        json!({
+                            "declared_by": item,
+                            "reason": null,
+                            "reason_text": text,
+                            "incomplete": incomplete,
+                        })
                     })
                     .collect();
                 summary["declared_detail"] = json!(format!(
                     "the declared refused ends {} hold, each its own refusal (its end and its \
                      reason): the definition gives several refusals here, not one",
                     ends.iter()
-                        .map(|(item, _)| format!("`{item}`"))
+                        .map(|(item, _, _)| format!("`{item}`"))
                         .collect::<Vec<_>>()
                         .join(", ")
                 ));

@@ -1,0 +1,37 @@
+[]
+module C5722-FEED2-T503-UNION-RULE-RHS-INJ
+  sort SortS{} []
+  sort SortKItem{} []
+  // Int is Int's domain by its sort hook, below KItem by the subsort pair, as real output writes a set's
+  // integer items (cases/c28-set-overlap, kore.txt:112: SetItem(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortInt{}, SortKItem{}} (From:SortInt{}))) [subsort{SortInt{}, SortKItem{}}()]
+  // Set and its unit, element and concatenation as kompile 7.1.337 writes them in every text's prelude
+  hooked-sort SortSet{} [concat{}(Lbl'Unds'Set'Unds'{}()), element{}(LblSetItem{}()), hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), functional{}(), hook{}("SET.unit"), symbol'Kywd'{}(".Set"), total{}()]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(), symbol'Kywd'{}("_Set_"), unit{}(Lbl'Stop'Set{}())]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}(), functional{}(), hook{}("SET.element"), injective{}(), symbol'Kywd'{}("SetItem"), total{}()]
+  // |Set, SET.union by its hook, at the signature K's library declares it at (domains.md:748), (Set, Set) : Set
+  hooked-symbol Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(SortSet{}, SortSet{}) : SortSet{} [function{}(), functional{}(), hook{}("SET.union"), total{}()]
+  symbol Lblgo{}(SortSet{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortSet{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortSet{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortSet{}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortSet{}), Lblgo{}(Y0:SortSet{})), Lblgo{}(\and{SortSet{}} (X0:SortSet{}, Y0:SortSet{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblr{}(X0:SortSet{}), Lblr{}(Y0:SortSet{})), Lblr{}(\and{SortSet{}} (X0:SortSet{}, Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortSet{}), Lblr{}(Y0:SortSet{}))) [constructor{}()]
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortSet{}, Lblgo{}(X0:SortSet{})), \exists{SortS{}} (X0:SortSet{}, Lblr{}(X0:SortSet{})), \bottom{SortS{}}()) [constructor{}()]
+  // every element of KItem is an injected integer
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{S1, S2, S3, R} \equals{S3, R} (inj{S2, S3} (inj{S1, S2} (T:S1)), inj{S1, S3} (T:S1)) [simplification{}()]
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, Lbl'Stop'Set{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, LblSetItem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(K0:SortSet{}, K1:SortSet{}))) [functional{}()]
+  // rule go(S) => r(S |Set SetItem(1)), in kompile's form of a rewrite axiom (cases/c28-set-overlap,
+  // kore.txt:107-112, without the cells)
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(VarS:SortSet{}), \top{SortS{}}()),
+      \and{SortS{}} (Lblr{}(Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(VarS:SortSet{}, LblSetItem{}(inj{SortInt{}, SortKItem{}} (\dv{SortInt{}}("1"))))), \top{SortS{}}()))
+  []
+endmodule []
