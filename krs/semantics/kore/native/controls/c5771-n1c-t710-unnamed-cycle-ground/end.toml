@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c5771-n1c-t710-unnamed-cycle-ground (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5771-N1C-T710-UNNAMED-CYCLE-GROUND"
+argument = '''
+N1C (2026-12-10): c2090-nonground-t710-occurs's comparison of an element with s of itself, at a
+ground start. The variable Y of c2090's start is replaced by f(), a total function with no equation,
+so the start is ground and the element compared is one no sentence names.
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axiom of the total function f); the derivation below uses the hand-written sentences,
+f's functional axiom and T's no-junk axiom.
+The text: a sort T with constructors z and s at (T) : T; a sort P with constructors check at (T, T),
+found and other; f at () : T, function{}() and total{}(), with no equation; and two rewrite axioms,
+check(X, X) => found of priority 40 and check(X, Z) => other of the default priority 50. The start is
+check(f(), s(f())). The run's sort is P.
+The value of f(). f is total and its functional axiom states that f() denotes exactly one element of
+T; no sentence names which (f has no equation; kk:t13-fn-no-equation's point is about a function
+declared without total{}(), and is not met).
+The step. The first axiom applies at check(f(), s(f())) only where f() and s(f()) are one element.
+That is kk:t710-ctor-terms-finite's point: T's no-junk axiom, z or s of some element, admits an
+element e = s(e) under its reading one-step, and under generated every element of T is built by
+finitely many constructor applications, so no element is a proper subterm of itself.
+- Under generated f() is a finite term t, and s(t) has t as a proper subterm, so t and s(t) are two
+  elements (s is one-to-one and z apart from s, by T's no-confusion axioms, so a finite term equals no
+  term of other shape). The first axiom does not apply; the second applies and gives other, which no
+  rule rewrites (kk:t06-final-configuration): {other}.
+- Under one-step there are models of the text in which f() is an element e = s(e), where the first
+  axiom applies and the state steps to found, its priority 40 taken before other's 50; in models
+  where f() is a finite term it steps to other. The theory decides neither, and the end is the
+  conditioned pair of found and other (kk:t423-unstated-fact-conditional-end), not {other}.
+The strict end. The readings part the end, so it is open on kk:t710-ctor-terms-finite. The default
+end is {other}, under the registry's decided reading generated (row constructor-terms-finite).
+What this control tells. The reading one-step leaves the comparison undecided (its mutation
+t710-one-step-taken is retired, MUTATIONS.toml, P3CUT2); the default names other.
+'''
+
+[[end]]
+open = ["kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-terms-finite = "generated" }

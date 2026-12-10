@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5721-feed1-map-entry-eq-arg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: M hooked MAP.Map with its unit, element and concatenation symbols, KItem hooked INT.Int, as at
+#   c1900-kdcoll-t38-elem-beside-frame; constructors a at (M) : S and b at (KItem) : S with their one-value,
+#   one-to-one, apart and no-junk axioms; the functional axioms of unit and elem; t, a function at
+#   (M) : KItem with no hook, and one equation of it in kompile's form,
+#   \implies(\and(\top, \and(\in(X0, concat(elem(G0, G2), G1)), \top)), \equals(t(X0), \and(7, \top))),
+#   K's t(_ |-> _ _) => 7, as cases/c24-map-fn-pattern's total writes its second equation (kore.txt:270-284)
+#   with a constant right side; and the rewrite axiom a(M) => b(t(M)), in kompile's form. The start is
+#   a(elem(1, 10)). No name is read.
+#   The values. M's elements are the finite maps from KItem's elements to KItem's elements, elem(K, V) the
+#   map of the one pair K to V, unit the empty one, and concat the map of the pairs of both where they have no
+#   key in common (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3);
+#   kk:t36-map-concat [ruling], .Map its unit). 1, 10 and 7 are integers (kk:t405-hook-attribute
+#   [ruling.kore] (3)).
+#   t at elem(1, 10). The equation states t(X0) = 7 at exactly the X0 its argument pattern denotes under a
+#   valuation of G0, G2 and G1 (kk:t11-eq-applies). The pattern concat(elem(G0, G2), G1) denotes a map at
+#   every split of it into one pair for the element pattern and the rest for the frame
+#   (kk:t38-collection-patterns [ruling]): elem(1, 10) has the one split G0 = 1, G2 = 10, G1 = the empty
+#   map. So the equation states t(elem(1, 10)) = 7, one element; no other sentence states a value of t.
+#   The step. a(M) meets the start at M = elem(1, 10) alone, a being one-to-one; the right side is then
+#   b(t(elem(1, 10))) = b(7), which has a value, so kk:t03-applied-rule-blocks does not bear, and a(elem(1,
+#   10)) steps to b(7) and to nothing else (kk:t02-step-successors). No left side meets a b-term (the apart
+#   axiom), so b(7) is final (kk:t06-final-configuration).
+#   The end: the final b(7). Its count is open on {t397, t400, t493} as in c1900 (T400-END; ENDS493D): the
+#   at-most part of b, which carries injective{}() without function{}(), stands under
+#   kk:t397-functional-attribute-alone's functional-axiom, kk:t400-ctor-functional's one-value, or
+#   kk:t493-injective-attribute-alone's unique-output (the functional pattern); b(7) under t397's and t400's
+#   decided defaults. No other unsettled entry bears.
+#   What this control tells (lane FEED1, from the deep stall map of the legacy cases at 833ee8f2bc).
+#   cases/c24-map-fn-pattern, inside native/BOUNDARY.toml, has two functions whose equations take Map
+#   patterns K |-> V M as their argument patterns, and its run ends unsupported("KK-WAVE0-S2-UNBOUND-VAR")
+#   where its document states a value. Here too kore.k answers that ticket, at a one-pair map with a constant
+#   right side and no requires, so it comes from the equation's Map argument pattern itself: the evaluation
+#   names an element variable no valuation binds (formTicket's element-variable case). The same pattern on a
+#   rewrite axiom's left side is matched (c1900 reaches its end). It is not
+#   texts/t839-rewrite-right-only-variable's shape: there the variable is free in the text, on a right side
+#   its left side lacks; here every variable of the equation is bound by its own \in premise. The expectation
+#   is waived in FLOW.toml until kore.k matches such a pattern.
+
+[inputs]
+DEF = { "$file" = "c5721-feed1-map-entry-eq-arg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5721-FEED1-MAP-ENTRY-EQ-ARG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

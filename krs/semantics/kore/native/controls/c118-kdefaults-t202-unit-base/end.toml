@@ -43,8 +43,32 @@ applied-blocks), and the end is {}, as at c46-h2-int-div-zero; under t202's
 or t208's rest the applications at B < 0 state no value and no absence, and stay residuals of
 unknown definedness in the end's c-term (since INTB2; before, the tickets KK-WAVE0-S2-POW-NEG and
 KK-WAVE0-S2-POWMOD-NEG). Neither is this end.
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). Since t202's
+and t208's readings move the end, it is open on kk:t202-int-pow-negative and
+kk:t208-int-powmod-negative. Under no-value go's right side has no value, and whether go is then
+final is kk:t03-applied-rule-blocks's point ({} under applied-blocks, {go} under
+undefined-rhs-does-not-block), so t03 joins the open set.
+The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+constructor-term-value-count) c's written one-value axiom is stated; under
+kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+attribute states one value at every argument; under kk:t493-injective-attribute-alone's
+unique-output the functional pattern is stated for c. Under at-least-one, stated-laws-only and a
+reading of t493 that states no value count, together, c's one-value axiom keeps its at-least part
+alone and the c-term may denote two elements, which go's step reaches alone in one model and both
+in another, so no pattern list gives the finals in every model (as at
+c1334-float-host-min-round-exact). The three part the end only together: t397, t400 and t493 join
+the open set.
+Under the registry's decided readings (rows int-pow-negative and int-powmod-negative, policy
+stated-value-else-none, at |A| = 1 its pick integer-power; constructor-term-value-count, one-value;
+functional-attribute-meaning, functional-axiom) the [default_end] is the end above, at which t03's
+point is not met.
 '''
 
 [[end]]
-defaults = {int-pow-negative = "integer-power", int-powmod-negative = "integer-power"}
+open = ["kk:t202-int-pow-negative", "kk:t208-int-powmod-negative", "kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { int-pow-negative = "integer-power", int-powmod-negative = "integer-power", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("1"), \dv{SortN{}}("-1"), \dv{SortN{}}("0"))''']
