@@ -10,8 +10,8 @@
 //
 // Inputs, each read as TOML or JSON alone:
 //   - kcore/open-points.toml: the registry rows (one per decided point);
-//   - texts/*/entry.toml: the unsettled entries, their [[reading]] `points`, their strict and default
-//     ends;
+//   - texts/*/entry.toml: the unsettled entries, their [[reading]] `points` and `same_as`, their strict
+//     and default ends;
 //   - native/DEFAULTS.toml and native/DEFAULTS-EXEMPT.toml: which registry rows kore.k takes by a
 //     labelled choice rule, and which are not kore.k's to take;
 //   - native/BOUNDARY.toml: each program's boundary verdict;
@@ -34,7 +34,7 @@ const NATIVE = join(PACKAGE, 'native')
 const CHECKOUT = dirname(dirname(dirname(PACKAGE)))
 
 type RegRow = { name: string; entry: string; point?: string; default?: string; policy?: string; picks?: string[]; status: string; kind?: string }
-type Reading = { name: string; points?: string[] }
+type Reading = { name: string; points?: string[]; same_as?: string }
 type EntryToml = {
   reading?: Reading[]
   ruling?: { status?: string; kore?: { end?: Obj; default_end?: Obj } }
@@ -42,13 +42,17 @@ type EntryToml = {
 type Point = {
   id: string; entry: string; point: string | null; parameter: string | null; status: string
   decision: string | null; readingIds: string[]
+  /** The unsettled entries all of whose readings alias this point's (../SCHEMA.md 2.4, "A reading
+   *  alias"): their point is this one, decided by its row, so they state it and are no point of their own. */
+  aliases: string[]
 }
 type RunProgram = { id: string; ends?: { facts?: { kind?: Json }; readings?: Json }[] | null; expectation?: { verdict?: string } | null }
 
 // ---------------------------------------------------------------------------------------------------
 // The open points.
 
-/** The open points: one per registry row, and one per point of an unsettled entry with no row. */
+/** The open points: one per registry row, and one per point of an unsettled entry with no row whose
+ *  readings are not all aliases of one row's point. */
 function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
   const reg = readToml<{ parameter: RegRow[] }>(join(CHECKOUT, 'kcore', 'open-points.toml')).parameter
   const entries = new Map<string, EntryToml>()
@@ -58,23 +62,38 @@ function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
   }
   const points: Point[] = []
   const withRow = new Set<string>()
+  // Each row's point by the full id of each reading of its entry that is of the point (a reading with
+  // no `points` is of every point of its entry), composed as the row's id + `#` + the reading's name.
+  const byReadingId = new Map<string, Point>()
   for (const r of reg) {
     withRow.add(r.entry)
     const id = r.point === undefined ? r.entry : `${r.entry}/${r.point}`
     const picks = r.policy !== undefined ? (r.picks ?? []) : r.default !== undefined ? [r.default] : []
-    points.push({
+    const p: Point = {
       id, entry: r.entry, point: r.point ?? null, parameter: r.name, status: r.status,
       decision: r.policy !== undefined ? `policy ${r.policy}` : r.default ?? null,
-      readingIds: picks.map(p => `${id}#${p}`),
-    })
+      readingIds: picks.map(p => `${id}#${p}`), aliases: [],
+    }
+    points.push(p)
+    for (const rd of entries.get(r.entry)?.reading ?? []) {
+      if (r.point === undefined || rd.points === undefined || rd.points.includes(r.point)) byReadingId.set(`${id}#${rd.name}`, p)
+    }
   }
-  // An unsettled entry with readings and no registry row: its points are the names its readings'
-  // `points` list, or the entry itself where no reading names one (../SCHEMA.md 2.4).
+  // An unsettled entry with readings and no registry row. Where every reading is an alias (`same_as`)
+  // of a reading of one row's point, the entry's point is that point (../SCHEMA.md 2.4, "A reading
+  // alias": the same claim at the same point, decided by the target's row, the aliasing entry carrying
+  // no [default]); it is recorded on the point and is no point of its own. Otherwise its points are the
+  // names its readings' `points` list, or the entry itself where no reading names one (../SCHEMA.md 2.4).
   for (const [e, t] of entries) {
     if (withRow.has(e) || t.ruling?.status !== 'unsettled' || (t.reading ?? []).length === 0) continue
+    const targets = [...new Set((t.reading ?? []).map(r => (r.same_as === undefined ? undefined : byReadingId.get(r.same_as))))]
+    if (targets.length === 1 && targets[0] !== undefined) {
+      targets[0].aliases.push(e)
+      continue
+    }
     const named = [...new Set((t.reading ?? []).flatMap(r => r.points ?? []))].sort()
     for (const p of named.length > 0 ? named : [null]) {
-      points.push({ id: p === null ? e : `${e}/${p}`, entry: e, point: p, parameter: null, status: 'no-row', decision: null, readingIds: [] })
+      points.push({ id: p === null ? e : `${e}/${p}`, entry: e, point: p, parameter: null, status: 'no-row', decision: null, readingIds: [], aliases: [] })
     }
   }
   return { points, entries }
@@ -85,7 +104,9 @@ function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
 
 type Reach = 'claims-inside' | 'claims-outside-only' | 'claims-unused' | 'unmapped'
 
-function reachOf(): { reach: (entry: string) => Reach; constructsOf: (entry: string) => string[]; source: Obj } {
+/** A point's reach and constructs are those of the claims of every entry that states it: its own and
+ *  its aliasing entries' (the same point, read at their texts). */
+function reachOf(): { reach: (entries: string[]) => Reach; constructsOf: (entries: string[]) => string[]; source: Obj } {
   const n1 = JSON.parse(readFileSync(join(HERE, 'N1.json'), 'utf8')) as { rows: { id: string; entries: string[] }[]; source?: Json }
   const census = JSON.parse(readFileSync(join(HERE, 'REAL-CENSUS.json'), 'utf8')) as { constructs: Record<string, { definitions: number; insideDefinitions: number }>; source?: Json }
   const claims = new Map<string, string[]>()
@@ -95,14 +116,15 @@ function reachOf(): { reach: (entry: string) => Reach; constructsOf: (entry: str
   // read from the prefixes of its own construct ids (`g-`, `a:`, `h:`, `r:`), as corpusn.ts writes them.
   const group = (id: string) => (id.startsWith('g-') ? 'g-' : id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : id)
   const censused = new Set(Object.keys(census.constructs).map(group))
-  const reach = (entry: string): Reach => {
-    const rows = (claims.get(entry) ?? []).filter(r => censused.has(group(r)))
+  const claimsOf = (es: string[]) => [...new Set(es.flatMap(e => claims.get(e) ?? []))]
+  const reach = (es: string[]): Reach => {
+    const rows = claimsOf(es).filter(r => censused.has(group(r)))
     if (rows.length === 0) return 'unmapped'
     if (rows.some(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0)) return 'claims-inside'
     if (rows.some(r => (census.constructs[r]?.definitions ?? 0) > 0)) return 'claims-outside-only'
     return 'claims-unused'
   }
-  const constructsOf = (entry: string) => (claims.get(entry) ?? []).filter(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0).sort()
+  const constructsOf = (es: string[]) => claimsOf(es).filter(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0).sort()
   return { reach, constructsOf, source: { n1: n1.source ?? null, census: census.source ?? null } }
 }
 
@@ -198,13 +220,17 @@ function main(): void {
     for (const i of ids) recorded.set(i, (recorded.get(i) ?? 0) + 1)
   }
 
+  // The entries that state a point: its own and its aliasing entries. A strict open set names the point
+  // where it names any of them.
+  const entriesOf = (p: Point) => [p.entry, ...p.aliases]
+
   // The witnesses of each point.
   const strictOpen = strictOpenPrograms(entries)
   const witnessesOf = new Map<string, Witness[]>()
   for (const p of points) {
     const ws: Witness[] = []
     for (const s of strictOpen) {
-      if (!s.strict.includes(p.entry)) continue
+      if (!entriesOf(p).some(e => s.strict.includes(e))) continue
       const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
         : p.readingIds.some(r => s.readings.includes(r)) ? 'readings' : null
       if (how === null) continue
@@ -226,7 +252,7 @@ function main(): void {
   // Each point's row.
   type Row = Obj & { id: string; reach: Reach; inDenominator: boolean; decided: boolean; taken: string | null; witnessed: number; met: boolean; unmet: string[] }
   const rows: Row[] = points.map(p => {
-    const r = reach(p.entry)
+    const r = reach(entriesOf(p))
     const decided = p.status === 'decided'
     const taken = p.parameter === null ? null : labelsOf.has(p.parameter) ? 'defaults' : exempt.has(p.parameter) ? `exempt:${exempt.get(p.parameter)}` : null
     const ws = witnessesOf.get(p.id) ?? []
@@ -238,8 +264,8 @@ function main(): void {
     if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose finals default end kore.k meets')
     const fired = good.map(w => firedAt(p, w))
     return {
-      id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision,
-      reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(p.entry).slice(0, 5),
+      id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
+      reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(entriesOf(p)).slice(0, 5),
       decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
       witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
       witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
@@ -262,11 +288,11 @@ function main(): void {
   // strict open set does not name (the full dependency set, DECISIONS 12-10), and an id of a strict
   // open set that is no open point's entry.
   const byParameter = new Map(points.filter(p => p.parameter !== null).map(p => [p.parameter!, p]))
-  const openEntries = new Set(points.map(p => p.entry))
+  const openEntries = new Set(points.flatMap(entriesOf))
   const defaultsNotInStrict: Obj[] = []
   const strictNotOpen: Obj[] = []
   for (const s of strictOpen) {
-    const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !s.strict.includes(p.entry) })
+    const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !entriesOf(p).some(e => s.strict.includes(e)) })
     if (missing.length > 0) defaultsNotInStrict.push({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', parameters: missing, strict: s.strict })
     const unknownParams = s.defaults.filter(d => !byParameter.has(d))
     const notOpen = s.strict.filter(i => !openEntries.has(i))
@@ -286,17 +312,23 @@ function main(): void {
   const firedVsNamed: Obj[] = []
   const firedEverywhere: string[] = []
   if (cov !== null) {
+    // A point's own entry stands for it in `firedEverywhere` and `firedNotNamed`; an aliasing entry a
+    // strict set names counts as naming its point, fired where the point's rule fired.
     const firedEntriesAt = (doc: string) => [...new Set(points.filter(p => p.parameter !== null && (labelsOf.get(p.parameter) ?? []).some(l => cov.fired.get(l)?.has(doc) ?? false)).map(p => p.entry))].sort()
+    const aliasesOfEntry = new Map<string, string[]>()
+    for (const p of points) aliasesOfEntry.set(p.entry, [...(aliasesOfEntry.get(p.entry) ?? []), ...p.aliases])
     const all = [...cov.programs].map(firedEntriesAt)
     if (all.length > 0) for (const e of all[0]) if (all.every(a => a.includes(e))) firedEverywhere.push(e)
     for (const s of strictOpen) {
       if (!cov.programs.has(s.document)) continue
       const firedEntries = firedEntriesAt(s.document)
+      const fired = new Set(firedEntries.flatMap(e => [e, ...(aliasesOfEntry.get(e) ?? [])]))
+      const names = (e: string) => [e, ...(aliasesOfEntry.get(e) ?? [])].some(i => s.strict.includes(i))
       firedVsNamed.push({
         program: s.program, strict: s.strict, defaults: s.defaults,
-        namedFired: s.strict.filter(i => firedEntries.includes(i)),
-        namedNotFired: s.strict.filter(i => !firedEntries.includes(i)),
-        firedNotNamed: firedEntries.filter(i => !s.strict.includes(i) && !firedEverywhere.includes(i)),
+        namedFired: s.strict.filter(i => fired.has(i)),
+        namedNotFired: s.strict.filter(i => !fired.has(i)),
+        firedNotNamed: firedEntries.filter(i => !names(i) && !firedEverywhere.includes(i)),
       })
     }
   }
@@ -309,11 +341,14 @@ function main(): void {
       coverage: cov === null ? null : cov.source, reach: reachSource,
     },
     definition: {
-      openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row',
+      openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row; an unsettled entry whose readings all alias (same_as) one row\'s point states that point and is no point of its own',
       denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted)',
       met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds',
     },
-    openPoints: { total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])) },
+    openPoints: {
+      total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])),
+      aliasingEntries: Object.fromEntries(points.flatMap(p => p.aliases.map(a => [a, p.id]))),
+    },
     byReach,
     n1: { ...n1, unmet: n1.points - n1.met },
     unmet: den.filter(r => !r.met).map(r => ({ id: r.id, parameter: r.parameter, reach: r.reach, unmet: r.unmet, witnessesBy: r.witnessesBy as Json })) as unknown as Json,
@@ -334,7 +369,8 @@ function main(): void {
   const t = (o: { points: number; decided: number; taken: number; met: number }) => `${o.points} points, ${o.decided} decided, ${o.taken} taken, ${o.met} met`
   const lines = [
     `n1met: run ${basename(runFile)} (k-rust ${String(run.k_rust_revision ?? '?')})${cov === null ? '' : `; coverage ${cov.source.file} (${cov.programs.size} comparable programs)`}`,
-    `open points: ${rows.length} (` + Object.entries((report.openPoints as Obj).byStatus as Obj).map(([k, v]) => `${k} ${v}`).join(', ') + ')',
+    `open points: ${rows.length} (` + Object.entries((report.openPoints as Obj).byStatus as Obj).map(([k, v]) => `${k} ${v}`).join(', ') + `); aliasing entries folded into their target's point: ${points.reduce((a, p) => a + p.aliases.length, 0)}`
+      + (points.some(p => p.aliases.length > 0) ? ` (${points.filter(p => p.aliases.length > 0).map(p => `${p.aliases.join(', ')} -> ${p.id}`).join('; ')})` : ''),
     ...(['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused'] as Reach[]).map(k => `  ${k}: ${t(byReach[k] as never)}`),
     `N1: ${n1.points - n1.met} unmet of ${n1.points} in the denominator (claims-inside + unmapped): ${t(n1)}`,
     ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
