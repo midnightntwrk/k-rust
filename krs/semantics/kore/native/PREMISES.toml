@@ -1299,9 +1299,6 @@ t824-off-domain-any-member-taken = ["hooks"]
 t35-njdisj-rebound-concat = ["collections"]
 # C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
 c10reads-nojunk-onepoint-self = ["ml-meaning"]
-# COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
-# c4900 reaches it).
-bytesowise-get-owise-dropped = ["ends"]
 # C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
 c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
@@ -1407,3 +1404,9 @@ t839-right-only-first-generator = ["ml-meaning"]
 t839-rhs-exists-unconfined-unread = ["ml-meaning"]
 # N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in conjunct at a collection pattern left unmatched (against t38's splits and t11).
 t38-eq-premise-collpat-unread = ["collections"]
+# N3S3 (kore.k section 9, rule [hookeq-p3-hook-decides]): a hook's value withheld where a sentence applies the symbol, until kore.k decides it agrees (against kk:t405-hook-attribute (A): the agreement is P3).
+hookeq-p3-guard-kept = ["hooks"]
+# N3S3 (kore.k section 15, rule [t790-declared-sort]): an Endianness or Signedness constant read by its name at any declared sort (against t405 [ruling.kore] (3): a constant at an Int-hooked sort is an integer).
+t790-declared-sort-unread = ["hooks"]
+# N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]): BYTES.get at the empty Bytes and an index no literal left to the argument ticket (against kk:t177-bytes-valid-index at every integer).
+t177-get-empty-any-index-unread = ["hooks"]
