@@ -10710,7 +10710,9 @@ module KORE-NATIVE
   // depends on, but not of a collection sort hooked over S: a sort hooked LIST.List, SET.Set or
   // MAP.Map whose unit, element and concatenation are named has as elements exactly the finite
   // sequences, sets or maps of its element symbol's argument sorts' elements (kk:t34-collection-values
-  // [ruling.kore] (2), (3), and (4) at a cell collection's sort, settled). Where the element symbol
+  // [ruling.kore] (2), (3), and (4) at a SET or MAP cell collection's sort, settled; at a List cell
+  // collection's sort t34 rules nothing, kk:t207-hook-result-sort (6), and reading it as a List here
+  // can only withhold a value, since njCollClosed adds tickets, never a value). Where the element symbol
   // takes S, restricting S to C restricts that sort to the collections whose items lie in C, so its
   // carrier changes with S's (and so does a collection's whose element takes such a sort: counted
   // over S too). The restricted structure is then a model of the sentences only where it is a
