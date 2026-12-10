@@ -39,8 +39,11 @@
 #   names an element variable no valuation binds (formTicket's element-variable case). The same pattern on a
 #   rewrite axiom's left side is matched (c1900 reaches its end). It is not
 #   texts/t839-rewrite-right-only-variable's shape: there the variable is free in the text, on a right side
-#   its left side lacks; here every variable of the equation is bound by its own \in premise. The expectation
-#   is waived in FLOW.toml until kore.k matches such a pattern.
+#   its left side lacks; here every variable of the equation is bound by its own \in premise. Until N3S2 the
+#   expectation was waived in FLOW.toml. Since N3S2 kore.k matches the \in conjunct's collection pattern
+#   against X0's value by t38's splits, as at a rule's left side, and judges the premise at each split (rule
+#   t38-eq-premise-each-split): the run reaches b(7), and the mutation t38-eq-premise-collpat-unread (the
+#   pattern left unmatched) answers KK-WAVE0-S2-UNBOUND-VAR again.
 
 [inputs]
 DEF = { "$file" = "c5721-feed1-map-entry-eq-arg.kore" }

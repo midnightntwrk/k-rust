@@ -361,15 +361,12 @@ reason = "the text declares inj and inj2 with sortInjection{}(), so which of the
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c3620-rename2-unbound-var-eq-rhs/kore-k.toml's expectation waiver (ticket KK-WAVE0-S2-UNBOUND-VAR) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 
 # SMALLI3: c94's alias binder is renamed (rule t480-binder-renamed), and the rule's right side is
-# then an \exists, a form kore.k does not read at a rule's side. `reaches` by krust krun of kore.k at
-# kdsmalli3 (mac-worker) plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c94-alias-capture-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y with Y free, stated at every element of SortT{}; the no-junk axiom makes c's element the only one, so c steps to c and the run has no final, {}; kore.k renames the binder and answers the form ticket of the \\exists in the rule's right side"
+# then an \exists, a form kore.k did not read at a rule's side; c94 had an expectation waiver here at
+# KK-WAVE0-S2-CONNECTIVE. Since N3S2 (2026-12-10) kore.k reads a right side's \exists whose variable
+# its body does not hold as its body (rule t839-rhs-exists-unconfined), and the axiom c => Y as one
+# rule per nullary symbol of SortT{}'s written no-junk sentence (rule t839-right-only-universal,
+# kk:t839-rewrite-right-only-variable): c94 reaches its end {} (kink-flow run --baselines-only), and
+# the waiver is gone.
 
 # SMALLI3b (2026-12-01): c4023, c4024 and texts/t840-axiom-denotes-empty-set reach their no-model
 # ends since kore.k reads a whole axiom that denotes the empty set (rules t840-bottom-axiom,
@@ -1144,30 +1141,15 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # elem(0); K1 = elem(0), K2 = elem(1), K3 = unit()), a witness, so each reaches its end
 # nomodel(kk:t340-hook-eq-values) (krust krun, answer.ts --expect), and the waivers are gone.
 
-# A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
-# of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the
-# host's BYTES.memset inside its domain. krust does not evaluate BYTES.memset, so kore.k does not
-# apply it and answers its host ticket (TICKETS.toml, KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c307-bytesslice-memset-host/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET\\\"\",\"String\"))" } }] }
-cites = "kk:t449-memset-end-bound"
-ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
-reason = "the ruling gives memset of a run ending at the length the description's value, so mset(i2b(3, 0, LE), 1, 2, -1) is the bytes 0x00, 0xff, 0xff and the end is c(65535); kore.k answers the host ticket of BYTES.memset, which its host krust does not evaluate"
-
-# The same for BYTES.bytes2hex: at a Bytes with no hexadecimal letter digit kk:t477-bytes2hex-letter-case
-# (settled) states the value, two digits per byte in order, the host's BYTES.bytes2hex, which krust
-# does not evaluate; kore.k answers its host ticket (TICKETS.toml,
-# KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX). The letter side, one String no sentence names, is
-# c309's, since KDHOURS1 the unnamed application, and c3521's, which reads it without writing it.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c308-bytesslice-t477-bytes2hex-host/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX\\\"\",\"String\"))" } }] }
-cites = "kk:t477-bytes2hex-letter-case"
-ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX"
-reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digits, the more significant first, so bh(i2b(2, 4660, BE)) is \"1234\" and the end is c(\"1234\"); kore.k answers the host ticket of BYTES.bytes2hex, which its host krust does not evaluate"
+# N3S2 (2026-12-10): c307-bytesslice-memset-host and c308-bytesslice-t477-bytes2hex-host had expectation
+# waivers here at the host tickets KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET and
+# KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX (BYTESSLICE increment 2): krust did not evaluate
+# BYTES.memset or BYTES.bytes2hex. krust evaluates both where their values are stated (17286806a7),
+# and kore.k applies them inside the domains its own rules leave (rules t449-memset-run-host and
+# t477-bytes2hex-digits-host), so both reach their default ends, c(65535) and c("1234") (kink-flow
+# run --baselines-only), and the waivers and the two tickets are gone. The letter side of
+# bytes2hex, one String no sentence names, is c309's, since KDHOURS1 the unnamed application, and
+# c3521's, which reads it without writing it.
 
 # c309 (KDHOURS2; BYTES1): its default end is c of the application bh at the one byte 0xab (since
 # BYTES1 t468's rest residual, bh's one-value axiom unwritten), which holds a Bytes value written in
@@ -1344,16 +1326,12 @@ reason = "the ruling gives Bytes2Hex each byte in order as two hexadecimal digit
 # t824-irrational-nearest-even), so c4265 (and c4753-c4755) reach their default ends on a krust at or
 # after 820506ca93; an older krust evaluates none of the four.
 
-# e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
-# unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when
-# kore.k reads a right-only element variable universally (KRS lane T839).
-[[waiver]]
-check = "expectation"
-program = "texts/t839-rewrite-right-only-variable/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t839-rewrite-right-only-variable"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "t839 (settled) reads a free element variable that only the right side holds universally, so a => Y steps a to every element and b is final: the end is {b}; kore.k answers the unbound-variable ticket there"
+# e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answered the
+# unbound-variable ticket at the right-only variable (kink's probe at ce0083548d) under an expectation
+# waiver here. Since N3S2 (2026-12-10) kore.k reads a rewrite axiom's right-only element variable at
+# every element of its sort where a written no-junk sentence lists the sort's nullary generators
+# (rhsOnlyRules, rule t839-right-only-universal: a => a and a => b here), and t839 reaches {b}
+# (kink-flow run --baselines-only); the waiver is gone.
 
 # c35-h0b-int-add-sort had an expectation waiver here (e5-ends3, ticket KK-WAVE0-S2-ADD-SIG). Since
 # SINGLESB3 kore.k's whole-text check reads t465's clash with hook-carries' no value at INT.add over
@@ -2699,13 +2677,10 @@ cites = "kk:t503-set-difference-intersection"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "N3 debt; FEED1: r go(S) => r(S |Set SetItem(1)) against the start go(SetItem(1)); t503 (3u) gives SetItem(1) |Set SetItem(1) the set of 1, so the end is the final r(SetItem(1)) (end.toml's argument). kore.k's rules gate reads a hooked symbol of a right side only as an H1 hook at a passing signature (h1Sym), and SET.union has no row of its own in the C1 table (cSigOf, so c1Sym refuses it): the symbol reaches appGate, symGate and hookTicket, and the run answers KK-WAVE0-S2-HOOK. SET.union is read only inside equations (hbList's rule t503-hook-eq-set-union, plSigOk). Closed forward by a C1 row for SET.union at (Set, Set) : Set and its value at the step"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5721-feed1-map-entry-eq-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t38-collection-patterns"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "N3 debt; FEED1: t(X0) = 7 where X0 is in the Map pattern concat(elem(G0, G2), G1) (K's t(_ |-> _ _) => 7, in kompile's form), and a(M) => b(t(M)) against the start a(elem(1, 10)); the pattern denotes elem(1, 10) at its one split (t38 [ruling]; kk:t11-eq-applies), so the end is the final b(7) (end.toml's argument). kore.k answers KK-WAVE0-S2-UNBOUND-VAR at a one-pair map with a constant right side and no requires, so at the equation's Map argument pattern itself: the evaluation names an element variable no valuation binds, where the same pattern on a rewrite axiom's left side is matched (c1900). Not t839's shape: every variable of the equation is bound by its own \\in premise. Closed forward by kore.k matching an equation's Map argument pattern as t38 states"
+# N3S2 (2026-12-10): c5721 had an expectation waiver here at KK-WAVE0-S2-UNBOUND-VAR. kore.k now
+# binds an equation premise's \in(X0, T) conjunct at a collection pattern T by t38's splits
+# (rule t38-eq-premise-each-split, collMatch as at a rule's left side), and c5721 reaches b(7)
+# (kink-flow run --baselines-only); the waiver is gone.
 
 # N1C (2026-12-10): inside controls written to witness the decisions N1 counts unwitnessed, at which
 # kore.k answers a ticket where end.toml argues a finals default end: new N3 debt. `reaches` by the
