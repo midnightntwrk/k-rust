@@ -3856,15 +3856,12 @@ module KORE-NATIVE
   rule ovlOutsideBy(false, _, _, _) => false
   rule ovlOutsideBy(true, false, _, _) => true
   rule ovlOutsideBy(true, true, _, _) => false
-  // OVLFIX2 (Finding B; k-rust-a8's ruling of 2026-12-04) read a member M with E true above where
-  // its family was clean (ovlFamClean: every member heads no equation but the family's overload
-  // axioms, no unit law, no assoc, comm or idem attribute), rule [t407-overload-equal-outside-clean],
-  // since an overload axiom then marked its head equatedSym. Since Q23's rule 5 equatedSym(M) marks
-  // only a unit cell (unitEquates) or a law cell (assoc, comm or idem, convLawAt), and ovlAllClean
-  // fails at both for M, a member of its own family (ovlFamOf), so the clean test was false wherever
-  // E held and the rule answered false at every text: its mutation ovlfix2-outside-clean-unread was
-  // equivalent, and no FLOW program applied the rule (kink-flow check, P3CUT2). P3CUT3 wrote the
-  // value in place (rule above) and retired the rule and the mutation. A member that heads an
+  // With E true the answer is false (rule above). OVLFIX2's clean case (Finding B; k-rust-a8's
+  // ruling of 2026-12-04: a member M read where its family is clean, ovlFamClean: every member heads
+  // no equation but the family's overload axioms, no unit law, no assoc, comm or idem attribute)
+  // never holds there: since Q23's rule 5 equatedSym(M) marks only a unit cell (unitEquates) or a law
+  // cell (assoc, comm or idem, convLawAt), and ovlAllClean fails at both for M, a member of its own
+  // family (ovlFamOf), so the clean test is false wherever E holds. A member that heads an
   // equation of its own is read by ovlOutsideFam's clean test, through ovlEqTag (OVLFIX3, below).
   // OVLFIX3 (the mirror of the above): a member M that heads no equation is read only where its
   // family is clean as well (ovlOutsideFam, the same ovlFamClean). Another member's written equation
@@ -6012,7 +6009,7 @@ module KORE-NATIVE
   // such symbol is at S. If finPlainSort is ever widened to sorts with arguments, njNoOther
   // and njInjAt must compare at the instance in the same change, with a control and a
   // mutant. The instance-aware form of rule [ctorprem4-nojunk-omits-ctor-bears]
-  // ([ctornj-nojunk-at-instance]) and its control c4383, kept by KRS (gaps/CTORNJ:
+  // (labelled ctornj-nojunk-at-instance there) and its control c4383, kept by KRS (gaps/CTORNJ:
   // fix-uncommitted.diff, control-c4383.patch), go into that same change.
   rule finPlainSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => finPlainAt(At:Map [ N ] orDefault N) requires N in_keys(At)
   rule finPlainSort(_, _) => false [owise]
@@ -7650,10 +7647,9 @@ module KORE-NATIVE
   // result is a sort variable (finVarResult), and it carries no sortInjection{}() (an injection
   // inj{A,B}(A) : B is no constructor of B; its instances are the injections, read as such). The
   // walks that conclude from S's full list of constructors count it (rules [varfix-sort-clean-instance],
-  // [varfix-written-apart-instance], [varfix-ctors-selected-instance], [varfix-unit-candidate-instance]);
+  // [varfix-written-apart-instance], [varfix-ctors-selected-instance]);
   // each reads the instance only through facts that hold at every instance (attributes) or that
-  // over-mark it (equatedSym), so counting it can only withhold a positive verdict, except at the unit
-  // law, where it is the candidate the no model needs (section 17). Alternatives (MUTATIONS.toml
+  // over-mark it (equatedSym), so counting it can only withhold a positive verdict. Alternatives (MUTATIONS.toml
   // varfix-*-dropped): each rule's varCtor disjunct removed, the declared-result walk before VARFIX.
   syntax Bool ::= varCtor(Map, Map, KoreSymbolId)   [function, total, symbol(varCtor)]   // attributes, symbols, H
   rule [varfix-var-ctor-instance]: varCtor(At, Sy, H:KoreSymbolId)
@@ -9990,12 +9986,10 @@ module KORE-NATIVE
   // C = true and true at C = false (njWitAt, which asks njWit only at its guard true). Each skipped
   // function (Y's tests, C, njWit) is total, so evaluating it where the guard already decides its
   // conjunct changes no value: at every guard value both forms give the same Bool.
-  // ITEREAD's exemption of ite's one-value sentence (njIteOne, rules [iteread-nojunk-onevalue] and
-  // [iteread-coll-exempt]) is gone (P3CUT3): ite's declared result is a sort variable, so njNoOther
+  // No exemption reads ite's one-value sentence (P3CUT3): ite's declared result is a sort variable, so njNoOther
   // fails at every S unless ite is a generator of the sentence (njNoOtherDecl), and then njOnlyGens,
   // the conjunct beside njReadsAt in [t423-condnf-nojunk-generated], is false; there the exemption could
-  // make njReadsAt true only where the set-aside failed anyway (it was live at the whole-text check,
-  // whose count let ite through, and P3CUT2 retired that check). Where a text does list ite as a
+  // make njReadsAt true only where the set-aside failed anyway. Where a text does list ite as a
   // generator, ite's one-value sentence is now uncovered and the sentence held as bearing: a ticket
   // where the exemption gave a value. No control has that shape (kompile writes no-junk sentences
   // over constructors, and ite is a hooked function); the loss is a ticket, never a wrong value.
