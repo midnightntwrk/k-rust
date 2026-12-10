@@ -28,6 +28,8 @@
 # BOUNDALIAS then fixed the dependents of nine of RULEHASH's open findings and of Q9 (a)'s at the t35 and t446
 # errata.rs rows (errata.rs's alias expansion, unit_law.rs's variant heads, the List cell collection in query.rs
 # and tests/errata.rs, kore.k's undeclared-unit rules) and re-reviewed those rows; merged by a8 at main 847bde61d4.
+# t207 restamped by T207FREE after DEEPREVIEW Q21 (c) (2026-12-11): its hook-carries reading states FFI.free at a
+# foreign argument sort; (3)'s held-open sentence, the one stamped form, is untouched.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -191,7 +193,7 @@ encodes = "the opposite of (4): the idempotency axiom read as a fact"
 
 [[stamp]]
 entry = "kk:t207-hook-result-sort"
-narrow = "4873020584188091e0bc8f4fe7965440e6dfbd42babaa2f5b36599071847ead6"
+narrow = "3f8dd03271889db2a5e72bdfcfe5d7681deaeeca9ebbb39f847be7dc2a926bd2"
 kind = "label"
 dependent = "KORE-NATIVE.t207-held-open-cell-set-idem"
 encodes = "(3)'s held-open sentence: t35's shape at f hooked SET.concat at (S, S) : S, S hooked SET.Set and a cell collection's sort by t405 (5)'s test; held out under t207's name"
