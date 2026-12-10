@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c5782-p3cut5-list-commute-decides (README.md,
+# "Controls"; P3CUT5): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5782-P3CUT5-LIST-COMMUTE-DECIDES"
+argument = '''
+The text. Sorts T and E and L, L hooked as LIST.List over E (unit, element el : E -> L, concat cat);
+constants a and b at E, st : E -> T and done : T, each with its one-value axiom and no attribute; the
+sentence \forall X:L. \forall Y:L. cat(X, Y) = cat(Y, X); and the rewrite axiom st(b) => done at T. The
+start is st(a).
+The theory. L's elements are exactly the finite sequences of E's elements, cat their concatenation
+(kk:t34-collection-values, settled). cat(el(x), el(y)) = cat(el(y), el(x)) is the sequence x y equal to
+y x, so x = y: the sentence holds exactly where E has at most one element. a and b have one value each,
+so a = b in every model, st(a) = st(b), the rewrite axiom applies at the start, and done is final. A
+model: E = {u}, L the sequences over {u}, T = {st(u), done} with the two apart. The end is {done}.
+Why it is a READHOOK control. The sentence is an equation at the hooked function cat, whose values
+the hook fixes, so it defines nothing and bears on the fact through E's carrier. A gate that counts
+it among the read sentences (kore.k at main e1fab83898, measured by kink-flow --baselines-only) holds
+it as used, takes the split on whether st(b) meets st(a), and answers the conditioned list of st(a)
+and done, a wrong end at a text with a model. The sentence applies none of the fact's symbols and is
+written at L alone, a sort the fact's terms do not reach, so it also needs the closure to follow L's
+carrier to E's wherever an unread sentence apart from the closure is set aside (P3CUT5, with
+CLOSECOUPLE's rule [t423-condnf-closure-couple]).
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

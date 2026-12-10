@@ -658,6 +658,8 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t332-owise-at-every-integer-taken" = ["defaults"]
 "t332-rest-taken" = ["defaults"]
 "t12-ctor-equation-unread-taken" = ["equations"]
+# READHOOK: an equation at a hooked function's application read by the split gate.
+"readhook-hook-equation-read" = ["equations"]
 "t12-ctor-equation-undecided-stops-taken" = ["equations"]
 "t12-ctor-equation-no-model-stands-taken" = ["equations"]
 "ctorprem-premise-undecided-stands" = ["equations"]

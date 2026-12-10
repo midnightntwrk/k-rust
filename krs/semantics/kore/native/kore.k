@@ -12401,6 +12401,50 @@ module KORE-NATIVE
                 | ctorEqShape(KorePattern, Map, Map)               [function, total, symbol(ctorEqShape)]
   rule [t423-condnf-ctor-combined]: gateRead(P:KorePattern, As, At, Sy)
     => (readAxiom(P, At, Sy) orBool ovlAxiom(facts(.Set, .Set, .Set, At, Sy), P, As)) andBool notBool ctorEqAx(P, As, At, Sy)
+       andBool notBool hookEqAx(P, As, At, Sy)
+  // READHOOK: an equation at a hooked function's application is counted among the unread too. A
+  // sentence is read in the gate's sense where what it states is what kore.k decides with it: an
+  // equation f(..) = t at a function f that carries no hook defines f's value at those arguments
+  // (eqDefines), and every model's f is whatever the equations make it, so all it states is f's
+  // value, which kore.k computes where a step needs it. A hooked function's value is not the text's
+  // to define: the hook fixes it (kk:t405-hook-attribute), so an equation at its application defines
+  // nothing and states a relation between that fixed value and the other side, which can constrain
+  // the carriers and the other symbols. el(a) = el(b) at L = LIST.List over E holds exactly where
+  // a = b, since one-element sequences are the same exactly where their elements are
+  // (native/controls/c5784-readhook-element-equal-decides), and \forall X Y:L. cat(X, Y) =
+  // cat(Y, X) holds exactly where E has at most one element (c5782-p3cut5-list-commute-decides). So
+  // such an equation is held as a sentence that may bear, and rule [t423-condnf-unread] tests it as
+  // any other unread one. Where one side's head is an unhooked function the equation defines that
+  // function's value and stays read; where it is true of the hook's value at every valuation (an
+  // ite sentence decided true: iteTrueEq, iteTrue, section 9) it states nothing and stays read. The
+  // other readers of the equation (equalitiesOf, the hook evaluation's check of a written equation,
+  // hbFalseIn) are unchanged.
+  syntax Bool ::= hookEqAx(KorePattern, List, Map, Map)            [function, total, symbol(hookEqAx)]      // the sentence, its attributes, attributes, symbols
+                | hookEqShape(KorePattern, Map, Map)               [function, total, symbol(hookEqShape)]
+                | hookEqForm(Map, Map, KorePattern, KorePattern)   [function, total, symbol(hookEqForm)]    // attributes, symbols, the two sides
+                | hookHead(KorePattern, Map)                       [function, total, symbol(hookHead)]
+  rule [readhook-hook-eq-unread]: hookEqAx(P:KorePattern, As, At, Sy)
+    => notBool hasNamed(As, #token("symbol-overload", "KoreId")) andBool hookEqShape(P, At, Sy)
+  rule hookEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
+    => hookEqForm(At, Sy, A, B) andBool notBool iteTrue(At, Sy, P, A, B)
+  rule hookEqShape(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
+    => hookEqForm(At, Sy, A, B)
+  rule hookEqShape(\implies { R:KoreSort } ( P:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ), At, Sy)
+    => hookEqShape(\implies { R } ( P , impBody(\and { S } ( Ps )) ), At, Sy)
+    requires isEquality(impBody(\and { S } ( Ps )))
+  rule hookEqShape(\forall { T:KoreSort } ( X:KoreElemVar , Q:KorePattern ), At, Sy)
+    => hookEqShape(closedSen(\forall { T } ( X , Q )), At, Sy)
+    requires closedSen(\forall { T } ( X , Q )) =/=K \forall { T } ( X , Q )
+  rule hookEqShape(\and { S:KoreSort } ( Ps:KorePatterns ), At, Sy)
+    => hookEqShape(closedSen(\and { S } ( Ps )), At, Sy)
+    requires closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule hookEqShape(_, _, _) => false [owise]
+  rule hookEqForm(At, Sy, A:KorePattern, B:KorePattern)
+    => (hookHead(andTop(A), At) orBool hookHead(andTop(B), At))
+       andBool notBool (eqDefines(andTop(A), At) orBool eqDefines(andTop(B), At))
+       andBool notBool (iteTrueEq(Sy, At, A, B) orBool iteTrueEq(Sy, At, B, A))
+  rule hookHead(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => fnAttr(At, F) andBool symHasNamed(At, F, #token("hook", "KoreId"))
+  rule hookHead(_, _) => false [owise]
   rule ctorEqAx(P:KorePattern, As, At, Sy) => notBool hasNamed(As, #token("symbol-overload", "KoreId")) andBool ctorEqShape(P, At, Sy)
   // readAxiom's three forms, each by ctorEqForm alone (a function's equality is not one).
   rule ctorEqShape(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)

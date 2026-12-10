@@ -5,7 +5,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1579; inside 874, outside 435, unjudged 270.
+# Programs: 1581; inside 874, outside 437, unjudged 270.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8173,6 +8173,23 @@ verdict = "inside"
 [[program]]
 id = "native/controls/c5777-n1c-t330-ctor-over-function-mark-oneway"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c5782-p3cut5-list-commute-decides"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C5782-P3CUT5-LIST-COMMUTE-DECIDES#3: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5782-P3CUT5-LIST-COMMUTE-DECIDES#3: SortE{}, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (forall) at C5782-P3CUT5-LIST-COMMUTE-DECIDES#14" },
+]
+
+[[program]]
+id = "native/controls/c5784-readhook-element-equal-decides"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C5784-READHOOK-ELEMENT-EQUAL-DECIDES#3: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5784-READHOOK-ELEMENT-EQUAL-DECIDES#3: SortE{}, Lbla, Lblb" },
+]
 
 [[program]]
 id = "native/controls/c58-h3-keq-ctors-apart"
