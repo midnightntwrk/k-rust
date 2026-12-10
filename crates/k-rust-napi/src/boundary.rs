@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 /// - `unjudged`: the reasons the checker does not judge the text (a limit of the checker, never
 ///   outside), listed also when the verdict is outside;
 /// - `repairs`: each sentence set aside as a repair, `{module, sentence, entry}`: a registered
-///   erratum's catalogue id, or `t493-same-head-anywhere`;
+///   erratum's catalogue id (the sentence matched as its aliases expand it), or
+///   `t493-same-head-anywhere`;
 /// - `scope`: the modules reached, in the order the text writes them;
 /// - `conventions`: `{subsortPairs, apartByT401, t818}`, the facts conventions alone state: the
 ///   pairs of the written subsort relation, closed under transitivity
@@ -32,8 +33,9 @@ use serde_json::{Value, json};
 ///
 /// Each reason is `{module, sentence, clause, fact, form, symbols}`: `sentence` its index among
 /// the module's sentences from 0 (`null` only for `main-module-absent`), `clause` its name
-/// (`unstated-fact`, `equated-constructor` and `overload-vs-no-confusion` are outside; every
-/// other clause is unjudged: `unread-axiom`, `fact-in-unread-axiom`,
+/// (`unstated-fact`, `equated-constructor`, `overload-vs-no-confusion` and
+/// `recursive-alias-applied` are outside; every other clause is unjudged: `unread-axiom`,
+/// `alias-expansion-unread`, `fact-in-unread-axiom`,
 /// `one-value-at-some-instances`, `law-on-constructor`, `no-junk-unstated`,
 /// `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
 /// `injection-off-relation`, `subsort-cycle`, `injections-meet-unruled`,

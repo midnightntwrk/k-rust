@@ -4435,10 +4435,10 @@ fn final_term(final_: &Pattern) -> String {
 ///   one of `M`'s keys (pinned as it stands, so that reading it shows here).
 ///
 /// A strict run stops at rangemap-choice-which-key. end.toml's strict end is no longer open on the
-/// row at c1415, c2130, c2131 and c2133 (DEEPREVIEW Q23 (a), a8, 2026-12-11): every reading's
-/// models are models of the unnamed list, so the strict end is that list, `[default_end]`'s
-/// before; krust's strict run, frozen, still stops (lane STRICTFORM's report). c2182 keeps its open
-/// set until lane STRICTSWEEP rewrites it.
+/// row at c1415 (DEEPREVIEW Q23 (a), a8, 2026-12-11): every reading's models are models of the
+/// unnamed list, so the strict end is that list, `[default_end]`'s before; krust's strict run,
+/// frozen, still stops (lane STRICTFORM's report). The others stay open, on the row and on the
+/// count of the term a step writes (STRICTSWEEP's rule 1).
 ///
 /// Moved: c1415's, c2130's, c2131's and c2133's default runs answered `t(0)` or `p(0, 20)`, and
 /// c2182's `c(false)`, by krust's pick `least-first`, the least key, a value models of `rest`
