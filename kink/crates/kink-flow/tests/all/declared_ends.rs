@@ -2753,13 +2753,18 @@ mod kink_tier {
     /// the mutant gave none there, so nothing can be set beside the document: the row is
     /// `unknown`, the cell listed in `ruled_undecided`, never `survived`; the warm run, which
     /// reads the cell from the stores, says the same. Unlisted, `todo.toml` is in O at a ticket
-    /// baseline, and the row is `unknown` too.
+    /// baseline, and the row is `unknown` too. `why-renamed` edits what neither baseline touched:
+    /// pruning proves `print.toml` agrees, `todo.toml` (a ticket baseline, never pruned) runs and
+    /// agrees, and an agreement of a ruled program is decided, so the row survives.
     #[test]
     #[ignore = "kink"]
     fn an_unknown_cell_of_a_ruled_program_keeps_its_row_undecided() {
         let todo = json!(["cases/todo.toml"]);
         let loops = "[[mutation]]\nid = \"todo-loops\"\nmisunderstanding = \"todo loops\"\n\n  \
-             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"todo I\"\n";
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"todo I\"\n\n\
+             [[mutation]]\nid = \"why-renamed\"\nmisunderstanding = \"a failure says failed\"\n\n  \
+             [[mutation.edit]]\n  file = \"silent.k\"\n  find = \"=> \\\"fail \\\" +String\"\n  \
+             replace = \"=> \\\"failed \\\" +String\"\n";
         for listed in [false, true] {
             let (name, extra) = if listed {
                 ("ruled-loops", "\n[ruled]\nprograms = \"RULED.toml\"\n")
@@ -2797,6 +2802,32 @@ mod kink_tier {
                     json!(["unknown", null, null, null])
                 };
                 assert_eq!(cell, want, "{name} {pass}: {row:#}");
+                // A mutant whose edit neither program's baseline run touched (`why`, read only
+                // at `fail`): agreement pruning proves `print.toml` agrees with no run (a ticket
+                // baseline such as `todo.toml`'s is never pruned, so it runs and agrees), and an
+                // agreement of the ruled program is decided, so the row survives, never
+                // undecided.
+                let row = mutation_row(&document, "why-renamed");
+                assert_eq!(
+                    json!([row["status"], row.get("ruled_undecided")]),
+                    json!(["survived", null]),
+                    "{name} {pass}: {row:#}"
+                );
+                if pass == "cold" {
+                    let pruned = |program: &str| {
+                        row["executed"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .find(|entry| entry["program"] == program)
+                            .map(|entry| entry["pruned"] == true)
+                    };
+                    assert_eq!(
+                        (pruned("cases/print.toml"), pruned("cases/todo.toml")),
+                        (Some(true), Some(false)),
+                        "{name}: {row:#}"
+                    );
+                }
             }
         }
     }

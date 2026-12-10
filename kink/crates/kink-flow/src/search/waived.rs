@@ -610,3 +610,45 @@ impl Search<'_, '_> {
         c >= self.waived_from && crate::results::counts(&self.rows[self.candidates[c].index].row)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plan(run: TestRun) -> TestPlan {
+        TestPlan {
+            test_id: "cases/ruled.toml".to_owned(),
+            run,
+        }
+    }
+
+    /// The fold of a ruled program's cell by [`ruled_fold`]: an agreement, a pruned cell's
+    /// among them (agreement pruning gives `agree` in every slot, complete), is decided and adds
+    /// nothing to the fold, never an undecided cell; a cell with no answer is folded as it is;
+    /// a difference the document cannot judge is folded with its distinguishing slots unknown;
+    /// a kill and a beside are decided by the phase itself.
+    #[test]
+    fn a_ruled_cell_folds_undecided_only_where_the_document_does_not_decide_it() {
+        use OracleOutcome::{Agree, Distinguish, Timeout, Unknown};
+        let agree = plan(TestRun::Compared(vec![Agree, Agree]));
+        assert_eq!(ruled_fold(&agree, WaivedVerdict::NoDifference), None);
+        let open = plan(TestRun::Compared(vec![Agree, Unknown]));
+        assert_eq!(
+            ruled_fold(&open, WaivedVerdict::NoDifference),
+            Some(open.clone())
+        );
+        let timed = plan(TestRun::Compared(vec![Timeout, Timeout]));
+        assert_eq!(
+            ruled_fold(&timed, WaivedVerdict::NoDifference),
+            Some(timed.clone())
+        );
+        let differs = plan(TestRun::Compared(vec![Distinguish, Unknown]));
+        assert_eq!(
+            ruled_fold(&differs, WaivedVerdict::Undecided),
+            Some(plan(TestRun::Compared(vec![Unknown, Unknown])))
+        );
+        for decided in [WaivedVerdict::Kills, WaivedVerdict::Beside] {
+            assert_eq!(ruled_fold(&differs, decided), None);
+        }
+    }
+}
