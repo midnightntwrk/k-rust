@@ -13,7 +13,9 @@
 // The answer cell holds one of
 //   done(Fs)        the final configurations from the start, a Set of KorePattern;
 //   open(Ids)       a named silence: the Set of the catalogue entries whose readings give
-//                   different ends (../SCHEMA.md 2.3, `open`), one id or several;
+//                   different ends (../SCHEMA.md 2.3, `open`), one id or several. No rule here
+//                   gives it; it stays a declared end, since a document may state it and a
+//                   mutation may write it;
 //   nomodel(Ids)    the theory has no model at a point the run reaches, by the settled entries
 //                   Ids, a Set of one id or several: where t409's classes all reach no model, the
 //                   union of the ids each class's no model names (NOMODEL, k-rust-a8's ruling of
@@ -82,11 +84,6 @@ module KORE-NATIVE
   // kk:t423-unstated-fact-conditional-end (7). A terminal end by design, the meaning and no ticket,
   // so it finishes (answerFinished), as nomodel(_) does.
   syntax Answer ::= undetermined(String) [symbol(undetermined)]
-  // Within a run, a named silence is openAt(S), the Set of the ids of the open points met at a
-  // point without a fork: a lower bound on the open set only, since no reading was run to its end
-  // (section 8, outAnswer). openAt never reaches the answer cell; open(S) there is a set the forks
-  // found exactly.
-  syntax Answer ::= openAt(Set)         [symbol(openAt)]
 
   syntax KItem ::= start(KoreDefinition, KorePattern, KoreId) [symbol(start)]
 
@@ -1838,11 +1835,7 @@ module KORE-NATIVE
   // no anywhere{}() and no hook kk:t801-injective-function-symbol's, the same reading
   // (injFunctionOneWay); where
   // the symbol carries functional{}() (one value), kk:t397-functional-attribute-alone's default
-  // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Before
-  // KDEFAULTS each of t396's and t397's was its entry's open point,
-  // openAt(SetItem("kk:t396-ctor-attribute-alone")) or openAt(SetItem("kk:t397-functional-attribute-alone")),
-  // a named silence, which the answer gave as unsupported("KK-EQ-OPEN-SET-PARTIAL"); no answer of
-  // the step rests on either now. Where the step needs a fact the text does not write and no
+  // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Where the step needs a fact the text does not write and no
   // default states:
   //   - one value at a symbol t400's test does not select (a hooked-symbol or alias sentence, the
   //     result sort SortK{}, or one of function{}(), sortInjection{}(), anywhere{}(), macro{}(),
@@ -3287,16 +3280,11 @@ module KORE-NATIVE
   syntax Int ::= whyRank(Why) [function, total, symbol(whyRank)]
   rule whyRank(noWhy) => 0
   rule whyRank(why(unsupported(_))) => 3
-  rule whyRank(why(openAt(_))) => 1
   rule whyRank(why(_)) => 0 [owise]
   // The worse of two, one Why whatever the order of the two (worseEv, section 7, combines two
   // answers by the same cases; two tickets by ticketBefore, as here, since a requires' answer is
   // split on as a missing fact's, rule [t14-condreq-verdict]):
   //   - noWhy, a fact known, is the unit;
-  //   - an unstated fact, which no reading states (unsupported), comes before an open point;
-  //   - two open points combine as the union of their sets, with no ranking between the entries
-  //     (k-rust-a8 with KCore): each may bear, and which of them does is not shown here, so neither
-  //     stands for the other (section 8 reads every such union as a lower bound, outAnswer);
   //   - two unsupported answers give one of the two tickets. Each is true of the verdict: it rests
   //     on a fact or a construct this definition does not read. An answer names one ticket, the
   //     String of unsupported(T) that is the refusal's reason (answerReason, kink's declared ends),
@@ -3319,13 +3307,12 @@ module KORE-NATIVE
   //     KK-WAVE0-L3-UNSTATED there;
   //   - two other Whys: none is built. Every why(A) holds the answer of a fact not known
   //     (oneValueWhy, apartWhy, oneWayWhy) or of a match left undecided by one (undecided(A), whose
-  //     A is one of those or unsupported(..)), so A is openAt(..) or unsupported(..). Two such
+  //     A is one of those or unsupported(..)), so A is unsupported(..). Two such
   //     others give one Why only where they are the same; otherwise the construct this definition
   //     does not read, unsupported (ticketUnbuilt), in either order.
   syntax Why ::= worse(Why, Why) [function, total, symbol(worse)]
   rule worse(noWhy, W) => W
   rule worse(why(A:Answer), noWhy) => why(A)
-  rule worse(why(openAt(S1)), why(openAt(S2))) => why(openAt(S1 |Set S2))
   rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T1)) requires ticketBefore(T1, T2)
   rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires notBool ticketBefore(T1, T2)
   // Whether T1 is kept over T2: a construct's ticket before a missing fact's, else the lesser String
@@ -3337,17 +3324,17 @@ module KORE-NATIVE
   rule factTicket(T:String) => T ==String ticketUnstated() orBool T ==String ticketSilent()
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A1) requires whyRank(why(A1)) >Int whyRank(why(A2))
   rule worse(why(A1:Answer), why(A2:Answer)) => why(A2) requires whyRank(why(A1)) <Int whyRank(why(A2))
-  // The rule below is the equal-rank case of two Whys neither unsupported (rank 3) nor openAt (rank
-  // 1), which the four rules above take: both of rank 0, why(A) with A of another form. It is not
+  // The rule below is the equal-rank case of two Whys not unsupported (rank 3), which the rules
+  // above take: both of rank 0, why(A) with A of another form. It is not
   // reached from the matcher's merges (KEYSORDER5, k-rust-a8's ruling of 2026-12-01: mergeSub and
   // merged at equal rank must be commutative). mergeSub's Whys come from what addMatch, conflict and
   // valuesIn feed it: a match's undecided(A) and the facts' Whys. Every Why and undecided the
-  // matcher and the facts build is written why(openAt(..)), why(unsupported(..)),
+  // matcher and the facts build is written why(unsupported(..)),
   // undecided(unsupported(..)) or with silentAnswer(), itself unsupported(..); every other why(A) or
   // undecided(A) they build carries an A taken from one of those (worse, mAdd, headsApart, argsDone,
   // andDone, collDone, litMatch, fnBoundSome, substHead, rmGuardBy keep or pass one on). So at equal
-  // rank mergeSub meets two unsupported answers (the lesser ticket) or two open sets (their union),
-  // each commutative, never this rule. (Outside the matcher, reqStopBy turns any evStop(A) of a
+  // rank mergeSub meets two unsupported answers (the lesser ticket), which is commutative, never
+  // this rule. (Outside the matcher, reqStopBy turns any evStop(A) of a
   // requires clause into undecided(A), and relevantWhy folds those by worse: two such A of rank 0,
   // two unwritable(..), would meet this rule there, the same in either order.)
   rule worse(why(A1:Answer), why(A2:Answer)) => #if A1 ==K A2 #then why(A1) #else why(unsupported(ticketUnbuilt())) #fi [owise]
@@ -5743,10 +5730,8 @@ module KORE-NATIVE
   // functional{}() with no written one-value sentence has its one value. The choice is the rule
   // [t397-functional-attribute-meaning] of oneValueWhy (above): where neither a written sentence,
   // t400's default (oneValueStated, below) nor injectiveOneValue gives the one value and the symbol
-  // carries functional{}(), it answers noWhy
-  // (kore.k answered openAt of t397 there before KDEFAULTS, through a ticket function, functionalAlone,
-  // that KDEFAULTS removed with its last use; so did uncoveredBy, now [t397-functional-uncovered],
-  // section 7). The alternative
+  // carries functional{}(), it answers noWhy, as uncoveredBy does at rule [t397-functional-uncovered]
+  // (section 7). The alternative
   // stated-laws-only (mutation t397-stated-laws-only-taken: that rule answers
   // why(unsupported(ticketUnstated()))) states nothing, so the symbol's one value is unstated, as at
   // a symbol carrying no such attribute (oneValueWhy's third rule).
@@ -6057,9 +6042,8 @@ module KORE-NATIVE
   // is no application applies none, and its Why is noWhy. These replace oneWayAll and valuesWhy
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
   // and took the worse of its Why and the rest's. The Whys folded here are only oneWayWhy's (noWhy,
-  // why(unsupported(ticketUnstated())), ranks 0, 3; why(openAt(SetItem(ctorAlone()))), rank 1, before
-  // KDEFAULTS decided t396) or only oneValueWhy's (noWhy, why(unsupported(ticketUnstated())), ranks 0,
-  // 3; its openAt of t397, rank 1, went with KDEFAULTS's t397 default). worse is commutative on every
+  // why(unsupported(ticketUnstated())), ranks 0, 3) or only oneValueWhy's (noWhy,
+  // why(unsupported(ticketUnstated())), ranks 0, 3). worse is commutative on every
   // Why since KK-EQ-SILENT, and on these, where every
   // rank holds one Why, it is the maximum by rank, associative and idempotent, with noWhy its unit
   // (it was so on these before too, when it kept its first argument on a tie of rank). So the old
@@ -6067,7 +6051,7 @@ module KORE-NATIVE
   // and the walk gives the same maximum, over the same symbols (symsOf's: the head of an
   // application and, through symsOfAll, those of its arguments; nothing below another pattern), a
   // symbol the walk meets twice changing nothing. Since KK-GUARDED-FACT valuesIn's head Why may also
-  // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
+  // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
     requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
@@ -6599,10 +6583,10 @@ module KORE-NATIVE
   // the accumulated valuation's entry at its own variable, which no other visit writes (a visit
   // adds only a variable the accumulated valuation lacks, and every visited variable is a
   // different key of Th); C only ever becomes true; and W folds by worse, which on the Whys met
-  // here is commutative and associative. Every why(A) the matcher builds holds openAt(..) or
-  // unsupported(..) (worse's note, section 3: undecided(A) is built only with those, or with
-  // silentAnswer(), an unsupported(..)), and on those worse is a join: the least ticket where
-  // there is one, else the union of the open sets, noWhy its unit. So no order of the Map's keys is
+  // here is commutative and associative. Every why(A) the matcher builds holds
+  // unsupported(..) (worse's note, section 3: undecided(A) is built only with it, or with
+  // silentAnswer(), an unsupported(..)), and on those worse is a join: the least ticket, noWhy its
+  // unit. So no order of the Map's keys is
   // read (keys_list's order is kk:t451-collection-member-order's open point): the variables are
   // visited in the order of their first occurrence in the pattern P matched (patVars), a structure
   // the text fixes. Th's keys are variables of P: the matcher binds a variable only where P has it
@@ -7980,16 +7964,10 @@ module KORE-NATIVE
   rule namesNoneAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => namesNone(Fa, Sg, P) orBool namesNoneAll(Fa, Sg, Ps)
 
   syntax Answer ::= endAnswer(RunEnd) [function, total, symbol(endAnswer)]
-                  | outAnswer(Answer) [function, total, symbol(outAnswer)]
   rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
   rule endAnswer(noModelEnd) => noModelAnswer()
   rule endAnswer(noModelEndAt(Ids:Set)) => nomodel(Ids)
-  rule endAnswer(stopEnd(A:Answer)) => outAnswer(A)
-  // A named silence, met at a point without a fork, gives only a lower bound on the open set: its
-  // readings were not run to their ends, and under one of them another entry could bear. So it is
-  // no open answer (k-rust-a8 with KCore, open-set completeness): partialAnswer (section 6).
-  rule outAnswer(openAt(_)) => partialAnswer()
-  rule outAnswer(A) => A [owise]
+  rule endAnswer(stopEnd(A:Answer)) => A
 
   syntax KItem ::= "stepFrom"                                        [symbol(stepFrom)]
                  | sortChecked(SortOf, KorePattern)                  [symbol(sortChecked)]
@@ -8501,10 +8479,9 @@ module KORE-NATIVE
   rule noModelsOf(ListItem(_) L) => noModelsOf(L) [owise]
   // The classes that end in no end (stopEnd), their stops combined as worseEv combines two
   // operands' (section 7), which is the same whatever the order of the classes: an unsupported
-  // class's ticket, the lesser of two; otherwise open points' union. The answer: the ticket where
-  // a class rests on a construct this definition does not read; where a class's run stops at a
-  // named silence, its finals are only a lower bound on the open set, and so is the request's,
-  // partialAnswer. Another stop is not told (ticketEndsUndecided); vals(.List), no stop, is a
+  // class's ticket, the lesser of two. The answer: the ticket where
+  // a class rests on a construct this definition does not read. Another stop is not told
+  // (ticketEndsUndecided); vals(.List), no stop, is a
   // totality guard, since stopsOf is read only where anyStopEnd holds.
   syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
   syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
@@ -8516,7 +8493,6 @@ module KORE-NATIVE
   rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
   rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
   rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
-  rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
   rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
   rule orderEnds(Fa, Es) => orderEndsBy(Fa, Es, noModelsOf(Es))
   rule orderEndsBy(_, _, ListItem(E:RunEnd) L) => keptEnd(E, L)
@@ -11857,22 +11833,18 @@ module KORE-NATIVE
   //     strict run that withholds a decided default (section 14, KDEFAULTS): its run there takes
   //     t425's least-candidate pick, priority-attribute, and answers c20's [default_end] {b}, so no
   //     rule here answers the ticket; the strict end is the text column, recorded in end.toml.
-  //   KK-EQ-OPEN-SET-PARTIAL: only a lower bound on the open set is known: an open point named
-  //     where it is met, without a fork (partialAnswer).
   syntax String ::= ticketEqS1()            [function, total, symbol(ticketEqS1)]
                   | ticketNoModel()         [function, total, symbol(ticketNoModel)]
                   | ticketCycle()           [function, total, symbol(ticketCycle)]
                   | ticketOffForm()         [function, total, symbol(ticketOffForm)]
                   | ticketSilent()          [function, total, symbol(ticketSilent)]
                   | ticketEndsUndecided()   [function, total, symbol(ticketEndsUndecided)]
-                  | ticketOpenPartial()     [function, total, symbol(ticketOpenPartial)]
   rule ticketEqS1()          => "KK-EQ-S1"
   rule ticketNoModel()       => "KK-EQ-NO-MODEL"
   rule ticketCycle()         => "KK-EQ-CYCLE"
   rule ticketOffForm()       => "KK-EQ-OFF-FORM"
   rule ticketSilent()        => "KK-EQ-SILENT"
   rule ticketEndsUndecided() => "KK-EQ-ENDS-UNDECIDED"
-  rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"
   // KK-INVARIANT-OFF-SORT (CASTS1, k-rust-a8's ruling 1 of 2026-12-04): an entry of the symbol map
   // (<symbols>, readSentences) that is no SymDecl, met by a reader whose result can carry a ticket
   // (declEv, declHArgs; since CASTS3 declSort's [owise], symGateDecl, tokTripDecl). It names a broken invariant of kore.k's own state, not a construct or a
@@ -11953,16 +11925,6 @@ module KORE-NATIVE
   // [t409-unstated-ends], section 8), the end conditioned on the number each interpretation fixes.
   syntax Answer ::= silentAnswer() [function, total, symbol(silentAnswer)]
   rule silentAnswer() => unsupported(ticketSilent())
-
-  // The answer where kore.k knows only a lower bound on the open set (k-rust-a8 with KCore,
-  // open-set completeness, ruling (a)), produced here alone: an open point named at the point it
-  // is met, without a fork that runs each reading to its end: kk:t397-functional-attribute-alone and
-  // kk:t396-ctor-attribute-alone where a fact is missing, and a fork one of whose readings ends in
-  // such a silence (endsOf). No id is put in the set because a reading could not be run or compared.
-  // (kk:t13-fn-no-equation at an uncovered application was one until KD-DECIDE4; the registry now
-  // decides it, rest, rule [t13-rest].)
-  syntax Answer ::= partialAnswer() [function, total, symbol(partialAnswer)]
-  rule partialAnswer() => unsupported(ticketOpenPartial())
 
   // The answer where the text has no model at a point the run reaches: a tie of two apart values
   // (kk:t248-owise-beside-prio200, kk:t210-eq-several-owise), a right side of two apart values
@@ -13005,14 +12967,13 @@ module KORE-NATIVE
   rule sizeOfVals(vals(L)) => size(L)::Int
   rule sizeOfVals(_) => 0 [owise]
 
-  // The combination of two answers that are no value, as commuting operands give them (k-rust-a8
-  // with KCore: opens combine as a union, with no ranking). Case by case:
+  // The combination of two answers that are no value, as commuting operands give them. Case by case:
   //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
   //     operands again, and the combination is made under each; two forks keep the first, and
   //     the other is met again in each branch;
   //   - an unsupported answer beside anything else but a settled no model (below) is unsupported:
-  //     the other operand's answer, open or the interim no model (evNoModel), may not stand where a
-  //     construct is not read (beside an open: ruled);
+  //     the other operand's answer (the interim no model, evNoModel, among them) may not stand where
+  //     a construct is not read;
   //     two unsupported give one ticket, either being true, by worse's order (section 4,
   //     ticketBefore: a construct's ticket before a missing fact's, then the lesser String;
   //     CTORPREM2), so the result is one whatever the order;
@@ -13027,19 +12988,14 @@ module KORE-NATIVE
   //     2026-11-30), so a ticket (5) between two no models of rank 4 and 6 took the first one's
   //     ids or kept them by the order of the walk: rank 4, a ticket, then 6 gave the 6 alone, and
   //     rank 4 with 6, then a ticket, gave both (OLDBR on kdworseunion; the AUDIT13 rank drop);
-  //   - no model beside an open is no model: each operand is evaluated under the same readings
-  //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
-  //     theory has no model there under each of them; a settled no-model (nomodel(Ids)) before the
-  //     interim one (evNoModel, no id, which ends as a ticket, noModelEnd; NOMODELSET: an end's no
-  //     model is the Set of the settled entries that rule it, and both operands' entries rule a no
-  //     model the run reaches);
-  //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
-  //     commutes.
+  //   - a settled no-model (nomodel(Ids)) before the interim one (evNoModel, no id, which ends as a
+  //     ticket, noModelEnd; NOMODELSET: an end's no model is the Set of the settled entries that rule
+  //     it, and both operands' entries rule a no model the run reaches).
   // Why the order of the walk cannot change the end. Read the answers met as a pair (Ids, t): Ids
   // the Set of settled no-model ids met, t the worst of the other answers (a fork 7, a ticket 5,
-  // the interim no model 4, an open 2, an unwritable value 1), and the end nomodel(Ids) where Ids is
+  // the interim no model 4, an unwritable value 1), and the end nomodel(Ids) where Ids is
   // not empty, else t. The union is a join, the worst ticket is a max of ranks with each rank's ties
-  // joined (ticketBefore's least, the union of opens, unwritableBefore's least), and a product of
+  // joined (ticketBefore's least, unwritableBefore's least), and a product of
   // joins is a join; the end ignores t once Ids is not empty, and the union of a non-empty Set is
   // not empty, so evNoModelAt(Ids) stands for every (Ids, t) with Ids non-empty and worseEv computes
   // the product's join on these representatives. A fork is above all of it (the run forks and meets
@@ -13130,16 +13086,13 @@ module KORE-NATIVE
     requires notBool (evRank(evStop(unsupported(T1))) >Int evRank(evStop(unsupported(T2))))
      andBool notBool (evRank(evStop(unsupported(T1))) <Int evRank(evStop(unsupported(T2))))
      andBool notBool ticketBefore(T1, T2)
-  // The open rule and the two unwritable rules below each require one rank in that form, the
+  // The two unwritable rules below each require one rank in that form, the
   // rank rules' complement written in the rule itself, as the no-model union rule below does.
   // The guard is true wherever these rules match: their left sides fix both operands to one
   // constructor, and evRank(evStop(A)) reads only A's constructor (isUnsupported is false at
-  // openAt(_) and unwritable(_, _) by its owise rule; whyRank is 1 at why(openAt(_)) and 0 at
-  // why(unwritable(_, _)) by its owise rule), so both operands rank 2 (two opens) or 1 (two
-  // unwritables). It changes no result; it states the disjointness from the rank rules in the text.
-  rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
-    requires notBool (evRank(evStop(openAt(S1))) >Int evRank(evStop(openAt(S2))))
-     andBool notBool (evRank(evStop(openAt(S1))) <Int evRank(evStop(openAt(S2))))
+  // unwritable(_, _) by its owise rule; whyRank is 0 at why(unwritable(_, _)) by its owise rule),
+  // so both operands rank 1. It changes no result; it states the disjointness from the rank rules
+  // in the text.
   // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
   // the result is one whatever the order of the operands. The second operand is the lesser exactly
   // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
@@ -13177,11 +13130,10 @@ module KORE-NATIVE
     requires evRank(evNoModel) ==Int evRank(evNoModelAt(T))
   // The rule below keeps the first operand of two others of one rank. It is not reached from the
   // matcher's merge merged (bindBy's, KEYSORDER5, k-rust-a8's ruling of 2026-12-01): merged adds,
-  // through jAnd, the stops evStop(A) of a match's undecided(A), A an openAt(..) or unsupported(..)
-  // (worse's note, section 3), which evRank alone puts at 2 and 5. J's own stop at one of those ranks
-  // is then of the same form (rank 5 is evStop(unsupported(..)) only, rank 2 evStop(openAt(..))
-  // only), so an equal-rank meet there takes the least ticket or the union of the open sets above,
-  // each commutative, never this rule.
+  // through jAnd, the stops evStop(A) of a match's undecided(A), A an unsupported(..)
+  // (worse's note, section 3), which evRank alone puts at 5. J's own stop at that rank
+  // is then of the same form (rank 5 is evStop(unsupported(..)) only), so an equal-rank meet there
+  // takes the least ticket above, which is commutative, never this rule.
   rule worseEv(E1, _) => E1 [owise]
 
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
@@ -13521,8 +13473,8 @@ module KORE-NATIVE
   // ticket on the match path gives the ticket and never lets the term stand). The term stands only
   // where the argument match itself has no verdict and its reason is a missing fact of the values
   // (ctorMatchStands, rule [t12-ctor-match-fact-stands]): KK-WAVE0-L3-UNSTATED (k(b) against k(c),
-  // b and c stated apart by no sentence), KK-EQ-SILENT (which element an unnamed value is), or an
-  // open point (openAt) of the facts. There nothing was evaluated whose answer is set aside: the
+  // b and c stated apart by no sentence) or KK-EQ-SILENT (which element an unnamed value is). There
+  // nothing was evaluated whose answer is set aside: the
   // values Vs are already the term's, the match reads only their facts, and Q(Vs) denotes its own
   // element in every model whether or not the equation applies, so the term stands (rule
   // [t12-ctor-equation-undecided]; c1993's strict end {k(b)}, which a8 confirmed on 2026-12-02).
@@ -13555,7 +13507,6 @@ module KORE-NATIVE
   rule ctorMatchStands(_, _, _) => false [owise]
   rule [t12-ctor-match-fact-stands]: ctorMatchWhy(acc(_, false, false, why(A:Answer))) => matchFactAnswer(A)
   rule ctorMatchWhy(_) => false [owise]
-  rule matchFactAnswer(openAt(_)) => true
   rule matchFactAnswer(unsupported(T:String)) => factTicket(T)
   rule matchFactAnswer(_) => false [owise]
   rule [t12-ctor-equation-undecided]: ctorStandBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws)
@@ -14689,8 +14640,7 @@ module KORE-NATIVE
   //     (section 3, "the decided defaults"), oneValueWhy gives the fact wherever f carries the
   //     attribute, so the second test holds first and this rule is not reached; under the
   //     alternative stated-laws-only (mutation t397-stated-laws-only-taken) the attribute states
-  //     nothing, and f is read as if it did not carry it. (Before KDEFAULTS this answered
-  //     openAt of t397.);
+  //     nothing, and f is read as if it did not carry it;
   //   - f carries total{}() and no fact is written: f carries the function attribute too (fnAttr,
   //     every symbol uncovered is entered at being fnSym's), so it is kk:t465-total-with-function's
   //     case, settled: f(Vs) is exactly one element and no sentence names it (t465 [ruling], the
@@ -14716,8 +14666,7 @@ module KORE-NATIVE
   // (unnamedApart, section 4) until kore.k's end writer writes the conditioned normal form
   // (../SCHEMA.md 2.3). Computed in every run, the strict run included; no hypothesis of t13 is
   // read. The alternatives are edits of the rule: closure-none (no value, t13-closure-none-taken)
-  // and any-member (the one unnamed element, t13-any-member-taken). Before KD-DECIDE4 this answered
-  // openAt of t13, KK-EQ-OPEN-SET-PARTIAL; from KD-DECIDE4 to KDROWS3, silentAnswer at the point.
+  // and any-member (the one unnamed element, t13-any-member-taken).
   syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
   rule uncovered(Cx, F:KoreSymbolId, Vs:KorePatterns)
     => uncoveredBy(F, Vs, cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
@@ -14871,9 +14820,9 @@ module KORE-NATIVE
   // variable, which no other visit writes (each adds only a variable Th lacks, and the visited
   // variables are different keys of Th2), and J folds by jAnd, on which jFails absorbs, jHolds is
   // the unit and two stops combine by worseEv. The stops met here are evStop(A) of a match's
-  // undecided(A), A an openAt(..) or unsupported(..) (worse's note, section 3), and worseEv on
-  // those, beside J's own stop, keeps the higher rank and at one rank takes the least ticket or the
-  // union of the open sets: a join, commutative and associative. So Th2's keys are visited in the
+  // undecided(A), A an unsupported(..) (worse's note, section 3), and worseEv on
+  // those, beside J's own stop, keeps the higher rank and at one rank takes the least ticket: a
+  // join, commutative and associative. So Th2's keys are visited in the
   // order of their first occurrence in the term T matched (patVars, section 4), never in the open
   // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
   // and variables (ctorTerm), and the matcher binds only its variables.
@@ -23337,7 +23286,7 @@ module KORE-NATIVE
   // their hooks (collItems), are crossed pair by pair as a concatenation's are evaluated (crossAll,
   // keyBy: the matcher's apart verdict, so a written apart or one-way fact, or H1's literals of
   // different values, with each item's one value by valuesIn). Every pair apart: the guard holds,
-  // noWhy. An undecided pair: its own answer (an open point's openAt(..) or a missing fact's
+  // noWhy. An undecided pair: its own answer (a missing fact's or a construct's
   // unsupported(..)), which is why the guard is not shown. Any other outcome, an operand no
   // collection term among them: the guard is not shown, and the head's Why stays oneValueWhy's
   // (KK-WAVE0-L3-UNSTATED where F has no functional attribute). Overlap is not the guard's to
