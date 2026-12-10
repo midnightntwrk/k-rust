@@ -23,9 +23,10 @@ and "+007" and "7" write it alike (kk:t405-hook-attribute [ruling] (D)). How the
 value is the end writer's canonical form, the one kore.k writes (intDv, README.md, "The interface",
 (c)), not as the right side writes it, and ends are compared after that form. This control holds
 that form: an end that kept "+007" as written is not in it (mutation int-literal-kept-as-written).
-The text applies no Int2String or Base2String, and no decision of the run reads a string, so
-kk:t466-string-int-conversions-off-syntax's point (9), which bears only where such a result string
-is observed, is not met (a8, 2026-11-27). The finals pattern c(\dv{N}("7")).
+The text applies no Int2String, Base2String or String2Int, and no decision of the run reads a
+string, so the run reaches neither kk:t466-string-int-conversions-off-syntax's settled spelling (9),
+no leading zero, nor its one open point, (4)'s base2string-letter-case. The finals pattern
+c(\dv{N}("7")).
 The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
 that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
 a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries

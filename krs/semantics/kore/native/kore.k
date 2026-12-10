@@ -9587,18 +9587,77 @@ module KORE-NATIVE
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
   // is split on. The other source kore.k does not read, a stated sentence no reader takes, is gated
   // by its own rule below ([t423-condnf-unread]).
+  // The one-way facts supplied are those the hook states. r|-> (RANGEMAP.elementRng) is one way where
+  // K's text gives its values, at ranges [a, b) (t469 (1); kk:t565-rangemap-lookup-update), and the
+  // hook gives its operation there and nowhere else (kk:t405-hook-attribute A). At a range written
+  // with a constructor of the text's own (rangeMark rmNotRange, ctorSelected: rule
+  // [t761-range-foreign-element]'s element, which no production of K's text builds,
+  // kk:t761-library-constructor-sorts (5)) no sentence of the hook gives r|-> a value, whether it has
+  // one is kk:t468-rand-uuid-results's point, decided rest, and injective{}() on r|-> states nothing
+  // beyond the hook's equations under t469's decided default injectivity-unless-equated (row
+  // rangemap-element-injective; under injective-word the attribute itself makes r|-> one way, read by
+  // [t801-unless-equated-one-way] apart from this gate). So no sentence and no attribute under its
+  // decided reading states r|-> one way at a pair with such an element: whether
+  // elem(j(1), 1) and [0, 1) r|-> 1 share an element is a fact the theory does not decide, the split's
+  // ground (native/controls/c5795-n3s4-t469-nonpair-range-element). The one-way fact is supplied per
+  // symbol, so it is left out only where it is supplied at no pair a match reads without it: every
+  // application of r|-> in L and T is ground and is either at such a range or at a proper range whose
+  // map the hooks show (rmElemProper). Two of the second kind are read one way by
+  // [t469-element-proper-range-one-way] whatever the facts hold, so the supply changes nothing there;
+  // every other pair holds an element of the first kind. An application with a variable, or at an
+  // empty, reversed or unread range, keeps the supply, and so does every apart fact of r|-> against
+  // another symbol (the unit's, at a proper range, is the hook's and unread).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
-  syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
+                | splitReadBy(Ctx, List, List, KorePattern, KorePattern) [function, total, symbol(splitReadBy)]   // .., the unread symbols, the symbols of L and T, L, T
+  syntax Facts ::= readSupplied(Facts, List, Set, List) [function, total, symbol(readSupplied)]   // the unread symbols, those of them whose one way is supplied at no pair (elemNoOneWay), the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
                 | symsListAll(List)             [function, total, symbol(symsListAll)]
                 | unreadOf(Ctx, List)           [function, total, symbol(unreadOf)]
                 | apartWith(List, List)         [function, total, symbol(apartWith)]
                 | apartOne(KoreSymbolId, List)  [function, total, symbol(apartOne)]
-  rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)
-    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)
+  rule splitRead(Cx, L:KorePattern, T:KorePattern) => splitReadBy(Cx, unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T), L, T)
+  rule [t423-condnf-read]: splitReadBy(Cx, H, Ls, L:KorePattern, T:KorePattern)
+    => match(readSupplied(cxFa(Cx), H, elemNoOneWay(Cx, H, L, T, .Set), Ls), L, T)
        ==K match(cxFa(Cx), L, T)
-  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set listSet(H), At, Sy)
-  rule readSupplied(Fa, _, _) => Fa [owise]
+  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ow, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set (listSet(H) -Set Ow), At, Sy)
+  rule readSupplied(Fa, _, _, _) => Fa [owise]
+  // The r|-> symbols among the unread ones whose one way is supplied at no pair (above), each tested
+  // once (the List repeats a symbol at each application); the walk is reached by one rule per value
+  // of the cheap test (elemSymAt), so no operand is skipped.
+  syntax Set  ::= elemNoOneWay(Ctx, List, KorePattern, KorePattern, Set) [function, total, symbol(elemNoOneWay)]   // .., the unread symbols, L, T, the symbols tested
+                | elemNoOneWayAt(Bool, Ctx, KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(elemNoOneWayAt)]
+                | elemNoOneWayIf(Bool, KoreSymbolId) [function, total, symbol(elemNoOneWayIf)]
+  syntax Bool ::= elemSymAt(Ctx, KoreSymbolId)          [function, total, symbol(elemSymAt)]
+                | elemAppsOk(Ctx, KoreSymbolId, List)   [function, total, symbol(elemAppsOk)]   // .., the patterns left to walk
+                | elemAppsAt(Bool, Ctx, KoreSymbolId, List) [function, total, symbol(elemAppsAt)]
+                | elemAppOk(Ctx, KorePattern)           [function, total, symbol(elemAppOk)]
+                | elemAppGround(Bool, Ctx, KorePattern) [function, total, symbol(elemAppGround)]
+                | elemForeign(Ctx, KorePattern)         [function, total, symbol(elemForeign)]
+  rule elemNoOneWay(_, .List, _, _, _) => .Set
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen)
+    requires F in Seen
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen)
+    => elemNoOneWayAt(elemSymAt(Cx, F), Cx, F, L, T) |Set elemNoOneWay(Cx, H, L, T, Seen SetItem(F))
+    requires notBool F in Seen
+  rule elemNoOneWay(Cx, ListItem(_) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen) [owise]
+  rule elemNoOneWayAt(false, _, _, _, _) => .Set
+  rule elemNoOneWayAt(true, Cx, F:KoreSymbolId, L:KorePattern, T:KorePattern) => elemNoOneWayIf(elemAppsOk(Cx, F, ListItem(L) ListItem(T)), F)
+  rule elemNoOneWayIf(true, F:KoreSymbolId) => SetItem(F)
+  rule elemNoOneWayIf(false, _) => .Set
+  rule elemSymAt(Cx, F:KoreSymbolId) => hookOf(cxAt(Cx), F) ==String "RANGEMAP.elementRng" andBool c1Sym(cxSy(Cx), cxAt(Cx), F)
+  rule elemAppsOk(_, _, .List) => true
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(`kore'App`(F, Ss:KoreSorts, Ps:KorePatterns)) Rest)
+    => elemAppsAt(elemAppOk(Cx, `kore'App`(F, Ss, Ps)), Cx, F, patList(Ps) Rest)
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(P:KorePattern) Rest) => elemAppsOk(Cx, F, subPatterns(P) Rest) [priority(60)]
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(_) Rest) => elemAppsOk(Cx, F, Rest) [owise]
+  rule elemAppsAt(false, _, _, _) => false
+  rule elemAppsAt(true, Cx, F:KoreSymbolId, Rest) => elemAppsOk(Cx, F, Rest)
+  rule elemAppOk(Cx, A:KorePattern) => elemAppGround(freeVars(A, .Set) ==K .Set, Cx, A)
+  rule elemAppGround(false, _, _) => false
+  rule elemAppGround(true, Cx, A:KorePattern) => elemForeign(Cx, A) orBool rmElemProper(cxFa(Cx), A)
+  rule elemForeign(Cx, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KorePatterns)))
+    => rangeMark(Cx, G) ==K rmNotRange andBool ctorSelected(cxSy(Cx), cxAt(Cx), G)
+  rule elemForeign(_, _) => false [owise]
   rule symsList(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => ListItem(F) symsListAll(patList(Ps))
   rule symsList(P:KorePattern) => symsListAll(subPatterns(P)) [owise]
   rule symsListAll(.List) => .List
@@ -18504,6 +18563,17 @@ module KORE-NATIVE
   rule hookValue("MINT.shl", L)  => mintBin("MINT.shl", L)
   rule hookValue("MINT.ashr", L) => mintBin("MINT.ashr", L)
   rule hookValue("MINT.lshr", L) => mintBin("MINT.lshr", L)
+  // Int2MInt, {Width} MInt{Width} ::= Int2MInt(Int) (domains.md:2926), FEED3. Its MInt is its result
+  // alone, so its width W is the one the result sort SortMInt{X}'s parameter writes, by mint-kore-width's
+  // pick (kk:t800-mint-kore-width#by-name; resultWidth, hAtWidth and widthValue, as at lengthMInt and
+  // roundMInt); at a sort that writes none, widthValue's ticketMIntWidth (t800 (8)), and at an instance
+  // of no width PARAM5 reads it (t823). kk:t526-int-to-mint (settled, hook-value): Int2MInt(I) at
+  // MInt{W} is the machine integer of W bits congruent to I modulo 2^W, the one whose unsigned value is
+  // I's least non-negative residue (rule t526-int-to-mint-residue). It is integer arithmetic on I and
+  // W, no host MInt operation, so it is read at every width a sort writes.
+  rule hookSig("MINT.integer") => msig(ListItem("INT.Int"), "MINT.MInt")
+  rule hookValue("MINT.integer", L) => hAtWidth("MINT.integer", L)
+  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))
   // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
   // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
   // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
@@ -24709,7 +24779,7 @@ module KORE-NATIVE
   rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
   rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
-  // N whether the id does. kk:t790-hook-constant-recognition (9) (ruling hash c66383c1d1...) names
+  // N whether the id does. kk:t790-hook-constant-recognition (9) names
   // RANGEMAP's hooks that read Range's [ _ , _ ) (elementRng, updateRng, removeRng, removeAll: rmRange
   // and rmRng, rmSetRng through rmRng), and its three readings speak of that production. Under the
   // decided default by-id (registry row hook-constant-recognition) the symbol is the constructor exactly
@@ -30004,9 +30074,9 @@ module KORE-NATIVE
   // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
   // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
   // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
-  // no width is read (hookArgs' argTicket, litTicket); lengthMInt, whose MInt is its result alone,
-  // reads it at the instance's result sort by name (WIDTHNAME, rule t800-result-width-by-name,
-  // MINTSLICE). The value is the table's (hookValue, its guards
+  // no width is read (hookArgs' argTicket, litTicket); lengthMInt and Int2MInt (FEED3), whose MInt is
+  // their result alone, read it at the instance's result sort by name (WIDTHNAME, rule
+  // t800-result-width-by-name, MINTSLICE). The value is the table's (hookValue, its guards
   // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
   // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
   // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
@@ -30247,10 +30317,9 @@ module KORE-NATIVE
   rule noWidthApp(_, _, _) => false [owise]
   rule t823Hook(H) => H ==String "MINT.integer" orBool H ==String "MINT.round" orBool H ==String "MINT.bitwidth"
   rule noWidthHook(H) => t823Hook(H) orBool mintParamSig(hookSig(H)) orBool listMIntParamHook(H)   // PARAM6: msig's hooks and LIST's MInt variants
-  // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt (Int) : MInt{Width}, which the
-  // section 11 table does not read, and roundMInt and bitwidthMInt as section 11 reads them.
-  rule noWidthSig("MINT.integer") => hsig(ListItem("INT.Int"), "MINT.MInt")
-  rule noWidthSig(H) => noWidthSigOf(hookSig(H)) [owise]
+  // The library's signatures (domains.md:2926, 3066, 2906): Int2MInt, roundMInt and bitwidthMInt as
+  // section 11 reads them (Int2MInt's row since FEED3), each place by its sort hook.
+  rule noWidthSig(H) => noWidthSigOf(hookSig(H))
   rule noWidthSigOf(msig(Ds:List, D:String)) => hsig(Ds, D)
   rule noWidthSigOf(G) => G [owise]
   rule noWidthDecl(Sy, At, H, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)

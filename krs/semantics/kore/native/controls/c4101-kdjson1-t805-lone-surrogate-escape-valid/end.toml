@@ -36,4 +36,4 @@ and ends {d}, as does the mutation t475-string2json-every-string-invalid-taken.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\x5Cud800\"")))', 'Lbld{}()']
+finals = ['Lblc{}(Lbls2j{}(\dv{SortString{}}("\"\\ud800\"")))', 'Lbld{}()']
