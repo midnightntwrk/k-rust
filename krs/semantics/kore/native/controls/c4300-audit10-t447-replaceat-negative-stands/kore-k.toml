@@ -27,6 +27,13 @@
 #   where the residual meets another hook; here it stands.
 #   The strict end. Both t447's readings and t03's move the end (under undefined-rhs-does-not-block go
 #   would be final), so the strict end is open on both.
+#   The count (STRICTSWEEP, 2026-12-12; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom whose left side's head the run reaches writes c; under readings of the open points above at which that rule applies, such a term is at the end.
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4300-audit10-t447-replaceat-negative-stands.kore" }
