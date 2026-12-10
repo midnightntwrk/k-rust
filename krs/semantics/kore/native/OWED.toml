@@ -614,6 +614,7 @@ programs = [
   "native/controls/c5872-strictsweep3-t143-zero-result-sign-held/kore-k.toml",
   "native/controls/c5873-strictsweep3-t143-floor-infinity-held/kore-k.toml",
   "native/controls/c5874-strictsweep3-t537-above-range-held/kore-k.toml",
+  "native/controls/c5884-t419-alias-left-sort-params-held/kore-k.toml",
   "native/controls/c5902-krules-t770-unclosed-function-value/kore-k.toml",
   "native/controls/c5905-krules2-t207-world-off-sort-none/kore-k.toml",
   "native/controls/c6-t424-6-inside/kore-k.toml",
