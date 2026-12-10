@@ -212,6 +212,7 @@ function main(): void {
     if (cov === null || p.parameter === null) return null
     if (!cov.programs.has(w.document)) return null
     const labels = labelsOf.get(p.parameter) ?? []
+    if (labels.length === 0) return null
     return labels.some(l => cov.fired.get(l)?.has(w.document) ?? false)
   }
 
@@ -327,7 +328,8 @@ function main(): void {
     `strict ends: ${strictRows.length} programs state a strict open end, ${strictRows.filter(x => x.hasDefaultEnd).length} with a default end; no-hypothesis runs: ` + Object.entries(tally(x => x.run)).map(([k, v]) => `${k} ${v}`).join(', ') + `; open answers anywhere in the run: ${openAnswers.length}`,
     `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,
     ...(cov === null ? [] : [
-      `fired (coverage): ${firedVsNamed.length} strict-open programs ran; named and fired ${firedVsNamed.reduce((a, x) => a + (x.namedFired as string[]).length, 0)}, named not fired ${firedVsNamed.reduce((a, x) => a + (x.namedNotFired as string[]).length, 0)}, fired not named ${firedVsNamed.reduce((a, x) => a + (x.firedNotNamed as string[]).length, 0)}`,
+      `fired (coverage): witnesses checked ${rows.reduce((a, r) => a + (r.firedChecked as number), 0)}, whose choice rule fired ${rows.reduce((a, r) => a + (r.firedYes as number), 0)} (points with a checked witness ${rows.filter(r => (r.firedChecked as number) > 0).length}, with a fired one ${rows.filter(r => (r.firedYes as number) > 0).length})`,
+      `  per strict-open program: ${firedVsNamed.length} ran; named and fired ${firedVsNamed.reduce((a, x) => a + (x.namedFired as string[]).length, 0)}, named not fired ${firedVsNamed.reduce((a, x) => a + (x.namedNotFired as string[]).length, 0)}, fired not named ${firedVsNamed.reduce((a, x) => a + (x.firedNotNamed as string[]).length, 0)}`,
     ]),
   ]
   process.stdout.write(lines.join('\n') + '\n')
