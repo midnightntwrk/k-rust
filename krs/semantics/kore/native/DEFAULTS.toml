@@ -285,7 +285,7 @@ labels = ["KORE-NATIVE.t448-replaceat-empty-description"]
 # (rmMarks, [t790-range-by-id]; t790-by-kywd-taken-range and t790-rest-taken-range, killed by
 # c1780-rangebuf-t790-kywd-renamed) and JSON.json2string's JSON-SYNTAX constructors (jsonCtorBy,
 # [t790-json-by-id]; t790-by-kywd-taken-json and t790-rest-taken-json, killed by
-# c1781-jsonk-t790-kywd-renamed).
+# c4319-jsonk-t790-rest-dropped, not by c1781-jsonk-t790-kywd-renamed, EXISTLOSS).
 [[default]]
 entry = "kk:t790-hook-constant-recognition"
 parameter = "hook-constant-recognition"
