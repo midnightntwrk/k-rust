@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 
+use super::alias_expansion::{Aliases, Expansion, Stop};
 use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
 use super::query::{
     attribute, attribute_string, cell_collection_instance_sort, cell_collection_sort,
@@ -94,6 +95,45 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
         Some(Erratum::T446)
     } else {
         None
+    }
+}
+
+/// [`matching_in`] read on `sentence` as its aliases expand it ([`Aliases::expand`]): the erratum
+/// whose form the expanded sentence has, if any, and the stop where the expansion has none.
+///
+/// kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it
+/// (00dc47dfde): an alias application in the sentence is read as what it denotes, so the sentence
+/// compared with the form is the one its aliases expand to, and one that expands to the form is
+/// of it, whether or not it spells it with an alias. An alias is an abbreviation, so the same
+/// reading holds of every form here (k-rust-a8, BOUNDALIAS), as kore.k's judge reads them. Where
+/// the expansion stops, the sentence is matched as written, as kore.k keeps a stopped axiom as
+/// written and finds the errata among the axioms so kept; the stop is returned beside it, for the
+/// caller to report.
+#[must_use]
+pub fn matching_expanded_in(
+    declarations: &Declarations<'_>,
+    aliases: &Aliases<'_>,
+    sentence: &Sentence,
+) -> (Option<Erratum>, Option<Stop>) {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        attributes,
+    } = sentence
+    else {
+        return (matching_in(declarations, sentence), None);
+    };
+    match aliases.expand(pattern) {
+        Expansion::Unchanged => (matching_in(declarations, sentence), None),
+        Expansion::Expanded(expanded) => {
+            let expanded = Sentence::Axiom {
+                parameters: parameters.clone(),
+                pattern: Box::new(expanded),
+                attributes: attributes.clone(),
+            };
+            (matching_in(declarations, &expanded), None)
+        }
+        Expansion::Stops(stop) => (matching_in(declarations, sentence), Some(stop)),
     }
 }
 

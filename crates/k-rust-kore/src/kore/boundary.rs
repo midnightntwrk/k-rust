@@ -21,9 +21,13 @@
 //!
 //! What the checker reads, each sentence of the scope once:
 //!
-//! - repairs ([`Repair`]): a sentence [`errata::matching_in`] names (t35, t100, t446) is set
-//!   aside: it states nothing and contradicts nothing. So is the named pattern of t493 at
-//!   same-head anywhere equations (below);
+//! - repairs ([`Repair`]): a sentence [`super::errata::matching_in`] names (t35, t100, t446), read as
+//!   its aliases expand it ([`super::errata::matching_expanded_in`]; kk:t100-ctor-unit (4) as the
+//!   owner's ruling of 2026-12-01 states it: an alias application is read as what it denotes),
+//!   is set aside: it states nothing and contradicts nothing. So is the named pattern of t493 at
+//!   same-head anywhere equations (below). An axiom whose expansion stops is matched as written,
+//!   with the stop's reason: a recursive alias applied ([`Clause::RecursiveAliasApplied`],
+//!   Outside) or a construct the expansion does not read ([`Clause::AliasExpansionUnread`]);
 //! - claims: an axiom carrying `simplification{}()` is a claim, no sentence of the theory
 //!   (kk:t217-simp-ens), and is passed;
 //! - facts: an axiom [`stated_fact`] reads states one value, apart or one way; F3 written at a
@@ -221,9 +225,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::alias_expansion::{Aliases, Stop};
 use super::ast::VariableKind;
 use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
-use super::errata::{Declarations, Erratum, matching_in};
+use super::errata::{Declarations, Erratum, matching_expanded_in};
 use super::form_rewrites::{OVERLOAD_VS_NO_CONFUSION, equated_sites, overload_equation_declared};
 use super::query::{applied_symbols, attribute, sentence_attributes};
 use super::stated_facts::{
@@ -291,6 +296,19 @@ pub enum Clause {
     /// [`super::form_rewrites::ShapeContradiction`], it over-approximates: whether `g`'s
     /// argument sorts are inhabited is not tested.
     OverloadVsNoConfusion,
+    /// Outside: an axiom applies a recursive alias, one reached again from its own right side
+    /// ([`super::alias_expansion::Stop::Recursive`]). What its application denotes is
+    /// kk:t481-recursive-alias's open point, and under its decided default (undefined) the axiom
+    /// leaves the module no theory, so no step of the text has a value to owe. The axiom's
+    /// expansion stops, so it is matched against the errata as written, as kore.k keeps it. The
+    /// reason's symbols are the recursive alias.
+    RecursiveAliasApplied,
+    /// Unjudged: an axiom's alias expansion stops at a construct the expansion does not read
+    /// ([`super::alias_expansion::Stop::Unread`]): an associative chain at an alias that is not
+    /// binary (kk:t691-assoc-chain (3)(a), not ruled), or an expansion past its size limit. The
+    /// axiom is matched against the errata as written. The reason's symbols are the alias, where
+    /// one is named, then the construct.
+    AliasExpansionUnread,
     /// Unjudged: an axiom of a form the checker does not read, named by `form`: `overload`
     /// (not the overload equation kompile writes), `unmarked-equation`, `named-silence`, or the connective at the axiom's top (`or`,
     /// `forall`, …), followed, where the axiom's spine reaches an `\equals`, by the connective
@@ -371,7 +389,10 @@ impl Clause {
     pub fn is_outside(&self) -> bool {
         matches!(
             self,
-            Self::UnstatedFact(_) | Self::EquatedConstructor | Self::OverloadVsNoConfusion
+            Self::UnstatedFact(_)
+                | Self::EquatedConstructor
+                | Self::OverloadVsNoConfusion
+                | Self::RecursiveAliasApplied
         )
     }
 
@@ -382,6 +403,8 @@ impl Clause {
             Self::UnstatedFact(_) => "unstated-fact",
             Self::EquatedConstructor => "equated-constructor",
             Self::OverloadVsNoConfusion => OVERLOAD_VS_NO_CONFUSION,
+            Self::RecursiveAliasApplied => "recursive-alias-applied",
+            Self::AliasExpansionUnread => "alias-expansion-unread",
             Self::UnreadAxiom { .. } => "unread-axiom",
             Self::FactInUnreadAxiom(_) => "fact-in-unread-axiom",
             Self::OneValueAtSomeInstances => "one-value-at-some-instances",
@@ -440,7 +463,8 @@ pub struct Reason {
 /// nothing.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum Repair {
-    /// A compiler erratum [`matching_in`] names (t35, t100, t446).
+    /// A compiler erratum [`super::errata::matching_in`] names (t35, t100, t446), read as its
+    /// aliases expand it.
     Erratum(Erratum),
     /// The named pattern of t493 at same-head anywhere equations (k-rust-a8, 2026-12-09, after
     /// Q21): an anywhere equation whose two sides are headed by the same anywhere symbol. There,
@@ -840,6 +864,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         return reading;
     }
     let declarations = Declarations::indexed(definition);
+    // The aliases of the scope, through which each axiom is matched against the errata
+    // (kk:t100-ctor-unit (4) as the owner's ruling of 2026-12-01 states it).
+    let aliases = Aliases::declared_in(scope.iter().copied());
 
     // The symbol declarations of the scope.
     let mut symbols: Vec<Declared<'_>> = Vec::new();
@@ -918,7 +945,33 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             if has(attributes, SIMPLIFICATION) {
                 set_aside.insert(position);
                 not_theory.insert(position);
-            } else if let Some(erratum) = matching_in(&declarations, sentence) {
+            } else if let Some(erratum) = {
+                let (erratum, stop) = matching_expanded_in(&declarations, &aliases, sentence);
+                if let Some(stop) = stop {
+                    let (clause, symbols) = match stop {
+                        Stop::Recursive(alias) => (Clause::RecursiveAliasApplied, vec![alias]),
+                        Stop::Unread { alias, construct } => (
+                            Clause::AliasExpansionUnread,
+                            [alias, construct]
+                                .into_iter()
+                                .filter(|s| !s.is_empty())
+                                .collect(),
+                        ),
+                    };
+                    let reason = Reason {
+                        module: module.name.clone(),
+                        sentence: Some(index),
+                        clause,
+                        symbols,
+                    };
+                    if reason.clause.is_outside() {
+                        reading.outside.push(reason);
+                    } else {
+                        reading.unjudged.push(reason);
+                    }
+                }
+                erratum
+            } {
                 reading
                     .repairs
                     .push((module.name.clone(), index, Repair::Erratum(erratum)));
