@@ -38,10 +38,11 @@ is empty, an application at an empty argument being empty, and so is every list'
 both are one element, the list is t801's reading's. Nor on kk:t400-ctor-functional: the finals are
 the start itself or c, each a pattern whose denotation the list states under either count.
 The end under the decision. Under injectivity-unless-equated (t801's registry default, parameter
-injective-function-symbol-meaning) the attribute states k's no confusion except where a sentence of
-the theory heads an equation with k. None does: no written axiom is an equation with k on its left
-side (the one-value axioms give no value of k), and no convention adds one (k carries no hook and no
-unit). So k is one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists:
+injective-function-symbol-meaning) the attribute states k's no confusion except at rule 5's named
+patterns that stand at a function symbol, a unit cell and a law cell (k-rust-a8, 2026-12-09, Q23;
+DEEPREVIEW K024). k is neither: it carries no unit{}(), assoc{}(), comm{}() or idem{}() (and no
+written axiom is an equation with k on its left side, which the criterion before rule 5 asked; the
+end is the same under both). So k is one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists:
 the start is final (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end]
 below. Its `defaults` name t801's parameter alone, the strict end's one id.
 What this control tells. t801-injective-gloss-taken and t801-unique-output-taken (MUTATIONS.toml)

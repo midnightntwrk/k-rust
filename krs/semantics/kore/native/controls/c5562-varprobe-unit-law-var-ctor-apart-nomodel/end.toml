@@ -12,17 +12,20 @@ junk. The start is top.
 The unit law (kk:t100-ctor-unit [ruling.kore] (2)): c(K, e()) = K and c(e(), K) = K.
 c's one way. The sentence at :13 has t100 (4)(b)'s form but for the axiom's sort parameter: by
 kk:t833-erratum-parametric-variant (3) it is no erratum and states its pattern, c one way.
-u{R}() (KCore, 2026-12-05: one constructor per instance): u{S}() is a constructor of S. It heads no
-equation, and neither does e, so under every reading of kk:t396-ctor-attribute-alone u{S} and e build
-no common element (no sentence speaks of that pair: the unit law speaks of c), and u{S}() has at least
+u{R}() (KCore, 2026-12-05: one constructor per instance): u{S}() is a constructor of S. Neither u{S}
+nor e carries unit{}(), assoc{}(), comm{}() or idem{}(), so neither is a unit cell or a law cell
+(rule 5's patterns (a) and (c), k-rust-a8, 2026-12-09, Q23; DEEPREVIEW K024), and t396's default
+states them apart; no-confusion and constructors-for-sort state it whatever stands, and
+stated-laws-only withholds the facts only for the pairs a law speaks of, the unit law speaking of c.
+So under every reading of kk:t396-ctor-attribute-alone u{S} and e build no common element, and u{S}() has at least
 one value (t396 reason (5)).
 No model. Take x of S (no carrier is empty). x is in c(x, e()) and in c(e(), x), so in c(x, a) and
 c(b, x) for some a, b of e(); by c's one way in c(x and b, a and x), empty unless x is b: every element
 of S is e()'s (t100 [ruling.kore] (3)'s steps). u{S}()'s element is
 then e()'s, which the apartness denies. So the theory has no model, under every reading of t396 and of
 kk:t400-ctor-functional (at least one value suffices) and of kk:t710-ctor-terms-finite. The meeting
-needs both the variant's fact and u: without :13 (c heads the unit law, so t396's default states
-no one way of it) S = {0, 1}, e = 0, u{S} = 1, c(x, 0) = c(0, x) = x, c(1, 1) = 1 is a model; without
+needs both the variant's fact and u: without :13 (c is a unit cell, rule 5's pattern (a), so t396's
+default states no one way of it) S = {0, 1}, e = 0, u{S} = 1, c(x, 0) = c(0, x) = x, c(1, 1) = 1 is a model; without
 u, S = {0}, e = c(0, 0) = 0 is one. The entry stating the no model of a parametric
 variant's fact beside the unit law is t833 ((4), (5)). Which id names it is a naming judgment; that
 the end is a no model is not.

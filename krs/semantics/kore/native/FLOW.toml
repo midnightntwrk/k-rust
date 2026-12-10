@@ -2371,7 +2371,8 @@ reason = "precision; LAWPROBE3 (a): c5177's text with g : S -> S (constructor{}(
 # LAWPROBE4 (2026-12-04; a8, lane LAWREAD): the matcher's decided no-match branches read for law-carrying symbols.
 # Of the branches read (match's two-head rule through apartAt and headsApart, argsDone's apartBelow through oneWayAt),
 # the attribute-and-default apart verdicts rest on [t396-apart] and [t396-one-way] (guard: notBool equatedSym, which
-# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and a written equation's LEFT side head), t493's and t801's
+# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and then a written equation's LEFT side head, which rule 5,
+# Q23, no longer marks), t493's and t801's
 # one-way rules (the same guard), or [t401-inj-ctor-apart] (guard: t401Selected's attributes only, comm and assoc in
 # scope by t401 reason (5): their laws relate c-terms to c-terms only); a written apart sentence decides too. Not
 # read for this question: ovlOutsideApart, [t332-terms-only], [t469-element-apart-argument], matchOther's inj-inj

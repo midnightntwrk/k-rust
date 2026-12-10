@@ -3644,13 +3644,13 @@ module KORE-NATIVE
        andBool notBool symHasNamed(At, C, #token("unit", "KoreId")) andBool notBool symHasNamed(At, C, #token("idem", "KoreId"))
        andBool C in_keys(Sy) andBool resultAt(Sy, C) ==K resultAt(Sy, F)
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
-  // injective{}() within kk:t493-injective-attribute-alone's row's scope and heads the left side of
-  // no no-claim equation of the theory, under that entry's default
-  // injectivity-unless-equated; false outside the scope, where kore.k reads no one-way fact from the
-  // attribute), injFunctionOneWay (below: the symbol carries injective{}() and function{}(), no
-  // anywhere{}() and no hook, and heads no such equation, under
+  // injective{}() within kk:t493-injective-attribute-alone's row's scope and is none of rule 5's
+  // named patterns, a unit cell, a law cell or an anywhere symbol of pattern (b), under that
+  // entry's default injectivity-unless-equated; false outside the scope, where kore.k reads no
+  // one-way fact from the attribute), injFunctionOneWay (below: the symbol carries injective{}()
+  // and function{}(), no anywhere{}() and no hook, and is no unit cell or law cell, under
   // kk:t801-injective-function-symbol's default injectivity-unless-equated), or ctorOneWay (below:
-  // the symbol carries constructor{}() and heads no such equation, under
+  // the symbol carries constructor{}() and is no unit cell or law cell, under
   // kk:t396-ctor-attribute-alone's default constructors-unless-equated, and is no overload family
   // member: ctorOneWayAt, rule [t396-members-left-out]).
   rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => noWhy
@@ -5669,8 +5669,9 @@ module KORE-NATIVE
   // The conventions' laws of t406 (5) (the criterion's last item above): equatedSym(F) at each
   // symbol F declared by a symbol or hooked-symbol sentence (convDecl; an alias sentence is neither)
   // that carries assoc{}(), comm{}() or idem{}(), whatever its shape. Alternative (MUTATIONS.toml
-  // t406-conv-law-equated-dropped): the rule gives false, the criterion counting the unit law and
-  // the written equations only, as before CONVLAW.
+  // t406-conv-law-equated-dropped): the rule gives false, rule 5's named patterns counting the unit
+  // cell only, no law cell (pattern (c) dropped; before rule 5 the criterion counted the unit law and
+  // the written equations, as before CONVLAW).
   syntax Set ::= convEquated(Map, Map, List)          [function, total, symbol(convEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= convLawAt(Map, Map, KoreSymbolId)   [function, total, symbol(convLawAt)]     // symbols, attributes
                 | convNamed(Map, KoreSymbolId)        [function, total, symbol(convNamed)]     // attributes
@@ -5756,10 +5757,10 @@ module KORE-NATIVE
   // kk:t801-injective-function-symbol, parameter injective-function-symbol-meaning, default
   // injectivity-unless-equated (KCore rel53, k-rust-a8's ruling of 2026-11-29; the ticket
   // KK-T801-INJECTIVE-FUNCTION, which stood while the point had no registry row, is answered). The
-  // reading's statement: injective{}() on a symbol that carries function{}() "states the no
-  // confusion of the symbol with itself ..., except where a sentence of the theory heads an
-  // equation with the symbol; there it states nothing beyond those sentences", the criterion of
-  // kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
+  // reading's statement (before rule 5; DEEPREVIEW K024): injective{}() on a symbol that carries
+  // function{}() "states the no confusion of the symbol with itself ..., except where a sentence of
+  // the theory heads an equation with the symbol; there it states nothing beyond those sentences",
+  // the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
   // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
@@ -5774,8 +5775,9 @@ module KORE-NATIVE
   // (mutation t801-injective-word-taken, the default until rel53: the edit drops the criterion's
   // operand), injective-gloss and unique-output.
   // Rule 5 (k-rust-a8, 2026-12-09; Q23): the general criterion above is no longer read. A function's
-  // equations give its values; they withhold injectivity only where they contradict it, and at the
-  // real sites they do not. KEVM's bool2Word (Bool to Int, equations bool2Word(true) = 1 and
+  // equations give its values and never withhold injectivity (t801's statement since DEEPREVIEW
+  // K024): where they contradict it the text has no model, as t801's own text f(a) = f(b) = a has
+  // none under the default, and at the real sites they do not contradict it. KEVM's bool2Word (Bool to Int, equations bool2Word(true) = 1 and
   // bool2Word(false) = 0): Bool's elements are true and false (BOOL.Bool's domain), whose values
   // 1 and 0 differ, so applications at different arguments share no element. WASM's unwrapInt
   // (WrappedInt to Int, equation unwrap(wrap(A)) = A): WrappedInt's elements are wrap(i), wrap a
@@ -7508,7 +7510,8 @@ module KORE-NATIVE
   rule cycUnhooked(_, _) => false [owise]
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols, in the text's order,
   // symIds: an andBool, the same for every order) of result sort S carries constructor{}() and
-  // heads an equation (equatedSym, the facts' first Set), or is an overload family member
+  // is a unit cell or a law cell (equatedSym, the facts' first Set; since rule 5, Q23, a constructor
+  // heading a written equation is neither), or is an overload family member
   // (t396Reaches false, rule [t396-members-left-out]; T396MEM) whose no confusion is not written
   // (cycWrittenFree). A member is a generator of S where no junk is stated, but the attribute states
   // no no confusion of it, so where nothing is written its terms may share an element with another
@@ -7560,7 +7563,7 @@ module KORE-NATIVE
   rule cycSortClean(.List, _, _) => true
   // A constructor whose result is a sort variable is a symbol of S at its instance S (varCtor, rule
   // [varfix-var-ctor-instance], below): it keeps S clean as a constructor declared at S does, unless
-  // it heads an equation (equatedSym, read at the symbol, so at any instance: an over-count, which
+  // it is a unit cell or a law cell (equatedSym, read at the symbol, so at any instance: an over-count, which
   // only leaves S unclean) or is a member not written free (KDVARMEM refuses such a member first).
   // Since rule 5 (Q23) equatedSym marks only a unit cell or a law cell (rule 5's patterns (a) and (c)) (section 3,
   // equatedOf): a constructor heading a written equation keeps t396's facts and S clean.
@@ -10430,7 +10433,8 @@ module KORE-NATIVE
   // sound): a read sentence \exists{_}(V:T, \equals{T, _}(V, f{Ss}(X1, .., Xn))), either side, the
   // Xi distinct element variables, f declared (its result at Ss is T, instResult), T other than S
   // at every instance (njOtherSort, condition (2) of k-rust-a8's ruling of 2026-12-03 15:40: ground,
-  // not S, and no instance of S is T), and f heading the left side of no equation (njOneWayFree).
+  // not S, and no instance of S is T), and f no unit cell or law cell (njOneWayFree; before rule 5,
+  // Q23, f heading the left side of no equation).
   // Such is inj{Array, KItem}'s one-value sentence, at S = Array through its argument (c1250, c1263,
   // c2125). By meaning, in the set-aside's terms ([t423-condnf-nojunk-generated], above): take a model
   // of every sentence but the no-junk one and restrict S's carrier to the generators' image. Sorts
@@ -10446,8 +10450,12 @@ module KORE-NATIVE
   // whose value the restriction could change (a \not, a quantifier over S) is read here. An equation
   // could deny a model beside the sentence only by making f{Ss}'s application empty or several at
   // some tuple, which needs f at an equation's left side (an overload's inj{A, B}(g(X)) =
-  // g'(inj{A, B}(X)), say): that is kept out as ONEWAY keeps it, f otherwise free (k-rust-a8's
-  // ruling 1 of 2026-12-02 06:25). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
+  // g'(inj{A, B}(X)), say): that was kept out as ONEWAY kept it, f otherwise free (k-rust-a8's
+  // ruling 1 of 2026-12-02 06:25). Since rule 5 (Q23) njOneWayFree keeps out only a unit cell or a
+  // law cell (equatedSym, section 3), so an f heading a written equation is read here too; the
+  // restriction argument above does not use f's freeness (it keeps each model of the other
+  // sentences a model, and where the equation and the one-value sentence leave none there is none
+  // to restrict), but this has not been re-argued at a8's level (DEEPREVIEW, DRINTAKE2). Alternative (MUTATIONS.toml njparam-nojunk-onevalue-inst-dropped):
   // the form uncovered, as before NJPARAM.
   rule njOneValInst(Fu, Sy, S:KoreSort, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T:KoreSort) ,
                   \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T) , `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, As:KoreSorts), Xs:KorePatterns) ) ))
@@ -10470,10 +10478,11 @@ module KORE-NATIVE
   // \implies{T}(\and{T}(c{}(X1, .., Xn), c{}(Y1, .., Yn)), c{}(\and(X1, Y1), .., \and(Xn, Yn))),
   // factOf's one-way form exactly (section 3: c with no sort parameters, the Xi and Yi distinct
   // element variables, the i-th argument of the conclusion the \and of Xi and Yi), is covered where
-  // c heads the left side of no no-claim equation of the theory (njOneWayFree: no equatedSym(c) in
-  // the facts' first Set, equatedOf's criterion, section 3, which also marks a symbol a unit-law
-  // convention equates, and one whose assoc{}(), comm{}() or idem{}() a convention of
-  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5) gives its law: c(K1, K2) = c(K2, K1) beside
+  // c is no unit cell or law cell (njOneWayFree: no equatedSym(c) in the facts' first Set,
+  // equatedOf's criterion, section 3, which since rule 5, Q23, marks only a symbol a unit-law
+  // convention equates and one whose assoc{}(), comm{}() or idem{}() a convention of
+  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5) gives its law, and no longer a symbol
+  // heading the left side of a written no-claim equation: c(K1, K2) = c(K2, K1) beside
   // c's no confusion with itself leaves no model at two apart arguments, so c is not free there). By meaning: the sentence is the no confusion of c with itself, c(x) and
   // c(y) meeting only in c(x and y) (introduction-to-matching-logic.tex:1011-1024, as
   // kk:t396-ctor-attribute-alone (2) and kk:t710-ctor-terms-finite (2) read it), so c's
