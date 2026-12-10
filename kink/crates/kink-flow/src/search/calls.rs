@@ -816,9 +816,7 @@ impl Search<'_, '_> {
         let stack_stopped = crate::results::STACK_STOPPED_LOADS.with(std::cell::Cell::get);
         #[cfg(not(test))]
         let stack_stopped = false;
-        if !stack_stopped
-            && let Some(lead) = &self.lead
-        {
+        if !stack_stopped && let Some(lead) = &self.lead {
             self.runner
                 .give_shared_mutant_loads(lead.session.shared_mutant_loads());
         }

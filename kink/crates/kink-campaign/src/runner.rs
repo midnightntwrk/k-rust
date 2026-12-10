@@ -2098,7 +2098,10 @@ impl MutantRuns {
             return;
         }
         if let Some(prepared) = prepared
-            && !self.shared_loads.iter().any(|held| held.key == prepared.key)
+            && !self
+                .shared_loads
+                .iter()
+                .any(|held| held.key == prepared.key)
         {
             self.shared_loads.push(Arc::clone(prepared));
         }
@@ -2296,7 +2299,12 @@ impl<'v> BaselineSession<'v> {
     /// again). The caller gives only loads inside k-rust's promise.
     pub fn give_shared_mutant_loads(&mut self, loads: Vec<Arc<PreparedMutant>>) {
         for load in loads {
-            if !self.mutants.shared_loads.iter().any(|held| held.key == load.key) {
+            if !self
+                .mutants
+                .shared_loads
+                .iter()
+                .any(|held| held.key == load.key)
+            {
                 self.mutants.shared_loads.push(load);
             }
         }
@@ -3192,20 +3200,19 @@ pub fn admit_mutant_session(
             let prune_plan = sides.prune_plan.clone();
             let prepared = sides.prepared.clone();
             session.mutants.share(&sides.runtime, prepared.as_ref());
-            if MutantRuns::shareable(&sides.runtime) {
-                if !session
+            if MutantRuns::shareable(&sides.runtime)
+                && !session
                     .mutants
                     .loads
                     .iter()
                     .any(|load| load.key == load_key)
-                {
-                    session.mutants.loads.push(StoredLoad {
-                        key: load_key,
-                        sides,
-                        claims: claims.clone(),
-                        count_as_taken,
-                    });
-                }
+            {
+                session.mutants.loads.push(StoredLoad {
+                    key: load_key,
+                    sides,
+                    claims: claims.clone(),
+                    count_as_taken,
+                });
             }
             Ok(AdmittedMutant::Admitted {
                 claims,

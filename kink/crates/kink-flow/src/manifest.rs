@@ -2114,6 +2114,10 @@ fn program_list(
     })
 }
 
+/// `[run]`'s keys as [`run_section`] reads them: its projections, determinacy,
+/// executed_cells_only and prune.
+type RunKeys = (Option<Vec<String>>, bool, bool, bool);
+
 /// `[run]`: its `projections` (`None` when absent), its `determinacy` (`false` when absent;
 /// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it, and
 /// its `executed_cells_only` (`false` when absent; [`FlowManifest::run_executed_cells_only`]),
@@ -2125,10 +2129,7 @@ fn program_list(
 /// what its answer states (`compare`'s alone); `run` judges mutants of the definition, which give
 /// no such answer. A definition-sourced metric counts the definition's run, which a mutant has,
 /// so it may be listed.
-fn run_section(
-    value: &Value,
-    projections: &[ProjectionSection],
-) -> Result<(Option<Vec<String>>, bool, bool, bool), ManifestError> {
+fn run_section(value: &Value, projections: &[ProjectionSection]) -> Result<RunKeys, ManifestError> {
     let section = table(value, "run")?;
     known_keys(
         section,
