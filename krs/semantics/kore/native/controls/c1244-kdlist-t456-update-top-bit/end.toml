@@ -13,11 +13,13 @@ literal marks its sort's width, so 2p2 makes Two write 2, kk:t454-sort-parametri
 LIST.updateMInt at (L, M{Two}, KItem) : L, function{}() and not total (domains.md:979).
 The literal. 2p2 has width 2 and integer 2, with 2^(2-1) <= 2 < 2^2: only the unsigned reading of
 "value" gives 2 (the signed values of 2 bits are -2 to 1), so it is one of the half-range literals
-kk:t427-mint-literal-width (9) leaves unruled (not its out-of-range point (5), v >= 2^N): read
-unsigned it is the machine integer 10, and read signed no machine integer of 2 bits has the value 2.
-The registry's row of t427, mint-literal-out-of-range, decides residue and says in its reason that it
-settles the half-range literals too (kcore/open-points.toml): the machine integer of 2 bits whose
-unsigned value is 2 mod 4 = 2, its top bit 1, its signed value -2.
+kk:t427-mint-literal-width (9) leaves to another entry (not its out-of-range point (5), v >= 2^N).
+kk:t810-mint-carrier (settled, d2fe22cba4) names it: "A literal vpN with -2^(N-1) <= v < 2^N names
+the one machine integer of N bits whose signed or unsigned reading is v". So under every reading of
+t427 it is the machine integer 10 of 2 bits, whose unsigned value is 2, its top bit 1, its signed
+value -2, and t427 does not bear (DEEPREVIEW K105, C024-01; N1WIT, 2026-12-11; until N1WIT this end
+named t427 on its registry row's reason, "That also settles the half-range literals", which predates
+t810).
 Let L123 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequence k(1), k(2), k(3)
 (kk:t34-collection-values).
 The start is q(k(0), um(L123, 2p2, k(9))).
@@ -26,11 +28,9 @@ whose top bit is 1 the unsigned value 2 and the signed value -2 differ, so the p
 (7)): unsigned-index reads the index unsigned, as getMInt's sentence reads its own (963-965), and
 sets index 2, the value k(1), k(2), k(9); no-value gives none; rest leaves the choice open, the
 signed -2 counted from the end (index 1) among the candidates.
-The strict end. The readings of t456 give different ends, and so does the literal's element, which
-t427 leaves unruled (an element 2p2 does not denote gives q no value, the end {}): open on
-kk:t427-mint-literal-width and kk:t456-list-mint-variants-off-range.
-The end under the registry's decided defaults: residue for the literal, and the policy
-unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
+The strict end. The readings of t456 give different ends: open on
+kk:t456-list-mint-variants-off-range.
+The end under the registry's decided default, the policy unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
 index, read unsigned, lies in the list is unsigned-index. um's value is L123 with k(9) at index 2,
 written as L123's own term with its third element applied to k(9); q at values is one element, a
 constructor term. One final, the List value in SCHEMA 2.3's sequence normal form; no rewrite axiom,
@@ -39,8 +39,8 @@ gives no value at a top-bit-1 index (the policy's other pick, no-value, taken he
 '''
 
 [[end]]
-open = ["kk:t427-mint-literal-width", "kk:t456-list-mint-variants-off-range"]
+open = ["kk:t456-list-mint-variants-off-range"]
 
 [default_end]
 finals = ['Lblq{}(Lblk{}(\dv{SortN{}}("0")), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblel{}(Lblk{}(\dv{SortN{}}("9"))))))']
-defaults = { mint-literal-out-of-range = "residue", list-mint-variants-off-range = "unsigned-index" }
+defaults = { list-mint-variants-off-range = "unsigned-index" }

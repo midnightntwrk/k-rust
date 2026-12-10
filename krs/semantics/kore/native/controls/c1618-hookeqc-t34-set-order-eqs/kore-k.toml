@@ -55,9 +55,13 @@
 #   {t397, t400} is superseded here). The count is asked at the end, where the b-terms are final (C1); elem's values are the
 #   hook's and need none. No other unsettled entry bears.
 #   What this control tells. kore.k before HOOKEQC decided no such sentence (rule t34-hook-eq-order-sifted),
-#   and the run answered concat's KK-WAVE0-S2-HOOK-EQ: a ticket, no kill. Its mutation
+#   and the run answered concat's KK-WAVE0-S2-HOOK-EQ, a ticket. Its mutation
 #   hook-eq-coll-order-ticket-kept is retired by construction (AUDIT3; MUTATIONS.toml): it could only
-#   answer that ticket where kore.k computes a value. The control pins the sift's end.
+#   answer that ticket where kore.k computes a value, and a ticket was then no kill. Since a8's Q30
+#   (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and this
+#   control is owed (OWED.toml) and its baseline gave this end at main 3f40052f62 (KILLPLAN), so the
+#   mutant's ticket here is a kill and the retirement's basis is
+#   gone; restoring the mutant is open (DEEPREVIEW C007-01). The control pins the sift's end.
 
 [inputs]
 DEF = { "$file" = "c1618-hookeqc-t34-set-order-eqs.kore" }

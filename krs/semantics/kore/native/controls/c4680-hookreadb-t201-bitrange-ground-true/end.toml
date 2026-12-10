@@ -25,7 +25,10 @@ The step. go is go's left side, so go steps to c(bits(13, 1, 2)), which is c(2),
 The end: the finals pattern c(\dv{N}("2")). No unsettled entry bears.
 What this control kills. Nothing by value: t201-hook-eq-int-bitrange-unread (MUTATIONS.toml, the
 reader dropped) leaves the sentence at a hook no reader reads and answers
-KK-WHOLETEXT-HOOK-UNREAD, a ticket. It measures that kore.k reads bitRangeInt's sentence (main before
+KK-WHOLETEXT-HOOK-UNREAD, a ticket; since a8's Q30
+(2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and this
+control is owed (OWED.toml), so it kills the mutant by that ticket where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079). It measures that kore.k reads bitRangeInt's sentence (main before
 HOOKREAD-B answered that ticket).
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.

@@ -411,6 +411,7 @@ t207-rest-taken = ["defaults"]
 t207-free-off-sort-rest-taken = ["defaults"]
 t207-free-below-kitem-rest-taken = ["defaults"]
 t207-free-not-kitem-rest-taken = ["defaults"]
+t207-free-not-kitem-no-value-taken = ["defaults"]
 t405-free-arity-carries-taken = ["hooks"]
 t207-dedup-taken-cellset = ["defaults"]
 t207-rest-taken-cellset = ["defaults"]
@@ -757,7 +758,7 @@ t468-any-member-taken-foreign = ["defaults"]
 t468-any-member-taken-mint2bytes = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
-# readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
+# readings, at t468's own class wRand (wRemove without its one-value fact is t787's since Q32 (b)); the family hooks of t775, t781, t787 and t788 are
 # decided by their entries' own rows, rel32, and their mutants are those entries'). A written
 # one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
@@ -982,7 +983,9 @@ hook-eq-equality-rank-blind = ["hooks"]
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-unit-unchecked = ["hooks"]
 # HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places).
-# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
+# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3;
+# since Q30 their tickets at the owed c1617, c1618 and c1620 are kills, so the basis is gone and
+# their restoration, with these rows, is open: MUTATIONS.toml's note, DEEPREVIEW C007-01.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
 # HOOKEQ4: two list values inside a hook's sentence compared whatever the order, against
