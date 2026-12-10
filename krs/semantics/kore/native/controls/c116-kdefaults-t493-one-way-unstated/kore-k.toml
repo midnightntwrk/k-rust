@@ -26,8 +26,11 @@
 #   models. Under injectivity-axiom the attribute states k's no confusion with itself: k(a) and k(b)
 #   are apart, k(b) is final, and the end is the finals k(b). Under injectivity-unless-equated (the
 #   registry's default, parameter injective-attribute-meaning, KCore's rel44b) the attribute states
-#   the same no confusion unless a sentence of the theory that is no claim equates a pattern headed by
-#   k with another pattern of S (the reading's statement). None does: the rewrite axiom is no equation
+#   the same no confusion except at rule 5's named patterns (k-rust-a8, 2026-12-09, Q23; the reading's
+#   statement): a unit cell, an anywhere symbol heading both sides of one of its anywhere equations, and
+#   a law cell. k carries injective{}() alone, so it is none of them; and no sentence of the theory that
+#   is no claim equates a pattern headed by k with another pattern of S, so no written sentence stands
+#   against the fact either: the rewrite axiom is no equation
 #   (it is the step's relation, not equality), and k's one-value axiom \exists{R}(Val, \equals(Val,
 #   k(K0))) equates k(K0) with no pattern: its other side is bound by \exists, so it states that each
 #   k-term has some one value and fixes none, and it holds in the model where k is injective (k(0) =

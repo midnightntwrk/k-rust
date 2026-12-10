@@ -2,7 +2,9 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text (a bare :N is a line of c5560-varprobe-ctor-equated-cycle-conditioned.kore): sorts T and P;
@@ -13,29 +15,52 @@
 #   u{R}() (KCore, 2026-12-05: a var-result constructor is one constructor per instance, kk:t454 (1),
 #   kk:t407 [ruling.kore] (2)): u{T}() is a constructor of T, u{P}() one of P. The equation heads an
 #   equation with the instance u{T}; u{P} heads none.
-#   The point. r2 matches the start at every valuation, r1 exactly where y = c(y) (check one way, found
-#   and other apart from its terms, under t396's default). At y = u{T}() the written equation gives
+#   The point. Where a model exists, r2 matches the start at every valuation, r1 exactly where y = c(y)
+#   (check one way, found and other apart from its terms: no sentence equates their terms, so every
+#   reading of kk:t396-ctor-attribute-alone states these facts). At y = u{T}() the written equation gives
 #   y = c(y) in every model, so r1 applies there whatever the readings, wherever a model exists.
-#   A model under t396's default constructors-unless-equated (u{T} heads an equation, so the attribute
-#   states neither u{T}'s no confusion nor c apart from u{T}; c is one way and apart from z): T the
+#   Under t396's default constructors-unless-equated, as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the
+#   reading's statement). The facts are withheld only at a unit cell or a law cell. u{T} is a symbol of
+#   result T carrying constructor{}() (t396 (14), "Sort-parametric constructors": one generator per instance,
+#   the attribute read as the declaration carries it), and u carries no unit{}(), assoc{}(), comm{}() or
+#   idem{}() (:9); c carries none either (:7). So neither is a cell, and :20, a written equation u{T} heads,
+#   narrows nothing (the criterion before rule 5, "u{T} heads an equation, so the attribute states neither
+#   u{T}'s no confusion nor c apart from u{T}", is withdrawn): the reading states u{T} and c apart, beside
+#   :20, which holds as written. u{T}() has an element (:15, its at-least part) and :20 makes c(u{T}()) that
+#   set, so u{T}()'s element is a c-term's, which the default makes share no element with u{T}'s: no model,
+#   whatever the start. This is the construct of kk:t836-written-facts-no-denotation's clause (f), t396's
+#   default supplying the apartness, as at native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step.
+#   Under no-confusion and constructors-for-sort the attribute states u{T} and c apart whatever sentence
+#   stands: no model, by the same argument.
+#   A model under stated-laws-only (t396 (4)'s pairwise criterion: :20 equates a u{T}-term with a c-term, so
+#   the attribute states no no confusion of the pair u{T}, c; c stays one way and apart from z): T the
 #   elements z_0, z_1, .. and e, z = z_0, c(z_n) = z_(n+1), c(e) = e, u{T} = e; P the constructor terms of
-#   check, found, other and u{P}, pairwise apart. Every element of T is the value of a finite term of
-#   T's generators z, c and u{T} (the no junk counts a constructor heading an equation among them,
-#   kk:t396-ctor-attribute-alone's constructors-unless-equated statement): e is u{T}(). So
-#   kk:t710-ctor-terms-finite's generated holds. At Y = e the start meets check(X, X); at Y = z_0 it
-#   does not. The finals at every valuation are the list: found under the predicate that the start meets
-#   \exists X. check(X, X), other under its \not (kk:t423-unstated-fact-conditional-end's form, as at
-#   native/controls/c4927).
-#   Under t396's no-confusion the attribute states u{T} and c apart whatever sentence stands, and the
-#   equation makes u{T}()'s element c's: no model. So t396's point bears: the strict end is open on it,
-#   and the default end is the list.
+#   check, found, other and u{P}, pairwise apart. Every written sentence holds. The reading states no no
+#   junk; the model meets one anyway, every element of T being the value of a finite term of z, c and u{T}
+#   (e is u{T}()), so kk:t710-ctor-terms-finite's generated holds too. At Y = e the start meets
+#   check(X, X); at Y = z_0 it does not. The finals at every valuation are the list: found under the
+#   predicate that the start meets \exists X. check(X, X), other under its \not
+#   (kk:t423-unstated-fact-conditional-end's form, as at native/controls/c4927).
+#   So t396's point bears (no model; the list): the strict end is open on it.
+#   The default end, by rank. No route reaches an end with no reading of t396, which supplies the apartness;
+#   stated-laws-only, the one reading that leaves a model, is no default. The one top-rank route of the
+#   default mode is the no-model route above, which needs t396's default and written sentences only (the
+#   at-least part of :15, which every reading of kk:t400-ctor-functional states). It names t396 (the
+#   apartness) and t836 (clause (f)), so the default end is nomodel {kk:t396-ctor-attribute-alone,
+#   kk:t836-written-facts-no-denotation}, t396's reading recorded among the defaults.
+#   (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-03: before, the default end was the conditioned list above,
+#   argued by the withdrawn left-side criterion, under which u{T}, heading :20, kept neither fact.)
+#   Unlike native/controls/c5570-varfix-ctor-comm-equated-cycle-conditioned: there u{T} carries comm{}(), a
+#   law cell, rule 5's pattern (c), so the default withholds its facts and the text keeps a model. Here u
+#   carries constructor{}() alone and no pattern applies.
 #   What this probes (VARPROBE site 1). kore.k's cycSortClean reads the symbols of result T by their
 #   declared result, so it skips u (result R) and reads T clean; cycFam then takes c as a constructor of
-#   an acyclic family and refutes y = c(y), which would give {other}, an end the model above denies.
+#   an acyclic family and refutes y = c(y), which would give {other}, an end the stated-laws-only model above denies.
 #   What kore.k answers (measured at VARPROBE on main's def, krust 75ce2b3a34): KK-EQ-OFF-FORM, no
 #   value: no equation reader takes an equation whose head is applied at a sort argument, and the
 #   off-form gate answers before the cycle reader runs (waived in FLOW.toml). The same text with u{}() :
-#   SortT{} answers KK-WAVE0-S2-NONGROUND, no value either. Site 1 is guarded here.
+#   SortT{} answers KK-WAVE0-S2-NONGROUND, no value either. Site 1 is guarded here. The text has no model
+#   under the default, so the ticket stands beside the P3 record below (expect.ts's rule P3_BESIDE).
 #   VARFIX (2026-12-05): rule [varfix-sort-clean-instance] counts u{T} in cycSortClean, so the site would
 #   read T unclean once reached; native/controls/c5570-varfix-ctor-comm-equated-cycle-conditioned reaches
 #   it, u{T} heading comm{}()'s law in place of the written equation.
@@ -47,4 +72,4 @@ MODULE = "C5560-VARPROBE-CTOR-EQUATED-CYCLE-CONDITIONED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

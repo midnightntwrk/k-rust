@@ -2,7 +2,9 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c2190-fincount-three-nullary-nomodel's with one more sentence, the equation a = b
@@ -12,26 +14,46 @@
 #   The facts, and where the readings of kk:t396-ctor-attribute-alone part. The equation is a sentence
 #   that equates an a-term with a b-term (reason (4)), and it holds as written: a and b denote the same
 #   elements.
-#     - constructors-unless-equated (the registry's default): a heads the left side of a no-claim
-#       equation, so the attribute states neither a's injectivity nor its distinctness from b or c; b
-#       and c head none, so they are apart; no junk is kept. Each of a, b, c has at least one element
-#       (reason (5)). A model: a and b are true, c is false. No junk holds (true is a's and b's, false
-#       c's), and so does every fact.
-#     - stated-laws-only: the sentence speaks of the pair a, b only; a and c, b and c stay apart. The
-#       same model.
+#     Each of a, b, c has at least one element under every reading (reason (5)).
+#     - constructors-unless-equated (the registry's default), as rule 5 fixes it (k-rust-a8, 2026-12-09,
+#       Q23; the reading's statement): a, b and c carry constructor{}() alone, no unit{}(), assoc{}(),
+#       comm{}() or idem{}(), so none is a unit cell or a law cell, and the attribute states them
+#       pairwise apart; a written equation that a heads narrows nothing (the criterion before rule 5,
+#       "a heads the left side of a no-claim equation", is withdrawn). The equation holds beside that
+#       apartness, as written: a's element is b's, which a and b share no element of. No model. A
+#       second route, independent of the equation: a, b and c are three pairwise apart elements of T,
+#       which has two (kk:t396-ctor-attribute-alone (13); c2190's no model).
+#     - stated-laws-only: the sentence speaks of the pair a, b only, so the attribute states a and b
+#       apart no more; a and c, b and c stay apart. A model: a and b are true, c is false; every fact
+#       holds (and so would no junk: true is a's and b's, false c's).
 #     - no-confusion and constructors-for-sort: a and b are apart whatever sentences stand, and the
 #       equation says they denote the same elements, with a value each: the text has no model (reason
 #       (7)). (So would three pairwise apart elements at two.)
-#   So the readings part: under two the theory has no model, under two it has the model above. The
-#   point bears (../SCHEMA.md 2.3, "Where a point bears"), and the end is open("kk:t396-ctor-attribute-
-#   alone"). Under the decided default the end is {c}: no rewrite axiom is written, so the start c is
-#   final in every model.
-#   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel) finds a apart
-#   from neither b nor c (a heads an equation, rule t396-apart), b and c apart: two elements, below
-#   three. No constructor of T takes an argument. The run reads the start, and answers {c}, as before it
-#   (kore.k at 35c0a90213, measured). Under t396-constructors-for-sort-taken a, b and c are pairwise
-#   apart and the count gives nomodel("kk:t405-hook-attribute"), that reading's no model (by argument,
-#   not measured).
+#   So the readings part: under three the theory has no model, under stated-laws-only it has the model
+#   above. The point bears (../SCHEMA.md 2.3, "Where a point bears"), and the strict end is
+#   open("kk:t396-ctor-attribute-alone").
+#   The default end, by rank. No route reaches an end with no reading of t396: its default supplies the
+#   apartness on every no-model route, and stated-laws-only, the reading under which the text has a model,
+#   is no default. The default mode has two independent minimal routes of the top rank, each needing only
+#   t396's default: (A) the equation, a's value (reason (5)) and a apart from b, the construct of
+#   kk:t836-written-facts-no-denotation's clause (f) (two applications that written sentences make one set,
+#   which the default makes share no element), t396's default supplying the apartness as at
+#   native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step, and its lower bound of one
+#   value, a count every reading gives, neither named nor recorded (t836's statement, the ids paragraph);
+#   (B) the count, three pairwise apart valued constructors at kk:t405-hook-attribute D's two elements, the
+#   no model c2190 names t405 for. By t836's rule (the union of the entries each independent minimal route of
+#   the top rank names), the default end is nomodel {kk:t396-ctor-attribute-alone, kk:t405-hook-attribute,
+#   kk:t836-written-facts-no-denotation}, t396's reading recorded among the defaults. No value count
+#   beyond the lower bound is used, so neither kk:t400-ctor-functional nor
+#   kk:t397-functional-attribute-alone is recorded (no symbol here carries functional{}()).
+#   (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-03: before, the default end was finals {c}, argued by the
+#   withdrawn left-side criterion, under which a, heading the equation, kept neither fact.)
+#   What kore.k reaches. At cbe500386e (corpusn-cbe500386e, measured) the run answers {c}, the start's
+#   finals: no rewrite axiom is written, and since P3CUT the run reads no whole-text check, so it reaches
+#   neither the contradiction nor the count (finCountNoModel, which before P3CUT found a apart from neither
+#   b nor c under the withdrawn criterion, is no longer in kore.k). The text has no model under the default, so that
+#   value claims nothing false (OBLIGATIONS T3, "Consequence"); it stands beside the P3 record below
+#   (expect.ts's rule P3_BESIDE).
 
 [inputs]
 DEF = { "$file" = "c2192-fincount-equated-pair-value.kore" }
@@ -40,4 +62,4 @@ MODULE = "C2192-FINCOUNT-EQUATED-PAIR-VALUE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

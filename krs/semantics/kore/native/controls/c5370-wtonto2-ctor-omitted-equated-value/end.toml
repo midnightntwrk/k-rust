@@ -1,5 +1,6 @@
 # The end the native kore.k must give the control c5370-wtonto2-ctor-omitted-equated-value (README.md,
-# "Controls"; WTONTO2's near miss: c5322's text with d equated to a, so the default parts nothing):
+# "Controls"; WTONTO2's near miss: c5322's text with d equated to a; since rule 5 its default end is
+# c5322's no model, the near miss now only at stated-laws-only):
 # the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
 # by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C5370-WTONTO2-CTOR-OMITTED-EQUATED-VALUE"
@@ -11,27 +12,54 @@ constructor{}() (:5, :6), each with a written one-value sentence (:8, :9); the e
 side d heads; and n, \or{S}(a, \bottom{S}()) (:13), the no-junk form, which lists a and not d. No rewrite
 axiom is written. The start is a.
 Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
-constructor-attribute-meaning). Its statement withholds both facts of a symbol that heads the left side
-of a no-claim equation of the theory: d heads :11's, so the reading states d apart from no constructor.
-A model: S = {u}, a = d = {u}. :8, :9 and :11 hold, and n denotes a's set, the whole carrier. The start
-a is one element at which no rewrite axiom applies (none is written; kk:t06-final-configuration), so the
-finals are {a}.
+constructor-attribute-meaning), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the reading's
+statement). The attribute's facts are withheld only at a unit cell or a law cell; a and d carry
+constructor{}() alone, no unit{}(), assoc{}(), comm{}() or idem{}(), so neither is one, and a written
+equation that d heads narrows nothing (the criterion before rule 5, which withheld both facts of a
+symbol heading the left side of a no-claim equation, is withdrawn). So the reading states a and d
+apart, beside :11, which holds as written. Two independent routes reach no model. (A) :11 makes d's
+and a's terms one set, which has an element (:8, its at-least part), and the default makes them share
+none: the construct of kk:t836-written-facts-no-denotation's clause (f), t396's default supplying the
+apartness, as at native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step. (B)
+c5322's own route, :11 unused: n puts every element of S in a's set (t836 (i)), d has an element (:9),
+and d is apart from a. Each needs t396's default and written sentences only, using only the at-least
+parts of :8 and :9, which every reading of kk:t400-ctor-functional states. The theory has no model under
+the default, whatever the start.
 Under stated-laws-only (t396 (4)'s pairwise criterion). :11 equates a d-term with an a-term, so the
-reading states d apart from a no more than the default does: the same model and the finals {a}.
+reading states d apart from a no more. A model: S = {u}, a = d = {u}. :8, :9 and :11 hold, and n
+denotes a's set, the whole carrier. The start a is one element at which no rewrite axiom applies (none
+is written; kk:t06-final-configuration), so the finals are {a}.
 Under no-confusion and constructors-for-sort. Both state a and d apart whatever sentences stand, so no
-element is both a's and d's; :11 makes their terms one set, which has an element (:8): no model.
+element is both a's and d's; :11 makes their terms one set, which has an element (:8): no model, as
+under the default.
 The strict end. Readings of t396 give different ends ({a}; no model), so the strict end is
 open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
-The default end. The default's route reaches {a}, the default recorded.
-What this tells (WTONTO2). It is c5322's near miss: kore.k's whole-text check rule
-[wtonto2-nojunk-default-apart-term] reads t396's apart fact through the default's criterion (ctorApartAt,
-equatedSym), which d's equation withholds, so the check does not hold and the run answers the start's
-finals. A check that read the attribute alone, as constructors-for-sort does, would answer no model here.
+The default end, by rank. No route reaches an end with no reading of t396, which supplies the apartness
+on both no-model routes; stated-laws-only, under which the text has a model, is no default. In default
+mode both routes are of the top rank and each names t396 (its apartness) and t836 (clause (f), resp.
+(i)), as c5322's end names them. So the default end is nomodel {kk:t396-ctor-attribute-alone,
+kk:t836-written-facts-no-denotation}, t396's reading recorded among the defaults.
+(Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-03: before, the default end was finals {a}, argued by the
+withdrawn left-side criterion, under which d, heading :11, kept neither fact.)
+What this tells (WTONTO2). It was c5322's near miss: kore.k's whole-text check rule
+[wtonto2-nojunk-default-apart-term] read t396's apart fact through equatedSym, so the check did not hold
+here. Since P3CUT the run reads no whole-text check, and that rule is no longer in kore.k; at cbe500386e
+(corpusn-cbe500386e, measured) the run answers the start's finals {a}. The text has no model under the
+default, so that value claims nothing false (OBLIGATIONS T3, "Consequence"); it stands beside the P3
+record below (expect.ts's rule P3_BESIDE). The near miss now stands only at stated-laws-only.
 '''
 
 [[end]]
 open = ["kk:t396-ctor-attribute-alone"]
 
 [default_end]
-finals = ["Lbla{}()"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+under = "default"
+evidence = "argued"

@@ -3,7 +3,7 @@ kind = "case"
 family = "kequal"
 subject = "==K and =/=K: a value reached through a subsort against the same value written at its own sort, values of one sort and of two sorts, maps built in two orders, and maps that differ in one value."
 retro = ["H2"]
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t16-match-inj", "kk:t32-keq-ite", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t228-ctor-distinct", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t16-match-inj", "kk:t32-keq-ite", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t228-ctor-distinct", "kk:t244-eq-many-valued-no-functional", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -67,10 +67,11 @@ The start (kk:t439-kompiled-start). t439 states the start as the constructor pat
 What the end turns on. P holds a sequence the start does not hold, and the right side applies _==K_ and _=/=K_ to sequences. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t397-functional-attribute-alone [ruling.kore] (1), reason (6)); nothing read here bounds dotk. Every reading of kk:t396-ctor-attribute-alone gives each kseq(x, k) and dotk at least one element, and states no upper bound (its reason (5)).
 - Under kk:t397-functional-attribute-alone's reading functional-axiom each sequence is one element, so the comparisons have the values above (kk:t32-keq-ite speaks of arguments that each denote one element), and the start and P are one state each: the start has the one successor, the state of P, which is final. The end is P alone.
 - Under t397's stated-laws-only the theory fixes no list of patterns as the end: where dotk denotes two elements, a sequence of one item may denote two, a comparison of two such sequences is then not fixed by kk:t32-keq-ite, and P may denote two states while the closure lets the start reach only one of them. So t397 bears.
+- kk:t400-ctor-functional bears as well (a8, 2026-12-11, DEEPREVIEW K021 from P01-01; t400 [ruling.kore] (2) since 7830b2e9b9). kseq and dotk carry constructor{}(), and under t400's one-value the at-most-one value reaches them by kk:t396-ctor-attribute-alone's reason (4) bridge whatever t397 reads (t400 [ruling.kore] (2); t396 reason (5)); under its at-least-one it does not. So with t397 at stated-laws-only, one-value makes each sequence one element, so the comparisons have the values above, and gives the end under functional-axiom, P alone, and at-least-one leaves the two-element model above, where no list holds: two assignments that differ only at t400's point give different sets of ends (SCHEMA.md 2.3, "Where a point bears").
 - kk:t03-applied-rule-blocks does not bear: its readings part only where a rule whose right side has no value holds a state, and the one right side has a value at the start under every reading of the other ids (the functional comparisons and Map:update, and at least one element of each sequence under every reading of t396). Nor does kk:t396-ctor-attribute-alone: its readings agree at kseq and dotk on injectivity, distinctness and at least one element, and state no upper bound, and every other apartness used is written (S's and Val's no-confusion axioms, the cells', read through project:S's equation) or a settled convention (t399, t401, t405 (D)). Nor does kk:t104-kseq-attributes, no reading of which adds a sentence to the written theory (t104 [ruling.kore]).
 - kk:t439-kompiled-start bears: the final holds the start's counter, <generatedCounter>(0) under initializer-value and every counter, C quantified, under counter-unstated (t439 [ruling.kore] (6)).
-So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings. The maps are stated by their settled values (kk:t34-collection-values, kk:t36-map-concat), with no reading chosen for them.
-The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the two, functional-axiom and initializer-value: P alone, with kompile's symbol names, the seven comparisons written as their values, and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t439-kompiled-start, and the case rests on them at the KORE level only: [ruling], from K's text, holds under each of their readings. The maps are stated by their settled values (kk:t34-collection-values, kk:t36-map-concat), with no reading chosen for them.
+The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the three, functional-axiom, one-value and initializer-value: P alone, with kompile's symbol names, the seven comparisons written as their values, and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -98,8 +99,8 @@ locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/19d1e59053243d8d3730184
 quote = '''hooked-symbol Lbl'UndsEqlsEqls'K'Unds'{}(SortK{}, SortK{}) : SortBool{} [function{}(), functional{}(), hook{}("KEQUAL.eq"),'''
 
 [ruling.kore.end]
-open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t439-kompiled-start"]
 
 [ruling.kore.default_end]
 finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblr'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(\dv{SortBool{}}("true"),\dv{SortBool{}}("false"),\dv{SortBool{}}("false"),\dv{SortBool{}}("false"),\dv{SortBool{}}("true"),\dv{SortBool{}}("false"),\dv{SortBool{}}("false"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
-readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
+readings = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }

@@ -27,8 +27,10 @@ root = ".."
 
 # Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer, and
 # each answer kind of the L0 vocabulary has one end (README.md, "The interface", (e)).
-# - answerFinished: done(_), open(_) and nomodel(_). An open answer is a named silence of the
-#   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
+# - answerFinished: done(_), open(_), nomodel(_), unwritable(_, _) and undetermined(_). An open
+#   answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled entry
+#   rules, an unwritable answer a value of a sort the signature names no symbol to write, an
+#   undetermined answer finals the text's models disagree on; coverage, no refusal.
 # - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
 # - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
 #   Declared incomplete (kink-flow's README, "Incomplete ends"): a run ending there states that
@@ -441,10 +443,14 @@ reason = "the text declares inj and inj2 with sortInjection{}(), so which of the
 # their conditioned lists and are no longer waived (mac-worker krust krun of 0bc88b4a5f's kore.k
 # plus answer.ts --expect, UNSTG2). The t493 criterion mutants each was written for
 # (t493-injectivity-axiom-taken at c1660, t493-criterion-premise-unread at c1750,
-# t493-criterion-and-unread at c1751, t493-criterion-forall-unread at c1754) are killed by value
-# there again: taken, k is one way, the closure reads no one-way symbol, and each answers {k(b)}
+# t493-criterion-and-unread at c1751, t493-criterion-forall-unread at c1754) were killed by value
+# there again: taken, k is one way, the closure reads no one-way symbol, and each answered {k(b)}
 # against the conditioned list (measured once each, UNSTG3, mac-worker scratch branches
-# m-unstg3-t493a/p/n/f plus answer.ts --expect); their mutation waivers are removed. (Batch 2's
+# m-unstg3-t493a/p/n/f plus answer.ts --expect); their mutation waivers were removed. Since rule 5
+# (Q23) none is killed there: the default states k one way too, so the controls' ends are {k(b)}
+# under the default and the mutants alike, and the three criterion mutants' reader (equatedBy) feeds
+# only the overload family test (ovlEqTag), not the facts (the waiver of t493-criterion-forall-unread below;
+# c1660/end.toml). (Batch 2's
 # READAND2 renamed the c1751 edit measured there t493-criterion-operand-and-unread and wrote a new
 # t493-criterion-and-unread, owed a value killer; COLAND3's merge removes the renamed edit's waiver
 # with the others, c1751 reaching its list.)
