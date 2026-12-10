@@ -506,7 +506,8 @@ impl<'a> Expansion<'a> {
             .into_iter()
             .map(
                 |(end, visibility, name, application, fields, variant_conditions)| {
-                    let function = rust_ident(&krs_syntax::end_item_name(&name.unraw().to_string()))?;
+                    let function =
+                        rust_ident(&krs_syntax::end_item_name(&name.unraw().to_string()))?;
                     let word = end.word();
                     let (binders, pattern) = match &fields {
                         syn::Fields::Unit => (Vec::new(), application),
@@ -1035,12 +1036,7 @@ fn originates_in(
         && origin.end_byte as usize <= authored.end
 }
 
-/// Whether a readable clause or table row in which no collected sentence
-/// originates was configured out: it, or the macro invocation that holds it, carries a
-/// `#[cfg(..)]`, which the macro writes on what it generates for the clause (rustc removes the
-/// invocation itself), so the clause's sentence was collected exactly when its condition held.
-/// A clause whose condition does not hold denotes nothing, as an item Rust
-/// removes before any macro sees it, so its expanded surface is its absence.
+/// Whether `attribute` is `#[cfg(..)]`, written plainly or as the raw identifier `r#cfg`.
 fn is_cfg_attribute(attribute: &syn::Attribute) -> bool {
     attribute
         .path()
@@ -1048,6 +1044,12 @@ fn is_cfg_attribute(attribute: &syn::Attribute) -> bool {
         .is_some_and(|ident| ident.unraw() == "cfg")
 }
 
+/// Whether a readable clause or table row in which no collected sentence
+/// originates was configured out: it, or the macro invocation that holds it, carries a
+/// `#[cfg(..)]`, which the macro writes on what it generates for the clause (rustc removes the
+/// invocation itself), so the clause's sentence was collected exactly when its condition held.
+/// A clause whose condition does not hold denotes nothing, as an item Rust
+/// removes before any macro sees it, so its expanded surface is its absence.
 fn configured_out(attributes: &[syn::Attribute]) -> bool {
     attributes.iter().any(is_cfg_attribute)
 }

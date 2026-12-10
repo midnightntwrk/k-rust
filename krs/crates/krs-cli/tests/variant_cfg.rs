@@ -1034,7 +1034,9 @@ impl Machine {
         String::from_utf8_lossy(&emit_off.stderr)
     );
     assert!(
-        !def_off.contains("ErrEnd") && !def_off.contains("EvalVal") && !def_off.contains("ExtraKey"),
+        !def_off.contains("ErrEnd")
+            && !def_off.contains("EvalVal")
+            && !def_off.contains("ExtraKey"),
         "cfg'd-out items leaked when eval is off:\n{def_off}"
     );
     let (exp_off, expanded_off) = off.expand("expanded");
@@ -1131,7 +1133,12 @@ impl Machine {
     }
 }
 "#;
-    let rec_off = Fixture::new("vc_rec_off", "default = []\nbinop = []", "", EDGE_REC_SOURCE);
+    let rec_off = Fixture::new(
+        "vc_rec_off",
+        "default = []\nbinop = []",
+        "",
+        EDGE_REC_SOURCE,
+    );
     let (emit_rec_off, _) = rec_off.emit_k("emitted");
     assert_eq!(
         emit_rec_off.status.code(),

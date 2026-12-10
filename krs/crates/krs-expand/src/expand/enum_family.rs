@@ -100,9 +100,10 @@ pub(super) fn enum_stand_in(
         let Ok(variant_cfg) = call_site_cfg_attributes(&variant.attrs) else {
             return TokenStream::new();
         };
-        let attributes = variant.attrs.iter().filter(|attribute| {
-            attribute.path().is_ident("doc") || is_cfg_attribute(attribute)
-        });
+        let attributes = variant
+            .attrs
+            .iter()
+            .filter(|attribute| attribute.path().is_ident("doc") || is_cfg_attribute(attribute));
         let ident = &variant.ident;
         let fields = match &variant.fields {
             syn::Fields::Named(_) => quote!({}),
@@ -362,9 +363,7 @@ fn constructors_inner(
     // rustc would report them as never constructed.
     let dead_code =
         (!matches!(item.vis, syn::Visibility::Public(_))).then(|| quote!(#[allow(dead_code)]));
-    let impl_dead_code = has_variant_cfg
-        .then(|| dead_code.clone())
-        .flatten();
+    let impl_dead_code = has_variant_cfg.then(|| dead_code.clone()).flatten();
 
     Ok(quote! {
         #dead_code
