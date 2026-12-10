@@ -97,3 +97,8 @@ reason = "No reading of the point adds a sentence to the written theory, and kor
 parameter = "requires-of-several-values-or"
 class = "equivalence"
 reason = "The written axiom, the same under both readings, decides the point, and kore.k reads it (native/EQUIVALENT.toml, kk:t125-req-or#evaluates-to-true)."
+
+[[exempt]]
+parameter = "int-to-bytes-unsigned-negative"
+class = "equivalence"
+reason = "The point is of K's prose for Int2Bytes without a length (domains.md:2077-2079), which no reading writes into a KORE text: the symbol has no hook (kk:t790-hook-constant-recognition (10)), and its id states nothing (kk:t107-generated-names, kk:t756-symbol-label-names), so kore.k reads the same text under both readings (native/EQUIVALENT.toml, kk:t444-int2bytes-nolen-unsigned-negative#rest; DEEPREVIEW K145, which removed N1E's name-keyed rules)."

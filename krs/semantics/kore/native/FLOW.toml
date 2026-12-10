@@ -2727,6 +2727,17 @@ cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument); kore.k answers the unstated fact's ticket at the step without writing the split (c2131's RANGEMAP choice form holds)"
 
+# DEEPREVIEW K145 (2026-12-11, V-K48-1): native/controls/c5786-n1e-t444-unsigned-negative-length-bound's
+# end is the conditioned list (end.toml's argument), and kore.k, without N1E's name-keyed rules,
+# answers KK-WAVE0-S2-DV-MATCH there (kink-flow run --baselines-only): new N3 debt.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-DV-MATCH"
+reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
+
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
 # ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.
