@@ -1045,7 +1045,7 @@ impl Vocabulary for OwnVocabulary<'_> {
                 // The definition gives several refusals at this end: the answer's, where it is
                 // one of them, is among its answers there and is not its only one.
                 DeclaredEnd::Several { ends: several }
-                    if several.iter().any(|(item, _)| item == stated) =>
+                    if several.iter().any(|(item, _, _)| item == stated) =>
                 {
                     match against(end, stated)? {
                         Against::Agrees => among += 1,
@@ -1073,7 +1073,7 @@ impl Vocabulary for OwnVocabulary<'_> {
                                 json!(item)
                             }
                             DeclaredEnd::Several { ends } => {
-                                json!(ends.iter().map(|(item, _)| item).collect::<Vec<_>>())
+                                json!(ends.iter().map(|(item, _, _)| item).collect::<Vec<_>>())
                             }
                             _ => Value::Null,
                         };

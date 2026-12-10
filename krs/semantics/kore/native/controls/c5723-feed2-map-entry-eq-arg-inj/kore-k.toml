@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5723-feed2-map-entry-eq-arg-inj.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5721-feed1-map-entry-eq-arg's, with KItem a sort of its own and the element pattern's key and
+#   value Int variables injected into it, as cases/c24-map-fn-pattern's total writes its second equation
+#   (definition.kompile-7.1.337-haskell.kore:3146-3172): Int hooked INT.Int; inj declared with
+#   sortInjection{}(); the subsort axiom of Int < KItem; KItem's no-junk axiom, every element an injected
+#   integer; the composition of two injections, a simplification{}() claim, no sentence. t is at (M) : Int
+#   and b at (Int) : S. The equation is
+#   \implies(\and(\top, \and(\in(X0, concat(elem(inj(G0), inj(G2)), G1)), \top)), \equals(t(X0), \and(7, \top))),
+#   G0 and G2 Int variables, K's t(_:Int |-> _:Int _) => 7; the rewrite axiom a(M) => b(t(M)). The start is
+#   a(elem(inj(1), inj(10))). No name is read.
+#   The values. As at c5721: M's elements are the finite maps from KItem's elements to KItem's elements,
+#   elem(K, V) the map of the one pair K to V, concat the map of the pairs of both where they have no key in
+#   common (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3);
+#   kk:t36-map-concat [ruling]). 1, 10 and 7 are integers (kk:t405-hook-attribute [ruling.kore] (3)); inj(1)
+#   and inj(10) one element of KItem each, the subsort axiom stating that an injection has one value at each
+#   argument.
+#   t at elem(inj(1), inj(10)). The equation states t(X0) = 7 at exactly the X0 its argument pattern denotes
+#   under a valuation of G0, G2 and G1 (kk:t11-eq-applies). The pattern denotes a map at every split of it
+#   into one pair for the element pattern and the rest for the frame (kk:t38-collection-patterns [ruling]).
+#   elem(inj(1), inj(10)) has one split, its one pair inj(1) to inj(10) and the empty map; the pair meets
+#   elem(inj(G0), inj(G2)) at G0 = 1, G2 = 10 alone, inj being one-to-one on Int (the sort injection's
+#   reading; kk:t405-hook-attribute D), and no other valuation of G0 and G2 gives that pair. So the equation
+#   states t(elem(inj(1), inj(10))) = 7, one element; no other sentence states a value of t.
+#   The step. a(M) meets the start at M = elem(inj(1), inj(10)) alone, a being one-to-one; the right side is
+#   then b(7), which has a value, so kk:t03-applied-rule-blocks does not bear, and the start steps to b(7) and
+#   to nothing else (kk:t02-step-successors). No left side meets a b-term (the apart axiom), so b(7) is final
+#   (kk:t06-final-configuration).
+#   The end: the final b(7). Its count is open on {t397, t400, t493} as in c5721 (T400-END; ENDS493D); b(7)
+#   under t397's and t400's decided defaults. No other unsettled entry bears.
+#   What this control tells (lane FEED2, k-rust-a8's request of 2026-12-10). c5721 states the equation's Map
+#   argument pattern with KItem variables; c24 writes its key and value as Int variables under KItem's
+#   injection. This control holds the shape c24 writes, so a fix of the KK-WAVE0-S2-UNBOUND-VAR answer is
+#   judged on it too. Before N3S2 it answered KK-WAVE0-S2-UNBOUND-VAR, as c5721 did; since N3S2 binds an
+#   equation premise's \in at a collection pattern by t38's splits (rule t38-eq-premise-each-split), both
+#   reach b(7), and neither is waived.
+
+[inputs]
+DEF = { "$file" = "c5723-feed2-map-entry-eq-arg-inj.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5723-FEED2-MAP-ENTRY-EQ-ARG-INJ"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

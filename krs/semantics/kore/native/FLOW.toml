@@ -2679,13 +2679,10 @@ reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes 
 # cases/c24-map-fn-pattern ends unsupported("KK-WAVE0-S2-UNBOUND-VAR"), all three inside the boundary
 # with value ends. c5720 and c5721 are their minimal shapes. `reaches` by kink-flow run of this
 # branch's FLOW.toml (main 3ed0cd3f35's kore.k), --baselines-only, each program alone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5720-feed1-t503-union-rule-rhs/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t503-set-difference-intersection"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "N3 debt; FEED1: r go(S) => r(S |Set SetItem(1)) against the start go(SetItem(1)); t503 (3u) gives SetItem(1) |Set SetItem(1) the set of 1, so the end is the final r(SetItem(1)) (end.toml's argument). kore.k's rules gate reads a hooked symbol of a right side only as an H1 hook at a passing signature (h1Sym), and SET.union has no row of its own in the C1 table (cSigOf, so c1Sym refuses it): the symbol reaches appGate, symGate and hookTicket, and the run answers KK-WAVE0-S2-HOOK. SET.union is read only inside equations (hbList's rule t503-hook-eq-set-union, plSigOk). Closed forward by a C1 row for SET.union at (Set, Set) : Set and its value at the step"
+# FEED2 (2026-12-10) closed c5720's waiver: kore.k's C1 row for SET.union and rule t503-set-union
+# reach its end, and that of its inj twin c5722 (the items Int's under KItem's injection, as c28
+# writes them). c5723 is c5721's inj twin (the key and value Int variables under KItem's injection,
+# as c24 writes them); on the merge of N3S2 it holds with c5721, unwaived.
 
 # N3S2 (2026-12-10): c5721 had an expectation waiver here at KK-WAVE0-S2-UNBOUND-VAR. kore.k now
 # binds an equation premise's \in(X0, T) conjunct at a collection pattern T by t38's splits

@@ -1,0 +1,45 @@
+[]
+module C5723-FEED2-MAP-ENTRY-EQ-ARG-INJ
+  sort SortS{} []
+  sort SortKItem{} []
+  // Int is Int's domain by its sort hook, below KItem by the subsort pair, as real output writes a map's
+  // integer keys and values (cases/c24-map-fn-pattern, definition.kompile-7.1.337-haskell.kore:3153-3159)
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortInt{}, SortKItem{}} (From:SortInt{}))) [subsort{SortInt{}, SortKItem{}}()]
+  // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  symbol Lbla{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  // t, a function of maps with no hook, its result an Int as c24's total's
+  symbol Lblt{}(SortM{}) : SortInt{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lbla{}(Y0:SortM{})), Lbla{}(\and{SortM{}} (X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblb{}(X0:SortInt{}), Lblb{}(Y0:SortInt{})), Lblb{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lblb{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortM{}, Lbla{}(X0:SortM{})), \exists{SortS{}} (X0:SortInt{}, Lblb{}(X0:SortInt{})), \bottom{SortS{}}()) [constructor{}()]
+  // every element of KItem is an injected integer
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{S1, S2, S3, R} \equals{S3, R} (inj{S2, S3} (inj{S1, S2} (T:S1)), inj{S1, S3} (T:S1)) [simplification{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  // t(_:Int |-> _:Int _) = 7, in kompile's form, the key and value variables Int's under KItem's injection
+  // (cases/c24-map-fn-pattern, definition.kompile-7.1.337-haskell.kore:3146-3172, its total's)
+  axiom{R} \implies{R} (
+    \and{R} (
+      \top{R} (),
+      \and{R} (
+        \in{SortM{}, R} (X0:SortM{}, Lblconcat{}(Lblelem{}(inj{SortInt{}, SortKItem{}}(Var'Unds'Gen0:SortInt{}), inj{SortInt{}, SortKItem{}}(Var'Unds'Gen2:SortInt{})), Var'Unds'Gen1:SortM{})),
+        \top{R} ())),
+    \equals{SortInt{}, R} (Lblt{}(X0:SortM{}), \and{SortInt{}} (\dv{SortInt{}}("7"), \top{SortInt{}}())))
+  []
+  // a(M) => b(t(M))
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lbla{}(VarM:SortM{}), \top{SortS{}}()),
+      \and{SortS{}} (Lblb{}(Lblt{}(VarM:SortM{})), \top{SortS{}}()))
+  []
+endmodule []
