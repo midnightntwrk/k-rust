@@ -542,6 +542,7 @@ impl Ask for Complete {
 /// The open search of each family a lazy report asks its cells through.
 struct Askers<'c, 'k, 'h> {
     cases: &'c [String],
+    query_indices: &'c [Option<usize>],
     kills: Option<&'k mut dyn KillCells>,
     hits: Option<&'h mut dyn HitCells>,
     progress: Option<&'c (dyn Fn(&str) + Sync)>,
@@ -579,8 +580,17 @@ impl Ask for Askers<'_, '_, '_> {
                     .hits
                     .as_deref_mut()
                     .ok_or_else(|| ("patterns", "no query asks the patterns".to_owned()))?;
+                let query_case = self.query_indices[case].ok_or_else(|| {
+                    (
+                        "patterns",
+                        format!(
+                            "cannot ask pattern for compare-only case `{}`",
+                            self.cases[case]
+                        ),
+                    )
+                })?;
                 let (cell, cached) = hits
-                    .cell(index, case)
+                    .cell(index, query_case)
                     .map_err(|row| ("patterns", row_refusal(&row)))?;
                 Ok((
                     Answer {
@@ -733,6 +743,9 @@ enum Keep {
     /// `accepted`; PJ-32): it discharges no obligation prune reads, and what it is in the corpus
     /// for (the acceptance projection, a grammar mutation) is no obligation prune reads either.
     Rejected(String),
+    /// Its entry is scoped to comparison alone (`scope = "compare"`): verification commands
+    /// (`run`, `coverage`, `query`) do not run it, and prune never flags it as redundant.
+    CompareOnly,
 }
 
 /// A family's facts as the commands gave them.
@@ -944,10 +957,12 @@ impl Inputs<'_> {
             .iter()
             .map(|program| program.id.clone())
             .collect::<Vec<_>>();
+        let query_indices = self.manifest.verification_program_indices();
         let (run, kills) = run.unzip();
         let (query, hits) = query.unzip();
         let mut askers = Askers {
             cases: &cases,
+            query_indices: &query_indices,
             kills,
             hits,
             progress: self.front.progress,
@@ -1038,12 +1053,16 @@ pub fn command(
     front: &FrontEnd<'_>,
 ) -> (Value, u8) {
     // A behavioral domain the command line's dispatch did not resolve (a caller of this
-    // function) is resolved here, with the front end's pattern list (`crate::domain`).
-    let resolved =
-        match crate::domain::resolve(manifest, front.pattern_sources(), options.cache.as_deref()) {
-            Ok(resolved) => resolved,
-            Err(error) => return (manifest_refused(&error), EXIT_UNASKED),
-        };
+    // function) is resolved here, with the front end's pattern list (`crate::domain`), over
+    // verification-scoped programs alone so `scope = "compare"` entries never run baselines.
+    let resolved = match crate::domain::resolve_for_verification(
+        manifest,
+        front.pattern_sources(),
+        options.cache.as_deref(),
+    ) {
+        Ok(resolved) => resolved,
+        Err(error) => return (manifest_refused(&error), EXIT_UNASKED),
+    };
     let manifest = resolved.as_ref().unwrap_or(manifest);
     let (mut document, status) = asked(
         manifest,
@@ -1091,7 +1110,7 @@ pub fn flows_command(flows: &[PruneFlow<'_>], options: &PruneOptions) -> (Value,
     // (`crate::domain`).
     let mut resolved = Vec::with_capacity(flows.len());
     for flow in flows {
-        match crate::domain::resolve(
+        match crate::domain::resolve_for_verification(
             flow.manifest,
             flow.front.pattern_sources(),
             options.cache.as_deref(),
@@ -1564,6 +1583,7 @@ fn nest(inputs: &[Inputs<'_>], paths: &[String], at: usize, outer: &mut dyn Asks
         .iter()
         .map(|program| program.id.clone())
         .collect::<Vec<_>>();
+    let query_indices = flow.manifest.verification_program_indices();
     let decided = flow.with_run(&mut |mut run| {
         flow.with_query(&mut |query| {
             let run: Option<(&Value, &mut dyn KillCells)> = match &mut run {
@@ -1574,6 +1594,7 @@ fn nest(inputs: &[Inputs<'_>], paths: &[String], at: usize, outer: &mut dyn Asks
             let (query, hits) = query.unzip();
             let mut askers = Askers {
                 cases: &cases,
+                query_indices: &query_indices,
                 kills,
                 hits,
                 progress: flow.front.progress,
@@ -1811,7 +1832,12 @@ fn prepare(
     // Every input is decoded before anything runs: a list that does not decode refuses the
     // command at once.
     let mut skipped = Vec::new();
-    let list = match mutations {
+    let all_compare_only = manifest.has_compare_only_programs()
+        && manifest
+            .programs
+            .iter()
+            .all(|program| program.scope.is_compare_only());
+    let mut list = match mutations {
         Lists::Operand(mutations) => match mutations.map(MutationList::read).transpose() {
             Ok(list) => list,
             Err(error) => return Err(refused("mutations", None, &error.to_string())),
@@ -1826,6 +1852,21 @@ fn prepare(
             name: "mutations",
             skipped: Some(("no-mutation-list", "no mutation list was given".to_owned())),
         });
+    } else if all_compare_only {
+        if let Some(check_list) = &list
+            && let Err(error) = check_list.check_flow(manifest)
+        {
+            return Err(refused("mutations", None, &error.to_string()));
+        }
+        list = None;
+        skipped.push(Family {
+            name: "mutations",
+            skipped: Some((
+                "no-verification-programs",
+                "every program of the flow has `scope = \"compare\"`, leaving none for `run`"
+                    .to_owned(),
+            )),
+        });
     }
     let pattern_list = if patterns.is_none() && manifest.patterns.is_empty() {
         skipped.push(Family {
@@ -1837,9 +1878,26 @@ fn prepare(
         });
         None
     } else {
-        match crate::pattern::declared_patterns(manifest, patterns, front.krs_patterns) {
-            Ok(list) => Some(list),
-            Err(error) => return Err(refused("patterns", None, &error.to_string())),
+        let decoded =
+            match crate::pattern::declared_patterns(manifest, patterns, front.krs_patterns) {
+                Ok(list) => list,
+                Err(error) => return Err(refused("patterns", None, &error.to_string())),
+            };
+        if all_compare_only {
+            if let Err(error) = decoded.check_programs(manifest) {
+                return Err(refused("patterns", None, &error.to_string()));
+            }
+            skipped.push(Family {
+                name: "patterns",
+                skipped: Some((
+                    "no-verification-programs",
+                    "every program of the flow has `scope = \"compare\"`, leaving none for `query`"
+                        .to_owned(),
+                )),
+            });
+            None
+        } else {
+            Some(decoded)
         }
     };
     let lists = match mutations {
@@ -2034,7 +2092,12 @@ impl Facts {
             }
             Reading::Obligation(cells) => {
                 let (dischargers, unknown) = if cells.unnamed {
-                    (Vec::new(), (0..self.cases.len()).collect())
+                    (
+                        Vec::new(),
+                        (0..self.cases.len())
+                            .filter(|at| self.classes[*at] != "compare-only")
+                            .collect(),
+                    )
                 } else {
                     let dischargers = self.indices(&cells.dischargers);
                     let mut unknown = self.indices(&cells.unknown);
@@ -2317,26 +2380,39 @@ impl Facts {
         let rows = coverage["programs"]
             .as_array()
             .map_or(&[][..], Vec::as_slice);
+        let compare_only = manifest
+            .programs
+            .iter()
+            .map(|program| program.scope.is_compare_only())
+            .collect::<Vec<_>>();
         let classes = cases
             .iter()
-            .map(|case| {
-                rows.iter()
-                    .find(|row| row["id"] == case.as_str())
-                    .and_then(|row| row["class"].as_str())
-                    .unwrap_or("unknown")
-                    .to_owned()
+            .enumerate()
+            .map(|(at, case)| {
+                if compare_only[at] {
+                    "compare-only".to_owned()
+                } else {
+                    rows.iter()
+                        .find(|row| row["id"] == case.as_str())
+                        .and_then(|row| row["class"].as_str())
+                        .unwrap_or("unknown")
+                        .to_owned()
+                }
             })
             .collect::<Vec<_>>();
         // The cases a mutant runs on: the ones that count (`run`'s O: comparable, and no run
         // refuting its own expectation, `crate::results::counts`; a baseline at a ticket counts,
-        // and its cells are unknown by kink-campaign's ticket rule). Every other case has no cell
-        // of the kill matrix, which reads it as no discharge.
+        // and its cells are unknown by kink-campaign's ticket rule). Every other case (including
+        // `scope = "compare"`) has no cell of the kill matrix, which reads it as no discharge.
         let comparable = cases
             .iter()
-            .map(|case| {
-                rows.iter()
-                    .find(|row| row["id"] == case.as_str())
-                    .is_some_and(crate::results::counts)
+            .enumerate()
+            .map(|(at, case)| {
+                !compare_only[at]
+                    && rows
+                        .iter()
+                        .find(|row| row["id"] == case.as_str())
+                        .is_some_and(crate::results::counts)
             })
             .collect::<Vec<_>>();
         // The cases whose entry states that they must be rejected before they run (PJ-32): no
@@ -2352,7 +2428,9 @@ impl Facts {
             }
         }
         for (at, class) in classes.iter().enumerate() {
-            if stated[at] {
+            if compare_only[at] {
+                keeps[at].push(Keep::CompareOnly);
+            } else if stated[at] {
                 keeps[at].push(Keep::Rejected(class.clone()));
             }
         }
@@ -2381,12 +2459,17 @@ impl Facts {
                     domain: manifest
                         .programs
                         .iter()
-                        .map(|program| projection.holds(program))
+                        .map(|program| {
+                            program.scope.includes_verification() && projection.holds(program)
+                        })
                         .collect(),
                     undecided: manifest
                         .programs
                         .iter()
-                        .map(|program| projection.membership(program).is_undecided())
+                        .map(|program| {
+                            program.scope.includes_verification()
+                                && projection.membership(program).is_undecided()
+                        })
                         .collect(),
                 })
                 .collect()
@@ -2453,9 +2536,11 @@ impl Facts {
         }
         if let Some(query) = query {
             // The patterns by the programs a pattern can be asked of: none of a case whose entry
-            // states that it must be rejected before it runs.
+            // states that it must be rejected before it runs, and none scoped to compare alone.
             facts.cells[1].matrix = inputs.pattern_list.map_or(0, |list| list.patterns.len())
-                * stated.iter().filter(|stated| !**stated).count();
+                * (0..cases.len())
+                    .filter(|at| !stated[*at] && !compare_only[*at])
+                    .count();
             let rows = query["rows"].as_array().map_or(&[][..], Vec::as_slice);
             facts.cells[1].searched = rows.len();
             for obligation in query["obligations"].as_array().into_iter().flatten() {
@@ -2499,7 +2584,7 @@ impl Facts {
                     }
                 }
                 lazy.unasked = (0..cases.len())
-                    .filter(|at| !stated[*at] && !known.contains(at))
+                    .filter(|at| !stated[*at] && !compare_only[*at] && !known.contains(at))
                     .collect();
                 facts.obligations.push(lazy);
                 if obligation["expect"] == PatternExpect::No.as_str() {
@@ -2679,6 +2764,9 @@ impl Facts {
     /// when it is not (module docs, "What is never prunable"), asking the cells the rules need.
     fn keeps(&mut self, at: usize, kept: &[bool], ask: &mut dyn Ask) -> Result<Vec<Keep>, Refusal> {
         let mut keeps = self.keeps[at].clone();
+        if self.classes[at] == "compare-only" {
+            return Ok(keeps);
+        }
         let mut open = Vec::new();
         for index in 0..self.obligations.len() {
             self.settle(index, at, kept, ask)?;
@@ -2812,6 +2900,7 @@ impl Facts {
             Keep::Rejected(class) => {
                 self.tagged(json!({"reason": "rejected-before-run", "class": class}))
             }
+            Keep::CompareOnly => self.tagged(json!({"reason": "compare-only"})),
         }
     }
 
@@ -3415,6 +3504,10 @@ fn reason_text(keep: &Value, reference: &dyn Fn(&Value) -> String) -> String {
             "it states that it is rejected before it runs (`{}`), so no command runs it, and \
              prune reads none of the obligations it is in the corpus for{flow}",
             keep["class"].as_str().unwrap_or("?")
+        ),
+        Some("compare-only") => format!(
+            "scoped to compare alone (`scope = \"compare\"`), so verification commands do not \
+             run it{flow}"
         ),
         _ => "?".to_owned(),
     }

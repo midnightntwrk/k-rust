@@ -427,6 +427,13 @@ pub(crate) fn query_with(
     adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
     partial_cap: usize,
 ) -> (Value, bool) {
+    let verification;
+    let named_manifest = if manifest.has_compare_only_programs() {
+        verification = manifest.verification_manifest();
+        &verification
+    } else {
+        manifest
+    };
     let lock = match options.lock.as_deref() {
         None => None,
         Some(path) => match Lock::read_for(path, LockKind::Query, manifest.definition.as_deref()) {
@@ -438,7 +445,7 @@ pub(crate) fn query_with(
                 let mut document = refused_document(&AdmissionRecord::new(&manifest.spec.entry));
                 document["spec"] = Value::Null;
                 document["lock"] = crate::lock::refused_value(path, &detail);
-                return (named(manifest, document), false);
+                return (named(named_manifest, document), false);
             }
         },
     };
@@ -468,7 +475,7 @@ pub(crate) fn query_with(
             lock.not_written("refused")
         };
     }
-    (named(manifest, document), ok)
+    (named(named_manifest, document), ok)
 }
 
 /// Why a query ignores `[observe]` (module docs).
@@ -634,6 +641,13 @@ pub(crate) fn query_session(
     recorded: &BTreeMap<String, String>,
     then: &mut QueryThen<'_>,
 ) -> (Value, bool) {
+    let verification;
+    let named_manifest = if manifest.has_compare_only_programs() {
+        verification = manifest.verification_manifest();
+        &verification
+    } else {
+        manifest
+    };
     let (document, ok) = query_unnamed(
         manifest,
         list,
@@ -643,7 +657,7 @@ pub(crate) fn query_session(
         kink_campaign::CHAIN_PARTIAL_CAP,
         Some(AskingSession { then, walk: true }),
     );
-    (named(manifest, document), ok)
+    (named(named_manifest, document), ok)
 }
 
 /// The query session of a command that asks single pairs of `list`'s patterns for facts of its
@@ -691,6 +705,13 @@ fn query_unnamed(
     if let Err(error) = list.check_programs(manifest) {
         return (pattern_list_refused(&error), false);
     }
+    let verification;
+    let manifest = if walk && manifest.has_compare_only_programs() {
+        verification = manifest.verification_manifest();
+        &verification
+    } else {
+        manifest
+    };
     let (mut record, admitted) = admit_spec(manifest);
     let Some((spec, mut inputs)) = admitted else {
         return (refused_document(&record), false);
@@ -753,6 +774,35 @@ fn query_unnamed(
     // Each selected pattern's lowering and route, and each pair's row, for `then`.
     let mut kept = Vec::new();
     let mut answered_pairs = BTreeMap::new();
+    // When `query_cells` runs over a mixed manifest (e.g. `domain::resolve` for `compare` or
+    // `accept`), keep `poll_floor` and `bound_clock` scoped to verification programs whenever any
+    // exist so `scope = "compare"` entries cannot inflate `P_max` or diverge behavioral-domain
+    // chain keys from `run`/`prune`.
+    let (query_poll_floor, query_bound_clock) = if !walk && manifest.has_compare_only_programs() {
+        let core: Vec<&ProgramRow> = manifest
+            .programs
+            .iter()
+            .zip(&update.rows)
+            .filter(|(program, _)| program.scope.includes_verification())
+            .map(|(_, row)| row)
+            .collect();
+        if core.is_empty() {
+            (
+                poll_floor(&update.rows),
+                update.rows.iter().any(|row| row.clock_stopped),
+            )
+        } else {
+            (
+                core.iter().copied().filter_map(baseline_polls).max(),
+                core.iter().any(|row| row.clock_stopped),
+            )
+        }
+    } else {
+        (
+            poll_floor(&update.rows),
+            update.rows.iter().any(|row| row.clock_stopped),
+        )
+    };
     let context = Context {
         manifest,
         update: &update,
@@ -765,8 +815,8 @@ fn query_unnamed(
         route,
         reader: runner.end_reader(),
         partial_cap,
-        poll_floor: poll_floor(&update.rows),
-        bound_clock: update.rows.iter().any(|row| row.clock_stopped),
+        poll_floor: query_poll_floor,
+        bound_clock: query_bound_clock,
     };
     // The programs a pattern's obligation may ask (`asked_programs`), the same for every pattern.
     let asked = asked_programs(manifest, &update.rows);
