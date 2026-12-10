@@ -924,10 +924,13 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
     );
 }
 
-/// A `total` hook whose value the definition does not give on its arguments, such as `chrChar`
-/// of a surrogate code point (which K's string syntax writes and KORE's string literals cannot),
-/// is not an unsupported hook: the application denotes that value and stays as it is, and a
-/// context that does not depend on the value still simplifies (`false andBool _` is `false`).
+/// A `total` hook whose value the definition does not give on its arguments, such as
+/// `2.0 ^Float 0.5` (no sentence of K's text and no decided row states it: kk:t535-float-pow-exact
+/// rules exact powers only), is not an unsupported hook: `function{}()` beside `total{}()` states
+/// exactly one value, which no sentence names (kk:t296-total-silent-hook), so the application
+/// denotes that value and stays as it is, defined, reading nothing and warned of nowhere (a value
+/// left open by design), and a context that does not depend on the value still simplifies
+/// (`false andBool _` is `false`).
 ///
 /// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
 /// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
@@ -936,23 +939,26 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 /// before CHRROWS t712's own row), where outside a run's scope the application at a `total`
 /// symbol is left unevaluated, defined at defined arguments and naming the point, so it is
 /// warned of no more either. Moved by LP7FIX: where the readings taken give no value beside
-/// `total{}()`'s one value, the withholding is warned of again.)
+/// `total{}()`'s one value, the withholding was warned of again. Moved by REACH: the source was
+/// that `chrChar(55296)` at a `total` symbol, whose decided no value under
+/// `scalar-values-only` meets the declaration's one value, so the text has no model there
+/// under the registry's defaults (a default-mode run records the contradiction, a strict run
+/// stops; `builtin::string`'s and `hook_open_points`' pins). That is no value the definition
+/// leaves open, so this pin's source is now an application no reading reaches.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
         r#"
-            hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
-            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-            hooked-symbol chr{}(SortInt{}) : SortString{}
-                [function{}(), total{}(), hook{}("STRING.chr")]
-            hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
-                [function{}(), total{}(), hook{}("STRING.eq")]
+            hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+            hooked-symbol pow{}(SortFloat{}, SortFloat{}) : SortFloat{}
+                [function{}(), total{}(), hook{}("FLOAT.pow")]
+            hooked-symbol eqFloat{}(SortFloat{}, SortFloat{}) : SortBool{}
+                [function{}(), total{}(), hook{}("FLOAT.eq")]
             hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                 [function{}(), total{}(), hook{}("BOOL.and")]
             "#,
     );
-    // U+D800, the first surrogate code point.
-    let unspecified = r#"chr{}(\dv{SortInt{}}("55296"))"#;
+    let unspecified = r#"pow{}(\dv{SortFloat{}}("2.0"), \dv{SortFloat{}}("0.5"))"#;
     let input = term(&definition, unspecified);
 
     let (result, diagnostics) =
@@ -962,21 +968,12 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         input
     );
-    // Moved (LP7FIX, a8's ruling of 2026-12-05): the readings taken give the application no value
-    // beside the one value `total{}()` states, which no entry settles yet; the application is
-    // withheld in both modes and the withholding is warned of, naming the point.
-    let printed = format!("{diagnostics:?}");
-    assert!(
-        diagnostics.len() == 1
-            && printed.contains("STRING.chr")
-            && printed.contains("string-surrogate-code-points"),
-        "{printed}"
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
 
     let guarded = term(
         &definition,
         &format!(
-            r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), eqString{{}}({unspecified}, \dv{{SortString{{}}}}("x")))"#
+            r#"andBool{{}}(\dv{{SortBool{{}}}}("false"), eqFloat{{}}({unspecified}, \dv{{SortFloat{{}}}}("1.0")))"#
         ),
     );
     let (result, _) =
