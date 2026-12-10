@@ -15157,7 +15157,8 @@ module KORE-NATIVE
   // kk:t207-hook-result-sort's point and keeps the answer it had (ticketAddSig for INT.add,
   // ticketHook for the others, at the gate). A sentence of the text that applies the symbol (an
   // equation axiom, an equality, a sentence this definition does not read: kk:t193-hook-eq-user's
-  // and kk:t341-hook-eq-owise's points) is not read beside the hook: unsupported (eqTicket).
+  // and kk:t341-hook-eq-owise's points) is a premise beside the hook: the hook's value where it
+  // decides one, else unsupported (eqTicket; HOOKEQP3 at hookBy).
   //
   // A \dv{S}(L) of a domain is read (HOOK-PLAN 4 (a); t405 reasons (11), (13)), before any host call:
   //   - kstring(L) is its text, with its quotes (unquote); a backslash begins an escape, which no
@@ -15261,9 +15262,9 @@ module KORE-NATIVE
   rule digitsLit(D, true) => intVal(0 -Int String2Int(D)) requires digitsOnly(D)
   rule digitsLit(D, _) => noIntLit requires notBool digitsOnly(D)
 
-  // An H1 hook F at its arguments' values: the hook's value where no sentence of the text applies F
-  // and each value is a literal of its domain; else the hook's ticket (section 11): eqTicket where a
-  // sentence applies F (tested first, as H0 did), argTicket where a value is no \dv, litTicket where
+  // An H1 hook F at its arguments' values: the hook's value where each value is a literal of its
+  // domain, whether or not a sentence of the text applies F (HOOKEQP3, at hookBy); else the hook's
+  // ticket (section 11): eqTicket where a sentence applies F and the hook leaves the value open, argTicket where a value is no \dv, litTicket where
   // a \dv holds a backslash or no literal. An argument with no value leaves none (kk:t10-fn-innermost).
   syntax EvRes ::= hookApp(Ctx, KoreSymbolId, EvArgs)         [function, total, symbol(hookApp)]
                  | hookBy(Bool, String, KoreSort, HArgs)      [function, total, symbol(hookBy)]
@@ -15498,7 +15499,29 @@ module KORE-NATIVE
   rule declSilentEv(_, E) => E [owise]
   rule hookApp(_, _, argNone) => vals(.List)
   rule hookBy(true, H, R:KoreSort, hargs(L)) => encodeH(R, hookValue(H, L))
-  rule hookBy(false, H, _, _) => evStop(unsupported(eqTicket(H)))
+  // A sentence of the text applying a hooked F (HOOKEQP3; k-rust-a8's ruling of 2026-12-10 on c4141,
+  // lane N3S3: the HOOK-EQ guard is P3). The hook gives F its value at every argument in every model
+  // of the text (kk:t405-hook-attribute A), and each sentence of the text is a premise beside it
+  // (kk:t193-hook-eq-user, kk:t341-hook-eq-owise): where the sentence is true of the hook's values
+  // the text has models and F's value is the hook's in each; where it is false at some argument the
+  // text has no model, and any value is vacuously sound there (OBLIGATIONS.md T3). Whether the
+  // sentence agrees with the hook is whether a model exists, P3, which kore.k does not compute. So
+  // where the hook decides F's value at these arguments (hookDecided: a value written from literal
+  // arguments, the hook's no value, or a no value the text states or a decided default gives, which
+  // hookNoValueIn then reads beside F's written sentences) that is the answer, whatever the
+  // sentence. Where the hook leaves the value open (an unnamed value, the rest, a value nearest a
+  // tie, a held or asked argument, a stop), a sentence may name it, which is information a ground
+  // step needs (P2) and which kore.k does not read beside the hook: eqTicket stands, as it does at
+  // the collection, KEQUAL.ite, MInt-width and substitution sites that call no hookBy (plainHook),
+  // whose values may hold an unnamed element. Before HOOKEQP3 every hookBy at a symbol a sentence
+  // applies answered eqTicket (native/controls/c4141-readand-hook-eq-right-and-top). Alternative:
+  // mutation hookeq-p3-guard-kept, that answer restored.
+  rule [hookeq-p3-hook-decides]: hookBy(false, H, R:KoreSort, A:HArgs) => hookDecided(H, hookBy(true, H, R, A))
+  syntax EvRes ::= hookDecided(String, EvRes) [function, total, symbol(hookDecided)]   // the hook, its answer with no sentence read
+  rule hookDecided(_, vals(L)) => vals(L)
+  rule hookDecided(_, evHookNoValueStated) => evHookNoValueStated
+  rule hookDecided(_, evHookNoValueDecided) => evHookNoValueDecided
+  rule hookDecided(H, _) => evStop(unsupported(eqTicket(H))) [owise]
   // An Int value written back: \dv{R}("<Int2String(I)>"), its one spelling.
   syntax KorePattern ::= intDv(KoreSort, Int) [function, total, symbol(intDv)]
   rule intDv(R:KoreSort, I) => \dv { R } ( koreString("\"" +String Int2String(I) +String "\"") )
@@ -15535,8 +15558,9 @@ module KORE-NATIVE
   //     applies F (hookApp, rule t340-hook-eq-false-no-model).
   //   - Otherwise (a variable of another sort, Int's among them, or a form the hooks do not read,
   //     such as an owise premise's \not or a right side's ensures, at a valuation no equation of a
-  //     smaller number covers; or a number t12 leaves open): kept, and hookApp answers F's
-  //     eqTicket as before; deciding it needs a symbolic check.
+  //     smaller number covers; or a number t12 leaves open): kept. Deciding it true needs a symbolic
+  //     check; whether it is true is P3's (HOOKEQP3, at hookBy), so hookApp answers the hook's value
+  //     where the hook decides one, and F's eqTicket where it leaves the value open.
   // Since HOOKEQ1 the same holds of a total INT hook's own sentence (intTotalHook, hbHookSym: INT.add,
   // INT.mul, INT.le and the others hookValue gives at every integer; kk:t193-hook-eq-user (3),
   // kk:t237-hook-eq-owed (4), kk:t341-hook-eq-owise (5) rule exactly these, at INT.add), and an
@@ -15548,8 +15572,9 @@ module KORE-NATIVE
   // one valuation shows it false. Each such variable is read at a few integers (rule
   // t340-hook-eq-int-witnesses); where the sentence fails at one, that valuation is a witness and the
   // text has no model (kk:t340-hook-eq-values (1), (2): X +Int 1 => X fails at 0); where it holds at
-  // all of them it is kept (rule t340-hook-eq-witness-not-proof), and hookApp answers the eqTicket
-  // (KK-WAVE0-S2-HOOK-EQ or, at INT.add, KK-WAVE0-S2-ADD-EQ): deciding it true needs a symbolic check.
+  // all of them it is kept (rule t340-hook-eq-witness-not-proof): deciding it true needs a symbolic
+  // check, which is P3's, so hookApp answers the hook's value where the hook decides one (HOOKEQP3,
+  // at hookBy) and the eqTicket (KK-WAVE0-S2-HOOK-EQ or, at INT.add, KK-WAVE0-S2-ADD-EQ) where not.
   // A sibling's variables, read for the priority restriction (hbSibVs), stay Bool's alone.
   // Since HOOKEQ4 LIST's unit, element, concat and size at the library's signature are read too
   // (hbListHook, hbList: list values hSeq, compared item by item in order, rule t34-hook-eq-list-values),
@@ -17320,11 +17345,15 @@ module KORE-NATIVE
   syntax HArgs ::= hargs(List)  [symbol(hargs)]
                  | "hargsNoDv"  [symbol(hargsNoDv)]
                  | "hargsNoLit" [symbol(hargsNoLit)]
-  syntax HArgs ::= argsOf(Map, KorePatterns)      [function, total, symbol(argsOf)]
+  // argsOf reads each argument by argIn, which reads BYTES' Endianness and Signedness constants by
+  // their declared sort (section 15, t790-declared-sort) and every other argument by argOf.
+  syntax HArgs ::= argsOf(Map, Map, KorePatterns)      [function, total, symbol(argsOf)]   // attributes, symbols, the arguments
+                 | argIn(Map, Map, KorePattern, HArgs) [function, total, symbol(argIn)]
                  | argOf(Map, KorePattern, HArgs) [function, total, symbol(argOf)]
                  | litArg(DvLit, HArgs)           [function, total, symbol(litArg)]
-  rule argsOf(_, .KorePatterns) => hargs(.List)
-  rule argsOf(At, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => argOf(At, V, argsOf(At, Vs))
+  rule argsOf(_, _, .KorePatterns) => hargs(.List)
+  rule argsOf(At, Sy, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => argIn(At, Sy, V, argsOf(At, Sy, Vs))
+  rule argIn(At, _, V:KorePattern, A) => argOf(At, V, A) [owise]
   rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(litOf(At, S, L), A)
   rule argOf(_, _, _) => hargsNoDv [owise]
   rule litArg(_, hargsNoDv) => hargsNoDv
@@ -18506,7 +18535,7 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => addArgs(H, facts(Fu, Di, In, At, Sy), Vs, unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs)))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H) andBool notBool s2jHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => getArgs(H, At, Sy, Vs, addArgs(H, facts(Fu, Di, In, At, Sy), Vs, unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Sy, Vs))))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H) andBool notBool printHook(H) andBool notBool logStrHook(H) andBool notBool s2jHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
@@ -18618,7 +18647,7 @@ module KORE-NATIVE
   rule unnAll(_, .KorePatterns) => true
   rule unnAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => unnOne(Fa, V) andBool unnAll(Fa, Vs)
   rule unnOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
-    => unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns)))
+    => unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool hargsRead(argsOf(At, Sy, `kore'Patterns`(V, .KorePatterns)))
   rule hargsRead(hargs(_)) => true
   rule hargsRead(_) => false [owise]
   rule unnamedArg(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
@@ -18695,10 +18724,10 @@ module KORE-NATIVE
   rule addUnnAll(_, .KorePatterns) => true
   rule addUnnAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => addUnnOne(Fa, V) andBool addUnnAll(Fa, Vs)
   rule addUnnOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
-    => hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns))) orBool unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool intCtorUnn(facts(Fu, Di, In, At, Sy), V)
+    => hargsRead(argsOf(At, Sy, `kore'Patterns`(V, .KorePatterns))) orBool unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool intCtorUnn(facts(Fu, Di, In, At, Sy), V)
   rule addUnnCount(_, .KorePatterns) => 0
   rule addUnnCount(facts(Fu, Di, In, At, Sy), `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
-    => #if hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns))) #then 0 #else 1 #fi +Int addUnnCount(facts(Fu, Di, In, At, Sy), Vs)
+    => #if hargsRead(argsOf(At, Sy, `kore'Patterns`(V, .KorePatterns))) #then 0 #else 1 #fi +Int addUnnCount(facts(Fu, Di, In, At, Sy), Vs)
   rule addCount(N) => hargsUnnamed requires N ==Int 1
   rule [t296-add-two-unnamed-ticket]: addCount(N) => hargsUnnTwo requires N >=Int 2
   rule addCount(N) => hargsNoDv requires N <Int 1   // none reaches it: hargsUnnamed and hargsNoDv each hold a non-literal argument
@@ -18841,7 +18870,7 @@ module KORE-NATIVE
   rule unnReadAll(_, _, .KorePatterns) => hargs(.List)
   rule unnReadAll(facts(Fu, Di, In, At, Sy), H, `kore'Patterns`(V:KorePattern, Vs:KorePatterns))
     => unnReadBy(unnReadAs(H, headHVal(facts(Fu, Di, In, At, Sy), V)),
-                 argOf(At, V, unnReadAll(facts(Fu, Di, In, At, Sy), H, Vs)),
+                 argIn(At, Sy, V, unnReadAll(facts(Fu, Di, In, At, Sy), H, Vs)),
                  unnReadAll(facts(Fu, Di, In, At, Sy), H, Vs))
   rule unnReadBy(hNoRead, A, _) => A
   rule unnReadBy(V, _, hargs(L)) => hargs(ListItem(V) L) requires V =/=K hNoRead
@@ -18886,7 +18915,7 @@ module KORE-NATIVE
   // The value is the same at every argument, so the arguments are not read as literals: each must be
   // one element (valuesIn, as keqArgs reads ==K's operands), else valuesIn's answer stops the run
   // (hargsStop). An argument with no value leaves none (hookApp at argNone), and a sentence of the
-  // text that applies the symbol is eqTicket's (hookBy), as at every H1 hook.
+  // text that applies the symbol is hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket), as at every H1 hook.
   //   Which hooks K's text describes nowhere is a fact of the catalogue, not of kore.k's own rules:
   // undClass is its explicit set, copied from t405 reason (14)'s list: the [rules] hooks of
   // kk:t792-kreflection-sort-getsymbol and kk:t793-string-category-results, MINT.sext
@@ -19282,7 +19311,7 @@ module KORE-NATIVE
   // sentence names that element, so kore.k computes none and never asks the host: the arguments are
   // not read as literals, each must be one element (valuesIn, as undArgs reads them), else valuesIn's
   // answer stops the run (hargsStop), an argument with no value leaves none (hookApp at argNone), and a
-  // sentence of the text that applies the symbol is eqTicket's (hookBy), as at every H1 hook. The
+  // sentence of the text that applies the symbol is hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket), as at every H1 hook. The
   // answer, by the decision that rules each hook (worldClass):
   //   a stated value, at K's signature: FFI.free is .K at every KItem (kk:t778-ffi-hooks-ffitype (2),
   //     ffi.md:178), whether or not a one-value fact is written, rule [t778-ffi-free-unit]. .K is the
@@ -19556,7 +19585,7 @@ module KORE-NATIVE
   // read as literals: each must be one element (valuesIn, as KKWORLD reads them), else valuesIn's answer
   // stops the run; an argument with no value leaves none (hookApp at argNone, kk:t30-hooks-strict's
   // point taken as at every H1 hook), and a sentence of the text that applies the symbol is
-  // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t740 (1):
+  // hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket). The value is stated whether or not a one-value fact is written (t740 (1):
   // the prose, beside total). Rule [t740-log-trace-unit]. Control: c1302-io-t740-log-trace-unit.
   syntax Bool ::= unitHook(String)                [function, total, symbol(unitHook)]
                 | unitSym(Map, Map, KoreSymbolId) [function, total, symbol(unitSym)]
@@ -19612,7 +19641,7 @@ module KORE-NATIVE
   // The value is the same at every term, so the argument is not read as a literal: it must be one
   // element (valuesIn, as undArgs reads it), else valuesIn's answer stops the run (hargsStop); an
   // argument with no value leaves none (hookApp at argNone); a sentence of the text that applies the
-  // symbol is eqTicket's (hookBy). The declaration: hook{}("KREFLECTION.printKORE") and function{}(),
+  // symbol is hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket). The declaration: hook{}("KREFLECTION.printKORE") and function{}(),
   // with no sort parameter (printSym, read by h1Sym and hookArgs), or K's own {Sort} declaration at each
   // instance (section 16, KDPARAM, silentParamHook), where the head's one value is read by printHeadAt
   // (section 16, beside oneValueAt's readers) from the same value. One without function{}() keeps the
@@ -19658,8 +19687,8 @@ module KORE-NATIVE
   //     definedness, hRest (rule t468-log-string-rest), as at [t468-foreign-rest].
   // The value is the same at every string, so the argument is not read as a literal: it must be one
   // element (valuesIn), else valuesIn's answer stops the run (hargsStop); an argument with no value
-  // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is eqTicket's
-  // (hookBy). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
+  // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is hookBy's
+  // (HOOKEQP3: the hook's value where it decides one, else eqTicket). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
   // The alternative, a probe (MUTATIONS.toml): t524-returnsunit-unit-probe-taken, returnsUnit read as
   // stating .K, t524 (5)'s step most open to reversal; t468's readings closure-none and any-member at
   // t468-log-string-rest (t468-closure-none-taken-logstring, t468-any-member-taken-logstring).
@@ -19765,7 +19794,7 @@ module KORE-NATIVE
   // syntax Foo ::= JSON beside it; each keeps the ticket.
   //   The argument must be one element (valuesIn), else valuesIn's answer stops the run; an argument
   // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
-  // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
+  // hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket). The value is stated whether or not a one-value fact is written (t475 (2), the
   // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
   // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null, c1880-kdjsoninj-injected-converted.
   syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
@@ -20095,7 +20124,7 @@ module KORE-NATIVE
   // decoded by decodeLit): one that is no \dv keeps argTicket (an unnamed value among them, whose datum,
   // and so whether it is written in valid JSON, no sentence names), and a \dv with no literal is held;
   // an argument with no value leaves none (hookApp at argNone); a sentence of the text that applies the
-  // symbol is eqTicket's (hookBy).
+  // symbol is hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket).
   //   A text whose JSON sort has constructors or subsorts of its own (jsonExtended): t475 (7) sets both
   // hooks aside there and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A subsort from a
   // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn, which
@@ -20123,7 +20152,7 @@ module KORE-NATIVE
   syntax HArgs ::= hargsS2j(Bool)               [symbol(hargsS2j)]   // the one argument a String literal; whether it is written in valid JSON
                  | s2jArgs(Facts, KorePatterns) [function, total, symbol(s2jArgs)]
                  | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // String2JSON set aside in the text; the argument read
-  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))), argsOf(At, Vs))
+  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))), argsOf(At, Sy, Vs))
   // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
   // subsort-only text (jsonSubOwn).
   syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
@@ -21179,10 +21208,22 @@ module KORE-NATIVE
   // the four or "" for none. A constant symbol either of whose marks names one of the four is read
   // here (constMark); one neither of whose marks names one is t495's and t357's foreign value, left to
   // argOf's owise (hargsNoDv, KK-WAVE0-S2-BYTES-ENUM), as t790 (10) leaves it.
+  //   The constant is read so only where its declared result sort is no domain's (enumSorted: a
+  // sort with no hook attribute, as K's Endianness and Signedness are, which domainSort admits at
+  // those places, below). A symbol's id and symbol'Kywd' are names, not semantic facts (k-rust-a8's
+  // ruling of 2026-12-10 on c4900, lane N3S3: t790 reads by declared sort): a constant declared at a
+  // sort hooked INT.Int (or any other domain) denotes an element of that domain's carrier
+  // (kk:t405-hook-attribute [ruling.kore] (3)), whatever its id, and is read as any argument of that
+  // sort is (argOf). Before N3S3 the constant was read at any sort
+  // (native/controls/c4900-covctrl-bytesowise-get-enum-index). Alternative: mutation
+  // t790-declared-sort-unread, the constant read at any sort again.
   rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
     requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
-  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOf(At, F), idKw(symString(F))), A)
-    requires isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))) [priority(40)]
+  rule [t790-declared-sort]: argIn(At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOf(At, F), idKw(symString(F))), A)
+    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))
+  syntax Bool ::= enumSorted(Map, KoreSort) [function, total, symbol(enumSorted)]   // attributes, the constant's declared result sort
+  rule enumSorted(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookOf(At, N) ==String ""
+  rule enumSorted(_, _) => false [owise]
   syntax HArgs ::= enumArg(HVal, HArgs) [function, total, symbol(enumArg)]
   rule enumArg(V:HVal, hargs(L)) => hargs(ListItem(V) L)
   rule enumArg(_, A) => A [owise]
@@ -21413,23 +21454,38 @@ module KORE-NATIVE
   //   arity and sorts of hookSig's), each argument read by argsOf, a \dv at a hooked sort as that
   //   sort's literal (litOf by domainSort): hBytes at BYTES.Bytes, hInt at INT.Int. bIntDom (the MInt
   //   variants, through bMInt) passes mintInts of a list that passed msig: each MInt item an hInt, so
-  //   the Int variant's shape. One reading puts another value in such a list: argOf's constant rule
-  //   (kk:t790-hook-constant-recognition, enumArg) reads a nullary application whose symbol'Kywd' or id
-  //   names an Endianness or Signedness constant as that constant at any sort, so a text declaring
-  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules.
-  //   native/controls/c4900-covctrl-bytesowise-get-enum-index reaches bGetDom's [owise] so, through
-  //   enumArg: a constant declared LblbigEndianBytes at a sort hooked INT.Int and passed as get's
-  //   index, bGetDom(ListItem(hBytes(..)) ListItem(hEnum("bigEndianBytes"))) (COVCTRL). Mutant
-  //   bytesowise-get-owise-dropped (that [owise] narrowed to .List) is recorded in MUTATIONS.toml as a
-  //   precision-only survivor: the narrowed rule leaves a stuck run where kore.k answers the ticket,
-  //   both no value. No text of the corpus reaches the other five predicates' [owise], and no mutant
-  //   is written for them.
+  //   the Int variant's shape. Until N3S3 one reading put another value in such a list: argOf's
+  //   constant rule (kk:t790-hook-constant-recognition, enumArg) read a nullary application whose
+  //   symbol'Kywd' or id names an Endianness or Signedness constant as that constant at any sort, and
+  //   native/controls/c4900-covctrl-bytesowise-get-enum-index reached bGetDom's [owise] so (COVCTRL).
+  //   Since N3S3 the constant is read so only at a declared sort that is no domain's (rule
+  //   t790-declared-sort), which no place of these hooks is, so no text reaches any of the six
+  //   [owise] rules; each stays so that the predicate is total. Mutant bytesowise-get-owise-dropped
+  //   is retired as unreachable (MUTATIONS.toml), and no mutant is written for the other five.
   // bSubstrDom: its two rules above, at (hBytes, hInt, hInt), partition B, E and S's length.
   rule bSubstrDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)
   rule [t177-get-stated-no-value]: bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2NoneStated requires I <Int 0 orBool I >=Int lengthBytes(S)
   // bGetDom: its two rules, at (hBytes, hInt), partition I; another shape is BYTESOWISE's (above).
   rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]
+  // BYTES.get at the empty Bytes and an index that is no literal (k-rust-a8's ruling of 2026-12-10 on
+  // c4900, lane N3S3, extending KDHOURS2's reading of an unnamed argument): K's text states get's
+  // absence at every index of a Bytes of length 0 (kk:t177-bytes-valid-index: no integer is a valid
+  // index there), so the application at that Bytes is empty at every element of the index's carrier,
+  // and an application at a set of arguments is the union of its values at their elements: empty,
+  // whatever the index denotes, one integer no sentence names, several, or none. So the no value the
+  // text states (hNoValueStated, as rule t177-get-stated-no-value gives it at a literal index, read
+  // against a written one-value sentence of get by hookNoValueIn) holds at any index, named or not.
+  // Read where the arguments are not all literals (hargsNoDv, or hargsUnnamed where the index is an
+  // H1 hook's unnamed value) and the first is the empty Bytes literal; a Bytes argument that is no
+  // literal, or of another length, keeps its answer. Alternative: mutation t177-get-empty-any-index-unread.
+  syntax HArgs ::= getArgs(String, Map, Map, KorePatterns, HArgs) [function, total, symbol(getArgs)]   // the hook, attributes, symbols, the arguments, as read
+                 | "hargsGetEmpty" [symbol(hargsGetEmpty)]   // BYTES.get at the empty Bytes, its index no literal
+  rule [t177-get-empty-any-index]: getArgs(H, At, Sy, `kore'Patterns`(B:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)), A) => hargsGetEmpty
+    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)
+     andBool argsOf(At, Sy, `kore'Patterns`(B, .KorePatterns)) ==K hargs(ListItem(hBytes(.Bytes)))
+  rule getArgs(_, _, _, _, A) => A [owise]
+  rule hookBy(true, _, R:KoreSort, hargsGetEmpty) => encodeH(R, hNoValueStated)
   rule bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2In
     requires 0 <=Int I andBool I <Int lengthBytes(S) andBool 0 <=Int V andBool V <=Int 255
   rule [t177-update-stated-no-value]: bUpdateDom(ListItem(hBytes(S)) ListItem(hInt(I)) ListItem(hInt(V))) => h2NoneStated
@@ -22953,8 +23009,8 @@ module KORE-NATIVE
   // read another answer, and the head's Why stays oneValueWhy's. oneValueWhy cannot carry it: it
   // reads a symbol, never its arguments, and the fact holds at the point alone. As for the
   // concatenation's guard, a written sentence wins: where one states F's one value oneValueWhy
-  // gives noWhy first (headGuard's first rule); where a sentence applies F, hookApp refuses it
-  // (eqTicket, hookBy) before any value is computed, and every term valuesIn and stepValuesIn read
+  // gives noWhy first (headGuard's first rule); where a sentence applies F, hookApp answers an
+  // unnamed value's eqTicket (hookBy: HOOKEQP3 passes only a value the hook decides, which hUnnamed is not), and every term valuesIn and stepValuesIn read
   // in a run is a value the evaluation built, so no application of such an F at the point reaches
   // this case. A concatenation hook (the guard's Bool true) never answers hUnnamed, so the two
   // cases are apart by that Bool.
@@ -29284,8 +29340,9 @@ module KORE-NATIVE
   // evaluated before a branch is chosen, and an undefined condition gives no value, never the
   // third argument. The branch is chosen by rule at the condition's Bool literal (t405 [ruling.kore]
   // (3), litOf), true or false; a condition that is no \dv answers the hooks' argTicket, a \dv with
-  // no Bool literal their litTicket, and a sentence of the text that applies F their eqTicket, as at
-  // every hook (plainHook, tested where the three have values, as hookApp does). The value is the
+  // no Bool literal their litTicket, and a sentence of the text that applies F their eqTicket
+  // (plainHook, tested where the three have values; not HOOKEQP3's, which is hookBy's: the value is
+  // a branch's, which may be an unnamed element a sentence names). The value is the
   // branch's value as it is: no domain's write-back. An instance that fails the test keeps
   // ticketParam (its value is kk:t207-hook-result-sort's point); so does F in a left side. In an
   // equation's premise or right side F is applied as at the start, as every hook is since INTB2
@@ -29710,7 +29767,7 @@ module KORE-NATIVE
   // The value: the hook's value is none the text states, so the arguments are read only for having
   // one value each (valuesInAll), and the application's one value is its written one-value fact at
   // the instance (oneValueAt, as mintParamAt's unnTotal reads it). A sentence applying F keeps
-  // eqTicket, as at hookBy.
+  // eqTicket (HOOKEQP3 is hookBy's alone; at this site it is not yet audited).
   syntax EvRes ::= noWidthAt(Ctx, Map, KorePattern, EvArgs)     [function, total, symbol(noWidthAt)]
                  | noWidthBy(Bool, String, KoreSort, Bool, Why) [function, total, symbol(noWidthBy)]
   syntax HVal ::= noWidthValue(String, Bool) [function, total, symbol(noWidthValue)]
@@ -30113,7 +30170,7 @@ module KORE-NATIVE
   // test per instance (t454 (2)) where the instance's sorts are the library's (substitution.md:95-96):
   // (S, KItem, KItem) : S for substOne, (S, M) : S for substMany, M a Map sort as section 12's
   // collSortIs reads one (substApp). There, where no sentence of the text applies F (plainHook; else
-  // eqTicket, as at every hook), the arguments are evaluated (one with no value leaves none,
+  // eqTicket, not HOOKEQP3's, which is hookBy's: the value may hold an unnamed element a sentence names), the arguments are evaluated (one with no value leaves none,
   // kk:t10-fn-innermost) and the value is t476's:
   //   - The KVar of T[A / B] is B, and A the KItem put in its place (t476 (6), registry default
   //     variable-last; rule t476-variable-last). The keys of T[M] are M's keys, each with its value

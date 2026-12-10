@@ -9020,14 +9020,18 @@ misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken 
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
 
-# COVCTRL (2026-12-04): BYTESOWISE's [owise] of bGetDom removed (kore.k, the BYTES domains, the comment after [t177-substr-stated-no-value]).
-[[mutation]]
-id = "bytesowise-get-owise-dropped"
-misunderstanding = "BYTESOWISE (a8 Q72 (a), 2026-12-04): bGetDom, a total predicate, is given a value only at the signature's shape (hBytes, hInt), as if argOf put no other value in BYTES.get's argument list. Against argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg), which reads a nullary application whose id names an Endianness or Signedness constant as that constant at any sort, so a text declaring such a constant at a sort hooked INT.Int and passing it as get's index reaches bGetDom at (hBytes, hEnum); there no domain of the hook applies and the text states no value and no absence, and kore.k answers h2Open(ticketUnbuilt()), unsupported(\"KK-WAVE0-S2-UNBUILT\"). A regression mutant, not a reading. The edit narrows that [owise] to the empty list, which leaves bGetDom without a value at every other list of another shape (kink-flow refuses an edit that removes the sentence: structure-changed). Reach: native/controls/c4900-covctrl-bytesowise-get-enum-index (go => c(get(emp, n)), n declared LblbigEndianBytes at N; its end by meaning the empty finals list under t03's applied-blocks; kore.k's ticket under FLOW.toml's expectation waiver). Measured once (COVCTRL, kink-flow d3137a3b2b run --only this --full --program c4900): not-killed-on-selection, outcome unknown, the mutant's indeterminate leaf at depth 29 holding bGetDom(ListItem(hBytes(b\"\")) ListItem(hEnum(\"bigEndianBytes\"))), the application whose [owise] the edit narrows, so c4900 reaches it; c4900 counts towards no kill while its expectation is waived. Survivor, needs killer (precision-only: removal yields a stuck run where kore.k answers a ticket, both no value, never a wrong value; k-rust-a8's Q1 of 2026-12-04): c4900's expectation protects the rule meanwhile, and the end-of-project pass decides retirement, with njcount-kept-dropped as precedent"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = "rule bGetDom(_) => h2Open(ticketUnbuilt()) [owise]"
-  replace = "rule bGetDom(.List) => h2Open(ticketUnbuilt()) [owise]"
+# bytesowise-get-owise-dropped (COVCTRL, 2026-12-04: BYTESOWISE's [owise] of bGetDom narrowed to the
+# empty list) is retired as unreachable (N3S3, 2026-12-10; k-rust-a8's ruling on c4900: retire it if
+# closing c4900 leaves bGetDom's owise unreached). bGetDom is applied only at hookValue's BYTES.get row
+# and at bIntDom's (the MInt variant). hookValue's rows are applied at a passing signature alone
+# (h1Sym's sigPasses: Bytes and Int places), and each argument is read by argsOf: a \dv at a hooked
+# sort as that sort's literal (litOf by domainSort: hBytes, hInt), anything else no literal
+# (hargsNoDv), and since N3S3 a BYTES Endianness or Signedness constant only where its declared sort
+# is no domain's (rule t790-declared-sort), which neither place of get is: a constant there is
+# declared at the place's hooked sort in a well-sorted text. bIntDom passes mintInts of a list that
+# passed msig, each item an hInt. The one reach of the owise, c4900's hEnum at the index, was
+# argOf's constant rule read at any sort; c4900 now reaches its end {} by rule
+# t177-get-empty-any-index. So no list of another shape reaches bGetDom, and the edit changes no run.
 
 # C10READS2 (2026-12-04): the one-point exists's search stopped at the body's own operands, no descent into a nested \and (kore.k, the classifier wtCl, rule c10reads2-nojunk-onepoint-nested).
 [[mutation]]
@@ -9707,3 +9711,27 @@ misunderstanding = '''N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]):
 file = "kore.k"
 find = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,'''
 replace = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,'''
+
+[[mutation]]
+id = "hookeq-p3-guard-kept"
+misunderstanding = '''N3S3 (kore.k section 9, rule [hookeq-p3-hook-decides]; k-rust-a8's ruling of 2026-12-10 on c4141): a hooked symbol F that a sentence of the text applies is given its hook's value only once kore.k decides the sentence agrees with the hook, else the eqTicket, as if that agreement were a fact a ground step needs. Against kk:t405-hook-attribute (A) and kk:t193-hook-eq-user: the hook gives F its value at every argument in every model, and the sentence is a premise beside it, so where the sentence is false of the hook the text has no model and any value is vacuously sound (OBLIGATIONS.md T3); whether it agrees is P3. The mutant answers KK-WAVE0-S2-HOOK-EQ at native/controls/c4141-readand-hook-eq-right-and-top, whose end is c(false, true). [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [hookeq-p3-hook-decides]: hookBy(false, H, R:KoreSort, A:HArgs) => hookDecided(H, hookBy(true, H, R, A))'''
+replace = '''  rule [hookeq-p3-hook-decides]: hookBy(false, H, _:KoreSort, _:HArgs) => evStop(unsupported(eqTicket(H)))'''
+
+[[mutation]]
+id = "t790-declared-sort-unread"
+misunderstanding = '''N3S3 (kore.k section 15, rule [t790-declared-sort]; k-rust-a8's ruling of 2026-12-10 on c4900): a constant whose id or symbol'Kywd' names one of BYTES' Endianness or Signedness constants read as that constant whatever its declared sort, as if a symbol's name were a semantic fact. Against kk:t405-hook-attribute [ruling.kore] (3): a constant declared at a sort hooked INT.Int denotes an integer, whatever its id. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant reads n as hEnum("bigEndianBytes") and answers KK-WAVE0-S2-UNBUILT (bGetDom's owise) against the end {}. [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))'''
+replace = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))))'''
+
+[[mutation]]
+id = "t177-get-empty-any-index-unread"
+misunderstanding = '''N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]; k-rust-a8's ruling of 2026-12-10 on c4900, extending KDHOURS2): BYTES.get at the empty Bytes and an index that is no literal left to the argument ticket, as if its value depended on which integer the index is. Against kk:t177-bytes-valid-index: no integer is a valid index of a Bytes of length 0, so get there is empty at every element of the index's carrier, and an application at any argument is the union of its values at the argument's elements. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant answers KK-WAVE0-S2-HOOK-ARG against the end {}. [premise: hooks]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
+replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
