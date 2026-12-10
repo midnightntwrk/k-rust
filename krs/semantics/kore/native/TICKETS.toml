@@ -943,9 +943,9 @@ prose = "With v outside -128..127 it is kk:t459-memset-empty-off-range's and kk:
 # that take an MInt argument since e1's krust-bytes-mint-hooks (main 7170951b0a), so inside the Int
 # variant's domain at the integers kk:t538-bytes-mint-signedness's decided default unsigned reads
 # (rule t538-bytes-mint-unsigned) kore.k applies the host's MInt hook (bMIntCall; controls c800 to
-# c805); their functions are removed. lengthMInt never had a row: it is not read, its MInt being its
-# result, whose width no argument carries and no entry rules from a KORE sort (t454 (6)); it answers
-# the gate's KK-WAVE0-S2-HOOK.
+# c805); their functions are removed. lengthMInt never had a row: its MInt is its result, whose
+# width no argument carries; since WIDTHNAME kore.k reads that width from the result sort's name
+# under kk:t800-mint-kore-width's decided by-name (rule t800-result-width-by-name).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"
