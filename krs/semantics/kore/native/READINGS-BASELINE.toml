@@ -715,6 +715,13 @@ strict = false
 "kk:t850-rangemap-foreign-range-results#any-member" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
 "kk:t850-rangemap-foreign-range-results#closure-none" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
 "kk:t850-rangemap-foreign-range-results#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
+# ENTRIES5 (DEEPREVIEW K114, Q26 (b) carried to IO.logString): kore.k reads t851's point at rule
+# t851-log-string-rest (DEFAULTS.toml); t851-closure-none-taken and t851-any-member-taken (renamed from
+# t468's logstring mutants) take the alternatives, killed by c4000 and c4001 by meaning; kink.lock
+# records no kill of either yet.
+"kk:t851-io-log-string-not-total#any-member" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
+"kk:t851-io-log-string-not-total#closure-none" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
+"kk:t851-io-log-string-not-total#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }

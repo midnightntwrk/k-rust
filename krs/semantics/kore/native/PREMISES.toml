@@ -1176,8 +1176,8 @@ t499-mint-rest-probe-taken = ["hooks"]
 t500-ashr-logical-probe-taken = ["hooks"]
 t497-not-as-negation-probe-taken = ["hooks"]
 t524-returnsunit-unit-probe-taken = ["hooks"]
-t468-closure-none-taken-logstring = ["defaults"]
-t468-any-member-taken-logstring = ["defaults"]
+t851-closure-none-taken = ["defaults"]
+t851-any-member-taken = ["defaults"]
 # UNSTATED: string2token's held application at a function{}() symbol with no one value written
 # replaced by the missing fact's ticket (kk:t423-unstated-fact-conditional-end (5); t244 (5)).
 unstated-tok-at-most-ticket = ["ends"]

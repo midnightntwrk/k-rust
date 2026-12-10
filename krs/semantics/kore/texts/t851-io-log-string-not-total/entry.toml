@@ -1,0 +1,86 @@
+id = "t851-io-log-string-not-total"
+kind = "text"
+family = "kequal"
+subject = '''Whether #log(String) (IO.logString), where a text declares it function and not total with no one-value fact written, has a value at an argument; here #log("hello"). K's own declaration is total, and what K's text states of its value there is kk:t524-io-log-string's; which entry takes the point at a declaration without total is DEEPREVIEW Q26 (b)'s, carried to IO.logString (k-rust-a8, 2026-12-12, cluster K114).'''
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t524-io-log-string"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2678 (K 7.1.337)", quote = "  syntax K ::= #log(value: String) [function, total, hook(IO.logString), impure, returnsUnit, symbol(#log)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md.
+(1) What K's text states of IO.logString. Its paragraph says that strings "can also be logged" and what such logging is on two implementations of K (2672-2675): an effect of a run. It names no value of #log at any string, and .K is stated of #logToFile and of #trace, not of #log (2662-2664, 2681-2683; kk:t524-io-log-string (2)-(4)). At K's own declaration the value exists at every string by the attributes alone: function and total together state exactly one value at every argument (2678; user_manual.md:540-551; kk:t524-io-log-string (1), (5)). No sentence of the paragraph states that a value exists, and none states that one is absent.
+(2) A text's own declaration without total. A text may declare a symbol with hook{}("IO.logString") at K's signature (String) : K, function{}() and not total{}(), with no sentence of its own that states an application's value or its existence (no functional axiom, no other one-value fact). The hook attribute states the library operation's value only where K's text states it (kk:t405-hook-attribute A), and where K's text says nothing of an argument it states nothing there (B). By (1) K's text states no value of #log at any string, so the attribute adds no sentence at any argument (kk:t405-hook-attribute [ruling.kore] (2)), and total, the one source of existence at K's own declaration, is not written. function{}() states at most one value at each argument (user_manual.md:540-544; kk:t405-hook-attribute (5)). So in each model each application is one element of K or nothing, the same at every occurrence at one argument.
+(3) The route. kk:t405-hook-attribute (14) routes a hook K's text describes nowhere. IO.logString is described: the paragraph of 2672-2675 is its own, stating an effect and no value (kk:t524-io-log-string (2)). So (14) does not reach it, and by kk:t405-hook-attribute B ("The per-hook points stay in their own entries") the point is taken here.
+What the text does not determine.
+(4) So at a text's IO.logString declared function and not total, with no one-value fact written, each application is an application of a hooked function, not total, at which no sentence states a value and no sentence states one value. Whether it has a value is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID, and which kk:t792-kreflection-sort-getsymbol, kk:t793-string-category-results and kk:t850-rangemap-foreign-range-results take at further hooks; here it is the same point at one more hook, taken by this entry. The readings are taken over: closure-none, no value at any argument; any-member, one K at each argument, the same at every occurrence, unnamed; rest, either per interpretation. Under none of them is a K named.
+(5) The step most open to reversal is (1)'s, that the paragraph states no existence. Were "Strings can also be logged via the logging mechanisms available to the backend" (2672) read as stating that #log(S) has a value at every string, K's text would state any-member's answer by a sentence wherever IO.logString is declared a function, and this entry would be settled at one unnamed K, as kk:t741-kreflection-unparsekore reads "Takes a K term and converts it to a string" for #unparseKORE. The sentence's subject is the logging, which the next two sentences describe as text written to standard error or a log message created (2673-2675), not the operator's value, so it is not read so here.
+(6) Scope: IO.logString at a declaration with no sort parameter, with function{}(), and with neither total{}() nor a written one-value fact. With either, the application is one K no sentence names (kk:t296-total-silent-hook (1), (3)), as kk:t524-io-log-string states at K's own declaration. A declaration without function{}() or with sort parameters is not this entry's. The entry has no [ruling.kore]. Read: domains.md 2640-2700, as kk:t524-io-log-string reads it.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2672-2675 (K 7.1.337)"
+quote = '''Strings can also be logged via the logging mechanisms available to the backend.
+On the LLVM backend, this just means logging the text to standard error. On the
+Haskell backend, a log message of type InfoUserLog is created with the
+specified text.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2678 (K 7.1.337)"
+quote = "  syntax K ::= #log(value: String) [function, total, hook(IO.logString), impure, returnsUnit, symbol(#log)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[reading]]
+name = "closure-none"
+statement = "IO.logString, declared function and not total with no one-value fact, has no value at any argument, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "#log(\"hello\") denotes nothing."
+consequence = "A rule whose right side applies it gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "IO.logString, declared function and not total with no one-value fact, has one K at each argument S, the same at every occurrence, which the text does not name."
+answer = "#log(\"hello\") is some K, none named, the same at every occurrence."
+consequence = "A rule whose right side applies it has a successor holding a K the text does not determine."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation IO.logString, declared function and not total with no one-value fact, has no value or one K at each argument S, the same at every occurrence, as that interpretation gives."
+answer = "#log(\"hello\") is, per interpretation, nothing or one K."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no K is ever named, and the application's definedness is left to each interpretation."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at one further hook, as kk:t792-kreflection-sort-getsymbol's, kk:t793-string-category-results's and kk:t850-rangemap-foreign-range-results's are at theirs, and it is decided by this entry's own registry row, log-string-not-total-results. IO.logString is impure, and its paragraph describes an effect of a run, which is no value."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k reads IO.logString at a declaration with no sort parameter and function{}() (kore.k section 11, LOGSTRING, logStrSym) and answers this point's default at rule t851-log-string-rest (logStrValue(false) => hRest): where no one-value fact of the symbol is written, the application is the residual of unknown definedness, rest's. Rule t524-log-string-unnamed answers the declaration with a one-value fact. Before ENTRIES5 (DEEPREVIEW K114) the rule carried t468's label, t468-log-string-rest, routed by kk:t405-hook-attribute (14), and its default was row random-and-uuid-results. native/controls/c4000-hook-t524-log-string-rest and native/controls/c4001-hook-t468-log-string-defined meet the point; the mutations t851-closure-none-taken and t851-any-member-taken take the other two readings, c4000 the first's killer and c4001 the second's."
+
+[default]
+parameter = "log-string-not-total-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''A text's IO.logString declared function and not total, with no one-value fact written, has no sentence stating a value, a single value or the absence of one at any string: K's text says that strings are logged, an effect of a run, and names no value of #log (domains.md:2672-2675; kk:t524-io-log-string (2)), and at K's own declaration the value's existence comes from total alone, which this declaration does not write (kk:t851-io-log-string-not-total (1), (2)). So in each model each application is one element of K or none, and every value of K is consistent with the text, as is none. Under rest the application stands as written, a residual whose definedness each interpretation fixes: it denotes exactly the values the application has in each model, and adds no sentence the text does not write. closure-none adds that there is none at every string, which no sentence states, and would give a rule whose right side logs a string no successor; any-member adds that one exists at every string, the existence K's own declaration gets from total, which this declaration omits (kk:t851-io-log-string-not-total (5)). A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["IO.logString"]

@@ -20655,16 +20655,18 @@ module KORE-NATIVE
   //     kk:t296-total-silent-hook (1), (3)): the unnamed application, hUnnamed (rule
   //     t524-log-string-unnamed);
   //   none stated, the symbol a function: at most one value, and the text's own declaration does not
-  //     say it has one, so whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute
-  //     (14)), decided rest by the registry row random-and-uuid-results: a residual of unknown
-  //     definedness, hRest (rule t468-log-string-rest), as at [t468-foreign-rest].
+  //     say it has one, so whether it has one is kk:t468-rand-uuid-results's point, which
+  //     kk:t851-io-log-string-not-total takes at IO.logString (DEEPREVIEW Q26 (b), carried to IO.logString
+  //     by k-rust-a8, 2026-12-12, K114: the hook is described, so kk:t405-hook-attribute (14) does not
+  //     route it), decided rest by its registry row log-string-not-total-results: a residual of unknown
+  //     definedness, hRest (rule t851-log-string-rest), which denotes exactly the application's values.
   // The value is the same at every string, so the argument is not read as a literal: it must be one
   // element (valuesIn), else valuesIn's answer stops the run (hargsStop); an argument with no value
   // leaves none (hookApp at argNone); a sentence of the text that applies the symbol is hookBy's
   // (HOOKEQP3: the hook's value where it decides one, else eqTicket). A declaration with sort parameters, or without function{}(), keeps the gate's ticket.
   // The alternative, a probe (MUTATIONS.toml): t524-returnsunit-unit-probe-taken, returnsUnit read as
-  // stating .K, t524 (5)'s step most open to reversal; t468's readings closure-none and any-member at
-  // t468-log-string-rest (t468-closure-none-taken-logstring, t468-any-member-taken-logstring).
+  // stating .K, t524 (5)'s step most open to reversal; t851's readings closure-none and any-member at
+  // t851-log-string-rest (t851-closure-none-taken, t851-any-member-taken).
   // Controls: c1121-world-t524-log-remove-unnamed, c4000-hook-t524-log-string-rest,
   // c4001-hook-t468-log-string-defined (go => c(lg("A")), c(X) => d: d conditioned on lg("A")),
   // c4002-hook-t524-log-string-dotk-declared (the probe's killer: dotk{}() declared, so .K is writable).
@@ -20685,7 +20687,7 @@ module KORE-NATIVE
   rule hookUnnamedBy(_, hargsLogStr(B)) => logStrValue(B) ==K hUnnamed   // its head's one value (section 12)
   syntax HVal ::= logStrValue(Bool) [function, total, symbol(logStrValue)]
   rule [t524-log-string-unnamed]: logStrValue(true) => hUnnamed
-  rule [t468-log-string-rest]: logStrValue(false) => hRest
+  rule [t851-log-string-rest]: logStrValue(false) => hRest
 
   // ---------------------------------------------------------------- JSONK: JSON.json2string at the terms of K's JSON sort
   //
