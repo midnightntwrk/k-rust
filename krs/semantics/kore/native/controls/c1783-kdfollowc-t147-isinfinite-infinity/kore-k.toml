@@ -29,10 +29,15 @@
 #   rest each is the Bool the equation gives at the value an interpretation gives the token, which the
 #   text does not name. c is a constructor, go's rule has no requires, and c-terms are no left side, so
 #   the one successor is final (kk:t06-final-configuration), and the c-term differs between the readings.
-#   So the end rests on both points: t144's readings part it, the comparisons being written in the text
-#   at the tokens, and t147's part it as the readings of the same comparisons at isInfinite's equation.
-#   The strict open set names both, the full dependency set (DECISIONS 2026-12-10, "A strict end's open
-#   set is the full dependency set"): open on kk:t144-float-comparisons and kk:t147-float-defined-ops.
+#   Each point parts the end with the other at its default. With both at ends the end is
+#   {c(true, true)} (below). With t147 at ends and t144 at rest, the comparisons the text writes at the
+#   tokens are each the Bool at the value an interpretation gives the token, so the c-term is not named:
+#   the end is open. With t144 at ends and t147 at rest, t147's rest reads the comparisons of isInfinite's
+#   equation, which here is isInf's, as t144's rest reads them, and the end is open again. (kore.k
+#   computes both points by one labelled rule, and this control kills both of its mutations,
+#   t144-rest-taken and t147-rest-taken: native/DEFAULTS.toml, FOLLOWC.) So the strict open set names both,
+#   the full dependency set (DECISIONS 2026-12-10, "A strict end's open set is the full dependency set"):
+#   open on kk:t144-float-comparisons and kk:t147-float-defined-ops.
 #   The end under the registry's decided defaults ends (parameters float-isinfinite-at-infinity-tokens
 #   and float-infinity-token-order, kcore/open-points.toml). Infinity names the value above every other
 #   Float value, so Infinity >Float M is true and the disjunction is true; -Infinity the value below every
