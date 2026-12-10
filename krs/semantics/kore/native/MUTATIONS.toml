@@ -299,24 +299,48 @@ misunderstanding = "an alias sentence's left side and right side are not checked
   find = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), aliasesFail(names(So, Sy), Ss))"
   replace = "=> modCheck(declsUndeclared(So, Ss), C &&C checkPatterns(names(So, Sy), axiomPatternsOf(Ss)) &&C aliasBodiesCheck(names(So, Sy), Ss, B), false)"
 
-# t691-zero-operand-accepted-taken is retired by construction (AUDIT4; k-rust-a8's rule of 2026-12-01:
-#   a ticket answer is never a kill; its one kill, c1914-kdt691-assoc-no-operand, was kore.k's refusal
-#   naming kk:t691-assoc-chain against the mutant's KK-WAVE0-S2-ASSOC). Its edit made rule
-#   [t691-no-operand-invalid] drop chainOfNone, so check 2b (assocNoOperandIn) never holds and a text
-#   with a \left-assoc or \right-assoc of no operand in an axiom, a claim or an alias's side goes on.
-#   Read against kore.k: 2b searches exactly the patterns the eager validity checks read, in every
-#   module, attributes in neither. Past 2b such a chain is read only by sortOf (section 2), whose
-#   rules at no operand answer unsorted(partial(KK-WAVE0-S2-ASSOC)), and sortOf is consumed as AUDIT3
-#   read it for the alias heads (below): checkAt/checkAny in checkPatterns (every axiom and claim
-#   pattern, every module), aliasBody (bodyCheck(unsorted) adds KK-VALIDITY-UNDECIDED-4C), the alias
-#   sentence's 4a-4d (an operandless chain in a left side's argument list fails 4a: kk:t419's
-#   refusal), the start's sortChecked and lazyRead (a start is not searched by 2b in kore.k either).
-#   So the mutant's verdict is kore.k's with the 2b refusal replaced by a partial at the chain: a
-#   fault elsewhere in the text dominates it (&&C) and the mutant refuses naming that fault, which
-#   stands in the same text beside t691's (either is right: k-rust-a8's ruling (3) on ASSOCSTR), or
-#   the partial reaches verdict(partial(T)) and answers a ticket before any run. No value, no model or
-#   refusal by meaning tells it from kore.k. Its PREMISES.toml row and its READINGS-BASELINE.toml
-#   [code_mutant] row went with it.
+[[mutation]]
+id = "t419-alias-left-head-unchecked"
+misunderstanding = "kk:t419-alias-sentence (3)'s first case is not taken: an alias sentence alias g{V1, ..., Vk}(A1, ..., An) : R where L := P whose left side L is not the alias at its declared parameters (its head another name, h{}(X), or its sort arguments not V1, ..., Vk) is read as g's definition, its left side's head and sort arguments unread (against t419 (3) and reason (3): 4b compares L's arguments with the declaration of the alias, which reads L as the alias's own application at its declared parameters; a8's ruling Q41). The edit is rule [t419-alias-left-head], which holds of every left side. c5872-t419-alias-left-other-head kills it (alias g(S) : S where h(X:S) := X:S, go => r(g(a)), r(a) => done: {done} against refused t419)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t419-alias-left-head]: lhsHead(F:KoreSymbolId, Vs:KoreSortVars, G:KoreSymbolId, Ss:KoreSorts) => F ==K G andBool sortsAreVars(Vs, Ss)'''
+  replace = '''rule [t419-alias-left-head]: lhsHead(_:KoreSymbolId, _:KoreSortVars, _:KoreSymbolId, _:KoreSorts) => true'''
+
+# t691-zero-operand-accepted-taken was retired by construction (AUDIT4; k-rust-a8's rule of 2026-12-01:
+#   a ticket answer is never a kill): its edit dropped check 2b's search, so that a chain of no operand
+#   answered the reader's ticket KK-WAVE0-S2-ASSOC in place of kore.k's refusal naming
+#   kk:t691-assoc-chain. Since lane T691 (a8's rulings Q36 and Q37) there is no check 2b: the test is
+#   sortOf's, per module in its scope (rule [t691-no-operand-invalid], noneSort), its fault noOperand
+#   ranked after undeclared and before ill, so that t691 stands after t417 and before t412
+#   (kk:t414-duplicate-declaration reason (5)). Re-read against that kore.k, an edit that gives the
+#   ticket at a binary head is still no kill at any program (c1914-kdt691-assoc-no-operand answers the
+#   ticket under it), so it stays retired. Two edits do part an end, and are written below or here:
+#   t691-zero-operand-written-application-taken, the chain read as the written application foo(),
+#   whose missing arguments fail 1b's number (ill, refused naming t412 at c1914). An edit that drops
+#   the new arity test (binaryHead), so that a chain of no operand at any head is noOperand, is no
+#   mutant: at a head that is not binary what the construct stands for is unstated (t691 (3)(a)), its
+#   ticket is the only answer kore.k may give, and a ticket is never a kill; at a head with no
+#   declaration headCheck's undeclared outranks noOperand, so the edit changes no answer there. It is
+#   recorded here, unmutated (it names no reading id, so it is no UNMUTATED.toml row).
+#   t691-written-head-unread-taken (below) takes away writtenHead at a head of another arity, the one
+#   place a ticket could stand in a stated 1a, 2 or 3 fault's place (a8's ruling Q40).
+
+[[mutation]]
+id = "t691-zero-operand-written-application-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(f) is not taken: \\left-assoc{}(foo()) and \\right-assoc{}(foo()) at a symbol foo declared binary are read as the written application foo(), whose missing arguments fail condition 1b's number, so the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(f) and (2): the construct stands for its chain, a fold of no operand at a binary head has no value and no sort, and 1b is read of the chain's applications, of which there are none). The edit is rule [t691-no-operand-invalid], which answers ill. c1914-kdt691-assoc-no-operand kills it (go => r(\\left-assoc{}(p()), a): refused t691 against refused t412)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-no-operand-invalid]: noneSort(Ns, F:KoreSymbolId, Ss:KoreSorts) => unsorted(noOperand &&C headCheck(Ns, F, Ss))'''
+  replace = '''rule [t691-no-operand-invalid]: noneSort(Ns, F:KoreSymbolId, Ss:KoreSorts) => unsorted(ill &&C headCheck(Ns, F, Ss))'''
+
+[[mutation]]
+id = "t691-written-head-unread-taken"
+misunderstanding = "kk:t691-assoc-chain (2) and (3)(a) are taken only at a binary head: at a symbol or an alias of another arity than two the chain's written head is not read by conditions 1a, 2 and 3, the construct answering its ticket alone, so that beside a later entry's fault the text is refused naming that later entry (against t691 (2), (3)(a): 1a, 2 and 3 are read of the written head at every head, whatever the construct stands for; a8's rulings Q38 and Q40: a refusal names the first entry the text is stated to fail). The edit is rule [t691-written-head-read], which answers pass. c5873-t691-nonbinary-head-param-count-alias kills it (\\left-assoc{}(u{S}(a)) at u(S) : S with no sort parameter, and an alias failing 4c: refused t412 against refused t419)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-written-head-read]: writtenHead(Ns, noBinHead, F:KoreSymbolId, Ss:KoreSorts) => headCheck(Ns, F, Ss)'''
+  replace = '''rule [t691-written-head-read]: writtenHead(_, noBinHead, _:KoreSymbolId, _:KoreSorts) => pass'''
 
 [[mutation]]
 id = "t691-one-operand-written-application-taken"

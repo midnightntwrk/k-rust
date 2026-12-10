@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c5871-t691-start-no-operand (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5871-T691-START-NO-OPERAND"
+argument = '''
+The text, K-shaped: c1914-kdt691-assoc-no-operand's, with its one rewrite axiom go => r(a, a), so that
+no sentence holds the chain: sorts S and R, constructors p(S, S) : S, a : S, go : R and r(S, S) : R,
+with kompile's one-value, injectivity, no-confusion and no-junk axioms. The start is
+r(\left-assoc{}(p()), a).
+Validity of the text. No name is declared twice, no sentence uses a sort variable it does not list or
+binds a variable at two sorts, there is no import, every sort of a symbol sentence is declared, and
+every pattern of an axiom applies declared symbols at their declared arguments. The text is valid.
+The start. \left-assoc{}(p()) folds p, a symbol declared binary in the module's scope, over no
+operand: it stands for no pattern and has no sort (kk:t691-assoc-chain (1)(f)). A start holding one
+is in kk:t463-start-not-valid-pattern's class (its (5), case 6; a8's ruling Q37): it is no pattern of
+the module's signature at any sort and denotes nothing, so the request has no answer, and the text
+stays valid, the start being no sentence of it (t463 (4)). The end is
+refused("kk:t463-start-not-valid-pattern").
+What this control tells. Reading the operandless construct in the start as a construct not read gives
+the ticket KK-WAVE0-S2-ASSOC, kore.k's answer before lane T691; reading it as some unit of p, or as
+\bottom, gives a final, or no final; refusing the text names t691 against a valid text.
+'''
+
+[[end]]
+refused = "kk:t463-start-not-valid-pattern"

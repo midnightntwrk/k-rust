@@ -237,15 +237,15 @@ module KORE-NATIVE
   //      two modules of one name (5);
   //   2. kk:t418-variable-binding: a sort variable used in a sentence and not in its list (1a), a
   //      binder's variable at another sort than one of its free occurrences (pattern condition 5);
-  //   2b. kk:t691-assoc-chain: a \left-assoc or \right-assoc whose application has no argument in a
-  //      pattern of an axiom, a claim or an alias's two sides (t691 (1)(f): a fold of no operand
-  //      is no valid pattern);
   //   3. kk:t415-import-order: an import of a module that does not appear earlier in the text
   //      (none, a later one, the module itself), or an import after another sentence (6a, 6b);
   //   4. kk:t416-undeclared-in-scope: a symbol or alias sentence whose argument or result sort has
   //      no declaration in its module's scope (2b);
   //   5. kk:t417-undeclared-use: a symbol or alias applied, or a sort named, in a pattern with no
   //      declaration in its module's scope (pattern condition 3);
+  //   5b. kk:t691-assoc-chain: a \left-assoc or \right-assoc of no operand whose head is a symbol or
+  //      an alias declared binary in its module's scope, in a pattern of an axiom, a claim or an
+  //      alias's two sides (t691 (1)(f): a fold of no operand at a binary head is no valid pattern);
   //   6. kk:t412-ill-sorted-application: a pattern failing condition 1a, 1b, 2 or 4 in its
   //      module's scope (an axiom's, a claim's, an alias's right side);
   //   7. kk:t419-alias-sentence: an alias sentence whose left side is not of distinct variables of
@@ -254,24 +254,32 @@ module KORE-NATIVE
   // Each condition is decided only on a text that meets those it presupposes. Every later one
   // reads a name's declaration or a variable's binding, each of which is one only when names are
   // unique (1). Neither 1 nor 2 reads a declaration or a scope; 2 is a property of one sentence and
-  // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
-  // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
-  // the applications whose declarations 2b does not need; it stands beside 2, the other condition
-  // decided of a sentence's patterns without a scope, where kk:t414-duplicate-declaration (5) names it (Q30). A module's scope is computed through its imports, and it is
+  // comes after the definition-wide 1. A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
-  // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
+  // 4 checks. 5b reads whether a chain's head is declared binary in scope, which 5 decides, and it
+  // decides that the construct stands for no application, which 6's conditions are read of; so it
+  // stands after 5 and before 6, where kk:t414-duplicate-declaration (5) names it (a8's ruling Q36,
+  // revising Q30, which had it beside 2 on the premise that (1)(f) reads no declaration). 5, 5b and
+  // 6 are decided together, per module, in the module's scope (checkModules), and the verdict ranks
+  // their faults (Check: undeclared, then noOperand, then ill). A pattern's conditions 1, 2 and 4
+  // read "its declaration" (6 needs 5). An alias's
   // right side has a sort to compare with the declared one only when it is a valid pattern (7
   // needs 5 and 6). Within one entry the cases its statement argues to have no meaning come
   // before those that would have a definite theory (in 2, condition 1a before 5), so that within
   // an entry a fault of form only never stands in place of one of meaning; the answer is the
-  // entry's id either way.
+  // entry's id either way. A construct whose failure of a condition is unstated (a string literal
+  // operand, kk:t751-string-literal-pattern (5); a chain at a head that is not binary, beyond its
+  // written head's 1a, 2 and 3, kk:t691-assoc-chain (3)(a)) is passed over: it leaves partial(T),
+  // and the refusal names the first entry the text is stated to fail (kk:t414-duplicate-declaration
+  // reason (5), a8's ruling Q40), 7 included. So no partial(T) may stand where a construct's own
+  // stated fault (3, 1a, 1b, 2) is: the written head of a chain at a head that is not binary is
+  // read by 1a, 2 and 3 (writtenHead, section 5, 6).
 
   syntax KItem ::= rawChecked(Bool, KoreAttrs, KoreModules, KorePattern, KoreId) [symbol(rawChecked)]   // checks 0 and 0b together (rawChar)
                  | rawClassed(Bool)                           [symbol(rawClassed)]   // one of them fails: does 0 (nonAsciiChar)
                  | namesChecked(Bool, KoreModules, KoreId)    [symbol(namesChecked)]
                  | bindingsChecked(Bool, KoreModules, KoreId) [symbol(bindingsChecked)]
-                 | assocChecked(Bool, KoreModules, KoreId)    [symbol(assocChecked)]
                  | importsChecked(Bool, KoreModules, KoreId)  [symbol(importsChecked)]
                  | modulesChecked(ModCheck, KoreModules, KoreId) [symbol(modulesChecked)]
 
@@ -302,11 +310,6 @@ module KORE-NATIVE
   rule <k> bindingsChecked(true, _, _) => .K </k>
        <answer> _ => refused(variableBinding()) </answer>
   rule <k> bindingsChecked(false, Ms:KoreModules, M:KoreId)
-        => assocChecked(assocNoOperandIn(Ms), Ms, M) </k>
-
-  rule <k> assocChecked(true, _, _) => .K </k>
-       <answer> _ => refused(assocChain()) </answer>
-  rule <k> assocChecked(false, Ms:KoreModules, M:KoreId)
         => importsChecked(importsMisordered(Ms, .Set), Ms, M) </k>
 
   rule <k> importsChecked(true, _, _) => .K </k>
@@ -318,39 +321,51 @@ module KORE-NATIVE
        <answer> _ => refused(undeclaredInScope()) </answer>
   rule <k> modulesChecked(modCheck(false, undeclared, _), _, _) => .K </k>
        <answer> _ => refused(undeclaredUse()) </answer>
+  rule <k> modulesChecked(modCheck(false, noOperand, _), _, _) => .K </k>
+       <answer> _ => refused(assocChain()) </answer>
   rule <k> modulesChecked(modCheck(false, ill, _), _, _) => .K </k>
        <answer> _ => refused(illSorted()) </answer>
   rule <k> modulesChecked(modCheck(false, C, true), _, _) => .K </k>
        <answer> _ => refused(aliasSentence()) </answer>
-    requires C =/=K undeclared andBool C =/=K ill
+    requires C =/=K undeclared andBool C =/=K noOperand andBool C =/=K ill
   rule <k> modulesChecked(modCheck(false, C, false), Ms:KoreModules, M:KoreId)
         => read(visit(modulesOf(Ms), ListItem(M), scope(.Set, .Set, pass, .List)), C) </k>
-    requires C =/=K undeclared andBool C =/=K ill
+    requires C =/=K undeclared andBool C =/=K noOperand andBool C =/=K ill
 
   // ---------------------------------------------------------------- verdicts
   //
   // A Check is the verdict on the patterns of a part of the text: pass (valid, and every construct
-  // read), undeclared (a pattern uses a name with no declaration in scope, kk:t417), ill (a pattern
-  // fails condition 1a, 1b, 2 or 4, kk:t412), or partial(T) (no condition fails, but a construct of
-  // ticket T was not read). A failing part makes the whole text fail, whatever else it holds
-  // (kk:t412-ill-sorted-application, [ruling] (2): the text has no meaning, not the one sentence),
-  // and undeclared comes before ill ("the order of the checks", 5 and 6). Of two partial reasons a
-  // construct's ticket wins over KK-WAVE0-L2 (it names a construct, the other a name), and of two
-  // construct tickets the lesser: the verdict does not depend on the order of sentences.
+  // read), undeclared (a pattern uses a name with no declaration in scope, kk:t417), noOperand (a
+  // \left-assoc or \right-assoc of no operand at a head declared binary in scope, kk:t691 (1)(f)),
+  // ill (a pattern fails condition 1a, 1b, 2 or 4, kk:t412), or partial(T) (no condition fails, but
+  // a construct of ticket T was not read). A failing part makes the whole text fail, whatever else
+  // it holds (kk:t412-ill-sorted-application, [ruling] (2): the text has no meaning, not the one
+  // sentence), and undeclared comes before noOperand, and noOperand before ill ("the order of the
+  // checks", 5, 5b and 6). Of two partial reasons a construct's ticket wins over KK-WAVE0-L2 (it
+  // names a construct, the other a name), and of two construct tickets the lesser: the verdict does
+  // not depend on the order of sentences.
 
   syntax Check ::= "pass"          [symbol(pass)]
                  | "undeclared"    [symbol(undeclared)]
+                 | "noOperand"     [symbol(noOperand)]
                  | "ill"           [symbol(ill)]
                  | partial(String) [symbol(partial)]
 
   syntax Check ::= Check "&&C" Check [function, total, left, symbol(andCheck)]
   rule pass        &&C C           => C
   rule undeclared  &&C _           => undeclared
+  rule noOperand   &&C undeclared  => undeclared
+  rule noOperand   &&C pass        => noOperand
+  rule noOperand   &&C noOperand   => noOperand
+  rule noOperand   &&C ill         => noOperand
+  rule noOperand   &&C partial(_)  => noOperand
   rule ill         &&C undeclared  => undeclared
+  rule ill         &&C noOperand   => noOperand
   rule ill         &&C pass        => ill
   rule ill         &&C ill         => ill
   rule ill         &&C partial(_)  => ill
   rule partial(_)  &&C undeclared  => undeclared
+  rule partial(_)  &&C noOperand   => noOperand
   rule partial(_)  &&C ill         => ill
   rule partial(T)  &&C pass        => partial(T)
   rule partial(T1) &&C partial(T2) => partial(T1)
@@ -662,39 +677,6 @@ module KORE-NATIVE
   rule allBindersAgree(.List) => true
   rule allBindersAgree(ListItem(P:KorePattern) L) => bindersAgree(P) andBool allBindersAgree(L)
 
-  // ---------------------------------------------------------------- 2b. a chain of no operand (kk:t691)
-  //
-  // \left-assoc{}(foo()) and \right-assoc{}(foo()) fold foo over no operand. The syntax gives the
-  // construct no unit, and with no operand there is no sort for the pattern to take, so it is no
-  // valid pattern and a text holding one is no valid KORE text (kk:t691-assoc-chain (1)(f)). The
-  // grammar admits the form (<patterns> may be empty), so kore-syntax.k reads it. Every pattern of
-  // an axiom, a claim and an alias's two sides is searched, at any depth; attributes are not
-  // patterns of the theory. The start is not searched here: a start holding one is not a valid
-  // pattern of the theory (kk:t463-start-not-valid-pattern's class), and sortOf answers the construct's ticket
-  // there.
-  syntax Bool ::= assocNoOperandIn(KoreModules)        [function, total, symbol(assocNoOperandIn)]
-                | sentencesNoOperand(KoreSentences)    [function, total, symbol(sentencesNoOperand)]
-                | sentenceNoOperand(KoreSentence)      [function, total, symbol(sentenceNoOperand)]
-                | patNoOperand(KorePattern)            [function, total, symbol(patNoOperand)]
-                | patsNoOperand(List)                  [function, total, symbol(patsNoOperand)]
-                | chainOfNone(KorePattern)             [function, total, symbol(chainOfNone)]
-  rule assocNoOperandIn(.KoreModules) => false
-  rule assocNoOperandIn(`kore'Module`(_:KoreId, Ss:KoreSentences, _:KoreAttrs) Ms:KoreModules)
-    => sentencesNoOperand(Ss) orBool assocNoOperandIn(Ms)
-  rule sentencesNoOperand(.KoreSentences) => false
-  rule sentencesNoOperand(S:KoreSentence Ss:KoreSentences) => sentenceNoOperand(S) orBool sentencesNoOperand(Ss)
-  rule sentenceNoOperand(alias `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where L:KoreApp := P:KorePattern _:KoreAttrs)
-    => patNoOperand(L) orBool patNoOperand(P)
-  rule sentenceNoOperand(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) => patNoOperand(P)
-  rule sentenceNoOperand(`kore'Claim`(_:KoreSortVars, P:KorePattern, _:KoreAttrs)) => patNoOperand(P)
-  rule sentenceNoOperand(_:KoreSentence) => false [owise]
-  rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))
-  rule patsNoOperand(.List) => false
-  rule patsNoOperand(ListItem(P:KorePattern) L) => patNoOperand(P) orBool patsNoOperand(L)
-  rule chainOfNone(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) )) => true
-  rule chainOfNone(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) )) => true
-  rule chainOfNone(_:KorePattern) => false [owise]
-
   // ---------------------------------------------------------------- 3. imports (kk:t415)
   //
   // Each import names a module that appears earlier in the text (kore-syntax.md:317): one the text
@@ -904,7 +886,13 @@ module KORE-NATIVE
 
   // ---------------------------------------------------------------- 7. alias sentences (kk:t419)
   //
-  // In an alias sentence alias g{Vs}(A1, ..., An) : R where g{..}(X1, ..., Xm) := P (kore-syntax.md:310-314):
+  // In an alias sentence alias g{Vs}(A1, ..., An) : R where L := P, L an application of X1, ..., Xm
+  // (kore-syntax.md:310-314):
+  //   4b  L is g{Vs}(X1, ..., Xm), the alias at its declared sort parameters, in order: 4b compares
+  //       L's arguments with the declaration of the alias, which reads L as the alias's own
+  //       application (kk:t419-alias-sentence (3), its first case; a8's ruling Q41). A left side of
+  //       another head, or at other sort arguments, fails it ([t419-alias-left-head]); a sort
+  //       argument that is a variable the sentence does not list is t418's, read first (2);
   //   4a  the Xi are variables, of distinct names;
   //   4b  m is n, and each Xi is of the sort Ai;
   //   4c  P is of sort R (that P is a valid pattern is 5 and 6);
@@ -919,10 +907,13 @@ module KORE-NATIVE
                 | lhsVars(List, List, Set)               [function, total, symbol(lhsVars)]  // the Xi, the Ai, the names so far
                 | lhsVarAt(VarAt, KoreSort, Set, List, List) [function, total, symbol(lhsVarAt)]
                 | resultIs(SortOf, KoreSort)             [function, total, symbol(resultIs)]
+                | lhsHead(KoreSymbolId, KoreSortVars, KoreSymbolId, KoreSorts) [function, total, symbol(lhsHead)]  // the alias's name and parameters, L's head and sort arguments
+                | sortsAreVars(KoreSortVars, KoreSorts)  [function, total, symbol(sortsAreVars)]
   rule aliasesFail(_, .KoreSentences) => false
   rule aliasesFail(Ns, S:KoreSentence Ss:KoreSentences) => aliasFails(Ns, S) orBool aliasesFail(Ns, Ss)
-  rule aliasFails(Ns, alias _:KoreHead ( As:KoreSorts ) : R:KoreSort where `kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns) := P:KorePattern _:KoreAttrs)
-    => notBool lhsVars(patList(Xs), sortList(As), .Set)                 // 4a, 4b
+  rule aliasFails(Ns, alias `kore'Head`(F:KoreSymbolId, Vs:KoreSortVars) ( As:KoreSorts ) : R:KoreSort where `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns) := P:KorePattern _:KoreAttrs)
+    => notBool lhsHead(F, Vs, G, Ss)                                     // 4b, L's head
+       orBool notBool lhsVars(patList(Xs), sortList(As), .Set)         // 4a, 4b
        orBool notBool resultIs(sortOf(Ns, P), R)                        // 4c
        orBool notBool freeVars(P, .Set) <=Set patSet(Xs)                // 4d
   rule aliasFails(_, _:KoreSentence) => false [owise]
@@ -939,6 +930,10 @@ module KORE-NATIVE
   rule lhsVarAt(_, _, _, _, _) => false [owise]
   rule resultIs(sorted(S:KoreSort, _), R:KoreSort) => S ==K R
   rule resultIs(unsorted(_), _) => true
+  rule [t419-alias-left-head]: lhsHead(F:KoreSymbolId, Vs:KoreSortVars, G:KoreSymbolId, Ss:KoreSorts) => F ==K G andBool sortsAreVars(Vs, Ss)
+  rule sortsAreVars(.KoreSortVars, .KoreSorts) => true
+  rule sortsAreVars(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => V ==K S andBool sortsAreVars(Vs, Ss)
+  rule sortsAreVars(_, _) => false [owise]
 
   // ---------------------------------------------------------------- sort parameters
   //
@@ -1147,7 +1142,15 @@ module KORE-NATIVE
   rule sortOf(Ns, \dv { S:KoreSort } ( _:KoreString )) => sorted(S, sortKnown(Ns, S))
   // Syntactic sugar (kk:t691-assoc-chain), by the number of operands. The chain's application is no
   // application of its symbol at its own arity, so its 1b is never read of the written application.
-  //   None: no valid pattern (t691 (1)(f)), refused before (check 2b); its ticket keeps sortOf total.
+  //   None: at a symbol or an alias declared binary in scope, no valid pattern, of no sort
+  //     (t691 (1)(f)): noOperand, which the verdict ranks after undeclared and before ill (5b; a8's
+  //     ruling Q36), so that the head's own undeclared sort argument is t417's and a wrong count of
+  //     them is still t691's. At a head with no declaration the written head fails condition 3
+  //     (t691 (3)(b): t417); at a symbol or an alias of another arity, (1)(f) does not hold, what the
+  //     construct stands for is unstated (t691 (3)(a)), and it answers the construct's ticket beside
+  //     its written head's 1a, 2 and 3 (noneSort, writtenHead). A start holding a chain of no operand
+  //     at a binary head is no valid pattern (t691 (1)(f); kk:t463-start-not-valid-pattern (5), case
+  //     6; a8's ruling Q37): noOperand reaches the start's sortChecked, which refuses it naming t463.
   //   One: the construct stands for its operand, at the operand's sort (t691 (1)(e)), where the head
   //     is a symbol or an alias declared binary, read at its written sort arguments (assocHead; an
   //     alias since KDT691ALIAS, by (1)(d) and (3)(a), which treat the two heads alike). Where the
@@ -1167,19 +1170,55 @@ module KORE-NATIVE
   //     fails condition 1a, 2 or 3 as the written application does, and the chain's sort answers
   //     that fault (chainSort). At a symbol or an alias of another arity (t691 (3)(a), unstated),
   //     the chain is not read and only its operands are checked.
+  //   At every number of operands the written head is read by conditions 1a, 2 and 3 (t691 (2),
+  //   (3)(a); a8's ruling Q38): at a binary head assocHead reads them already (binHead or bareHead),
+  //   and at a head of another arity writtenHead adds them beside the ticket, so that the ticket
+  //   never stands where a stated fault of the written head is (a8's ruling Q40: a partial is passed
+  //   over by the refusal, and would let a later entry, t419, be named in that fault's place).
   // The three shapes of the operand list are written apart, so no two rules overlap.
-  rule sortOf(_, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
-    => unsorted(partial(ticketAssoc()))
+  rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, .KorePatterns) ))
+    => noneSort(Ns, F, Ss)
   rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
-    => oneSort(Ns, assocHead(Ns, F, Ss), P)
+    => withCheck(oneSort(Ns, assocHead(Ns, F, Ss), P), writtenHead(Ns, assocHead(Ns, F, Ss), F, Ss))
   rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
-    => chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps)))
-  rule sortOf(_, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
-    => unsorted(partial(ticketAssoc()))
+    => withCheck(chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps))), writtenHead(Ns, assocHead(Ns, F, Ss), F, Ss))
+  rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, .KorePatterns) ))
+    => noneSort(Ns, F, Ss)
   rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
-    => oneSort(Ns, assocHead(Ns, F, Ss), P)
+    => withCheck(oneSort(Ns, assocHead(Ns, F, Ss), P), writtenHead(Ns, assocHead(Ns, F, Ss), F, Ss))
   rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
-    => chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps)))
+    => withCheck(chainSort(Ns, assocHead(Ns, F, Ss), chainOf(\right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))) )), `kore'Patterns`(P, `kore'Patterns`(Q, Ps))), writtenHead(Ns, assocHead(Ns, F, Ss), F, Ss))
+
+  // A chain of no operand (t691 (1)(f), (3)): at a head declared binary in scope, a symbol or an
+  // alias of two arguments (binaryHead: assocHead gives binHead, or bareHead at a declared head whose
+  // written sort arguments fail), no valid pattern; elsewhere the construct's ticket, beside the
+  // written head's 1a, 2 and 3 (headCheck), whose condition 3 answers a head with no declaration.
+  syntax SortOf ::= noneSort(Names, KoreSymbolId, KoreSorts) [function, total, symbol(noneSort)]
+  syntax Bool ::= binaryHead(Names, KoreSymbolId, KoreSorts) [function, total, symbol(binaryHead)]
+  rule [t691-no-operand-invalid]: noneSort(Ns, F:KoreSymbolId, Ss:KoreSorts) => unsorted(noOperand &&C headCheck(Ns, F, Ss))
+    requires binaryHead(Ns, F, Ss)
+  rule noneSort(Ns, F:KoreSymbolId, Ss:KoreSorts) => unsorted(partial(ticketAssoc()) &&C headCheck(Ns, F, Ss))
+    requires notBool binaryHead(Ns, F, Ss)
+  rule binaryHead(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts) => F in_keys(Sy) andBool assocHead(names(So, Sy), F, Ss) =/=K noBinHead
+
+  // The written head's conditions 1a, 2 and 3 (t691 (2)): its name has a declaration in scope (3),
+  // its sort arguments are as many as the declaration's parameters (1a), and each is a sort of the
+  // scope at its arity (2, 3; sortsKnown). writtenHead adds them where assocHead has not read them,
+  // at a head of another arity than two ([t691-written-head-read]).
+  syntax Check ::= writtenHead(Names, AssocHead, KoreSymbolId, KoreSorts) [function, total, symbol(writtenHead)]
+                 | headCheck(Names, KoreSymbolId, KoreSorts)            [function, total, symbol(headCheck)]
+                 | paramsAgree(KItem, KoreSorts)                        [function, total, symbol(paramsAgree)]   // F's entry, ..
+  rule [t691-written-head-read]: writtenHead(Ns, noBinHead, F:KoreSymbolId, Ss:KoreSorts) => headCheck(Ns, F, Ss)
+  rule writtenHead(_, _, _, _) => pass [owise]
+  rule headCheck(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts) => undeclared &&C sortsKnown(names(So, Sy), Ss)   // 3
+    requires notBool F in_keys(Sy)
+  rule headCheck(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts) => paramsAgree(Sy:Map [ F ] orDefault F, Ss) &&C sortsKnown(names(So, Sy), Ss)
+    requires F in_keys(Sy)
+  rule paramsAgree(sym(Vs:KoreSortVars, _, _, _), Ss:KoreSorts) => ill requires varCount(Vs) =/=Int sortCount(Ss)   // 1a
+  rule paramsAgree(ali(Vs:KoreSortVars, _, _), Ss:KoreSorts) => ill requires varCount(Vs) =/=Int sortCount(Ss)      // 1a
+  // An entry that is no SymDecl is reached by no text (the writer invariant beside readSentence):
+  // the head's sorts are still checked.
+  rule paramsAgree(_, _) => pass [owise]
 
   // The chain a construct of two or more operands stands for (t691 (1)(a), (b)), its head applied at
   // its written sort arguments at every application: \left-assoc{}(F(P1, P2, ..., Pn)) is
@@ -8096,9 +8135,10 @@ module KORE-NATIVE
   rule <k> sortChecked(unsorted(partial(T)), _) => .K </k>
        <answer> _ => unsupported(T) </answer>
   // The start fails a validity condition of a pattern against the declarations in $MODULE's scope,
-  // as sortOf reads them (undeclared or ill: pattern conditions 3, 1a, 1b, 2 and 4), with no
-  // construct ticket beside it (a construct not read leaves the start's validity unknown, and
-  // answers its ticket, above). kk:t463-start-not-valid-pattern (settled): such a start is no
+  // as sortOf reads them (undeclared or ill: pattern conditions 3, 1a, 1b, 2 and 4; or noOperand, a
+  // chain of no operand at a head declared binary, kk:t691-assoc-chain (1)(f), t463 (5)'s case 6,
+  // a8's ruling Q37), with no construct ticket beside it (a construct not read leaves the start's
+  // validity unknown, and answers its ticket, above). kk:t463-start-not-valid-pattern (settled): such a start is no
   // pattern of the module's signature at any sort and denotes nothing in any model of its theory
   // ((2), (5)); it is not a start that denotes the empty set ((3)), and the fault is the request's,
   // not the text's ((4)). The request is refused naming the entry ((7)), after the text's verdict and
@@ -26412,9 +26452,25 @@ module KORE-NATIVE
                  | bodyCheck(SortOf)                      [function, total, symbol(bodyCheck)]
                  | validity4c(Check)                      [function, total, symbol(validity4c)]
                  | constructsOf(Check)                    [function, total, symbol(constructsOf)]
+                 | leftNone(Names, KorePattern)           [function, total, symbol(leftNone)]
+                 | leftNones(Names, List)                 [function, total, symbol(leftNones)]   // a List of KorePattern
   rule aliasBodiesCheck(_, .KoreSentences, _) => pass
-  rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences, B:Bool)
-    => aliasBody(Ns, P, B) &&C aliasBodiesCheck(Ns, Ss, B)
+  rule aliasBodiesCheck(Ns, alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where L:KoreApp := P:KorePattern _:KoreAttrs Ss:KoreSentences, B:Bool)
+    => aliasBody(Ns, P, B) &&C leftNone(Ns, L) &&C aliasBodiesCheck(Ns, Ss, B)
+  // An alias's left side is condition 4's, not a pattern of the theory (patternsOf; a8's ruling Q41),
+  // so the pattern conditions do not read it, and a chain in it fails 4a, its arguments being
+  // variables (t419). But a chain of no operand at a head declared binary in scope is no valid
+  // pattern wherever the text holds it (kk:t691-assoc-chain (1)(f)), and t691 comes before t419
+  // (kk:t414-duplicate-declaration reason (5)), so the left side is searched for one, at any depth.
+  // At a head that is not declared binary, (1)(f) does not hold, and nothing but 4a is stated.
+  rule leftNone(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, .KorePatterns) )) => noOperand
+    requires binaryHead(Ns, F, Ss)
+  rule leftNone(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, .KorePatterns) )) => noOperand
+    requires binaryHead(Ns, F, Ss)
+  rule leftNone(Ns, P:KorePattern) => leftNones(Ns, subPatterns(P)) [owise]
+  rule leftNones(_, .List) => pass
+  rule leftNones(Ns, ListItem(P:KorePattern) L) => leftNone(Ns, P) &&C leftNones(Ns, L)
+  rule leftNones(Ns, ListItem(_) L) => leftNones(Ns, L) [owise]
   // A right side that is a string literal standing alone (kk:t751-string-literal-pattern (5), e5's
   // sentence at dd24cf4fdb): whether it fails 4c or falls outside it is unstated, with no reading,
   // as at a literal operand (conditions 4 and 1b). The third argument says whether the alias's
@@ -26455,6 +26511,7 @@ module KORE-NATIVE
   // instance); a fault there is no case any rule builds.
   rule constructsOf(undeclared) => partial(ticketUnbuilt())
   rule constructsOf(ill) => partial(ticketUnbuilt())
+  rule constructsOf(noOperand) => partial(ticketUnbuilt())
   rule constructsOf(C) => C [owise]
 
   // The axioms of $MODULE's scope with every alias application read (judge), the verdict on what
@@ -26647,6 +26704,7 @@ module KORE-NATIVE
   syntax Bool ::= faulty(Check) [function, total, symbol(faulty)]
   rule faulty(undeclared) => true
   rule faulty(ill) => true
+  rule faulty(noOperand) => true
   rule faulty(_) => false [owise]
   rule startExp(_, Ad, P:KorePattern) => expd(P) requires Ad ==K .Map
   rule startExp(Ns, Ad, P:KorePattern) => expd(P) requires Ad =/=K .Map andBool faulty(checkAny(Ns, P))

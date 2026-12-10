@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c5873-t691-nonbinary-head-param-count-alias
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5873-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS"
+argument = '''
+The text, K-shaped: sorts S and R, constructors a : S, u(S) : S, go : R, r(S) : R and done : R, with
+kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias k() : R where k() := a, never
+applied. Two rewrite axioms: go => r(\left-assoc{}(u{S}(a))) and r(a) => done. u is declared with one
+argument and no sort parameter; the chain's head is written with one sort argument, S.
+Two faults, each stated. The alias's right side a is a valid pattern of sort S, and the alias declares
+the result sort R, so the text fails 4c (kk:t419-alias-sentence (3)). The chain's head u is not binary,
+so what the construct stands for is unstated (kk:t691-assoc-chain (3)(a)), but its written head is still
+read by conditions 1a, 2 and 3 ((2), (3)(a); a8's ruling Q38): u{S} gives u one sort argument where its
+declaration has none, so the text fails condition 1a (kk:t412-ill-sorted-application (3)), whatever the
+construct stands for.
+The order. The text fails no condition that comes before t412 in kk:t414-duplicate-declaration reason
+(5)'s order: no name is declared twice, the axioms use no sort variable and bind none, there is no
+import, every sort of a symbol or alias sentence is declared, every symbol and sort named is declared,
+and the chain has an operand. The refusal names the first entry the text is stated to fail, an entry
+whose failure is unstated being passed over (a8's ruling Q40), and t412 comes before t419. The end is
+refused("kk:t412-ill-sorted-application").
+What this control tells. Leaving the written head of a chain at a head that is not binary unread, as
+kore.k did before lane T691, makes the chain a construct not read (KK-WAVE0-S2-ASSOC); beside the alias's
+fault the text is then refused naming kk:t419-alias-sentence, a later entry than the first one it is
+stated to fail.
+'''
+
+[[end]]
+refused = "kk:t412-ill-sorted-application"

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5871-t691-start-no-operand.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: c1914-kdt691-assoc-no-operand's, with its one rewrite axiom go => r(a, a), so that
+#   no sentence holds the chain: sorts S and R, constructors p(S, S) : S, a : S, go : R and r(S, S) : R,
+#   with kompile's one-value, injectivity, no-confusion and no-junk axioms. The start is
+#   r(\left-assoc{}(p()), a).
+#   Validity of the text. No name is declared twice, no sentence uses a sort variable it does not list or
+#   binds a variable at two sorts, there is no import, every sort of a symbol sentence is declared, and
+#   every pattern of an axiom applies declared symbols at their declared arguments. The text is valid.
+#   The start. \left-assoc{}(p()) folds p, a symbol declared binary in the module's scope, over no
+#   operand: it stands for no pattern and has no sort (kk:t691-assoc-chain (1)(f)). A start holding one
+#   is in kk:t463-start-not-valid-pattern's class (its (5), case 6; a8's ruling Q37): it is no pattern of
+#   the module's signature at any sort and denotes nothing, so the request has no answer, and the text
+#   stays valid, the start being no sentence of it (t463 (4)). The end is
+#   refused("kk:t463-start-not-valid-pattern").
+#   What this control tells. Reading the operandless construct in the start as a construct not read gives
+#   the ticket KK-WAVE0-S2-ASSOC, kore.k's answer before lane T691; reading it as some unit of p, or as
+#   \bottom, gives a final, or no final; refusing the text names t691 against a valid text.
+
+[inputs]
+DEF = { "$file" = "c5871-t691-start-no-operand.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5871-T691-START-NO-OPERAND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t463-start-not-valid-pattern\\\"\",\"String\"))" } }]

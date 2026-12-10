@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5872-t419-alias-left-other-head.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S and R, constructors a : S, h(S) : S, go : R, r(S) : R and done : R, with
+#   kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias g(S) : S whose sentence is
+#   alias g(S) : S where h(X:S) := X:S. Two rewrite axioms: go => r(g(a)) and r(a) => done. The start is go.
+#   Validity. No name is declared twice, no sentence uses a sort variable, no binder binds a variable at two
+#   sorts, there is no import, every sort of a symbol or alias sentence is declared, and every pattern of an
+#   axiom, and the alias's right side, applies declared symbols and aliases at their declared arguments.
+#   The alias sentence's left side is h(X:S): one variable, of the alias's one argument sort S (4a, and 4b
+#   read of its variables alone); its right side X:S is of the declared result sort S (4c), with no free
+#   variable but X:S (4d). But the left side is not the alias g at its declared parameters: its head is h.
+#   Condition 4b compares the left side's arguments with the declaration of the alias, which reads the left
+#   side as the alias's own application at its declared sort parameters, so a left side of another head
+#   fails it (kk:t419-alias-sentence (3), its first case; a8's ruling Q41). No entry before t419 in
+#   kk:t414-duplicate-declaration reason (5)'s order reads the left side's head: the left side is condition
+#   4's, not a pattern of the theory. The text is no valid KORE definition, and the request is refused
+#   naming kk:t419-alias-sentence. The end is refused("kk:t419-alias-sentence").
+#   What this control tells. Reading the sentence as g's definition, its left side's head not read (kore.k
+#   before lane T691), makes g(a) stand for a: go => r(a), r(a) => done, the end {done}. Reading it as an
+#   equation on h writes an axiom no sentence holds.
+
+[inputs]
+DEF = { "$file" = "c5872-t419-alias-left-other-head.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5872-T419-ALIAS-LEFT-OTHER-HEAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t419-alias-sentence\\\"\",\"String\"))" } }]

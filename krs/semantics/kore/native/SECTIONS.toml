@@ -36,10 +36,6 @@ name = "2. variable bindings (kk:t418)"
 first_line = 586
 
 [[section]]
-name = "2b. a chain of no operand (kk:t691)"
-first_line = 643
-
-[[section]]
 name = "3. imports (kk:t415)"
 first_line = 676
 
