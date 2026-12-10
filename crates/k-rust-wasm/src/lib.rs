@@ -9,7 +9,8 @@ use std::{collections::BTreeMap, path::Path};
 use k_rust::{
     backend::{
         Backend, BackendOptions, ExecuteRequest, ImplicationRequest, ObservedRequest,
-        PatternRequest, ProveRequest, SearchPatternRequest, SearchRequest, deserialize_request,
+        PatternRequest, ProveRequest, SearchPatternRequest, SearchRequest, SimplifyRequest,
+        deserialize_request,
     },
     builtin::embedded,
     definition::{checks::check_definition, json as definition_json},
@@ -651,7 +652,7 @@ impl WasmBackend {
     }
 
     pub fn simplify(&mut self, options: &str) -> Result<String, JsError> {
-        let request = deserialize_backend_request::<PatternRequest>(options).map_err(js_error)?;
+        let request = deserialize_backend_request::<SimplifyRequest>(options).map_err(js_error)?;
         self.inner.simplify_json(request).map_err(js_error)
     }
 

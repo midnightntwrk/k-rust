@@ -21,8 +21,12 @@
 // It judges kore.k by what its definition computes, never by its text: the compiled definition is
 // loaded into krust's backend through the binding (`createBackend`), and for each hook string H of
 // the probe set the applications `undClass(H)` and `undescribedHook(H)` are evaluated there
-// (`Backend.simplify`). The terms are typed KORE JSON whose head symbols and argument sort are taken
-// from the definition's own declarations (`KoreDefinition.sentences`, by the K `symbol` name), with H
+// (`Backend.simplify`, in default mode: a step that rests on a reading of an open parameter, such as
+// `undClass(H) ==K undNone` at a true comparison, which holds only where `undNone` denotes one element,
+// kk:t400-ctor-functional's `one-value`, takes the reading's default as krust's default-mode run of
+// kore.k takes it, and the readings taken are printed; a plain simplification, in no reading scope,
+// leaves such a step unevaluated). The terms are typed KORE JSON whose head symbols and argument
+// sort are taken from the definition's own declarations (`KoreDefinition.sentences`, by the K `symbol` name), with H
 // as the `\dv`'s value, so nothing is spelled as text here; results are read back as KAST
 // (`RunnableDefinition.koreToKast`) and compared by the binding (`kastFirstDifference`).
 //   kore.k's set, as measured, is { H in the probe set | undClass(H) is not undNone }. Each H must
@@ -53,9 +57,11 @@
 // that part is no library name itself. Each result must be the Bool true or false (else exit 2). The
 // same limit holds: a `true` rule on a string outside these probes is not seen.
 //
-// Output: the probe count, the measured sets and N1's, and each difference by direction. Exit 0 when
-// the sets are equal or without --check; with --check, 1 on a difference; 2 on a usage error, a file
-// it cannot read or refuses (as n1.ts refuses it), or a result that is not one of the values above.
+// Output: the probe count, the readings the evaluations took, the measured sets and N1's, and each
+// difference by direction. Exit 0 when the sets are equal or without --check; with --check, 1 on a
+// difference; 2 on a usage error, a file it cannot read or refuses (as n1.ts refuses it), a result
+// that is not one of the values above, or an evaluation that stops at an open point it takes no
+// reading of (the binding's `simplify` throws there).
 // No K or KORE text is handled here: the binding reads every text.
 
 import { createRequire } from "node:module";
@@ -164,11 +170,17 @@ const trueKast = b.kastToken("true", "Bool");
 const falseKast = b.kastToken("false", "Bool");
 const same = (x: unknown, y: unknown) => b.kastFirstDifference(x, y) === null;
 
+// Every reading of an open parameter the evaluations took, as `parameter=reading`.
+const readingsTaken = new Set<string>();
+
 function evaluate(k: unknown, where: string): { kast: unknown; text: string | null } {
   let result: unknown;
   try {
-    // TODO(readings): the readings beside the simplified state are not shown here yet.
-    result = backend.simplify({ state: k, moduleName: MODULE }).state;
+    // In default mode (header): a step resting on a reading takes the reading's default and lists
+    // it, where a plain simplification withholds it.
+    const answer = backend.simplify({ state: k, moduleName: MODULE, readingMode: "default" });
+    for (const r of answer.readings ?? []) readingsTaken.add(`${r.parameter}=${r.reading}`);
+    result = answer.state;
   } catch (e) {
     fail(`${where}: not evaluated: ${e}`);
   }
@@ -216,6 +228,7 @@ const worldExtra = [...world].filter((h) => !worldCatalogue.has(h)).sort();
 const worldMissing = [...worldCatalogue].filter((h) => !world.has(h)).sort();
 const both = [...world].filter((h) => measured.has(h)).sort();
 process.stdout.write(`probed ${probe.length} hook strings (${library.length} library hooks of the universe compiles)\n`);
+process.stdout.write(`readings taken: ${[...readingsTaken].sort().join(", ") || "none"}\n`);
 process.stdout.write(`kore.k undescribed: ${[...measured].sort().join(", ")}\n`);
 process.stdout.write(`N1 hooksUndescribed: ${[...catalogue].sort().join(", ")}\n`);
 process.stdout.write(`kore.k world-dependent (${world.size}): ${[...world].sort().join(", ")}\n`);
