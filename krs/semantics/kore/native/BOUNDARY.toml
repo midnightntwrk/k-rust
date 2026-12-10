@@ -1636,7 +1636,7 @@ verdict = "inside"
 id = "native/controls/c1615-kdt493ctl-t491-idx-anywhere"
 verdict = "unjudged"
 reasons = [
-  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (apart) at C1615-KDT493CTL-T491-IDX-ANYWHERE#9: Lblidx, Lbla, inj{SortInt{}, SortExp{}}" },
+  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (apart) at C1615-KDT493CTL-T491-IDX-ANYWHERE#9: Lblidx, inj{SortInt{}, SortExp{}}" },
 ]
 
 [[program]]
