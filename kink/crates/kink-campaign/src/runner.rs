@@ -4470,14 +4470,12 @@ fn run_mutant(
             if mutants.keep_prepared
                 && MutantRuns::shareable(&sides.runtime)
                 && let Some(prepared) = sides.prepared.as_ref()
-            {
-                if !mutants
+                && !mutants
                     .shared_loads
                     .iter()
                     .any(|held| held.key == prepared.key)
-                {
-                    mutants.shared_loads.push(Arc::clone(prepared));
-                }
+            {
+                mutants.shared_loads.push(Arc::clone(prepared));
             }
             if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
                 if let Some(prepared) = sides.prepared.clone()
