@@ -472,6 +472,13 @@ function = "ticketCycle"
 prose = "BUILT as an interim answer (README.md, \"Interim tickets\"): the evaluation re-enters an application under a context or through a premise (applyBy and ctorEqsBy, each evStop(unsupported(ticketCycle()))). Waits on Q5. In mainrun-e1fab83898's baselines c5170, c5174 and c5178 end at it. A row since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2: a ticket kore.k answers is a tracked gap, a row of this table, so a P3_BESIDE document, which accepts unsupported(T) only at a row, accepts it; native/tools/expect.ts refuses a ticket kore.k can answer that no row names)."
 
 [[ticket]]
+ticket = "KK-EQ-LINK"
+family = "KK-EQ"
+construct = "an application a covered member may link to, off the walk"
+function = "ticketLinkUnwalked"
+prose = "BUILT by KRULES2 (k-rust-a8, 2026-12-11, DEEPREVIEW Q42 (b), K29-02): at kk:t13-fn-no-equation's point under its decided default rest ([t13-rest]), where the application's symbol is reached from a symbol whose one-value fact is written through the heads of its equations' bare right sides (linkReach, a symbol-level test, no matching; transitive), the application may be a member of t13's C linked to a covered one, which has exactly one value, and the residual of unknown definedness would be a wrong end; kore.k answers this ticket instead (rule t13-link-unwalked-ticket). A link along the walk is read and gives the one value (rules t13-link-walked-one-value and t13-link-cut-one-value). Answered when kore.k reads the equations backwards (Q42 (c)): g(a) one element where some equation whose bare right side matches g(a) applies at a covered left side."
+
+[[ticket]]
 ticket = "KK-EQ-SILENT"
 family = "KK-EQ"
 construct = "an unnamed value inspected"

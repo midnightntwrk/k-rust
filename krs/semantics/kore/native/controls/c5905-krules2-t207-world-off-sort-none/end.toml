@@ -1,0 +1,63 @@
+# The end the native kore.k must give the control c5905-krules2-t207-world-off-sort-none (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5905-KRULES2-T207-WORLD-OFF-SORT-NONE"
+argument = '''
+The text: c1203-kdparam-t207-free-other-sig's shape with a world hook. go and c(R) at SortS{}, N a sort
+hooked INT.Int and R a sort of the text's own with no attribute, no constructor and no subsort pair;
+g declared with hook{}("IO.getc") at (N) : R, function{}() and not total{}(), with no one-value
+sentence; the one-value axioms of go and of every c-term and their apart axiom; and the rewrite axiom
+go => c(g(5)), 5 a \dv of N. No name is read: N is Int's domain by its sort hook, and 5 one integer
+(kk:t405-hook-attribute [ruling.kore] (2), (3)).
+The values K's text allows. #getc(F) is an IOInt: a character read, an Int; #EOF at end of file; an
+IOError where the read fails (kk:t771-io-world-hooks statement (2), (3)). Every one of them is an
+element of one of K's sorts: an integer, or an IOError, #EOF among IOError's constructors.
+The point. (N) : R is not #getc's signature (Int) : IOInt: N passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test by its sort hook, R does not, so g is kk:t207-hook-result-sort's point (7), a
+production of the text's own at sorts at which K's text does not state its hook, at #getc's arity, so
+[ruling.kore] (2)'s arity sentence (DEEPREVIEW Q15) does not bear. R holds none of #getc's values: it
+has no sort hook, so it is no integer domain; no sort is below it, so no injection puts an integer or an
+IOError in it; it is below no sort; and no symbol is R's constructor, so no sentence builds R as one of
+K's sorts. Whatever g(5) denotes is an element of R or nothing (t207 (1)).
+The strict end. Under t207's rest the hook states nothing at (7): g(5) is an element of R or none per
+interpretation, and kk:t787-io-world-results's readings decide whether it has one (closure-none: none;
+any-member: one element no sentence names, {c(g(5))}; rest: either, per interpretation). Where g(5)
+has none, go's right side denotes nothing (kk:t10-fn-innermost), and kk:t03-applied-rule-blocks's
+readings part (go no final under applied-blocks, final under undefined-rhs-does-not-block). Under
+hook-carries g is the library operation at its declared signature, and its graph at (N) : R holds no
+pair at 5, since every value K's text allows #getc lies outside R (t207 [ruling.kore] (2), its
+result-side sentence; k-rust-a8, 2026-12-11, DEEPREVIEW Q31 (a), C026a-01, K41-01): g(5) has no
+value, and t787's any-member, which asks one value at each argument, has no model. So the end is open on
+kk:t207-hook-result-sort, kk:t787-io-world-results and kk:t03-applied-rule-blocks.
+The text is K-shaped as c996-kdworld-t771-remove-unnamed is (go and c marked constructor, functional and
+injective, with kompile's functional, no-confusion, injectivity and no-junk axioms at SortS{}); none of
+those sentences names g(5)'s element, and R gains no no-junk axiom.
+The count (STRICTSWEEP; native/tools/countopen.ts, rule 1). kk:t400-ctor-functional's reader's test
+([ruling.kore] (3)) selects c. A term of such a symbol at arguments of one element each has at least one
+element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's
+one-value, by kk:t397-functional-attribute-alone's functional-axiom (c carries functional{}()) and by
+kk:t493-injective-attribute-alone's unique-output (c carries injective{}()); no other reading of the
+three states it. Under the readings where g(5) is one element (t207's rest with t787's any-member), the
+rewrite axiom's right side writes the c term at the top, and under the other readings of the three it
+may denote two elements v1 and v2, the step reaching v1 alone in one model and both in another (a8's
+t400 parting test 3(a), 2026-11-30), so each of kk:t397-functional-attribute-alone,
+kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open
+on them too. Under the registry's decided defaults no c term is reached (below), so they do not bear
+on the default end.
+The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
+(kcore/open-points.toml), io-world-results's rest and rule-blocks-with-undefined-result's
+applied-blocks. Under hook-carries the graph holds no pair at 5, and t787's rest adds nothing where
+the graph has no pair: g(5) has no value, c(g(5)) denotes nothing (kk:t10-fn-innermost (2)), go's rule
+applies and gives no successor under applied-blocks, and go has no final: the end {} (kore.k section
+11, KKWORLD, [t207-world-off-sort-no-value]).
+What this control tells. t207-world-off-sort-rest-taken, t207's rest at (7), gives the residual g(5) of
+unknown definedness ([t468-world-rest], kore.k's answer before KRULES2), whose end differs from {}.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t207-hook-result-sort", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t787-io-world-results"]
+
+[default_end]
+finals = []
+defaults = { hook-at-declared-sort = "hook-carries", io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

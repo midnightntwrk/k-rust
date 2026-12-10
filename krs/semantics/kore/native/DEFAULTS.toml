@@ -704,11 +704,17 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # C623's rule t207-ite-instance-off-sort-no-value (a KEQUAL.ite written one value at a failing instance
 # has no model under hook-carries) was whole-text no-model code that P3CUT2 (d187d7ef06) deleted, the
 # question being P3's. The row no longer cites its label (N1B2).
+# KRULES2 (k-rust-a8, 2026-12-11, DEEPREVIEW Q31 (a), K41-01: the description carried to the result
+# side): a world hook whose values K's text states as cases (IO.open, tell, getc, read, putc, write,
+# close, time, remove), declared function and not total at a result sort that holds none of them, has
+# no value (kore.k section 11, KKWORLD, worldOff). Control:
+# native/controls/c5905-krules2-t207-world-off-sort-none, {}; rest's reading there,
+# t207-world-off-sort-rest-taken, the residual c(g(5)).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-unit", "KORE-NATIVE.t207-free-not-kitem-unwritable"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-world-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-unit", "KORE-NATIVE.t207-free-not-kitem-unwritable"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k

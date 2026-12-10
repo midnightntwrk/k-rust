@@ -1,0 +1,68 @@
+# The end the native kore.k must give the control c5907-krules2-k170-kseq-unnamed-cycle-ground (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5907-KRULES2-K170-KSEQ-UNNAMED-CYCLE-GROUND"
+argument = '''
+KRULES2 (2026-12-11), K170 under k-rust-a8's DEEPREVIEW Q48 (a): native/controls/c5771-n1c-t710-
+unnamed-cycle-ground's comparison of an element with a constructor term holding it, at SortK{}, the
+constructors being K's own kseq and dotk.
+Text K-shaped by hand (kompileShape's marks, the no-confusion and no-junk axioms of P, and the
+functional axioms of the total functions f and g). kseq{}(SortKItem{}, SortK{}) : SortK{} and dotk{}() :
+SortK{} carry constructor{}(), functional{}() and injective{}(), as in every kompiled text
+(prelude.kore:8-9), and, as there, no sentence names them.
+The text: K's constructors kseq and dotk; a sort P with constructors check at (K, K), found and other;
+f at () : K and g at () : KItem, each function{}() and total{}(), with no equation; and two rewrite
+axioms, check(X, X) => found of priority 40 and check(X, Z) => other of the default priority 50. The
+start is check(f(), kseq(g(), f())). The run's sort is P.
+The values of f() and g(). Each is total and its functional axiom states that it denotes exactly one
+element, f() of K and g() of KItem; no sentence names which.
+The step. The first axiom applies at check(f(), kseq(g(), f())) only where f() and kseq(g(), f()) are
+one element, an element e of K with e = kseq(x, e), x being g()'s element.
+- Under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated, kseq and dotk,
+  which carry constructor{}() and head no equation, and which no sentence equates, are the
+  constructors of SortK: the attribute states the no confusion (kseq one-to-one, apart from dotk) and
+  the no junk (every element of K is dotk or a kseq(x, k)). Under kk:t710-ctor-terms-finite's decided
+  default generated, that no junk is generation: every element of K is the value of a finite term of
+  kseq and dotk over elements of KItem. So (kk:t104-kseq-attributes [ruling.kore], its third bullet as
+  Q48 (a) restates it) every element of K is a finite sequence. Then e = kseq(x, e) has no solution: a
+  least-height e would be a kseq whose tail, e itself by kseq's no confusion, has smaller height. The
+  first axiom applies at no element; the second applies and gives other, which no rule rewrites
+  (kk:t06-final-configuration): {other}.
+- Under t710's one-step the no junk is the one-step pattern only, and K's elements may be the finite
+  and the infinite sequences of KItems, a model of every sentence and of t396's default (kk:t104-kseq-
+  attributes [ruling.kore], third bullet: (a), (b) and that no junk hold of both together). There f()
+  may be the infinite sequence x ~> x ~> ..., which is kseq(x, itself): the first axiom applies and the
+  state steps to found, its priority taken before other's; where f() is finite it steps to other. So
+  the end is the conditioned pair of found and other (kk:t423-unstated-fact-conditional-end), unless
+  kk:t104-kseq-attributes's free-sequences, whose (c) states finiteness at K by its own sentence, is
+  taken: then {other} again. Under t396's stated-laws-only or no-confusion no no junk is stated at K,
+  and an element j with j = kseq(x, j) beside the finite sequences keeps every sentence (kseq stays
+  one-to-one, j the image of (x, j) alone) unless t104's free-sequences states (c).
+The strict end. The readings part the end, so it is open on kk:t710-ctor-terms-finite, kk:t396-ctor-
+attribute-alone and kk:t104-kseq-attributes jointly. The default end is {other}, under the registry's
+decided readings generated (row constructor-terms-finite) and constructors-unless-equated (row
+constructor-attribute-meaning); t104's free-sequences (row k-sequence-freeness) adds nothing to them
+here, Q48 (a)'s "t104's own readings adding nothing".
+What this control tells. Before K170 kore.k's cycle reader left SortK{}'s kseq and dotk out of
+constructor families (cycFam's ctorDecl, since ca09a1800c, citing t104 (c) as carried by no written
+sentence), so f() against kseq(g(), f()) was matched as an unnamed value inspected and the run
+answered a ticket. Since K170 (rule t710-generated-at-k) the cycle reader reads kseq and dotk as K's
+constructor family, the two are apart (rule t710-unnamed-value-acyclic), and the run ends {other}. The
+mutation t710-generated-at-k-unread, SortK{} left out again, gives an end that differs from {other}.
+The count (native/tools/countopen.ts, rule 1 and 1b).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects found and other.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes the other term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+A rewrite axiom whose left side's head the run reaches writes found; under readings of the open points above at which that rule applies, such a term is at the end.
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+'''
+
+[[end]]
+open = ["kk:t104-kseq-attributes", "kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['Lblother{}()']
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

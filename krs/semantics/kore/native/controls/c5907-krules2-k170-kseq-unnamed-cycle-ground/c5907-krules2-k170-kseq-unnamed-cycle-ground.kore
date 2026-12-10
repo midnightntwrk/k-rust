@@ -1,0 +1,29 @@
+[]
+module C5907-KRULES2-K170-KSEQ-UNNAMED-CYCLE-GROUND
+  sort SortK{} []
+  sort SortKItem{} []
+  sort SortP{} []
+  // K's constructors, as every kompiled text declares them (prelude.kore:8-9)
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // P's constructors check, found and other
+  symbol Lblcheck{}(SortK{}, SortK{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblother{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  // f and g are total functions with no equation: one element each no sentence names
+  symbol Lblf{}() : SortK{} [function{}(), total{}(), functional{}()]
+  symbol Lblg{}() : SortKItem{} [function{}(), total{}(), functional{}()]
+  // check of two equal arguments steps to found first; any check steps to other
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortK{}, X:SortK{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortK{}, Z:SortK{}), Lblother{}()) []
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblcheck{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
+  axiom{} \implies{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortK{}, X1:SortK{}), Lblcheck{}(Y0:SortK{}, Y1:SortK{})), Lblcheck{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortK{}, X1:SortK{}), Lblfound{}())) [constructor{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblcheck{}(X0:SortK{}, X1:SortK{}), Lblother{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblfound{}())) [functional{}()]
+  axiom{} \not{SortP{}}(\and{SortP{}}(Lblfound{}(), Lblother{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, Lblother{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lblf{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblg{}())) [functional{}()]
+  axiom{} \or{SortP{}}(\exists{SortP{}}(X0:SortK{}, \exists{SortP{}}(X1:SortK{}, Lblcheck{}(X0:SortK{}, X1:SortK{}))), Lblfound{}(), Lblother{}(), \bottom{SortP{}}()) [constructor{}()]
+endmodule []
