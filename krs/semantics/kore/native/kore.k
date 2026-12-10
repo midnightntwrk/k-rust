@@ -20145,7 +20145,7 @@ module KORE-NATIVE
   // sentence names, the unnamed application (jObjNon, rule [t834-json2string-object-non-entry-converted]).
   // Its existence basis is that decided reading (basis (c), k-rust-a8's ruling of 2026-12-01 23:50), so
   // a strict end there is open on t834. t834 (5) puts every object holding an item that is no entry in
-  // the class ({ 1, "k" : 2 }, { [ ] }); the item itself is read as a value is (jsonVal), so an item
+  // the class ({ 1, "k" : 2 }, { [ ] }), and a whole holding such an object as a part ([ { 1 } ], { "k" : { 1 } }; t834 (5), k-rust-a8's Q34), which jsonJoin carries jObjNon to; the item itself is read as a value is (jsonVal), so an item
   // kore.k does not read keeps the ticket. Its alternative syntax, the mutation
   // t834-syntax-taken, gives no value there (hNoValueDecided). An array holding an entry, which t834 (5)
   // names and does not rule, keeps the ticket (jsonValAt's owise).
@@ -20361,7 +20361,7 @@ module KORE-NATIVE
   syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
                 | "jNoVal" [symbol(jNoVal)]
                 | "jExt" [symbol(jExt)]   // an argument in a text that declares a constructor of its own at JSON's sorts (jsonExtCls); jsonJoin never meets it
-                | "jObjNon" [symbol(jObjNon)]   // t834's class: an object holding an item that is no entry
+                | "jObjNon" [symbol(jObjNon)]   // t834's class: an object holding an item that is no entry, and a whole holding such an object (t834 (5), Q34)
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
