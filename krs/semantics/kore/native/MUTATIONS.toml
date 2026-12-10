@@ -9911,3 +9911,11 @@ misunderstanding = '''N3S4 (kore.k section 4b, rule [t710-unnamed-value-acyclic]
 file = "kore.k"
 find = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, Fa, Y:KorePattern) => valuesIn(Fa, Y) ==K noWhy'''
 replace = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, _, _:KorePattern) => false'''
+
+[[mutation]]
+id = "c1-int2mint-no-residue"
+misunderstanding = '''FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt(I) at MInt{W} taken as the machine integer whose unsigned value is I itself, not reduced modulo 2^W. Against kk:t526-int-to-mint (settled, hook-value): the value is the machine integer of W bits congruent to I modulo 2^W, and an integer at or past 2^W is no unsigned value of W bits. native/controls/c5725-feed3-t526-int2mint-residue kills it: Int2MInt{Sort8}(300) is 44p8 under the ruling; taken, c(300p8), which is no end.'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))'''
+replace = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I)'''
