@@ -33,6 +33,23 @@ A rewrite axiom's right side writes the u term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Joint bearing (a8's ruling of 2026-12-11 at the count-held controls; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+"Where a point bears" and "Which list an assignment gives"), superseding the open set named above and
+STRICTFORM's sentence on Q23 that stood here.
+An id stays in the strict open set only where, under some assignment of the other open points, its
+reading moves the end.
+t is one way under every reading of kk:t396-ctor-attribute-alone: no sentence of the text equates
+t-terms, and there the attribute states injectivity under each of its readings (t396 reason (4); its
+stated-laws-only included), so no assignment lets the left side meet a term the argument above keeps
+apart from it.
+t716 stays: where the count is unsettled (kk:t400-ctor-functional's at-least-one, kk:t397-functional-attribute-alone's
+stated-laws-only, kk:t493-injective-attribute-alone's attribute-only), least-first gives [t(0)] (0 is no 10, and the rule applies in no model), while
+rest gives no list (in a model where ch(M) is 10 the step writes u, whose count is unsettled).
+t469 stays: on the same assignment, choice-range gives [t(ch(M))] (a range, never 10), and choice-key
+with rest gives no list.
+Where the count is settled the two conditioned finals above hold under every reading of t469 and t716,
+so the two bear jointly with the count, not alone.
+The strict end is open on {t397, t400, t469, t493, t716}, as above.
 '''
 
 [[end]]

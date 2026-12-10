@@ -21,11 +21,13 @@
 //     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
 //     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
 //     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
-//     whether BOUNDARY widened it: the program is outside and the document accepts unsupported(_) and open(_)
-//     (an `ends` element of each head whose argument is a KAST variable; a nomodel document's other elements
-//     are NOMODEL_BY_KIND's subsets); `p3Beside` is whether it accepts done(_), which only P3_BESIDE adds
-//     (native/tools/expect.ts: a nomodel end beside its P3 record, which also accepts unsupported(_),
-//     open(_), undetermined(_) and unwritable(_, _), inside the boundary or not).
+//     whether BOUNDARY widened it: the program is outside and the document accepts a ticket (an `ends`
+//     element of head unsupported whose argument is a KAST variable, with or without a `requires`; open(S)
+//     is accepted only while some open point is undecided, expect.ts's ACCEPTED_ANSWERS, so it is not read
+//     here; a nomodel document's other elements are NOMODEL_BY_KIND's subsets); `p3Beside` is whether it
+//     accepts done(_), which only P3_BESIDE adds (native/tools/expect.ts: a nomodel end beside its P3
+//     record, which also accepts tickets of TICKETS.toml, undetermined at t423 (7), and, as ACCEPTED_ANSWERS
+//     narrows them, open and unwritable answers, inside the boundary or not).
 //   - `p3Answer`: per observed p3Beside document whose kink verdict is `holds`, from the observed kinds:
 //     "agrees" where every end is nomodel (the record's claim, by NOMODEL_BY_KIND), "beside" where some end
 //     is finals, ticket, open-point, undetermined or unwritable, with `information` "P3 recorded beside, P2 answered <kinds>": the answer stands
@@ -150,7 +152,7 @@ function main(): number {
         run: m[2] === undefined ? "default" : "readings",
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
-        widened: record.boundary.verdict === "outside" && accepts("unsupported") && accepts("open"),
+        widened: record.boundary.verdict === "outside" && accepts("unsupported"),
         p3Beside,
         ...(waivers.has(rel) ? { waiver: waivers.get(rel) } : {}),
         ...(seen !== undefined ? { observed: seen } : {}),

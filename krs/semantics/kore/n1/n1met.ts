@@ -15,7 +15,8 @@
 //   - native/DEFAULTS.toml and native/DEFAULTS-EXEMPT.toml: which registry rows kore.k takes by a
 //     labelled choice rule, and which are not kore.k's to take;
 //   - native/BOUNDARY.toml: each program's boundary verdict;
-//   - native/controls/*/end.toml: each control's strict [[end]] block and [default_end];
+//   - native/controls/*/end.toml: each control's strict [[end]] block and [default_end] (an open strict
+//     end, or an exact strict `finals` end beside a more decided [default_end], ../SCHEMA.md 2.3);
 //   - n1/N1.json (rows' `entries`, the entries whose claims rule the row) and n1/REAL-CENSUS.json
 //     (per construct, how many inside reference outputs use it): the construct-to-point mapping;
 //   - n1/NO-CONSTRUCT.toml: the entries whose point no construct of a kompiled text carries, each
@@ -24,7 +25,9 @@
 //     with its reason; they are decided and taken, and owe no witness (README.md, ibid.);
 //   - n1/SAME-POINT.toml: the K-level entries whose point another entry states at the KORE level, each
 //     with its reason; the KORE-level entry's claims join the point's reach (README.md, ibid.).
-// No KORE or K is read, printed or compared: ends are classified by their TOML keys, kore.k's answer
+// No KORE or K is read, printed or compared: ends are classified by their TOML keys (that an exact strict
+// end and the [default_end] beside it differ by meaning is native/tools/expect.ts's check through the
+// binding, EXACT_STRICT_DEFAULT, which refuses the form where they agree), kore.k's answer
 // by the run document's `facts.kind`, and ids are compared whole. A point's id and a reading id are
 // composed from the registry row's fields (`kk:` + entry [+ `/` + point] + `#` + reading), never cut
 // out of an id.
@@ -61,13 +64,18 @@ type RunProgram = { id: string; ends?: { facts?: { kind?: Json }; readings?: Jso
 // The open points.
 
 /** The open points: one per registry row, and one per point of an unsettled entry with no row whose
- *  readings are not all aliases of one row's point. */
-function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
-  const reg = readToml<{ parameter: RegRow[] }>(join(CHECKOUT, 'kcore', 'open-points.toml')).parameter
+ *  readings are not all aliases of one row's point. A point is decided where its `status` is the
+ *  registry row's "decided"; a point of no row is "no-row", undecided. `read` reads a TOML file
+ *  (native/tools/expect.ts passes its own, OPEN_UNDECIDED), and `registry` is the registry's file. */
+export function openPoints(
+  read: (file: string) => unknown = readToml,
+  registry: string = join(CHECKOUT, 'kcore', 'open-points.toml'),
+): { points: Point[]; entries: Map<string, EntryToml> } {
+  const reg = (read(registry) as { parameter: RegRow[] }).parameter
   const entries = new Map<string, EntryToml>()
   for (const d of readdirSync(join(PACKAGE, 'texts')).sort()) {
     const f = join(PACKAGE, 'texts', d, 'entry.toml')
-    if (existsSync(f)) entries.set(`kk:${d}`, readToml<EntryToml>(f))
+    if (existsSync(f)) entries.set(`kk:${d}`, read(f) as EntryToml)
   }
   const points: Point[] = []
   const withRow = new Set<string>()
@@ -201,10 +209,12 @@ function reachOf(listed: Map<string, string>): { reach: (entries: string[]) => R
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Witnesses: programs whose strict end names the point's entry and whose default end rests on its
-// decided reading.
+// Witnesses: programs whose default end rests on the point's decided reading and differs by meaning
+// from their strict end (DEEPREVIEW Q23 (a), a8 2026-12-11): a strict open set that names the point's
+// entry, or an exact strict finals end beside the [default_end] (EXACT_STRICT_DEFAULT: expect.ts admits
+// that form only where the two differ by meaning through the binding).
 
-type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; how: 'defaults' | 'readings' }
+type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; form: StrictForm; how: 'defaults' | 'readings' }
 
 const strictBlock = (end: Json | undefined): Obj | undefined => {
   const blocks = (Array.isArray(end) ? end : [end]).filter(isObj)
@@ -212,11 +222,17 @@ const strictBlock = (end: Json | undefined): Obj | undefined => {
 }
 const idsOf = (v: Json | undefined): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
-type StrictOpen = { program: string; document: string; strict: string[]; defaults: string[]; readings: string[]; defaultKind: string | null
+/** How a program's strict end stands beside its default end: `open`, a strict open set (`strict` its ids);
+ *  `exact`, an exact strict `finals` end beside a [default_end] that differs from it by meaning
+ *  (EXACT_STRICT_DEFAULT; `strict` is empty). */
+type StrictForm = 'open' | 'exact'
+type StrictOpen = { program: string; document: string; form: StrictForm; strict: string[]; defaults: string[]; readings: string[]; defaultKind: string | null
   /** The reading ids under which a [[p3]] record with under = "reading" says the text has no model. */
   p3Readings: string[] }
 
-/** Every program whose strict end is `open`, with what its default end names. */
+/** Every program whose strict end is `open`, or an exact strict `finals` end beside a [default_end]
+ *  (a control's only: an entry's [ruling.kore.default_end] stands beside an open end alone), with what
+ *  its default end names. */
 function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
   const out: StrictOpen[] = []
   const endKind = (o: Obj | undefined) => (o === undefined ? null : Object.keys(o).filter(k => k !== 'defaults' && k !== 'readings').join('|') || null)
@@ -226,13 +242,15 @@ function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
     if (!existsSync(f)) continue
     const t = readToml<{ end?: Json; default_end?: Obj; p3?: Json }>(f)
     const s = strictBlock(t.end)
-    if (s === undefined || s.open === undefined) continue
     const d = isObj(t.default_end) ? t.default_end : undefined
+    // EXACT_STRICT_DEFAULT: an exact strict finals end beside a finals [default_end].
+    const exact = s !== undefined && s.finals !== undefined && d !== undefined && d.finals !== undefined
+    if (s === undefined || (s.open === undefined && !exact)) continue
     const p3Readings = (Array.isArray(t.p3) ? t.p3 : []).filter(isObj)
       .filter(r => r.under === 'reading' && typeof r.point === 'string' && typeof r.reading === 'string')
       .map(r => `${r.point as string}#${r.reading as string}`)
     out.push({
-      program: `native/controls/${c}`, document: `native/controls/${c}/kore-k.toml`, strict: idsOf(s.open),
+      program: `native/controls/${c}`, document: `native/controls/${c}/kore-k.toml`, form: exact ? 'exact' : 'open', strict: exact ? [] : idsOf(s.open),
       defaults: d !== undefined && isObj(d.defaults) ? Object.keys(d.defaults) : [], readings: [], defaultKind: endKind(d), p3Readings,
     })
   }
@@ -241,7 +259,7 @@ function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
     if (!isObj(k?.end) || k!.end!.open === undefined) continue
     const d = isObj(k!.default_end) ? k!.default_end : undefined
     const dir = `texts/${e.slice('kk:'.length)}`
-    out.push({ program: dir, document: `${dir}/kore-k.toml`, strict: idsOf(k!.end!.open), defaults: [], readings: d !== undefined ? idsOf(d.readings) : [], defaultKind: endKind(d), p3Readings: [] })
+    out.push({ program: dir, document: `${dir}/kore-k.toml`, form: 'open', strict: idsOf(k!.end!.open), defaults: [], readings: d !== undefined ? idsOf(d.readings) : [], defaultKind: endKind(d), p3Readings: [] })
   }
   return out
 }
@@ -310,14 +328,18 @@ function main(): void {
   // The witnesses of each point.
   const strictOpen = strictOpenPrograms(entries)
   const witnessesOf = new Map<string, Witness[]>()
+  // The strict end differs by meaning from the default end at the point: an open set naming it, or the
+  // exact form, whose two ends differ by meaning (EXACT_STRICT_DEFAULT), the difference resting on the
+  // decisions its `defaults` names (the clause below).
+  const differsAt = (p: Point, s: StrictOpen) => s.form === 'exact' || entriesOf(p).some(e => s.strict.includes(e))
   for (const p of points) {
     const ws: Witness[] = []
     for (const s of strictOpen) {
-      if (!entriesOf(p).some(e => s.strict.includes(e))) continue
+      if (!differsAt(p, s)) continue
       const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
         : p.readingIds.some(r => s.readings.includes(r)) ? 'readings' : null
       if (how === null) continue
-      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, how })
+      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, form: s.form, how })
     }
     witnessesOf.set(p.id, ws)
   }
@@ -372,7 +394,7 @@ function main(): void {
     if (!decided) unmet.push(p.status === 'no-row' ? 'no registry row (undecided)' : `registry row ${p.status}`)
     // A p3-only point is no choice of kore.k's: decided suffices.
     if (decided && taken === null && !p3Only) unmet.push('decided, but neither DEFAULTS.toml nor DEFAULTS-EXEMPT.toml names its parameter')
-    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose decided default end (finals or refused) kore.k meets')
+    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose default end rests on the decision and differs by meaning from its strict end (a strict open set naming the entry, or an exact strict end)' : 'no witness inside the boundary whose decided default end (finals or refused) kore.k meets')
     const fired = good.map(w => firedAt(p, w))
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
@@ -386,19 +408,22 @@ function main(): void {
       // Inside programs that hold, none of them at a decided end (finals or refused) kore.k computes.
       witnessedUndecidedOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
       witnessExamples: good.slice(0, 3).map(w => w.program),
+      // Counting witnesses by the strict end's form: a point met only through exact strict ends
+      // (EXACT_STRICT_DEFAULT) is listed apart in the report.
+      witnessedByForm: { open: good.filter(w => w.form === 'open').length, exact: good.filter(w => w.form === 'exact').length },
       undeterminedOnly: needsWitness && good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'undetermined' && w.run === 'undetermined'),
       // Where a witness is owed and none counts: every program whose strict open set names the point or
       // whose default end rests on its decision, with the clauses it fails (none: it is a witness that
       // does not count, by its boundary, its run or its argued kind).
       ...(needsWitness && good.length === 0 ? { near: strictOpen.flatMap(s => {
-        const names = entriesOf(p).some(e => s.strict.includes(e))
+        const names = differsAt(p, s)
         const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || p.readingIds.some(r => s.readings.includes(r))
         if (!names && !rests) return []
         const w = { boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document) }
-        const fails = [...(names ? [] : ['strict set lacks the entry']), ...(rests ? [] : ['default end does not rest on the decision']),
+        const fails = [...(names ? [] : ['strict open set lacks the entry, and the strict end is not exact']), ...(rests ? [] : ['default end does not rest on the decision']),
           ...(w.boundary === 'inside' ? [] : [`boundary ${w.boundary}`]), ...(w.argued !== null && DECIDED_ENDS.includes(w.argued) ? [] : [`argued ${w.argued ?? 'none'}`]),
           ...(w.run === w.argued ? [] : [`run ${w.run}`]), ...(w.verdict === 'holds' ? [] : [`verdict ${w.verdict}`])]
-        return [{ program: s.program, fails }]
+        return [{ program: s.program, form: s.form, fails }]
       }) } : {}),
       firedChecked: fired.filter(f => f !== null).length, firedYes: fired.filter(f => f === true).length,
       runReadingDocuments: p.readingIds.reduce((a, i) => a + (recorded.get(i) ?? 0), 0),
@@ -424,6 +449,7 @@ function main(): void {
   const defaultsNotInStrict: Obj[] = []
   const strictNotOpen: Obj[] = []
   for (const s of strictOpen) {
+    if (s.form === 'exact') continue
     const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !entriesOf(p).some(e => s.strict.includes(e)) })
     if (missing.length > 0) defaultsNotInStrict.push({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', parameters: missing, strict: s.strict })
     const unknownParams = s.defaults.filter(d => !byParameter.has(d))
@@ -433,7 +459,8 @@ function main(): void {
 
   // The strict-end question: what kore.k's no-hypothesis run answers on every program whose strict
   // end is open. Where the program states a default end, its no-hypothesis document is that end's.
-  const strictRows = strictOpen.map(s => ({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', hasDefaultEnd: s.defaultKind !== null, documentEnd: s.defaultKind ?? 'open', run: kindsOf(s.document), verdict: verdictOf(s.document) }))
+  const exactPrograms = strictOpen.filter(s => s.form === 'exact')
+  const strictRows = strictOpen.filter(s => s.form === 'open').map(s => ({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', hasDefaultEnd: s.defaultKind !== null, documentEnd: s.defaultKind ?? 'open', run: kindsOf(s.document), verdict: verdictOf(s.document) }))
   const tally = (f: (x: (typeof strictRows)[number]) => string) => { const o: Record<string, number> = {}; for (const x of strictRows) o[f(x)] = (o[f(x)] ?? 0) + 1; return o }
   const openAnswers = [...runPrograms.values()].filter(p => (p.ends ?? []).some(e => e.facts?.kind === 'open-point')).map(p => p.id)
 
@@ -452,7 +479,7 @@ function main(): void {
     const all = [...cov.programs].map(firedEntriesAt)
     if (all.length > 0) for (const e of all[0]) if (all.every(a => a.includes(e))) firedEverywhere.push(e)
     for (const s of strictOpen) {
-      if (!cov.programs.has(s.document)) continue
+      if (s.form === 'exact' || !cov.programs.has(s.document)) continue
       const firedEntries = firedEntriesAt(s.document)
       const fired = new Set(firedEntries.flatMap(e => [e, ...(aliasesOfEntry.get(e) ?? [])]))
       const names = (e: string) => [e, ...(aliasesOfEntry.get(e) ?? [])].some(i => s.strict.includes(i))
@@ -475,7 +502,7 @@ function main(): void {
     definition: {
       openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row; an unsettled entry whose readings all alias (same_as) one row\'s point states that point and is no point of its own',
       denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted); an entry n1/NO-CONSTRUCT.toml lists is out of it (no-construct: no construct of a kompiled text carries its point, for the reason the table states)',
-      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it; a point INERT.toml lists p3-only is no choice of kore.k\'s and needs neither taken nor witnessed) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds, at a decided end kore.k computes (finals or refused); a point n1/INERT.toml lists (no reading moves an end on any text inside the boundary, argued per point) owes no witness and is counted met, apart as inert',
+      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it; a point INERT.toml lists p3-only is no choice of kore.k\'s and needs neither taken nor witnessed) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and differs by meaning from its strict end (its strict open set names the entry, or its strict end is exact finals beside the default end, which expect.ts admits only where the two differ by meaning: DEEPREVIEW Q23 (a)), and whose default document holds, at a decided end kore.k computes (finals or refused); a point n1/INERT.toml lists (no reading moves an end on any text inside the boundary, argued per point) owes no witness and is counted met, apart as inert',
     },
     openPoints: {
       total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])),
@@ -483,12 +510,14 @@ function main(): void {
     },
     byReach,
     n1: { ...n1, unmet: n1.points - n1.met },
+    metOnlyByExact: rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact > 0).map(r => ({ id: r.id, parameter: r.parameter, witnesses: r.witnessExamples as Json })) as unknown as Json,
     unmet: den.filter(r => !r.met).map(r => ({ id: r.id, parameter: r.parameter, reach: r.reach, unmet: r.unmet, witnessesBy: r.witnessesBy as Json })) as unknown as Json,
     unmetOutsideDenominator: rows.filter(r => !r.inDenominator && !r.met).map(r => ({ id: r.id, reach: r.reach, unmet: r.unmet })) as unknown as Json,
     consistency: { defaultsNotInStrict: defaultsNotInStrict as unknown as Json, strictNotOpen: strictNotOpen as unknown as Json },
     strictEnd: {
       note: 'kore.k has no run that withholds a decided default: the no-hypothesis run computes each one (native/README.md (d), KDEFAULTS), so a program with a default end runs only that end, and no run compares a strict open set',
       programs: strictRows.length, withDefaultEnd: strictRows.filter(x => x.hasDefaultEnd).length,
+      exactBesideDefault: exactPrograms.map(s => s.program),
       byRunKind: tally(x => x.run), byVerdict: tally(x => x.verdict), byBoundary: tally(x => x.boundary),
       openAnswersInRun: openAnswers,
     },
@@ -507,6 +536,7 @@ function main(): void {
     `N1: ${n1.points - n1.met} unmet of ${n1.points} in the denominator (claims-inside + unmapped): ${t(n1)}`,
     ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
       + (r.witnessesAnywhere > 0 ? ` (witnesses elsewhere: ${Object.entries(r.witnessesBy as Obj).map(([k, v]) => `${k} ${String(v)}`).join(', ')})` : '')),
+    `exact strict ends beside a default end (EXACT_STRICT_DEFAULT): ${exactPrograms.length} programs; points met only through them: ${rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact > 0).map(r => r.id).join(', ') || 'none'}`,
     `strict ends: ${strictRows.length} programs state a strict open end, ${strictRows.filter(x => x.hasDefaultEnd).length} with a default end; no-hypothesis runs: ` + Object.entries(tally(x => x.run)).map(([k, v]) => `${k} ${v}`).join(', ') + `; open answers anywhere in the run: ${openAnswers.length}`,
     `undetermined: ${den.filter(r => r.undeterminedOnly === true).length} unmet points whose only inside holding program argues an undetermined end${den.some(r => r.undeterminedOnly === true) ? ` (${den.filter(r => r.undeterminedOnly === true).map(r => r.id).join(', ')})` : ''}`,
     `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,

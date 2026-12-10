@@ -411,6 +411,7 @@ test('runs portable backend operations and reports the SMT boundary', () => {
   assert.equal(backend.capabilities.smt, false)
   assert.equal(printKore(backend.execute({ state: a, maxDepth: 2 }).leaves[0].state), 'c{}()')
   assert.equal(printKore(backend.simplify({ state: a }).state), 'a{}()')
+  assert.equal(printKore(backend.simplify({ state: a, readingMode: 'default' }).state), 'a{}()')
   const implication = backend.implies({ antecedent: c, consequent: c })
   assert.equal(implication.schemaVersion, 2)
   assert.equal(implication.status, 'valid')

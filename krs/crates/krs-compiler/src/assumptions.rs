@@ -84,6 +84,7 @@ impl Totality {
                 matches!(
                     attribute,
                     ProductionAttribute::Hook { .. }
+                        | ProductionAttribute::TokenHook { .. }
                         | ProductionAttribute::RawHook { .. }
                         | ProductionAttribute::ProjectHook { .. }
                         | ProductionAttribute::SmtHook { .. }
