@@ -23,7 +23,7 @@
 #   value is the lesser, and where s(m) = s(n) m and n are one machine integer and it is that one.
 #   sn(3p8, 5p8) = 3p8 (t560 point 1); sn(5p8, 5p8) = 5p8 (point 4). The operands' top bits are 0, so
 #   this program does not tell the signed reading from the unsigned one (that needs a top-bit-1
-#   operand, built by ~MInt or written as a literal under t427's default).
+#   operand, built by ~MInt or written as a half-range literal, which kk:t810-mint-carrier names).
 #   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each result has top
 #   bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)).
 #   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go

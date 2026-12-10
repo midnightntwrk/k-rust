@@ -983,7 +983,9 @@ hook-eq-equality-rank-blind = ["hooks"]
 # (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-coll-unit-unchecked = ["hooks"]
 # HOOKEQC2: the form test's other guards (the left unit's right side, the associativity's places).
-# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3.)
+# (hook-eq-coll-order-ticket-kept and hook-eq-coll-map-unread-taken retired by construction, AUDIT3;
+# since Q30 their tickets at the owed c1617, c1618 and c1620 are kills, so the basis is gone and
+# their restoration, with these rows, is open: MUTATIONS.toml's note, DEEPREVIEW C007-01.)
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
 # HOOKEQ4: two list values inside a hook's sentence compared whatever the order, against
