@@ -257,7 +257,7 @@ module KORE-NATIVE
   // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
   // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
   // the applications whose declarations 2b does not need; it stands beside 2, the other condition
-  // decided of a sentence's patterns without a scope (k-rust-a8 has not ruled this position). A module's scope is computed through its imports, and it is
+  // decided of a sentence's patterns without a scope, where kk:t414-duplicate-declaration (5) names it (Q30). A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
   // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
@@ -5917,7 +5917,7 @@ module KORE-NATIVE
   //     makes the two agree.
   //   - no-confusion states what the default states but no junk. Without no junk there is no
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
-  //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
+  //     false, t710-generated-acyclic and t710-generated-no-base (the latter deleted by P3CUT2): exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
   //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
   //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
@@ -7515,7 +7515,7 @@ module KORE-NATIVE
   // identity interpretation (s(d) = d at each domain value d) is a model at such a sort too: in
   // native/controls/c5360 (c2094's text at a sort with hasDomainValues{}() and no hook) y = d is
   // s(y). Counting the \dv's is sound under every t440 reading; leaving them out assumes the sort
-  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base),
+  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base, which P3CUT2 deleted),
   // which already counts them. Alternative (MUTATIONS.toml cycinj-token-dv-uncounted): the hook alone. A sort variable as a result or target sort is outside both rules.
   // Before FINFOLLOW2 both rules read a hooked sort as any other (kore.k at ea56b28f88, where c2094
   // and c2184 answered {other}). At a finite hooked carrier (Bool, MInt) the same holds: the sort is
@@ -27063,7 +27063,7 @@ module KORE-NATIVE
     => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
-  // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
+  // below, every other; rest: some value of the format), t144 (6) governing the token's value (Q25), and the
   // registry decides ends (parameter float-infinity-token-order). A match of a token against a
   // literal of other text is decided where the literal is a token (t90-infinity-token-spellings-one,
   // below), a number (t144-infinity-token-number-apart) or a past-range literal
@@ -27113,12 +27113,15 @@ module KORE-NATIVE
   rule fInfMet(fVal(_)) => true
   rule fInfMet(fOvf(_, _, _, _, _)) => true
   rule fInfMet(_) => false [owise]
-  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30): kk:t90-float-literal-forms
-  // (3) reads the second production (domains.md:1496-1497) as naming, by its optional sign and its
-  // suffix, the infinite value of that sign in the suffix's format, and domains.md:1541 gives a format
-  // its infinite values, one of each sign. The reader holds a token by its sign and its suffix's
+  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30; reworded by Q25, a8
+  // 2026-12-11): which value a token of the second production (domains.md:1496-1497) names is
+  // kk:t144-float-comparisons's point float-infinity-token-order (t144 (6); Q25 struck
+  // kk:t90-float-literal-forms (3)'s pairing of the token with the infinite value by its name). Under
+  // the decided ends a token names, by its optional sign and its suffix, the value above (below, with
+  // a minus sign) every other in the suffix's format: one value per sign and format. Under rest no
+  // sentence makes two spellings one datum. The reader holds a token by its sign and its suffix's
   // format alone (fInf(Neg, N, M): no sign and + are one sign; no suffix, d, D and p53x11 one format,
-  // 1484-1490), so its spelling is never read. So two tokens of one sign and one format are one
+  // 1484-1490), so its spelling is never read. So under ends two tokens of one sign and one format are one
   // datum, whatever their spelling (Infinity, +Infinity and Infinityd at binary64; Infinityf and
   // +InfinityP24X8 at binary32), and apart where the signs or the formats differ (signFloat, a
   // function, tells the two infinities of a format apart, 1532-1536; precisionFloat or
@@ -27862,8 +27865,9 @@ module KORE-NATIVE
   // is set. kore.k reads that bit from the token's written sign (fInf's Bool, fBody: "-" alone sets
   // it), computing nothing of IEEE 754. t90 (3) alone does not carry it. A catalogue point, not
   // decided here: t144 (6) finds that no sentence states that the token names an infinite value or
-  // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
-  // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
+  // that its sign puts -Infinity below and Infinity above, and t144 (6) governs (a8's ruling Q25,
+  // 2026-12-11, which struck t90 (3)'s reading of Infinity with its sign as naming that value of the
+  // suffix's format); the rule rests on the row, which decides ends, and
   // on the representation. Alternative: t144's rest, under which the token names some value of its
   // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken). At a past-range
   // literal (fOvf, held as fInf by fArg) t144 does not bear, since no token is written: t90's

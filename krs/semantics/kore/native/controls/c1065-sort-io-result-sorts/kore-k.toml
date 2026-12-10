@@ -31,8 +31,10 @@
 #   injection at a subsort pair the text states (kk:t401-inj-ctor-distinct, its [ruling.kore] (1)).
 #   The open point. Whether t770's either-or sentence (domains.md:2505-2506) exhausts IOInt's carrier
 #   is t770's open point, the registry's parameter io-result-sort-membership, decided by KCore at the
-#   default inclusive. The text gives IOInt an element beyond the injected Ints and IOErrors, which is
-#   the one kind of text that tells the readings apart (t770 (4)), so the strict end is open on t770.
+#   default inclusive. The text gives IOInt an element beyond the injected Ints and IOErrors, one of the
+#   two kinds of text that tell the readings apart (t770 (4)): here they part whether the text has a
+#   model, so the strict end is open on t770. (The other kind, a value of IOInt no sentence names, parts
+#   a value under two readings that both have models: DEEPREVIEW K027; no control writes it yet.)
 #   What this text attaches to the sentence is its sorts' K-IO shape only: t770 reaches it by its name
 #   SortIOInt{} (kk:t798 [ruling.kore] (5)).
 #   Under inclusive. The sentence names what IOInt contains and says nothing of other elements, so

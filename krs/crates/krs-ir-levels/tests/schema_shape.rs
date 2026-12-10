@@ -808,6 +808,7 @@ fn registry() -> Registry {
     trace!(SemanticId: SemanticId);
     trace!(SentenceKind: SentenceKind);
     trace!(SetOperation: SetOperation);
+    trace!(TokenOperation: TokenOperation);
     trace!(Sha256Digest: Sha256Digest);
     trace!(SortDescriptor: SortDescriptor);
     trace!(SourceFileId: SourceFileId);

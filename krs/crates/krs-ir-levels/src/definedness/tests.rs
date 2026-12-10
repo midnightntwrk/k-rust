@@ -542,7 +542,47 @@ fn a_bytes_or_string_operation_has_the_tests_its_domain_states() {
             ),
             &["((S ==String \"true\") orElseBool (S ==String \"false\"))"],
         ),
+        (
+            apply(
+                BuiltinOperation::StringFromIntBase,
+                builtin_sort(BuiltinSort::String),
+                vec![first.clone(), second.clone()],
+            ),
+            &["(2 <=Int Y)", "(Y <=Int 36)"],
+        ),
         // Total, or untested: no test.
+        (
+            apply(
+                BuiltinOperation::StringReplaceAll,
+                builtin_sort(BuiltinSort::String),
+                vec![text.clone(), text.clone(), text.clone()],
+            ),
+            &[],
+        ),
+        (
+            apply(
+                BuiltinOperation::StringToIntBase,
+                int(),
+                vec![text.clone(), second.clone()],
+            ),
+            &[],
+        ),
+        (
+            generated(
+                GeneratedOperation::TokenToString(builtin_sort(BuiltinSort::Id)),
+                builtin_sort(BuiltinSort::String),
+                var("ID", builtin_sort(BuiltinSort::Id)),
+            ),
+            &[],
+        ),
+        (
+            generated(
+                GeneratedOperation::TokenFromString(builtin_sort(BuiltinSort::Id)),
+                builtin_sort(BuiltinSort::Id),
+                text.clone(),
+            ),
+            &[],
+        ),
         (
             apply(
                 BuiltinOperation::IntAdd,
@@ -560,6 +600,148 @@ fn a_bytes_or_string_operation_has_the_tests_its_domain_states() {
             &[],
         ),
     ]);
+}
+
+/// `TokenToString` and `TokenFromString` keep `project:S` on collection lookups,
+/// so they must NOT be treated as generated sort operations that suppress projection
+/// guards or total-function obligations.
+#[test]
+#[expect(clippy::too_many_lines, reason = "Covers map::get, map::get_or_default, and list::get under both token conversion operations.")]
+fn token_conversions_preserve_collection_lookup_projection_guards() {
+    let Operands {
+        first,
+        list: items,
+        map: env,
+        text,
+        ..
+    } = operands();
+    let id_sort = builtin_sort(BuiltinSort::Id);
+    let str_sort = builtin_sort(BuiltinSort::String);
+    let map_id = SemanticTerm::typed_map(
+        origin("get-id"),
+        id_sort.clone(),
+        MapOperands::Get {
+            map: env.clone(),
+            key: first.clone(),
+        },
+    );
+    let map_str = SemanticTerm::typed_map(
+        origin("get-str"),
+        str_sort.clone(),
+        MapOperands::Get {
+            map: env.clone(),
+            key: first.clone(),
+        },
+    );
+    let map_or_default_id = SemanticTerm::typed_map(
+        origin("get-or-default-id"),
+        id_sort.clone(),
+        MapOperands::GetOrDefault {
+            map: env.clone(),
+            key: first.clone(),
+            default: var("D", id_sort.clone()),
+        },
+    );
+    let map_or_default_str = SemanticTerm::typed_map(
+        origin("get-or-default-str"),
+        str_sort.clone(),
+        MapOperands::GetOrDefault {
+            map: env,
+            key: first.clone(),
+            default: text,
+        },
+    );
+    let list_id = list(
+        ListOperands::Get {
+            list: items.clone(),
+            index: first.clone(),
+        },
+        id_sort.clone(),
+    );
+    let list_str = list(
+        ListOperands::Get {
+            list: items,
+            index: first,
+        },
+        str_sort.clone(),
+    );
+    let to_str_map = generated(
+        GeneratedOperation::TokenToString(id_sort.clone()),
+        str_sort.clone(),
+        map_id,
+    );
+    let from_str_map = generated(
+        GeneratedOperation::TokenFromString(id_sort.clone()),
+        id_sort.clone(),
+        map_str,
+    );
+    let to_str_default = generated(
+        GeneratedOperation::TokenToString(id_sort.clone()),
+        str_sort.clone(),
+        map_or_default_id,
+    );
+    let from_str_default = generated(
+        GeneratedOperation::TokenFromString(id_sort.clone()),
+        id_sort.clone(),
+        map_or_default_str,
+    );
+    let to_str_list = generated(
+        GeneratedOperation::TokenToString(id_sort.clone()),
+        str_sort,
+        list_id,
+    );
+    let from_str_list = generated(
+        GeneratedOperation::TokenFromString(id_sort.clone()),
+        id_sort,
+        list_str,
+    );
+    let sorts = sorts();
+    assert!(!super::is_generated(&to_str_map));
+    assert!(!super::is_generated(&from_str_map));
+    assert!(super::condition_has_partial(&to_str_map, &sorts));
+    assert!(super::condition_has_partial(&from_str_map, &sorts));
+    assert!(super::condition_has_partial(&to_str_default, &sorts));
+    assert!(super::condition_has_partial(&from_str_default, &sorts));
+    assert!(super::condition_has_partial(&to_str_list, &sorts));
+    assert!(super::condition_has_partial(&from_str_list, &sorts));
+    assert_eq!(
+        not_shown(&to_str_map, &[]),
+        [
+            "map:Get(M, X) needs map:InKeys(X, M)",
+            "map:Get(M, X) needs isId(map:Get(M, X))",
+        ]
+    );
+    assert_eq!(
+        not_shown(&from_str_map, &[]),
+        [
+            "map:Get(M, X) needs map:InKeys(X, M)",
+            "map:Get(M, X) needs isString(map:Get(M, X))",
+        ]
+    );
+    assert_eq!(
+        not_shown(&to_str_default, &[]),
+        ["map:GetOrDefault(M, X, D) needs isId(map:GetOrDefault(M, X, D))"]
+    );
+    assert_eq!(
+        not_shown(&from_str_default, &[]),
+        ["map:GetOrDefault(M, X, S) needs isString(map:GetOrDefault(M, X, S))"]
+    );
+    assert_eq!(
+        not_shown(&to_str_list, &[]),
+        [
+            "list:Get(L, X) needs (X <Int list:Size(L))",
+            "list:Get(L, X) needs ((0 -Int list:Size(L)) <=Int X)",
+            "list:Get(L, X) needs isId(list:Get(L, X))",
+        ]
+    );
+    assert_eq!(
+        not_shown(&from_str_list, &[]),
+        [
+            "list:Get(L, X) needs (X <Int list:Size(L))",
+            "list:Get(L, X) needs ((0 -Int list:Size(L)) <=Int X)",
+            "list:Get(L, X) needs isString(list:Get(L, X))",
+        ]
+    );
 }
 
 /// A `let` statement is tested where its pattern may not match: a name of a sort below its
@@ -991,8 +1173,35 @@ fn a_projected_read_in_a_result_needs_its_key_and_its_sort() {
 #[test]
 fn a_result_reports_untested_operations_applications_and_names_a_let_binds() {
     let text = var("S", builtin_sort(BuiltinSort::String));
-    let parsed = apply(BuiltinOperation::StringToInt, int(), vec![text]);
+    let parsed = apply(BuiltinOperation::StringToInt, int(), vec![text.clone()]);
     assert_eq!(not_shown(&parsed, &[]), ["String2Int(S) untested"]);
+    let parsed_base = apply(
+        BuiltinOperation::StringToIntBase,
+        int(),
+        vec![text.clone(), var("B", int())],
+    );
+    assert_eq!(
+        not_shown(&parsed_base, &[]),
+        ["String2Base(S, B) untested"]
+    );
+    let formatted_base = apply(
+        BuiltinOperation::StringFromIntBase,
+        builtin_sort(BuiltinSort::String),
+        vec![var("N", int()), var("B", int())],
+    );
+    assert_eq!(
+        not_shown(&formatted_base, &[]),
+        [
+            "Base2String(N, B) needs (2 <=Int B)",
+            "Base2String(N, B) needs (B <=Int 36)",
+        ]
+    );
+    let replaced = apply(
+        BuiltinOperation::StringReplaceAll,
+        builtin_sort(BuiltinSort::String),
+        vec![text.clone(), text.clone(), text],
+    );
+    assert_eq!(not_shown(&replaced, &[]), [""; 0]);
     // A projection to the sort its operand has denotes the operand; one from `KItem` does not.
     let project = |operand: SemanticTerm| {
         generated(GeneratedOperation::SortProjection(int()), int(), operand)

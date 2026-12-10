@@ -104,6 +104,7 @@ fn search_in(dir: &std::path::Path, depth: usize, rounds: usize) -> Vec<Vec<Valu
         programs_from: None,
         try_killers: Vec::new(),
         poll_floor: None,
+        candidates: None,
         jobs: None,
         memory_reserve_kib: None,
         only: Vec::new(),
