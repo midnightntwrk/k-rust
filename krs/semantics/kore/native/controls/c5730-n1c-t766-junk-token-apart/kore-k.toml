@@ -1,0 +1,67 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5730-n1c-t766-junk-token-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): a text at which kk:t766-token-sort-only-tokens's readings give different ends, the
+#   place its (4) names: the value of a total function of the sort that no equation covers.
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+#   the functional axioms of the total functions s2t and f); the derivation below uses the
+#   hand-written sentences and those functional axioms.
+#   The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
+#   sort with no hook (t766 (5); kk:t440-hookless-token-dv [ruling.kore] (1)); a sort T declared with
+#   hook{}("STRING.String"); s2t declared with hook{}("STRING.string2token") at (T) : K, function{}()
+#   and total{}(); f() : K declared function{}() and total{}() with no equation; constructors go and c
+#   of one argument K; the apart axiom \not(\and(s2t(X0), f())), written in the form F2 states (no
+#   element is both a value of s2t and f's value); and the rewrite axiom go => c(f()). The run starts
+#   at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. f() is exactly one element of K, by its functional axiom, and no sentence names it
+#   (kk:t14-total-no-equation). By kk:t405-hook-attribute (A) the hook gives s2t the operation
+#   kk:t528-string2token (settled) states at a token sort with no hook: its value at a String s is the
+#   token of K whose text is s, at every s ((2), (3)). So the apart axiom says f()'s value is no token
+#   of K.
+#   The point. Whether K has an element that is no token of it is t766's point, decided by the registry,
+#   row hookless-token-sort-inhabitants, default inhabited-includes-dvs.
+#   - Under inhabited-includes-dvs the text has a model: K's carrier is its tokens and one element j
+#     beside them, f() = j, s2t of each String the token of its text, c one-to-one, go apart from every
+#     c-term. Every sentence holds there: the functional axioms, t528's statement,
+#     kk:t440-hookless-token-dv's decided distinct-elements (each \dv{K}(L) the token L), and the apart
+#     axiom, j being no token. In every model f() is one element, and go's rule, with no requires and no
+#     competitor, steps to c(f()) (kk:t02-step-successors [ruling.kore] (2), (3)), a c-term no rule
+#     rewrites, final (kk:t06-final-configuration). Its value is named by no sentence: a final holding
+#     an application whose value the text names none of is a complete answer (../SCHEMA.md 2.3). The
+#     end is {c(f())}.
+#   - Under only-dvs every element of K is in what some \dv{K}(L) denotes (t766 (5)), so f() is in
+#     \dv{K}(L) for some L, which under t440's distinct-elements (and under its
+#     every-string-one-element) is the one token of K whose text is L. That token is s2t(L) (t528 (2),
+#     (3)), so f() is a value of s2t, against the apart axiom: the text has no model. Mutation
+#     t766-only-dvs-taken takes that reading.
+#   The strict end. t766's readings move the end ({c(f())} against no model), so it is open on
+#   kk:t766-token-sort-only-tokens. The contradiction under only-dvs rests on \dv{K}(L) denoting the one
+#   token L; under t440's unconstrained or distinct-texts \dv{K}(L) may denote other elements, f() among
+#   them, and the apart axiom holds in such a model: so t440 joins the open set.
+#   The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+#   selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+#   and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+#   constructor-term-value-count) c's written one-value axiom is stated; under
+#   kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+#   attribute states one value at every argument; under kk:t493-injective-attribute-alone's
+#   unique-output the functional pattern is stated for c. Under at-least-one, stated-laws-only and a
+#   reading of t493 that states no value count, together, c's one-value axiom keeps its at-least part
+#   alone and c(f()) may denote two elements, which go's step reaches alone in one model and both in
+#   another, so no pattern list gives the finals in every model (as at
+#   c1334-float-host-min-round-exact). The three part the end only together: t397, t400 and t493 join
+#   the open set.
+#   Under the registry's decided readings (rows hookless-token-sort-inhabitants,
+#   inhabited-includes-dvs; hookless-token-literal, distinct-elements; constructor-term-value-count,
+#   one-value; functional-attribute-meaning, functional-axiom) the [default_end] is {c(f())}.
+
+[inputs]
+DEF = { "$file" = "c5730-n1c-t766-junk-token-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5730-N1C-T766-JUNK-TOKEN-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

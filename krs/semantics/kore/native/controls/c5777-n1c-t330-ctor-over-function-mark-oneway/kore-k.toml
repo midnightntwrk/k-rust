@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5777-n1c-t330-ctor-over-function-mark-oneway.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): c5775-n1c-t330-ctor-over-function-injection's point, at a text that writes no
+#   no-confusion sentence of capGas: Gas has no constructor but capGas (the K text syntax Gas ::= N |
+#   cap(Gas) [overload(cap)], syntax Gas ::= cap(N) [function, total, overload(cap)], rule cap(z) => z),
+#   and capGas's injectivity sentence, which kompile writes (texts/t330-ovl-fun-ctor/kore.txt:90), is not
+#   written: its one way is its injective{}() mark's. kompile's other sentences for the pair are written
+#   as c5775 writes them.
+#   The text: capGas at (Gas) : Gas, anywhere{}(), functional{}() and injective{}(); capN at (N) : Gas,
+#   function{}(), functional{}() and total{}(); the constructor z of N; N below Gas (the subsort axiom);
+#   the one-value sentences of capGas, capN and z; the no-junk axioms of Gas (capGas and the injected N)
+#   and N (z); the overload axiom capGas(inj{N, Gas}(K0)) = capN(K0) with
+#   symbol-overload{}(capGas, capN); capN's one equation, at X0 = z, capN(X0) = inj{N, Gas}(z). A harness:
+#   top at (Gas) : Top and fin, written one value, top one way and apart from fin. One rewrite axiom
+#   top(inj{N, Gas}(z())) => fin. The start is top(capGas(inj{N, Gas}(z()))).
+#   The point is kk:t330-ovl-fun-ctor's: whether capGas takes capN's value at the arguments capN covers.
+#   inj{N, Gas}(z) is covered.
+#   - Under t330's overload-equal capGas(inj(z)) is capN(z) (the restriction), which capN's equation makes
+#     inj(z) (kk:t11-eq-applies). The rule's left side top(inj(z)) is then the state, top one way, and the
+#     state steps to fin, which no left side holds, final (kk:t06-final-configuration): {fin}. capGas's
+#     one way is not read by this step (its value at inj(z) is given by the two equalities), so
+#     kk:t493-injective-attribute-alone's readings do not move the end.
+#   - Under t330's distinct capGas builds terms of its own at every argument, so capGas(inj(z)) is not
+#     inj(z) (t330's distinct, after kk:t197-overload-ctor#distinct: distinct from the injections into its
+#     sort); the written overload axiom and capN's equation make capGas(inj(z)) the set inj(z), which has
+#     an element (z's one-value sentence, inj one-to-one, kk:t399-inj-coherence-convention): no model,
+#     which is no list of finals.
+#   The strict end is open on kk:t330-ovl-fun-ctor. The default end, under row
+#   constructor-overloading-function's decided overload-equal, is {fin}.
+
+[inputs]
+DEF = { "$file" = "c5777-n1c-t330-ctor-over-function-mark-oneway.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5777-N1C-T330-CTOR-OVER-FUNCTION-MARK-ONEWAY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
