@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use krs_ir::{
-    CellSortArgument, Descriptor, DescriptorApplicationRef, DescriptorDeclaration, DescriptorIndex,
-    DescriptorPayload, DescriptorProduction, DescriptorProductionAttribute,
-    DescriptorProductionItem, DescriptorProductionOwner, ENUM_VARIANT_DISAMBIGUATOR_PREFIX,
-    GeneratedProductionKind, GrammarDescriptor, GroupAssociativitySentence, LayoutSentence,
-    LexicalSentence, PrecedenceRelation, ProductionAttribute, ProductionFieldId, ProductionGroupId,
-    StableItemId, TokenProductionContent, generated_production_id,
+    CellSortArgument, Descriptor, DescriptorApplicationRef, DescriptorAssociativitySentence,
+    DescriptorDeclaration, DescriptorIndex, DescriptorPayload, DescriptorPrecedenceChain,
+    DescriptorProduction, DescriptorProductionAttribute, DescriptorProductionItem,
+    DescriptorProductionOwner, ENUM_VARIANT_DISAMBIGUATOR_PREFIX, GeneratedProductionKind,
+    GrammarDescriptor, GroupAssociativitySentence, LayoutSentence, LexicalSentence,
+    PrecedenceRelation, ProductionAttribute, ProductionFieldId, ProductionGroupId, StableItemId,
+    TokenProductionContent, generated_production_id,
 };
 use krs_ir_levels::{SemanticProduction, SemanticProductionItem, SemanticSortRef, SemanticSubsort};
 
@@ -55,45 +56,7 @@ pub(super) fn lower_grammar_descriptor(
             chains,
             prune_empty_groups,
             ..
-        } => {
-            let active_groups = prune_empty_groups
-                .then(|| enum_grammar_active_groups(descriptor, "enum-precedence:", descriptors))
-                .flatten();
-            for (chain_index, chain) in chains.iter().enumerate() {
-                let groups: Vec<&ProductionGroupId> = chain
-                    .groups
-                    .iter()
-                    .map(|reference| &reference.group)
-                    .filter(|group| {
-                        active_groups
-                            .as_ref()
-                            .is_none_or(|active| active.contains(group))
-                    })
-                    .collect();
-                for (edge_index, pair) in groups.windows(2).enumerate() {
-                    let [tighter, looser] = pair else {
-                        continue;
-                    };
-                    module.precedences.push(
-                        PrecedenceRelation::new(
-                            semantic_origin(
-                                descriptor,
-                                chain.key.clone(),
-                                &format!("precedence-{chain_index}-{edge_index}"),
-                            )?,
-                            vec![(*tighter).clone()],
-                            vec![(*looser).clone()],
-                        )
-                        .map_err(|error| {
-                            DescriptorLoweringError::unsupported_shape(
-                                "precedence",
-                                error.to_string(),
-                            )
-                        })?,
-                    );
-                }
-            }
-        }
+        } => lower_precedence(descriptor, chains, *prune_empty_groups, descriptors, module)?,
         GrammarDescriptor::Lexical { .. } | GrammarDescriptor::Layout { .. } => {
             lower_lexing_descriptor(descriptor, grammar, module)?;
         }
@@ -103,40 +66,13 @@ pub(super) fn lower_grammar_descriptor(
             sentences,
             prune_empty_groups,
             ..
-        } => {
-            let active_groups = prune_empty_groups
-                .then(|| enum_grammar_active_groups(descriptor, "enum-associativity:", descriptors))
-                .flatten();
-            for sentence in sentences {
-                let groups: Vec<ProductionGroupId> = sentence
-                    .groups
-                    .iter()
-                    .map(|reference| &reference.group)
-                    .filter(|group| {
-                        active_groups
-                            .as_ref()
-                            .is_none_or(|active| active.contains(group))
-                    })
-                    .cloned()
-                    .collect();
-                if active_groups.is_some() && groups.is_empty() {
-                    continue;
-                }
-                module.associativities.push(
-                    GroupAssociativitySentence::new(
-                        semantic_origin(descriptor, sentence.key.clone(), "associativity")?,
-                        sentence.associativity,
-                        groups,
-                    )
-                    .map_err(|error| {
-                        DescriptorLoweringError::unsupported_shape(
-                            "associativity",
-                            error.to_string(),
-                        )
-                    })?,
-                );
-            }
-        }
+        } => lower_associativity(
+            descriptor,
+            sentences,
+            *prune_empty_groups,
+            descriptors,
+            module,
+        )?,
         GrammarDescriptor::RawSentence {
             key,
             kind,
@@ -155,6 +91,95 @@ pub(super) fn lower_grammar_descriptor(
                 builtin_sorts: std::collections::BTreeSet::new(),
             });
         }
+    }
+    Ok(())
+}
+
+/// Lowers one precedence declaration to its direct edges; an enum family's declaration with
+/// `prune_empty_groups` first drops the tiers none of whose variants survived `#[cfg]`, so the
+/// remaining tiers stay ordered as written.
+fn lower_precedence(
+    descriptor: &Descriptor,
+    chains: &[DescriptorPrecedenceChain],
+    prune_empty_groups: bool,
+    descriptors: &DescriptorIndex<'_>,
+    module: &mut ModuleSentences,
+) -> Result<(), DescriptorLoweringError> {
+    let active_groups = prune_empty_groups
+        .then(|| enum_grammar_active_groups(descriptor, "enum-precedence:", descriptors))
+        .flatten();
+    for (chain_index, chain) in chains.iter().enumerate() {
+        let groups: Vec<&ProductionGroupId> = chain
+            .groups
+            .iter()
+            .map(|reference| &reference.group)
+            .filter(|group| {
+                active_groups
+                    .as_ref()
+                    .is_none_or(|active| active.contains(group))
+            })
+            .collect();
+        for (edge_index, pair) in groups.windows(2).enumerate() {
+            let [tighter, looser] = pair else {
+                continue;
+            };
+            module.precedences.push(
+                PrecedenceRelation::new(
+                    semantic_origin(
+                        descriptor,
+                        chain.key.clone(),
+                        &format!("precedence-{chain_index}-{edge_index}"),
+                    )?,
+                    vec![(*tighter).clone()],
+                    vec![(*looser).clone()],
+                )
+                .map_err(|error| {
+                    DescriptorLoweringError::unsupported_shape("precedence", error.to_string())
+                })?,
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Lowers one associativity declaration; an enum family's declaration with
+/// `prune_empty_groups` first drops the groups none of whose variants survived `#[cfg]`, and a
+/// sentence left with no group says nothing.
+fn lower_associativity(
+    descriptor: &Descriptor,
+    sentences: &[DescriptorAssociativitySentence],
+    prune_empty_groups: bool,
+    descriptors: &DescriptorIndex<'_>,
+    module: &mut ModuleSentences,
+) -> Result<(), DescriptorLoweringError> {
+    let active_groups = prune_empty_groups
+        .then(|| enum_grammar_active_groups(descriptor, "enum-associativity:", descriptors))
+        .flatten();
+    for sentence in sentences {
+        let groups: Vec<ProductionGroupId> = sentence
+            .groups
+            .iter()
+            .map(|reference| &reference.group)
+            .filter(|group| {
+                active_groups
+                    .as_ref()
+                    .is_none_or(|active| active.contains(group))
+            })
+            .cloned()
+            .collect();
+        if active_groups.is_some() && groups.is_empty() {
+            continue;
+        }
+        module.associativities.push(
+            GroupAssociativitySentence::new(
+                semantic_origin(descriptor, sentence.key.clone(), "associativity")?,
+                sentence.associativity,
+                groups,
+            )
+            .map_err(|error| {
+                DescriptorLoweringError::unsupported_shape("associativity", error.to_string())
+            })?,
+        );
     }
     Ok(())
 }

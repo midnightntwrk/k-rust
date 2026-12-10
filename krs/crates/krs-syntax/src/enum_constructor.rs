@@ -1456,17 +1456,25 @@ fn take_variant_helpers(
                 "enum constructor variants support only `syntax`, `format`, `strict`, `seqstrict`, `alias`, `desugar`, and `symbol` KRS helpers; precedence belongs on the enum",
                 attribute.span(),
             ));
-        } else if cfg_attr_contains_cfg(&attribute) {
-            return Err(unsupported_enum(
-                "use `#[cfg(...)]` directly on an enum constructor variant rather than `#[cfg_attr(..., cfg(...))]`",
-                attribute.span(),
-            ));
         } else {
+            reject_conditional_variant_cfg(&attribute)?;
             retained.push(attribute);
         }
     }
     *attributes = retained;
     Ok(helpers)
+}
+
+/// A variant's condition is written as `#[cfg(...)]` itself: a `cfg` that a `cfg_attr` may
+/// apply is refused.
+fn reject_conditional_variant_cfg(attribute: &Attribute) -> Result<(), SyntaxError> {
+    if cfg_attr_contains_cfg(attribute) {
+        return Err(unsupported_enum(
+            "use `#[cfg(...)]` directly on an enum constructor variant rather than `#[cfg_attr(..., cfg(...))]`",
+            attribute.span(),
+        ));
+    }
+    Ok(())
 }
 
 /// Returns whether `attribute` is `#[cfg...]` (including raw-identifier `#[r#cfg...]`).

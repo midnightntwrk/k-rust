@@ -867,13 +867,13 @@ fn cons_list_rejects_per_variant_cfg() {
         r#"#[r#cfg(feature = "extra")]"#,
     ] {
         let source = format!(
-            r#"#[k::constructors(sort = ExprList, result = KResult)]
+            r"#[k::constructors(sort = ExprList, result = KResult)]
 #[k::cons_list]
 enum ListSyntax {{
     {attr}
     Nil,
     Cons {{ head: Expr, tail: ExprList }},
-}}"#
+}}"
         );
         let error = EnumConstructorDeclaration::parse_source(&source).unwrap_err();
         assert!(
