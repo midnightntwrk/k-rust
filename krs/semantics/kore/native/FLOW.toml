@@ -2262,7 +2262,9 @@ reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at
 # answer their ends ({found}, {found}, the conditioned list twice) and need no waiver: no cycle through a
 # unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
 # Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
-# precision, not wrong values.
+# precision, not wrong values. UNITSPLIT (2026-12-11, a8's ruling on Q4): c5152 and c5153 are of
+# kk:t100-ctor-unit [ruling.kore] (2) (i)'s shape, where the attribute states nothing (unitVoid), and
+# kore.k reaches their default end {other} (kink-flow baselines hold); c5154 keeps its ticket.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic/kore-k.toml's expectation waiver (ticket KK-UNIT-SHAPE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
@@ -2376,7 +2378,8 @@ reason = "precision; LAWPROBE3 (a): c5177's text with g : S -> S (constructor{}(
 # LAWPROBE4 (2026-12-04; a8, lane LAWREAD): the matcher's decided no-match branches read for law-carrying symbols.
 # Of the branches read (match's two-head rule through apartAt and headsApart, argsDone's apartBelow through oneWayAt),
 # the attribute-and-default apart verdicts rest on [t396-apart] and [t396-one-way] (guard: notBool equatedSym, which
-# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and a written equation's LEFT side head), t493's and t801's
+# marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and then a written equation's LEFT side head, which rule 5,
+# Q23, no longer marks), t493's and t801's
 # one-way rules (the same guard), or [t401-inj-ctor-apart] (guard: t401Selected's attributes only, comm and assoc in
 # scope by t401 reason (5): their laws relate c-terms to c-terms only); a written apart sentence decides too. Not
 # read for this question: ovlOutsideApart, [t332-terms-only], [t469-element-apart-argument], matchOther's inj-inj

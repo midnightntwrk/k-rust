@@ -25,7 +25,7 @@
 //     text that may be inside would hide an owed value (k-rust-a8's amendment 1 to Q12, 2026-12-09).
 
 export const BOUNDARY_CHECKER =
-  "kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables";
+  "kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables";
 
 // One reason against inside. `clause` is the boundary's clause it is a failure of, or null for a limit of
 // the checker; `kind` is the checker's own name for it.

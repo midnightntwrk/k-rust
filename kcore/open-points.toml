@@ -403,7 +403,6 @@ lean = "Not checked on this text. KCore's reader takes a user symbol declared an
 #   since CHRROWS, 343b5ed558). krs/semantics/kore/n1/n1met.ts counts each as its target's point.
 #   - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
 #   - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
-#   - kk:t344-pred-user-equation-false: functional-attribute-meaning, at kseq and dotk.
 #   - kk:t357-endianness-extended: bytes-conversion-added-enum-constructor, at Bytes2Int.
 #   - kk:t712-chrchar-surrogate: string-surrogate-code-points, at chrChar.
 #   - kk:t727-float-sign: float-zero-literal-sign, at signFloat of a zero literal.
