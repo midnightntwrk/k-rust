@@ -26,8 +26,9 @@ The end under the registry's decided default no-value (parameter list-off-range,
 fl's application has no value, so q at an argument with no value has none (kk:t10-fn-innermost (2)):
 the start denotes nothing, and the end is done of the empty set (kk:t07-undefined-initial-term). The
 application sits in the start, so no kk:t03-applied-rule-blocks default is leaned on. Kept apart from
-c1610 (t799's point, {} under its default). It kills a mutant that answers the ticket, or any value,
-off the list at a negative length.
+c1610 (t799's point, {} under its default). It kills a mutant that gives any value off the list at a
+negative length, and one that reads rest there (t356-rest-taken-fillnegative), by value: its one final
+holds the residual fillList application (evCollRest, since COLLRESID; the ticket before).
 '''
 
 [[end]]
