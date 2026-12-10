@@ -4889,7 +4889,7 @@ misunderstanding = "a written apart sentence \\not(\\and(Q(..), G(..))) naming a
 [[mutation.edit]]
 file = "kore.k"
 find = "    => dpair(F, G) in Di orBool (ctorApartAt(Fu, At, F, G) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di)"
-replace = "    => (dpair(F, G) in Di orBool ctorApartAt(Fu, At, F, G)) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di"
+replace = "    => ((dpair(F, G) in Di orBool ctorApartAt(Fu, At, F, G)) andBool notBool ovlFnHead(F) in Di andBool notBool ovlFnHead(G) in Di)"
 
 # t197written-narrowing-restored is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the

@@ -3454,13 +3454,17 @@ module KORE-NATIVE
   // whatever functions below the roots compute. Every written equation joins the closure, an
   // anywhere one or not, keyed or not, a simplification included (each holds in every model), so
   // R(F) can only be larger than the reach of what relates terms, and a recorded pair is apart.
-  // R(F) bounds nothing where a side touching it may be any term: an equation one side of which
-  // has no head (a variable, a \dv, a connective) and the other a root in R(F), or neither side a
-  // head; or a member of R(F) that is a function, hooked, macro or alias symbol, an injection, an
-  // overloaded symbol, or one carrying unit or idem, whose laws take the head away. Then no pair is
-  // recorded for F. A unit or idem law at a symbol D outside R(F) relates D(t, ..) to t only, so the
-  // root of such a term with its D wrappers taken off stays in R(F) and the argument stands. The
-  // partners: a symbol of F's result sort carrying constructor{}() and no anywhere{}(), with no unit
+  // The argument needs every root-changing step at an F-term to be such an equation at the root,
+  // so R(F) bounds nothing, and no pair is recorded for F, where another step may change it
+  // (anySidesBound, anyRootsFree, anyLawFree): an equation that may hold F's terms (at F's result
+  // sort or a sort variable) with a side of no head (a variable, a \dv, a connective), which may be
+  // any term of the sort (g(X) = X beside g(f(X)) = g(a) relates f(b) to a); an equation at
+  // another sort with a side of no head and the other rooted in R(F), or with neither side a head;
+  // an equation applying a member of R(F) below its roots or in its premise, where a one way or a
+  // law at the symbol above could carry it to F's terms (h(f(X)) = h(a) with h one way relates
+  // f(b) to a); a member of R(F) that is a function, hooked, macro or alias symbol, an injection,
+  // an overloaded symbol, or one carrying unit or idem; and a symbol of F's result sort carrying
+  // unit or idem, whose law D(t, e) = t is such a side of no head. The partners: a symbol of F's result sort carrying constructor{}() and no anywhere{}(), with no unit
   // or idem law, no law cell (equatedSym) and no overload. Two evaluated anywhere symbols are no
   // partners (the convention speaks of one such symbol and the constructors); an injection's image,
   // F's one way and a constructor inside R(F) are not read here and keep the unstated fact's ticket.
@@ -3468,7 +3472,7 @@ module KORE-NATIVE
   // t818Pair(C, F); apartStated reads them. Alternative: written-only, t818-written-only-taken
   // (no pair recorded: the apartness is unstated).
   syntax EqItem  ::= t818Pair(KoreSymbolId, KoreSymbolId)        [symbol(t818Pair)]
-  syntax AnySide ::= aside(AnyRoot, AnyRoot)                     [symbol(aside)]   // an equation's two sides' roots
+  syntax AnySide ::= aside(AnyRoot, AnyRoot, KoreSort, Set)     [symbol(aside)]   // an equation's two sides' roots, its sort, the symbols below the roots and in its premise
                    | akey(KoreSymbolId)                          [symbol(akey)]    // F heads the left side of an anywhere equation
   syntax AnyRoot ::= anyRoot(KoreSymbolId)                       [symbol(anyRoot)]
                    | "anyNoRoot"                                 [symbol(anyNoRoot)]
@@ -3483,46 +3487,77 @@ module KORE-NATIVE
                    | anyKeys(List)                               [function, total, symbol(anyKeys)]      // the sides: the keyed symbols, once each
                    | anyKeysOf(List, Set)                        [function, total, symbol(anyKeysOf)]
                    | rootNext(List, KoreSymbolId)                [function, total, symbol(rootNext)]
-                   | anyConcl(KorePattern, Bool, Map)            [function, total, symbol(anyConcl)]     // a conclusion, keyed, attributes
-                   | anyConcls(KorePatterns, Bool, Map)          [function, total, symbol(anyConcls)]
-                   | anyConclAt(KorePattern, KorePattern, Bool, Map) [function, total, symbol(anyConclAt)]   // the two sides, keyed, attributes
-  syntax KorePattern ::= anyBody(KorePattern)                    [function, total, symbol(anyBody)]
+                   | anySentence(KorePattern, Bool, Map)         [function, total, symbol(anySentence)]  // a sentence (closedSen), keyed, attributes
+                   | anyConcl(KorePattern, Bool, Set, Map)       [function, total, symbol(anyConcl)]     // a conclusion, keyed, the premise's symbols, attributes
+                   | anyConcls(KorePatterns, Bool, Set, Map)     [function, total, symbol(anyConcls)]
+                   | anyConclAt(KorePattern, KorePattern, KoreSort, Bool, Set, Map) [function, total, symbol(anyConclAt)]   // the two sides, the sort, ..
+  syntax Set     ::= anyBelow(KorePattern)                       [function, total, symbol(anyBelow)]     // the symbols applied below a side's root
   syntax AnyRoot ::= anyRootOf(KorePattern)                      [function, total, symbol(anyRootOf)]
-  syntax Bool    ::= anySidesBound(List, Set)                    [function, total, symbol(anySidesBound)]  // the sides, R(F)
+  syntax Bool    ::= anySidesBound(List, Set, KoreSort)          [function, total, symbol(anySidesBound)]  // the sides, R(F), F's result sort
+                   | anySideBound(AnyRoot, AnyRoot, KoreSort, Set, Set, KoreSort) [function, total, symbol(anySideBound)]
+                   | anySortAt(KoreSort, KoreSort)               [function, total, symbol(anySortAt)]      // an equation's sort, F's: it may hold F's terms
                    | anyRootsFree(List, Set, Map)                [function, total, symbol(anyRootsFree)]   // R(F)'s members, Fu, attributes
+                   | anyLawFree(List, Map, Map, KoreSort)        [function, total, symbol(anyLawFree)]     // the symbols, attributes, symbols, F's result sort
                    | t818Partner(Set, Map, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(t818Partner)]   // Fu, attributes, symbols, F, C
   rule t818Record(St, facts(Fu, Di, In, At, Sy)) => t818With(anySidesOf(St, At), facts(Fu, Di, In, At, Sy))
   rule t818Record(_, Fa) => Fa [owise]
   rule t818With(Ss, facts(Fu, Di, In, At, Sy)) => facts(Fu |Set t818Pairs(Ss, anyKeys(Ss), Fu, At, Sy), Di, In, At, Sy)
   rule t818With(_, Fa) => Fa [owise]
   rule anySidesOf(.List, _) => .List
+  // The sentences are read through the closures every reader of an axiom reads (closedSen: a
+  // \forall, a body \and(φ, \top)), then a premise \implies(P, C), then C's \equals, \in and \and
+  // conjuncts: each \equals or \in of two patterns of sort S is a side pair (an \in(t, u) whose
+  // operands are terms states them one element, as an \equals does).
   rule anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
-    => anyConcl(anyBody(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)
+    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)
   rule anySidesOf(ListItem(_) L, At) => anySidesOf(L, At) [owise]
-  rule anyBody(\implies { _:KoreSort } ( _:KorePattern , C:KorePattern )) => C
-  rule anyBody(P) => P [owise]
-  rule anyConcl(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), K:Bool, At) => anyConclAt(andTop(A), andTop(B), K, At)
-  rule anyConcl(\and { _:KoreSort } ( Ps:KorePatterns ), K:Bool, At) => anyConcls(Ps, K, At)
-  rule anyConcl(_, _, _) => .List [owise]
-  rule anyConcls(.KorePatterns, _, _) => .List
-  rule anyConcls(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), K:Bool, At) => anyConcl(P, K, At) anyConcls(Ps, K, At)
-  // Every equation's roots (aside), and akey(F) beside an anywhere equation whose left side F heads,
-  // F carrying anywhere{}() and no function{}() (the scope of t818's (1)).
-  rule anyConclAt(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), B:KorePattern, true, At)
-    => ListItem(aside(anyRoot(F), anyRootOf(B))) ListItem(akey(F))
+  rule anySentence(\implies { _:KoreSort } ( Pr:KorePattern , C:KorePattern ), K:Bool, At) => anyConcl(closedSen(C), K, symsIn(Pr), At)
+  rule anySentence(P:KorePattern, K:Bool, At) => anyConcl(P, K, .Set, At) [owise]
+  rule anyConcl(\equals { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), K:Bool, Hs, At) => anyConclAt(andTop(A), andTop(B), S, K, Hs, At)
+  rule anyConcl(\in { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), K:Bool, Hs, At) => anyConclAt(andTop(A), andTop(B), S, K, Hs, At)
+  rule anyConcl(\and { _:KoreSort } ( Ps:KorePatterns ), K:Bool, Hs, At) => anyConcls(Ps, K, Hs, At)
+  rule anyConcl(_, _, _, _) => .List [owise]
+  rule anyConcls(.KorePatterns, _, _, _) => .List
+  rule anyConcls(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), K:Bool, Hs, At) => anyConcl(closedSen(P), K, Hs, At) anyConcls(Ps, K, Hs, At)
+  // Every equation's roots, sort and symbols below its roots or in its premise (aside), and
+  // akey(F) beside an anywhere equation whose left side F heads, F carrying anywhere{}() and no
+  // function{}() (the scope of t818's (1)).
+  rule anyConclAt(`kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, S:KoreSort, true, Hs, At)
+    => ListItem(aside(anyRoot(F), anyRootOf(B), S, Hs |Set symsInAll(patList(Ts)) |Set anyBelow(B))) ListItem(akey(F))
     requires symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
-  rule anyConclAt(A:KorePattern, B:KorePattern, _, _) => ListItem(aside(anyRootOf(A), anyRootOf(B))) [owise]
+  rule anyConclAt(A:KorePattern, B:KorePattern, S:KoreSort, _, Hs, _)
+    => ListItem(aside(anyRootOf(A), anyRootOf(B), S, Hs |Set anyBelow(A) |Set anyBelow(B))) [owise]
+  rule anyBelow(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => symsInAll(patList(Ps))
+  rule anyBelow(P:KorePattern) => symsIn(P) [owise]
   rule anyRootOf(`kore'App`(H:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => anyRoot(H)
   rule anyRootOf(_) => anyNoRoot [owise]
   rule anyKeys(L) => anyKeysOf(L, .Set)
   rule anyKeysOf(.List, _) => .List
   rule anyKeysOf(ListItem(akey(F:KoreSymbolId)) L, S) => ListItem(F) anyKeysOf(L, S |Set SetItem(F)) requires notBool F in S
   rule anyKeysOf(ListItem(_) L, S) => anyKeysOf(L, S) [owise]
-  rule anySidesBound(.List, _) => true
-  rule anySidesBound(ListItem(aside(anyNoRoot, anyNoRoot)) _, _) => false
-  rule anySidesBound(ListItem(aside(anyNoRoot, anyRoot(H:KoreSymbolId))) L, R) => notBool H in R andBool anySidesBound(L, R)
-  rule anySidesBound(ListItem(aside(anyRoot(H:KoreSymbolId), anyNoRoot)) L, R) => notBool H in R andBool anySidesBound(L, R)
-  rule anySidesBound(ListItem(_) L, R) => anySidesBound(L, R) [owise]
+  // R(F) bounds the terms related to F's where no equation applies a member of R(F) below its
+  // roots or in its premise (an injective symbol's one way, or a law at a wrapper, could carry an
+  // equation of the arguments to F's terms), and no equation that may hold F's terms (its sort F's
+  // result sort, or a sort variable) has a side with no head (a variable or \dv side may be any
+  // term of the sort, F's included, so g(X) = X with g(f(X)) = g(a) relates f(b) to a); an equation
+  // at another sort with a side with no head bounds nothing where its other root is in R(F).
+  rule anySidesBound(.List, _, _) => true
+  rule anySidesBound(ListItem(aside(A:AnyRoot, B:AnyRoot, S:KoreSort, Hs:Set)) L, R, SF:KoreSort) => anySideBound(A, B, S, Hs, R, SF) andBool anySidesBound(L, R, SF)
+  rule anySidesBound(ListItem(_) L, R, SF:KoreSort) => anySidesBound(L, R, SF) [owise]
+  rule anySideBound(anyNoRoot, anyNoRoot, _, _, _, _) => false
+  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set
+  rule anySortAt(_:KoreId, _) => true
+  rule anySortAt(S:KoreSort, SF:KoreSort) => S ==K SF [owise]
+  // A unit or idem law at a symbol D of F's result sort relates D(t, ..) to t itself (as g(X) = X
+  // does): no pair is recorded for F where such a symbol is declared.
+  rule anyLawFree(.List, _, _, _) => true
+  rule anyLawFree(ListItem(H:KoreSymbolId) L, At, Sy, SF:KoreSort)
+    => notBool ((symHasNamed(At, H, #token("unit", "KoreId")) orBool symHasNamed(At, H, #token("idem", "KoreId")))
+                andBool H in_keys(Sy) andBool resultAt(Sy, H) ==K SF)
+       andBool anyLawFree(L, At, Sy, SF)
+  rule anyLawFree(ListItem(_) L, At, Sy, SF:KoreSort) => anyLawFree(L, At, Sy, SF) [owise]
   rule anyRootsFree(.List, _, _) => true
   rule anyRootsFree(ListItem(H:KoreSymbolId) L, Fu, At)
     => notBool (fnAttr(At, H) orBool overloadNamed(H) in Fu
@@ -3533,7 +3568,7 @@ module KORE-NATIVE
        andBool anyRootsFree(L, Fu, At)
   rule anyRootsFree(ListItem(_) L, Fu, At) => anyRootsFree(L, Fu, At) [owise]
   rule rootNext(.List, _) => .List
-  rule rootNext(ListItem(aside(anyRoot(F:KoreSymbolId), anyRoot(H:KoreSymbolId))) L, X:KoreSymbolId)
+  rule rootNext(ListItem(aside(anyRoot(F:KoreSymbolId), anyRoot(H:KoreSymbolId), _, _)) L, X:KoreSymbolId)
     => #if F ==K X #then ListItem(H) #else .List #fi #if H ==K X #then ListItem(F) #else .List #fi rootNext(L, X)
   rule rootNext(ListItem(_) L, X:KoreSymbolId) => rootNext(L, X) [owise]
   // R(F) by a worklist: the class as a Set (membership) and as a List (its members, each once).
@@ -3547,7 +3582,7 @@ module KORE-NATIVE
   rule t818Pairs(_, .List, _, _, _) => .Set
   rule [t818-root-class-apart]: t818PairsIn(F:KoreSymbolId, rclass(R, RL), Ss, Fu, At, Sy)
     => t818PairsAt(F, R, symIds(At), Fu, At, Sy)
-    requires anySidesBound(Ss, R) andBool anyRootsFree(RL, Fu, At)
+    requires anySidesBound(Ss, R, resultAt(Sy, F)) andBool anyRootsFree(RL, Fu, At) andBool anyLawFree(symIds(At), At, Sy, resultAt(Sy, F))
   rule t818PairsIn(_, _, _, _, _, _) => .Set [owise]
   rule t818PairsAt(_, _, .List, _, _, _) => .Set
   rule t818PairsAt(F:KoreSymbolId, R, ListItem(C:KoreSymbolId) Cs, Fu, At, Sy)
