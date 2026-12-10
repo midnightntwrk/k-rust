@@ -22,12 +22,18 @@
 #   kk:t330-ovl-fun-ctor: neither narrows a written sentence, and inf() is no argument capN covers (inf is
 #   a constructor of Gas, N below Gas, kk:t401-inj-ctor-distinct), so the overload equality says nothing
 #   of capGas(inf()).
-#   The models. Under t330's overload-equal a model: Gas the terms capGas^n(inf()) and inj(z) (n >= 0),
-#   capGas(inj(z)) = inj(z), N = {z}, capN(z) = inj(z); capGas is one-to-one and never inf, and the
-#   no-junk axioms hold. Under t330's distinct capGas(inj(z)) is a term of its own, which the overload
-#   axiom and capN's equation make inj(z): no model (as c5775). So the strict end is open on
-#   kk:t330-ovl-fun-ctor, and the default end, under row constructor-overloading-function's decided
-#   overload-equal, is {top(capGas(inf()))}.
+#   The model. Gas the terms capGas^n(inf()) and inj(z) (n >= 0), capGas(inj(z)) = inj(z), N = {z},
+#   capN(z) = inj(z); capGas is one-to-one and never inf, and the no-junk axioms hold. The text is
+#   kk:t331-ovl-fun-lhs's shape (settled): capN's value at the covered argument is an injected element,
+#   no constructor term of Gas, so the restriction opposes no constructor sentence and both hold (t331
+#   [ruling] (2)); it is not kk:t330-ovl-fun-ctor's point, which t330 (3) places where they cannot both
+#   hold. No reading of t330 moves the end: both keep the written overload axiom and the written
+#   no-confusion with inf (t330 [ruling.kore]; k-rust-a8, 2026-12-03), and t330's distinct states capGas
+#   apart from no injection into Gas (kk:t197-overload-ctor#distinct states only that two members of a
+#   family build different terms). So the end is {top(capGas(inf()))} under every reading of t330
+#   (DEEPREVIEW K133, C027a-02; N1WIT, 2026-12-11: until N1WIT this argument read distinct as such an
+#   apartness, left the text no model under it, and named t330 in the strict open set and its parameter
+#   in the default end's defaults).
 #   What this control tells. From T330FIX until P3CUT5 kore.k did not read a written apart pair naming a
 #   constructor whose overload equality it reads (apartStated's exclusion of ovlFnHead) and answered
 #   KK-OVL-FN-NOCONF here, because the pair and the overload equality together may leave the text no

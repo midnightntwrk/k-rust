@@ -5,7 +5,9 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   shaped text keeps the hand-written sentences, which hold no axiom, and the derivation below uses them
+#   and three of the added facts: k's one-value and one-to-one axioms, by which k(1) to k(3) are three
+#   elements, pairwise apart, and r's one-value axiom, by which r of values is one element.
 #   Lane KKCOLLQ: SET.difference, SET.intersection, SET.inclusion and SET.list2set at their stated values
 #   (n1 CASEPLAN group set-difference-intersection-inclusion-list2set).
 #   The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; T with SET.Set's, its element el

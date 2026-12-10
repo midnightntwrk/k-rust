@@ -4,10 +4,11 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-#   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   Ticket read (KSHAPE3): the added facts are c's one value and the no-junk axioms of SortS{} and
-#   SortT{}; none mentions cap, and c => cap(Y) still reads cap's right side, so the capture's ticket
-#   stands.
+#   shaped text keeps the hand-written sentences, and the derivation below uses them and one of the added
+#   facts, SortT{}'s no-junk axiom \or(c, \bottom), at the step.
+#   Added facts (KSHAPE3): c's one value and the no-junk axioms of SortS{} and SortT{}; none mentions
+#   cap, and c => cap(Y) still reads cap's right side. The capture's ticket, KK-WAVE0-S2-ALIAS-CAPTURE,
+#   which this control's end was before SMALLI3, is retired: the end is finals [] (below).
 #   The text is c93-alias-capture-unread's, under its own module name: at SortS{} a => b with its
 #   facts, at SortT{} the alias cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}) and the
 #   rewrite axiom c => cap(Y:SortT{}). It is valid (c93's argument). The start is c, of sort SortT{}.
