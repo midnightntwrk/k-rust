@@ -3320,6 +3320,17 @@ pub enum BackendErrorKind {
     /// that reading of the parameter, or the definition's load read the parameter by another
     /// reading. The message names the parameter. A could-not-apply, not a malformed request.
     ReadingNotApplied,
+    /// The run's watch found a sentence of the text that krust does not decide met by the run
+    /// (`execution::UndecidedText`, [`RunWatch`]): no final state is established, so the request
+    /// has no result. Not a failure of the backend: the text's answer there is undecided.
+    /// `ticket` is the refusal's ticket. `open_definedness` is whether the refusal is met only at
+    /// ends that carry an open deferred-definedness atom (the definedness of an operand `#if`,
+    /// `andThenBool` or `orElseBool` discards, which krust left undecided): the run's other ends
+    /// alone meet nothing the watch refuses.
+    UndecidedText {
+        ticket: &'static str,
+        open_definedness: bool,
+    },
 }
 
 /// The readings a request's start state rests on (`startReadings`, `pairs`), as a run takes them
@@ -4060,6 +4071,12 @@ impl RunWatch {
     /// coverage or where an end, of those `ends` lists, meets a bound the run meets
     /// (`execution::TextAnswer::watching`, `execution::met_in`), with the refusal's text: the
     /// result lacks the paths the watch ended, so it is no answer then.
+    ///
+    /// The refusal is of kind [`BackendErrorKind::UndecidedText`], with its ticket, and says
+    /// whether it is met only at ends that carry an open deferred-definedness atom: where the
+    /// same watch over the run's other ends refuses nothing, what is undecided is that atom's
+    /// definedness, which the run left open, not the rest of the run. The watch itself is the
+    /// same in both readings (`execution::met_in` over the ends it is given).
     fn run<T>(
         &self,
         run: impl FnOnce() -> T,
@@ -4069,11 +4086,43 @@ impl RunWatch {
             return Ok(run());
         };
         let (output, text) = text.watching(run);
-        match execution::met_in(&text, ends(&output)).undecided {
+        let ends = ends(&output);
+        match execution::met_in(&text, ends.iter().copied()).undecided {
             None => Ok(output),
-            Some(found) => Err(BackendError::new(found.to_string())),
+            Some(found) => {
+                let settled = ends
+                    .iter()
+                    .copied()
+                    .filter(|end| !carries_open_definedness(end));
+                let open_definedness = settled.clone().count() < ends.len()
+                    && execution::met_in(&text, settled).undecided.is_none();
+                Err(BackendError::of_kind(
+                    BackendErrorKind::UndecidedText {
+                        ticket: found.ticket(),
+                        open_definedness,
+                    },
+                    found.to_string(),
+                ))
+            }
         }
     }
+}
+
+/// Whether `end` carries an open deferred-definedness atom (`Predicate::Defined`, the
+/// definedness of an operand `#if`, `andThenBool` or `orElseBool` discards, which the run left
+/// undecided) among its constraints, or the negation of one (the end where that operand is
+/// undefined).
+fn carries_open_definedness(end: &k_rust_backend::rewrite::Pattern) -> bool {
+    use k_rust_backend::rule::Predicate;
+    fn holds(predicate: &Predicate) -> bool {
+        match predicate {
+            Predicate::Defined(_) => true,
+            Predicate::Not(inner) => holds(inner),
+            Predicate::And(conjuncts) | Predicate::Or(conjuncts) => conjuncts.iter().any(holds),
+            _ => false,
+        }
+    }
+    end.constraints.iter().any(holds)
 }
 
 impl Backend {

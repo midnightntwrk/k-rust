@@ -1336,6 +1336,7 @@ fn exhaustive_adapter_failure(failure: &ExecutionAdapterFailure) {
         | ExecutionAdapterFailure::ContractViolation(_)
         | ExecutionAdapterFailure::UninhabitedVariable(_)
         | ExecutionAdapterFailure::StopCondition(_)
+        | ExecutionAdapterFailure::UndecidedText { .. }
         | ExecutionAdapterFailure::Cancelled => {}
     }
 }
@@ -1508,6 +1509,25 @@ fn runner_mapping_is_exhaustive() {
         ExecutionFailureKind::from(&cancelled),
         ExecutionFailureKind::Cancelled
     );
+    // A refusal of the run's watch at a sentence k-rust does not decide is no failure of the
+    // harness: unknown, as a short-circuit reading where it is met only at ends that carry an
+    // open deferred-definedness atom, and as an undecided text carrying its ticket otherwise.
+    let ticket = "KK-KRUST-L3-NOJUNK-COUNT";
+    for (open_definedness, expected) in [
+        (true, ExecutionFailureKind::ShortCircuitReading),
+        (false, ExecutionFailureKind::UndecidedText { ticket }),
+    ] {
+        let undecided = ExecutionAdapterFailure::UndecidedText {
+            ticket,
+            open_definedness,
+            message: String::new(),
+        };
+        exhaustive_adapter_failure(&undecided);
+        let kind = ExecutionFailureKind::from(&undecided);
+        assert_eq!(kind, expected, "{open_definedness}");
+        assert_eq!(kind.status(), MutantStatus::Unknown, "{open_definedness}");
+        assert!(kind.exclusion().is_some(), "{open_definedness}");
+    }
     let bridge = [
         BridgeFailure::NoLeaves,
         BridgeFailure::ContractViolation(H::Branch),

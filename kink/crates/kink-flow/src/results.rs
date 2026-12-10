@@ -404,7 +404,8 @@ pub const fn host_exclusion(exclusion: Exclusion) -> bool {
         | Exclusion::EqualsCondition
         | Exclusion::ImplementationChosenValue
         | Exclusion::UnsupportedHook
-        | Exclusion::PassedStop => false,
+        | Exclusion::PassedStop
+        | Exclusion::UndecidedText { .. } => false,
     }
 }
 
@@ -2197,6 +2198,10 @@ fn exclusion_hint(exclusion: Exclusion, records: bool) -> String {
             "the run went on past a step of a stop rule that had another successor (k-rust's \
              list of the run's passed stops), so its ends need not be the ends of the observation \
              the stop states"
+        }
+        Exclusion::UndecidedText { .. } => {
+            "the run's watch refused it at a sentence of the text that k-rust does not decide, \
+             so no final state of it is established"
         }
     };
     format!("the run is excluded ({}): {why}", exclusion.name())
@@ -4550,7 +4555,7 @@ pub fn data_marked(mut rows: Vec<Value>, data: &kink_native::data::DataFacts) ->
 mod tests {
     use super::*;
 
-    const EXCLUSIONS: [Exclusion; 10] = [
+    const EXCLUSIONS: [Exclusion; 11] = [
         Exclusion::StackStop,
         Exclusion::LoadStackStop,
         Exclusion::ContradictedClaim,
@@ -4561,6 +4566,9 @@ mod tests {
         Exclusion::ImplementationChosenValue,
         Exclusion::UnsupportedHook,
         Exclusion::PassedStop,
+        Exclusion::UndecidedText {
+            ticket: "KK-KRUST-L3-NOJUNK-COUNT",
+        },
     ];
 
     #[test]

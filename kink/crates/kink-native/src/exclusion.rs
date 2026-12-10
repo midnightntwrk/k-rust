@@ -1098,6 +1098,13 @@ pub enum Exclusion {
     /// The run went on past a step of a selected stop rule that had another successor (k-rust's
     /// `passedStops`, [`RunFacts::passed_stops`], which names the rule and the depth; CF-21).
     PassedStop,
+    /// The run's watch refused it at a sentence of the text that k-rust does not decide (k-rust
+    /// `UndecidedText`), with the refusal's ticket: no final state is established, so the run is
+    /// no evidence, but the backend did not fail. A refusal met only at ends that carry an open
+    /// deferred-definedness atom is [`Self::ShortCircuitReading`] instead.
+    UndecidedText {
+        ticket: &'static str,
+    },
 }
 
 impl Exclusion {
@@ -1115,6 +1122,7 @@ impl Exclusion {
             Self::ImplementationChosenValue => "implementation-chosen-value",
             Self::UnsupportedHook => "unsupported-hook",
             Self::PassedStop => "passed-stop",
+            Self::UndecidedText { .. } => "undecided-text",
         }
     }
 }
