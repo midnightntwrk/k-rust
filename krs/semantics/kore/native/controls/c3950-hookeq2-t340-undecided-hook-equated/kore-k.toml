@@ -36,8 +36,9 @@
 #   What kore.k answers, and what this control kills. Since HOOKSUP and HOOKSUP2 kore.k reads INT.tdiv
 #   inside a hook's own sentence (kore.k section 9, rules t31-hook-eq-int-division,
 #   t31-hook-eq-int-div-zero-none and t31-hook-eq-int-div-zero-fails): at X = 0, Y = 1 the sentence
-#   is false by two values, at Y = 0 by no value against a value, and the run answers the union before
-#   the start is read. t31-hook-eq-int-div-zero-unread (MUTATIONS.toml) leaves the zero divisor open
+#   is false by two values, at Y = 0 by no value against a value. Since P3CUT2 only the first answers: the run
+#   gives nomodel("kk:t340-hook-eq-values") before the start is read, which stands beside the [[p3]] record
+#   (expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11). t31-hook-eq-int-div-zero-unread (MUTATIONS.toml) leaves the zero divisor open
 #   and answers nomodel("kk:t340-hook-eq-values") alone, a different id set: a kill by value.
 #   equation-of-hook-read-as-definition, which HOOKEQ2 wrote this control for, is no longer killed here:
 #   quot's own equation axiom is decided false whichever symbols the sentence is an equality of.

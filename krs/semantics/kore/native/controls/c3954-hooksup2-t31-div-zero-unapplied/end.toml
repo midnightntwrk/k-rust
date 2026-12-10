@@ -32,7 +32,9 @@ The end: nomodel("kk:t340-hook-eq-values", "kk:t836-written-facts-no-denotation"
 What this control kills. t31-hook-eq-int-division-unread (MUTATIONS.toml) reads no division hook
 inside a sentence, so quot's sentence stays undecided and, since the run applies no hook, the run
 gives the finals c(3), a value where the text has no model. t31-hook-eq-int-div-zero-unread leaves
-y = 0 open and answers nomodel("kk:t340-hook-eq-values") alone, a different id set.
+y = 0 open and answers nomodel("kk:t340-hook-eq-values") alone, a different id set (both measured
+before P3CUT2). Since P3CUT2 kore.k computes no no model here and gives the finals c(3), which stands
+beside the [[p3]] record (expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11).
 '''
 
 [[end]]

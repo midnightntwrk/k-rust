@@ -37,7 +37,9 @@
 #   What this control kills. keqread-ground-value-unread (MUTATIONS.toml: KEQUAL's ground sentences left
 #   unread) keeps the eqk sentence undecided; the quot sentence still leaves no model, so it answers
 #   nomodel("kk:t31-int-division") alone, a different decided id set: a kill by value. The quot sentence is
-#   there for that: without it the mutant answers a ticket, which kills nothing.
+#   there for that: without it the mutant answers a ticket, which kills nothing (measured before P3CUT2).
+#   Since P3CUT2 kore.k answers nomodel("kk:t340-hook-eq-values"), the eqk sentence's, which stands beside the
+#   [[p3]] record (expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11).
 
 [inputs]
 DEF = { "$file" = "c4685-keqread-t340-keq-ground-false.kore" }

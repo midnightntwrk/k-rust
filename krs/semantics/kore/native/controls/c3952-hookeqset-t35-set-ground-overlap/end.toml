@@ -31,7 +31,8 @@ The end: no model, nomodel(kk:t836-written-facts-no-denotation). No unsettled en
 kore.k reads the ground sentence by the hooks (hbKeep, section 9, HOOKEQSET: hbList's set values, rule
 t35-hook-eq-set-overlap-void, then t35-hook-eq-set-void-fails and its mirror, the equality held once per
 applied operand) and marks concat's list (hookEqVoid, whose no model is t836's); it computes no such no
-model since P3CUT2, and its answer stands beside the [[p3]] record (expect.ts's P3_BESIDE).
+model since P3CUT2 and answers unsupported(KK-WAVE0-S2-HOOK-EQ), which stands beside the [[p3]] record
+(expect.ts's P3_BESIDE; kink-flow baseline, k-rust-a8's ENTRIES4, 2026-12-11).
 What this control kills. t35-set-overlap-defined-taken (MUTATIONS.toml) gives two sets with an item in
 common their union, so the sentence holds, is dropped, and the run goes on to b(1, elem(2)) and
 b(2, elem(1)) where the text has no model. t35-set-void-named-t340-taken names the failure t340's, a
