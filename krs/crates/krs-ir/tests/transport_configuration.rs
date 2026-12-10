@@ -348,6 +348,14 @@ fn builtin_registry_resolves_map_and_id() {
                 + krs_ir::BuiltinOperator::ALL.len()
                 + krs_ir::ListNotation::ALL.len(),
         ),
+        token_operations: keys(
+            set_offset
+                + krs_ir::SetOperation::ALL.len()
+                + krs_ir::MlConnective::ALL.len()
+                + krs_ir::BuiltinOperator::ALL.len()
+                + krs_ir::ListNotation::ALL.len()
+                + krs_ir::CollectionMethod::ALL.len(),
+        ),
     };
     registry.validate().unwrap();
 

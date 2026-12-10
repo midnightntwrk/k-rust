@@ -27,6 +27,7 @@ use crate::{
     GroupAssociativity, HookOperation, ItemKind, ListNotation, ListOperation, MlConnective,
     ProductionFieldId, ProductionGroupId, ProvenanceKey, ProvenanceRole, RawSentenceKind,
     SentenceKind, SetOperation, SmtFragment, StableItemId, StrictnessKind, TermMapOperation,
+    TokenOperation,
 };
 
 /// Versioned stable-ID disambiguator prefix for enum constructor variants.
@@ -134,6 +135,8 @@ pub enum DescriptorApplicationRef {
     /// analysis chooses from its receiver's inferred sort. Its arguments are
     /// the denoted call's, in the call's order.
     CollectionMethod(CollectionMethod),
+    /// A total token conversion (`k::builtin::token::{to_string, from_string}`).
+    Token(TokenOperation),
 }
 
 /// One stable application reference and its exact authored head location.
@@ -399,6 +402,8 @@ pub struct HostBuiltinRegistry {
     pub list_notation: [HostTypeKey; ListNotation::ALL.len()],
     /// Registered collection-method markers in [`CollectionMethod::ALL`] order.
     pub collection_methods: [HostTypeKey; CollectionMethod::ALL.len()],
+    /// Registered token-conversion markers in [`TokenOperation::ALL`] order.
+    pub token_operations: [HostTypeKey; TokenOperation::ALL.len()],
 }
 
 impl HostBuiltinRegistry {
@@ -421,6 +426,7 @@ impl HostBuiltinRegistry {
             .chain(&self.operators)
             .chain(&self.list_notation)
             .chain(&self.collection_methods)
+            .chain(&self.token_operations)
         {
             if !rust_ids.insert(target.resolve()) {
                 return Err(HostBuiltinRegistryError::ReusedRustType);
@@ -517,6 +523,16 @@ impl HostBuiltinRegistry {
             .zip(&self.collection_methods)
             .find(|(_, key)| key.resolve() == target)
             .map(|(method, _)| method)
+    }
+
+    /// Resolves one build-local type as a token-conversion marker.
+    #[must_use]
+    pub fn resolve_token_operation(&self, target: TypeId) -> Option<TokenOperation> {
+        TokenOperation::ALL
+            .into_iter()
+            .zip(&self.token_operations)
+            .find(|(_, key)| key.resolve() == target)
+            .map(|(operation, _)| operation)
     }
 }
 
@@ -2565,6 +2581,12 @@ fn validate_collection_application_shape(
             GrammarApplicationReason::UnappliedSetOperation,
             GrammarApplicationReason::SetOperationHasInvalidArity,
             GrammarApplicationReason::SetOperationsAcceptPositionalArgumentsOnly,
+        ),
+        DescriptorApplicationRef::Token(_) => (
+            1,
+            GrammarApplicationReason::UnappliedTokenOperation,
+            GrammarApplicationReason::TokenOperationHasInvalidArity,
+            GrammarApplicationReason::TokenOperationsAcceptPositionalArgumentsOnly,
         ),
         // A connective's operands are checked by semantic lowering, which
         // reports the connective's arity (KF-039).

@@ -355,13 +355,19 @@ fn first_untranslatable(
                         )
                     })
                 }
-                // K generates `isS` and `project:S` without an SMT translation.
+                // K generates `isS`, `project:S`, and token conversions without an SMT translation.
                 ApplicationRef::Generated(operation) => Some(match operation {
                     krs_ir::GeneratedOperation::SortPredicate(_) => {
                         "the sort predicate `k::is!`, which has no SMT translation".to_owned()
                     }
                     krs_ir::GeneratedOperation::SortProjection(_) => {
                         "the sort projection `k::project!`, which has no SMT translation".to_owned()
+                    }
+                    krs_ir::GeneratedOperation::TokenToString(_) => {
+                        "builtin `token::to_string`, which has no SMT translation".to_owned()
+                    }
+                    krs_ir::GeneratedOperation::TokenFromString(_) => {
+                        "builtin `token::from_string`, which has no SMT translation".to_owned()
                     }
                 }),
             };

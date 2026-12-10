@@ -1130,10 +1130,14 @@ fn check_input_default_bindable(
             IrTermKind::Application {
                 application: krs_ir::ApplicationRef::Generated(operation),
                 ..
-            } => Some(match operation {
-                krs_ir::GeneratedOperation::SortPredicate(_) => "a `k::is!` sort test",
-                krs_ir::GeneratedOperation::SortProjection(_) => "a `k::project!` projection",
-            }),
+            } => match operation {
+                krs_ir::GeneratedOperation::SortPredicate(_) => Some("a `k::is!` sort test"),
+                krs_ir::GeneratedOperation::SortProjection(_) => {
+                    Some("a `k::project!` projection")
+                }
+                krs_ir::GeneratedOperation::TokenToString(_)
+                | krs_ir::GeneratedOperation::TokenFromString(_) => None,
+            },
             _ => None,
         };
         what.map(|what| (term, what))

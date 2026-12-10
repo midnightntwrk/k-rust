@@ -1,8 +1,8 @@
 schema = 1
 
 [schemas]
-krs_ir = 92
-collector = 94
+krs_ir = 93
+collector = 95
 kast_json = 4
 
 [cargo]

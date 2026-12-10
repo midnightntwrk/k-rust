@@ -406,12 +406,16 @@ impl<S: Sample + Clone + Serialize + DeserializeOwned> Sample for GeneratedOpera
             vec![
                 Self::SortPredicate(sample::<S>()),
                 Self::SortProjection(sample::<S>()),
+                Self::TokenToString(sample::<S>()),
+                Self::TokenFromString(sample::<S>()),
             ],
-            2,
+            4,
             "GeneratedOperation",
             |value| match value {
                 Self::SortPredicate(..) => 0,
                 Self::SortProjection(..) => 1,
+                Self::TokenToString(..) => 2,
+                Self::TokenFromString(..) => 3,
             },
         )
     }
@@ -786,6 +790,11 @@ impl Sample for MlConnective {
 impl Sample for SetOperation {
     fn samples() -> Vec<Self> {
         vec![Self::Empty]
+    }
+}
+impl Sample for TokenOperation {
+    fn samples() -> Vec<Self> {
+        vec![Self::ToString]
     }
 }
 impl Sample for SortDescriptor {
@@ -1261,6 +1270,8 @@ impl<
                 Self::Builtin(sample::<BuiltinOperation>()),
                 Self::Generated(GeneratedOperation::SortPredicate(sample::<S>())),
                 Self::Generated(GeneratedOperation::SortProjection(sample::<S>())),
+                Self::Generated(GeneratedOperation::TokenToString(sample::<S>())),
+                Self::Generated(GeneratedOperation::TokenFromString(sample::<S>())),
             ],
             3,
             "ApplicationRef",
@@ -1553,8 +1564,9 @@ impl Sample for DescriptorApplicationRef {
                 Self::Operator(sample::<BuiltinOperator>()),
                 Self::ListNotation(sample::<krs_ir::ListNotation>()),
                 Self::CollectionMethod(sample::<krs_ir::CollectionMethod>()),
+                Self::Token(sample::<TokenOperation>()),
             ],
-            9,
+            10,
             "DescriptorApplicationRef",
             |value| match value {
                 Self::Declared(..) => 0,
@@ -1566,6 +1578,7 @@ impl Sample for DescriptorApplicationRef {
                 Self::Operator(..) => 6,
                 Self::ListNotation(..) => 7,
                 Self::CollectionMethod(..) => 8,
+                Self::Token(..) => 9,
             },
         )
     }
@@ -2461,8 +2474,12 @@ impl<
                     name: sample::<String>(),
                     signature: sample::<HookFunctionSignature>(),
                 },
+                Self::TokenHook {
+                    origin: sample::<NodeOrigin>(),
+                    operation: sample::<TokenOperation>(),
+                },
             ],
-            31,
+            32,
             "ProductionAttribute",
             |value| match value {
                 Self::Documentation { .. } => 0,
@@ -2496,6 +2513,7 @@ impl<
                 Self::Assumed { .. } => 28,
                 Self::End { .. } => 29,
                 Self::ProjectHook { .. } => 30,
+                Self::TokenHook { .. } => 31,
             },
         )
     }

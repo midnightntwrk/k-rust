@@ -3955,6 +3955,17 @@ fn render_term(
                 DescriptorApplicationRef::Set(operation) => {
                     render_facade_marker(operation.facade_marker())
                 }
+                DescriptorApplicationRef::Token(operation) if !instance.is_empty() => {
+                    let head = render_facade_marker(operation.facade_marker());
+                    let markers = instance
+                        .iter()
+                        .map(|sort| render_sort_marker(&sort.sort, package))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    quote!(#head::<#(#markers),*>)
+                }
+                DescriptorApplicationRef::Token(operation) => {
+                    render_facade_marker(operation.facade_marker())
+                }
                 DescriptorApplicationRef::Ml(connective) => {
                     let name = format_ident!("{}", connective.facade_marker().name);
                     quote!(k::ml::#name)
