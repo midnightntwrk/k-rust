@@ -415,41 +415,33 @@ fn a_tie_whose_sibling_asks_for_the_application_itself_ends() {
     }
 }
 
-/// A run `start => r(tpow(2.0, 0.5))`, where `tpow` is `total` and hooked to `FLOAT.pow`: no
-/// sentence of K's text and no decided row states `2.0 ^Float 0.5` (kk:t535-float-pow-exact
-/// rules exact powers only), so the hook takes the declaration's reading
-/// (kk:t296-total-silent-hook): `function{}()` beside `total{}()` states exactly one value, which
-/// the hook does not compute, and it declines with that defined value, taking no reading and
-/// stopping in no mode. The application is `Unspecified`, and `equations`, each written
-/// `tpow(X0, X1) = rhs` for X0 in 2.0 and X1 in 0.5, give it its value, each attempt lasting to
-/// the end of the lineage that takes its step.
-///
-/// (Moved by REACH: the vehicle was `tchr(55296)`, `STRING.chr` declared `total` at a surrogate's
-/// number. Under string-surrogate-code-points' decided `scalar-values-only` that application has
-/// no value, and `total{}()` beside `function{}()` states it one: the two meet, so a default-mode
-/// run records the hook's contradiction of the declaration and a strict run stops at the point.
-/// It is no `Unspecified` application any more, so it no longer reaches the tie probe.)
+/// A run `start => r(tchr(55296))`, where `tchr` is `total` and hooked to `STRING.chr`: at a
+/// surrogate's number the hook declines with a defined value it does not compute (the registry
+/// row string-surrogate-code-points' default gives none, which `total` excludes), taking no
+/// reading, so the application is `Unspecified` and `equations`, each written `tchr(X0) = rhs`
+/// for X0 in 55296, give it its value, each attempt lasting to the end of the lineage that
+/// takes its step.
 fn unspecified_text(equations: &[&str]) -> BackendDefinition {
     let mut source = String::from(
         "[]\nmodule M\n  \
-         hooked-sort SortFloat{} [hook{}(\"FLOAT.Float\"), hasDomainValues{}()]\n  \
+         hooked-sort SortInt{} [hook{}(\"INT.Int\"), hasDomainValues{}()]\n  \
+         hooked-sort SortString{} [hook{}(\"STRING.String\"), hasDomainValues{}()]\n  \
          sort SortK{} []\n  \
-         hooked-symbol tpow{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}(\"FLOAT.pow\")]\n  \
-         hooked-symbol addFloat{}(SortFloat{}, SortFloat{}) : SortFloat{} [function{}(), total{}(), hook{}(\"FLOAT.add\")]\n  \
+         hooked-symbol tchr{}(SortInt{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.chr\")]\n  \
+         hooked-symbol concat{}(SortString{}, SortString{}) : SortString{} [function{}(), total{}(), hook{}(\"STRING.concat\")]\n  \
          symbol Lblstart{}() : SortK{} [constructor{}(), functional{}()]\n  \
-         symbol Lblr{}(SortFloat{}) : SortK{} [constructor{}(), functional{}()]\n",
+         symbol Lblr{}(SortString{}) : SortK{} [constructor{}(), functional{}()]\n",
     );
     for rhs in equations {
         source.push_str(&format!(
-            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortFloat{{}}, R}} \
-             (X0:SortFloat{{}}, \\dv{{SortFloat{{}}}}(\"2.0\")), \\and{{R}} (\\in{{SortFloat{{}}, R}} \
-             (X1:SortFloat{{}}, \\dv{{SortFloat{{}}}}(\"0.5\")), \\top{{R}} ()))), \
-             \\equals{{SortFloat{{}}, R}} (tpow{{}}(X0:SortFloat{{}}, X1:SortFloat{{}}), \
-             \\and{{SortFloat{{}}}} ({rhs}, \\top{{SortFloat{{}}}} ()))) []\n"
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} \
+             (X0:SortInt{{}}, \\dv{{SortInt{{}}}}(\"55296\")), \\top{{R}} ())), \
+             \\equals{{SortString{{}}, R}} (tchr{{}}(X0:SortInt{{}}), \\and{{SortString{{}}}} \
+             ({rhs}, \\top{{SortString{{}}}} ()))) []\n"
         ));
     }
     source.push_str(
-        "  axiom{} \\rewrites{SortK{}} (Lblstart{}(), Lblr{}(tpow{}(\\dv{SortFloat{}}(\"2.0\"), \\dv{SortFloat{}}(\"0.5\")))) []\n\
+        "  axiom{} \\rewrites{SortK{}} (Lblstart{}(), Lblr{}(tchr{}(\\dv{SortInt{}}(\"55296\")))) []\n\
          endmodule []\n",
     );
     load(&source)
@@ -473,18 +465,17 @@ fn run_start(definition: &BackendDefinition, mode: ReadingMode) -> ExecutionResu
 /// At an `Unspecified` application, a tie's probe of a sibling opens an attempt of its own on the
 /// application while the attempt of the equation that applied is still open, nested in it. Once
 /// the probe returns, the application is still on the stack at the outer attempt's depth, so
-/// where that attempt's lineage reaches the application again (`tpow(2.0, 0.5) =
-/// 1.0 +Float tpow(2.0, 0.5)`) it finds it there: the attempt states the application through
-/// itself and fails, and the other equation gives the value 7.0, whichever is written first.
-/// The probe's value, `1.0 +Float tpow(2.0, 0.5)`, is not decided apart from 7.0, so no tie is
-/// recorded. Contrast, differing only in that value: a sibling stating 8.0, apart from 7.0,
+/// where that attempt's lineage reaches the application again (`tchr(55296) =
+/// concat("x", tchr(55296))`) it finds it there: the attempt states the application through
+/// itself and fails, and the other equation gives the value "v", whichever is written first.
+/// The probe's value, `concat("x", tchr(55296))`, is not decided apart from "v", so no tie is
+/// recorded. Contrast, differing only in that value: a sibling stating "w", apart from "v",
 /// records the tie at the same application.
 #[test]
 fn a_tie_probe_at_an_unspecified_application_leaves_the_open_attempt_on_the_stack() {
-    let recurring =
-        r#"addFloat{}(\dv{SortFloat{}}("1.0"), tpow{}(X0:SortFloat{}, X1:SortFloat{}))"#;
-    let value = r#"\dv{SortFloat{}}("7.0")"#;
-    let other = r#"\dv{SortFloat{}}("8.0")"#;
+    let recurring = r#"concat{}(\dv{SortString{}}("x"), tchr{}(X0:SortInt{}))"#;
+    let value = r#"\dv{SortString{}}("v")"#;
+    let other = r#"\dv{SortString{}}("w")"#;
     for equations in [[recurring, value], [value, recurring]] {
         let definition = unspecified_text(&equations);
         for mode in MODES {
@@ -505,10 +496,7 @@ fn a_tie_probe_at_an_unspecified_application_leaves_the_open_attempt_on_the_stac
         assert_eq!(
             ties(&run_start(&tie, mode)),
             [(
-                internal_term(
-                    &tie,
-                    r#"tpow{}(\dv{SortFloat{}}("2.0"), \dv{SortFloat{}}("0.5"))"#
-                ),
+                internal_term(&tie, r#"tchr{}(\dv{SortInt{}}("55296"))"#),
                 [internal_term(&tie, value), internal_term(&tie, other)],
                 false,
                 true,

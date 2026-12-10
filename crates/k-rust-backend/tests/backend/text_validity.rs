@@ -36,19 +36,15 @@ fn t412s_text_is_refused_as_invalid_naming_its_entry() {
 }
 
 /// A valid text whose load fails keeps the load's own error: validity consulted on the error
-/// finds no violation. Here the load reads an `\or` axiom without `constructor{}()` and of no
-/// no-junk shape (a `\top` operand, `rule::no_junk_shaped`) as no axiom it supports: a theory
-/// sentence it neither runs nor reads as a constraint, refused as unsupported at its sentence,
-/// never as an invalid axiom.
-///
-/// (Moved by NOJUNKFORM: the text wrote `\or(a, \bottom)`, which states no junk whatever its
-/// attributes, so the load now sets it aside for the whole text to read or refuse.)
+/// finds no violation. Here the load reads an `\or` axiom without `constructor{}()` as no axiom
+/// it supports: a theory sentence it neither runs nor reads as a constraint, refused as
+/// unsupported at its sentence, never as an invalid axiom.
 #[test]
 fn a_valid_text_whose_load_fails_keeps_the_loads_error() {
     let text = r"[] module M
   sort SortS{} []
   symbol a{}() : SortS{} [constructor{}()]
-  axiom{} \or{SortS{}}(a{}(), \top{SortS{}}()) []
+  axiom{} \or{SortS{}}(a{}(), \bottom{SortS{}}()) []
 endmodule []";
     assert_eq!(
         k_rust_kore::kore::validity::first_violation(&parse_definition(text).unwrap()),
@@ -71,22 +67,15 @@ endmodule []";
     );
 }
 
-/// Sentence shapes that no arm of the load reads, each valid KORE beside a text that loads
-/// without it: from the native controls c4931, c4982 and c4983, `\exists Y. z \in Q(..)`, a bare
-/// `\equals` of two applications and an `\equals` of a constant and an application; an `\or`
-/// with no attributes and of no no-junk shape (a `\top` operand, written for this test); and a
-/// `\not` of no fact form (`f(X)` against `X`; c4986's `\not(\and(q(X0), g()))` is the apart
-/// form, read as a fact). Each is a sentence of the theory the load neither runs nor reads as a
-/// constraint, so it is refused as unsupported at its sentence, never as an invalid axiom. The
-/// contrasts: c4986's
-/// attribute-less `\or(g(), \bottom)` has the no-junk shape (`rule::no_junk_shaped`), so the load
-/// sets it aside for the whole text to read or refuse and the text loads; a `simplification`
-/// attribute whose priority is no numeral, a malformed attribute, stays an invalid axiom.
-///
-/// (Moved by NOJUNKFORM: `\or(g(), \bottom)` was the unread `\or`. An axiom holds where its
-/// pattern denotes the whole carrier and `\bottom` is the unit of `\or`, so it states that every
-/// element of the sort is `g()` whatever its attributes, and the load now sets it aside as it
-/// does every no-junk sentence.)
+/// The sentence shapes of the native controls c4931, c4982, c4983 and c4986 that no arm of the
+/// load reads, each valid KORE beside a text that loads without it: `\exists Y. z \in Q(..)`, a
+/// bare `\equals` of two applications, an `\equals` of a constant and an application, an `\or`
+/// with no attributes, and a `\not` of no fact form (`f(X)` against `X`; c4986's
+/// `\not(\and(q(X0), g()))` is the apart form, read as a fact, so its `\or` is what the load
+/// refuses). Each is a sentence of the theory the load neither runs nor reads as a constraint,
+/// so it is refused as unsupported at its sentence, never as an invalid axiom. The contrast: a
+/// `simplification` attribute whose priority is no numeral, a malformed attribute, stays an
+/// invalid axiom.
 #[test]
 fn an_unread_theory_sentence_is_unsupported_and_a_malformed_axiom_invalid() {
     let text = |sentence: &str| {
@@ -102,11 +91,6 @@ endmodule []"
         )
     };
     load(&text(""), "M").expect("the text without the sentence loads");
-    load(
-        &text(r"axiom{} \or{SortS{}}(g{}(), \bottom{SortS{}}()) []"),
-        "M",
-    )
-    .expect("a no-junk-shaped axiom is set aside, whatever its attributes");
     for (sentence, form) in [
         (
             r"axiom{R} \exists{R}(Y:SortS{}, \in{SortS{}, R}(a{}(), f{}(Y:SortS{}))) []",
@@ -121,7 +105,7 @@ endmodule []"
             "an \\equals",
         ),
         (
-            r"axiom{} \or{SortS{}}(g{}(), \top{SortS{}}()) []",
+            r"axiom{} \or{SortS{}}(g{}(), \bottom{SortS{}}()) []",
             "an \\or",
         ),
         (
