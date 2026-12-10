@@ -712,6 +712,8 @@ mod kink_tier {
         assert!(document["counts"][NOT_KILLED_BY_CANDIDATES].as_u64() >= Some(2));
         assert_eq!(document["lock"]["status"], "not-written");
         assert_eq!(fs::read(&lock).unwrap(), lock_before);
+        // Not killed by its candidates is no finding (its kill check is not run).
+        assert_eq!(run_status(&document), EXIT_YES);
     }
 
     /// `--poll-floor corpus` takes a selection's floor over the corpus's counting programs, those
