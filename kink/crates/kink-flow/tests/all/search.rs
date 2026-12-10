@@ -2004,7 +2004,7 @@ note = "right-hand side"
                 // Sealed as the memo seals a record (`record_sha256`), so the forgery is read.
                 let facts = kink_flow::memo::Facts::from_value(&value).expect("memo facts");
                 kink_flow::memo::write_facts(
-                    &kink_corpus::Store::new(&on_dir.join(CACHE_DIRECTORY)),
+                    &kink_corpus::Store::new(on_dir.join(CACHE_DIRECTORY)),
                     &path,
                     &record["key"],
                     &facts,
