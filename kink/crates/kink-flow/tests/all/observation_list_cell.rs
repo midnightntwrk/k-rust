@@ -56,6 +56,7 @@ fn a_point_on_a_list_cell_kills_with_both_sides_values() {
         cache: None,
         compile_workers: None,
         memo: kink_flow::memo::MemoUse::On,
+        prune: None,
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,

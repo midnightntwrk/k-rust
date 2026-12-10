@@ -864,6 +864,13 @@ pub struct ExecutionOptions {
     /// read value to `D - 1` positions below its root. Collecting changes nothing else in the
     /// result.
     pub collect_bindings: Option<crate::coverage::BindingCollection>,
+    /// With [`Self::collect_coverage`], also collect agreement pruning's telemetry
+    /// ([`crate::coverage::RunCoverage::tie_matched`],
+    /// [`crate::coverage::RunCoverage::definedness_trusted`]): what the run consulted only
+    /// speculatively and which definedness claims it relied on. Off by default; ignored without
+    /// `collect_coverage`. Off, the run is the run that existed before the telemetry did: no
+    /// stored verdict is withheld for want of it and no speculative check is collected.
+    pub collect_prune_telemetry: bool,
     /// The most states the run may visit across all its paths (`None`, the default: no bound).
     ///
     /// A state is visited when the run takes it from its worklist, whatever becomes of it, so an
@@ -1024,6 +1031,7 @@ impl Default for ExecutionOptions {
             collect_conditions: None,
             collect_guards: None,
             collect_bindings: None,
+            collect_prune_telemetry: false,
             max_work: None,
             max_polls: None,
             discard_stopped: false,

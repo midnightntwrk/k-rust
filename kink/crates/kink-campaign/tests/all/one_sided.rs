@@ -257,6 +257,7 @@ const fn options(max_polls: Option<u64>, one_sided: OneSided) -> RunOptions {
         stop: kink_campaign::Stop::NONE,
         observe: kink_campaign::Observe::NONE,
         determinacy: false,
+        prune: true,
     }
 }
 

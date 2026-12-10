@@ -51,6 +51,7 @@ fn only_cause(manifest: &Path, mutations: &Path) -> String {
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,

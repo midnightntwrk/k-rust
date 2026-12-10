@@ -198,7 +198,7 @@ impl RefutationMemo {
     fn eligible(pattern: &Pattern) -> bool {
         pattern.constraints.is_empty()
             && pattern.term.attributes().variables.is_empty()
-            && pattern.term.attributes().ceil_free()
+            && pattern.term.ceil_free()
     }
 
     /// Whether an attempt of `rule` on `subject`, an [eligible](Self::eligible) subject, reads

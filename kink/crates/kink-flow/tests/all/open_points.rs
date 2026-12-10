@@ -286,6 +286,7 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
         cache: None,
         compile_workers: None,
         memo: kink_flow::memo::MemoUse::On,
+        prune: None,
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,

@@ -165,6 +165,13 @@ pub struct FlowManifest {
     /// open where the baseline's complete run reads none. `false` without the key, under which
     /// every run, slot, key and verdict is the one before the key existed.
     pub run_determinacy: bool,
+    /// `[run] prune`: whether `run` proves a program agrees with a mutant without running it,
+    /// where the baseline's complete run of the program reads nothing the mutant changes
+    /// (agreement pruning, kink-campaign `PrunePlan`), and reads the pruned records it wrote
+    /// ([`crate::outcomes::OutcomeRecord::pruned`]); `true` without the key. `run --prune
+    /// on|off` overrides it. It changes which programs run, never a verdict: it is in no digest
+    /// or key.
+    pub run_prune: bool,
     /// `[run] executed_cells_only`: under first-kill, a row's search under the projections stops
     /// once a listed projection kills, and every other listed projection is judged on the cells
     /// already run, `killed` or `not-judged`, never a status that says it is not killed
@@ -1554,6 +1561,8 @@ pub struct ManifestFile {
     pub run_projections: Option<Vec<String>>,
     /// `[run] determinacy`, as [`FlowManifest::run_determinacy`].
     pub run_determinacy: bool,
+    /// `[run] prune`, as [`FlowManifest::run_prune`].
+    pub run_prune: bool,
     /// `[run] executed_cells_only`, as [`FlowManifest::run_executed_cells_only`].
     pub run_executed_cells_only: bool,
     /// `[stop]`, as [`FlowManifest::stop`], its rules as written.
@@ -1748,7 +1757,7 @@ impl ManifestFile {
             .transpose()?
             .unwrap_or_default();
         let record_cells = projection::record_cells(&projections);
-        let (run_projections, run_determinacy, run_executed_cells_only) = top
+        let (run_projections, run_determinacy, run_executed_cells_only, run_prune) = top
             .get("run")
             .map(|value| {
                 run_section(
@@ -1757,7 +1766,7 @@ impl ManifestFile {
                 )
             })
             .transpose()?
-            .unwrap_or((None, false, false));
+            .unwrap_or((None, false, false, true));
         let mut coverage = top
             .get("coverage")
             .map(coverage)
@@ -1898,6 +1907,7 @@ impl ManifestFile {
             record_cells,
             run_projections,
             run_determinacy,
+            run_prune,
             stop,
             observe,
             coverage,
@@ -1969,6 +1979,7 @@ impl ManifestFile {
             projection_observations: BTreeMap::new(),
             run_projections: self.run_projections,
             run_determinacy: self.run_determinacy,
+            run_prune: self.run_prune,
             stop: self.stop,
             observe: self.observe,
             coverage: self.coverage,
@@ -2103,9 +2114,14 @@ fn program_list(
     })
 }
 
+/// `[run]`'s keys as [`run_section`] reads them: its projections, determinacy,
+/// executed_cells_only and prune.
+type RunKeys = (Option<Vec<String>>, bool, bool, bool);
+
 /// `[run]`: its `projections` (`None` when absent), its `determinacy` (`false` when absent;
 /// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it, and
-/// its `executed_cells_only` (`false` when absent; [`FlowManifest::run_executed_cells_only`]).
+/// its `executed_cells_only` (`false` when absent; [`FlowManifest::run_executed_cells_only`]),
+/// and its `prune` (`true` when absent; [`FlowManifest::run_prune`]).
 /// Each projection is a name of `projections` (the flow's
 /// projections, the implicit `default` included) that is no snapshot projection and no metric
 /// an implementation states, nonempty and without repeats. A snapshot projection relates an
@@ -2113,16 +2129,23 @@ fn program_list(
 /// what its answer states (`compare`'s alone); `run` judges mutants of the definition, which give
 /// no such answer. A definition-sourced metric counts the definition's run, which a mutant has,
 /// so it may be listed.
-fn run_section(
-    value: &Value,
-    projections: &[ProjectionSection],
-) -> Result<(Option<Vec<String>>, bool, bool), ManifestError> {
+fn run_section(value: &Value, projections: &[ProjectionSection]) -> Result<RunKeys, ManifestError> {
     let section = table(value, "run")?;
     known_keys(
         section,
         "run",
-        &["projections", "determinacy", "executed_cells_only"],
+        &["projections", "determinacy", "executed_cells_only", "prune"],
     )?;
+    let prune = match section.get("prune") {
+        None => true,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "run.prune",
+                "expected a boolean: false runs every program a mutant is asked on, as written",
+            ));
+        }
+    };
     let executed_cells_only = match section.get("executed_cells_only") {
         None => false,
         Some(Value::Boolean(value)) => *value,
@@ -2145,7 +2168,7 @@ fn run_section(
         }
     };
     if !section.contains_key("projections") {
-        return Ok((None, determinacy, executed_cells_only));
+        return Ok((None, determinacy, executed_cells_only, prune));
     }
     let listed = names(section, "run", "projections", "projection names")?;
     if listed.is_empty() {
@@ -2226,7 +2249,7 @@ fn run_section(
             ));
         }
     }
-    Ok((Some(listed), determinacy, executed_cells_only))
+    Ok((Some(listed), determinacy, executed_cells_only, prune))
 }
 
 /// The projections of a flow that declares `declared`: those, or the one [`default_projection`]

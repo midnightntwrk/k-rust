@@ -12,7 +12,7 @@ use crate::{
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Key(Name, Sorts);
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Field {
     head: Arc<Symbol>,
     sorts: Sorts,
@@ -93,7 +93,7 @@ impl Instance {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Product {
     head: Arc<Symbol>,
     sorts: Sorts,
@@ -102,7 +102,7 @@ struct Product {
     fields: Vec<Vec<Arc<Field>>>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Products {
     constructors: BTreeMap<Key, Product>,
     by_sort: BTreeMap<Sort, Key>,

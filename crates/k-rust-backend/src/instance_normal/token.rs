@@ -148,6 +148,9 @@ impl InstanceNormal {
                     None
                 }
                 HeadRole::EquationHead => {
+                    if let TermKind::Application { symbol, .. } = term.kind() {
+                        symbol.note_definedness_trusted();
+                    }
                     let untainted = definition.value_claims().admit_at(
                         definition,
                         &term_index(term),
@@ -378,9 +381,15 @@ impl<'t> NoEquationReaches<'t> {
         .into_iter()
         .all(|theory| {
             indices.iter().all(|index| {
-                theory
-                    .get(index)
-                    .is_none_or(|groups| groups.values().flatten().all(|rule| excluded(rule)))
+                theory.get(index).is_none_or(|groups| {
+                    groups.values().flatten().all(|rule| {
+                        let ok = excluded(rule);
+                        if !ok {
+                            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                        }
+                        ok
+                    })
+                })
             })
         });
         #[cfg(feature = "check-normal-forms")]

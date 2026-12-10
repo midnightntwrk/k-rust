@@ -257,9 +257,13 @@ fn try_killer_runs_hinted_program_first_without_mutating_lock_and_falls_back_on_
     assert_eq!(fell_back["status"], "killed", "{fell_back:#}");
     assert_eq!(fell_back["killer"], "nested", "{fell_back:#}");
     assert_eq!(fell_back["killer_source"], "record", "{fell_back:#}");
+    // `sub` never matches `add`, so agreement pruning proves it agrees without a live call and
+    // falls back straight to the lock's recorded killer `nested`.
+    assert_eq!(fell_back["executed"][0]["program"], "sub", "{fell_back:#}");
+    assert_eq!(fell_back["executed"][0]["pruned"], true, "{fell_back:#}");
     assert_eq!(
         calls(&doc2, "add-becomes-sub"),
-        [vec!["sub"], vec!["nested"]],
+        [vec!["nested"]],
         "{fell_back:#}"
     );
 
@@ -329,7 +333,15 @@ fn try_killer_runs_hinted_program_first_without_mutating_lock_and_falls_back_on_
     );
     assert_eq!(
         calls(&doc2c, "add-becomes-sub"),
-        [vec!["sub"]],
+        Vec::<Vec<String>>::new(),
+        "{cached_fallback:#}"
+    );
+    assert!(
+        cached_fallback["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["program"] == "sub" && e["pruned"] == true),
         "{cached_fallback:#}"
     );
 
@@ -745,9 +757,11 @@ mod kink_tier {
         let manifest = calc("agrees", &CALC);
         fs::write(lock_of(&manifest), lock_with(&[("add-becomes-sub", "sub")])).unwrap();
         let document = locked_run(&manifest);
+        // The recorded killer `sub` never reaches the add rule: agreement pruning proves it
+        // agrees with no run, so only the canonical call runs.
         assert_eq!(
             calls(&document, "add-becomes-sub"),
-            [vec!["sub"], vec!["add", "nested", "inline", "sub"]]
+            [vec!["add", "nested", "inline"]]
         );
         let killed = row(&document, "add-becomes-sub");
         assert_eq!(
@@ -801,9 +815,10 @@ mod kink_tier {
             ),
             (&json!("add"), &json!("not-in-corpus"), &Value::Null)
         );
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&document, "add-becomes-sub"),
-            [["add", "nested", "inline", "sub"]]
+            [["add", "nested", "inline"]]
         );
         let bad = row(&document, "no-mul");
         assert_eq!(bad["killer_change"], "not-comparable");

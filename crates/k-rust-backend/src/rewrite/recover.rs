@@ -802,9 +802,15 @@ pub(crate) fn functional_pattern_node_owing(term: &Term) -> Option<ConstructorCo
         {
             return Some(ConstructorCountAsks::of_symbol(&symbol.attributes));
         }
-        TermKind::Application { symbol, .. } => symbol
-            .attributes
-            .has_one_value(crate::term::OneValue::AtMost),
+        TermKind::Application { symbol, .. } => {
+            let ok = symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::AtMost);
+            if ok {
+                symbol.note_definedness_trusted();
+            }
+            ok
+        }
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         TermKind::And(..) => false,
         // A hookless literal denotes at most one element only under kk:t440-hookless-token-dv's

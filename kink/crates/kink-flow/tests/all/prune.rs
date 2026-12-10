@@ -1223,15 +1223,16 @@ text = "4 * 5"
         assert_eq!(document["mode"], "full");
         assert_eq!(decisions(&lazy), decisions(&document));
         // The full matrix is 4 mutations of 6 comparable cases. The lazy report held the 9 cells of
-        // the first-kill search and asked 6 more, all live: the second killer of each of the three
-        // killers (a2, s2, m2), and, once the walk removed a2, the 3 kept cases' cells of
-        // add-becomes-sub that show a1 is its only killer left. Of the 12 pattern cells it held 2
+        // the first-kill search and asked 6 more: the second killer of each of the three killers
+        // (a2, s2, m2), and, once the walk removed a2, the 3 kept cases' cells of add-becomes-sub
+        // that show a1 is its only killer left. 3 of the 6 are cells agreement pruning proved
+        // during the search, whose pruned records serve them; the other 3 run live. Of the 12 pattern cells it held 2
         // (each pattern's search meets its first hitter on the first case it tries, the search
         // ranking the cases by their baseline's polls) and asked 7.
         let cells = &lazy["accounting"]["cells"];
         assert_eq!(
             cells["mutations"],
-            json!({"matrix": 24, "searched": 9, "asked": 6, "from_cache": 0}),
+            json!({"matrix": 24, "searched": 9, "asked": 6, "from_cache": 3}),
             "{cells:#}"
         );
         assert_eq!(
@@ -1248,13 +1249,14 @@ text = "4 * 5"
                 .iter()
                 .any(|limit| limit["limit"] == "lazy")
         );
-        // The full report holds every cell, the 15 the lazy one asked from the outcome cache.
+        // The full report holds every cell, all 24 from the outcome cache: the 15 the lazy one
+        // held or asked, and the 9 agreement pruning proved while they ran.
         let full_cells = &document["accounting"]["cells"]["mutations"];
         assert_eq!(full_cells["searched"], 24, "{full_cells:#}");
         assert_eq!(full_cells["asked"], 0, "{full_cells:#}");
         assert_eq!(
             document["accounting"]["mutations"]["outcome_cache"]["programs_from_cache"],
-            15
+            24
         );
         assert_eq!(document["unanswered"]["complete"], true);
         assert_eq!(document["schema"], "kink-flow-prune");

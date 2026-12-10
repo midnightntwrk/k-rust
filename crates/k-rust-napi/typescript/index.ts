@@ -1332,6 +1332,8 @@ export interface RunCoverage {
    * miss an edge but never invents one (docs/compatibility.md, "Equation edges").
    */
   equationEdges?: { parent: string; child: string }[]
+  tieMatched?: string[]
+  definednessTrusted?: string[]
 }
 
 /** What an execute request records of its run's fired instances (`collectBindings`). */
