@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c5784-readhook-element-equal-decides (README.md,
+# "Controls"; READHOOK): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5784-READHOOK-ELEMENT-EQUAL-DECIDES"
+argument = '''
+The text. Sorts T and E and L, L hooked as LIST.List over E (unit, element el : E -> L, concat cat);
+constants a and b at E, st : E -> T and done : T, each with its one-value axiom and no attribute; the
+sentence el(a) = el(b) at L; and the rewrite axiom st(b) => done at T. The start is st(a).
+The theory. L's elements are exactly the finite sequences of E's elements, el(x) the sequence of x
+alone (kk:t34-collection-values, settled). Two one-element sequences are the same sequence exactly
+where their elements are the same, so el(a) = el(b) holds exactly where a's value is b's. In every
+model st(a) = st(b), the rewrite axiom applies at the start, and done is final. A model: E = {u},
+L the sequences over {u}, T = {st(u), done} with the two apart. The end is {done}.
+Why it is a READHOOK control. The sentence applies a and b, the fact's own symbols, so it lies in
+the split gate's closure with no carrier coupling. It is an equality at a hooked function's
+application, el, whose values the hook fixes: no reader takes it to decide a step (no equation of
+el defines el's value, which is the hook's), yet a gate that counts it among the read sentences
+holds it as used, takes the split on whether st(b) meets st(a), and answers the conditioned list of
+st(a) and done, a wrong end at a text with a model.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']
