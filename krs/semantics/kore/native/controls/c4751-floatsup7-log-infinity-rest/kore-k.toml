@@ -35,16 +35,16 @@
 #   float-infinity-token-order's ends (the reading infinity-limit is stated under it, and the end records
 #   it: KCore's FLOATROWS item (10)) and constructor-term-value-count's one-value: {d}, the [default_end]
 #   below.
-#   kore.k today. It reads the point by the declaration (rule t531-infinity-declared into section 9's
-#   declSilentEv, no one-value fact written: rule t468-declared-none-rest), so it answers the conditioned
-#   final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("Infinityp53x11")))) (its token in its one spelling since N3EQ3, a
-#   printing change of the same element): true under
-#   the row, but it withholds what the row decides. Imprecise, never a wrong value, held by a FLOW.toml
-#   expectation waiver (precision) until kore.k reads t848's row (FLOATRELABEL, 2026-12-04; until then this
-#   end was that conditioned final, read at t468's rest).
+#   kore.k reads the row since N1B (2026-12-10; rule t848-log-infinity-limit, Infinity of binary64) and
+#   reaches {d}. Before, it read the point by the declaration (rule t531-infinity-declared, then
+#   t468-declared-none-rest) and answered the conditioned final d where log(Infinity) is defined, true
+#   under the row but withholding its value, under a FLOW.toml expectation waiver (ticket
+#   KK-FLOAT-SPECIAL-ROW-UNREAD, retired by N1B); until FLOATRELABEL (2026-12-04) this end was that
+#   conditioned final, read at t468's rest.
 #   What this control tells. Before lane FLOATSUP7 kore.k answered KK-WAVE0-S2-FLOAT-INFINITY here (rule
-#   fPart at fInf). Under t531-infinity-any-member-taken (the unnamed application) the run gives {d}, this
-#   end's finals (a precision-only survivor here: it names no infinity where the row names one).
+#   fPart at fInf). Under t848-log-infinity-rest-taken the run gives that conditioned final again, apart
+#   from this end. t531-infinity-declared keeps t848 (5)'s silences, killed at
+#   c5667-n1b-declaration-silences-consumed.
 
 [inputs]
 DEF = { "$file" = "c4751-floatsup7-log-infinity-rest.kore" }

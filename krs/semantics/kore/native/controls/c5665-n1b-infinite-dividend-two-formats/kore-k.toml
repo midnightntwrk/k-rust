@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5665-n1b-infinite-dividend-two-formats.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constructors go, c (of one F argument) and d, K-shaped as c5664-n1b-round-nan-unhosted
+#   writes them; dv hooked FLOAT.div, function{}() and no total{}(), as K's text declares /Float
+#   (domains.md:1569), with no one-value axiom; F hooked FLOAT.Float. go => c(dv(Infinity, 0.0f)) and
+#   c(X) => d. Infinity is binary64's token and 0.0f binary32's positive zero (domains.md:1484-1490,
+#   1496). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The step c(X) => d is a step of every c-term (c(v) is one element by its one-value axiom).
+#   dv(Infinity, 0.0f): operands of two formats, kk:t145-float-arith-two-formats's point. Its decided
+#   some-value (registry parameter float-arith-mixed-formats) gives the answer the operation has at one
+#   format, its format unnamed, where that answer is a value: one element, which no sentence names. At one
+#   format an infinite dividend by a zero divisor is kk:t143-float-special-operands's point zero-divisor,
+#   decided per case (float-zero-divisor): signed-limits at a nonzero dividend, finite or infinite, the
+#   infinity of the quotient's sign, a value (c5661-n1b-infinite-dividend-zero-divisor). It rests on
+#   kk:t144-float-comparisons's ends (float-infinity-token-order): Infinity a nonzero end of the order. So
+#   under the decided readings dv(Infinity, 0.0f) is one Float no sentence names. Under t145's no-value it
+#   is none; under its rest, or t143's, per interpretation a Float or none.
+#   The steps and the strict end. Where the application is an element v, go's one successor is c(v), one
+#   element, and c(X) => d gives it d, which no left side holds: {d}, whichever element v is. Where it is
+#   none, go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides
+#   (applied-blocks: {}; undefined-rhs-does-not-block: {go}). The strict end is open on t145, t143, t144
+#   and t03.
+#   The default end. Under the defaults recorded below the application is an element, so t03's point does
+#   not arise: {d}.
+#   What kore.k answers: rule t145-infinity-pair-some-value (with no guard since N1B) gives the unnamed
+#   application, and the run reaches d.
+#   What this control tells. It pins the two-format zero divisor at an infinite dividend, which kore.k
+#   answered with the infinity ticket while t143's infinite dividend was unread (the guard P =/=K
+#   ipZeroDivisor): t145-zero-divisor-infinity-ticket-taken restores that guard and gives no end. A
+#   residual of unknown definedness (t145-infinity-pair-rest-taken) gives d under the application's
+#   \ceil, apart from {d}.
+
+[inputs]
+DEF = { "$file" = "c5665-n1b-infinite-dividend-two-formats.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5665-N1B-INFINITE-DIVIDEND-TWO-FORMATS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

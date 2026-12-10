@@ -658,9 +658,10 @@ impl KEnds {
         let mut refusals = Vec::with_capacity(held.len());
         for declared in &held {
             let item = declared.item.clone();
+            let incomplete = declared.incomplete;
             let facts = self.facts(&end, declared);
             let Some(reason) = &declared.reason else {
-                refusals.push((item, None, None, facts));
+                refusals.push((item, None, None, facts, incomplete));
                 continue;
             };
             let answer = self.reason_term(&end, reason);
@@ -671,14 +672,15 @@ impl KEnds {
                 // the end states no ticket, as one without a reason function would; the program
                 // row's finding says so (`crate::expect::UNTICKETED_END`). Each end that holds
                 // gives its own refusal, so this holds of each, however many hold.
-                Ok(value) if declared.incomplete && blank(&value) => {
-                    refusals.push((item, None, None, facts));
+                Ok(value) if incomplete && blank(&value) => {
+                    refusals.push((item, None, None, facts, incomplete));
                 }
                 Ok(value) => refusals.push((
                     item,
                     string_document(&self.definition, &value),
                     Some(self.printed(&value)),
                     facts,
+                    incomplete,
                 )),
                 Err(why) => {
                     return (
@@ -694,11 +696,17 @@ impl KEnds {
         }
         // Decoding gives each function one entry, so two ends that hold are two items, and two
         // refusals: the definition gives several here, not one. A `several-ends` entry of the
-        // class carries its item and its reason's text alone ([`DeclaredEnd::Several`], whose
-        // shape krs's front end builds too); its reason's document and facts are the report's.
+        // class carries its item, its reason's text and whether the end is incomplete alone
+        // ([`DeclaredEnd::Several`], whose shape krs's front end builds too); its reason's
+        // document and facts are the report's.
         match <[_; 1]>::try_from(refusals) {
-            Ok([(item, reason, text, facts)]) => (
-                DeclaredEnd::Refused { item, reason, text },
+            Ok([(item, reason, text, facts, incomplete)]) => (
+                DeclaredEnd::Refused {
+                    item,
+                    reason,
+                    text,
+                    incomplete,
+                },
                 EndReport {
                     facts,
                     several: Vec::new(),
@@ -708,13 +716,13 @@ impl KEnds {
             Err(ends) => {
                 let several = ends
                     .iter()
-                    .map(|(_, reason, _, facts)| (reason.clone(), facts.clone()))
+                    .map(|(_, reason, _, facts, _)| (reason.clone(), facts.clone()))
                     .collect();
                 (
                     DeclaredEnd::Several {
                         ends: ends
                             .into_iter()
-                            .map(|(item, _, text, _)| (item, text))
+                            .map(|(item, _, text, _, incomplete)| (item, text, incomplete))
                             .collect(),
                     },
                     EndReport {

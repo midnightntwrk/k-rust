@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c5722-feed2-t503-union-rule-rhs-inj (README.md,
+# "Controls"). Written by hand (lane FEED2); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. c5720 with the set's items written as real output writes them,
+# integers injected into KItem: the shape of cases/c28-set-overlap's |Set.
+module = "C5722-FEED2-T503-UNION-RULE-RHS-INJ"
+argument = '''
+The text: c5720-feed1-t503-union-rule-rhs's, with KItem a sort of its own and its items integers injected
+into it, as cases/c28-set-overlap writes SetItem(1) (kore.txt:112): Int hooked INT.Int; inj declared with
+sortInjection{}(); the subsort axiom of Int < KItem; KItem's no-junk axiom, every element an injected
+integer; and the composition of two injections, a simplification{}() claim, no sentence. The rewrite
+axiom is go(S) => r(S |Set SetItem(inj(1))), in kompile's form. The start is go(SetItem(inj(1))). No name
+is read.
+The values. Set's elements are the finite sets of KItem's elements and SetItem(X) the set of the one item
+X (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3)); 1 is an
+integer (kk:t405-hook-attribute [ruling.kore] (3)) and inj(1) one element of KItem, the subsort axiom
+stating that an injection has one value at each argument. S1 |Set S2 is the set of the items of either,
+each once, a value at every two sets, sets with an item in common included, and S |Set S = S
+(kk:t503-set-difference-intersection, settled, form hook-value, (3u)).
+The step. At go(SetItem(inj(1))) the rule's left side meets the start at S = SetItem(inj(1)) alone, go
+being one-to-one. Its right side there is r(SetItem(inj(1)) |Set SetItem(inj(1))), and the union is the
+set of inj(1) (t503 (3u): S |Set S = S), so the right side has a value and kk:t03-applied-rule-blocks
+does not bear: go(SetItem(inj(1))) steps to r(SetItem(inj(1))) and to nothing else
+(kk:t02-step-successors). No left side meets an r-term (the apart axiom), so it is final
+(kk:t06-final-configuration).
+The end: the final r(SetItem(inj(1))), the one-item set written as its SetItem term (../SCHEMA.md 2.3's
+normal form of a library collection, a convention, not a ruling). Its count is open on {t397, t400,
+t493} as in c5720 (T400-END; ENDS493D); r(SetItem(inj(1))) under t397's and t400's decided defaults. No
+other unsettled entry bears.
+What this control tells (lane FEED2, k-rust-a8's request of 2026-12-10). The item test the union makes
+is the matcher's verdict on two elements (crossOne), here two injections of one literal, as c28 meets
+them; c5720 meets two literals of a hooked KItem. Both are read by kore.k's rule t503-set-union since
+FEED2; before, both answered the gate's KK-WAVE0-S2-HOOK.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lblr{}(LblSetItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))''']

@@ -51,3 +51,13 @@ open = "kk:t770-io-result-error-sorts"
 [default_end]
 finals = ['Lblc{}(Lblextra{}(), inj{SortIOError{}, SortIOFile{}}(LblEOF{}()))']
 defaults = { io-result-sort-membership = "inclusive" }
+
+# P3_READING (a8, 2026-12-10, on N1B2): under t770's exhaustive the text has no model, as this file's
+# argument ("Under exhaustive") shows: extra() would be an injected Int or IOError, which
+# kk:t401-inj-ctor-distinct excludes. The ends above are unchanged.
+[[p3]]
+nomodel = ["kk:t401-inj-ctor-distinct", "kk:t770-io-result-error-sorts"]
+under = "reading"
+point = "kk:t770-io-result-error-sorts"
+reading = "exhaustive"
+evidence = "argued"
