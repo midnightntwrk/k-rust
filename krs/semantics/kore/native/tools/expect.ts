@@ -343,7 +343,7 @@ interface EndForms {
 type ShapeViolation = { index: number; kind: string; operand: number | null; first: number | null; found: KoreSort | null; message: string };
 interface Binding {
   KoreDefinition: {
-    parse(source: string): EndForms & { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(): { module: string; sentence: unknown }[]; collections(): { sort: string; unit: unknown[]; element: unknown[]; concat: unknown[] }[] };
+    parse(source: string): EndForms & { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(filter?: { kind?: string }): { module: string; sentence: unknown }[]; collections(): { sort: string; unit: unknown[]; element: unknown[]; concat: unknown[] }[] };
     fromJson(document: { format: "KORE-DEFINITION"; version: 1; definition: { attributes: unknown[]; modules: { name: string; attributes: unknown[]; sentences: unknown[] }[] } }): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
   };
   parseKoreSentences(source: string): { sentences: { sentence: unknown }[] };
@@ -355,6 +355,7 @@ interface Binding {
       parseProgram(text: string, options: { sort: string }): { kast: Kast };
     };
   };
+  decodeKoreLabel(symbol: string): string;
   kastApply(label: string, args: Kast[]): Kast;
   kastToken(text: string, sort: string): Kast;
   kastFirstDifference(left: Kast, right: Kast): unknown;
@@ -932,7 +933,7 @@ function endOf(value: unknown, where: string, taken: readonly string[] = []): En
     return { refused: v };
   }
   if (key === "unsupported") {
-    if (typeof v !== "string" || !/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
+    if (typeof v !== "string" || !isTicketName(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
     return { unsupported: v };
   }
   if (key === "unwritable") {
@@ -1527,6 +1528,79 @@ function undecidedIds(): string[] {
   }
   return undecidedRead;
 }
+// A ticket name, in the alphabet an `unsupported` end is written in (and so kore.k's tickets):
+// capitals and digits in two or more parts joined by `-`. A catalogue id (`kk:...`) and a line of
+// prose are none.
+function isTicketName(v: string): boolean {
+  return /^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v);
+}
+
+// TICKET_ROWS (k-rust-a8's ruling, 2026-12-11, on DEEPREVIEW Q2's refuted P3 baselines): every
+// ticket kore.k can answer is a row of native/TICKETS.toml, so that an answer unsupported(T) is a
+// tracked gap (OBLIGATIONS.md T3: T is a TICKETS row) and no ticket kore.k answers is an untracked
+// one. kore.k produces a ticket in one place, a nullary function whose one equation's right side is
+// the ticket's string (`ticketCycle() => "KK-EQ-CYCLE"`), which the answer unsupported(T) carries;
+// a string written as unsupported's argument would be one too. The tickets it can answer are read
+// from the compiled definition (--definition DIR, DIR/definition.kore, which must be compiled from
+// this tree's kore.k), by the binding's reader (KoreDefinition.parse): the string value of every
+// nullary function equated to a string domain value, and every string domain value applied by
+// `unsupported`, that is a ticket name (isTicketName: a catalogue id, which the same constants hold
+// for refused and open answers, and prose are none). A row with no such constant is allowed: a
+// work ticket no run answers yet.
+type KoreSentenceJson = { tag?: string; name?: string; argumentSorts?: unknown[]; pattern?: KorePatternJson };
+type KorePatternJson = { tag: string; name?: string; value?: string; sort?: { name?: string }; args?: KorePatternJson[]; patterns?: KorePatternJson[]; arg?: KorePatternJson; first?: KorePatternJson; second?: KorePatternJson; source?: KorePatternJson; dest?: KorePatternJson; argss?: KorePatternJson[] };
+function koreSubpatterns(p: KorePatternJson): KorePatternJson[] {
+  switch (p.tag) {
+    case "App": return p.args ?? [];
+    case "And": case "Or": return p.patterns ?? [];
+    case "Not": case "Exists": case "Forall": case "Mu": case "Nu": case "Ceil": case "Floor": return p.arg === undefined ? [] : [p.arg];
+    case "Next": return p.dest === undefined ? [] : [p.dest];
+    case "Implies": case "Iff": case "Equals": case "In": return [p.first, p.second].filter((x): x is KorePatternJson => x !== undefined);
+    case "Rewrites": return [p.source, p.dest].filter((x): x is KorePatternJson => x !== undefined);
+    case "LeftAssoc": case "RightAssoc": return p.argss ?? [];
+    default: return [];
+  }
+}
+// The string values kore.k's compiled definition can carry as a ticket (TICKET_ROWS), unfiltered.
+function koreTicketValues(binding: Binding, definition: string): string[] {
+  const file = path.join(definition, "definition.kore");
+  let d: ReturnType<Binding["KoreDefinition"]["parse"]>;
+  try {
+    d = binding.KoreDefinition.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    throw new Refusal(`${file}: the binding does not read it (TICKET_ROWS): ${e}`);
+  }
+  const symbols = d.sentences({ kind: "Symbol" }).map((s) => s.sentence as KoreSentenceJson);
+  const nullary = new Set(symbols.filter((s) => s.argumentSorts?.length === 0).map((s) => s.name));
+  const unsupported = new Set(symbols.map((s) => s.name).filter((n): n is string => n !== undefined && binding.decodeKoreLabel(n) === "unsupported"));
+  if (unsupported.size === 0) throw new Refusal(`${file}: no symbol unsupported, the answer of a ticket (TICKET_ROWS)`);
+  const isString = (p: KorePatternJson | undefined): p is KorePatternJson => p?.tag === "DV" && p.sort?.name === "SortString" && typeof p.value === "string";
+  const values = new Set<string>();
+  for (const s of d.sentences({ kind: "Axiom" })) {
+    const p = (s.sentence as KoreSentenceJson).pattern;
+    if (p === undefined) continue;
+    // A nullary function's equation: \implies(_, \equals(f(), \and(V, ...))) or \equals(f(), V).
+    const eq = p.tag === "Implies" ? p.second : p;
+    const head = eq?.tag === "Equals" ? eq.first : undefined;
+    if (head?.tag === "App" && (head.args ?? []).length === 0 && head.name !== undefined && nullary.has(head.name)) {
+      const r = eq?.second?.tag === "And" ? (eq.second.patterns ?? []).find((x) => x.tag !== "Top") : eq?.second;
+      if (isString(r)) values.add(r.value as string);
+    }
+    const walk = (q: KorePatternJson): void => {
+      const first = q.args?.[0];
+      if (q.tag === "App" && q.name !== undefined && unsupported.has(q.name) && isString(first)) values.add(first.value as string);
+      koreSubpatterns(q).forEach(walk);
+    };
+    walk(p);
+  }
+  return [...values].sort();
+}
+// The tickets among `values` that are no row of `rows` (TICKET_ROWS).
+function ticketsWithoutRow(values: string[], rows: string[]): string[] {
+  const known = new Set(rows);
+  return values.filter((v) => isTicketName(v) && !known.has(v));
+}
+
 let ticketsRead: string[] | undefined;
 function ticketRows(): string[] {
   if (ticketsRead === undefined) {
@@ -2568,6 +2642,20 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     if (!ok) failed++;
     process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}\n`);
   }
+  // TICKET_ROWS: a ticket kore.k can answer needs a row; a catalogue id or prose a constant holds,
+  // and a row no constant answers (a work ticket), are no refusal.
+  const ticketRowCases: [string, string[], string[], string[]][] = [
+    ["every ticket a row", ["KK-EQ-CYCLE", "KK-WAVE0-S2-HOOK"], ["KK-EQ-CYCLE", "KK-WAVE0-S2-HOOK"], []],
+    ["a ticket with no row", ["KK-EQ-CYCLE", "KK-EQ-OFF-FORM"], ["KK-EQ-CYCLE"], ["KK-EQ-OFF-FORM"]],
+    ["a catalogue id and prose are no tickets", ["kk:t409-priority-not-numeral", "hasDomainValues or INT.Int", "kk:t423-unstated-fact-conditional-end (7)"], [], []],
+    ["a row no constant answers", [], ["KK-READER-RAW-LITERAL"], []],
+  ];
+  for (const [name, values, rows, want] of ticketRowCases) {
+    const got = ticketsWithoutRow(values, rows);
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) failed++;
+    process.stdout.write(`${ok ? "ok" : "FAIL"}: ${name}: ${JSON.stringify(got)}${ok ? "" : `, expected ${JSON.stringify(want)}`}\n`);
+  }
   // PROVENANCE: a binding is refused unless the digest it was built from is the tree's.
   const built = (identity: string, tree: string | null): Provenance => ({ buildIdentity: () => identity, sourceDigestOf: () => tree });
   const provenanceCases: [string, Provenance, boolean][] = [
@@ -2584,7 +2672,7 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
   }
   const defaults = defaultEndSelfTest(run);
   failed += defaults.failed;
-  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + provenanceCases.length + defaults.cases;
+  const total = cases.length + shapes.length + keyCases.length + rowCases.length + severalCases.length + tomlCases.length + ticketRowCases.length + provenanceCases.length + defaults.cases;
   process.stdout.write(`${total} cases, ${failed} failed\n`);
   return failed === 0 ? 0 : 1;
 }
@@ -2678,6 +2766,8 @@ function main(): number {
     if (canonical) return canonicalCheck(binding, kore, progs) === 0 ? 0 : 1;
     const missing = missingCheckers(binding as unknown as Record<string, unknown>);
     if (missing.length > 0) throw new Refusal(`${bindingPath}: the binding has no ${missing.join(", ")} (BOUNDARY): build it from this tree`);
+    const unrowed = ticketsWithoutRow(koreTicketValues(binding, definition), ticketRows());
+    if (unrowed.length > 0) throw new Refusal(`native/TICKETS.toml: kore.k can answer ${unrowed.join(", ")}, which no row names (TICKET_ROWS)`);
     const verdicts = new Map<string, Boundary>();
     for (const p of progs) {
       const key = `${p.id}/${p.text}\u0000${p.module}`;

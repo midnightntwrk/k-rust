@@ -421,6 +421,7 @@ Two equation axioms whose numbers are open, both met in one run, are `unsupporte
 #### Interim tickets
 
 Each is produced in one place and retires with its ruling.
+Each is a row of `TICKETS.toml` since TICKET_ROWS (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q2), as every ticket kore.k can answer is: `tools/expect.ts` reads the tickets from kore.k's compiled definition and refuses one no row names, so an answer `unsupported(T)` names a tracked gap, the one a P3_BESIDE document accepts.
 
 | ticket | where | waits for |
 | --- | --- | --- |
