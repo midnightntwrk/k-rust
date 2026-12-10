@@ -1974,6 +1974,52 @@ note = "right-hand side"
         assert_eq!(warm["outcome_cache"]["mutations_from_cache"], 8, "{warm:#}");
         assert_eq!(statuses(&warm), statuses(&off));
         assert_eq!(warm["matrix"], off["matrix"]);
+        // The rows tier 1 decides from pruned records are the resolution memo's: a forged line in
+        // every memo record shows in the warm row of `clamp-at-zero`, a survivor whose 21 other
+        // programs are pruned, and the records are restored before `--verify` reads them.
+        let memo = on_dir
+            .join(CACHE_DIRECTORY)
+            .join("memo")
+            .join("resolutions");
+        let mut saved = Vec::new();
+        for spec in fs::read_dir(&memo).unwrap() {
+            for entry in fs::read_dir(spec.unwrap().path()).unwrap() {
+                let path = entry.unwrap().path();
+                let text = fs::read_to_string(&path).unwrap();
+                let record: Value = serde_json::from_str(&text).unwrap();
+                let mut value = record["value"].clone();
+                fn forge(value: &mut Value) {
+                    match value {
+                        Value::Object(members) => {
+                            if members.contains_key("start_line") {
+                                members.insert("start_line".into(), json!(9999));
+                            }
+                            members.values_mut().for_each(forge);
+                        }
+                        Value::Array(items) => items.iter_mut().for_each(forge),
+                        _ => {}
+                    }
+                }
+                forge(&mut value);
+                // Sealed as the memo seals a record (`record_sha256`), so the forgery is read.
+                let facts = kink_flow::memo::Facts::from_value(&value).expect("memo facts");
+                kink_flow::memo::write_facts(
+                    &kink_corpus::Store::new(&on_dir.join(CACHE_DIRECTORY)),
+                    &path,
+                    &record["key"],
+                    &facts,
+                );
+                saved.push((path, text));
+            }
+        }
+        assert_eq!(saved.len(), 8, "a memo record per mutation");
+        let from_memo = run_full(&on_dir, true, search_mode);
+        let clamp = mutation(&from_memo, "clamp-at-zero");
+        assert_eq!(clamp["rules"][0]["start_line"], 9999, "{clamp:#}");
+        assert_eq!(clamp["calls"], json!([]), "{clamp:#}");
+        for (path, text) in saved {
+            fs::write(path, text).unwrap();
+        }
         // `--verify` re-proves every record live: the 87 runs' and the 105 proofs'.
         let verified = run_full(&on_dir, true, kink_flow::search::RunMode::Verify);
         assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
@@ -1982,6 +2028,26 @@ note = "right-hand side"
             json!({"records": 192, "pruned_pairs": 105, "not_run": 0}),
             "{verified:#}"
         );
+        // A first-kill `--verify` re-proves every record too: those its search does not reach run
+        // in audit calls of their own, so none is left unrun (`not_run`, counted apart and never a
+        // mismatch, is a record whose audit call's plan leaves its program unrun).
+        let (first_kill, ok) = kink_flow::search::run_with(
+            &FlowManifest::read(&on_dir.join("FLOW.toml")).unwrap(),
+            &MutationList::read(&on_dir.join("MUTATIONS.toml")).unwrap(),
+            &RunOptions {
+                prune: Some(true),
+                ..RunOptions::default()
+            },
+            kink_flow::search::RunMode::Verify,
+        );
+        assert!(ok, "{first_kill:#}");
+        assert_eq!(first_kill["mismatches"], json!([]), "{first_kill:#}");
+        assert_eq!(
+            first_kill["outcome_cache"]["verified"],
+            json!({"records": 192, "pruned_pairs": 105, "not_run": 0}),
+            "{first_kill:#}"
+        );
+        assert_eq!(statuses(&first_kill), statuses(&off));
         // Warm, pruning off: the pruned records are not read, so exactly the pruned cells run, and
         // their live records replace the proofs; pruning on again then reads the live records.
         let unpruned = run_full(&on_dir, false, search_mode);
