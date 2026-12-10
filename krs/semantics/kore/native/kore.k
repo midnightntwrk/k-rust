@@ -1154,7 +1154,7 @@ module KORE-NATIVE
   //     head has no declaration, or is declared binary but its written sort arguments are not the
   //     declaration's number or name a sort that is not declared (at its arity), the chain is still
   //     its operand, and the head as written is judged as the bare application F{Ss}(P1) would be
-  //     (bareHead, k-rust-a8's ruling (b) on KDT691K): by conditions 1a, 2 and 3 of that application.
+  //     (bareHead; kk:t691-assoc-chain (2), (1)(e): 1a, 2 and 3 are read of the written head, 1b of the chain): by conditions 1a, 2 and 3 of that application.
   //     At a symbol or an alias of another arity (t691 (3)(a), unstated), the chain is not read and
   //     only its operand is checked.
   //   Two or more (ASSOCSTR): the construct stands for its chain, nested on the left for
@@ -1262,7 +1262,7 @@ module KORE-NATIVE
   // arguments arises, and the pattern is its operand P1, of P1's sort, which need not be one of the
   // head's sorts. The theory reads the operand in the construct's place (oneRead, the verdict).
   // At a bareHead the chain is its operand too, and the head as written is judged as the bare
-  // application F{Ss}(P1) is (k-rust-a8's ruling (b) on KDT691K): the answer is kore.k's for that
+  // application F{Ss}(P1) is (kk:t691-assoc-chain (2): conditions 1a, 2 and 3 are read of the written head): the answer is kore.k's for that
   // application. Every such head fails 1a, 2 or 3 there, so the application's 1b on its one
   // argument, which (1)(e) says does not arise, never decides the answer.
   syntax SortOf ::= oneSort(Names, AssocHead, KorePattern) [function, total, symbol(oneSort)]
