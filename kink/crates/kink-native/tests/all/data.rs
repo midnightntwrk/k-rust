@@ -1252,9 +1252,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             // keys is asked, because `elements_are_apart` separates them reading nothing in every
             // scope. Each skipped pair would have given exactly that, so the walk states the same
             // disequalities and stops at the same pairs: kink concludes the same; re-recorded.
+            // Q36 (57aca72d9a): a ground rest-free map or set of `GROUPED_KEYS` keys or more takes
+            // its key pairs from `pair_cache`, whose miss is the same `KeyGroups` loop and whose
+            // hit, keyed by the definition's identity and the answer scope, asks the logged points
+            // again and serves only on equal answers; a rest-free map's pairs were already all its
+            // walk returned. The same disequalities and stops: kink concludes the same;
+            // re-recorded.
             (
                 "ceil_term_node",
-                "4d41b35870001ece76334c1184256dc407928f7a857171f22d9dfb8bba21d86a"
+                "cce4d32fa225eda2082f14f0ce61b2a6583af2dd9fc9f4da60ae40a7e9f08073"
             ),
             (
                 "apply_ceil_equation",
