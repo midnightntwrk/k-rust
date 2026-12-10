@@ -624,12 +624,15 @@ mod tests {
 
     /// The fold of a ruled program's cell by [`ruled_fold`]: an agreement, a pruned cell's
     /// among them (agreement pruning gives `agree` in every slot, complete), is decided and adds
-    /// nothing to the fold, never an undecided cell; a cell with no answer is folded as it is;
+    /// nothing to the fold, never an undecided cell; a cell with no answer (an unknown or timed
+    /// out slot, a run refused at an undecided sentence or a short-circuited reading) is folded
+    /// as it is;
     /// a difference the document cannot judge is folded with its distinguishing slots unknown;
     /// a kill and a beside are decided by the phase itself.
     #[test]
     fn a_ruled_cell_folds_undecided_only_where_the_document_does_not_decide_it() {
         use OracleOutcome::{Agree, Distinguish, Timeout, Unknown};
+        use kink_campaign::ExecutionFailureKind;
         let agree = plan(TestRun::Compared(vec![Agree, Agree]));
         assert_eq!(ruled_fold(&agree, WaivedVerdict::NoDifference), None);
         let open = plan(TestRun::Compared(vec![Agree, Unknown]));
@@ -642,6 +645,18 @@ mod tests {
             ruled_fold(&timed, WaivedVerdict::NoDifference),
             Some(timed.clone())
         );
+        // A run its watch refused (an undecided sentence of the text, a short-circuited reading)
+        // gave no answer: folded as it is, an unknown cell of the fold.
+        for kind in [
+            ExecutionFailureKind::UndecidedText { ticket: "KK-T" },
+            ExecutionFailureKind::ShortCircuitReading,
+        ] {
+            let refused = plan(TestRun::Failed(kind));
+            assert_eq!(
+                ruled_fold(&refused, WaivedVerdict::NoDifference),
+                Some(refused.clone())
+            );
+        }
         let differs = plan(TestRun::Compared(vec![Distinguish, Unknown]));
         assert_eq!(
             ruled_fold(&differs, WaivedVerdict::Undecided),
