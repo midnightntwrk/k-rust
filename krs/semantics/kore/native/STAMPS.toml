@@ -19,7 +19,9 @@
 # `open` records a finding of the review: the dependent does not follow the entry as written, and
 # who owns the fix. The check prints it and fails on none.
 #
-# Reviewed 2026-12-11 (lane RULEHASH) at main 65e2bd504e.
+# Reviewed 2026-12-11 (lane RULEHASH) at main 65e2bd504e; t35, t207, t446, t405 and t790 re-reviewed
+# at main 42bde82ae4 (the erratum forms' alias reading, t405 (5)'s MAP.in_keys, t790 (8)), and t207's
+# and t790's narrow hashes taken with their reasons, as unsettled entries' are.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -171,15 +173,16 @@ encodes = "the opposite of (3): the variant left out as t100's erratum"
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
-narrow = "440fd5092f4fd34424ca807ec5c95d6cd69b0485aa921e2dd65abd24a200beb1"
+narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn idempotent_set_concatenation("
 encodes = "(4): axiom{R} \\equals{S, R}(f(K:S, K:S), K:S), unconditional, up to renaming R and K, f hooked SET.concat at (S, S) : S, S a library Set sort and no cell collection's sort; Erratum::T35"
+open = "(4) reads each alias application as what it denotes (cd2a9b52a4, DEEPREVIEW Q9, 2026-12-11); the matcher reads the sentence as written, as at t100's form. Owner: BOUNDALIAS (errata.rs)."
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
-narrow = "440fd5092f4fd34424ca807ec5c95d6cd69b0485aa921e2dd65abd24a200beb1"
+narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
 kind = "mutation"
 dependent = "kerr-errata-read"
 encodes = "the opposite of (4): the idempotency axiom read as a fact"
@@ -188,7 +191,7 @@ encodes = "the opposite of (4): the idempotency axiom read as a fact"
 
 [[stamp]]
 entry = "kk:t207-hook-result-sort"
-narrow = "0b229d046a0fae8472c3f6de0854a143531f995b2d8fcf70627073b8abd96de3"
+narrow = "caf2892269d3ff3f43733e1de85bc658a234f258c13668ef6d320c836102ca95"
 kind = "label"
 dependent = "KORE-NATIVE.t207-held-open-cell-set-idem"
 encodes = "(3)'s held-open sentence: t35's shape at f hooked SET.concat at (S, S) : S, S hooked SET.Set and a cell collection's sort by t405 (5)'s test; held out under t207's name"
@@ -197,16 +200,16 @@ encodes = "(3)'s held-open sentence: t35's shape at f hooked SET.concat at (S, S
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
-narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
+narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn cell_collection_injection_no_junk("
 encodes = "(1): axiom{} \\or{Y}(\\exists{Y}(V:C, inj{C, Y}(V:C)), \\bottom{Y}()), up to renaming V, Y a cell collection's sort by t405 (5)'s test and C its instance sort; Erratum::T446"
-open = "Y is tested through query.rs's cell_collection_instance_sort, which excludes LIST.List, while (1) names LIST.List among Y's hooks (f6a79f93bb, 7ebff12b4a, 2026-11-30): a List cell collection's no-junk sentence stays in the theory. Owner: BOUNDALIAS (errata.rs), with query.rs and tests/errata.rs."
+open = "(1) reads each alias application as what it denotes (cd2a9b52a4, DEEPREVIEW Q9, 2026-12-11), and the matcher reads the sentence as written, as at t100's form. And Y is tested through query.rs's cell_collection_instance_sort, which excludes LIST.List, while (1) names LIST.List among Y's hooks (f6a79f93bb, 7ebff12b4a, 2026-11-30): a List cell collection's no-junk sentence stays in the theory. Owner: BOUNDALIAS (errata.rs), with query.rs and tests/errata.rs."
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
-narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
+narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -215,7 +218,7 @@ open = "returns None at a LIST.List sort (parts.hook == CellCollectionHook::List
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
-narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
+narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "rust"
 dependent = "crates/k-rust-kore/tests/errata.rs"
 item = "fn a_list_cell_collections_no_junk_is_not_the_erratum("
@@ -224,14 +227,14 @@ open = "asserts the pre-2026-11-30 reading (a List collection's no-junk sentence
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
-narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
+narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "(1)'s LIST.List case: a sort hooked LIST.List passing t405 (5)'s test has its element's argument sort as instance sort"
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
-narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
+narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance sort taken back to noSort, so the List collection's no-junk sentence stays"
@@ -240,7 +243,7 @@ encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance 
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
@@ -249,35 +252,35 @@ open = "returns None at a sort hooked LIST.List, which (5)'s test admits (a List
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "label"
 dependent = "KORE-NATIVE.t405-cell-test-list"
 encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"
-narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+narrow = "081f33dfb9b7ee178c8ada2a465f1d71b0feb2bba333b8dacabde6bee9c95fdc"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
 
 # ---- kk:t790-hook-constant-recognition -----------------------------------------------------------
 # t790 is unsettled: its (9), naming RANGEMAP's hooks that read Range's [ _ , _ ), stands in its
-# reason, which the narrow hash leaves out. These rows rest on its readings, which name "the
-# constructors reason (9) names", and move only with them. They replace the hand-written stamp
+# reason, which an unsettled entry's narrow hash keeps (its readings name "the constructors reason
+# (9) names"). They replace the hand-written stamp
 # "ruling hash c66383c1d1..." (MUTATIONS.toml, TICKETS.toml, kore.k), which 60a589ce01 had made
 # stale (DEEPREVIEW K060).
 
 [[stamp]]
 entry = "kk:t790-hook-constant-recognition"
-narrow = "4a7a88b08731bd360dff3b73c407f1747170e2e1fece1dffad158c34af4bd65c"
+narrow = "ff6db7a616859d2f23ddb942347ff11416c3274eb76d4820b125e870a3a3a074"
 kind = "label"
 dependent = "KORE-NATIVE.t790-range-by-id"
 encodes = "reading by-id (the decided default, registry row hook-constant-recognition) at RANGEMAP: the range constructor is the symbol whose id names RangeMap:Range, whatever symbol'Kywd' holds"
 
 [[stamp]]
 entry = "kk:t790-hook-constant-recognition"
-narrow = "4a7a88b08731bd360dff3b73c407f1747170e2e1fece1dffad158c34af4bd65c"
+narrow = "ff6db7a616859d2f23ddb942347ff11416c3274eb76d4820b125e870a3a3a074"
 kind = "mutation"
 dependent = "t790-rest-taken-range"
 encodes = "reading rest taken at RANGEMAP: the range constructor only where both marks name RangeMap:Range, and where they part the hooks' applications have no stated value"
