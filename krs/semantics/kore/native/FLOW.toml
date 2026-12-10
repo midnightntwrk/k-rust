@@ -1340,8 +1340,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # Under the krust pin 48414cea98 (FLOATSUP2) c1565, c4094 and c1002 halt at the host's FLOAT.pow, which
 # that krust does not evaluate (unsupported hook): no answer, not comparable, never does-not-hold; c1565
 # and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
-# (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
-# their waivers state. Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
+# (FLOATPOW, ab32be57b4). c1567 and c1569 answered -RAT2FLOAT, and c3937 and c3938 -FLOAT-POINT-UNREAD,
+# as their waivers stated; all four waivers are gone, c3937's and c3938's since FLOATSUP (above: both
+# equal their default ends), c1569's and c1567's since FLOATSUP5 (above and here).
+# Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
 # FLOAT.rat2float inside the range on its host and writes the rational 0's positive zero in K.
 
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
