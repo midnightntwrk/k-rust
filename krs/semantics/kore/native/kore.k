@@ -6521,6 +6521,86 @@ module KORE-NATIVE
   // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead), and one symbol has one hook.
   // The second guard's notBool rmElemPair states that, so the pair is refuted as written; it removes
   // no pair rmChPair admits.
+  // SET.choice and MAP.choice at a collection of two or more members (keys), compared with a ground
+  // term Q (N3S6, 2026-12-11; the SET and MAP analogue of [t716-choice-keys-match]). The run holds
+  // such a choice as the unnamed application ch(C) (rule [t451-choice-unnamed-member], section 12b),
+  // C the collection as it stands. What the hook states of it, and kore.k reads here: choice of a set
+  // (map) is a member (key) of it, "an arbitrarily chosen element", "the same for the same set"
+  // (domains.md:799-801, 388-390; kk:t451-collection-member-order (1)), and every reading of t451
+  // states that at two or more members it is exactly one of them, the same at every occurrence,
+  // naming none under the decided default value-order (t451 (2), (4)). So in every model ch(C) is one
+  // of C's members (chMembers: the items of C's term, read by its unit, element and concatenation
+  // hooks at c1Sym's signature, as dec read them to give ch(C)):
+  //   - where Q is apart from every member, Q and ch(C) share no element (rule
+  //     [t451-choice-non-member-apart]);
+  //   - where Q is one of them (the members pairwise apart, as dec decided before it gave ch(C)), Q
+  //     is ch(C)'s element in the models whose choice is that member and in no other, and the text
+  //     names none: the verdict rests on which member the interpretation chooses, t451's open point
+  //     under its decided default, as at any unnamed value (undecided, silentAnswer; rule
+  //     [t451-choice-member-open]). Section 5b reads it as it reads that one (native/controls/
+  //     c5770-n1c-t451-choice-inspected: t(inj 9) => u at t(ch({9, 10})), the conditioned pair).
+  // This is no fact of a hook kore.k leaves unread ([t423-condnf-read]'s ground): the hook's whole
+  // statement at C, a member and which one unnamed, is what both cases read, and supplying ch's apart
+  // facts changes neither, since neither reads ch's head against Q's. Taken only where every member
+  // is matched with the empty valuation or apart from Q (chDecided); elsewhere the heads rules answer
+  // as before (an unnamed value's ticket). A choice against a choice is left to them too.
+  // Alternative (MUTATIONS.toml t451-choice-member-apart-taken): ch(C) read apart from every
+  // member, as if the unnamed application were a value of its own.
+  syntax Bool    ::= chHead(Facts, KorePattern)                [function, total, symbol(chHead)]
+                   | chHookAt(Bool, Map, Map, KoreSymbolId)    [function, total, symbol(chHookAt)]   // F hooked SET.choice or MAP.choice, at c1Sym's signature
+                   | chPair(Facts, KorePattern, KorePattern)   [function, total, symbol(chPair)]
+                   | chPairBy(Bool, Bool, Facts, KorePattern, KorePattern) [function, total, symbol(chPairBy)]
+                   | chPairAt(Facts, KorePattern, KorePattern) [function, total, symbol(chPairAt)]   // ch(C), Q
+                   | chPairGround(Bool, Facts, KorePattern, KorePattern) [function, total, symbol(chPairGround)]
+                   | chPairMembers(Facts, List, KorePattern)   [function, total, symbol(chPairMembers)]
+                   | chDecided(Facts, List, KorePattern)       [function, total, symbol(chDecided)]
+                   | chDecidedBy(Bool, Facts, List, KorePattern) [function, total, symbol(chDecidedBy)]
+                   | chDec(Match)                              [function, total, symbol(chDec)]
+  syntax List    ::= chMembers(Facts, KorePattern)             [function, total, symbol(chMembers)]
+                   | chMembersOf(ItemsOf)                      [function, total, symbol(chMembersOf)]
+  syntax Int     ::= chHits(Facts, List, KorePattern)          [function, total, symbol(chHits)]
+                   | chHit(Match)                              [function, total, symbol(chHit)]
+  syntax Match   ::= chMatch(Facts, KorePattern, KorePattern)  [function, total, symbol(chMatch)]
+                   | chVerdict(Int)                            [function, total, symbol(chVerdict)]
+  rule chHead(facts(_, _, _, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)))
+    => chHookAt(choiceOp(hookOf(At, F)), Sy, At, F)
+  rule chHead(_, _) => false [owise]
+  rule chHookAt(true, Sy, At, F:KoreSymbolId) => c1Sym(Sy, At, F)
+  rule chHookAt(false, _, _, _) => false
+  rule chMembers(Fa, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(C:KorePattern, .KorePatterns)))
+    => chMembersOf(collItems(Fa, choiceKind(hookOf(cxAtOf(Fa), F)), C))
+  rule chMembers(_, _) => .List [owise]
+  rule chMembersOf(itemsOk(L)) => L requires size(L) >=Int 2
+  rule chMembersOf(_) => .List [owise]
+  // Read by rule dispatch, one step at a time (andBool reads both its operands), so a pair with no
+  // choice head costs the two head tests alone.
+  rule chPair(Fa, P:KorePattern, T:KorePattern) => chPairBy(chHead(Fa, P), chHead(Fa, T), Fa, P, T)
+  rule chPairBy(false, true, Fa, P:KorePattern, T:KorePattern) => chPairAt(Fa, T, P)
+  rule chPairBy(true, false, Fa, P:KorePattern, T:KorePattern) => chPairAt(Fa, P, T)
+  rule chPairBy(_, _, _, _, _) => false [owise]   // no choice head, or a choice against a choice
+  rule chPairAt(Fa, A:KorePattern, Q:KorePattern) => chPairGround(freeVars(Q, .Set) ==K .Set, Fa, A, Q)
+  rule chPairGround(true, Fa, A:KorePattern, Q:KorePattern) => chPairMembers(Fa, chMembers(Fa, A), Q)
+  rule chPairGround(false, _, _, _) => false
+  rule chPairMembers(Fa, Ms, Q:KorePattern) => chDecided(Fa, Ms, Q) requires size(Ms) >=Int 2
+  rule chPairMembers(_, _, _) => false [owise]
+  rule chDecided(_, .List, _) => true
+  rule chDecided(Fa, ListItem(M:KorePattern) L, Q:KorePattern) => chDecidedBy(chDec(match(Fa, M, Q)), Fa, L, Q)
+  rule chDecided(_, _, _) => false [owise]   // collItems' items are patterns: none reaches it
+  rule chDecidedBy(true, Fa, L, Q:KorePattern) => chDecided(Fa, L, Q)
+  rule chDecidedBy(false, _, _, _) => false
+  rule chDec(matched(Th:Map)) => Th ==K .Map
+  rule chDec(apart) => true
+  rule chDec(_) => false [owise]
+  rule chHits(_, .List, _) => 0
+  rule chHits(Fa, ListItem(M:KorePattern) L, Q:KorePattern) => chHit(match(Fa, M, Q)) +Int chHits(Fa, L, Q)
+  rule chHits(_, _, _) => 0 [owise]   // as chDecided's
+  rule chHit(matched(_)) => 1
+  rule chHit(_) => 0 [owise]
+  rule [t451-choice-member-match]: match(Fa, P:KorePattern, T:KorePattern) => chMatch(Fa, P, T) requires chPair(Fa, P, T) [priority(43)]
+  rule chMatch(Fa, P:KorePattern, T:KorePattern) => chVerdict(chHits(Fa, chMembers(Fa, T), P)) requires chHead(Fa, T)
+  rule chMatch(Fa, P:KorePattern, T:KorePattern) => chVerdict(chHits(Fa, chMembers(Fa, P), T)) requires notBool chHead(Fa, T)
+  rule [t451-choice-non-member-apart]: chVerdict(N) => apart requires N ==Int 0
+  rule [t451-choice-member-open]: chVerdict(N) => undecided(silentAnswer()) requires N =/=Int 0
   // A forced equality (FORCEDEQ, section 5, "forced equalities", after the carrier bound's check): L and T, two ground terms of plain
   // symbols, are one set in every model of the text (forcedRecord's sources, each argued at its
   // rule). Every element of T is then L's, the empty valuation (L is ground). The guard keeps the
@@ -11589,8 +11669,37 @@ module KORE-NATIVE
   // stand in, so the names would carry the written order into the sort; renaming last, as here,
   // numbers them in the sorted order, a function of the end alone.
   rule condFinal(Xs, Sy, At, C, T:KorePattern) => condAlpha(Xs, condBody(Xs, Sy, At, C, T))
-  rule condBody(Xs, Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(keyFixing(Xs), S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) condAbsorbed(T, Ps))
+  rule condBody(Xs, Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern)
+    => condAnd(keyFixing(Xs), S, ListItem(canonState(canonP(Sy, At, T), T)) canonPreds(Sy, At, condNots(S, Ns) condAbsorbed(T, Ps), .List))
   rule condBody(_, _, _, _, T:KorePattern) => T [owise]
+  // The final's predicates in the canonical form too (N3S6). A predicate is written when the split is
+  // made (condMeet, condNots), over the state and the left side as they stood then, and the state
+  // may be spelled otherwise than its canonical form (the start's operands of a collection in their
+  // written order); the final writes the state canonical (canonState), so a predicate over the same
+  // state has to be written so too, or the end is no fixed point of CONDNF's normal form (../SCHEMA.md
+  // 2.3): one set spelled two ways. Each application in a predicate is written as the state is
+  // (canonState of canonP, which keeps the pattern where canonP stops), and each \and's operands are
+  // sorted again (condAnd, noKey, as condMeet sorts them), under \ceil, \not and \exists; a predicate
+  // the rewriting makes equal to one already written is written once (condAdd's rule). The sets the
+  // patterns denote are unchanged: canonP rewrites only by the collection laws and the order of
+  // operands of commutative symbols (section 13).
+  syntax List ::= canonPreds(Map, Map, List, List) [function, total, symbol(canonPreds)]
+  syntax KorePattern ::= canonPred(Map, Map, KorePattern) [function, total, symbol(canonPred)]
+  syntax List ::= canonPredOps(Map, Map, KorePatterns) [function, total, symbol(canonPredOps)]
+  rule canonPreds(_, _, .List, Acc) => Acc
+  rule canonPreds(Sy, At, ListItem(P:KorePattern) Ps, Acc) => canonPredsBy(Sy, At, canonPred(Sy, At, P), Ps, Acc)
+  rule canonPreds(Sy, At, ListItem(_) Ps, Acc) => canonPreds(Sy, At, Ps, Acc) [owise]
+  syntax List ::= canonPredsBy(Map, Map, KorePattern, List, List) [function, total, symbol(canonPredsBy)]
+  rule canonPredsBy(Sy, At, P:KorePattern, Ps, Acc) => canonPreds(Sy, At, Ps, Acc) requires listHas(Acc, P)
+  rule canonPredsBy(Sy, At, P:KorePattern, Ps, Acc) => canonPreds(Sy, At, Ps, Acc ListItem(P)) requires notBool listHas(Acc, P)
+  rule canonPred(Sy, At, \ceil { S1:KoreSort , S2:KoreSort } ( Q:KorePattern )) => \ceil { S1 , S2 } ( canonPred(Sy, At, Q) )
+  rule canonPred(Sy, At, \not { S:KoreSort } ( Q:KorePattern )) => \not { S } ( canonPred(Sy, At, Q) )
+  rule canonPred(Sy, At, \exists { S:KoreSort } ( V:KoreElemVar , Q:KorePattern )) => \exists { S } ( V , canonPred(Sy, At, Q) )
+  rule canonPred(Sy, At, \and { S:KoreSort } ( Qs:KorePatterns )) => condAnd(noKey, S, canonPredOps(Sy, At, Qs))
+  rule canonPred(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Qs:KorePatterns)) => canonState(canonP(Sy, At, `kore'App`(F, Ss, Qs)), `kore'App`(F, Ss, Qs))
+  rule canonPred(_, _, P:KorePattern) => P [owise]
+  rule canonPredOps(_, _, .KorePatterns) => .List
+  rule canonPredOps(Sy, At, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)) => ListItem(canonPred(Sy, At, Q)) canonPredOps(Sy, At, Qs)
   // Absorption (../SCHEMA.md 2.3, CONDNF, law 5): a predicate \ceil(R) that a dropped residual left
   // ([t13-rest-dropped]) is not written beside a state that holds R again under applications, where
   // the state already denotes nothing wherever R does; so the written final stays a fixed point of
@@ -23578,11 +23687,13 @@ module KORE-NATIVE
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
     requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+     andBool notBool chGuarded(facts(Fu, Di, In, At, Sy), F)   // SET.choice and MAP.choice at a collection with a member, below
      andBool notBool unitElemHooked(facts(Fu, Di, In, At, Sy), F)
      andBool notBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)
   rule [t244-function-bound-step]: headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(fnBoundSome(W, someHead(true, facts(Fu, Di, In, At, Sy), F, Ps)), hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
     requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F) andBool notBool rmChGuarded(facts(Fu, Di, In, At, Sy), F)
+     andBool notBool chGuarded(facts(Fu, Di, In, At, Sy), F)   // SET.choice and MAP.choice at a collection with a member, below
      andBool notBool unitElemHooked(facts(Fu, Di, In, At, Sy), F)   // the hook's one value at a unit or an element first, as for the range map's guarded facts
      andBool fnBoundAt(facts(Fu, Di, In, At, Sy), F)   // the function's bound at an equated term, below; a range map's guarded facts first, as written
   // RANGEMAP.choice at a range map binding a key (lane CHOICEKEYS): one value, the key the
@@ -23593,6 +23704,23 @@ module KORE-NATIVE
   rule [t716-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, .KorePatterns))
     => rmChGuardBy(W, rmShown(W, Fa, M))
     requires W =/=K noWhy andBool rmChGuarded(Fa, F) andBool notBool rmGuarded(Fa, F)   // apart by the hooks' names (one symbol has one hook); notBool rmGuarded states it, so the pair with the rule below is refuted as written
+     andBool notBool unitElemHooked(Fa, F)
+  // SET.choice and MAP.choice at a collection term showing a member (key) (N3S6): one value. choice of
+  // a set (map) gives "an arbitrarily chosen element" ("key") of it, "the same element will always be
+  // returned for the same set" (domains.md:799-801, 388-390; kk:t451-collection-member-order (1)), and
+  // every reading of t451 states that at a collection of two or more it is exactly one member, the
+  // same at every occurrence (t451 (2), (5), and (4): under the decided default value-order "a finite
+  // collection with a member has a least one, so choice has a member to give wherever (1) speaks"); at
+  // a collection of one, (1) states that member. So where the collection C has a value with a member,
+  // ch(C) has exactly one value, whether or not the symbol carries functional{}() (kompile writes
+  // SET.choice and MAP.choice with function{}() alone). C is read by its unit, element and
+  // concatenation hooks at c1Sym's signature (collItems), as the matcher reads ch(C)'s members
+  // ([t451-choice-member-match]); C's own one value is the operands' (someInAll, beside), so a term
+  // C with no value is not read as having a member here. At the empty collection (t206 (4): no value
+  // under the decided empty-no-value) or a term collItems does not read, oneValueWhy's answer stands.
+  rule [t451-choice-one-value]: headGuard(W, false, Fa, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => chGuardBy(W, collItems(Fa, choiceKind(hookOf(cxAtOf(Fa), F)), C))
+    requires W =/=K noWhy andBool chGuarded(Fa, F) andBool notBool rmChGuarded(Fa, F) andBool notBool rmGuarded(Fa, F)   // apart by the hooks' names
      andBool notBool unitElemHooked(Fa, F)
   rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
     => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
@@ -23770,6 +23898,11 @@ module KORE-NATIVE
   rule rmChGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId) => c1Sym(Sy, At, F) andBool hookOf(At, F) ==String "RANGEMAP.choice"
   rule rmChGuardBy(_, decItems(L)) => noWhy requires rmKeyCount(L) >Int 0
   rule rmChGuardBy(W, _) => W [owise]   // .RangeMap (no value), or M not shown
+  syntax Bool ::= chGuarded(Facts, KoreSymbolId) [function, total, symbol(chGuarded)]
+  syntax Why  ::= chGuardBy(Why, ItemsOf)        [function, total, symbol(chGuardBy)]
+  rule chGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId) => chHookAt(choiceOp(hookOf(At, F)), Sy, At, F)
+  rule chGuardBy(_, itemsOk(L)) => noWhy requires size(L) >Int 0
+  rule chGuardBy(W, _) => W [owise]   // the empty collection (no value), or C not read
   rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
     requires c1Sym(Sy, At, G) andBool rmValAt(facts(Fu, Di, In, At, Sy), G)

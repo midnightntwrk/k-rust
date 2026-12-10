@@ -145,6 +145,8 @@ t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
 t423-condnf-nojunk-inj-passed-taken = ["ends"]
+# N3S6: a final's predicates written as the split spelled them, not in the canonical form its state is.
+t423-condnf-pred-canon-dropped = ["order"]
 # CARRIERBOUND: the apart count (cbPick, read by FORCEDEQ's pigeonhole since P3CUT2 retired rule
 # t842-carrier-bound-nomodel) counting the valued patterns with no written apartness.
 t842-carrier-bound-apart-dropped-taken = ["ends"]
@@ -651,6 +653,8 @@ t451-greatest-first-taken-lists = ["defaults"]
 t451-lists-in-kore-order = ["silent"]
 t451-lists-refused-at-two = ["silent"]
 t451-values-refuses-when-one-value = ["defaults"]
+t451-choice-member-apart-taken = ["silent"]
+t451-choice-one-value-unread = ["silent"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
 "t407-overload-equal-covered-only-taken" = ["defaults"]
