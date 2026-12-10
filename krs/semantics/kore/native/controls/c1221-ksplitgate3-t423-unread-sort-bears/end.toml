@@ -40,6 +40,12 @@ b and a under their meet, SPLITGATE3's measure), and since FCTICKET the gate is 
 to that ticket from FORCEDEQ to FCTICKET; since FCTICKET kore.k answers it itself and they leave the
 answer unchanged (by the rules, not run). Without the \forall axiom the text has the model
 {0, 1, 2}, a = {0}, b = {1}, e = {2}, where e is final, and the end is that conditioned list.
+P3CUT5 (2026-12-10), measured (kink-flow run --full on c1221 with P3CUT5's kore.k): kore.k still
+answers KK-WAVE0-L3-UNSTATED here, but not from rule [t423-condnf-unread]. The mutants
+t423-condnf-unread-sort-dropped (the sort clause dropped) and unstg5-split-gate-dropped (the gate's
+unread test dropped whole) both answer the same ticket here, so this control kills neither. Which
+rule keeps the ticket is not identified. Their killer is native/controls/c5780-p3cut5-subsort-bound-decides,
+under KILLDOC.
 '''
 
 [[end]]

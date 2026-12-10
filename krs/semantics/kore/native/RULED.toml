@@ -3,7 +3,7 @@
 # why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
 # why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that
 # value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 629 (p3 330, ticket-value 299).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 632 (p3 330, ticket-value 302).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)"
 programs = [
@@ -569,7 +569,10 @@ programs = [
   { program = "native/controls/c5670-p3cut4-gen-self-in-exists/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5671-p3cut4-gen-dv-plain/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c57-h3-keq-literals-apart/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5780-p3cut5-subsort-bound-decides/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5782-p3cut5-list-commute-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5783-closecouple-nojunk-element-decides/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5784-readhook-element-equal-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c58-h3-keq-ctors-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c59-h3-keq-undecided/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c60-c1-map-lookup-present/kore-k.toml", why = "ticket-value" },
