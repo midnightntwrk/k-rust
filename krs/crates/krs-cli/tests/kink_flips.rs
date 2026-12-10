@@ -1099,3 +1099,109 @@ fn condition_flips_spell_cleanly_after_unicode_line_terminators_in_layout_regexe
         }
     }
 }
+
+/// Regression test: a semantics module whose only Boolean guard uses a non-`BOOL` predicate
+/// (`set::contains(x, s)`) paired with `#[k::equation(owise)]` and no `!`/`&&`/`||` anywhere in
+/// the module must emit `imports BOOL` (not `BOOL-SYNTAX`) so condition-flip negation
+/// (`notBool (...)`) loads, admits, and distinguishes cleanly.
+#[test]
+fn condition_flip_in_module_without_bool_operators_admits_and_distinguishes() {
+    const SET_GUARD_LIBRARY: &str = r#"
+#![allow(non_snake_case)]
+
+use k::builtin::{Int, KSequence, Set, set};
+use k::{KItem, KResult, Term};
+
+k::sorts! {
+    Cmd: KItem;
+}
+
+#[k::constructors(sort = Cmd, result = KResult)]
+pub enum CmdSyntax {
+    #[k::syntax("check {x}")]
+    Check { x: Int },
+}
+
+#[k::configuration]
+pub struct State {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub out: Int,
+}
+
+impl State {
+    #[k::init]
+    pub fn init(pgm: Cmd) -> Self {
+        Self {
+            k: k::k![pgm],
+            out: 0,
+        }
+    }
+}
+
+#[k::function(total, internal)]
+pub fn MemberScore(x: Term<Int>, s: Term<Set>) -> Term<Int>;
+
+k::equations! {
+    for MemberScore;
+    #[k::requires(set::contains(x, s))]
+    member_hit: (x, s) => 1;
+    #[k::equation(owise)]
+    member_miss: (_, _) => 0;
+}
+
+k::rules! {
+    for State;
+    use CmdSyntax::*;
+
+    eval_check: { k: [Check(x), ..], out: _ } => { k: [..], out: crate::MemberScore(x, set::item(1)) };
+}
+"#;
+    const SET_GUARD_FLOW: &str = "\
+[spec]
+krs = { definition = \"main\" }
+
+[[program]]
+id = \"in-set\"
+text = \"check 1\"
+
+[[program]]
+id = \"not-in-set\"
+text = \"check 2\"
+";
+    let package = Package::new(
+        "krs-cli-set-guard-flips",
+        "SET-GUARD",
+        SET_GUARD_LIBRARY,
+        SET_GUARD_FLOW,
+    );
+    let flips = package.flips();
+    let definition_k = fs::read_to_string(package.path().join("kink/definition.k")).unwrap();
+    let (_, semantics_module) = definition_k
+        .split_once("module SET-GUARD\n")
+        .unwrap_or_else(|| panic!("expected `module SET-GUARD`:\n{definition_k}"));
+    assert!(
+        semantics_module.contains("imports BOOL\n"),
+        "expected `imports BOOL` in semantics module:\n{semantics_module}"
+    );
+    assert!(
+        !semantics_module.contains("imports BOOL-SYNTAX\n"),
+        "unexpected `imports BOOL-SYNTAX` in semantics module:\n{semantics_module}"
+    );
+    assert_eq!(flips.flips.len(), 1, "{:#}", flips.value());
+    assert!(
+        matches!(flips.flips[0].status, FlipStatus::Admitted { .. }),
+        "expected set::contains flip to be admitted, got: {:#}",
+        flips.value()
+    );
+    let covered = package.kink("coverage", &[]);
+    let items = covered["families"]["flips"]["items"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{covered:#}"));
+    assert_eq!(items.len(), 1, "{covered:#}");
+    assert_eq!(
+        items[0]["status"], "distinguished",
+        "expected set::contains flip to distinguish cleanly (not edited-load-failed): {covered:#}"
+    );
+}
