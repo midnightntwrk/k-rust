@@ -1,0 +1,40 @@
+[]
+module C5775-N1C-T330-CTOR-OVER-FUNCTION-INJECTION
+  // the shape of texts/t330-ovl-fun-ctor/kore.txt's cap pair, capGas over the total function capN,
+  // with capN(z) the injected z where the K text has inf
+  sort SortGas{} []
+  sort SortN{} []
+  sort SortTop{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // capGas: anywhere, functional and injective, no function{}() and no constructor{}() (kore.txt:8)
+  symbol LblcapGas{}(SortGas{}) : SortGas{} [anywhere{}(), functional{}(), injective{}()]
+  symbol LblcapN{}(SortN{}) : SortGas{} [function{}(), functional{}(), total{}()]
+  symbol Lblinf{}() : SortGas{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblz{}() : SortN{} [constructor{}(), functional{}(), injective{}()]
+  // the harness: top wraps the subject, fin is the rule's right side
+  symbol Lbltop{}(SortGas{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblfin{}() : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  // the one subsort pair N < Gas (kore.txt:38)
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, inj{SortN{}, SortGas{}} (From:SortN{}))) [subsort{SortN{}, SortGas{}}()]
+  // one value, one way and apartness (kore.txt:88, 90, 92, 94, 98, 118)
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapGas{}(K0:SortGas{}))) [functional{}()]
+  axiom{} \implies{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), LblcapGas{}(Y0:SortGas{})), LblcapGas{}(\and{SortGas{}} (X0:SortGas{}, Y0:SortGas{}))) [constructor{}()]
+  axiom{} \not{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), Lblinf{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, LblcapN{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortGas{}, \equals{SortGas{}, R} (Val:SortGas{}, Lblinf{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblz{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortTop{}, \equals{SortTop{}, R} (Val:SortTop{}, Lbltop{}(K0:SortGas{}))) [functional{}()]
+  axiom{} \implies{SortTop{}} (\and{SortTop{}} (Lbltop{}(X0:SortGas{}), Lbltop{}(Y0:SortGas{})), Lbltop{}(\and{SortGas{}} (X0:SortGas{}, Y0:SortGas{}))) [constructor{}()]
+  axiom{} \not{SortTop{}} (\and{SortTop{}} (Lbltop{}(X0:SortGas{}), Lblfin{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortTop{}, \equals{SortTop{}, R} (Val:SortTop{}, Lblfin{}())) [functional{}()]
+  // the no-junk axioms (kore.txt:124, 128)
+  axiom{} \or{SortGas{}} (\exists{SortGas{}} (X0:SortGas{}, LblcapGas{}(X0:SortGas{})), Lblinf{}(), \exists{SortGas{}} (Val:SortN{}, inj{SortN{}, SortGas{}} (Val:SortN{})), \bottom{SortGas{}}()) [constructor{}()]
+  axiom{} \or{SortN{}} (Lblz{}(), \bottom{SortN{}}()) [constructor{}()]
+  axiom{} \or{SortTop{}} (\exists{SortTop{}} (X0:SortGas{}, Lbltop{}(X0:SortGas{})), Lblfin{}(), \bottom{SortTop{}}()) [constructor{}()]
+  // the overload axiom (kore.txt:132)
+  axiom{R} \equals{SortGas{}, R} (LblcapGas{}(inj{SortN{}, SortGas{}} (K0:SortN{})), LblcapN{}(K0:SortN{})) [symbol-overload{}(LblcapGas{}(),LblcapN{}())]
+  // capN(z) is the injected z, in the form of kore.txt:135-150
+  axiom{R} \implies{R} (\and{R}(\top{R}(), \and{R} (\in{SortN{}, R} (X0:SortN{}, Lblz{}()), \top{R} ())), \equals{SortGas{},R} (LblcapN{}(X0:SortN{}), \and{SortGas{}} (inj{SortN{}, SortGas{}}(Lblz{}()), \top{SortGas{}}()))) []
+  // top of the injected z steps to fin
+  axiom{} \rewrites{SortTop{}} (Lbltop{}(inj{SortN{}, SortGas{}}(Lblz{}())), Lblfin{}()) []
+endmodule []

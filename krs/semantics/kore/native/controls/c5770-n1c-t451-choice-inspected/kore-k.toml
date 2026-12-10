@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5770-n1c-t451-choice-inspected.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): SET.choice at a set of two integers, its member inspected by a rule, so that the
+#   readings of kk:t451-collection-member-order part the end (c780-nd-t451-choice-int-injections holds the
+#   choice uninspected, where no pair of readings parts it). The SET analogue of
+#   c2131-choicekeys-t716-bound-key-open's RANGEMAP.choice.
+#   Text K-shaped by hand: kompileShape leaves a text with an injection unshaped (native/tools/kshape.ts,
+#   hypothesis-left), so the marks and the axioms kompile writes for these declarations (t and u one
+#   value, t one-to-one, t apart from u, the no-junk axioms of S and of KItem, KItem's elements being N's
+#   injections) are written as kompile writes them; the derivation below reads those written sentences.
+#   The text: c780's sorts and hooks, read as there (ch is SET.choice at (T) : SortKItem{}, function{}()
+#   and no total{}(); it, nil SET.element and SET.unit; cat SET.concat), inj the symbol carrying
+#   sortInjection{}() with the one subsort axiom N < KItem; constructors t at (SortKItem{}) and u; and the
+#   one rewrite axiom t(inj(9)) => u. The start is T = t(ch(cat(it(inj(9)), it(inj(10))))), inj at
+#   {N, KItem}. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. "9" and "10" are Int literals of two integers, apart (kk:t405-hook-attribute [ruling] (D)).
+#   N < KItem is a pair of the closed subsort relation, so inj{N, KItem} gives each one element and is
+#   one-to-one there (kk:t399-inj-coherence-convention [ruling.kore] (3), (5)): the two injections are two
+#   elements, and the set is of the two, sharing none (kk:t35-set-concat-overlap not reached).
+#   The point. choice of the set gives one of its members, the same for the same set (domains.md:799-801),
+#   and the text names none (t451 (2)). The readings of t451 part on which: least-first inj(9) and
+#   greatest-first inj(10), the members being integers; value-order, the least under one total order on
+#   KItem the interpretation fixes and the text names none of; rest one of the two. Under each, ch of the
+#   set is exactly one member, so T is one element (t a constructor).
+#   The step. Whether t(inj(9)) => u applies at T asks whether T is t(inj(9))'s element
+#   (kk:t02-step-successors), t being one way: whether ch(..) is inj(9).
+#   - Under least-first ch(..) is inj(9): T steps to u, which no left side holds, final
+#     (kk:t06-final-configuration): {u}.
+#   - Under greatest-first ch(..) is inj(10), apart from inj(9): no rule applies, and T is final: {t(inj(10))}.
+#   - Under value-order the order is the interpretation's and the text names none, so ch(..) is inj(9) in
+#     some models and inj(10) in others, and the theory decides neither (kk:t423-unstated-fact-conditional-end
+#     (6)(ii), the inspected unnamed value). T is one element and t(inj(9)) ground, so in each model T is
+#     t(inj(9))'s element or shares none with it (../SCHEMA.md 2.3, CONDNF): where it shares none, no rule
+#     applies and T is final, cut by t(inj(9)) (W1); where it is, T steps to u under the predicate
+#     \ceil(\and(t(inj(9)), T)) (W2), and u is final. Rest gives the same two finals.
+#   The strict end. least-first's {u}, greatest-first's {t(inj(10))} and value-order's two conditioned
+#   finals differ, so the strict end is open on kk:t451-collection-member-order alone: every other fact
+#   the step reads (t one way, t apart from u, each one value, S's and KItem's elements) is a written
+#   sentence.
+#   The end under the registry's decided reading value-order (row collection-member-order): the two finals,
+#   in CONDNF's normal form, the set's operands in the order of their literals' spellings ("10", "9").
+#   What this control tells. t451-least-first-taken gives {u} and t451-greatest-first-taken
+#   {t(inj(10))}; neither is the default end.
+
+[inputs]
+DEF = { "$file" = "c5770-n1c-t451-choice-inspected.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5770-N1C-T451-CHOICE-INSPECTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblu\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
