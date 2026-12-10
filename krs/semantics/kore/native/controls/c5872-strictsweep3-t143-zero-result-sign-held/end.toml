@@ -1,0 +1,58 @@
+# The end the native kore.k must give the control c5872-strictsweep3-t143-zero-result-sign-held
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5872-STRICTSWEEP3-T143-ZERO-RESULT-SIGN-HELD"
+argument = '''
+Lane STRICTSWEEP3: a witness of kk:t143-float-special-operands's point zero-result-sign with no step,
+so that no count parts the end (c508-floatslice-t143-zero-result-sign witnessed it until a8's
+joint-bearing ruling of 2026-12-11 took t143 out of its open set; its step writes the c-term, and its
+strict end stays open on the count).
+The text: a sort F declared with hook{}("FLOAT.Float"); sub declared with hook{}("FLOAT.sub") at
+(F, F) : F, function{}() and no total{}(), as K's text declares -Float (domains.md:1565-1570); a
+constructor c of one argument at F, K-shaped (its one-value, one-to-one and no-junk axioms); and no
+rewrite axiom. The start is c(sub(1.0, 1.0)), each 1.0 a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): F is Float's domain by its sort hook, and sub passes
+t405 (2)'s test at the sorts K's text states FLOAT.sub at, (Float, Float) : Float.
+No rule applies, so in every model the finals are exactly the states the start denotes
+(kk:t06-final-configuration).
+The literal. 1.0 has no suffix, so it is a datum of binary64 (kk:t90-float-literal-forms (2)), and
+both operands are that one datum.
+The value. The difference of two equal finite floats has the value 0, which both zeros of binary64
+have (domains.md:1638), so sub(1.0, 1.0) is a zero, and no sentence says which: 1553 states the sign
+at 0.0 -Float 0.0 only, an example of its own instance (t143's reason, "The sign of a zero result").
+This is t143's point zero-result-sign, and every reading of it gives a value: signed-limits the
+positive zero, nan-and-negative-zero the negative zero, rest the zero an interpretation gives.
+The default-mode end. The registry decides the point by the policy per-case (parameter
+float-zero-result-sign), whose pick at an exact cancellation of equal finite operands is
+signed-limits: 1.0 -Float 1.0 is the positive zero (the row's reason). That zero is the one the
+literal 0.0 names under kk:t290-float-literal-neg-zero's decided written-sign (parameter
+float-zero-literal-sign). The end is {c(0.0)}, the [default_end] below, the zero written in its one
+spelling 0.0p53x11.
+The strict end (DEEPREVIEW Q23 (a); ../SCHEMA.md 2.3, "Which list an assignment gives"). Th_∅ names no
+zero, and the most decided list it fixes is [c(sub(1.0, 1.0))], the start held as written, which
+denotes the finals in every model under every reading. So no point of t143 parts the end, and the
+strict end is that list, exact.
+c is the one counted symbol (native/tools/countopen.ts): no step writes it, and the start holds it at
+the top, below no function, so neither rule 1 nor rule 2 asks its count.
+The two ends differ by meaning (EXACT_STRICT_DEFAULT). Under nan-and-negative-zero, and under rest in
+some model, sub(1.0, 1.0) is the negative zero, and the strict list then denotes c of it. c(0.0) is not
+that state, since the two zeros are two data and c is one-to-one.
+The default end rests on each key its defaults names:
+- float-zero-result-sign: under nan-and-negative-zero the end is {c(-0.0)} in every model, and under
+  rest in some, so {c(0.0)} fails there.
+- float-zero-literal-sign: under t290's rest the literal 0.0 names a zero that the interpretation
+  gives, the negative zero in some model. There signed-limits still gives the positive zero, while
+  c(0.0) is c of the negative zero, so {c(0.0)} fails.
+So the control witnesses both points (n1/README.md, "N1: open points met", clause 3).
+What this control tells. A kore.k that gives the cancellation the negative zero (the mutant
+t143-zero-result-sign-nan-and-negative-zero-taken) ends at c(-0.0), and one that leaves the zero
+unnamed (t143-zero-result-sign-rest-taken) at c(sub(1.0, 1.0)), not at c(0.0).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblsub{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("1.0")))']
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"))']
+defaults = { float-zero-result-sign = "signed-limits", float-zero-literal-sign = "written-sign" }

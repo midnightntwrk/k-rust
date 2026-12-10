@@ -1,58 +1,46 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2793-kdsmall2-unit-undeclared-facts.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Lane KDSMALL2 (a8's addition, 2026-11-30), re-argued by BOUNDALIAS (K005, a8's ruling of 2026-12-11:
-#   the entries as written govern, so a8's statement of 2026-11-30, that an undeclared unit attribute
-#   states nothing at t100 (4)'s erratum condition, yields to (4) as written).
+#   Lane KDSMALL2 (a8's addition, 2026-11-30), re-argued by BOUNDALIAS (K005) and again by ERRATA2B
+#   (k-rust-a8's ruling of 2026-12-11: an undeclared e in unit{}(e()) is a shape of t100 (2) (i), where
+#   (4)'s errata do not apply).
 #   The text: c99-kerr-t100-unit-unruled's (kk:t100-ctor-unit's sentences, no symbol carrying
 #   constructor{}(), the rewrite axiom x => .E), with plus declared with unit{}(Lbly{}()), Lbly declared
 #   nowhere in the text (c104-kerr-unit-undeclared's attribute), and without c99's no-junk axiom (Exp's
-#   \or of .E, the plus terms and x). The start is plus(x, x).
+#   \or of .E, the plus terms and x): no reader takes that sentence, and kore.k keeps a ticket where it may
+#   bear on an unstated fact (rule [t423-condnf-unread]), which would hide the value this control tells.
+#   The start is plus(x, x).
 #   Valid (P1). kore-syntax.md's validity conditions (:299-331) name no attribute
 #   (kk:t396-ctor-attribute-alone (1)): an attribute is no pattern of the theory, and a kompiled text
-#   declares none of the keys its attributes apply (constructor{}(), functional{}(), unit{}() itself), so
-#   the undeclared Lbly inside unit{}() makes the text no less valid. It is not refused.
-#   The errata. t100 [ruling.kore] (4)'s condition on c is that its declaration carries unit{}(e()), "for
-#   any e": it is keyed on the attribute's form, and no entry excepts an e the text declares nowhere. plus's
-#   declaration carries unit{}(Lbly{}()), so (4)'s forms are read at plus: \not(\and(.E, plus(Y0, Y1))) is
-#   (a) with the conjuncts exchanged, the injectivity axiom of plus is (b), and \not(\and(plus(X0, X1), x))
-#   is (a); each is axiom{}, unconditional, its symbols applied with no sort argument, its variables
-#   pairwise different. They are left out of the theory by t100's id. \not(\and(.E, x)) is of no form
-#   (neither .E nor x carries unit{}()); it stays, a fact.
+#   declares none of the keys its attributes apply, so the undeclared Lbly inside unit{}() makes the text
+#   no less valid. It is not refused.
 #   The unit law. t100 (2)'s convention holds at c : S, S -> S carrying unit{}(e()) with e a symbol of no
-#   argument and result S. Lbly is declared nowhere, so it is no such symbol, and plus's attribute is of
-#   another shape. Lbly() is no pattern of the text, so no form of the law (plus applied with the unit at
-#   one argument) is a well-sorted sentence: shape (2)(i), where the attribute states nothing and plus
-#   heads no unit law. So the theory is c99's without its unit law and without its no-junk axiom.
+#   argument and result S. Lbly is declared nowhere, so Lbly() is no pattern of the text and no form of
+#   the law (plus applied with the unit at one argument) is a well-sorted sentence: shape (2) (i), where
+#   the attribute states nothing and plus heads no unit law.
+#   The errata. t100 [ruling.kore] (4) makes a sentence of (a)'s or (b)'s form an erratum only at a
+#   symbol carrying unit{}(e()) of no shape of (2) (i); a declaration whose every unit{}(e()) names an e
+#   declared nowhere is of such a shape (k-rust-a8, 2026-12-11), and plus's is. So
+#   \not(\and(.E, plus(Y0, Y1))), the injectivity axiom of plus and \not(\and(plus(X0, X1), x)) are no
+#   errata: no law stands at plus for them to contradict, and they are the facts they state, kept.
+#   \not(\and(.E, x)) is a fact too. Among them, \not(\and(plus(X0, X1), x)) states every plus term
+#   apart from x.
 #   The step, under kk:t400-ctor-functional's one-value (the registry's decided default,
-#   constructor-term-value-count). .E, x and plus(x, x) are one element each (their one-value axioms).
-#   Whether x => .E applies to plus(x, x) rests on whether plus(x, x) and x are one element, and no sentence
-#   of the theory states it: the sentence that would make them apart is an erratum, and no law equates
-#   them. Both answers have models: the binary trees over .E and x, where plus(x, x) is no x, and the
-#   carrier {.E, x} with plus(t, u) = x for every t and u, where every kept sentence holds (the one-value
-#   axioms, .E apart from x). The theory is fixed and does not decide the apart fact,
-#   kk:t423-unstated-fact-conditional-end's own kind (its reason (6)(ii)), the facts beside it written
-#   (t423 (7)). So the end is c99's conditioned list (../SCHEMA.md 2.3), as t423 (5) writes it:
-#   - where plus(x, x) shares no element with x, no rule applies and plus(x, x) is final,
-#     \and{SortExp{}}(plus(x, x), \not{SortExp{}}(x));
-#   - where it is x's element, it steps to .E's element, and at .E the rule does not apply (.E is apart
-#     from x by the kept fact), so .E is final under that predicate,
-#     \and{SortExp{}}(.E, \ceil{SortExp{}, SortExp{}}(\and{SortExp{}}(plus(x, x), x))).
-#   The strict end. kk:t400-ctor-functional's test ([ruling.kore] (3)) selects .E, plus and x: symbol
-#   sentences at SortExp with none of the attributes it excludes. Under its at-least-one reading each
-#   one-value axiom keeps its at-least part alone, and here no sentence bounds .E's count: c99's unit laws,
-#   which force .E to one element under either reading, are not in this theory. .E is the rule's right
-#   side, so its count is asked at the end (a8's ruling of 2026-12-02, T400-END: a strict end at a
-#   rule-written constructor that t400's test selects is open on its count), and the second final denotes
-#   one element in one model and two in another. No declaration carries functional{}(), so
-#   kk:t397-functional-attribute-alone's point is not met. The strict end is open on t400; the end under
-#   its default is the list above.
-#   Before BOUNDALIAS this control's end was {plus(x, x)}: the three sentences read as facts, plus(x, x)
-#   apart from x, under the 11-30 statement. That reading is the mutation unit-undeclared-no-mark, which
-#   this control kills.
+#   constructor-term-value-count). plus(x, x) is one element (plus's one-value axiom, x's). The one
+#   rewrite axiom's left side is x, and plus(x, x) is apart from x by the fact above (X0 = X1 = x), so the
+#   rule does not apply. No other rule exists, so plus(x, x) is final: the end is {plus(x, x)}.
+#   The strict end. kk:t400-ctor-functional's test ([ruling.kore] (3)) selects .E, plus and x; under its
+#   at-least-one reading plus(x, x) is at least one element, and the apart fact, a sentence of the text,
+#   holds of each of them, so no rule applies under either reading and the end is the same. No .E is
+#   written at the end, so a8's ruling of 2026-12-02 (T400-END, a rule-written constructor at the end)
+#   is not met.
+#   The end moved. From BOUNDALIAS until ERRATA2B (4)'s "for any e" left the three sentences out as
+#   errata, plus(x, x) was not stated apart from x, and the end was c99's conditioned list
+#   (\and(plus(x, x), \not(x)) and \and(.E, \ceil(\and(plus(x, x), x)))). That reading is the
+#   mutation t100-undeclared-unit-marks, which this control kills. Before BOUNDALIAS the end was this
+#   one, {plus(x, x)}, argued from a8's statement of 2026-11-30.
 
 [inputs]
 DEF = { "$file" = "c2793-kdsmall2-unit-undeclared-facts.kore" }
@@ -61,4 +49,4 @@ MODULE = "C2793-KDSMALL2-UNIT-UNDECLARED-FACTS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbl'Stop'E\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

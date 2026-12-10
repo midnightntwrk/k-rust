@@ -1,0 +1,33 @@
+[]
+module C5902-KRULES-T770-UNCLOSED-FUNCTION-VALUE
+  sort SortS{} []
+  // Int is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  // IOError with one of K-IO's constructors, #EOF (domains.md:2431)
+  sort SortIOError{} []
+  symbol LblEOF{}() : SortIOError{} [constructor{}(), functional{}(), injective{}()]
+  // IOInt ::= Int | IOError (domains.md:2512), no constructor of its own and no no-junk axiom: left unclosed, as K's text leaves it
+  sort SortIOInt{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs Int < IOInt and IOError < IOInt
+  axiom{R} \exists{R} (Val:SortIOInt{}, \equals{SortIOInt{}, R} (Val:SortIOInt{}, inj{SortInt{}, SortIOInt{}} (From:SortInt{}))) [subsort{SortInt{}, SortIOInt{}}()]
+  axiom{R} \exists{R} (Val:SortIOInt{}, \equals{SortIOInt{}, R} (Val:SortIOInt{}, inj{SortIOError{}, SortIOInt{}} (From:SortIOError{}))) [subsort{SortIOError{}, SortIOInt{}}()]
+  // st and a are constructors
+  symbol Lblst{}(SortIOInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f is a function, functional and total, with no equation: its one value is named by no sentence
+  symbol Lblf{}() : SortIOInt{} [function{}(), functional{}(), total{}()]
+  axiom{R} \exists{R} (Val:SortIOInt{}, \equals{SortIOInt{}, R} (Val:SortIOInt{}, Lblf{}())) [functional{}()]
+  // an st whose IOInt is an injected Int steps to a
+  axiom{} \rewrites{SortS{}} (Lblst{}(inj{SortInt{}, SortIOInt{}} (I:SortInt{})), Lbla{}()) []
+  // an st whose IOInt is an injected IOError steps to a
+  axiom{} \rewrites{SortS{}} (Lblst{}(inj{SortIOError{}, SortIOInt{}} (E:SortIOError{})), Lbla{}()) []
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R}(Val:SortIOError{}, \equals{SortIOError{}, R}(Val:SortIOError{}, LblEOF{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblst{}(K0:SortIOInt{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblst{}(X0:SortIOInt{}), Lblst{}(Y0:SortIOInt{})), Lblst{}(\and{SortIOInt{}}(X0:SortIOInt{}, Y0:SortIOInt{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblst{}(X0:SortIOInt{}), Lbla{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{} \or{SortIOError{}}(LblEOF{}(), \bottom{SortIOError{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortIOInt{}, Lblst{}(X0:SortIOInt{})), Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

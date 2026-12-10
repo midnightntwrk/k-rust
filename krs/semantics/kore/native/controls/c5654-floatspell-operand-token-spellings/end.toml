@@ -37,6 +37,20 @@ A rewrite axiom's right side writes the c term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The [default_end]'s defaults (lane STRICTSWEEP3; a8's ruling of 2026-12-11: a defaults key is one the
+default end rests on, as at c1532).
+- rule-blocks-with-undefined-result leaves them. Under infinite-dividend-nan and nan-operand-nan each
+  of the four applications is a NaN of its format, so go's rule has a right side with a value and
+  t03's point is not met.
+- float-infinity-token-order leaves them. The final writes the four applications, not values named by
+  tokens, and each has a value under t144's rest too, the other points at their decided defaults.
+  There each Infinity token names some datum x of its format, and rm(x, 3.0) has a value whatever x
+  is: at a finite x by kk:t536-float-rem-non-tie, whose zero results have a value under each reading
+  of t809's zero-result-sign; at an infinite x by infinite-dividend-nan; at a NaN by nan-operand-nan.
+  The tokens' spellings are one element each by t90's spelling rows, not by t144. So go's one
+  successor is c of the four applications in every model under rest as under ends, and the default
+  end holds under both. t144 stays in the strict open set, since it parts the end under
+  infinite-dividend-no-value.
 '''
 
 [[end]]
@@ -44,4 +58,4 @@ open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t397-func
 
 [default_end]
 finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("3.0p53x11")), Lblrm{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("3.0p53x11")), Lblrm{}(\dv{SortF{}}("Infinityp24x8"), \dv{SortF{}}("3.0p24x8")), Lblrm{}(\dv{SortF{}}("NaNp53x11"), \dv{SortF{}}("3.0p53x11")))']
-defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-rem-nan-operand = "nan-operand-nan", float-infinity-token-order = "ends", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-rem-infinite-dividend = "infinite-dividend-nan", float-rem-nan-operand = "nan-operand-nan",functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

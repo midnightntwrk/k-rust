@@ -145,6 +145,8 @@ t423-condnf-nojunk-exists-inst-taken = ["ends"]
 # CONDNFINJ: an injection applied at S in a read sentence taken to add no element to S's carrier
 # (rule t423-condnf-nojunk-inj finds none), kore.k before CONDNFINJ, though the text may have no model.
 t423-condnf-nojunk-inj-passed-taken = ["ends"]
+# N3S6: a final's predicates written as the split spelled them, not in the canonical form its state is.
+t423-condnf-pred-canon-dropped = ["order"]
 # CARRIERBOUND: the apart count (cbPick, read by FORCEDEQ's pigeonhole since P3CUT2 retired rule
 # t842-carrier-bound-nomodel) counting the valued patterns with no written apartness.
 t842-carrier-bound-apart-dropped-taken = ["ends"]
@@ -246,6 +248,8 @@ t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
 t493-criterion-unit-law-unread = ["defaults"]
 t100-unit-shape-no-form-law-cell = ["defaults"]
+t100-erratum-any-shape = ["errata"]
+t406-shape-no-form-law-cell = ["defaults"]
 t493-criterion-premise-unread = ["defaults"]
 t493-criterion-and-unread = ["defaults"]
 t493-criterion-operand-and-unread = ["defaults"]
@@ -651,6 +655,8 @@ t451-greatest-first-taken-lists = ["defaults"]
 t451-lists-in-kore-order = ["silent"]
 t451-lists-refused-at-two = ["silent"]
 t451-values-refuses-when-one-value = ["defaults"]
+t451-choice-member-apart-taken = ["silent"]
+t451-choice-one-value-unread = ["silent"]
 "t197-distinct-taken" = ["defaults"]
 "t197-as-written-taken" = ["defaults"]
 "t407-overload-equal-covered-only-taken" = ["defaults"]
@@ -1130,8 +1136,8 @@ t141-isnan-unnamed-nan-unnamed = ["hooks"]
 t296-nan-sign-literal-read = ["hooks"]
 # KDSMALL2: a collection sort's unit read through its unit{}() key, against kk:t794-collection-sort-keys.
 t794-role-by-sort-key-taken = ["collections"]
-# BOUNDALIAS (K005): an undeclared unit attribute read as adding no mark at t100 (4)'s erratum condition (KDSMALL2's reading, now a regression mutant).
-unit-undeclared-no-mark = ["errata"]
+# ERRATA2B (a8, 2026-12-11): an undeclared unit attribute read as marking its symbol at t100 (4)'s erratum condition (K005's reading, BOUNDALIAS to ERRATA2B).
+t100-undeclared-unit-marks = ["errata"]
 # KDADDLIT: kk:t815-dv-outside-domain's not-valid taken, a \dv with no literal of its sort refused
 # outside Int, Bool and Bytes, against the decided default no-sentence (registry row dv-outside-domain).
 t815-not-valid-taken = ["defaults"]
@@ -1419,3 +1425,40 @@ t177-get-empty-any-index-unread = ["hooks"]
 t710-unnamed-value-cycle-unread = ["defaults"]
 # FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt at a width taken as its argument, not its residue modulo 2^W (against kk:t526-int-to-mint).
 c1-int2mint-no-residue = ["hooks"]
+# KRULES (DEEPREVIEW K149, K126, K127, K128, K129, K131): each edit reinstates the kore.k rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t463-start-literal-before-validity = ["request"]
+t411-pair-beside-constructor-sort = ["defaults"]
+kdinjstep-frames-off-path = ["ml-meaning"]
+t493-same-head-function-left-out = ["defaults"]
+t493-same-head-axiom-attribute-unread = ["defaults"]
+t493-same-head-forall-unread = ["defaults"]
+t493-same-head-spine-read = ["defaults"]
+t407-cycle-member-on-cycle-parted = ["defaults"]
+t818-every-equation-in-class = ["defaults"]
+t818-premise-symbols-bound = ["defaults"]
+t818-declaration-key-read = ["defaults"]
+# KRULES (DEEPREVIEW K122, K134): each edit reinstates the section 5a rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t423-held-app-hook-bare-read = ["hooks"]
+t423-held-app-laws-unread = ["conventions"]
+t423-held-app-sentence-heads-only = ["ml-meaning"]
+t423-held-dv-spelling-read = ["hooks"]
+# KRULES (DEEPREVIEW K135, K137, K139): each edit reinstates the rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t12-law-variant-no-model-kept = ["equations"]
+t465-empty-beside-total-unread = ["hooks"]
+t746-in-same-term-existence-unread = ["ml-meaning"]
+t11-negated-free-variable-bound = ["equations"]
+t34-hook-sibling-set-order-read = ["collections"]
+# KRULES (DEEPREVIEW K140, K136, K141, K142, K146): each edit reinstates the rule before its fix; no killer counts for any (listed as missing); c5903, c5904 and c5901 tell three apart, at ends that count toward no kill (two nomodel, one against an incomplete mutant end).
+t405-rat-hooks-foreign = ["hooks"]
+t475-string2json-no-value-unsorted = ["hooks"]
+t35-set-concat-stated-unread = ["collections"]
+t207-cell-set-decided-unread = ["defaults"]
+t836-concat-no-value-total-named-t836 = ["hooks"]
+t356-list-make-in-range-ticket = ["hooks"]
+t30-kept-unwritable-passed = ["final"]
+# KRULES (DEEPREVIEW K147, K152, K153): each edit reinstates the rule before its fix; no killer inside the boundary is written for any (listed as missing).
+t141-thin-format-pair-matched = ["numbers"]
+t399-inj-link-written-pair-taken = ["conventions"]
+t405-no-width-non-function-rest = ["hooks"]
+# KRULES (a8's ruling on DEEPREVIEW Q35, (c)): the edit drops the guard; no control has the case (listed as missing).
+t454-census-parted-width-unread = ["numbers"]

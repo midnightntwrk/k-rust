@@ -1,0 +1,35 @@
+[]
+module C5830-ERRATA2B-T100-UNIT-VOID-APART-KEPT
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortT{} []
+  symbol Lble{}() : SortT{} []
+  // c carries unit{}(e()), e of c's result sort T, but no argument of c is of sort T: t100 (2) (i)
+  symbol Lblc{}(SortU{}, SortU{}) : SortT{} [unit{}(Lble{}())]
+  symbol Lblk{}() : SortU{} []
+  symbol Lblcheck{}(SortT{}) : SortP{} []
+  symbol Lblfound{}() : SortP{} []
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}(K0:SortU{}, K1:SortU{}))) []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblk{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  // no confusion of the symbols of T: a and e apart; c apart from e and from a, of t100 (4)(a)'s form
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lbla{}(), Lble{}())) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lble{}(), Lblc{}(Y0:SortU{}, Y1:SortU{}))) []
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(X0:SortU{}, X1:SortU{}), Lbla{}())) []
+  // c and check one way; c's of t100 (4)(b)'s form
+  axiom{} \implies{SortT{}} (\and{SortT{}} (Lblc{}(X0:SortU{}, X1:SortU{}), Lblc{}(Y0:SortU{}, Y1:SortU{})), Lblc{}(\and{SortU{}} (X0:SortU{}, Y0:SortU{}), \and{SortU{}} (X1:SortU{}, Y1:SortU{}))) []
+  axiom{} \implies{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblcheck{}(Y0:SortT{})), Lblcheck{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) []
+  // check and found apart
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // no junk: every element of T is a, e or a c-term; of U, k; of P, a check-term or found
+  axiom{} \or{SortT{}} (Lbla{}(), Lble{}(), \exists{SortT{}} (X0:SortU{}, \exists{SortT{}} (X1:SortU{}, Lblc{}(X0:SortU{}, X1:SortU{}))), \bottom{SortT{}}()) []
+  axiom{} \or{SortU{}} (Lblk{}(), \bottom{SortU{}}()) []
+  axiom{} \or{SortP{}} (\exists{SortP{}} (X0:SortT{}, Lblcheck{}(X0:SortT{})), Lblfound{}(), \bottom{SortP{}}()) []
+  // r: check(e) => found
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lble{}()), Lblfound{}()) []
+endmodule []

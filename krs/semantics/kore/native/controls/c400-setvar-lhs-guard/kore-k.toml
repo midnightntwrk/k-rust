@@ -22,8 +22,12 @@
 #   The step. a's successors are r's alone: b (the one element of b's set at every valuation). b is
 #   final (kk:t06-final-configuration): neither left side holds it, a and b being stated apart.
 #   The end: {Lblb{}()}. This tests that the set variable's rule is a competitor as well as a rule: the
-#   mutation t411-outside-step-taken, r no rule of the step, leaves q unguarded at a and ends {c}; a
-#   reading that took r's left side as empty (no valuation holding a) would end {c} too.
+#   mutation t411-outside-step-taken, r no rule of the step, leaves q unguarded at a and answers {c}; a
+#   reading that took r's left side as empty (no valuation holding a) would end {c} too. Under t411's
+#   reading outside-step, r is no rule of the step but still holds at every valuation, so at
+#   @X = {a's element} it requires a to have a successor in b. The closure at SortS{} is formed over q
+#   alone, which steps a to c only, so it denies that successor: the text has no model under that reading
+#   (k-rust-a8's Q46, 2026-12-11).
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects b.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
@@ -31,7 +35,7 @@
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
-#   The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds another end where r is no rule of the step), joins the open set, as ENDCHECK converted c118 and c187.
+#   The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds no model where r is no rule of the step), joins the open set, as ENDCHECK converted c118 and c187.
 
 [inputs]
 DEF = { "$file" = "c400-setvar-lhs-guard.kore" }
