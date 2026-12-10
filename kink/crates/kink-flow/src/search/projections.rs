@@ -1417,12 +1417,17 @@ impl Search<'_, '_> {
                     .and_then(|cells| cells.as_ref().ok()),
                 _ => None,
             };
+            // The first program judged by its ruling whose cell under the projection the document
+            // neither kills nor sets beside (no answer under it, or a difference whose answer the
+            // document neither accepts nor refutes under its view): such a cell keeps the
+            // projection undecided where nothing kills, as the row's fold does (`ruled_fold`).
+            let mut undecided = None;
             let killer = domain.into_iter().find(|&c| {
                 let Some((_, source)) = sources.iter().find(|(s, _)| *s == c) else {
                     return false;
                 };
-                let differs = self.judge(projected, projection, judge, c, source, input.identity)
-                    == Some(Verdict::Killed);
+                let verdict = self.judge(projected, projection, judge, c, source, input.identity);
+                let differs = verdict == Some(Verdict::Killed);
                 let ends = match source {
                     Executed::Cached(_) => match self.stored_ends(input.identity, c) {
                         EndsAt::Record(ends) => Some(ends),
@@ -1433,14 +1438,24 @@ impl Search<'_, '_> {
                     }),
                     Executed::Pruned => None,
                 };
-                self.waived_verdict_under(c, differs, ends.as_ref(), view)
-                    == super::waived::WaivedVerdict::Kills
+                let waived = self.waived_verdict_under(c, differs, ends.as_ref(), view);
+                if self.ruled(c)
+                    && (matches!(verdict, Some(Verdict::Unknown(_)))
+                        || waived == super::waived::WaivedVerdict::Undecided)
+                {
+                    undecided.get_or_insert(c);
+                }
+                waived == super::waived::WaivedVerdict::Kills
             });
             if let Some(killer) = killer {
                 let status = &mut statuses[index];
                 status.status = "killed".to_owned();
                 status.killer = Some(self.candidates[killer].id.to_owned());
                 status.reason = None;
+            } else if undecided.is_some() && statuses[index].status == "survived" {
+                let status = &mut statuses[index];
+                status.status = "unknown".to_owned();
+                status.reason = Some(RULED_UNDECIDED.to_owned());
             }
         }
         None

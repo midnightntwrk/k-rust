@@ -2558,6 +2558,24 @@ mod kink_tier {
          [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
          replace = \"later(I +Int 1)\"\n";
 
+    /// [`SILENT_K`] with a rule `spin` that steps `todo I` to itself where `I` is negative, so
+    /// never on `todo 7`: the baseline reaches `later(7)` alone, as under [`SILENT_K`].
+    fn spinning_silent_k() -> String {
+        let defer = "  rule [defer]: <k> todo I => later(I) ... </k>\n";
+        assert!(SILENT_K.contains(defer));
+        SILENT_K.replace(
+            defer,
+            &format!("{defer}  rule [spin]: <k> todo I => todo I ... </k> requires I <Int 0\n"),
+        )
+    }
+
+    /// `todo-spins`, over [`spinning_silent_k`]: `todo I` prints 8, or steps to itself forever
+    /// (`spin` applies to every `todo I`), so a mutant's run of `todo 7` reaches the end `<out>`
+    /// 8 and never completes its ends.
+    const SPINS: &str = "[[mutation]]\nid = \"todo-spins\"\nmisunderstanding = \"todo prints 8 or spins\"\n\n  \
+         [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"print 8 ;\"\n\n  \
+         [[mutation.edit]]\n  rule = \"spin\"\n  find = \"I <Int 0\"\n  replace = \"I >Int 0\"\n";
+
     /// `run` over `dir` with [`TODO_MUTANTS`]: each mutation's `(status, killer, waiver_fixes,
     /// waiver_undecided)`.
     fn todo_rows(dir: &Path) -> Value {
@@ -2642,10 +2660,15 @@ mod kink_tier {
     /// 2026-12-10): `todo.toml` states `<out>` 7 and the ticket `later(7)` it reaches, so its
     /// expectation holds with no waiver, and its list entry carries the producer's reason
     /// (`why`), which kink does not read. `todo-wrong`'s 8 is refuted, so `todo.toml` kills it;
-    /// `todo-fix`'s 7 is accepted, a difference that kills nothing (`ruled_beside`); and
-    /// `todo-ticket`'s other ticket is refuted, yet a ticket answer is never a kill
-    /// (`ruled_undecided`). Unlisted, the program is in O and its baseline is no reference, so
-    /// every mutant that changes it is `unknown` (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`).
+    /// `todo-fix`'s 7 is accepted, a difference that kills nothing (`ruled_beside`);
+    /// `todo-ticket`'s other ticket is refuted, a wrong answer by the case, so `todo.toml` kills
+    /// it too (L5PREP5, 2026-12-10: the case names the tickets it accepts); and `todo-spins`
+    /// (over [`spinning_silent_k`], whose `spin` never applies to the baseline's `todo 7`),
+    /// which prints 8 or steps to itself forever, differs (its end `<out>` 8 is outside the
+    /// baseline's complete set) but never completes its ends, so the case neither accepts nor
+    /// refutes its answer: undecided (`ruled_undecided`), the row `unknown`, never `survived`. Unlisted, the program is in O and its baseline is no
+    /// reference, so every mutant that changes it is `unknown`
+    /// (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`).
     #[test]
     #[ignore = "kink"]
     fn a_ruled_ticket_baseline_kills_where_its_case_refutes_the_mutant() {
@@ -2657,13 +2680,14 @@ mod kink_tier {
                 ("ticket-ruled-unlisted", "")
             };
             let dir = ticket_flow(name, &format!("{PRINTS_SEVEN}, {AT_TICKET}"), extra);
+            write(&dir.join("silent.k"), &spinning_silent_k());
             write(
                 &dir.join("RULED.toml"),
                 "source = \"a unit test's ruling\"\n\
                  programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
             );
             let mutations = dir.join("MUTATIONS.toml");
-            write(&mutations, TODO_MUTANTS);
+            write(&mutations, &format!("{TODO_MUTANTS}\n{SPINS}"));
             let (document, _) = command(
                 &dir,
                 "run",
@@ -2691,18 +2715,21 @@ mod kink_tier {
                 "todo-fix": cell("todo-fix"),
                 "todo-wrong": cell("todo-wrong"),
                 "todo-ticket": cell("todo-ticket"),
+                "todo-spins": cell("todo-spins"),
             });
             let want = if listed {
                 json!({
                     "todo-fix": ["survived", null, todo, null],
                     "todo-wrong": ["killed", "cases/todo.toml", null, null],
-                    "todo-ticket": ["survived", null, null, todo],
+                    "todo-ticket": ["killed", "cases/todo.toml", null, null],
+                    "todo-spins": ["unknown", null, null, todo],
                 })
             } else {
                 json!({
                     "todo-fix": ["unknown", null, null, null],
                     "todo-wrong": ["unknown", null, null, null],
                     "todo-ticket": ["unknown", null, null, null],
+                    "todo-spins": ["unknown", null, null, null],
                 })
             };
             assert_eq!(rows, want, "{name}: {rows:#}");
@@ -2715,6 +2742,92 @@ mod kink_tier {
                     ),
                     "{document:#}"
                 );
+            }
+        }
+    }
+
+    /// A ruled program's cell whose run gave no answer keeps the row undecided (L5PREP5,
+    /// 2026-12-10): `todo-loops` makes `todo 7` step to itself forever, so the mutant's run of
+    /// `todo.toml`, ruled as `ticket-value`, reaches no end within the bound and its one cell is
+    /// unknown, while `print.toml`, the one program of O, agrees. A document judges an answer, and
+    /// the mutant gave none there, so nothing can be set beside the document: the row is
+    /// `unknown`, the cell listed in `ruled_undecided`, never `survived`; the warm run, which
+    /// reads the cell from the stores, says the same. Unlisted, `todo.toml` is in O at a ticket
+    /// baseline, and the row is `unknown` too. `why-renamed` edits what neither baseline touched:
+    /// pruning proves `print.toml` agrees, `todo.toml` (a ticket baseline, never pruned) runs and
+    /// agrees, and an agreement of a ruled program is decided, so the row survives.
+    #[test]
+    #[ignore = "kink"]
+    fn an_unknown_cell_of_a_ruled_program_keeps_its_row_undecided() {
+        let todo = json!(["cases/todo.toml"]);
+        let loops = "[[mutation]]\nid = \"todo-loops\"\nmisunderstanding = \"todo loops\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"todo I\"\n\n\
+             [[mutation]]\nid = \"why-renamed\"\nmisunderstanding = \"a failure says failed\"\n\n  \
+             [[mutation.edit]]\n  file = \"silent.k\"\n  find = \"=> \\\"fail \\\" +String\"\n  \
+             replace = \"=> \\\"failed \\\" +String\"\n";
+        for listed in [false, true] {
+            let (name, extra) = if listed {
+                ("ruled-loops", "\n[ruled]\nprograms = \"RULED.toml\"\n")
+            } else {
+                ("ruled-loops-unlisted", "")
+            };
+            let dir = ticket_flow(name, &format!("{PRINTS_SEVEN}, {AT_TICKET}"), extra);
+            write(
+                &dir.join("RULED.toml"),
+                "source = \"a unit test's ruling\"\n\
+                 programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
+            );
+            let mutations = dir.join("MUTATIONS.toml");
+            write(&mutations, loops);
+            for pass in ["cold", "warm"] {
+                let (document, _) = command(
+                    &dir,
+                    "run",
+                    CommandFiles {
+                        mutations: Some(mutations.clone()),
+                        ..CommandFiles::default()
+                    },
+                    &[],
+                );
+                let row = mutation_row(&document, "todo-loops");
+                let cell = json!([
+                    row["status"],
+                    row["killer"],
+                    row.get("ruled_beside"),
+                    row.get("ruled_undecided")
+                ]);
+                let want = if listed {
+                    json!(["unknown", null, null, todo])
+                } else {
+                    json!(["unknown", null, null, null])
+                };
+                assert_eq!(cell, want, "{name} {pass}: {row:#}");
+                // A mutant whose edit neither program's baseline run touched (`why`, read only
+                // at `fail`): agreement pruning proves `print.toml` agrees with no run (a ticket
+                // baseline such as `todo.toml`'s is never pruned, so it runs and agrees), and an
+                // agreement of the ruled program is decided, so the row survives, never
+                // undecided.
+                let row = mutation_row(&document, "why-renamed");
+                assert_eq!(
+                    json!([row["status"], row.get("ruled_undecided")]),
+                    json!(["survived", null]),
+                    "{name} {pass}: {row:#}"
+                );
+                if pass == "cold" {
+                    let pruned = |program: &str| {
+                        row["executed"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .find(|entry| entry["program"] == program)
+                            .map(|entry| entry["pruned"] == true)
+                    };
+                    assert_eq!(
+                        (pruned("cases/print.toml"), pruned("cases/todo.toml")),
+                        (Some(true), Some(false)),
+                        "{name}: {row:#}"
+                    );
+                }
             }
         }
     }
