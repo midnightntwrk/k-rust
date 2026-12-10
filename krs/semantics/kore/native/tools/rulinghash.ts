@@ -4,7 +4,7 @@
 //   bun  native/tools/rulinghash.ts ID...                 print each entry's full and narrow hash
 //   bun  native/tools/rulinghash.ts --all                 the same for every entry of texts/ and cases/
 //   bun  native/tools/rulinghash.ts --stamps [--stamps FILE] (--binding BINDING [--definition DIR] | --no-labels)
-//   bun  native/tools/rulinghash.ts --trailers [--base REF] [--head REF]
+//   bun  native/tools/rulinghash.ts --trailers [--base REF] [--head REF] [--exempt FILE]
 //   bun  native/tools/rulinghash.ts --self-test
 //   (node runs it the same way.)
 //
@@ -23,9 +23,12 @@
 // bde2d21f..., the hashes that commit's message records.
 //
 // NARROW_HASH: the same recipe over the ruling without what states no part of what it rules: the
-// [ruling] table without `reason` and its [[ruling.basis]] tables, and its [ruling.kore] table
-// without its [[ruling.kore.basis]] and [[ruling.kore.p3]] tables (a P3 record is evidence that a
-// theory has no model, kept beside an end, not a statement of the entry). Everything else is in it:
+// [ruling] table without its [[ruling.basis]] tables, and without `reason` where the entry is
+// settled (`status = "settled"`), and its [ruling.kore] table without its [[ruling.kore.basis]] and
+// [[ruling.kore.p3]] tables (a P3 record is evidence that a theory has no model, kept beside an end,
+// not a statement of the entry). An entry that is not settled keeps its reason: its readings may
+// point into it (kk:t790-hook-constant-recognition's readings read "the constructors reason (9)
+// names"), so a change there is a change of what a reading states (k-rust-a8, 2026-12-11). Everything else is in it:
 // the statements, the ends, the readings, `status`, `form`, `points`, `hook`, `refuses`,
 // [[ruling.external_quote]] (a quoted passage the statement relies on, `verified` aside).
 //
@@ -55,8 +58,9 @@
 // entry's narrow hash must say so in its message: a line holding `Ruling hash OLD -> NEW`, OLD and NEW hex prefixes (8 digits or more) of
 // the entry's hashes before and after the commit, both full or both narrow; an id may stand between
 // `hash` and OLD (`Ruling hash kk:t100-ctor-unit bd82da30 -> bde2d21f`). An entry created or deleted
-// by the commit needs none. Only commit metadata and the entries' TOML are read. With an empty range
-// (HEAD within REF) nothing is checked, and the line says so.
+// by the commit needs none, and so does a commit native/TRAILERS-EXEMPT.toml (or --exempt FILE)
+// lists: one written before the rule it would break. Only commit metadata and the entries' TOML
+// are read. With an empty range (HEAD within REF) nothing is checked, and the line says so.
 //
 // Exit 0 when the checks hold, 1 on a violation (each named on stdout), 2 on a usage error, a file
 // or ref it cannot read, or an entry it refuses to hash.
@@ -81,7 +85,7 @@ class Refusal extends Error {}
 function usage(message: string): never {
   process.stderr.write(`rulinghash.ts: ${message}\n`);
   process.stderr.write(
-    "usage: rulinghash.ts ID... | --all | --stamps [--stamps FILE] (--binding BINDING [--definition DIR] | --no-labels) | --trailers [--base REF] [--head REF] | --self-test\n",
+    "usage: rulinghash.ts ID... | --all | --stamps [--stamps FILE] (--binding BINDING [--definition DIR] | --no-labels) | --trailers [--base REF] [--head REF] [--exempt FILE] | --self-test\n",
   );
   process.exit(2);
 }
@@ -199,12 +203,13 @@ function narrowValue(entry: Record<string, unknown>): Record<string, unknown> {
   const full = fullValue(entry);
   let ruling = full.ruling;
   if (isTable(ruling)) {
-    const { reason: _reason, basis: _basis, ...rest } = ruling;
-    ruling = rest;
-    if (isTable(rest.kore)) {
-      const { basis: _kbasis, p3: _p3, ...kore } = rest.kore;
-      ruling = { ...rest, kore };
+    const { reason, basis: _basis, ...rest } = ruling;
+    const kept: Record<string, unknown> = ruling.status === "settled" || reason === undefined ? rest : { ...rest, reason };
+    if (isTable(kept.kore)) {
+      const { basis: _kbasis, p3: _p3, ...kore } = kept.kore;
+      kept.kore = kore;
     }
+    ruling = kept;
   }
   return { ...full, ruling };
 }
@@ -413,11 +418,34 @@ export function trailerNames(message: string, before: Hashes, after: Hashes): bo
 
 const ENTRY_FILE = /^krs\/semantics\/kore\/(texts|cases)\/[^/]+\/entry\.toml$/;
 
-function trailers(base: string, head: string): number {
+// The commits of TRAILERS-EXEMPT.toml (its header states the schema), by full id.
+function exemptCommits(file: string): Map<string, string> {
+  const doc = readToml({ path: file }, file);
+  const out = new Map<string, string>();
+  for (const key of Object.keys(doc)) if (key !== "exempt") throw new Refusal(`${file}: unknown key ${key}: the file holds [[exempt]] rows only`);
+  const rows = doc.exempt ?? [];
+  if (!Array.isArray(rows)) throw new Refusal(`${file}: exempt is no array of tables`);
+  rows.forEach((row, i) => {
+    const where = `${file} [[exempt]] ${i + 1}`;
+    if (!isTable(row) || typeof row.commit !== "string" || typeof row.reason !== "string" || row.reason.trim() === "" || Object.keys(row).some((k) => k !== "commit" && k !== "reason")) {
+      throw new Refusal(`${where}: not a table of a commit and a non-empty reason`);
+    }
+    if (!/^[0-9a-f]{40}$/.test(row.commit)) throw new Refusal(`${where}: commit is no full 40-digit id`);
+    if (gitOrUndefined(["cat-file", "-e", `${row.commit}^{commit}`]) === undefined) throw new Refusal(`${where}: no commit ${row.commit} in this repository`);
+    if (out.has(row.commit)) throw new Refusal(`${where}: ${row.commit} exempted twice`);
+    out.set(row.commit, row.reason);
+  });
+  return out;
+}
+
+function trailers(base: string, head: string, exemptFile: string): number {
   for (const ref of [base, head]) {
     if (gitOrUndefined(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]) === undefined) usage(`--trailers: no commit ${ref} (pass --base REF or --head REF)`);
   }
-  const commits = git(["rev-list", "--no-merges", "--reverse", head, `^${base}`]).split("\n").filter((c) => c !== "");
+  const exempt = exemptCommits(exemptFile);
+  const all = git(["rev-list", "--no-merges", "--reverse", head, `^${base}`]).split("\n").filter((c) => c !== "");
+  const commits = all.filter((c) => !exempt.has(c));
+  const exempted = all.length - commits.length;
   const violations: string[] = [];
   let moved = 0;
   for (const c of commits) {
@@ -454,9 +482,9 @@ function trailers(base: string, head: string): number {
   }
   for (const s of violations) process.stdout.write(`violation: ${s}\n`);
   process.stdout.write(
-    commits.length === 0
+    all.length === 0
       ? `no commit of ${head} outside ${base}: nothing to check\n`
-      : `${commits.length} commits of ${head} outside ${base}, ${moved} narrow-hash changes, ${violations.length} violations\n`,
+      : `${commits.length} commits of ${head} outside ${base} (${exempted} exempt), ${moved} narrow-hash changes, ${violations.length} violations\n`,
   );
   return violations.length === 0 ? 0 : 1;
 }
@@ -525,7 +553,18 @@ function selfTest(): number {
     return { full: h.full !== h0.full, narrow: h.narrow !== h0.narrow };
   };
   check("a quote's verified moves neither hash", moved((e) => (e.ruling.external_quote[0].verified = false)), { full: false, narrow: false });
-  check("the reason moves the full hash alone", moved((e) => (e.ruling.reason = "R2")), { full: true, narrow: false });
+  check("a settled entry's reason moves the full hash alone", moved((e) => (e.ruling.reason = "R2")), { full: true, narrow: false });
+  const unsettled = structuredClone(base);
+  unsettled.ruling.status = "unsettled";
+  const hu = hashes(unsettled);
+  const movedUnsettled = (f: (e: typeof base) => void) => {
+    const e = structuredClone(unsettled);
+    f(e);
+    const h = hashes(e);
+    return { full: h.full !== hu.full, narrow: h.narrow !== hu.narrow };
+  };
+  check("an unsettled entry's reason moves both", movedUnsettled((e) => (e.ruling.reason = "R2")), { full: true, narrow: true });
+  check("an unsettled entry's [[ruling.basis]] moves the full hash alone", movedUnsettled((e) => e.ruling.basis.push({ source: "s", locator: "l", quote: "q" })), { full: true, narrow: false });
   check("[[ruling.basis]] moves the full hash alone", moved((e) => e.ruling.basis.push({ source: "s", locator: "l", quote: "q" })), { full: true, narrow: false });
   check("[[ruling.kore.basis]] moves the full hash alone", moved((e) => (e.ruling.kore.basis = [])), { full: true, narrow: false });
   check("[[ruling.kore.p3]] moves the full hash alone", moved((e) => (e.ruling.kore.p3[0].evidence = "proved")), { full: true, narrow: false });
@@ -579,6 +618,15 @@ function selfTest(): number {
       "[[stamp]] 7",
       "[[stamp]] 8",
     ]);
+    // The trailer exemptions: a row of a commit this repository holds reads, one it does not is refused.
+    const head = git(["rev-parse", "HEAD"]).trim();
+    const exemptFile = path.join(dir, "TRAILERS-EXEMPT.toml");
+    fs.writeFileSync(exemptFile, `[[exempt]]\ncommit = "${head}"\nreason = "r"\n`);
+    check("--trailers: an exemption of a commit held", [...exemptCommits(exemptFile).keys()], [head]);
+    fs.writeFileSync(exemptFile, `[[exempt]]\ncommit = "${"0".repeat(40)}"\nreason = "r"\n`);
+    refuses("--trailers: an exemption of a commit not held", () => exemptCommits(exemptFile));
+    fs.writeFileSync(exemptFile, `[[exempt]]\ncommit = "${head.slice(0, 10)}"\nreason = "r"\n`);
+    refuses("--trailers: an exemption by an abbreviated id", () => exemptCommits(exemptFile));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -599,6 +647,7 @@ function main(): number {
   let noLabels = false;
   let base = "main";
   let head = "HEAD";
+  let exemptFile = path.join(nativeDir, "TRAILERS-EXEMPT.toml");
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--all") mode = "all";
@@ -612,12 +661,13 @@ function main(): number {
     else if (a === "--no-labels") noLabels = true;
     else if (a === "--base" && i + 1 < args.length) base = args[++i];
     else if (a === "--head" && i + 1 < args.length) head = args[++i];
+    else if (a === "--exempt" && i + 1 < args.length) exemptFile = args[++i];
     else if (!a.startsWith("--")) ids.push(a);
     else usage(`unknown argument ${a}`);
   }
   try {
     if (mode === "self-test") return selfTest();
-    if (mode === "trailers") return trailers(base, head);
+    if (mode === "trailers") return trailers(base, head, exemptFile);
     if (mode === "stamps") {
       if (bindingPath === undefined && !noLabels) usage("--stamps needs --binding BINDING (and optionally --definition DIR), or --no-labels");
       return stamps(stampsFile, noLabels ? undefined : labelLookup(bindingPath!, definitionDir));

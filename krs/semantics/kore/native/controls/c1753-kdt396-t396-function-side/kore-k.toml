@@ -22,7 +22,7 @@
 #   element and speaks of no argument of k but c's, which is apart from b; no step reads g. k, a, b and
 #   c carry none of the attributes kk:t400-ctor-functional's reader's test excludes, and their one-value
 #   axioms are written; whether those axioms state the one value, their at-most part included, is
-#   t400's point, which bears (below).
+#   t400's point, which parts no end here since rule 5 (below).
 #   The readings. Under constructors-for-sort and no-confusion the attribute states k's injectivity
 #   whatever sentences stand. Under stated-laws-only it states it except where a sentence equates
 #   constructor terms in reason (4)'s sense, two terms each headed by a constructor or a variable
@@ -33,41 +33,35 @@
 #   k(0) = {1}, k(1) = {2}, k(2) = {0}, g(2) = {0}, g empty elsewhere: k one way, every element k's),
 #   and in every model k(a) and k(b) are apart, so k(b) is final and the end is the finals k(b).
 #   Under constructors-unless-equated (the registry's default since KCore's rel53, parameter
-#   constructor-attribute-meaning) the attribute states neither fact of a symbol that heads the left
-#   side of a no-claim equation of the theory, "whatever its other side" (the reading's statement:
-#   reason (4)'s narrowing "with its side condition widened from a pair of constructor or variable sides
-#   to every sentence the symbol heads"). k(c) = g(c) is such a sentence: written, no simplification
-#   attribute (no claim, kk:t217-simp-ens), k(c) on its left. So k's injectivity is stated nowhere and
-#   the reading keeps only no junk: in the model above k(b) is final; in the model on the naturals with
-#   a = {0}, b = {1}, c = {2}, k(0) = k(1) = {0}, k(n) = {n - 1} for n >= 2 and g(2) = {1}, which
-#   satisfies every written sentence and no junk, k(b) is k(a)'s element and steps to a. No reading of
-#   another entry the text reaches decides between them.
-#   The default end. Under the decided reading the theory is fixed, and whether k(b) is k(a)'s element
-#   is a fact it does not state: kk:t423-unstated-fact-conditional-end's kind (its reason (6)(ii);
-#   k-rust-a8's ruling of 2026-11-30, CONDEND2: t423 (6)(ii) rules the end form where the missing fact
-#   is a pattern of the text's own symbols and (7)'s limit is not met). The facts beside it are written
-#   (t423 (7)): k(b), k(a) and a one element each, a apart from b. So under t400's default one-value the
-#   end is one conditioned list (../SCHEMA.md 2.3, CONDNF):
-#   - where k(b) shares no element with k(a), k(b) is final, W1's \and{SortS{}}(k(b), \not{SortS{}}(k(a)));
-#   - where it is k(a)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), k(b)))), it
-#     steps to a's element, and the rule is asked again at a, whether a is k(a)'s element being again
-#     not stated: in the naturals model above k(a) = {0} = a, and a steps to a again under the same
-#     conditions, a state seen, with no final; in the model on the naturals with a = {0}, b = {1},
-#     c = {2}, k(0) = k(1) = {3}, k(2) = {1}, k(3) = {0}, k(4) = {2}, k(n) = {n - 1} for n >= 5 and
-#     g(2) = {1}, g empty elsewhere (k(c) = g(c), b and c apart, every element k's: no junk) it is not,
-#     and a is final, \and{SortS{}}(a, \not{SortS{}}(k(a)), \ceil{..}(..)).
-#   So the end is those two finals in every model under the default (in the one-way model above the
-#   first denotes {2}, k(b)'s element, and the second nothing; in the two naturals models the first
-#   nothing, and the second nothing where a loops and {0} where it is final). kore.k computes it by
-#   section 5b's split at a left side with the state's head (KDC26), and again at a: rules
-#   [t423-condnf-split], [t13-condnf-cut-apart], [t14-condnf-decided], [t423-condnf-final]. Until CTL9
-#   this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED").
-#   So t396's point bears, and the strict end is open on it. Under t710's one-step the end in default
-#   mode would be the conditioned list; the models above are models under one-step only (below).
+#   constructor-attribute-meaning), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the entry's reading
+#   statement), the attribute states its facts wherever it stands, except at rule 5's named patterns: a
+#   unit cell (a symbol with unit{}() under kk:t100-ctor-unit's repair, pattern (a)) and a law cell (a
+#   symbol whose assoc{}(), comm{}() or idem{}() gives it a law by kk:t406-ctor-algebraic-attribute (5),
+#   or whose unit{}() is of another shape, pattern (c)). "Everywhere else, at a symbol that heads a written
+#   equation as much as at one that heads none", it states the symbol's injectivity, and a written
+#   sentence holds beside it, as written. k carries constructor{}() alone, so it is neither cell: the
+#   default states k's injectivity, and k(c) = g(c) holds beside it (in the one-way model above, k(2) and
+#   g(2) are both {0}). So under every reading of t396 k is one way, and k(a) and k(b) share no element:
+#   their meet is in k(a and b), a and b share none, and a symbol applied to the empty set is empty
+#   (introduction-to-matching-logic.tex:704-715). Wherever the theory has a model k(b) is final, and
+#   under t710's one-step (below), where the model above is a model at every reading of t396, the end is
+#   the finals k(b) at each.
+#   (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-04. Before, this paragraph withheld k's injectivity by
+#   the withdrawn criterion: k heads the left side of the no-claim equation k(c) = g(c), "whatever its
+#   other side". It gave a model on the naturals with k(0) = k(1) = {0}, in which k(b) is k(a)'s element
+#   and steps to a. That model makes k not one way, so it is no model of any reading now. Under one-step
+#   the default end was then kk:t423-unstated-fact-conditional-end (6)(ii)'s conditioned list of two
+#   finals: k(b) where it shares no element with k(a), W1's \and{SortS{}}(k(b), \not{SortS{}}(k(a))),
+#   and a where it is k(a)'s element and a is not, under W2's predicate
+#   \ceil{SortS{}, SortS{}}(\and{SortS{}}(k(a), k(b))). kore.k computed it by section 5b's split (KDC26),
+#   and until CTL9 this control expected the interim unsupported("KK-WAVE0-L3-UNSTATED"). Since rule 5
+#   the fact that list was conditioned on is stated, and no assignment gives the list.)
+#   So t396's point parts no end under one-step. It bears through no junk under t710's generated
+#   (below), where the readings that state no junk keep the finals k(b) and the others give no model.
 #   kk:t710-ctor-terms-finite (FINFOLLOW2, k-rust-a8's ruling Q1 of 2026-11-30, ruling (b) not
 #   narrowed). Under constructors-unless-equated and constructors-for-sort no junk is stated at k, S's
 #   one symbol that carries constructor{}(): every element of S is a constructor term, built by k (an
-#   equation withholds only no confusion). Under t710's default generated (parameter
+#   equation withholds nothing at k, and rule 5's patterns withhold only no confusion). Under t710's default generated (parameter
 #   constructor-terms-finite) every element of S is the value of a finite term of the family's
 #   generators, whose leaves are elements of argument sorts outside the family; S has no sort hook, no
 #   domain value and no sort below it, so k is its only generator, and k takes S: no finite term is at S.
@@ -75,18 +69,24 @@
 #   still a constructor term. No carrier is empty (introduction-to-matching-logic.tex:704-707;
 #   kk:t192-sort-no-constructor (1)), so under generated, at either of those two readings, the theory
 #   has no model, under every reading of t400; under stated-laws-only and no-confusion, which state no
-#   no junk (t710 (5)), the finals k(b) stand under it as under one-step. So t710's point bears too. In
+#   no junk (t710 (5)), the finals k(b) stand under it as under one-step. So t396's point bears
+#   (stated-laws-only against constructors-unless-equated, both under generated: the finals k(b), no
+#   model), and t710's too (one-step against generated, both under constructors-unless-equated). In
 #   default mode (constructors-unless-equated, generated) the theory has no model: the [default_end]
 #   below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement meets the
-#   non-empty carrier (kore.k section 3, rule t710-generated-no-base, before any step). That route, the
+#   non-empty carrier (until P3CUT2, 2026-12-10, kore.k's rule t710-generated-no-base decided it before
+#   any step; P3CUT2 deleted it with the whole-text no-model checks, kore.k decides no model existence,
+#   and the end is P3's, held by the [[p3]] record below, RULED.toml p3). That route, the
 #   only one to no model under the default assignment, holds under every reading of t400 and uses no
 #   count of values, so the [default_end] records no t400 reading (DEFREC, KCore's rule Q-K2 and its
 #   decision of c1753, a8 2026-12-05: a t400 that bears only on a non-default assignment opens the
 #   strict end and records nothing in default mode). Until
-#   FINFOLLOW2 the [default_end] was the conditioned list, read under one-step. The control separated
-#   the default's widened criterion from stated-laws-only's pairwise one under one-step, which no
-#   in-place mutation expresses (MUTATIONS.toml, t396-constructors-for-sort-taken); under generated both
-#   give no model and stated-laws-only the finals k(b), the strict end's part. It no longer kills
+#   FINFOLLOW2 the [default_end] was the conditioned list, read under one-step, and the control
+#   separated the default's widened criterion from stated-laws-only's pairwise one there, which no
+#   in-place mutation expresses (MUTATIONS.toml, t396-constructors-for-sort-taken). Since rule 5 the two
+#   agree at k (both state it one way: under one-step both give the finals k(b)); they part only on no
+#   junk, under generated, where the default gives no model and stated-laws-only the finals k(b), the
+#   strict end's part. It no longer kills
 #   t396-constructors-for-sort-taken by value: that mutant states k's one-way fact whatever sentences
 #   stand, and under generated its end is no model as well; the MUTATIONS row's record of the kill is a
 #   stale unit left for kink's measurement.
@@ -95,22 +95,24 @@
 #   test), so kk:t400-ctor-functional's reader's test selects them ([ruling.kore] (3)); g carries
 #   function{}() and is left out. Under its default one-value (parameter constructor-term-value-count)
 #   each selected symbol has exactly one value at every argument, which the written axioms state as
-#   well, and the default end is the list above. Under at-least-one, t396 held at its default
-#   (constructor{}() states at least one value under every reading and no upper bound, t396 (5)), the
-#   at-most part of each written one-value axiom is an erratum ((1), (4)), and t423 (7)'s limit is met:
-#   the result a is no longer one element. Two models with the same carrier {0, 1, 2, 3, 4} and the
-#   same symbols, a = {0, 3}, b = {1}, c = {4}, k(4) = {1}, k(2) = {0, 3, 4}, k(x) = {2} at x = 0, 1,
-#   3, g(4) = {1} and g empty elsewhere: in one 2 steps to 0 alone, in the other to 3 alone, and
-#   nothing else steps. Each satisfies every kept sentence: the at-least parts, a apart from b and b
-#   from c, k(c) = g(c) ({1} both), g's at most one value, no junk (every element is k's: {2}, {1} and
-#   {0, 3, 4}), the rewrite axiom (2, all of k(a), has a successor in a) and the closure; k's
-#   injectivity is stated nowhere under t396's default (k(0) = k(1)). From k(b) = {2} the finals are
-#   {0} in one and {3} in the other (neither is k(a)'s element), while every pattern without \next or
-#   \rewrites denotes the same set in both; the list above denotes {0, 3} in both. So under
-#   at-least-one the end is not that list, and no end of t423 (5)'s kind exists; t423 (7) rules no
-#   other form, and none is stated here. Two assignments differing only at t400 give different ends,
-#   so t400's point bears too (read under t710's one-step, where the theory has models), and the strict
-#   end is open on t396, t400 and t710.
+#   well. Under at-least-one, t396 at any reading (constructor{}() states at least one value under every
+#   reading and no upper bound, t396 (5)), the at-most part of each written one-value axiom is an erratum
+#   ((1), (4)), and a, b and k's terms may denote several elements. a and b stay disjoint sets (the written
+#   \not(\and(a, b))), and k stays one way under every reading of t396 (above), so k(a) and k(b) still share
+#   no element: no element of k(b) is k(a)'s, no step is taken, and every element of k(b) is final, however
+#   many there are. So wherever the theory has a model the end is the finals k(b) under one-value and
+#   under at-least-one alike, and where it has none (generated, at constructors-for-sort or the default)
+#   the route holds under every reading of t400 (above). No rule-written term t400's test selects is
+#   reached: the rule's right side a is one, but the rule applies at no element, so the end asks no count of a
+#   term a rule writes (the T400-END test, as at native/controls/c31-h0b-int-escape, is not met: k(b) is
+#   the start's term, and its every element is final whatever its count). Changing t400 alone changes no
+#   end, so t400's point does not bear, and the strict end is open on t396 and t710.
+#   (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-04: before, the strict end was open on t396, t400 and
+#   t710. t400 bore through two at-least-one models on the carrier {0, 1, 2, 3, 4}, a = {0, 3}, b = {1},
+#   c = {4}, k(4) = {1}, k(2) = {0, 3, 4}, k(x) = {2} at x = 0, 1, 3, g(4) = {1}, in which k(b) = {2}
+#   steps to 0 alone in one and to 3 alone in the other. They need k(0) = k(1), argued from "k's
+#   injectivity is stated nowhere under t396's default", the withdrawn criterion. Rule 5 states k one way
+#   under every reading, so they are no models, and the two-element model t400 needed is gone.)
 
 [inputs]
 DEF = { "$file" = "c1753-kdt396-t396-function-side.kore" }

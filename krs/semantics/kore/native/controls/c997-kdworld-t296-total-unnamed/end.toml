@@ -13,17 +13,40 @@ hook{}("KREFLECTION.kompiledDir") at () : T, T a sort hooked STRING.String, func
 with the functional axiom kompile writes for a symbol declared total (K's text declares
 #kompiledDirectory a function and not total), and the rewrite axiom go => c(kd()). No name is read.
 The value of kd(). KREFLECTION.kompiledDir is world-dependent: its value depends on where the
-definition was built, and no sentence names the element (kk:t775-kreflection-world (1), (2)). The
+definition was built, and no sentence names the element (kk:t775-kreflection-world (6), with (2); DEEPREVIEW K031, C001-06: before, this cited (1), (2), the declarations and one interpretation per model). The
 text's own one-value fact states exactly one value, so kd() is one string no sentence names
 (kk:t296-total-silent-hook (1), (3)): the unnamed application, which stands as itself (kore.k section
 11, KKWORLD, [t296-world-unnamed]). t468's point (whether the application has a value) does not arise:
 it is of a hooked symbol with no stated one-value fact (kk:t468-rand-uuid-results (5)). go's rule
-applies at go, and c(kd()), one element, is its one successor, final (kk:t06-final-configuration). The
-end is that one final.
+applies at go, and c(kd()), one element, is its one successor, final (kk:t06-final-configuration). Under
+the decided defaults the end is that one final, the [default_end] below.
+The count of the c-term (T400-END, as at native/controls/c31-h0b-int-escape; a8, 2026-12-11, DEEPREVIEW
+K021 C001-01: c997 was left out of the T400-END sweep b21213e468; a bare :N is a line of
+c997-kdworld-t296-total-unnamed.kore). c carries constructor{}(),
+functional{}() and injective{}() without function{}() (:7), a symbol sentence at a sort other than SortK
+with none of the attributes kk:t400-ctor-functional's test ([ruling.kore] (3)) excludes, so the test
+selects c. kd is a hooked symbol, so the test leaves it out: its one-value sentence (:11) holds as
+written, both parts, and kd() is one element under every reading. Under t400's one-value, the
+registry's decided default (constructor-term-value-count), c's written one-value sentence (:14) is
+stated whole (t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom,
+the registry's decided default (functional-attribute-meaning), the attribute states one value at every
+argument; under kk:t493-injective-attribute-alone's unique-output the attribute states the functional
+pattern for c (its (6)), whose at-most half is that at-most part. Under any of the three c(kd()) is one
+element and the argument above holds. Under at-least-one and stated-laws-only together, and t493's
+other readings, which state an injectivity or nothing and no value count, :14 keeps its at-least part
+alone and no other sentence bounds c(kd()) (kshape's sentences :19-:21 state apartness, injectivity and
+no junk, no count): it may denote two elements v1 and v2, and go's step, which the rule writes into
+c(kd()), reaches v1 alone in one model and both in another (t423 (7)'s two models), so no pattern list
+gives the finals in every model. The three points part the end only together, so the strict end is
+open on {t397, t400, t493}, as c31's is. The end the argument gives under the defaults is unchanged.
 What this control tells. t296-world-none-unread (no value where none is stated, against t296) gives go
 no successor under t03's decided default applied-blocks, {}; that is not the unnamed value. Before
 KKWORLD kore.k answered KK-WAVE0-S2-HOOK here.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(Lblkd{}())']

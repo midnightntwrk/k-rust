@@ -2,7 +2,7 @@ id = "c95-user-is-function"
 kind = "case"
 family = "sorts"
 subject = "A function isFoo(K) : Bool that the text declares under the symbol name isFoo, with no sort Foo, applied in a rule's right side: its value is given by its equations."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t405-hook-attribute", "kk:t439-kompiled-start"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -40,11 +40,12 @@ The start (kk:t439-kompiled-start). t439 states the start as the constructor pat
 What the end turns on. P holds kseq{}(inj{SortS{}, SortKItem{}}(ok(true, false)), dotk{}()), and isFoo's arguments are kseq{}(inj{SortT{}, SortKItem{}}(a), dotk{}()) and kseq{}(inj{SortT{}, SortKItem{}}(b), dotk{}()): sequences the start does not hold. kseq and dotk carry constructor{}(), functional{}() and injective{}(), and no sentence of the text states their values (kk:t104-kseq-attributes, its note; kk:t397-functional-attribute-alone [ruling.kore] (1), reason (6)).
 - Under kk:t397-functional-attribute-alone's reading functional-axiom each sequence is one element, and so are the start and P. The closure gives the start its one successor, the state of P, which is final: the end is P alone.
 - Under t397's stated-laws-only, the theory fixes no list of patterns as the end. Where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them. So t397 bears.
+- kk:t400-ctor-functional bears as well (a8, 2026-12-11, DEEPREVIEW K021 from P01-01; t400 [ruling.kore] (2) since 7830b2e9b9). kseq and dotk carry constructor{}(), and under t400's one-value the at-most-one value reaches them by kk:t396-ctor-attribute-alone's reason (4) bridge whatever t397 reads (t400 [ruling.kore] (2); t396 reason (5)); under its at-least-one it does not. So with t397 at stated-laws-only, one-value makes each sequence one element and gives the end under functional-axiom, P alone, and at-least-one leaves the two-element model above, where no list holds: two assignments that differ only at t400's point give different sets of ends (SCHEMA.md 2.3, "Where a point bears").
 - kk:t03-applied-rule-blocks does not bear. Its readings part only at a state that a rule's left side holds where that rule's right side has no value (SCHEMA.md 2.3, "Where a point bears"). The one state a left side holds is the start, and the right side has a value there in every model: isFoo's two applications are true and false (above), ok, the injection and the cells have their written functional axioms, and kseq at elements and dotk have at least one element under every reading of kk:t396-ctor-attribute-alone (its reason (5)). So under each reading of t03 the start steps to the states of P, and every assignment gives the ends it gives with t03's other reading. (Corrected 2026-11-28: before, the t397 bullet also had models where the sequences denote nothing, at which t03 bore and the end was open on it; t396 (5) leaves no such model.)
 - kk:t439-kompiled-start's readings give the final different counters, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)), so t439 bears.
 - kk:t396-ctor-attribute-alone does not bear. The left side has the tail dotk, and every apartness used is written: go's and ok's (kore.txt:38), read through project:S's equation, and the a-sequence's and the b-sequence's, read through project:T's equation with a's and b's no-confusion axiom (kore.txt:30). Both equations are stated for sequences with the tail dotk, which isFoo's arguments and its first equation's premise have (kore.txt:60, 123). kseq's attribute-only no-confusion is not used. t396's readings agree at kseq and dotk on at least one element each and state no upper bound (its reason (5)); they part only on no junk, which is not used. Nor does kk:t104-kseq-attributes, no reading of which adds a sentence to the written theory (t104 [ruling.kore]).
 - kk:t280-user-is-predicate is settled: isFoo is the text's function, its two equations its only sentences beside its declaration, and no sort SortFoo is declared (t280 [ruling.kore]).
-So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings, and K's text gives the final configuration ok(true, false). The default-mode end ([ruling.kore.default_end]) is the end under functional-axiom and initializer-value: P alone, with kompile's symbol names, the item ok(\dv{SortBool{}}("true"), \dv{SortBool{}}("false")) and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings, and K's text gives the final configuration ok(true, false). The default-mode end ([ruling.kore.default_end]) is the end under functional-axiom, kk:t400-ctor-functional's one-value and initializer-value: P alone, with kompile's symbol names, the item ok(\dv{SortBool{}}("true"), \dv{SortBool{}}("false")) and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -72,11 +73,11 @@ locator = "kore.txt:30"
 quote = '''axiom{}\not{SortT{}} (\and{SortT{}} (Lbla'Unds'CASE-SYNTAX'Unds'T{}(), Lblb'Unds'CASE-SYNTAX'Unds'T{}())) [constructor{}()] // no confusion different constructors'''
 
 [ruling.kore.end]
-open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t439-kompiled-start"]
 
 [ruling.kore.default_end]
 finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblok'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool{}(\dv{SortBool{}}("true"),\dv{SortBool{}}("false"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
-readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
+readings = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
 
 [[note]]
 implementation = "kcore"
