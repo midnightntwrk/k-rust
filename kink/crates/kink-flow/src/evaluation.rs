@@ -494,6 +494,10 @@ mod tests {
                 "resolution",
                 crate::memo::resolution_key(spec, identity, budget, &mutation),
             ),
+            (
+                "baseline",
+                crate::memo::baseline_key(spec, identity, budget),
+            ),
             ("census", crate::memo::census_key(spec, identity, budget)),
             (
                 "whole_text",

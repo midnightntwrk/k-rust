@@ -361,7 +361,7 @@ pub use session::*;
 
 use crate::evidence::EndReader;
 use crate::{
-    admit::{AdmittedSpec, InputSession, Reassembly, admit_spec_with, reassemble},
+    admit::{AdmittedSpec, InputSession, Reassembly, reassemble},
     cli::{CommandSpelling, FrontEnd, Verb},
     compare::{EndsJudged, EndsQuestion, Vocabulary},
     digest::ExecutionDigest,
@@ -405,10 +405,8 @@ use kink_campaign::{
 };
 use kink_corpus::{InputAssembler, Store, admission::AdmissionRecord};
 use kink_native::{
-    DeclarationCensus,
     coverage::{Authorship, RuleAuthors},
     data::{DataEnds, NamedFinding, data_ends},
-    declaration_census,
     execution::SolverProfile,
 };
 use kink_patch::{

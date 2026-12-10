@@ -262,7 +262,7 @@ pub use collected::{
     CollectedDefinition, EmittedDefinition, EmittedRule, RetainedEmission, collect_descriptors,
 };
 #[cfg(feature = "kink")]
-pub(crate) use collected::{PlannedCollection, plan_collection};
+pub(crate) use collected::{BuiltCollector, PlannedCollection, RetainMode, plan_collection};
 pub use compare::{COMPARE_SCHEMA, CompareOutput, CompareRequest, CompareSides, SideFile};
 pub use session::{SESSION_SCHEMA, SessionRequest};
 pub use exec::{
@@ -270,7 +270,7 @@ pub use exec::{
     SearchRequest, TermOutput,
 };
 /// A package's hook module as `krs run`, `search` and `prove` build it: `krs kink` builds the
-/// modules of the package it judges by the same function ([`CollectedDefinition::hook_modules`]).
+/// modules of the package it judges by the same function (`hooks_build::build_hook_modules`).
 #[cfg(feature = "kink")]
 pub(crate) use hooks_build::HookModule as BuiltHookModule;
 pub use supervisor::{supervise_prove, watch_supervisor};

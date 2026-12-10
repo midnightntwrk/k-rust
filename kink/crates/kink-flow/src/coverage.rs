@@ -359,7 +359,6 @@
 //! target and count.
 
 use crate::{
-    admit::admit_spec,
     cli::{CommandSpelling, FrontEnd, Verb, shell_word},
     digest::ExecutionDigest,
     evidence::EndReader,
@@ -844,9 +843,24 @@ pub fn coverage_front(
         },
     );
     say(front.progress, Line::AdmittingSpecification);
-    let (mut record, admitted) = admit_spec(manifest);
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: options.verify,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
-        return (refused(&record), false);
+        let mut doc = refused(&record);
+        if !admission_mismatches.is_empty() {
+            doc["mismatches"] = json!(admission_mismatches);
+        }
+        return (doc, false);
     };
     // The one scope of every family; a front end's flip that changes a sentence outside it is
     // moved to the list's `not_generated` before anything reads the list.
@@ -1024,7 +1038,6 @@ pub fn coverage_front(
         }
     }
     let mut inputs = inputs.session(&spec);
-    let cache = cache_directory(manifest, options.cache.as_deref());
     say(front.progress, Line::PreparingBaselineRunner);
     let runner = match BaselineRunner::with_depth(&spec, manifest, depth) {
         Ok(runner) => runner,
@@ -1044,7 +1057,9 @@ pub fn coverage_front(
         jobs.as_ref(),
         StoredRuns::Kept,
     );
-    let mut ok = update.ok();
+    let mut mismatches = admission_mismatches;
+    mismatches.extend(update.mismatches.iter().cloned());
+    let mut ok = update.ok() && mismatches.is_empty();
     let items = rule_items(&spec, manifest, &scope, &update.rows);
     let syntax = syntax_family(&spec, manifest, &update.rows, &items);
     let parser_productions =
@@ -1060,7 +1075,7 @@ pub fn coverage_front(
         settings.clone(),
         programs,
         Some((items, syntax, parser_productions)),
-        update.mismatches.clone(),
+        mismatches,
         runner.baseline_runs(),
     ));
     document["spec"]["execution_digest"] = execution.value();
