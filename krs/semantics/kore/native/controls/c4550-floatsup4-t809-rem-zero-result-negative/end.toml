@@ -17,11 +17,17 @@ strict end is open on t809.
 What kore.k answers: rule t809-zero-result-dividend-sign (FLOATSUP4), {c(-0.0p53x11)}.
 What this control tells. Under t809-zero-result-sign-positive-zero-taken kore.k gives {c(0.0p53x11)},
 another value, so the control kills it by value.
+The spelling of the end (a8, 2026-12-11, DEEPREVIEW Q10 (a), K090 C003-01). Ends compare by
+meaning: T3's done clause asks that the finals denote the final elements in every model. The end
+writes the zero it reaches with a zero literal, whose datum is kk:t290-float-literal-neg-zero's point:
+under t290's rest that literal may denote the other zero of its format, so t290 parts the strict end,
+and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated.
 '''
 
 [[end]]
-open = "kk:t809-float-rem-special-operands"
+open = ["kk:t290-float-literal-neg-zero", "kk:t809-float-rem-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-0.0p53x11"))']
-defaults = { float-rem-zero-result-sign = "dividend-sign" }
+defaults = { float-rem-zero-result-sign = "dividend-sign", float-zero-literal-sign = "written-sign" }
