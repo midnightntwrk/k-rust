@@ -1645,8 +1645,9 @@ fn run_judges_the_listed_projections_within_their_domain() {
 /// `mine` (domain `["both"]`), which is `not-judged`, and `acc`, `unknown` at `other`, is
 /// `not-judged` too. `note-offset`, which no projection kills (`both` kills the row on no cell a
 /// projection reads), still has `other` run for its projections and its statuses as without the
-/// key. The verdicts are the same from the stores, from a lock's killers with no store, and
-/// under `--locked`.
+/// key; agreement pruning (on by default) proves it agrees there with no call, since its
+/// baseline run never reaches the edit, and a pruned cell is a judged one. The verdicts are the
+/// same from the stores, from a lock's killers with no store, and under `--locked`.
 #[test]
 fn executed_cells_only_judges_the_other_projections_on_the_cells_run() {
     let text = format!(
@@ -1678,11 +1679,11 @@ fn executed_cells_only_judges_the_other_projections_on_the_cells_run() {
         ]),
         "{note:#}"
     );
-    assert_eq!(
-        note["projection_search"]["calls"],
-        json!([{"programs": ["other"], "status": "survived"}]),
-        "{note:#}"
-    );
+    assert_eq!(note["projection_search"]["calls"], json!([]), "{note:#}");
+    let other = &note["projection_search"]["executed"][0];
+    assert_eq!(other["program"], "other", "{note:#}");
+    assert_eq!(other["pruned"], true, "{note:#}");
+    assert_eq!(other["outcome"], "agree", "{note:#}");
     let emit = &rows[1];
     assert_eq!(emit["id"], "emit-offset");
     let judged = json!([
