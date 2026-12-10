@@ -11927,11 +11927,11 @@ module KORE-NATIVE
   //   (KK-EQ-TOTAL-ATTR, retired by T465: an uncovered application of f carrying total{}() with no
   //     one-value fact written. Such an f is a function symbol, so kk:t465-total-with-function,
   //     settled, gives it exactly one value, unnamed; rule [t465-total-with-function], section 7.)
-  //   KK-EQ-ENDS-UNDECIDED: a totality guard since KDRESID3, reached by no decided input. It was
-  //     the ticket of readings whose ends this definition could not compare, and no fork compares
-  //     ends now (every fork is of one reading); it stands where a total function has no rule
-  //     otherwise: endsOf's [owise] (section 8), classesAt at no class (numReadings gives 0
-  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends. It is also
+  //   KK-EQ-ENDS-UNDECIDED: since RULESITE orderEnds' answer on decided input where a t409 rule
+  //     site's classes' finals are not told the same or different, or a class stop is no
+  //     unsupported ticket (orderBy's and stopAnswerOf's [owise], section 5). Else a totality guard
+  //     since KDRESID3, no fork comparing ends: endsOf's [owise] (section 8), classesAt at no class,
+  //     needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends. It is also
   //     the strict end of native/controls/c20-ends-undecided (k-rust-a8's ruling on KCore's
   //     ENDCHECK rerun, 2026-12-05): t425's readings part its end only where b and c are two
   //     elements, which no sentence states, and the strict end takes no policy pick. kore.k makes no
