@@ -8292,20 +8292,20 @@ misunderstanding = "A probe, no reading (kk:t524-io-log-string (5): the step mos
   replace = '''rule [t524-log-string-unnamed]: logStrValue(true) => hDotK'''
 
 [[mutation]]
-id = "t468-closure-none-taken-logstring"
-misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at IO.logString declared a function and not total in an object text, with no one-value fact written (kk:t524-io-log-string states no value of #log; kk:t405-hook-attribute (14)): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness. The edit is at the labelled rule t468-log-string-rest (kore.k section 11, LOGSTRING); the id is t468's reading's mutant name with the site word logstring. native/controls/c4000-hook-t524-log-string-rest kills it: under rest go's one final is c(lg(\"hello\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+id = "t851-closure-none-taken"
+misunderstanding = "kk:t851-io-log-string-not-total's reading closure-none is taken at IO.logString declared a function and not total in an object text, with no one-value fact written (kk:t524-io-log-string: K's text states no value of #log; the hook is described, so the point is t851's by kk:t405-hook-attribute B, not routed by (14); DEEPREVIEW Q26 (b) carried to IO.logString, K114): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml log-string-not-total-results): a residual of unknown definedness. The edit is at the labelled rule t851-log-string-rest (kore.k section 11, LOGSTRING); the id is t851's reading's mutant name (it was t468-closure-none-taken-logstring, when the rule carried t468's label). native/controls/c4000-hook-t524-log-string-rest kills it: under rest go's one final is c(lg(\"hello\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
-  replace = '''rule [t468-log-string-rest]: logStrValue(false) => hNoValue'''
+  find = '''rule [t851-log-string-rest]: logStrValue(false) => hRest'''
+  replace = '''rule [t851-log-string-rest]: logStrValue(false) => hNoValue'''
 
 [[mutation]]
-id = "t468-any-member-taken-logstring"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at IO.logString declared a function and not total in an object text, with no one-value fact written (kk:t524-io-log-string states no value of #log; kk:t405-hook-attribute (14)): the application has one element at each argument, the same at every occurrence, none named, so it is the unnamed application (hUnnamed, as rule t524-log-string-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results): a residual of unknown definedness. One edit, at the labelled rule t468-log-string-rest (kore.k section 11, LOGSTRING); section 12's head's one value reads the same answer (hookUnnamedBy at hargsLogStr), so no second edit is needed, unlike t468-any-member-taken-foreign. The id is t468's reading's mutant name with the site word logstring. native/controls/c4001-hook-t468-log-string-defined kills it: go => c(lg(\"A\")), c(X) => d ends in the conditioned final d where lg(\"A\") is defined under rest; taken, {d}. c4000-hook-t524-log-string-rest does not: there the application stands in the end as the same term c(lg(\"hello\")) under both"
+id = "t851-any-member-taken"
+misunderstanding = "kk:t851-io-log-string-not-total's reading any-member is taken at IO.logString declared a function and not total in an object text, with no one-value fact written (kk:t524-io-log-string: K's text states no value of #log; the hook is described, so the point is t851's by kk:t405-hook-attribute B, not routed by (14); DEEPREVIEW Q26 (b) carried to IO.logString, K114): the application has one element at each argument, the same at every occurrence, none named, so it is the unnamed application (hUnnamed, as rule t524-log-string-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml log-string-not-total-results): a residual of unknown definedness. One edit, at the labelled rule t851-log-string-rest (kore.k section 11, LOGSTRING); section 12's head's one value reads the same answer (hookUnnamedBy at hargsLogStr), so no second edit is needed, unlike t468-any-member-taken-foreign. The id is t851's reading's mutant name (it was t468-any-member-taken-logstring, when the rule carried t468's label). native/controls/c4001-hook-t468-log-string-defined kills it: go => c(lg(\"A\")), c(X) => d ends in the conditioned final d where lg(\"A\") is defined under rest; taken, {d}. c4000-hook-t524-log-string-rest does not: there the application stands in the end as the same term c(lg(\"hello\")) under both"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t468-log-string-rest]: logStrValue(false) => hRest'''
-  replace = '''rule [t468-log-string-rest]: logStrValue(false) => hUnnamed'''
+  find = '''rule [t851-log-string-rest]: logStrValue(false) => hRest'''
+  replace = '''rule [t851-log-string-rest]: logStrValue(false) => hUnnamed'''
 
 [[mutation]]
 id = "unstated-tok-at-most-ticket"

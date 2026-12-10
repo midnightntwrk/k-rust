@@ -2,8 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(T), T a row of TICKETS.toml (P3_BESIDE), is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
-# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(T) for T a row of TICKETS.toml and undetermined at kk:t423-unstated-fact-conditional-end (7) are accepted as answers that stand beside the record, which the state view reports as information; each argument is held to its T3 clause (ACCEPTED_ANSWERS).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c29-h0-int-add's, with a sort L{X} declared with one sort parameter and no hook, plus
@@ -25,62 +24,50 @@
 #   (introduction-to-matching-logic.tex:704-707), so for each element x of it and each element y of N,
 #   plus(x, y) is exactly one element of N in every model.
 #   The value the hook states, by t207's readings.
-#   - hook-carries (the registry's default, parameter hook-at-declared-sort), and dedup, which is
-#     hook-carries' at (7): plus is INT.add's graph at the declared sorts ([ruling.kore] (2)). INT.add
-#     takes two integers. L{N} has no hook and is below no sort hooked INT.Int, so an element of L{N} is
-#     no integer and no argument of the operation: the graph holds no pair at any (x, y), and the
-#     absence of a pair is the absence of a value, the registry row's scope at (7) (a8 and KRS,
-#     2026-11-29 and 2026-11-30: "an element of N is no argument of the operation, the graph holds no
-#     pair, and the application has no value"). It is not kk:t296-total-silent-hook's silence: K's text
-#     states what INT.add is, and its arguments are integers. So plus(x, y) has no value at any element
-#     x of L{N}, while t465 gives it exactly one there. No interpretation of plus satisfies both, at any
-#     of the elements L{N}'s carrier has, so under hook-carries the theory has no model, whatever the
-#     start, the step or the \dv in the rewrite axiom denote.
-#   - rest: the hook states nothing at (7), plus's value is the interpretation's element of N or none,
-#     and t465 makes it exactly one: the theory has models. go's step asks the one value of
-#     c(plus(D, 35)), D the \dv below, which no sentence fixes, so the finals differ across models as
-#     at c30-h0-int-not-literal: undetermined by kk:t423-unstated-fact-conditional-end (7). So t207's
-#     readings part the end.
+#   - hook-carries (the registry's decided default, parameter hook-at-declared-sort), and dedup, which is
+#     hook-carries' at (7): the description of INT.add, the sum of two integers, is carried to the
+#     declared sorts' elements (t207's hook-carries statement: "At an argument sort at which K's text does
+#     not state H, the description's value is carried to the declared sort's elements"; k-rust-a8,
+#     2026-12-11, DEEPREVIEW Q21 (c), bccb1b0632). L{N} has no hook and is below no sort hooked INT.Int,
+#     so an element of L{N} is no integer, and K's text names no sum of it and an integer: the carried
+#     description names no value at (x, y) with x in L{N}, and no sentence states that there is none. The
+#     one no-value clause of t207 [ruling.kore] (2) at (7) is of the result side (Q31): where every value
+#     K's text allows at a tuple lies outside the declared result sort. K's text allows no stated value at
+#     such a tuple, so it does not reach plus.
+#   - rest: the hook states nothing at (7).
+#   So no reading of t207 gives plus no value at any argument, and t465's one value at each (x, y),
+#   which no sentence names, stands beside it: under every reading the theory has models, and plus(x, y)
+#   is one element of N that no sentence fixes. Until ENTRIES5 (2026-12-11, DEEPREVIEW C040a-02) this
+#   argument read hook-carries as giving plus no value at every x in L{N}, by the registry row
+#   hook-at-declared-sort's sentence "an element of N is no argument of the operation, the graph holds no
+#   pair, and the application has no value", and argued a no model named by t465 with a [[p3]] record.
+#   bccb1b0632 struck that sentence (Q21 (c)), which no entry stated, and no entry states the absence
+#   another way, so the no model and its record are withdrawn: the theory the entries rule changed, and
+#   the end follows it.
 #   The \dv. \dv{L{N}}("1") is at a sort declared with no hook and no hasDomainValues{}():
 #   kk:t815-dv-outside-domain's case (b), as at c80-h1-unhooked-sortint. Under its reading not-valid the
 #   text is no valid definition and the request is refused naming t815; under no-sentence the text is
 #   valid and the \dv is a pattern of L{N} that only the text's sentences constrain (there are none but
-#   the rewrite axiom, which constrains transitions). So t815's readings part the end too: refused
-#   under not-valid, and under no-sentence no model or undetermined by t207's reading.
-#   The strict end is open on both points. kk:t03-applied-rule-blocks does not bear: under hook-carries
-#   the theory has no model under either of its readings, and under rest the end is undetermined under
-#   either, as at c30.
-#   In default mode (hook-at-declared-sort = hook-carries, dv-outside-domain = no-sentence) the text is
-#   valid and its theory has no model. The end names the entry that states the no model (../SCHEMA.md
-#   2.3, the nomodel row; k-rust-a8's ruling of 2026-12-01, NOMODELSET): kk:t465-total-with-function
-#   states that a fact giving its symbol no value at some argument leaves the text no model ([ruling]
-#   statement; reason (5)), and hook-carries' graph is such a fact at every element of L{N}.
-#   kk:t836-written-facts-no-denotation is not named (NAMEPREC; k-rust-a8, 2026-12-05, citing KCore's
-#   ruling). Its clause (c), no value beside a one-value fact, takes a written one-value sentence or the
-#   one value kk:t397-functional-attribute-alone's functional-axiom states, and leaves this case to t465:
-#   "a one value that function{}() beside total{}() states (kk:t465-total-with-function) is no written
-#   sentence, and (c) does not reach a no value beside it; where such a text has no model, the no model
-#   is the entry's that states the one value" (t836 reason (6), "Narrowed (the hook form)"; its reason
-#   also lists this case, c35, among those it does not rule). So t465 states this no model and is named
-#   alone. The hook's no value is t207's hook-carries reading, recorded: the strict end is open on t207
-#   and hook-carries is among the default end's defaults. (From SINGLESB3, k-rust-a8's ruling of
-#   2026-12-02 08:30, to NAMEPREC this argument read (c)'s one-value fact as covering existence basis
-#   (e), function{}() together with total{}(), and named t836 beside t465; t836's carve-out replaces
-#   that reading. Before SINGLESB3 it named t465 alone, as now.) Nor is it
-#   c173-nomodel-unit-c-unvalued's case, which names kk:t710-ctor-terms-finite because no settled entry
-#   states its clash, only the definition of a model. The [default_end]: the no model of the id
-#   kk:t465-total-with-function.
-#   What kore.k answers. Since SINGLESB3 the clash is one of the whole-text checks, read before the
-#   rules and the start (wholeNoModel, rule t465-hook-no-value-no-model: a symbol hooked INT.add with
-#   function{}() and total{}() and no sort parameter, whose argument sort L{N} carries no hook and lies in
-#   no subsort pair; since NAMEPREC the check gives t465's id alone), so the answer is the [default_end],
-#   nomodel({kk:t465-total-with-function}), before
-#   the gate's walk would meet plus at the failing signature or the \dv at a sort with sort parameters.
-#   The \dv bears on none of it: the no model holds whatever it denotes, under t815's no-sentence. (Before
-#   SINGLESB3 the gate's walk kept the lesser of KK-WAVE0-S2-ADD-SIG and KK-WAVE0-S2-DV by String order,
-#   KK-WAVE0-S2-ADD-SIG, under a FLOW.toml expectation waiver; before this end the control's end was that
-#   ticket, the interim answer of HOOK-PLAN's rule 3.) native/controls/c4462-singlesb3-t465-hook-no-
-#   value-unapplied is the clash with no application of plus, c4463 its near miss without total{}().
+#   the rewrite axiom, which constrains transitions): it may denote no element, one, or several.
+#   The end under no-sentence, under every reading of t207. go's step asks c(plus(D, 35)), D the \dv,
+#   whose elements no sentence fixes: D's set varies across the models, and with it the successors of go
+#   and so the finals, while every pattern without \next, \rewrites or \mu denotes one set in the models
+#   that agree on it. So the text determines no finals list: undetermined by
+#   kk:t423-unstated-fact-conditional-end (7), as at c30-h0-int-not-literal, whose end is exactly that.
+#   kk:t03-applied-rule-blocks does not part it: where D is empty go's right side has no value, and under
+#   either of t03's readings the finals still vary across models, as at c30. t207 does not part it: every
+#   reading gives plus t465's one unnamed value, so its readings have the same models here. The count of
+#   c's terms (kk:t400-ctor-functional) does not part it either: the end is undetermined under each of its
+#   readings.
+#   The strict end. t815's readings part the end (refused under not-valid, undetermined under
+#   no-sentence), and no other point does: the strict end is open on kk:t815-dv-outside-domain. In
+#   default mode (dv-outside-domain = no-sentence) the end is undetermined by t423 (7).
+#   What kore.k answers. The program is outside the boundary (native/BOUNDARY.toml), and kore.k answers
+#   the gate's ticket KK-WAVE0-S2-ADD-SIG (native/TICKETS.toml), which its document accepts beside the
+#   recorded end. Until P3CUT2 the whole-text check rule t465-hook-no-value-no-model answered the no model
+#   this argument then claimed; that rule is retired. native/controls/c4462-singlesb3-t465-hook-no-value-
+#   unapplied is the same declaration with no application of plus, whose end is {done}; c4463 its near
+#   miss without total{}().
 
 [inputs]
 DEF = { "$file" = "c35-h0b-int-add-sort.kore" }
@@ -89,4 +76,4 @@ MODULE = "C35-H0B-INT-ADD-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t465-total-with-function\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(T)" }, requires = "`Set:in`(T,`_Set_`(`SetItem`(#token(\"\\\"KK-ANYWHERE-VALUE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-APART-TIED-BY-MEET\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-BOUNDARY\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-CHECK-TICKET-SET\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-COLLSLICE-CELLS-CELL\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-CYCLE-INJ-UNPARTED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-END-UNBOUND-NAME\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-CONVLAW-LHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-CTOR-NOCONF\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-ENDS-UNDECIDED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-S1\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-FLOAT-SPECIAL-ROW-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-GUARD-HOOKLESS-T440\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-GUARDED-FACT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-HOOK-DECLARED-SORT-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-HOOK-UNDESCRIBED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-HOOK-WORLD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-INVARIANT-OFF-SORT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-ITE-SENTENCE-PER-INSTANCE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-KOREK-FN-HARNESS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-KSHAPE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NDHOOKS-CHOICE-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NDHOOKS-ORDER-FREE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOBASE-MEMBER-UNCOUNTED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOJUNK-BARE-DV-KEPT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOJUNK-DIAGONAL-GENERATOR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOJUNK-SORT-ARG-INSTANCE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOMODEL-BESIDE-TICKET\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOMODEL-CONVENTION-T836-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOMODEL-FINITE-APART\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOMODEL-FINITE-CARRIER\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-NOMODEL-UNIT-FACT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-OVL-ARG-FORM-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-OVL-MEMBER-PARAMETRIC-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-OVL-MEMBER-SELF-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-PROGRAM-NOJUNK-READ\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-RANGE-NONPAIR-ELEMENT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-READER-RAW-LITERAL\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-READINGS-INADMISSIBLE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-READINGS-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-RESID-DROPPED-CONDITIONED-END\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-RESID-KEPT-WHOLE-SUCCESSOR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-SETVAR-LHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-T207-CELL-SET-IDEM-KEPT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-T207-FFI-FREE-SIG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-T396-NOJUNK-APART-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-T409-RULES\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-UNIT-FN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-UNIT-SHAPE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-UNIT-UNDECLARED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-UNNAMED-DATA\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-VALIDITY-UNDECIDED-4C\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-L2\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ADD-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ADD-EQ\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ADD-SIG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ADD-TWO-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ALIAS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ASSOC\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BUFFER-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-ENUM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-STRING-MAP\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-BYTES-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-CHR-ORD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-CLAIM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-COLL-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-COLL-UNWRITTEN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-DECODEBYTES-SUBST\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-DV\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-DV-LHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FIXPOINT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-NAN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-RANGE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-ROUND\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FLOAT-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-FN-LHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-JSON-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MEMSET-EMPTY-OFF\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-DIV-ZERO\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-BYTES2MINT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SEXT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMAX\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-HOST-WIDTH\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-LIT-RANGE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-SIGNED-NEG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-POW-NEG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-POWMOD-NEG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-PRIO-PAIR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-RANGE-MARKS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-REPLACE-NEG\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-RHS-VAR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-SETVAR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-SEVERAL-INJECTIONS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-SORTVAR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-STRING\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-SUBST-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WAVE0-S2-UNBUILT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-EQ-FORM-UNDECIDED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-HOOK-KEPT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-HOOK-SENTENCE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-HOOK-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-NOJUNK-BASE\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WHOLETEXT-OVL-NOCONF\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WTONTO-CTOR-APART-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KK-WTONTO-MEMBER-APART-UNREAD\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KRS-RENDER-SEVERAL-REASON-NULL\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"KRS-SORTNAME-HOOK\\\"\",\"String\")),`SetItem`(#token(\"\\\"REFERENCE-K-DIRECT-CONSTRAINED-FINAL\\\"\",\"String\"))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))" }, { cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

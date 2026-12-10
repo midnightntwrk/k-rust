@@ -1107,6 +1107,14 @@ status = "decided"
 lean = "Not established: recorded by T469R5 (DEEPREVIEW Q26, option (b)) without a reading of KCore's Lean at a Range element no production builds. rest excludes no interpretation's outcome there."
 
 [[parameter]]
+name = "log-string-not-total-results"
+entry = "kk:t851-io-log-string-not-total"
+default = "rest"
+reason = '''A text's IO.logString declared function and not total, with no one-value fact written, has no sentence stating a value, a single value or the absence of one at any string: K's text says that strings are logged, an effect of a run, and names no value of #log (domains.md:2672-2675; kk:t524-io-log-string (2)), and at K's own declaration the value's existence comes from total alone, which this declaration does not write (kk:t851-io-log-string-not-total (1), (2)). So in each model each application is one element of K or none, and every value of K is consistent with the text, as is none. Under rest the application stands as written, a residual whose definedness each interpretation fixes: it denotes exactly the values the application has in each model, and adds no sentence the text does not write. closure-none adds that there is none at every string, which no sentence states, and would give a rule whose right side logs a string no successor; any-member adds that one exists at every string, the existence K's own declaration gets from total, which this declaration omits (kk:t851-io-log-string-not-total (5)). A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Not established: recorded by ENTRIES5 (DEEPREVIEW Q26 (b) carried to IO.logString, cluster K114) without a reading of KCore's Lean at IO.logString declared without total. rest excludes no interpretation's outcome there."
+
+[[parameter]]
 name = "float-literal-forms"
 entry = "kk:t90-float-literal-forms"
 point = "literal-forms"
