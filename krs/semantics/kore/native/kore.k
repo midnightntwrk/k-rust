@@ -257,7 +257,7 @@ module KORE-NATIVE
   // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
   // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
   // the applications whose declarations 2b does not need; it stands beside 2, the other condition
-  // decided of a sentence's patterns without a scope (k-rust-a8 has not ruled this position). A module's scope is computed through its imports, and it is
+  // decided of a sentence's patterns without a scope, where kk:t414-duplicate-declaration (5) names it (Q30). A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
   // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
