@@ -28500,7 +28500,7 @@ module KORE-NATIVE
   // sentence names, hNaNAny (rule t837-arith-nan-propagates). That reading's words name "the
   // operands' format", two operands of one format, so the rule needs one format (k-rust-a8's ruling (2)
   // of 2026-12-01: the format premise is what the deciding sentence's words require); operands of two
-  // formats are kk:t145-float-arith-two-formats's (t837 (5)), not read at a NaN here: the lesser ticket.
+  // formats are kk:t145-float-arith-two-formats's (t837 (5)): rule t145-nan-two-formats-unnamed, below.
   // Alternatives: nan-no-value (t837-arith-nan-no-value-taken), and the declaration reading FLOATNAN3
   // took before t837's row, hDeclSilent (t837-arith-declaration-taken).
   syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum of its format, the operands
