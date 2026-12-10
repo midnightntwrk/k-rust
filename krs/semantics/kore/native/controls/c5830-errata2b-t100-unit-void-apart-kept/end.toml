@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c5830-errata2b-t100-unit-void-apart-kept (README.md,
+# "Controls"; ERRATA2B, k-rust-a8's ruling of 2026-12-11: kk:t100-ctor-unit [ruling.kore] (4)'s errata
+# only at no shape of (2) (i)): the module whose theory is read, the end, and the argument for it from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5830-ERRATA2B-T100-UNIT-VOID-APART-KEPT"
+argument = '''
+The text: sorts T, U and P, no subsort between them. a and e of T, c at (U, U) : T carrying unit{}(e()),
+k of U, check at (T) : P and found of P. No symbol carries constructor{}(), functional{}() or
+injective{}(): every fact is a written sentence. Each symbol has one value at every argument; a and e
+are apart, c is apart from e and from a, check from found; c and check are one way; every element of T
+is a, e or a c-term, of U k, of P a check-term or found. No sentence is an equation. The one rewrite
+axiom r is check(e()) => found. The start is check(c(k(), k())), ground.
+No unit law. A unit law equates c applied with its unit at one argument to the operand at another, both
+sides of c's result sort T. No argument of c is of sort T or above it, so neither the operand nor e fits
+an argument: no form of the law is a well-sorted sentence, and the attribute states nothing
+(kk:t100-ctor-unit [ruling.kore] (2) (i), as at native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic).
+So c heads no unit law.
+No erratum. kk:t100-ctor-unit [ruling.kore] (4) makes a sentence of its (a)'s or (b)'s form an erratum
+only at a symbol carrying unit{}() of no shape of (2) (i): the errata's ground is the unit law, and at
+c no law stands for a written sentence to contradict. c is the one symbol carrying unit{}(), so the
+three sentences of that form here (e apart from c, written e's application first; c apart from a, c's
+first; c one way, (b)'s form) are no errata but the facts they state, and stay in the theory. No other
+erratum's form occurs (kk:t35-set-concat-overlap (4), kk:t446-cell-collection-nojunk-erratum (1): no
+hook and no injection here).
+The end. r applies where the state's element is in check(e()). check is one way, so check(c(k(), k()))
+and check(e()) meet in check(c(k(), k()) and e()); c(k(), k()) and e() share no element by the written
+sentence that puts e apart from c (at Y0 = Y1 = k()), and check applied to the empty set is empty. So r
+applies at no valuation, and check(c(k(), k())), one element by the written one-value sentences of
+check, c and k, is final (kk:t06-final-configuration). No point of an attribute bears: no symbol
+carries an attribute but c's unit{}(), which states nothing here. The end is {check(c(k(), k()))}.
+What this control tells. A reader that takes (4)'s errata at a unit{}() of any shape (mutation
+t100-erratum-any-shape) leaves the three sentences at c out, and then nothing states c(k(), k()) apart
+from e(): no sentence, and no attribute, since c carries no constructor{}(). Whether r applies is then
+unstated, where the theory as ruled owes the value above.
+'''
+
+[[end]]
+finals = ["Lblcheck{}(Lblc{}(Lblk{}(), Lblk{}()))"]

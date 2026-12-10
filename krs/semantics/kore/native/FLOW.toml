@@ -2731,10 +2731,42 @@ reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t451-collection-member-order"
+ticket = "KK-EQ-SILENT"
+reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument). Until N3S6 kore.k answered KK-WAVE0-L3-UNSTATED at the step (ch's one value unread). Since N3S6 it reads ch's one value at a collection with a member (rule t451-choice-one-value) and the member against the left side (rule t451-choice-member-match: open), and the split gate's no-junk test keeps the ticket: KItem's no-junk sentence is in the fact's closure (it applies inj and is written at ch's result sort) and [t423-condnf-nojunk-generated] does not pass it (KItem has a sort below, and ch is no generator), so kore.k answers KK-EQ-SILENT (kink-flow run --baselines-only, N3S6). The sentence does not bear (end.toml's argument: models M9 and M10 of every written sentence, one of each answer); the set-aside that reads so is lane SENTCLASS's. With that sentence dropped from the text, kore.k reaches the end (a scratch probe, N3S6)"
+
+# N3S6 (2026-12-11): two mutations of N3S6's rules with no killer yet. t423-condnf-pred-canon-dropped
+# writes a final's predicates as the split spelled them; it is told apart only where a split is made
+# at a state spelled otherwise than its canonical form, which c5770 is once kore.k reaches its end
+# there (the scratch probe with KItem's no-junk sentence dropped distinguishes it, kink-flow run
+# --full). t451-choice-one-value-unread drops ch's one value, where kore.k then answers the unstated
+# fact's ticket, never another value.
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-pred-canon-dropped"
+while_waived = ["native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml"]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "depends on c5770's waived expectation: kore.k and the mutant both answer KK-EQ-SILENT there (the split gate's no-junk test comes before any final is written), and no other program of the corpus makes a split at a state spelled otherwise than its canonical form (the 115 programs with two or more finals and the 10 that declare SET.choice or MAP.choice keep their answers under the rule, kink-flow run --baselines-only against main, N3S6). Once c5770 reaches its end the mutant's second final holds the meet with the start as written and kore.k's the canonical state, a value against a value (measured on the scratch probe: distinguish)"
+
+[[waiver]]
+check = "mutation"
+mutation = "t451-choice-one-value-unread"
 cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument); kore.k answers the unstated fact's ticket at the step without writing the split (c2131's RANGEMAP choice form holds)"
+reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770 both answer KK-EQ-SILENT (the split gate's ticket comes first), and at the scratch probe with KItem's no-junk sentence dropped, where kore.k reaches c5770's end, the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6). A ticket against kore.k's waived ticket at c5770 becomes a ticket against a value once SENTCLASS's set-aside lands, still no kill"
+
+# DEEPREVIEW K145 (2026-12-11, V-K48-1): native/controls/c5786-n1e-t444-unsigned-negative-length-bound's
+# end is the conditioned list (end.toml's argument), and kore.k, without N1E's name-keyed rules,
+# answers KK-WAVE0-S2-DV-MATCH there (kink-flow run --baselines-only): new N3 debt.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-DV-MATCH"
+reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
 
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's

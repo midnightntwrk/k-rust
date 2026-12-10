@@ -312,14 +312,6 @@ parameter = "bytes-conversion-added-enum-constructor"
 reading = "kk:t495-bytes-foreign-enum-value#described"
 labels = ["KORE-NATIVE.t495-int2bytes-described", "KORE-NATIVE.t495-bytes2int-described"]
 
-# t444 (N1E): Int2Bytes without a length at a negative integer with Unsigned, the length bound read
-# and the value apart from every shorter Bytes literal. Alternative rest, t444-rest-taken (c5786).
-[[default]]
-entry = "kk:t444-int2bytes-nolen-unsigned-negative"
-parameter = "int-to-bytes-unsigned-negative"
-reading = "kk:t444-int2bytes-nolen-unsigned-negative#length-bound"
-labels = ["KORE-NATIVE.t444-unsigned-negative-length-bound", "KORE-NATIVE.t444-shorter-literal-apart"]
-
 # t818 (ANYWHERE2): an anywhere symbol's terms apart from a constructor of its sort outside its root
 # class under the anywhere equations (congruence-apart's first slice; injections, the one way and a
 # constructor inside the class keep the ticket). Alternative written-only, t818-written-only-taken (c5787).
@@ -908,6 +900,26 @@ entry = "kk:t725-float-exp-sin-cos-atan"
 parameter = "float-exp-sin-cos-atan-rounding"
 reading = "kk:t725-float-exp-sin-cos-atan#nearest-even"
 labels = ["KORE-NATIVE.t725-nonzero-nearest-even"]
+
+# K112 (DEEPREVIEW, via STRICTSWEEP3, 2026-12-11): logFloat, tanFloat, asinFloat and acosFloat at a
+# binary64 operand in the function's domain whose real value is not 0 (kk:t824-float-log-tan-asin-acos-operands
+# (4)) are the datum nearest the real value, ties to even: t824's decided nearest-even (parameter
+# float-transcendental-rounding). At those operands the real value is irrational (log at a rational
+# x > 0, x =/= 1; tan, asin and acos at a nonzero rational in their domains), so it is never itself a
+# datum, and every value the rule gives is the default's rounding. Rule t824-irrational-nearest-even
+# (kore.k section 15, fPartAt) takes that datum from the host's hook. lxIn keeps the rule to operands
+# where the real value exists, and fNear keeps the datum only where it is a normal number; elsewhere
+# the answer is the ticket. The operands of value-0 image (lxZero) and those outside the domain
+# (t824-off-domain-declared, hDeclSilent) are no instance of the point. Alternative: unnamed-or-none,
+# t824-unnamed-or-none-taken (the residual hRest at the same rule), killed by value at
+# native/controls/c4265-floatround-log-two (MUTATIONS.toml: c(lg(2.0)) against the pinned
+# {c(0.69314718055994528622676398299518041312694549560546875p53x11)}, measured by krust krun on 2026-12-04;
+# kink.lock does not yet record the kill).
+[[default]]
+entry = "kk:t824-float-log-tan-asin-acos-operands"
+parameter = "float-transcendental-rounding"
+reading = "kk:t824-float-log-tan-asin-acos-operands#nearest-even"
+labels = ["KORE-NATIVE.t824-irrational-nearest-even"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
@@ -1966,8 +1978,10 @@ labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 # value where both have models: a ground IOInt term whose value no sentence names, at an IOInt left
 # unclosed, may denote an element beyond the injections under inclusive and not under exhaustive (n1
 # README, "t770 is not p3-only", DEEPREVIEW K027). No rule of kore.k reads the point now; kore.k adds
-# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. The point is
-# decided and untaken (an unmet N1 point) until a labelled rule or an exemption takes it.
+# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. inclusive
+# adds no sentence to Th_∅, so no labelled rule can take it: n1/INERT.toml lists the point
+# default-adds-nothing (a8, 2026-12-11), exempt from this file and from a witness. It is met once
+# kink.lock records a mutation taking exhaustive killed at its named killer.
 
 # JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
