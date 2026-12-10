@@ -10,6 +10,9 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
+#   1b. tools/countopen.ts --self-test and --check, under the same runtimes (STRICTSWEEP): an owed
+#      control's strict end names t397, t400 and t493 wherever a constructor term's count decides
+#      the end (the criterion in its header);
 #   2. tools/expect.ts --self-test, under bun: the hypotheses', the [[end]] blocks' and the
 #      default-mode end's rules on fixed cases; and tools/expect.ts --canonical, under bun: every
 #      finals pattern an end states is its own canonical form under k-rust-kore's
@@ -176,6 +179,10 @@ check() {
 for runtime in "${runtimes[@]}"; do
   check "expect.ts --check ($runtime)" "$runtime" native/tools/expect.ts \
     --binding "$binding/dist/index.js" --definition "$definition" --check
+  check "countopen.ts --self-test ($runtime)" "$runtime" native/tools/countopen.ts \
+    --binding "$binding/dist/index.js" --self-test
+  check "countopen.ts --check ($runtime)" "$runtime" native/tools/countopen.ts \
+    --binding "$binding/dist/index.js" --check
 done
 check "expect.ts --self-test (bun)" bun native/tools/expect.ts \
   --binding "$binding/dist/index.js" --definition "$definition" --self-test
