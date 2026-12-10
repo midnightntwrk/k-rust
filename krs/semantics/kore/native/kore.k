@@ -7489,8 +7489,9 @@ module KORE-NATIVE
   //     "every element of the sort built by one of the symbols", the one-step pattern, which gives
   //     no acyclicity. A constructor of the family is one the constructors property holds of, under
   //     kk:t396-ctor-attribute-alone's default constructors-unless-equated a symbol that carries
-  //     constructor{}() and is no unit or law cell (ctorOneWay), not of SortK{} (ctorDecl: K's sequences'
-  //     finiteness is kk:t104-kseq-attributes's point (c)). No confusion is what gives acyclicity
+  //     constructor{}() and is no unit or law cell (ctorOneWay), declared by a symbol sentence (cycDecl),
+  //     SortK{}'s kseq and dotk among them since K170 (DEEPREVIEW Q48 (a): K's sequences' finiteness,
+  //     kk:t104-kseq-attributes's point (c), is carried by their constructor{}() under these defaults). No confusion is what gives acyclicity
   //     (t710 (1)), so the sort of each constructor on the path must hold no symbol that carries
   //     constructor{}() and is such a cell (cycSortClean): such a symbol's terms may share an
   //     element with another constructor's, and finiteness alone excludes no cycle there. The
@@ -7538,12 +7539,24 @@ module KORE-NATIVE
   rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F)
                                          andBool (F in In orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F)))))
-       andBool ctorDecl(Sy:Map [ F ] orDefault F)
+       andBool cycDecl(Sy:Map [ F ] orDefault F)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
        andBool cycInjParted(facts(Fu, Di, In, At, Sy), F, resultIn(Sy:Map [ F ] orDefault F))
     requires F in_keys(Sy)
   rule cycFam(_, _) => false [owise]
+  // A symbol sentence, not a hooked-symbol or an alias sentence, at any result sort, SortK{} included:
+  // kseq and dotk carry constructor{}() in every kompiled text, and under kk:t396-ctor-attribute-alone's
+  // decided constructors-unless-equated that attribute states SortK{}'s no junk, which t710's generated
+  // reads as generation by finite constructor terms, so every element of SortK{} is a finite sequence
+  // and kk:t104-kseq-attributes's point (c) is carried by the written attribute under the decided
+  // defaults (k-rust-a8, 2026-12-11, DEEPREVIEW Q48 (a), R029a-01, K170). Before K170 SortK{} was left
+  // out here (ctorDecl, since ca09a1800c), citing t104 (c) as unstated by the written KORE; that holds
+  // only under readings off those defaults (t104's stated-laws-only). The alternative, taken
+  // (MUTATIONS.toml t710-generated-at-k-unread): SortK{} left out again, the verdict undecided there.
+  syntax Bool ::= cycDecl(KItem) [function, total, symbol(cycDecl)]
+  rule [t710-generated-at-k]: cycDecl(sym(_, _, _:KoreSort, false)) => true
+  rule cycDecl(_) => false [owise]   // a hooked-symbol sentence, an alias sentence
   rule cycInj(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), B)
        andBool cycUnhooked(At, B) andBool cycInjFree(facts(Fu, Di, In, At, Sy), B)

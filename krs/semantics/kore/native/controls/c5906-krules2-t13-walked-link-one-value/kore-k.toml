@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5906-krules2-t13-walked-link-one-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: go, d, a and c(S) at SortS{}, constructors with kompile's marks and axioms (one value each,
+#   no confusion, c one-to-one, S's no junk); f and g functions of S, f with its functional axiom written,
+#   g with no one-value fact and no equation; f's one equation f(X0) = g(X0) at X0 = a, a bare right side;
+#   the rewrite axioms go => c(f(a)) and c(X) => d. The start is go.
+#   The value of f(a). f's equation applies at a (its premise X0 = a holds, kk:t11-eq-applies) and states
+#   f(a) = g(a) (introduction-to-matching-logic.tex:880-885): f(a) and g(a) are one set in every model.
+#   f's functional axiom states that f(a) is exactly one element. So g(a) is that one element, which no
+#   sentence names: g(a) is a member of kk:t13-fn-no-equation's C linked to a member a one-value fact
+#   covers, and every such member has exactly one value (t13 [ruling.kore], "Where a one-value fact ...
+#   covers a member, every member linked to it has exactly one value"), the point of
+#   kk:t14-total-no-equation, never open. No reading of t13 bears: its readings part only members no
+#   one-value fact covers or links to.
+#   The step. go's rule gives c(f(a)), one element (c one value, f(a) one element), whose value is c of
+#   that element; c(X) => d applies at it with X that element, and gives d. d's own rules: none applies (d
+#   is apart from go and from every c-term), so d is final (kk:t06-final-configuration). The end {d}
+#   under the count readings' decided defaults (below).
+#   What this control tells. kore.k reads the link along the walk (kore.k section 7, memberVal's linkPush
+#   and settledAt, rule [t13-link-walked-one-value]: k-rust-a8, 2026-12-11, DEEPREVIEW Q42 (b), K29-02):
+#   g(a) is the residual marked defined, naming no value, so c(X) => d drops it and the end is {d}.
+#   Before KRULES2 g(a) was [t13-rest]'s residual of unknown definedness, and the step that drops it
+#   wrote its definedness as the end's condition (rule t13-rest-dropped, as at c2080-dropres-residual-dropped):
+#   d under \ceil(g(a)). The mutation t13-link-walked-dropped-taken, that answer again, differs from {d}:
+#   this control kills it by value.
+#   The count (native/tools/countopen.ts, rule 1 and 1b).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes d, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c5906-krules2-t13-walked-link-one-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5906-KRULES2-T13-WALKED-LINK-ONE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
