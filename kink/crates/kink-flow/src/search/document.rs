@@ -156,6 +156,18 @@ pub(super) fn document(
         );
         document["owed"] = owed;
     }
+    // Absent where the flow declares no `[ruled]`, so such a document is the one it was before:
+    // the list, the programs judged by their ruling in this run, and each (mutation, program)
+    // whose difference met the ruling (`ruled_beside`), which killed nothing.
+    if let Some(mut ruled) = accounting.ruled {
+        ruled["beside"] = crate::report::row_pairs(
+            document["mutations"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice),
+            "ruled_beside",
+        );
+        document["ruled"] = ruled;
+    }
     // Absent where no kill's premise is contradicted later, so such a document is the one it
     // was before (R3-3).
     if let Some(contradicted) = crate::report::kills_contradicted_later(

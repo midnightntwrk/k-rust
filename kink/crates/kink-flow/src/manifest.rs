@@ -275,6 +275,10 @@ pub struct FlowManifest {
     /// `[owed]`: the programs the flow says owe a value ([`OwedSection`]; a8's ruling Q30), where
     /// the manifest names a list; `None` otherwise, and then no mutant's ticket is ever a kill.
     pub owed: Option<OwedSection>,
+    /// `[ruled]`: the programs the flow says are judged by their ruling and not by their
+    /// baseline's value ([`RuledSection`]), where the manifest names a list; `None` otherwise,
+    /// and then every counting program kills by a difference from its baseline.
+    pub ruled: Option<RuledSection>,
 }
 
 /// `[owed] programs = "PATH"`: the list of the programs that owe a value (a8's ruling Q30,
@@ -320,6 +324,36 @@ impl OwedSection {
         })
     }
 }
+
+/// `[ruled] programs = "PATH"`: the list of the programs a mutant kills only where its ends do
+/// not meet the program's ruling (its case's `[expect]`), never by a difference from the
+/// baseline's value alone. The list has the form of `[owed]`'s ([`OwedSection`]: `source` and
+/// `programs`, decoded and refused alike, naming `ruled.programs`).
+///
+/// Why such a program exists. A kill is a proved difference from the baseline: the baseline is
+/// the reference because, on a program whose ruling states one end, the baseline meeting it makes
+/// every other end wrong. Where a ruling accepts several ends as equally right (a set of
+/// acceptable ends, each of which the definition's obligations allow on that program), a
+/// mutant's end that differs from the baseline's and still meets the ruling shows nothing the
+/// ruling requires: the two definitions give two acceptable answers. Only a mutant end the
+/// ruling refutes is a defect the program detects. Which rulings are of that kind (several ends,
+/// each as right as the others, rather than a ruling that is merely loose about a value) is the
+/// list producer's judgement, a fact of the corpus kink does not compute, so kink reads it
+/// precomputed, as it reads `[owed]`. On krs's native kore.k flow these are the P3_BESIDE
+/// documents: a `nomodel` end beside its P3 record, where every answer that claims nothing
+/// about model existence is vacuously sound on a text with no model and nothing is owed.
+///
+/// What kink does with it. A listed program whose baseline meets its ruling (it counts, and its
+/// expectation `holds`; `results::rules`) is ruled in the run: it is outside O, as a waived program
+/// at its `reaches` is, and the waived phase judges it with the same decision
+/// (`search::waived`): a difference whose mutant ends the ruling refutes kills, one whose mutant
+/// ends meet it is reported (`ruled_beside`) and kills nothing, and one the ruling's check cannot
+/// judge is undecided (`ruled_undecided`). It still counts towards `coverage`'s obligations and
+/// its flips' kills, and its baseline polls stay in the corpus's floor of polls, so no mutant's
+/// bound of polls moves. A listed program that fails the premise is reported (`ruled.not_ruled`)
+/// and judged as any program. A program may not be both owed and ruled: an owed value is one
+/// value, which a ruled program by its producer's judgement does not have.
+pub type RuledSection = OwedSection;
 
 /// A front end's reading of `coverage`'s syntax family ([`FlowManifest::syntax`]): the sorts
 /// whose productions are its obligations, and the template binders whose values every baseline
@@ -1490,6 +1524,8 @@ pub struct ManifestFile {
     pub hook_modules: Vec<HookModule>,
     /// `[owed]`, as [`FlowManifest::owed`].
     pub owed: Option<OwedSection>,
+    /// `[ruled]`, as [`FlowManifest::ruled`].
+    pub ruled: Option<RuledSection>,
 }
 
 /// One hook module of `[spec] hook_modules` ([`FlowManifest::hook_modules`]): the path it is read
@@ -1628,6 +1664,7 @@ impl ManifestFile {
                 "waiver",
                 "citations",
                 "owed",
+                "ruled",
             ],
         )?;
         let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
@@ -1757,8 +1794,24 @@ impl ManifestFile {
         projection::domains_hold(&projections, &programs)?;
         let owed = top
             .get("owed")
-            .map(|value| owed(value, directory, &programs))
+            .map(|value| program_list(value, "owed", directory, &programs))
             .transpose()?;
+        let ruled = top
+            .get("ruled")
+            .map(|value| program_list(value, "ruled", directory, &programs))
+            .transpose()?;
+        if let (Some(owed), Some(ruled)) = (&owed, &ruled)
+            && let Some(both) = owed.programs.intersection(&ruled.programs).next()
+        {
+            return Err(ManifestError::new(
+                "ruled.programs",
+                format!(
+                    "the list {:?} names {both:?}, which [owed]'s list names too: a program that \
+                     owes one value has no ruling of several acceptable ends ([ruled])",
+                    ruled.path
+                ),
+            ));
+        }
         Ok(Self {
             directory: directory.to_path_buf(),
             corpus,
@@ -1780,6 +1833,7 @@ impl ManifestFile {
             mutation_lists,
             hook_modules,
             owed,
+            ruled,
         })
     }
 
@@ -1859,17 +1913,24 @@ impl ManifestFile {
             sentence_names: kink_native::data::SentenceNames::default(),
             syntax: None,
             owed: self.owed,
+            ruled: self.ruled,
         })
     }
 }
 
-/// `[owed]` of a manifest in `directory` whose programs are `programs` ([`OwedSection`]):
-/// `programs`, a path relative to the manifest's directory that stays inside it, of a list whose
-/// keys are `source` (nonblank) and `programs` (distinct ids, each a program of the flow).
-fn owed(value: &Value, directory: &Path, programs: &[Program]) -> Result<OwedSection, ManifestError> {
-    let section = table(value, "owed")?;
-    known_keys(section, "owed", &["programs"])?;
-    let key = "owed.programs";
+/// `[owed]` or `[ruled]` (`name`) of a manifest in `directory` whose programs are `programs`
+/// ([`OwedSection`], [`RuledSection`]): `programs`, a path relative to the manifest's directory
+/// that stays inside it, of a list whose keys are `source` (nonblank) and `programs` (distinct
+/// ids, each a program of the flow).
+fn program_list(
+    value: &Value,
+    name: &str,
+    directory: &Path,
+    programs: &[Program],
+) -> Result<OwedSection, ManifestError> {
+    let section = table(value, name)?;
+    known_keys(section, name, &["programs"])?;
+    let key = &format!("{name}.programs");
     let path = relative_path(
         section.get("programs").ok_or_else(|| missing(key))?,
         key,
