@@ -1626,13 +1626,17 @@ module KORE-NATIVE
   rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, Sy:Map [ F ] orDefault F, unitAttrs(attrsAt(At, F)))
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
-  // An undeclared unit (t100 [ruling.kore] (2)(i); KK-UNIT-UNDECLARED retired 2026-11-30): an
-  // attribute unit{}(e{}()) whose e is declared nowhere states no law, no form of the law being a
-  // well-sorted sentence, so unitAt reads the other unit attributes, and with none left the symbol
-  // heads no unit law (noUnit). t100 (4)'s erratum condition is read apart, on the form (unitMark).
-  // unitUndeclared is built by no rule since.
+  // An undeclared unit (t100 [ruling.kore] (2)(i); KK-UNIT-UNDECLARED retired 2026-11-30): where
+  // every unit attribute unit{}(e{}()) names an e declared nowhere, no form of the law is a
+  // well-sorted sentence (c(K, e()) is no pattern), the attributes state nothing, and the symbol heads
+  // no unit law (noUnit). Where one names a declared symbol, unitAt reads all of them: an undeclared
+  // one is still a unit{}() of the declaration, whose shape with more than one is not (2)'s form
+  // (unitOther, KK-UNIT-SHAPE), as it is not with two declared units. (From KDSMALL2 until BOUNDALIAS
+  // unitAt read the declared ones alone, k-rust-a8's statement of 2026-11-30, which K005's ruling of
+  // 2026-12-11 retires: the entry as written governs.) t100 (4)'s erratum condition is read apart,
+  // on the form (unitMark). unitUndeclared is built by no rule since.
   rule [t100-unit-undeclared-no-law]: unitBy(Sy, D:SymDecl, Us)
-    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
+    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, Us) #fi
   // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
   // ruling 1 of 2026-12-04; a UnitLaw carries no ticket). No text reaches it: the symbol map's
   // writer invariant beside readSentence.
