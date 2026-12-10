@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5724-feed3-t526-int2mint-width-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: Int hooked INT.Int and MInt{S0} hooked MINT.MInt with one sort parameter, as kompile 7.1.337
+#   writes them (cases/c1341-mint-result-width's text, 5554); Sort64 declared with nat{}("64") (7446);
+#   Int2MInt hooked MINT.integer at {SortWidth}, (Int) : MInt{SortWidth}, function, functional and total,
+#   and its one-value schema (6667-6680, the library's declaration, domains.md:2926); constructors go and
+#   c at (MInt{Sort64}) : S with their one-value, one-to-one, apart and no-junk axioms; and the rewrite
+#   axiom go => c(Int2MInt{Sort64}(5)), in kompile's form. The start is go. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The instance. A declaration with sort parameters is one symbol per instance, the symbol a declaration
+#   without sort parameters at the instance's sorts is (kk:t454-sort-parametric-hook-signature (1)), and
+#   t405 [ruling.kore] (2)'s test is passed or failed by each instance at its sorts (t454 [ruling.kore]
+#   (2), settled). Int2MInt{Sort64} is (Int) : MInt{Sort64}: the argument place a sort of INT.Int's domain,
+#   the result place a sort MInt{X} of the sort hooked MINT.MInt (t454 (4)), so the instance passes, and
+#   K's text states MINT.integer there.
+#   The width. No MInt literal is written; Sort64's name and its nat{}() each write one numeral, 64, so
+#   every reading of kk:t800-mint-kore-width's point gives the width 64 (its (4)): no default is leaned on.
+#   The width is the result sort's, the sort context's (kk:t526-int-to-mint (1)): no argument is an MInt.
+#   The value. kk:t526-int-to-mint (settled, form hook-value): Int2MInt(I) at MInt{N} is the machine
+#   integer of N bits congruent to I modulo 2^N. At I = 5, N = 64, 0 <= 5 < 2^63, so it is the machine
+#   integer whose signed and unsigned value is 5, the literal 5p64 (kk:t427-mint-literal-width (2), under
+#   every reading of its point; kk:t497-mint-bitwise (2)). The hook gives the operation's value, one
+#   element (kk:t405-hook-attribute (A)), and c at a value is one element, a constructor term.
+#   The step. go's one successor is c(5p64): the rule's left side is go with no requires
+#   (kk:t01-rule-applies), and its right side has one value (kk:t10-fn-innermost), so
+#   kk:t03-applied-rule-blocks does not bear (kk:t02-step-successors). No left side meets a c-term (the
+#   apart axiom), so c(5p64) is final (kk:t06-final-configuration).
+#   The end: the final c(5p64). Its count is open on {t397, t400, t493} as in
+#   c5720-feed1-t503-union-rule-rhs (T400-END; ENDS493D): the at-most part of c, which carries injective{}()
+#   without function{}(), stands under kk:t397-functional-attribute-alone's functional-axiom,
+#   kk:t400-ctor-functional's one-value, or kk:t493-injective-attribute-alone's unique-output (the
+#   functional pattern); c(5p64) under t397's and t400's decided defaults. No other unsettled entry bears.
+#   What this control tells (lane FEED3, from the deep stall map of the legacy cases at main e1fab83898).
+#   cases/c1341-mint-result-width, inside native/BOUNDARY.toml, applies Int2MInt at MInt{64} three times,
+#   lengthBytes and size at MInt{64} once each, in its rule's right side, and its run ends
+#   unsupported("KK-WAVE0-S2-PARAM") where its document states a value. kore.k's MINTWIDTH reads the MINT
+#   hooks of its table (hookSig's msig signatures) at an instance of a width, and LIST's and BYTES's MInt
+#   variants too (PARAM3; c3598, c1641), but MINT.integer has no row there: its (Int) : MInt{Width}
+#   signature is read only at an instance of no width (PARAM5, noWidthSig; t823). At a width the
+#   application reaches the gate's ticketParam. The expectation is waived in FLOW.toml until kore.k reads
+#   MINT.integer at an instance of a width.
+
+[inputs]
+DEF = { "$file" = "c5724-feed3-t526-int2mint-width-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5724-FEED3-T526-INT2MINT-WIDTH-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortMInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort64\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -2723,3 +2723,16 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOC
 cites = "kk:t330-ovl-fun-ctor"
 ticket = "KK-OVL-FN-NOCONF"
 reason = "c5777's point in kompile's full shape, capGas's injectivity written beside its overload axiom; end.toml argues the text has a model and the end {fin} under overload-equal; kore.k does not decide whether a written no-confusion and the overload equality leave a model and answers its ticket (T330FIX), as kompile's shape always writes that sentence"
+
+# FEED3 (2026-12-10, k-rust-a8's ruling: each stop of the deep stall map of the legacy cases becomes a
+# minimal control, an N3 debt under a waiver, kore.k not changed here). cases/c1341-mint-result-width,
+# inside the boundary with a value end, ends unsupported("KK-WAVE0-S2-PARAM") at main e1fab83898;
+# c5724 is its minimal shape (lengthBytes and size at MInt{64}, written as c1341 writes them, hold:
+# Int2MInt alone stops). `reaches` by kink-flow run of this branch's FLOW.toml, --baselines-only.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5724-feed3-t526-int2mint-width-instance/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
+cites = "kk:t526-int-to-mint"
+ticket = "KK-WAVE0-S2-PARAM"
+reason = "N3 debt; FEED3: go => c(Int2MInt{Sort64}(5)), Sort64 carrying nat 64; t526 (settled, hook-value) gives Int2MInt(5) at MInt{64} the residue 5, the literal 5p64, so the end is the final c(5p64) (end.toml's argument). kore.k's MINTWIDTH reads the MINT hooks of hookSig's table (msig) and LIST's and BYTES's MInt variants at an instance of a width, but MINT.integer's (Int) : MInt{Width} has no row there: it is read only at an instance of no width (PARAM5, noWidthSig; t823), so at a width the application reaches the gate's ticketParam. Closed forward by reading MINT.integer at an instance of a width, its value t526's residue"
