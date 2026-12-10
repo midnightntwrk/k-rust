@@ -41,12 +41,15 @@
 #   from each of the sentence's nullary generators a and b), and answers this end (krust 48414cea98
 #   krun on mac-worker, answer.ts; under the id kk:t192-sort-no-constructor before NJIDS, whose check
 #   njApartNoModelIn names t836 since); the gate is no longer reached here.
-#   What this control kills. The mutation t423-condnf-nojunk-base-only-taken (MUTATIONS.toml) sets aside a
-#   no-junk sentence apart from the closure wherever it has a base, the rule as CONDNFNARROW wrote it:
-#   here a is a base, so it takes the split and answers c3570's conditioned list, ys(z) cut by ys(w) and q
-#   under their meet, a value where the end is no model. Since UNSTG1 the whole-text check answers
-#   nomodel before the gate is asked, under the mutation too, so this control no longer kills it
-#   (FLOW.toml's mutation waiver: survivor, needs killer).
+#   Since the P3CUT series took the whole-text no-model checks out of kore.k's run (whether the text has a
+#   model is P3), the gate is reached again. Since P3CUT4 (2026-12-10) rule [t423-condnf-nojunk-apart]
+#   sets aside every unread no-junk sentence apart from the element closure, asking no base, count or
+#   read form (those establish only that a model exists, P3): the split is taken and kore.k answers
+#   c3570's conditioned list, a value that holds vacuously at this text with no model (OBLIGATIONS.md T3,
+#   "Consequence"), beside the [[p3]] record below.
+#   What this control killed. The mutation t423-condnf-nojunk-base-only-taken set aside a no-junk
+#   sentence apart from the closure wherever it had a base, the rule as CONDNFNARROW wrote it; P3CUT4
+#   retired it (MUTATIONS.toml).
 
 [inputs]
 DEF = { "$file" = "c3573-condnfnarrow2-nojunk-three-apart-nomodel.kore" }

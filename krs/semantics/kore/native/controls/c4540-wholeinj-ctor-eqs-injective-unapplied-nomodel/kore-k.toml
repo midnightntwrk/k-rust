@@ -31,12 +31,12 @@
 #   No open point bears: the injectivity is written, not read of injective{}() (kk:t493-injective-attribute-
 #   alone is not reached), and c's element is written at :13, not read of functional{}()
 #   (kk:t397-functional-attribute-alone is not reached).
-#   What this control kills. kore.k before WHOLEINJ read k's written injectivity beside its equations only
-#   at a reached application of k (INJGUARD's site guard, rule injguard-written-no-confusion-holds); here
-#   no run applies k, and kore.k answered done({d}) (main d80ccb654c, kdt330fix bf6f53b420, as probe A2).
-#   The whole-text check of k-rust-a8's ruling 2 (kore.k, section 5, injEqNoModel in wholeNoModel) reads
-#   the two written equations before the start; dropped (mutation wholeinj-check-dropped), the run answers
-#   the value d against this no model.
+#   What this control killed. kore.k before WHOLEINJ read k's written injectivity beside its equations only
+#   at a reached application of k (INJGUARD's site guard, rule injguard-written-no-confusion-holds, cut by
+#   P3CUT4); here no run applies k, and kore.k answered done({d}) (main d80ccb654c, kdt330fix bf6f53b420, as
+#   probe A2). The whole-text check of k-rust-a8's ruling 2 (injEqNoModel) read the two written equations
+#   before the start until P3CUT2 removed the whole-text checks: whether the text has a model is P3, and
+#   kore.k answers done({d}) beside the [[p3]] record below.
 
 [inputs]
 DEF = { "$file" = "c4540-wholeinj-ctor-eqs-injective-unapplied-nomodel.kore" }

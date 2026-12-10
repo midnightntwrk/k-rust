@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5670-p3cut4-gen-self-in-exists.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A sort T with constants a, b and c and a sort B with constants tt and ff, none carrying an
+#   attribute, each with its one-value axiom; c written apart from a and from b, tt apart from ff; q : -> B
+#   with function{}() and two equation axioms in kompile's form, q() = ff with no premise, and q() = tt
+#   under the premise \not(\exists Y:T. \and(\in(Y, Y), \and(\not(\in(Y, a())), \not(\in(Y, c()))))); T's
+#   no-junk sentence \or{T}(a(), b(), c(), \bottom{T}()) [constructor{}()]; and the rewrite axiom b => c
+#   at T. The start is a.
+#   The conjunct. Y is an element variable, so at a valuation it denotes one element y, and \in(Y, Y) is
+#   \ceil(Y \and Y) (kk:t746-definedness-equality-membership), the definedness of {y}: the whole carrier
+#   at every value of Y. So the premise is \not(\exists Y:T. Y is in neither a's set nor c's set)
+#   (kk:t745-propositional-connectives-quantifiers): every element of T lies in a's set or c's set.
+#   The theory. Both of q's equations apply wherever the premise holds, and then state q() to be tt's set
+#   and ff's set, which the apart axiom and their one-value axioms make two different one-element sets:
+#   written facts no set meets at once (kk:t836-written-facts-no-denotation). So in every model the
+#   premise fails: some element y of T is in neither a's set nor c's set. The no-junk sentence puts every
+#   element of T in a's, b's or c's set, so y is in b's set.
+#   The step. The state a steps by b => c only where a's set meets b's set. Under kk:t400-ctor-functional's
+#   decided reading one-value each of a, b and c is one element (its one-value axiom's at-most part), so
+#   b's set is {y}, which is not a's: a and b are apart in every model, the rewrite axiom does not apply,
+#   and a is final (kk:t06-final-configuration). The default end is {a}. A model: T = {a, b, c} three
+#   elements, B = {tt, ff}, q() = ff. Under t400's at-least-one the at-most parts are set aside
+#   ([ruling.kore] (4)), b's set may hold y and a's element too, and the model a = {u}, b = {u, y},
+#   c = {w} lets a step to c: the strict end is open on t400.
+#   Why the no-junk sentence decides it. Without it the text has the model T = {u, w, j}, a = b = {u},
+#   c = {w}, q() = ff (j is the element outside a and c), where a steps to c. So the no-junk sentence,
+#   which kore.k does not read, decides whether a meets b, and no split may be taken beside it.
+#   Why it is a P3CUT4 control. The no-junk sentence meets the split's closure (it applies a and b, and T is
+#   the sort of the split's terms), so the gate tests it by rule [t423-condnf-nojunk-generated]: a base
+#   (a), every symbol at T a generator, and every read sentence at T of a covered form whose binders the
+#   cut to the generators' image keeps (njReadsAt, SINGLEWIT's classifier). q's second equation is at T
+#   through Y, and its \exists over T is witnessed by no term: rule c10reads-nojunk-onepoint takes
+#   \exists Y. \and(X \in Y, Q) as witnessed by X only where X is a variable other than Y. So the
+#   sentence is not set aside, and kore.k must not answer the split's conditioned list. A reading that drops
+#   the X =/=K Y guard takes the binder as witnessed, sets the no-junk sentence aside and answers the
+#   conditioned list, a wrong end (MUTATIONS.toml c10reads-nojunk-onepoint-self).
+
+[inputs]
+DEF = { "$file" = "c5670-p3cut4-gen-self-in-exists.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5670-P3CUT4-GEN-SELF-IN-EXISTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]

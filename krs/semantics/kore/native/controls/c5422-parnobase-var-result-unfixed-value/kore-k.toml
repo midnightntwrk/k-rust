@@ -26,12 +26,12 @@
 #   go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
 #   reading.
 #   What this probes (PARNOBASE, an instance not fixed by its result). h's instance at S leaves R
-#   unbound, a family of instances over R's sorts, which kore.k's family reader does not enumerate
-#   (finArgsFixed false; finFamVarFree gives false, so the family rule decides nothing). The one-sort
-#   reader finds S not among h's arguments with S for Q, so it gives false too. The refusal
-#   (finVarResOpen, rule [t710-var-result-refused]) counts h as no generator and finds S left out (s
-#   takes S), so the run answers KK-NOBASE-VAR-RESULT-UNREAD, not {go} (a precision waiver in FLOW.toml):
-#   a sound refusal, never nomodel(kk:t710-ctor-terms-finite) at a text with models.
+#   unbound, a family of instances over R's sorts. Until P3CUT3 kore.k's no-base reader (the refusal
+#   finVarResOpen, rule [t710-var-result-refused]) counted h as no generator, found S left out (s
+#   takes S), and answered KK-NOBASE-VAR-RESULT-UNREAD, a sound refusal, never
+#   nomodel(kk:t710-ctor-terms-finite) at a text with models. Whether S has a finite term is a
+#   question of whether the text has a model, P3, which kore.k does not compute (the projections
+#   decision of 2026-12-09); P3CUT3 (2026-12-10) cut that reader, and the run answers {go}.
 
 [inputs]
 DEF = { "$file" = "c5422-parnobase-var-result-unfixed-value.kore" }
