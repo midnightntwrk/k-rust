@@ -18,9 +18,10 @@ LblunsignedBytes); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B
 and b2i with hook{}("BYTES.bytes2int") at (B, E, G) : N, both function and total (domains.md:2082,
 2083); the one-value axioms of go, of every c-term and of the four constants; the apart axiom
 \not(\and(go, c(X0, .., X15))); and the rewrite axiom go => c(..) of sixteen applications of b2i, the
-points of kk:t721-bytes2int-nonempty in the entry's order, each Bytes built by i2b. No sort or symbol
-name is read; the four constants are read by their symbol attribute (HOOK-PLAN.md 6.2 (c),
-BYTESSLICE's interim reading).
+points of kk:t721-bytes2int-nonempty in the entry's order, each Bytes built by i2b. No sort name is
+read; the four constants are read by their ids (kk:t790-hook-constant-recognition's decided by-id),
+and their symbol attributes name the same constants, so the end does not rest on which of the two
+marks names the constant.
 The Bytes. Each Bytes of t721's points is built by Int2Bytes, a choice of this control and not a
 necessity: kk:t405-hook-attribute (12) states a Bytes \dv's value since its re-read of 2026-11-30, one
 byte per decoded code point, and kore.k reads such a \dv since G11 (rule t405-bytes-dv-read).
