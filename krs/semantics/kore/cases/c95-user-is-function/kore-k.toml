@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): cases/c95-user-is-function.
+# A kink case of the native kore.k (native/LEGACY-FLOW.toml): cases/c95-user-is-function.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
 # Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).

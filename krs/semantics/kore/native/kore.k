@@ -19418,8 +19418,8 @@ module KORE-NATIVE
   // nomodel {t465}; c342 and c343, declared function{}() alone, in {}. The alternative (mutation
   // t441-total-declared-unread): the no value read as the unsorted one, hNoValue, the application
   // empty at every text.
-  // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
-  // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
+  // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four are the
+  // residual hRest, since AUDIT9), some-value (t441-some-value-taken: all four have a value no sentence names,
   // the unnamed application, hUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
@@ -19436,7 +19436,7 @@ module KORE-NATIVE
   syntax String ::= ticketMIntWidth()     [function, total, symbol(ticketMIntWidth)]      // two widths at one sort (t427 (4))
                   | ticketMIntSignedNeg() [function, total, symbol(ticketMIntSignedNeg)]  // /sMInt, %sMInt at a negative operand (t441, not ruled)
                   | ticketMIntLitRange()  [function, total, symbol(ticketMIntLitRange)]   // t427's point under rest (t427-rest-taken)
-                  | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's point under rest (t441-rest-taken)
+                  | ticketMIntDivZero()   [function, total, symbol(ticketMIntDivZero)]    // t441's quotients under modulus-dividend (t441-modulus-dividend-taken)
                   | ticketMIntUnnamed()   [function, total, symbol(ticketMIntUnnamed)]    // t441's point under some-value (t441-some-value-taken)
                   | ticketMIntHostWidth() [function, total, symbol(ticketMIntHostWidth)]  // the host call needs the width written as a sort
   rule ticketMIntHostWidth() => "KK-WAVE0-S2-MINT-HOST-WIDTH"
@@ -29066,7 +29066,7 @@ module KORE-NATIVE
   // sentence names, hNaNAny (rule t837-arith-nan-propagates). That reading's words name "the
   // operands' format", two operands of one format, so the rule needs one format (k-rust-a8's ruling (2)
   // of 2026-12-01: the format premise is what the deciding sentence's words require); operands of two
-  // formats are kk:t145-float-arith-two-formats's (t837 (5)), not read at a NaN here: the lesser ticket.
+  // formats are kk:t145-float-arith-two-formats's (t837 (5)): rule t145-nan-two-formats-unnamed, below.
   // Alternatives: nan-no-value (t837-arith-nan-no-value-taken), and the declaration reading FLOATNAN3
   // took before t837's row, hDeclSilent (t837-arith-declaration-taken).
   syntax HVal ::= fArithNan(Bool, FDat, FDat) [function, total, symbol(fArithNan)]   // a NaN operand beside a held datum of its format, the operands
