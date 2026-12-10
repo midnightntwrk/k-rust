@@ -2520,10 +2520,13 @@ cites = "kk:t401-inj-ctor-distinct"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; LAWFIX1: c5183's text with idem{}() on g, so t401's scope test excludes g and the convention states nothing of g against inj; the written equation g(inj{B,T}(X), Y) = inj{B,T}(X) then has a model and makes the start r's left side's set: finals {found} under every reading (c5185's end). Measured (krust 75ce2b3a34 krun of the kcompile of d5f3766554): kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED: a ticket, no value, never the start's finals and no no model. Closed forward by a step matcher that reads the written equation at r's left side"
 
-# LAWFIX2 (2026-12-04): c5184's waiver is gone, its wrong value closed by the whole-text check of kore.k
-# section 5b, rule [lawfix2-written-var-eq-default-apart] (default end nomodel {t396, t836}, KCore 2026-12-04); its
-# swapped-sides control c5191 expects c5182's conditioned list (EXPECTED, not measured: `reaches` is c5182's measured
-# answer, the two texts having one symbol table and the matcher reading c equated in both).
+# LAWFIX2 (2026-12-04): c5184's waiver is gone; its default end is nomodel {t396, t836} (KCore 2026-12-04), now a
+# [[p3]] record, beside which kore.k's done({check(a())}) stands (P3_BESIDE; the whole-text check LAWFIX2 added,
+# [lawfix2-written-var-eq-default-apart], was deleted by P3CUT2). Its swapped-sides control c5191 had the default
+# end {found}, argued under the pre-rule-5 criterion (c heading the written law's left side kept neither fact).
+# Under rule 5 (k-rust-a8, 2026-12-09, Q23) a constructor heading a written equation keeps both facts, so c5191's
+# default theory has no model, as c5184's has: its default end is nomodel {t396, t836} with a [[p3]] record
+# (N4C5191, 2026-12-10, a8's ruling), and kore.k's measured done({check(a())}) stands beside it.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # LAWPROBE5 (2026-12-04; a8, after LAWFIX2's report that the class is not closed): c5184's shape (a wrapper

@@ -1,8 +1,8 @@
 # The end the native kore.k must give the control c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step
 # (README.md, "Controls"; LAWFIX2: c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step with the
-# written unit law's sides swapped, c on the left, the over-reach guard of the whole-text check
-# [lawfix2-written-var-eq-default-apart]): the module whose theory is read, the end, and the argument for
-# it from the entries' rulings. Written by hand; it has no catalogue entry.
+# written unit law's sides swapped, c on the left; its default end corrected under rule 5 by N4C5191,
+# 2026-12-10): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry.
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C5191-LAWFIX2-WRITTEN-UNIT-LEFT-SIDE-CTOR-REWRITE-LHS-STEP"
 argument = '''
@@ -10,52 +10,70 @@ The text (a bare :N is a line of c5191-lawfix2-written-unit-left-side-ctor-rewri
 c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's, its written right unit law with the
 sides swapped, c(K, e()) = K (:20), c heading the left side. Sorts S and P; at S the constants e and a,
 each with constructor{}() and functional{}() (:5, :6), and c : S, S -> S with constructor{}() and
-functional{}() and no unit{}() (:8); at P check : S -> P and the constant found, each with constructor{}()
-and functional{}() (:9, :10); one-value sentences of e, a, every c-term, every check-term and found
-(:12-:16); found written apart from every check-term (:18); one rewrite axiom r, check(c(a, e())) =>
-found (:22). The start is check(a).
+functional{}() and no unit{}(), assoc{}(), comm{}(), idem{}() or anywhere{}() (:8); at P check : S -> P
+and the constant found, each with constructor{}() and functional{}() (:9, :10); one-value sentences of
+e, a, every c-term, every check-term and found (:12-:16); found written apart from every check-term
+(:18); one rewrite axiom r, check(c(a, e())) => found (:22). The start is check(a).
 The written law. \equals is symmetric (introduction-to-matching-logic.tex:880-885), so :20 states what
-c5184's :20 states: a has an element u and e an element z (:12, :13), and :20 at K := u makes c(u, z) the
-set {u}, so c(a(), e()) and a() denote one set.
+c5184's :20 states: e has an element z (:12) and a an element u (:13), and :20 at K := u makes c(u, z)
+the set {u}, so c(a(), e()) and a() denote one set.
 Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
-constructor-attribute-meaning). Its statement withholds the attribute's facts of c "where a sentence of
-the theory heads an equation with the symbol", c heading the left side of a no-claim equation: :20 is one,
-with c on the left. So the reading states neither c's no confusion with itself nor c apart from e or a,
-"the sentences alone say which of c's terms share an element"; e, a, check and found head no equation and
-are constructors of their sorts (e and a apart, check one way), and the no junk of S has c among its
-generators. The step: c(a(), e()) is a's set {u} by :20, so r's left side check(c(a(), e())) and the start
-check(a) denote one set; the start's elements are in r's left side and it steps to found
-(kk:t02-step-successors [ruling.kore] (2), (3)), its only successor; found is final, its element in no
-check-term (:18; kk:t06-final-configuration). The finals are {found}. A model: c5182's, S = {u, z},
-a = {u}, e = {z}, c(x, z) = {x}, c(z, u) = c(u, u) = {u}; P = {check(u), check(z), q}, check injective,
-found = {q}: every written sentence, e's and a's apartness and the no junk hold.
+constructor-attribute-meaning), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the entry's reading
+statement). The attribute states its facts wherever it stands, except at rule 5's named patterns: a unit
+cell (a symbol with unit{}() under kk:t100-ctor-unit's repair) and a law cell (a symbol whose assoc{}(),
+comm{}() or idem{}() gives it a law by kk:t406-ctor-algebraic-attribute (5), or whose unit{}() is of
+another shape); the third pattern, the same-head anywhere equation, is t493's. c carries none of the
+attributes these patterns name (:8), and a written equation that c heads is none of them: the old
+criterion, "c heads the left side of a no-claim equation", is withdrawn. So the reading states c, e and a
+pairwise apart and each one way, beside :20, which holds as written. c apart from a: c(u, z) and u share
+no element. :20 makes c(u, z) the set {u}: the theory has no model under the default, whatever the start.
 Under stated-laws-only (t396 (4)'s pairwise criterion). :20 equates a c-term with a variable, so the
 attribute states c apart from no constructor of S and no one-way fact of c (equatedVar(c)); e and a stay
-apart. The same model and step: {found}.
-Under no-confusion and constructors-for-sort, c is apart from a whatever sentences stand: c(u, z) and u
-share no element, and :20 makes them one set: no model.
+apart. A model: S = {u, z}, a = {u}, e = {z}, c(x, z) = {x}, c(z, u) = c(u, u) = {u}; P = {check(u),
+check(z), q}, check injective, found = {q}: every written sentence, e's and a's apartness and the no junk
+hold. The step: c(a(), e()) is a's set {u} by :20, so r's left side check(c(a(), e())) and the start
+check(a) denote one set; the start's elements are in r's left side and it steps to found
+(kk:t02-step-successors [ruling.kore] (2), (3)), its only successor; found is final, its element in no
+check-term (:18; kk:t06-final-configuration). The finals are {found}.
+Under no-confusion and constructors-for-sort, as under the default, c is apart from a whatever sentences
+stand: no model.
 The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
-open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at c5182.
-The default end, by rank. The step route needs t396's default reading (or stated-laws-only, no default)
-and the written sentences; no route reaches {found} with no reading, since no-confusion and
-constructors-for-sort give no model. In default mode the one top-rank route is the step route under
-constructors-unless-equated, so the [default_end] records that reading. Every route uses only at-least
-parts of the one-value sentences, written under every reading of kk:t400-ctor-functional, so no route
-needs a reading of it. No route of the default mode reaches a no model, so
-kk:t836-written-facts-no-denotation is named by none. In default mode the end is {found}, as at c5182,
-whose text states the same law through c's unit{}(e()) in place of :20.
-What this probes. The whole-text check [lawfix2-written-var-eq-default-apart] (kore.k section 5b) reads a
-written equation with an element variable on one side, here K on the right; it must not read the
-default's apart fact at c, which the default withholds here (c heads :20's left side; equatedOf marks c),
-so no no model is decided: a decided no model would be a wrong answer in default mode. The step's
-matcher then meets c(a(), e()) against a() with c's apartness from a unstated, as at c5182: a conditioned
-list true in every model of the default, or a ticket, is a precision gap; the start's final alone would
-be a missing successor.
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+The default end, by rank. The no-model route needs t396's default reading and written sentences only
+(at-least parts of a's and e's one-value sentences, kept by every reading of kk:t400-ctor-functional); no
+route reaches an end with no reading, since t396 bears on every route. In default mode the one top-rank
+route is the default's, which reaches no model: the written law makes c(u, z) and u one set and the
+default states them apart, the construct of kk:t836-written-facts-no-denotation's clause (f) (written
+facts making two terms one set that share no element), t396's default supplying the apartness. So the
+default end is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, c5184's,
+t396's reading recorded among the defaults. {found} is stated-laws-only's end, no default.
+Unlike c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step, whose text states the same law through
+c's unit{}(e()): there c is a unit cell, rule 5's pattern (a) withholds c's facts, the text keeps a model,
+and the default end is {found}. Here the law is written and c carries no unit{}(), so no pattern applies.
+What this probes. kore.k's matcher at r's left side meets c(a(), e()) against the start's a(), two heads,
+and asks apartWhy; rule [t396-apart] decides them apart, c not being equatedSym (since Q23 equatedOf marks
+only the unit and law cells, not a written equation's head), which is the default's own fact. The run
+reads no whole-text check since P3CUT, so it does not reach the contradiction and answers the start's
+final, done({check(a())}) (measured at cbe500386e). The text has no model under the default, so that
+value claims nothing false (OBLIGATIONS T3, "Consequence"); it stands beside the P3 record below
+(expect.ts's rule P3_BESIDE).
+History. LAWFIX2 (2026-12-04) argued the default under the pre-rule-5 criterion, under which c, heading
+:20's left side, kept neither fact, and recorded the default end {found}, as at c5182. Rule 5 withdrew
+that criterion; N4C5191 (2026-12-10, a8's ruling) corrected the default end from the text, not from
+kore.k's answer.
 '''
 
 [[end]]
 open = ["kk:t396-ctor-attribute-alone"]
 
 [default_end]
-finals = ['Lblfound{}()']
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+under = "default"
+evidence = "argued"
