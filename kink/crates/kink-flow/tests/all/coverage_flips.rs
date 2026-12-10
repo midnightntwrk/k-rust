@@ -443,11 +443,12 @@ mod kink_tier {
             item(&document, "flip--halted+wake--I")["status"],
             "unreached"
         );
-        // The unplaced flip has the unreached flip's patch, but runs, and no program tells its
-        // mutant apart.
+        // The unplaced flip has the unreached flip's patch: its guard occurrences are unplaced,
+        // so it enters the kill search, where sound agreement pruning proves every program agrees
+        // with 0 live runs.
         let runs = item(&document, "flip--halted+wake--I-unplaced");
         assert_eq!(runs["status"], "undistinguished", "{runs:#}");
-        assert!(runs["live_runs"].as_u64().unwrap() >= 1, "{runs:#}");
+        assert_eq!(runs["live_runs"].as_u64().unwrap(), 0, "{runs:#}");
         assert!(
             runs["occurrences"]
                 .as_array()

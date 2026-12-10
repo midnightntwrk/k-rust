@@ -469,6 +469,22 @@ impl<T: Item<Summary = ItemSummary> + ItemTerms> Items<T> {
     /// ancestors, `O(f log n)` nodes; a sequence whose every item has the flag costs one look
     /// at its root.
     pub(crate) fn lacking(&self, flag: Flag) -> impl Iterator<Item = &T> {
+        if flag == Flag::CeilFree
+            && crate::coverage::collecting_any()
+            && self
+                .0
+                .summary()
+                .is_some_and(|summary| summary.extra.has_ceil_free_uses_computed())
+        {
+            for item in self.iter() {
+                item.every_term(|term| {
+                    if term.attributes().ceil_free && term.attributes().ceil_free_uses_computed {
+                        term.note_ceil_free_trusted();
+                    }
+                    true
+                });
+            }
+        }
         self.0
             .summary()
             .is_some_and(|summary| !summary.extra.holds(flag))
@@ -767,7 +783,7 @@ impl<T> FusedIterator for IntoIter<T> {}
 
 /// A flag of [`TermAttributes`](super::TermAttributes) that holds of a collection term only if
 /// it holds of each of its items; an [`ItemSummary`] counts the items failing each.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Flag {
     Evaluated,
     ValueClaimed,
@@ -848,6 +864,7 @@ pub(crate) struct ItemSummary {
     reading_float: Any,
     rigidity_reading: Any,
     element_value_reading: Any,
+    ceil_free_uses_computed: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
     /// What the constructor-like keys hold together ([`TextSeparation`]); a key that is not
@@ -888,6 +905,9 @@ impl ItemSummary {
             element_value_reading: Any(terms
                 .iter()
                 .any(|term| term.attributes().element_value_reading)),
+            ceil_free_uses_computed: Any(terms
+                .iter()
+                .any(|term| term.attributes().ceil_free_uses_computed)),
             k_cells: Saturating::of(
                 terms
                     .iter()
@@ -970,6 +990,12 @@ impl ItemSummary {
         self.element_value_reading.0
     }
 
+    /// Whether some item term is `ceil_free` using a non-constructor symbol's `!owes_definedness`
+    /// claim (`TermAttributes::ceil_free_uses_computed`).
+    pub(crate) fn has_ceil_free_uses_computed(&self) -> bool {
+        self.ceil_free_uses_computed.0
+    }
+
     /// The `k_cells` attributes of the item terms, summed and saturated at 2.
     pub(crate) fn k_cells(&self) -> u8 {
         u8::try_from(self.k_cells.get()).expect("a count saturated at 2")
@@ -1014,6 +1040,7 @@ impl Summary for ItemSummary {
             reading_float: Any::identity(),
             rigidity_reading: Any::identity(),
             element_value_reading: Any::identity(),
+            ceil_free_uses_computed: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
             constructor_like_text: TextSeparation::NONE,
@@ -1035,6 +1062,9 @@ impl Summary for ItemSummary {
             element_value_reading: self
                 .element_value_reading
                 .combine(&right.element_value_reading),
+            ceil_free_uses_computed: self
+                .ceil_free_uses_computed
+                .combine(&right.ceil_free_uses_computed),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
             constructor_like_text: self.constructor_like_text.with(right.constructor_like_text),

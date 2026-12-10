@@ -638,6 +638,12 @@ pub struct RunCoverage {
     /// Every run that collects coverage reports them, whatever its depth; empty where it holds
     /// none. Defined by the reports the run made, so it can miss an edge and never invents one.
     pub equation_edges: BTreeSet<(String, String)>,
+    /// Axioms matched or applied inside speculative same-priority tie checks (`note_tie`) or
+    /// SMT summaries, kept apart from `matched`/`applied`.
+    pub tie_matched: BTreeSet<String>,
+    /// Non-constructor symbols whose `total`/`functional` definedness/one-value claim the run
+    /// relied on (or that appeared irreducible in final leaves).
+    pub definedness_trusted: BTreeSet<String>,
 }
 
 impl RunCoverage {
@@ -663,6 +669,8 @@ impl RunCoverage {
                 .into_iter()
                 .map(|edge| (edge.parent, edge.child))
                 .collect(),
+            tie_matched: output.tie_matched.into_iter().collect(),
+            definedness_trusted: output.definedness_trusted.into_iter().collect(),
         }
     }
 }

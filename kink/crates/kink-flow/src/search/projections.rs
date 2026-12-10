@@ -216,6 +216,7 @@ fn observation_verdict_of(
 pub(super) enum Executed<'r> {
     Cached(&'r OutcomeRecord),
     Live(&'r TestRun, Option<&'r TestEvidence>),
+    Pruned,
 }
 
 /// What [`Search::project_row`] judges a row's projections from: O (`order`, corpus order),
@@ -508,7 +509,7 @@ fn note_stopped(stopped: &mut BTreeSet<usize>, sources: &[&(usize, Executed<'_>)
             Executed::Live(TestRun::Compared(outcomes), _) => {
                 outcomes.contains(&OracleOutcome::Timeout)
             }
-            Executed::Cached(_) => false,
+            Executed::Cached(_) | Executed::Pruned => false,
         };
         if clock {
             stopped.insert(*c);
@@ -539,7 +540,7 @@ pub(super) fn note_stopped_past(stopped: &mut BTreeSet<usize>, sources: &[&(usiz
                         })
                 })
             }
-            Executed::Live(_, None) | Executed::Cached(_) => false,
+            Executed::Live(_, None) | Executed::Cached(_) | Executed::Pruned => false,
         };
         if clock {
             stopped.insert(*c);
@@ -668,7 +669,7 @@ impl Search<'_, '_> {
         };
         let domains = self.domains(listed, input.order);
         let mut judged = vec![BTreeMap::<usize, Verdict>::new(); listed.len()];
-        let named = self.judge_all(
+        let mut named = self.judge_all(
             projected,
             listed,
             &domains,
@@ -676,6 +677,11 @@ impl Search<'_, '_> {
             input.identity,
             &mut judged,
         );
+        let mut pruned_for_projections: BTreeSet<usize> = input
+            .executed
+            .iter()
+            .filter_map(|(c, exec)| matches!(exec, Executed::Pruned).then_some(*c))
+            .collect();
         self.prejudge(listed, &domains, &mut judged);
         // The programs whose run on the mutant the clock stopped, among those judged.
         let mut stopped = BTreeSet::new();
@@ -694,6 +700,9 @@ impl Search<'_, '_> {
         let mut slice_cap = 1usize;
         let mut slice_index = 0usize;
         let mut proj_done = 0usize;
+        // `None`: not yet admitted; `Some(None)`: admitted ineligible/refused; `Some(Some(plan))`:
+        // eligible prune plan kept across all rounds (e.g. when round 1 only asks `Alone(k)`).
+        let mut prune_plan: Option<Option<kink_campaign::PrunePlan>> = None;
         loop {
             if mutation_level {
                 break;
@@ -714,6 +723,70 @@ impl Search<'_, '_> {
             let Some(generation) = generation else {
                 break;
             };
+            if prune_plan.is_none()
+                && self.mode != RunMode::Verify
+                && self.starts.is_empty()
+                && self.grammar.is_none()
+                && !self.in_grammar
+            {
+                let mut search_learned = false;
+                let admitted = match self.admit_mutant(generation) {
+                    Ok(kink_campaign::AdmittedMutant::Admitted {
+                        prune_plan: plan,
+                        ground_witness,
+                        ..
+                    }) => {
+                        if search.is_none()
+                            && let Ok(authors) = self.spec.validator.baseline_rule_authors()
+                        {
+                            let w = EditWitness::of(&ground_witness, &authors);
+                            search = Some(self.search_order(input.order, &w, input.target));
+                            search_learned = true;
+                        }
+                        plan.is_eligible().then_some(plan)
+                    }
+                    _ => None,
+                };
+                prune_plan = Some(admitted);
+                if search_learned {
+                    // Recompute `round` under the newly learned canonical `search` order (e.g.
+                    // resolving `ProjectionNeed::Order(first)` without a redundant live call).
+                    continue;
+                }
+            }
+            if let Some(Some(plan)) = &prune_plan {
+                let needed: BTreeSet<usize> = round.programs.iter().copied().collect();
+                let pruned_extra = input
+                    .order
+                    .iter()
+                    .copied()
+                    .filter(|c| {
+                        needed.contains(c)
+                            && !read.contains(c)
+                            && !extra.iter().any(|(e, _)| e == c)
+                            && !pruned_for_projections.contains(c)
+                            && !live.iter().any(|(l, _)| l == c)
+                    })
+                    .filter(|&c| self.candidates[c].pruned_by(plan))
+                    .map(|c| (c, Executed::Pruned))
+                    .collect::<Vec<_>>();
+                if !pruned_extra.is_empty() {
+                    pruned_for_projections.extend(pruned_extra.iter().map(|(c, _)| *c));
+                    let refs = pruned_extra.iter().collect::<Vec<_>>();
+                    let extra_named = self.judge_all(
+                        projected,
+                        listed,
+                        &domains,
+                        &refs,
+                        input.identity,
+                        &mut judged,
+                    );
+                    for (c, map) in extra_named {
+                        named.entry(c).or_default().extend(map);
+                    }
+                    continue;
+                }
+            }
             let ordered = search.is_some();
             let total_remaining = round.programs.len();
             let programs = if round.is_alone {
@@ -1007,20 +1080,38 @@ impl Search<'_, '_> {
                 }
             }
         }
-        // The records judged only for the projections, in the search order, then the calls'
-        // tests.
+        let row_executed: BTreeSet<usize> = row["executed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry["program"].as_str().and_then(|id| self.position(id)))
+            .collect();
+        let slots = self.slot_names();
+        // The records and pruned agreements judged only for the projections, in the search order,
+        // then the calls' tests.
         let mut entries = ids
             .iter()
-            .filter(|c| !mutation_level && !read.contains(c))
+            .filter(|_| !mutation_level)
             .filter(|c| !live.iter().any(|(again, _)| again == *c))
             .filter(|c| judged.iter().any(|verdicts| verdicts.contains_key(c)))
             .filter_map(|c| {
-                let (_, record) = input.records.iter().find(|(r, _)| r == c)?;
-                let mut entry = self.cached_entry(*c, record);
-                if let Some(names) = named.get(c) {
-                    entry["projections"] = names_value(names);
+                if !read.contains(c)
+                    && let Some((_, record)) = input.records.iter().find(|(r, _)| r == c)
+                {
+                    let mut entry = self.cached_entry(*c, record);
+                    if let Some(names) = named.get(c) {
+                        entry["projections"] = names_value(names);
+                    }
+                    return Some(entry);
                 }
-                Some(entry)
+                if pruned_for_projections.contains(c) && !row_executed.contains(c) {
+                    let mut entry = entries::pruned_entry(self.candidates[*c].id, &slots);
+                    if let Some(names) = named.get(c) {
+                        entry["projections"] = names_value(names);
+                    }
+                    return Some(entry);
+                }
+                None
             })
             .collect::<Vec<_>>();
         entries.extend(live.into_iter().map(|(_, entry)| entry));
@@ -1178,6 +1269,7 @@ impl Search<'_, '_> {
                     Executed::Live(run, evidence) => evidence.and_then(|evidence| {
                         MutantEnds::of_request(self.candidates[c].id, run, evidence)
                     }),
+                    Executed::Pruned => None,
                 };
                 self.waived_verdict_under(c, differs, ends.as_ref(), view)
                     == super::waived::WaivedVerdict::Kills
@@ -1326,7 +1418,7 @@ impl Search<'_, '_> {
                 request_of(*evidence, self.stops_of(c))
             }
             Executed::Cached(record) => record.request_for(self.stops_of(c)).cloned(),
-            Executed::Live(..) => None,
+            Executed::Live(..) | Executed::Pruned => None,
         };
         let Some(request) = request else {
             return Some(verdict);
@@ -1381,6 +1473,34 @@ impl Search<'_, '_> {
                 Some(Verdict::of_run(outcomes))
             }
             (Judge::Run, Executed::Cached(record)) => Some(Verdict::of_run(&record.slots)),
+            (Judge::Run, Executed::Pruned) | (Judge::Flow(_), Executed::Pruned) => {
+                Some(Verdict::Agree)
+            }
+            (Judge::Accepts, Executed::Pruned) => {
+                let baseline = projected::baseline_acceptance(
+                    &self.rows[self.candidates[c].index].row,
+                    self.finished.get(),
+                );
+                Some(match baseline {
+                    crate::compare::Acceptance::NotCompared(reason) => {
+                        Verdict::Unknown(projected::unknown_reason(&reason))
+                    }
+                    _ => Verdict::Agree,
+                })
+            }
+            (Judge::Count(count), Executed::Pruned) => {
+                let baseline = self.rows[self.candidates[c].index]
+                    .record
+                    .as_ref()
+                    .ok_or_else(|| {
+                        "the baseline's run of the program has no result record".to_owned()
+                    })
+                    .and_then(|record| crate::metric::definition_value(count, record));
+                Some(match baseline {
+                    Ok(_) => Verdict::Agree,
+                    Err(reason) => Verdict::Unknown(reason),
+                })
+            }
             (Judge::Accepts, Executed::Live(run @ TestRun::Compared(_), evidence)) => self
                 .accepts_verdict(c, || {
                     evidence

@@ -965,6 +965,39 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow().shared_mutant_loads()
     }
 
+    /// Drops cached mutant loads from this runner's session (called at the end of a mutation so
+    /// prepared mutant definitions do not accumulate in RAM across a campaign).
+    pub(crate) fn drop_mutant_loads(&self) {
+        self.session.borrow_mut().drop_mutant_loads();
+    }
+
+    /// Adds shared immutable mutant loads into this runner's session (for reusing a lead's
+    /// prepared mutant inside `admit_mutant`).
+    pub(crate) fn push_shared_mutant_loads(
+        &self,
+        loads: Vec<std::sync::Arc<kink_campaign::PreparedMutant>>,
+    ) {
+        if loads.is_empty() {
+            return;
+        }
+        let mut session = self.session.borrow_mut();
+        let mut existing = session.shared_mutant_loads();
+        for load in loads {
+            if !existing
+                .iter()
+                .any(|held| std::sync::Arc::ptr_eq(held, &load))
+            {
+                existing.push(load);
+            }
+        }
+        // Replace via `with_shared_mutant_loads` using a temporary swap? No — just take/replace.
+        let taken = std::mem::replace(
+            &mut *session,
+            BaselineSession::new(&self.spec.validator),
+        );
+        *session = taken.with_shared_mutant_loads(existing);
+    }
+
     /// Drops every mutant run this runner's session was given; returns the programs they were
     /// of, in the order they were taken.
     pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {
@@ -1232,6 +1265,39 @@ impl<'a> BaselineRunner<'a> {
             &mut self.session.borrow_mut(),
             first,
             starts,
+        )
+    }
+
+    /// Admits a single mutant in this runner's session without executing any tests: compiles,
+    /// validates, checks equivalence/claims/confluence/consistency, resolves `[stop]`/`[observe]`
+    /// on the mutant, computes its [`kink_campaign::PrunePlan`], and caches the prepared mutant
+    /// load in the session so any following `call_ordered` reuses it with zero double-loading.
+    pub fn admit_mutant(
+        &self,
+        generation: &CandidateGeneration<'_>,
+        options: &CampaignOptions,
+    ) -> Result<kink_campaign::AdmittedMutant, CampaignFailure> {
+        let mut options = options.clone();
+        options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
+        options.run.smt_resource_limit = self.smt_resource_limit;
+        options.run.stop = self.stop;
+        options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
+        let campaign = Campaign {
+            validator: &self.spec.validator,
+            module: &self.module,
+            observation: &[],
+            classify: &classify,
+            tickets: None,
+            tests: &[],
+            budget: self.budget,
+        };
+        kink_campaign::admit_mutant_session(
+            &campaign,
+            generation,
+            &options,
+            &mut self.session.borrow_mut(),
         )
     }
 
@@ -2524,6 +2590,10 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
                 ])
             })
             .collect::<Vec<_>>(),
+        "tie_matched": sentences(&coverage.tie_matched_sentences),
+        "tie_matched_unmapped": !coverage.tie_matched_unmapped.is_empty(),
+        "definedness_trusted": coverage.definedness_trusted,
+        "has_short_circuit_readings": coverage.has_short_circuit_readings,
     })
 }
 
@@ -2843,6 +2913,74 @@ fn verify_record(record: &Value, result: &ProgramResult) -> Vec<String> {
             "undefined_steps: cached {undefined}, now {}",
             result.undefined_steps
         ));
+    }
+    let cached_has_cov = record.get("coverage").is_some_and(|v| !v.is_null());
+    if cached_has_cov != result.coverage.is_some() {
+        differences.push(format!(
+            "coverage: cached {}, now {}",
+            if cached_has_cov { "present" } else { "null" },
+            if result.coverage.is_some() {
+                "present"
+            } else {
+                "null"
+            },
+        ));
+    }
+    if let Some(cov) = &result.coverage {
+        let decode_sentences = |key: &str| -> Option<BTreeSet<(String, u64)>> {
+            let arr = record["coverage"].get(key)?.as_array()?;
+            let mut set = BTreeSet::new();
+            for sentence in arr {
+                set.insert((
+                    sentence["module"].as_str()?.to_owned(),
+                    sentence["index"].as_u64()?,
+                ));
+            }
+            Some(set)
+        };
+        if record["coverage"]["complete"].as_bool() != Some(cov.complete) {
+            differences.push(format!(
+                "coverage.complete: cached {}, now {}",
+                record["coverage"]["complete"], cov.complete
+            ));
+        }
+        let now_sentences: BTreeSet<(String, u64)> = cov
+            .sentences
+            .iter()
+            .map(|s| (s.module.clone(), u64::from(s.index)))
+            .collect();
+        if decode_sentences("sentences").as_ref() != Some(&now_sentences) {
+            differences.push("coverage.sentences differs from live run".into());
+        }
+        let now_tie: BTreeSet<(String, u64)> = cov
+            .tie_matched_sentences
+            .iter()
+            .map(|s| (s.module.clone(), u64::from(s.index)))
+            .collect();
+        if decode_sentences("tie_matched").as_ref() != Some(&now_tie) {
+            differences.push("coverage.tie_matched differs from live run".into());
+        }
+        let cached_unmapped = record["coverage"]["tie_matched_unmapped"].as_bool();
+        let now_unmapped = !cov.tie_matched_unmapped.is_empty();
+        if cached_unmapped != Some(now_unmapped) {
+            differences.push(format!(
+                "tie_matched_unmapped: cached {cached_unmapped:?}, now {now_unmapped}"
+            ));
+        }
+        let now_trusted = json!(cov.definedness_trusted);
+        if record["coverage"]["definedness_trusted"] != now_trusted {
+            differences.push(format!(
+                "definedness_trusted: cached {}, now {now_trusted}",
+                record["coverage"]["definedness_trusted"]
+            ));
+        }
+        let cached_sc = record["coverage"]["has_short_circuit_readings"].as_bool();
+        if cached_sc != Some(cov.has_short_circuit_readings) {
+            differences.push(format!(
+                "has_short_circuit_readings: cached {cached_sc:?}, now {}",
+                cov.has_short_circuit_readings
+            ));
+        }
     }
     let now = result.run_sha256().map(|d| d.to_string());
     if stored_digest != now.as_deref() {
@@ -4804,5 +4942,78 @@ mod tests {
             "the record's end decodes to another pattern"
         );
         fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn verify_record_detects_corrupted_coverage_fields_used_by_agreement_pruning() {
+        let key = json!({"schema_version": RESULT_SCHEMA_VERSION, "program": "cov"});
+        let digest = payload_digest("test", b"spec");
+        let mut result = comparable(&deep_list(1));
+        result.coverage = Some(TestCoverage {
+            test_id: "cov".to_owned(),
+            complete: true,
+            rule_ids: BTreeSet::new(),
+            applied_ids: BTreeSet::new(),
+            sentences: BTreeSet::from([kink_patch::SentenceRef {
+                module: "M".to_owned(),
+                index: 2,
+            }]),
+            applied_sentences: BTreeSet::new(),
+            fired_sentences: BTreeSet::new(),
+            unmapped: BTreeMap::new(),
+            guards: BTreeMap::new(),
+            bindings: None,
+            strictness: kink_native::coverage::StrictnessCoverage::default(),
+            depth: 1,
+            windows: None,
+            equation_edges: BTreeSet::new(),
+            tie_matched_ids: BTreeSet::new(),
+            tie_matched_sentences: BTreeSet::from([kink_patch::SentenceRef {
+                module: "M".to_owned(),
+                index: 5,
+            }]),
+            tie_matched_unmapped: BTreeSet::new(),
+            definedness_trusted: BTreeSet::from(["Lblf".to_owned()]),
+            has_short_circuit_readings: false,
+        });
+        let base_cov = json!({
+            "complete": true,
+            "sentences": [{"module": "M", "index": 2}],
+            "tie_matched": [{"module": "M", "index": 5}],
+            "tie_matched_unmapped": false,
+            "definedness_trusted": ["Lblf"],
+            "has_short_circuit_readings": false,
+        });
+        let mut record = record_facts(&key, digest, "cov", &result, base_cov);
+        record["baseline"] = json!(result.baseline);
+        assert!(verify_record(&record, &result).is_empty());
+
+        let mut bad_complete = record.clone();
+        bad_complete["coverage"]["complete"] = json!(false);
+        assert!(
+            !verify_record(&bad_complete, &result).is_empty(),
+            "coverage.complete mismatch must be reported"
+        );
+
+        let mut bad_sentences = record.clone();
+        bad_sentences["coverage"]["sentences"] = json!([]);
+        assert!(
+            !verify_record(&bad_sentences, &result).is_empty(),
+            "coverage.sentences mismatch must be reported"
+        );
+
+        let mut bad_tie = record.clone();
+        bad_tie["coverage"]["tie_matched"] = json!([]);
+        assert!(
+            !verify_record(&bad_tie, &result).is_empty(),
+            "coverage.tie_matched mismatch must be reported"
+        );
+
+        let mut null_cov = record.clone();
+        null_cov["coverage"] = Value::Null;
+        assert!(
+            !verify_record(&null_cov, &result).is_empty(),
+            "missing coverage object must be reported"
+        );
     }
 }

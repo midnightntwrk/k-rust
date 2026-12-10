@@ -602,7 +602,7 @@ impl<'a> Probe<'a> {
         {
             return Some(Err(Refusal::Unspecified));
         }
-        if crate::coverage::collecting() {
+        if crate::coverage::collecting_any() {
             return Some(Err(Refusal::Coverage));
         }
         Some(Ok(Self {

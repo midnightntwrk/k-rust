@@ -938,6 +938,175 @@ pub struct SymbolAttributes {
     pub(crate) class_apart_from_injections: Arc<ClassApartness>,
 }
 
+/// Classification of the difference between two [`SymbolAttributes`] for agreement pruning.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SymbolAttrPruneDiff {
+    Identical,
+    DefinednessClaimOnly,
+    Other,
+}
+
+impl SymbolAttributes {
+    /// Exhaustive comparison of two `SymbolAttributes` for agreement-pruning eligibility:
+    /// - `Identical`: every attribute and load-time analysis field is equal.
+    /// - `DefinednessClaimOnly`: `self` (baseline) and `other` (mutant) are both `Function`
+    ///   symbols (`HeadRole::Function { .. }`) whose only attribute change is a **monotone
+    ///   weakening** of definedness / one-value claims (`Total -> Partial`, `total_with_function:
+    ///   true -> false`, `stated.one_value: true -> false`, `stated.one_value_instances` shrinking),
+    ///   while `functional_axiom_alone` and every role, algebraic, hook, SMT, overload, apartness,
+    ///   and unit-law field is equal. Strengthening is rejected because positive-only
+    ///   `definedness_trusted` instrumentation does not record when baseline saw `Partial` / owed
+    ///   definedness. `Plain` and `EquationHead` symbols are rejected because their one-value /
+    ///   rigidity readers do not emit `definedness_trusted`.
+    /// - `Other`: some non-definedness field differs, or a definedness claim was strengthened or
+    ///   changed on a non-function symbol (fail closed).
+    pub(crate) fn diff_for_prune(&self, other: &Self) -> SymbolAttrPruneDiff {
+        if self == other {
+            return SymbolAttrPruneDiff::Identical;
+        }
+        let Self {
+            symbol_type: st_a,
+            declared_constructor: dc_a,
+            anywhere: any_a,
+            declared_function: df_a,
+            binder: b_a,
+            injective: inj_a,
+            algebraic: alg_a,
+            macro_or_alias: moa_a,
+            has_evaluators: he_a,
+            smt: smt_a,
+            hook: hook_a,
+            collection: col_a,
+            result_collection: rcol_a,
+            stated: stated_a,
+            parted_constant_keywords: pck_a,
+            cell_collection_instance: cci_a,
+            overload_family: of_a,
+            overload_family_id: ofi_a,
+            overload_family_clean: ofc_a,
+            overload_family_clean_rests: ofcr_a,
+            overload_steps: os_a,
+            apart_from_injections: afi_a,
+            functional_axiom_alone: faa_a,
+            functional_constructor: fc_a,
+            total_with_function: twf_a,
+            injective_unequated: iu_a,
+            constructor_equated: ce_a,
+            equated_with_variable: ewv_a,
+            unit_law: ul_a,
+            t400_selected: t400s_a,
+            t400_functional: t400f_a,
+            one_element_by_unit_law: oebul_a,
+            array_constructor: ac_a,
+            anywhere_equated: ae_a,
+            written_function: wf_a,
+            anywhere_roots: ar_a,
+            class_apart_from_injections: cafi_a,
+        } = self;
+        let Self {
+            symbol_type: st_b,
+            declared_constructor: dc_b,
+            anywhere: any_b,
+            declared_function: df_b,
+            binder: b_b,
+            injective: inj_b,
+            algebraic: alg_b,
+            macro_or_alias: moa_b,
+            has_evaluators: he_b,
+            smt: smt_b,
+            hook: hook_b,
+            collection: col_b,
+            result_collection: rcol_b,
+            stated: stated_b,
+            parted_constant_keywords: pck_b,
+            cell_collection_instance: cci_b,
+            overload_family: of_b,
+            overload_family_id: ofi_b,
+            overload_family_clean: ofc_b,
+            overload_family_clean_rests: ofcr_b,
+            overload_steps: os_b,
+            apart_from_injections: afi_b,
+            functional_axiom_alone: faa_b,
+            functional_constructor: fc_b,
+            total_with_function: twf_b,
+            injective_unequated: iu_b,
+            constructor_equated: ce_b,
+            equated_with_variable: ewv_b,
+            unit_law: ul_b,
+            t400_selected: t400s_b,
+            t400_functional: t400f_b,
+            one_element_by_unit_law: oebul_b,
+            array_constructor: ac_b,
+            anywhere_equated: ae_b,
+            written_function: wf_b,
+            anywhere_roots: ar_b,
+            class_apart_from_injections: cafi_b,
+        } = other;
+        if !matches!(self.head_role(), HeadRole::Function { .. })
+            || self.head_role() != other.head_role()
+        {
+            return SymbolAttrPruneDiff::Other;
+        }
+        let symbol_type_ok = st_a == st_b
+            || matches!(
+                (st_a, st_b),
+                (
+                    SymbolType::Function(FunctionType::Total),
+                    SymbolType::Function(FunctionType::Partial)
+                )
+            );
+        let stated_ok = stated_a.one_way == stated_b.one_way
+            && stated_a.apart_from == stated_b.apart_from
+            && (stated_a.one_value || !stated_b.one_value)
+            && stated_b
+                .one_value_instances
+                .is_subset(&stated_a.one_value_instances);
+        let total_with_function_ok = *twf_a || !*twf_b;
+        if symbol_type_ok
+            && stated_ok
+            && faa_a == faa_b
+            && total_with_function_ok
+            && dc_a == dc_b
+            && any_a == any_b
+            && df_a == df_b
+            && b_a == b_b
+            && inj_a == inj_b
+            && alg_a == alg_b
+            && moa_a == moa_b
+            && he_a == he_b
+            && smt_a == smt_b
+            && hook_a == hook_b
+            && col_a == col_b
+            && rcol_a == rcol_b
+            && pck_a == pck_b
+            && cci_a == cci_b
+            && of_a == of_b
+            && ofi_a == ofi_b
+            && ofc_a == ofc_b
+            && ofcr_a == ofcr_b
+            && os_a == os_b
+            && afi_a == afi_b
+            && fc_a == fc_b
+            && iu_a == iu_b
+            && ce_a == ce_b
+            && ewv_a == ewv_b
+            && ul_a == ul_b
+            && t400s_a == t400s_b
+            && t400f_a == t400f_b
+            && oebul_a == oebul_b
+            && ac_a == ac_b
+            && ae_a == ae_b
+            && wf_a == wf_b
+            && ar_a == ar_b
+            && cafi_a == cafi_b
+        {
+            SymbolAttrPruneDiff::DefinednessClaimOnly
+        } else {
+            SymbolAttrPruneDiff::Other
+        }
+    }
+}
+
 /// An overload family of the definition ([`SymbolAttributes::overload_family_id`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) struct OverloadFamilyKey {
@@ -2129,6 +2298,15 @@ impl Hash for Symbol {
 }
 
 impl Symbol {
+    /// Record that the current run relied on this non-constructor symbol's definedness or
+    /// one-value claim (`total` / `functional`). No-op for constructors or outside coverage.
+    #[inline]
+    pub(crate) fn note_definedness_trusted(&self) {
+        if !self.attributes.is_constructed() && crate::coverage::collecting_any() {
+            crate::coverage::note_definedness_trusted(self.name.as_ref());
+        }
+    }
+
     /// True when the symbol's name is the well-known symbol's spelling.
     pub fn is(&self, symbol: WellKnownSymbol) -> bool {
         self.name.as_ref() == symbol.as_str()
@@ -2522,6 +2700,9 @@ pub struct TermAttributes {
     pub can_be_evaluated: bool,
     /// See [`TermAttributes::ceil_free`]; set only by `Term::allocate`, from the kind.
     ceil_free: bool,
+    /// Whether this `ceil_free` term (or some subterm of it) relies on a non-constructor symbol's
+    /// `!owes_definedness_at` claim (`total` / `functional`). Set only by `Term::allocate`.
+    pub(crate) ceil_free_uses_computed: bool,
     /// See [`TermAttributes::has_macro_or_alias`]; set only by `Term::allocate`, from the kind.
     has_macro_or_alias: bool,
     /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
@@ -2570,6 +2751,7 @@ impl Default for TermAttributes {
             concrete_after_normalization: false,
             can_be_evaluated: true,
             ceil_free: false,
+            ceil_free_uses_computed: false,
             has_macro_or_alias: false,
             hookless_literal: false,
             reading_float: false,
@@ -4392,33 +4574,284 @@ impl Term {
     /// walked, a collection's through its items' summaries (`Items::lacking`). Its `true` claims
     /// nothing by itself: the reader asks the reading where it uses it
     /// ([`with_one_side_defined`]).
+    /// Whether `definedness::ceil_term` of this term is empty, recording any non-constructor
+    /// symbols whose `!owes_definedness_at` claim justified that verdict into coverage telemetry.
+    #[inline]
+    pub(crate) fn ceil_free(&self) -> bool {
+        let attributes = self.attributes();
+        if attributes.ceil_free
+            && attributes.ceil_free_uses_computed
+            && crate::coverage::collecting_any()
+        {
+            self.note_ceil_free_trusted();
+        }
+        attributes.ceil_free
+    }
+
+    /// Structural equality between terms from two different loaded definitions (ignoring
+    /// `Symbol.attributes`, which `BackendDefinition::load_analysis_diff` verifies globally).
+    #[must_use]
+    pub fn eq_ignoring_symbol_attrs(&self, other: &Self) -> bool {
+        let mut stack = vec![(self, other)];
+        while let Some((a, b)) = stack.pop() {
+            if Arc::ptr_eq(&a.0, &b.0) {
+                continue;
+            }
+            if a.sort() != b.sort() {
+                return false;
+            }
+            match (a.kind(), b.kind()) {
+                (TermKind::And(al, ar), TermKind::And(bl, br)) => {
+                    stack.push((al, bl));
+                    stack.push((ar, br));
+                }
+                (
+                    TermKind::Application {
+                        symbol: sa,
+                        sort_arguments: sargs_a,
+                        arguments: args_a,
+                    },
+                    TermKind::Application {
+                        symbol: sb,
+                        sort_arguments: sargs_b,
+                        arguments: args_b,
+                    },
+                ) => {
+                    if sa.name != sb.name
+                        || sa.sort_variables != sb.sort_variables
+                        || sa.argument_sorts != sb.argument_sorts
+                        || sa.result_sort != sb.result_sort
+                        || sargs_a != sargs_b
+                        || args_a.len() != args_b.len()
+                    {
+                        return false;
+                    }
+                    stack.extend(args_a.iter().zip(args_b.iter()));
+                }
+                (
+                    TermKind::DomainValue {
+                        sort: sa,
+                        value: va,
+                    },
+                    TermKind::DomainValue {
+                        sort: sb,
+                        value: vb,
+                    },
+                ) => {
+                    if sa != sb || va != vb {
+                        return false;
+                    }
+                }
+                (TermKind::Variable(va), TermKind::Variable(vb)) => {
+                    if va != vb {
+                        return false;
+                    }
+                }
+                (
+                    TermKind::Injection {
+                        source: sa,
+                        target: ta,
+                        term: inner_a,
+                    },
+                    TermKind::Injection {
+                        source: sb,
+                        target: tb,
+                        term: inner_b,
+                    },
+                ) => {
+                    if sa != sb || ta != tb {
+                        return false;
+                    }
+                    stack.push((inner_a, inner_b));
+                }
+                (
+                    TermKind::Map {
+                        definition: da,
+                        entries: ea,
+                        rest: ra,
+                    },
+                    TermKind::Map {
+                        definition: db,
+                        entries: eb,
+                        rest: rb,
+                    },
+                ) => {
+                    if da != db || ea.len() != eb.len() || ra.is_some() != rb.is_some() {
+                        return false;
+                    }
+                    for ((ka, va), (kb, vb)) in ea.iter().zip(eb.iter()) {
+                        stack.push((ka, kb));
+                        stack.push((va, vb));
+                    }
+                    if let (Some(ra), Some(rb)) = (ra, rb) {
+                        stack.push((ra, rb));
+                    }
+                }
+                (
+                    TermKind::List {
+                        definition: da,
+                        heads: ha,
+                        rest: ra,
+                    },
+                    TermKind::List {
+                        definition: db,
+                        heads: hb,
+                        rest: rb,
+                    },
+                ) => {
+                    if da != db || ha.len() != hb.len() || ra.is_some() != rb.is_some() {
+                        return false;
+                    }
+                    stack.extend(ha.iter().zip(hb.iter()));
+                    if let (Some((ma, ta)), Some((mb, tb))) = (ra, rb) {
+                        if ta.len() != tb.len() {
+                            return false;
+                        }
+                        stack.push((ma, mb));
+                        stack.extend(ta.iter().zip(tb.iter()));
+                    }
+                }
+                (
+                    TermKind::Set {
+                        definition: da,
+                        elements: ea,
+                        rest: ra,
+                    },
+                    TermKind::Set {
+                        definition: db,
+                        elements: eb,
+                        rest: rb,
+                    },
+                ) => {
+                    if da != db || ea.len() != eb.len() || ra.is_some() != rb.is_some() {
+                        return false;
+                    }
+                    stack.extend(ea.iter().zip(eb.iter()));
+                    if let (Some(ra), Some(rb)) = (ra, rb) {
+                        stack.push((ra, rb));
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    /// Walk subterms marked `ceil_free_uses_computed` iteratively (with DAG node deduplication)
+    /// and record every non-constructor symbol whose `!owes_definedness_at` claim contributed to
+    /// `ceil_free`.
+    #[inline(never)]
+    pub(crate) fn note_ceil_free_trusted(&self) {
+        if !self.attributes().ceil_free_uses_computed {
+            return;
+        }
+        let mut stack = vec![self];
+        let mut visited = rustc_hash::FxHashSet::default();
+        while let Some(term) = stack.pop() {
+            if !term.attributes().ceil_free_uses_computed
+                || !visited.insert(term.node_address())
+            {
+                continue;
+            }
+            match term.kind() {
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    arguments,
+                } => {
+                    if !symbol.attributes.is_constructed()
+                        && !symbol.attributes.owes_definedness_at(sort_arguments)
+                    {
+                        crate::coverage::note_definedness_trusted(symbol.name.as_ref());
+                    }
+                    stack.extend(arguments.iter());
+                }
+                TermKind::And(left, right) => {
+                    stack.push(left);
+                    stack.push(right);
+                }
+                TermKind::Injection { term, .. } => stack.push(term),
+                TermKind::Map { entries, rest, .. } => {
+                    if entries.summary().extra.has_ceil_free_uses_computed() {
+                        for (key, value) in entries.iter() {
+                            stack.push(key);
+                            stack.push(value);
+                        }
+                    }
+                    if let Some(rest) = rest {
+                        stack.push(rest);
+                    }
+                }
+                TermKind::List { heads, rest, .. } => {
+                    if heads.summary().extra.has_ceil_free_uses_computed() {
+                        stack.extend(heads.iter());
+                    }
+                    if let Some((middle, tails)) = rest {
+                        stack.push(middle);
+                        if tails.summary().extra.has_ceil_free_uses_computed() {
+                            stack.extend(tails.iter());
+                        }
+                    }
+                }
+                TermKind::Set { elements, rest, .. } => {
+                    if elements.summary().extra.has_ceil_free_uses_computed() {
+                        stack.extend(elements.iter());
+                    }
+                    if let Some(rest) = rest {
+                        stack.push(rest);
+                    }
+                }
+                TermKind::DomainValue { .. } | TermKind::Variable(_) => {}
+            }
+        }
+    }
+
     #[must_use]
     pub(crate) fn ceil_free_under_functional_axiom(&self) -> bool {
         let defined = Self::ceil_free_under_functional_axiom;
-        self.attributes().ceil_free()
+        self.ceil_free()
             || match self.kind() {
                 TermKind::Application {
                     symbol,
                     sort_arguments,
                     arguments,
                 } => {
-                    (!symbol.attributes.owes_definedness_at(sort_arguments)
+                    let ok = (!symbol.attributes.owes_definedness_at(sort_arguments)
                         || symbol
                             .attributes
                             .one_value_rests_on_functional_axiom_at(sort_arguments))
-                        && arguments.iter().all(defined)
+                        && arguments.iter().all(defined);
+                    if ok {
+                        symbol.note_definedness_trusted();
+                    }
+                    ok
                 }
                 TermKind::Injection { term, .. } => defined(term),
                 TermKind::List { heads, rest, .. } => {
-                    element_open_point(self.kind()).is_none()
+                    let ok = element_open_point(self.kind()).is_none()
                         && heads.lacking(Flag::CeilFree).all(defined)
                         && rest.as_ref().is_none_or(|(middle, tails)| {
                             defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
-                        })
+                        });
+                    if ok && crate::coverage::collecting_any() {
+                        if heads.summary().extra.has_ceil_free_uses_computed() {
+                            for item in heads.iter() {
+                                item.note_ceil_free_trusted();
+                            }
+                        }
+                        if let Some((_, tails)) = rest
+                            && tails.summary().extra.has_ceil_free_uses_computed()
+                        {
+                            for item in tails.iter() {
+                                item.note_ceil_free_trusted();
+                            }
+                        }
+                    }
+                    ok
                 }
                 TermKind::Map { entries, rest, .. } => {
                     let summary = entries.summary();
-                    rest.is_none()
+                    let ok = rest.is_none()
                         && element_open_point(self.kind()).is_none()
                         && (entries.len() < 2
                             || (summary.extra.keys_share_one_header()
@@ -4426,17 +4859,36 @@ impl Term {
                                 && !summary.extra.holds_hookless_key()))
                         && entries
                             .lacking(Flag::CeilFree)
-                            .all(|(key, value)| defined(key) && defined(value))
+                            .all(|(key, value)| defined(key) && defined(value));
+                    if ok
+                        && crate::coverage::collecting_any()
+                        && summary.extra.has_ceil_free_uses_computed()
+                    {
+                        for (key, value) in entries.iter() {
+                            key.note_ceil_free_trusted();
+                            value.note_ceil_free_trusted();
+                        }
+                    }
+                    ok
                 }
                 TermKind::Set { elements, rest, .. } => {
                     let summary = elements.summary();
-                    rest.is_none()
+                    let ok = rest.is_none()
                         && element_open_point(self.kind()).is_none()
                         && (elements.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
                                 && !summary.extra.holds_hookless_key()))
-                        && elements.lacking(Flag::CeilFree).all(defined)
+                        && elements.lacking(Flag::CeilFree).all(defined);
+                    if ok
+                        && crate::coverage::collecting_any()
+                        && summary.extra.has_ceil_free_uses_computed()
+                    {
+                        for item in elements.iter() {
+                            item.note_ceil_free_trusted();
+                        }
+                    }
+                    ok
                 }
                 TermKind::And(left, right) => {
                     defined(left)
@@ -4466,7 +4918,7 @@ impl Term {
     pub(crate) fn ceil_free_under_hook_carries(&self) -> bool {
         let defined = Self::ceil_free_under_hook_carries;
         let attributes = self.attributes();
-        attributes.ceil_free()
+        self.ceil_free()
             || attributes.element_value_reading
                 && match self.kind() {
                     TermKind::Application {
@@ -4474,35 +4926,73 @@ impl Term {
                         sort_arguments,
                         arguments,
                     } => {
-                        !symbol.attributes.owes_definedness_at(sort_arguments)
-                            && arguments.iter().all(defined)
+                        let ok = !symbol.attributes.owes_definedness_at(sort_arguments)
+                            && arguments.iter().all(defined);
+                        if ok {
+                            symbol.note_definedness_trusted();
+                        }
+                        ok
                     }
                     TermKind::Injection { term, .. } => defined(term),
                     TermKind::List { heads, rest, .. } => {
-                        heads.lacking(Flag::CeilFree).all(defined)
+                        let ok = heads.lacking(Flag::CeilFree).all(defined)
                             && rest.as_ref().is_none_or(|(middle, tails)| {
                                 defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
-                            })
+                            });
+                        if ok && crate::coverage::collecting_any() {
+                            if heads.summary().extra.has_ceil_free_uses_computed() {
+                                for item in heads.iter() {
+                                    item.note_ceil_free_trusted();
+                                }
+                            }
+                            if let Some((_, tails)) = rest
+                                && tails.summary().extra.has_ceil_free_uses_computed()
+                            {
+                                for item in tails.iter() {
+                                    item.note_ceil_free_trusted();
+                                }
+                            }
+                        }
+                        ok
                     }
                     TermKind::Map { entries, rest, .. } => {
                         let summary = entries.summary();
-                        rest.is_none()
+                        let ok = rest.is_none()
                             && (entries.len() < 2
                                 || (summary.extra.keys_share_one_header()
                                     && !summary.collision
                                     && !summary.extra.holds_reading_pair_key()))
                             && entries
                                 .lacking(Flag::CeilFree)
-                                .all(|(key, value)| defined(key) && defined(value))
+                                .all(|(key, value)| defined(key) && defined(value));
+                        if ok
+                            && crate::coverage::collecting_any()
+                            && summary.extra.has_ceil_free_uses_computed()
+                        {
+                            for (key, value) in entries.iter() {
+                                key.note_ceil_free_trusted();
+                                value.note_ceil_free_trusted();
+                            }
+                        }
+                        ok
                     }
                     TermKind::Set { elements, rest, .. } => {
                         let summary = elements.summary();
-                        rest.is_none()
+                        let ok = rest.is_none()
                             && (elements.len() < 2
                                 || (summary.extra.keys_share_one_header()
                                     && !summary.collision
                                     && !summary.extra.holds_reading_pair_key()))
-                            && elements.lacking(Flag::CeilFree).all(defined)
+                            && elements.lacking(Flag::CeilFree).all(defined);
+                        if ok
+                            && crate::coverage::collecting_any()
+                            && summary.extra.has_ceil_free_uses_computed()
+                        {
+                            for item in elements.iter() {
+                                item.note_ceil_free_trusted();
+                            }
+                        }
+                        ok
                     }
                     TermKind::And(left, right) => {
                         defined(left)
@@ -4736,6 +5226,7 @@ impl Term {
 /// immediate children's stored attributes.
 fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
+    attributes.ceil_free_uses_computed = attributes.ceil_free && ceil_free_uses_computed(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
     attributes.hookless_literal = holds_hookless_literal(kind);
     attributes.reading_float = holds_reading_float(kind);
@@ -4856,7 +5347,19 @@ pub(crate) fn immediate_children(kind: &TermKind) -> Vec<&Term> {
 /// summaries ([`Items::lacking`]), so the children that have the flag cost nothing: `O(f log n)`
 /// for `f` of `n` items lacking it, where `immediate_children` lists all `n`.
 pub(crate) fn children_lacking(kind: &TermKind, flag: Flag) -> Vec<&Term> {
-    let lacks = |term: &&Term| !flag.holds_of(term);
+    let lacks = |term: &&Term| {
+        if flag.holds_of(term) {
+            if flag == Flag::CeilFree
+                && term.attributes().ceil_free_uses_computed
+                && crate::coverage::collecting_any()
+            {
+                term.note_ceil_free_trusted();
+            }
+            false
+        } else {
+            true
+        }
+    };
     match kind {
         TermKind::Map { entries, rest, .. } => entries
             .lacking(flag)
@@ -4983,6 +5486,45 @@ fn ceil_free(kind: &TermKind) -> bool {
                 && (elements.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
     }
+}
+
+/// Whether a `ceil_free` node of this kind relies on any non-constructor symbol's
+/// `!owes_definedness_at` claim (`total` / `functional`).
+fn ceil_free_uses_computed(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.has_ceil_free_uses_computed()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().ceil_free_uses_computed
+                    || tails.summary().extra.has_ceil_free_uses_computed()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.has_ceil_free_uses_computed(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.has_ceil_free_uses_computed(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().ceil_free_uses_computed);
+    }
+    let own = matches!(
+        kind,
+        TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } if !symbol.attributes.is_constructed()
+            && !symbol.attributes.owes_definedness_at(sort_arguments)
+    );
+    fold_children(kind, own, |found, child| {
+        found || child.attributes().ceil_free_uses_computed
+    })
 }
 
 /// Fold `step` over the immediate subterms of a node with this kind, in the order
@@ -6326,7 +6868,7 @@ pub(crate) fn with_one_side_defined<T>(
     right: &Term,
     decide: impl FnOnce() -> Option<T>,
 ) -> Option<T> {
-    if left.attributes().ceil_free() || right.attributes().ceil_free() {
+    if left.ceil_free() || right.ceil_free() {
         return decide();
     }
     if !left.ceil_free_under_functional_axiom() && !right.ceil_free_under_functional_axiom() {
@@ -8584,7 +9126,7 @@ mod tests {
                     _ => unreachable!("a map or a set"),
                 };
                 assert_eq!(summary, shared, "{keys:?}");
-                assert_eq!(collection.attributes().ceil_free(), shared, "{keys:?}");
+                assert_eq!(collection.ceil_free(), shared, "{keys:?}");
             }
             // A repeated key keeps the header but not the attribute.
             let mut twice = keys.clone();
@@ -8595,7 +9137,7 @@ mod tests {
             };
             assert_eq!(elements.summary().extra.keys_share_one_header(), shared);
             assert!(elements.summary().collision);
-            assert!(!repeated.attributes().ceil_free(), "{keys:?}");
+            assert!(!repeated.ceil_free(), "{keys:?}");
         }
     }
 
@@ -8645,7 +9187,7 @@ mod tests {
                     .is_some_and(|key| matches!(key.kind(), TermKind::Application { .. }))
                 {
                     assert!(
-                        !collection.attributes().ceil_free(),
+                        !collection.ceil_free(),
                         "keys of two constructors share no header"
                     );
                 }
@@ -9087,7 +9629,7 @@ mod tests {
         assert_eq!(entries.len(), 3);
         assert!(entries.iter().is_sorted());
         assert_eq!(map.repeated_map_key(), Some(&one));
-        assert!(!map.attributes().ceil_free());
+        assert!(!map.ceil_free());
         assert!(!map.attributes().evaluated);
 
         let set_definition = Arc::new(SetDefinition {
@@ -9106,7 +9648,7 @@ mod tests {
         };
         // A repeated element is kept: set concatenation is nilpotent, so this set is bottom.
         assert_eq!(elements.to_vec(), [one.clone(), one.clone(), two]);
-        assert!(!set.attributes().ceil_free());
+        assert!(!set.ceil_free());
         assert_eq!(set.repeated_collection_key(), Some(&one));
         assert!(!set.attributes().evaluated);
         assert!(!set.attributes().constructor_like);
@@ -9389,7 +9931,7 @@ mod tests {
             panic!("an application: {:?}", agreeing.0);
         };
         assert!(matches!(arguments[0].kind(), TermKind::And(..)));
-        assert!(!arguments[0].attributes().ceil_free());
+        assert!(!arguments[0].ceil_free());
         assert!(arguments[0].ceil_free_under_functional_axiom());
         {
             let run = ReadingScope::enter(ReadingMode::Default);

@@ -64,6 +64,25 @@ pub(super) fn kill_differences<'a>(
 /// unless it agreed or distinguished the cause the runner's evidence and the session's leaf
 /// census give, and the session's timings: `wall_ms` (the mutant's run), `baseline_ms` (the
 /// program's live baseline run in this command) and `baseline_reused`.
+pub(super) fn pruned_entry(program: &str, slots: &[&str]) -> Value {
+    let slot_map = slots
+        .iter()
+        .map(|slot| ((*slot).to_owned(), json!({ "outcome": "agree" })))
+        .collect::<Map<String, Value>>();
+    json!({
+        "program": program,
+        "outcome": "agree",
+        "slots": slot_map,
+        "difference": null,
+        "cause": null,
+        "cached": false,
+        "pruned": true,
+        "wall_ms": null,
+        "baseline_ms": null,
+        "baseline_reused": null,
+    })
+}
+
 pub(super) fn executed_entries(
     live: &LiveCall,
     reader: &EndReader,

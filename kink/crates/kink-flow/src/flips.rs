@@ -581,7 +581,7 @@ pub fn fill_from_row(item: &mut Value, row: &Value) {
     item["live_runs"] = json!(
         executed
             .iter()
-            .filter(|entry| entry["cached"] != true)
+            .filter(|entry| entry["cached"] != true && entry["pruned"] != true)
             .count()
     );
     item["calls"] = json!(row["calls"].as_array().map_or(0, Vec::len));

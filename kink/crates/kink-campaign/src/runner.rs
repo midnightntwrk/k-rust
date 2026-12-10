@@ -1873,6 +1873,9 @@ struct StoredLoad {
     key: MutantLoadKey,
     sides: MutantSides,
     claims: Withdrawal,
+    /// Whether taking this load counts toward `loads_taken` (true for loads adopted from a
+    /// worker's lead call; false for loads created on the calling thread by `admit_mutant_session`).
+    count_as_taken: bool,
 }
 
 /// The shareable, immutable result of preparing a claim-free mutant ([`prepare_mutant`]): safe to
@@ -1892,7 +1895,48 @@ pub struct PreparedMutant {
     data: DataFacts,
     edit: CompiledEdit,
     ground_witness: CompiledEdit,
+    prune_plan: crate::selection::PrunePlan,
     claims: Withdrawal,
+}
+
+impl PreparedMutant {
+    /// Sound agreement-pruning plan computed when this mutant was prepared.
+    #[must_use]
+    pub fn prune_plan(&self) -> &crate::selection::PrunePlan {
+        &self.prune_plan
+    }
+
+    /// Compiled edit (`baseline` vs claim-free side).
+    #[must_use]
+    pub fn edit(&self) -> &CompiledEdit {
+        &self.edit
+    }
+
+    /// Compiled edit as a ground test witnesses it (`baseline` vs mutant as written when only
+    /// definedness claims were withdrawn).
+    #[must_use]
+    pub fn ground_witness(&self) -> &CompiledEdit {
+        &self.ground_witness
+    }
+
+    /// Claims withdrawn from this mutant.
+    #[must_use]
+    pub fn claims(&self) -> &Withdrawal {
+        &self.claims
+    }
+}
+
+/// Result of [`admit_mutant_session`]: either the mutant was admitted (and cached in the session
+/// for zero-double-load execution) or it was refused at mutant scope before running any test.
+pub enum AdmittedMutant {
+    Admitted {
+        claims: Withdrawal,
+        edit: CompiledEdit,
+        ground_witness: CompiledEdit,
+        prune_plan: crate::selection::PrunePlan,
+        prepared: Option<Arc<PreparedMutant>>,
+    },
+    Refused(Box<MutantRefusal>),
 }
 
 /// Every input of one mutant load ([`StoredLoad`]) besides the validator, its baseline and the
@@ -1904,6 +1948,7 @@ struct MutantLoadKey {
     budget: ExecutionBudget,
     solver: BackendOptions,
     declarations: bool,
+    has_step_observation: bool,
 }
 
 impl MutantLoadKey {
@@ -1919,6 +1964,7 @@ impl MutantLoadKey {
             budget: campaign.budget,
             solver: admission.solver,
             declarations: options.run.stop.when().is_some() || !options.run.observe.is_none(),
+            has_step_observation: !campaign.observation.is_empty(),
         }
     }
 }
@@ -2141,7 +2187,7 @@ impl<'v> BaselineSession<'v> {
             return 0;
         }
         let mut taken = 0;
-        for load in other.mutants.loads {
+        for mut load in other.mutants.loads {
             let digest = load.sides.runtime.digest;
             if other
                 .mutants
@@ -2160,6 +2206,7 @@ impl<'v> BaselineSession<'v> {
                 {
                     self.mutants.shared_loads.push(prepared);
                 }
+                load.count_as_taken = true;
                 self.mutants.loads.push(load);
             }
         }
@@ -2224,6 +2271,8 @@ impl<'v> BaselineSession<'v> {
     pub fn assuming(mut self, names: Vec<String>) -> Self {
         self.assume_joined = names;
         self.baseline_data = None;
+        self.mutants.loads.clear();
+        self.mutants.shared_loads.clear();
         self
     }
 
@@ -2921,7 +2970,126 @@ fn prepare_call(
     session: &mut BaselineSession<'_>,
     starts: &MutantStarts,
 ) -> Result<CallSetup, CampaignFailure> {
-    session.last_call = CallRecording::default();
+    prepare_call_inner(campaign, generations, options, session, starts, true)
+}
+
+/// Admits a single mutant in `session` without executing any tests: compiles, validates, checks
+/// equivalence/claims/confluence/consistency, resolves `[stop]`/`[observe]` on the mutant,
+/// computes its [`crate::selection::PrunePlan`], and stores the prepared load in `session` so any
+/// subsequent `run_campaign_multi_started` call reuses it without re-compiling or re-loading.
+pub fn admit_mutant_session(
+    campaign: &Campaign<'_>,
+    generation: &CandidateGeneration<'_>,
+    options: &CampaignOptions,
+    session: &mut BaselineSession<'_>,
+) -> Result<AdmittedMutant, CampaignFailure> {
+    let generations = std::slice::from_ref(generation);
+    let setup = prepare_call_inner(
+        campaign,
+        generations,
+        options,
+        session,
+        &MutantStarts::default(),
+        false,
+    )?;
+    let [candidate] = generation.candidates() else {
+        return Err(CampaignFailure::new(
+            CampaignFailureKind::InvalidDeclaration,
+            "admit_mutant_session expects a generation with exactly one candidate",
+        ));
+    };
+    let patch = &candidate.patch;
+    let load_key = MutantLoadKey::of(campaign, patch, &setup.admission, options);
+    let given = session
+        .mutants
+        .loads
+        .iter()
+        .position(|load| load.key == load_key)
+        .map(|at| {
+            let load = session.mutants.loads.remove(at);
+            (load.sides, load.claims, load.count_as_taken)
+        })
+        .or_else(|| {
+            let prepared = session
+                .mutants
+                .shared_loads
+                .iter()
+                .find(|load| load.key == load_key)
+                .cloned()?;
+            let sides = MutantSides::from_prepared(campaign, prepared, setup.admission.solver).ok()?;
+            let claims = sides
+                .prepared
+                .as_ref()
+                .expect("from_prepared keeps its prepared payload")
+                .claims
+                .clone();
+            Some((sides, claims, true))
+        });
+    let count_as_taken = given.as_ref().is_some_and(|(_, _, taken)| *taken);
+    let given = given.map(|(sides, claims, _)| (sides, claims));
+    match mutant_sides_given(
+        campaign,
+        patch,
+        &setup.baseline,
+        options,
+        &setup.admission,
+        setup.runtime.observe.clone(),
+        given,
+    ) {
+        Err(refusal) => Ok(AdmittedMutant::Refused(refusal)),
+        Ok((sides, claims)) => {
+            let edit = sides.edit.clone();
+            let ground_witness = sides.ground_witness.clone();
+            let prune_plan = sides.prune_plan.clone();
+            let prepared = sides.prepared.clone();
+            if MutantRuns::shareable(&sides.runtime) {
+                if session.mutants.keep
+                    && session.mutants.keep_load
+                    && let Some(prepared) = prepared.as_ref()
+                    && !session
+                        .mutants
+                        .shared_loads
+                        .iter()
+                        .any(|held| held.key == load_key)
+                {
+                    session.mutants.shared_loads.push(Arc::clone(prepared));
+                }
+                if !session
+                    .mutants
+                    .loads
+                    .iter()
+                    .any(|load| load.key == load_key)
+                {
+                    session.mutants.loads.push(StoredLoad {
+                        key: load_key,
+                        sides,
+                        claims: claims.clone(),
+                        count_as_taken,
+                    });
+                }
+            }
+            Ok(AdmittedMutant::Admitted {
+                claims,
+                edit,
+                ground_witness,
+                prune_plan,
+                prepared,
+            })
+        }
+    }
+}
+
+fn prepare_call_inner(
+    campaign: &Campaign<'_>,
+    generations: &[CandidateGeneration<'_>],
+    options: &CampaignOptions,
+    session: &mut BaselineSession<'_>,
+    starts: &MutantStarts,
+    require_tests: bool,
+) -> Result<CallSetup, CampaignFailure> {
+    if require_tests {
+        session.last_call = CallRecording::default();
+    }
     session.admit(campaign)?;
     if generations.is_empty() {
         return Err(CampaignFailure::new(
@@ -2941,7 +3109,9 @@ fn prepare_call(
                 + usize::from(options.run.determinacy),
         })
         .collect::<Vec<_>>();
-    check_manifest(&manifest)?;
+    if require_tests || !manifest.is_empty() {
+        check_manifest(&manifest)?;
+    }
     StepObservation::vocabulary_of(campaign.observation).map_err(|failure| {
         CampaignFailure::new(
             CampaignFailureKind::InvalidDeclaration,
@@ -4279,7 +4449,7 @@ fn run_mutant(
         .position(|load| load.key == load_key)
         .map(|at| {
             let load = mutants.loads.remove(at);
-            (load.sides, load.claims)
+            (load.sides, load.claims, load.count_as_taken)
         })
         .or_else(|| {
             let prepared = mutants
@@ -4294,11 +4464,12 @@ fn run_mutant(
                 .expect("from_prepared keeps its prepared payload")
                 .claims
                 .clone();
-            Some((sides, claims))
+            Some((sides, claims, true))
         });
-    if given.is_some() {
+    if given.as_ref().is_some_and(|(_, _, taken)| *taken) {
         mutants.loads_taken += 1;
     }
+    let given = given.map(|(sides, claims, _)| (sides, claims));
     match mutant_sides_given(
         campaign,
         patch,
@@ -4378,6 +4549,7 @@ fn run_mutant(
                     key: load_key,
                     sides,
                     claims: claims.clone(),
+                    count_as_taken: true,
                 });
             }
             MutantExecution {
@@ -4607,9 +4779,11 @@ fn prepare_mutant(
         budget: campaign.budget,
         solver: admission.solver,
         declarations,
+        has_step_observation: !campaign.observation.is_empty(),
     };
     let ClaimFreeMutant {
         side,
+        as_written,
         claims,
         data,
         ground_witness,
@@ -4647,6 +4821,36 @@ fn prepare_mutant(
     if tests::STACK_STOPPED_MUTANT_LOADS.with(std::cell::Cell::get) {
         runtime.exclusions.load_stack_stops += 1;
     }
+    let prune_plan = if MutantRuns::shareable(&runtime)
+        && let Some(authors) = baseline_authors.as_deref()
+        && let Ok(baseline_data) = admission.data.as_ref()
+        && let Ok((baseline_def, _)) = campaign.validator.baseline_definition(campaign.module)
+        && let Ok(baseline_reads) = campaign.validator.baseline_load_reads(
+            campaign.module,
+            admission.solver,
+            &baseline_def,
+        ) {
+        let as_written_ref = as_written.as_ref().unwrap_or(&side);
+        let has_observation = declarations || !campaign.observation.is_empty();
+        crate::selection::PrunePlan::of(
+            compiled_baseline,
+            as_written_ref,
+            &side,
+            authors,
+            &baseline_def,
+            &selected,
+            &baseline_reads.exclusions,
+            &runtime.exclusions,
+            &baseline_reads.freezers,
+            &runtime.freezers,
+            baseline_data,
+            &data,
+            &claims,
+            has_observation,
+        )
+    } else {
+        crate::selection::PrunePlan::Ineligible
+    };
     let prepared = MutantRuns::shareable(&runtime).then(|| {
         Arc::new(PreparedMutant {
             key: load_key,
@@ -4661,6 +4865,7 @@ fn prepare_mutant(
             data,
             edit: edit.clone(),
             ground_witness: ground_witness.clone(),
+            prune_plan: prune_plan.clone(),
             claims: claims.clone(),
         })
     });
@@ -4669,6 +4874,7 @@ fn prepare_mutant(
             runtime,
             edit,
             ground_witness,
+            prune_plan,
             prepared,
         },
         claims,
@@ -4694,6 +4900,9 @@ pub enum MutantStage {
 /// critical-pair check under the admission's names ([`claim_free_mutant`]).
 pub struct ClaimFreeMutant {
     pub side: ValidatedDefinition,
+    /// The mutant as written (before claim stripping) when claims were withdrawn; `None` when no
+    /// claims were withdrawn (in which case `side` is already the mutant as written).
+    pub as_written: Option<ValidatedDefinition>,
     pub claims: Withdrawal,
     /// The claim-free mutant's data facts, on the definition its runs execute on.
     pub data: DataFacts,
@@ -4800,8 +5009,8 @@ pub fn claim_free_mutant(
     }
     // The mutant as written is read once more before the claim-free side replaces it: for the
     // edit a ground test witnesses ([`CompiledEdit::for_ground_tests`]).
-    let (side, ground_witness) = match claims.patch() {
-        None => (side, None),
+    let (side, as_written, ground_witness) = match claims.patch() {
+        None => (side, None, None),
         Some(withdrawing) => match validator.validate(withdrawing) {
             Ok(withdrawn) => {
                 validate_representation(&withdrawn).map_err(|_| {
@@ -4814,7 +5023,7 @@ pub fn claim_free_mutant(
                     &claims,
                     baseline_authors.as_deref(),
                 );
-                (withdrawn, witness)
+                (withdrawn, Some(side), witness)
             }
             Err(_) => {
                 return Err(MutantRefusal::new(
@@ -4930,6 +5139,7 @@ pub fn claim_free_mutant(
     }
     Ok(ClaimFreeMutant {
         side,
+        as_written,
         claims,
         data,
         ground_witness,
@@ -5098,6 +5308,7 @@ struct MutantSides {
     runtime: Runtime,
     edit: CompiledEdit,
     ground_witness: CompiledEdit,
+    prune_plan: crate::selection::PrunePlan,
     prepared: Option<Arc<PreparedMutant>>,
 }
 
@@ -5114,10 +5325,12 @@ impl MutantSides {
         let runtime = Runtime::from_prepared(campaign, &prepared, solver)?;
         let edit = prepared.edit.clone();
         let ground_witness = prepared.ground_witness.clone();
+        let prune_plan = prepared.prune_plan.clone();
         Ok(Self {
             runtime,
             edit,
             ground_witness,
+            prune_plan,
             prepared: Some(prepared),
         })
     }
@@ -10302,6 +10515,7 @@ mod tests {
                     runtime: Runtime::prepare(&campaign, &total_side).unwrap_or_else(|_| panic!()),
                     ground_witness: edit.clone(),
                     edit,
+                    prune_plan: crate::selection::PrunePlan::Ineligible,
                     prepared: None,
                 };
                 let mut observations = BaselineObservations {

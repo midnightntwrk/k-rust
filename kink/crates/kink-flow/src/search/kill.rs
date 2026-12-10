@@ -362,6 +362,43 @@ impl Search<'_, '_> {
         // as its record does (step 7).
         let mut differences = BTreeMap::<String, Value>::new();
         let mut witness = None;
+        let mut admitted_claims: Option<Withdrawal> = None;
+        let mut pruned_set = BTreeSet::<usize>::new();
+        let mut pruned_list = Vec::<usize>::new();
+        let mut pruned_preferred = Vec::<usize>::new();
+        if self.starts.is_empty() && !self.in_grammar {
+            match self.admit_mutant(generation) {
+                Err(error) => return Some(self.corpus_error(row, error, &calls, executed)),
+                Ok(kink_campaign::AdmittedMutant::Refused(_)) => {
+                    // Refused at admission: leave unpruned so the live call reports the
+                    // canonical mutant-scope failure, diagnostics, calls, and projections.
+                }
+                Ok(kink_campaign::AdmittedMutant::Admitted {
+                    claims,
+                    ground_witness,
+                    prune_plan,
+                    ..
+                }) => {
+                    admitted_claims = Some(claims);
+                    if let Ok(authors) = self.spec.validator.baseline_rule_authors() {
+                        let w = EditWitness::of(&ground_witness, &authors);
+                        self.insert_witnesses(&mut row, &order, &w);
+                        if search_order.is_none() {
+                            search_order = Some(self.search_order(&order, &w, &target));
+                        }
+                        witness = Some(w);
+                    }
+                    if prune_plan.is_eligible() {
+                        for &c in &order {
+                            if !known(c) && self.candidates[c].pruned_by(&prune_plan) {
+                                pruned_set.insert(c);
+                                pruned_list.push(c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // The programs whose records and ends records the canonical call's slices wrote as each
         // finished ([`Search::kill_slices`]), by record key.
         let mut sliced = BTreeSet::<String>::new();
@@ -379,6 +416,17 @@ impl Search<'_, '_> {
                 break;
             }
             if known(k) {
+                continue;
+            }
+            if pruned_set.contains(&k) {
+                // Proven to agree without executing: record so `record_fields` reports
+                // `"no-longer-kills"` rather than `"not-run"`, and remember it so `judged`
+                // keeps `row["executed"]` and `projections` in sync even if a later program kills.
+                pruned_preferred.push(k);
+                executed.push(entries::pruned_entry(
+                    self.candidates[k].id,
+                    &self.slot_names(),
+                ));
                 continue;
             }
             // The preferred killer alone: no slice, but a heartbeat while it runs.
@@ -441,14 +489,16 @@ impl Search<'_, '_> {
             let live_order = order
                 .iter()
                 .copied()
-                .filter(|c| !known(*c))
+                .filter(|c| !known(*c) && !pruned_set.contains(c))
                 .filter(|c| match (&search_order, first_cached) {
                     (Some(search), Some(cut)) => search[..cut].contains(c),
                     _ => true,
                 })
                 .collect::<Vec<_>>();
             if live_order.is_empty() {
-                // Every program before the first cached kill in C is cached: it is the killer.
+                self.consume_lead_without_call();
+                // Every non-pruned program before the first cached kill in C is cached: it is the
+                // killer (if any).
                 killer = search_order
                     .as_ref()
                     .zip(first_cached)
@@ -525,10 +575,15 @@ impl Search<'_, '_> {
             }
         }
         // Step 5: the status of the assembled plan.
-        let (last_order, last, ..) = runs.last().expect("a live call");
-        let report = match self.assemble(&agree, Some((last_order, &last.plan))) {
+        let last_ref = runs.last();
+        let report = match self.assemble_with_pruned(
+            &agree,
+            &pruned_list,
+            last_ref.map(|(last_order, last, ..)| (last_order.as_slice(), &last.plan)),
+        ) {
             Ok(report) => report,
             Err(failure) => {
+                let last_order = last_ref.map_or(&[][..], |(o, ..)| o.as_slice());
                 let error = CorpusError {
                     reason: "outcome-conflict".into(),
                     detail: format!(
@@ -546,13 +601,12 @@ impl Search<'_, '_> {
                 return Some(self.corpus_error(row, error, &calls, executed));
             }
         };
+        let last_failure = runs.last().and_then(|(_, run, ..)| run.plan.mutant_failure);
         // The waived phase, once no counting program killed a mutant that ran
         // ([`Search::waived_kill`]): the fold is the counting programs' plan then the waived
         // programs' tests whose difference the ruling refutes too.
-        let waived = if self.waived_phase()
-            && last.plan.mutant_failure.is_none()
-            && report.status != MutantStatus::Killed
-        {
+        let counting_killed = report.status == MutantStatus::Killed;
+        let waived = if self.waived_phase() && last_failure.is_none() && !counting_killed {
             match self.waived_kill(Some(generation), identity) {
                 Ok(phase) => Some(phase),
                 Err(error) => return Some(self.corpus_error(row, error, &calls, executed)),
@@ -560,19 +614,23 @@ impl Search<'_, '_> {
         } else {
             None
         };
-        let (last_order, last, ..) = runs.last().expect("a live call");
         let report = match waived.as_ref().filter(|phase| phase.folds()) {
-            Some(phase) => {
-                let mut plan = last.plan.clone();
-                plan.tests.extend(phase.plan.tests.iter().cloned());
-                let order = last_order
-                    .iter()
-                    .chain(&phase.kept)
-                    .copied()
-                    .collect::<Vec<_>>();
-                self.assemble(&agree, Some((&order, &plan)))
-                    .expect("a live plan and the waived phase's tests form one plan")
-            }
+            Some(phase) => match runs.last() {
+                Some((last_order, last, ..)) => {
+                    let mut plan = last.plan.clone();
+                    plan.tests.extend(phase.plan.tests.iter().cloned());
+                    let order = last_order
+                        .iter()
+                        .chain(&phase.kept)
+                        .copied()
+                        .collect::<Vec<_>>();
+                    self.assemble_with_pruned(&agree, &pruned_list, Some((&order, &plan)))
+                        .expect("a live plan and the waived phase's tests form one plan")
+                }
+                None => self
+                    .assemble_with_pruned(&agree, &pruned_list, Some((&phase.kept, &phase.plan)))
+                    .expect("pruned agreements and the waived phase's tests form one plan"),
+            },
             None => report,
         };
         if killer.is_none() && report.status == MutantStatus::Killed {
@@ -593,19 +651,36 @@ impl Search<'_, '_> {
                 &mut opens,
             );
         }
-        if last.plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) && !agree.is_empty()
-        {
+        if last_failure == Some(MutantScopeFailure::Infrastructure) && !agree.is_empty() {
             // `assemble` left the cached records out of the plan (flow F-16): they leave the
             // row and the counts too, so the row is the cold call's.
             self.stats.programs_from_cache -= agree.len();
             executed.retain(|entry| entry["cached"] != true);
         }
-        if let Some(detail) = infrastructure_detail(last) {
-            row.insert("detail".into(), json!(detail));
+        if last_failure.is_some() {
+            executed.retain(|entry| entry["pruned"] != true);
+        } else if !counting_killed && !pruned_list.is_empty() {
+            let slots = self.slot_names();
+            for &c in &pruned_list {
+                let id = self.candidates[c].id;
+                if !executed.iter().any(|entry| entry["program"] == id) {
+                    executed.push(entries::pruned_entry(id, &slots));
+                }
+            }
         }
-        let reason = last
-            .plan
-            .mutant_failure
+        if let Some((_, last, ..)) = runs.last() {
+            if let Some(detail) = infrastructure_detail(last) {
+                row.insert("detail".into(), json!(detail));
+            }
+            verdict_claims(&mut row, &last.plan.claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
+        } else if let Some(claims) = &admitted_claims {
+            verdict_claims(&mut row, claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
+        }
+        let reason = last_failure
             .map(|failure| kebab(&format!("{failure:?}")))
             .or_else(|| {
                 exclusion_reason(
@@ -616,9 +691,6 @@ impl Search<'_, '_> {
                 )
             })
             .or_else(|| open_reason(&report, &opens));
-        verdict_claims(&mut row, &last.plan.claims, |claims| {
-            claims_value(self.spec.validator.baseline(), claims)
-        });
         // Step 7: the records of the live calls. A program both calls ran has one record, the
         // second call's (the store keeps the last of equal program digests and counts each
         // program once). The canonical call's slices wrote theirs as each finished
@@ -656,17 +728,24 @@ impl Search<'_, '_> {
         let killer = killer.map(|k| self.candidates[k].id.to_owned());
         let calls = self.calls(&calls);
         let mut value = verdict_row(row, &report, None, killer, reason, source, calls, executed);
-        // The programs the status read: the valid records (unless the live call's
-        // infrastructure failure left them out of the plan), then each call's tests, a later
-        // call's replacing an earlier's.
-        let last_failure = runs.last().and_then(|(_, run, ..)| run.plan.mutant_failure);
+        // The programs the status read: the valid records and pruned agreements (unless the live
+        // call's infrastructure failure left them out of the plan), then each call's tests, a
+        // later call's replacing an earlier's.
         let mut judged = if last_failure == Some(MutantScopeFailure::Infrastructure) {
             Vec::new()
         } else {
-            agree
+            let mut items = agree
                 .iter()
                 .map(|(c, record)| (*c, Executed::Cached(record)))
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            if last_failure.is_none() {
+                if !counting_killed {
+                    items.extend(pruned_list.iter().map(|&c| (c, Executed::Pruned)));
+                } else {
+                    items.extend(pruned_preferred.iter().map(|&c| (c, Executed::Pruned)));
+                }
+            }
+            items
         };
         for (_, run, ..) in &runs {
             judged.extend(self.live_executed(run));
@@ -710,7 +789,7 @@ impl Search<'_, '_> {
         stored: Option<&EditWitness>,
         target: &EditTarget,
     ) -> (Value, bool) {
-        let live_order = order
+        let uncached = order
             .iter()
             .copied()
             .filter(|c| !cached.iter().any(|(a, _)| a == c))
@@ -730,8 +809,58 @@ impl Search<'_, '_> {
         self.stats.programs_from_cache += cached.len();
         let mut calls = Calls::new();
         let mut witness = None;
+        let mut admitted_claims: Option<Withdrawal> = None;
+        let mut pruned_list = Vec::<usize>::new();
+        let live_order = if !uncached.is_empty()
+            && self.starts.is_empty()
+            && !self.in_grammar
+            && let Some(generation) = generation
+        {
+            match self.admit_mutant(generation) {
+                Err(error) => return self.corpus_error(row, error, &calls, entries(executed)),
+                Ok(kink_campaign::AdmittedMutant::Refused(_)) => {
+                    // Refused at admission: leave unpruned so the live call reports the
+                    // canonical mutant-scope failure, diagnostics, calls, and projections.
+                    uncached
+                }
+                Ok(kink_campaign::AdmittedMutant::Admitted {
+                    claims,
+                    ground_witness,
+                    prune_plan,
+                    ..
+                }) => {
+                    admitted_claims = Some(claims);
+                    if let Ok(authors) = self.spec.validator.baseline_rule_authors() {
+                        let w = EditWitness::of(&ground_witness, &authors);
+                        self.insert_witnesses(&mut row, order, &w);
+                        witness = Some(w);
+                    }
+                    if prune_plan.is_eligible() {
+                        let slots = self.slot_names();
+                        let mut active = Vec::with_capacity(uncached.len());
+                        for c in uncached {
+                            if self.candidates[c].pruned_by(&prune_plan) {
+                                pruned_list.push(c);
+                                executed.push((c, entries::pruned_entry(self.candidates[c].id, &slots)));
+                            } else {
+                                active.push(c);
+                            }
+                        }
+                        active
+                    } else {
+                        uncached
+                    }
+                }
+            }
+        } else {
+            uncached
+        };
         let live = if live_order.is_empty() {
-            self.stats.mutations_from_cache += 1;
+            if pruned_list.is_empty() {
+                self.stats.mutations_from_cache += 1;
+            } else {
+                self.consume_lead_without_call();
+            }
             None
         } else {
             // A memo's facts never reach here: tier 1 decides them ([`Search::search_facts`]).
@@ -871,9 +1000,13 @@ impl Search<'_, '_> {
             // the fold over no counting cell, which kills nothing; the phase's kills join below.
             None if order.is_empty() => no_test_report(),
             None => self
-                .assemble(&cached, None)
-                .expect("cached outcomes of executed tests form a valid plan"),
-            Some(live) => match self.assemble(&cached, Some((&live.order, &live.mutant.plan))) {
+                .assemble_with_pruned(&cached, &pruned_list, None)
+                .expect("cached and pruned outcomes form a valid plan"),
+            Some(live) => match self.assemble_with_pruned(
+                &cached,
+                &pruned_list,
+                Some((&live.order, &live.mutant.plan)),
+            ) {
                 Ok(report) => report,
                 Err(failure) => {
                     let error = CorpusError {
@@ -946,7 +1079,7 @@ impl Search<'_, '_> {
                     }
                     None => (phase.kept.clone(), phase.plan.clone()),
                 };
-                self.assemble(&cached, Some((&order[..], &plan)))
+                self.assemble_with_pruned(&cached, &pruned_list, Some((&order[..], &plan)))
                     .expect("a full row's plan and the waived phase's kills form one plan")
             }
             (None, None) => report,
@@ -961,6 +1094,8 @@ impl Search<'_, '_> {
                 // row and the counts too, so the row is the cold call's.
                 self.stats.programs_from_cache -= cached.len();
                 executed.clear();
+            } else if live.mutant.plan.mutant_failure.is_some() {
+                executed.retain(|(_, entry)| entry["pruned"] != true);
             }
             if let Some(detail) = infrastructure_detail(&live.mutant) {
                 row.insert("detail".into(), json!(detail));
@@ -976,6 +1111,10 @@ impl Search<'_, '_> {
                 claims_value(self.spec.validator.baseline(), claims)
             });
             // The records were written slice by slice, above.
+        } else if let Some(claims) = &admitted_claims {
+            verdict_claims(&mut row, claims, |claims| {
+                claims_value(self.spec.validator.baseline(), claims)
+            });
         }
         if let Some(phase) = failed {
             if let Some(detail) = phase.mutant().and_then(infrastructure_detail) {
@@ -993,6 +1132,7 @@ impl Search<'_, '_> {
         let witness = live
             .as_ref()
             .and_then(|live| live.witness.as_ref())
+            .or(witness.as_ref())
             .or(stored);
         // The killer first-kill names: a counting program's by the full rule, else the first
         // waived program that kills, in `FLOW.toml`'s order.
@@ -1090,9 +1230,14 @@ impl Search<'_, '_> {
             {
                 Vec::new()
             }
+            Some(live) if live.mutant.plan.mutant_failure.is_some() => cached
+                .iter()
+                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .collect::<Vec<_>>(),
             _ => cached
                 .iter()
                 .map(|(c, record)| (*c, Executed::Cached(record)))
+                .chain(pruned_list.iter().map(|&c| (c, Executed::Pruned)))
                 .collect::<Vec<_>>(),
         };
         if let Some(live) = &live {
@@ -1213,6 +1358,22 @@ impl Search<'_, '_> {
         let mut live_ends = BTreeMap::new();
         let mut source = SOURCE_SEARCH;
         let mut cold = None;
+        // Admit the mutant once before the cold call(s) so `verify_prune_plan` is computed and
+        // its prepared load is reused by the subsequent `self.call` without compiling twice.
+        let verify_prune_plan = if self.starts.is_empty() && !self.in_grammar {
+            self.admit_mutant(generation).ok().and_then(|admitted| {
+                match admitted {
+                    kink_campaign::AdmittedMutant::Admitted { prune_plan, .. }
+                        if prune_plan.is_eligible() =>
+                    {
+                        Some(prune_plan)
+                    }
+                    _ => None,
+                }
+            })
+        } else {
+            None
+        };
         // Under first-kill the recorded killer runs alone first, as the search runs it; under
         // `Full` every program runs in the one call anyway.
         let recorded = self
@@ -1453,6 +1614,56 @@ impl Search<'_, '_> {
                 "cached": {"status": cached_status.map(status_name)},
                 "live": {"status": status_name(cold.report.status)},
             }));
+        }
+        // Soundness check for agreement pruning under `--verify`: every program that agreement
+        // pruning would have pruned (across the cold call, recorded-killer call, and audit calls)
+        // must have agreed live.
+        if cold.plan.mutant_failure.is_none()
+            && let Some(prune_plan) = &verify_prune_plan
+        {
+            let mut checked = BTreeSet::new();
+            for (&c, live_entry) in &live {
+                if !self.candidates[c].pruned_by(prune_plan) {
+                    continue;
+                }
+                checked.insert(c);
+                let agreed = matches!(live_entry, Live::Ran(outcome, ..) if outcome == "agree");
+                if !agreed {
+                    let live_desc = match live_entry {
+                        Live::Ran(outcome, ..) => json!({ "outcome": outcome }),
+                        Live::NotRun(status) => json!({ "not_run": status }),
+                    };
+                    mismatches.push(json!({
+                        "mutation": mutation.id,
+                        "program": self.candidates[c].id,
+                        "cached": {"pruned": "agree"},
+                        "live": live_desc,
+                    }));
+                }
+            }
+            for test in &cold.plan.tests {
+                if test.run == TestRun::SkippedAfterKill {
+                    continue;
+                }
+                if let Some(c) = self.position(&test.test_id)
+                    && !checked.contains(&c)
+                    && self.candidates[c].pruned_by(prune_plan)
+                {
+                    let agreed = matches!(
+                        &test.run,
+                        TestRun::Compared(outcomes)
+                            if outcomes.iter().all(|o| *o == OracleOutcome::Agree)
+                    );
+                    if !agreed {
+                        mismatches.push(json!({
+                            "mutation": mutation.id,
+                            "program": test.test_id,
+                            "cached": {"pruned": "agree"},
+                            "live": {"run": format!("{:?}", test.run)},
+                        }));
+                    }
+                }
+            }
         }
         let calls = self.calls(&calls);
         if let Some(first) = mismatches.first() {

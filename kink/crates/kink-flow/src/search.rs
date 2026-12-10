@@ -695,6 +695,9 @@ struct Candidate<'r> {
     /// The `(module, index)` of every baseline sentence its cached coverage matches (k-rust
     /// `matched`, the record's `coverage.sentences`).
     matches: BTreeSet<(String, u64)>,
+    /// Whether `coverage.sentences` decoded without malformed or missing entries (fail-closed
+    /// guard for agreement pruning).
+    matches_valid: bool,
     /// The `(module, index)` of every baseline sentence its cached coverage applies (k-rust
     /// `applied`, the record's `coverage.applied_sentences`; re-pin L2-1-tail): every candidate a
     /// step built of the sentence, defined or rolled back. Wider than `fired_by` (k-rust
@@ -704,6 +707,41 @@ struct Candidate<'r> {
     /// Hex `production_identity` of every baseline grammar production used when parsing this
     /// program (`record["parsed_productions"]`), for universal grammar-mutation ranking.
     parsed_productions: BTreeSet<String>,
+    /// Whether this program's baseline run ended at a declared incomplete end (a ticket).
+    has_ticket: bool,
+    /// Whether this program's baseline run is `comparable-prefix` or has an open observation
+    /// horizon (`observations.horizon` non-empty): must not be pruned because `survivor_horizons`
+    /// and `kink.lock` depend on the horizon payload.
+    open_horizon: bool,
+    /// The `(module, index)` of every baseline sentence speculatively matched in `note_tie` or
+    /// SMT summaries (`record["coverage"]["tie_matched"]`); `None` if absent (fail-closed).
+    tie_matched: Option<BTreeSet<(String, u64)>>,
+    /// Whether any `tie_matched` id had no baseline sentence (`true` if absent — fail-closed).
+    tie_matched_unmapped: bool,
+    /// Non-constructor symbols whose `total`/`functional` definedness/one-value claim the
+    /// baseline run relied on (`record["coverage"]["definedness_trusted"]`); `None` if absent.
+    definedness_trusted: Option<BTreeSet<String>>,
+    /// Whether baseline recorded any `short_circuit_readings` (or capability was off / field
+    /// absent — fail-closed `true`).
+    has_short_circuit_readings: bool,
+}
+
+impl Candidate<'_> {
+    /// Whether this candidate is provably unaffected by `plan` and may be pruned as `Agree`
+    /// without executing the mutant.
+    pub(super) fn pruned_by(&self, plan: &kink_campaign::PrunePlan) -> bool {
+        self.complete
+            && self.matches_valid
+            && !self.has_ticket
+            && !self.open_horizon
+            && plan.prunes(
+                &self.matches,
+                self.tie_matched.as_ref(),
+                self.tie_matched_unmapped,
+                self.definedness_trusted.as_ref(),
+                self.has_short_circuit_readings,
+            )
+    }
 }
 
 /// Baseline sentence-to-function-head and production-identity lookup tables used to rank
@@ -823,6 +861,35 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
             })
             .collect()
     };
+    let opt_sentences = |key: &str| -> Option<BTreeSet<(String, u64)>> {
+        let arr = record["coverage"].get(key)?.as_array()?;
+        let mut set = BTreeSet::new();
+        for sentence in arr {
+            set.insert((
+                sentence["module"].as_str()?.to_owned(),
+                sentence["index"].as_u64()?,
+            ));
+        }
+        Some(set)
+    };
+    let definedness_trusted = record["coverage"]
+        .get("definedness_trusted")
+        .and_then(Value::as_array)
+        .and_then(|arr| {
+            arr.iter()
+                .map(|v| v.as_str().map(str::to_owned))
+                .collect::<Option<BTreeSet<_>>>()
+        });
+    let strict_matches = opt_sentences("sentences");
+    let matches_valid = strict_matches.is_some();
+    let matches = strict_matches.unwrap_or_else(|| sentences("sentences"));
+    let open_horizon = record["class"] == "comparable-prefix"
+        || record.get("observations").is_some_and(|o| {
+            !o.is_null()
+                && o.get("horizon")
+                    .and_then(Value::as_object)
+                    .is_none_or(|h| !h.is_empty())
+        });
     Some(Candidate {
         index,
         id,
@@ -830,7 +897,8 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
         run_sha256: record["run_sha256"].as_str(),
         polls: record["polls"].as_u64(),
         complete: record["coverage"]["complete"].as_bool().unwrap_or(false),
-        matches: sentences("sentences"),
+        matches,
+        matches_valid,
         applies: sentences("applied_sentences"),
         parsed_productions: record["parsed_productions"]
             .as_array()
@@ -839,6 +907,18 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
             .filter_map(Value::as_str)
             .map(str::to_owned)
             .collect(),
+        has_ticket: crate::results::ends_incomplete(&row.row),
+        open_horizon,
+        tie_matched: opt_sentences("tie_matched"),
+        tie_matched_unmapped: record["coverage"]
+            .get("tie_matched_unmapped")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+        definedness_trusted,
+        has_short_circuit_readings: record["coverage"]
+            .get("has_short_circuit_readings")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
     })
 }
 

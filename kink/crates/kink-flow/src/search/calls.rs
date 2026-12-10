@@ -262,7 +262,15 @@ impl Search<'_, '_> {
         // making them. It is the serial call in every other respect.
         // The lead's load and runs stay counted against admission until the call has run on
         // them.
-        let (led, mut held, mut ahead) = match self.lead.take_if(|lead| lead.order == order) {
+        let order_ids: BTreeSet<&str> = order.iter().map(|&c| self.candidates[c].id).collect();
+        let (led, mut held, mut ahead) = match self.lead.take_if(|lead| match &lead.read {
+            Some(read) if !read.refused => {
+                read.order.len() == order.len()
+                    && read.order.len() == order_ids.len()
+                    && read.order.iter().all(|id| order_ids.contains(id.as_str()))
+            }
+            _ => lead.order == order,
+        }) {
             Some(mut lead) => {
                 #[cfg(test)]
                 if let Some(read) = &lead.read {
@@ -709,12 +717,25 @@ impl Search<'_, '_> {
         cached: &[(usize, OutcomeRecord)],
         live: Option<(&[usize], &MutantPlan)>,
     ) -> Result<MutantReport, CampaignFailure> {
-        let cached = match live {
-            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure) => {
-                &[][..]
-            }
-            _ => cached,
-        };
+        self.assemble_with_pruned(cached, &[], live)
+    }
+
+    /// Like [`Self::assemble`], folding `pruned` candidates as `Agree` across every slot (unless
+    /// `live` failed with `MutantScopeFailure::Infrastructure`, which dominates every test).
+    pub(super) fn assemble_with_pruned(
+        &self,
+        cached: &[(usize, OutcomeRecord)],
+        pruned: &[usize],
+        live: Option<(&[usize], &MutantPlan)>,
+    ) -> Result<MutantReport, CampaignFailure> {
+        let infra = matches!(
+            live,
+            Some((_, plan)) if plan.mutant_failure == Some(MutantScopeFailure::Infrastructure)
+        );
+        let any_failure = matches!(live, Some((_, plan)) if plan.mutant_failure.is_some());
+        let cached = if infra { &[][..] } else { cached };
+        let pruned = if any_failure { &[][..] } else { pruned };
+        let slot_count = self.slot_names().len();
         let mut tests = cached
             .iter()
             .map(|(c, record)| TestPlan {
@@ -726,6 +747,14 @@ impl Search<'_, '_> {
             .iter()
             .map(|(c, _)| self.candidates[*c].id.to_owned())
             .collect::<Vec<_>>();
+        for &c in pruned {
+            let id = self.candidates[c].id.to_owned();
+            tests.push(TestPlan {
+                test_id: id.clone(),
+                run: TestRun::Compared(vec![OracleOutcome::Agree; slot_count]),
+            });
+            ids.push(id);
+        }
         let (mutant_failure, mutant_id, claims, inconsistent_pairs) = match live {
             Some((order, plan)) => {
                 tests.extend(plan.tests.iter().cloned());
@@ -753,10 +782,65 @@ impl Search<'_, '_> {
                 test_id,
                 // Under `[observe]` the observation slot follows the end slots, and under `[run]
                 // determinacy` the determinacy slot every other.
-                slot_count: self.slot_names().len(),
+                slot_count,
             })
             .collect::<Vec<_>>();
         derive_mutant_report(&plan, &manifest, self.schedule)
+    }
+
+    /// Admits `generation` without executing tests, reusing any `PreparedMutant` already built by
+    /// a work-ahead lead so the mutant is never compiled or loaded twice.
+    pub(super) fn admit_mutant(
+        &mut self,
+        generation: &CandidateGeneration<'_>,
+    ) -> Result<kink_campaign::AdmittedMutant, CorpusError> {
+        #[cfg(test)]
+        let stack_stopped = crate::results::STACK_STOPPED_LOADS.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let stack_stopped = false;
+        if !stack_stopped
+            && let Some(lead) = &self.lead
+        {
+            let shared = lead.session.shared_mutant_loads();
+            if !shared.is_empty() {
+                self.runner.push_shared_mutant_loads(shared);
+            }
+        }
+        // If the lead's post-pruning order became empty (every program in the lead was pruned),
+        // we have already adopted its prepared mutant load above and no call will adopt its runs.
+        if self.lead.as_ref().is_some_and(|lead| {
+            lead.read
+                .as_ref()
+                .is_some_and(|r| !r.refused && r.order.is_empty())
+        }) {
+            self.consume_lead_without_call();
+        }
+        let options = self.call_options();
+        self.runner
+            .admit_mutant(generation, &options)
+            .map_err(|failure| CorpusError {
+                reason: "campaign-refused".into(),
+                detail: format!("the campaign runner refused mutant admission: {failure}"),
+            })
+    }
+
+    /// Drops a work-ahead lead that is no longer needed because all programs were pruned or the
+    /// mutant was refused at admission (recording its test-mode `LEAD_READS` when present).
+    pub(super) fn consume_lead_without_call(&mut self) {
+        if let Some(lead) = self.lead.take() {
+            #[cfg(test)]
+            if let Some(read) = &lead.read {
+                crate::results::LEAD_READS.with(|reads| {
+                    reads.borrow_mut().push((
+                        read.refused,
+                        read.killed,
+                        read.ran,
+                        read.order.len(),
+                    ));
+                });
+            }
+            drop(lead);
+        }
     }
 
     /// The consecutive slices a full row's live programs `live` (L, corpus order) run in, each
@@ -1065,7 +1149,7 @@ impl Search<'_, '_> {
     /// compiled edit is not site-local, so that every program is a witness whatever its coverage
     /// reaches (an equation's left-hand side or attribute, a declaration, ...;
     /// [`EditWitness::global`]).
-    fn insert_witnesses(
+    pub(super) fn insert_witnesses(
         &self,
         row: &mut Map<String, Value>,
         order: &[usize],
@@ -1377,18 +1461,22 @@ impl Search<'_, '_> {
         // The one judgement: a mutation whose mutant may parse a case otherwise (it edits the
         // grammar or a macro rule) has its cases parsed again; any other mutant's input pipeline
         // is the specification's, so every case parses alike and its reparse is skipped.
-        if resolved.reparses() {
-            return self.search_grammar(mutation, row, resolved);
-        }
-        // The generation must derive from the validator's own baseline (the runner refuses any
-        // other); the patch is pinned, so it applies to it as to the loaded baseline.
-        let generation = match resolved.generation(self.spec.validator.baseline()) {
-            Ok(generation) => generation,
-            Err(e) => return (invalid(row, e, json!(digest.to_string())), false),
+        let result = if resolved.reparses() {
+            self.search_grammar(mutation, row, resolved)
+        } else {
+            // The generation must derive from the validator's own baseline (the runner refuses any
+            // other); the patch is pinned, so it applies to it as to the loaded baseline.
+            match resolved.generation(self.spec.validator.baseline()) {
+                Ok(generation) => {
+                    let facts = self.facts(resolved, &generation);
+                    self.search_facts(mutation, row, &facts, Some(&generation))
+                        .expect("a live resolution's search always gives a row")
+                }
+                Err(e) => (invalid(row, e, json!(digest.to_string())), false),
+            }
         };
-        let facts = self.facts(resolved, &generation);
-        self.search_facts(mutation, row, &facts, Some(&generation))
-            .expect("a live resolution's search always gives a row")
+        self.runner.drop_mutant_loads();
+        result
     }
 }
 

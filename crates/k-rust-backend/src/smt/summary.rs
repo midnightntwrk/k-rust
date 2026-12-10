@@ -520,10 +520,19 @@ impl<'d> Catalog<'d> {
                 .flat_map(|groups| groups.values())
                 .fold(0usize, |n, rows| n.saturating_add(rows.len()));
             if count > self.limits.rows.saturating_sub(offered.len()) {
+                for rule in [&index, &TermIndex::Variable]
+                    .into_iter()
+                    .filter_map(|i| theory.get(i))
+                    .flat_map(|groups| groups.values())
+                    .flat_map(|rows| rows.iter())
+                {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                }
                 return Ok(Err(Rejected::Limit));
             }
             for group in applicable_groups(theory, &index).into_values() {
                 for rule in group {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     // An equation holding a literal whose element the definition leaves open
                     // (`crate::literal`): whether its left-hand side matches the formal, its
                     // `requires` and its value may all rest on that element, and a summary that
@@ -549,16 +558,26 @@ impl<'d> Catalog<'d> {
         // derives a helper domain only from its complete finite value equations. A withheld ceil
         // claim (`definedness::ceil_claim_gate`) is no sentence of the theory, so no source
         // meaning: the head is read as without it (kk:t217-simp-ens).
-        if applicable_groups(self.definition.ceil_theory(), &index)
+        if let Some(rule) = applicable_groups(self.definition.ceil_theory(), &index)
             .values()
             .flatten()
-            .any(|rule| !crate::definedness::ceil_claim_gate(self.definition, rule).withheld())
+            .find(|rule| !crate::definedness::ceil_claim_gate(self.definition, rule).withheld())
         {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return Ok(Err(Rejected::Unsupported));
         }
-        let declared_total = matches!(formal.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.is_computed()
-                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
+        let declared_total = match formal.kind() {
+            TermKind::Application { symbol, .. }
+                if symbol.attributes.is_computed()
+                    && symbol
+                        .attributes
+                        .has_one_value(crate::term::OneValue::Exactly) =>
+            {
+                symbol.note_definedness_trusted();
+                true
+            }
+            _ => false,
+        };
         let mut domains = BTreeMap::new();
         let mut rows = Vec::new();
         let mut source_rules = Vec::new();
@@ -807,6 +826,7 @@ impl<'d> Catalog<'d> {
                                 .attributes
                                 .has_one_value(crate::term::OneValue::Exactly)
                         {
+                            symbol.note_definedness_trusted();
                             // Strict children are checked separately below. A full ceil walk
                             // here would lose a child's source-derived globally true domain.
                             Ok(Vec::new())
@@ -864,7 +884,7 @@ impl<'d> Catalog<'d> {
         seen: &mut FxHashSet<(Term, bool)>,
         dependencies: &mut BTreeSet<Key>,
     ) -> Stoppable<Result<Vec<Predicate>, Rejected>> {
-        if body.attributes().ceil_free() {
+        if body.ceil_free() {
             return Ok(Ok(Vec::new()));
         }
         let mut pending = vec![body];
@@ -921,7 +941,7 @@ impl<'d> Catalog<'d> {
                 // The `\ceil` of a `ceil_free` term holds on every input, as above, also below a
                 // connective: no call to summarize.
                 Predicate::Ceil(call) | Predicate::Defined(call)
-                    if call.attributes().ceil_free() => {}
+                    if call.ceil_free() => {}
                 Predicate::Ceil(call) | Predicate::Defined(call) => {
                     // A dependency's complete decision graph supplies its domain. An
                     // unresolved primitive domain is not evidence of bottom or totality.

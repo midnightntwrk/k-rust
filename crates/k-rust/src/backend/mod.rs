@@ -1976,6 +1976,10 @@ pub struct RunCoverageOutput<K = Value> {
     pub windows: Option<Vec<Vec<String>>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equation_edges: Vec<EquationEdgeOutput>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tie_matched: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub definedness_trusted: Vec<String>,
 }
 
 /// One equation application's parent ([`RunCoverageOutput::equation_edges`]): `child`, an

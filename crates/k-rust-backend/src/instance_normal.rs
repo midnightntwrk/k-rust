@@ -143,11 +143,21 @@ impl BackendDefinition {
     }
 
     fn instance_normal_memoized(&self, term: &Term) -> Option<InstanceNormal> {
-        if let Some(known) = ScanScope::known(term) {
+        let collecting = crate::coverage::collecting_any();
+        if let Some((known, coverage_open, tie_matched, definedness_trusted)) =
+            ScanScope::known(term)
+            && (coverage_open || !collecting)
+        {
+            if collecting {
+                crate::coverage::note_tie_matched_many(&tie_matched);
+                crate::coverage::note_definedness_trusted_many(&definedness_trusted);
+            }
             return known;
         }
+        let telemetry = crate::coverage::TelemetryCapture::start();
         let normal = self.instance_normal_uncached(term);
-        ScanScope::record(term, normal);
+        let (coverage_open, tie_matched, definedness_trusted) = telemetry.finish();
+        ScanScope::record(term, normal, coverage_open, tie_matched, definedness_trusted);
         normal
     }
 
@@ -180,11 +190,28 @@ impl BackendDefinition {
     fn excluded(&self, rule: &RewriteRule, arguments: NormalArguments<'_>) -> bool {
         // Nor is one resting on a reading of its K text (`RuleAttributes::frontend_readings`),
         // whose left-hand side both tests read under that reading.
-        rule.computed_attributes.open_literals.is_empty()
-            && !rule.attributes.rests_on_readings()
-            && (!may_unify(self, &rule.lhs, arguments)
-                || self.matching_refutes(&rule.lhs, arguments.subject())
-                || self.gives_subject_back(rule, arguments.subject()))
+        if !rule.computed_attributes.open_literals.is_empty()
+            || rule.attributes.rests_on_readings()
+        {
+            return false;
+        }
+        let facts_before = crate::path_facts::marker();
+        let answered_before = crate::open_point::answered();
+        if !may_unify(self, &rule.lhs, arguments)
+            || self.matching_refutes(&rule.lhs, arguments.subject())
+        {
+            if crate::path_facts::noted_since(facts_before)
+                || crate::open_point::answered() != answered_before
+            {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            }
+            return true;
+        }
+        if self.gives_subject_back(rule, arguments.subject()) {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            return true;
+        }
+        false
     }
 
     /// Whether `rule` gives every instance of `subject` that it applies to back unchanged. It
@@ -255,12 +282,15 @@ pub(crate) fn with_scan_memo<R>(body: impl FnOnce() -> R) -> R {
     body()
 }
 
+type ScanEntry = (Option<InstanceNormal>, bool, Vec<String>, Vec<String>);
+
 thread_local! {
     /// The instance normality of the terms decided during the outermost
     /// [`BackendDefinition::instance_normal`] call on this thread, if one is open. Equation
     /// matching inside the scan asks about the subterms of the scanned term again; the answer
-    /// is a function of the term and the definition, so it is kept for the call.
-    static SCAN: RefCell<(usize, FxHashMap<Term, Option<InstanceNormal>>)> =
+    /// is a function of the term and the definition, so it is kept for the call alongside the
+    /// coverage telemetry it relied on.
+    static SCAN: RefCell<(usize, FxHashMap<Term, ScanEntry>)> =
         RefCell::new((0, FxHashMap::default()));
 }
 
@@ -273,13 +303,22 @@ impl ScanScope {
         Self(())
     }
 
-    fn known(term: &Term) -> Option<Option<InstanceNormal>> {
-        SCAN.with(|scan| scan.borrow().1.get(term).copied())
+    fn known(term: &Term) -> Option<ScanEntry> {
+        SCAN.with(|scan| scan.borrow().1.get(term).cloned())
     }
 
-    fn record(term: &Term, normal: Option<InstanceNormal>) {
+    fn record(
+        term: &Term,
+        normal: Option<InstanceNormal>,
+        coverage_open: bool,
+        tie_matched: Vec<String>,
+        definedness_trusted: Vec<String>,
+    ) {
         SCAN.with(|scan| {
-            scan.borrow_mut().1.insert(term.clone(), normal);
+            scan.borrow_mut().1.insert(
+                term.clone(),
+                (normal, coverage_open, tie_matched, definedness_trusted),
+            );
         });
     }
 }

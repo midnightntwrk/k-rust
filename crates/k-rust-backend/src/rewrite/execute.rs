@@ -342,6 +342,66 @@ fn execute_counted(
         return Err(refusal);
     }
     coverage.windows = windows.into_inner();
+    // Walk every final leaf's term and path constraints (deduplicated by DAG node address) to
+    // record all irreducible non-constructor symbols into `definedness_trusted`.
+    {
+        let mut visited = rustc_hash::FxHashSet::default();
+        let mut record_term = |root: &crate::term::Term| {
+            let mut stack = vec![root];
+            while let Some(term) = stack.pop() {
+                if !visited.insert(term.node_address()) {
+                    continue;
+                }
+                match term.kind() {
+                    crate::term::TermKind::Application {
+                        symbol, arguments, ..
+                    } => {
+                        if symbol.attributes.head_role() != crate::term::HeadRole::FreeConstructor {
+                            coverage
+                                .definedness_trusted
+                                .insert(symbol.name.to_string());
+                        }
+                        stack.extend(arguments.iter());
+                    }
+                    crate::term::TermKind::And(left, right) => {
+                        stack.push(left);
+                        stack.push(right);
+                    }
+                    crate::term::TermKind::Injection { term, .. } => stack.push(term),
+                    crate::term::TermKind::Map { entries, rest, .. } => {
+                        for (k, v) in entries.iter() {
+                            stack.push(k);
+                            stack.push(v);
+                        }
+                        if let Some(rest) = rest {
+                            stack.push(rest);
+                        }
+                    }
+                    crate::term::TermKind::List { heads, rest, .. } => {
+                        stack.extend(heads.iter());
+                        if let Some((middle, tails)) = rest {
+                            stack.push(middle);
+                            stack.extend(tails.iter());
+                        }
+                    }
+                    crate::term::TermKind::Set { elements, rest, .. } => {
+                        stack.extend(elements.iter());
+                        if let Some(rest) = rest {
+                            stack.push(rest);
+                        }
+                    }
+                    crate::term::TermKind::DomainValue { .. }
+                    | crate::term::TermKind::Variable(_) => {}
+                }
+            }
+        };
+        for leaf in &result.leaves {
+            record_term(&leaf.pattern.term);
+            for predicate in &leaf.pattern.constraints {
+                predicate.visit_terms(&mut record_term);
+            }
+        }
+    }
     result.coverage = Some(coverage);
     Ok((result, status))
 }
@@ -3209,7 +3269,7 @@ impl<'a> Execution<'a> {
             }
             Ok(Siblings::None)
         };
-        let (siblings, diagnostics) = crate::coverage::suspend(|| {
+        let ((siblings, diagnostics), _, _) = crate::coverage::collect_tie(|| {
             crate::diagnostic::discarded(|| {
                 crate::diagnostic::collect(|| {
                     crate::rule::with_apart_names_restored(|| {
@@ -5601,7 +5661,7 @@ pub(crate) fn alternatives_bottom(
     options: SimplificationOptions,
     solver: &dyn SmtSolver,
 ) -> Stoppable<Option<Vec<(crate::term::Term, bool)>>> {
-    crate::coverage::suspend(|| {
+    let (res, _, _) = crate::coverage::collect_tie(|| {
         crate::path_facts::aside(|| {
             // Held and dropped, never committed: the run emits what its own normalizations do.
             let (found, _dropped) = diagnostic::buffer(|| {
@@ -5625,7 +5685,8 @@ pub(crate) fn alternatives_bottom(
             });
             found
         })
-    })
+    });
+    res
 }
 
 #[allow(clippy::too_many_arguments)]

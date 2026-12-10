@@ -427,6 +427,22 @@ pub struct TestCoverage {
     /// defined by the reports the run made, so it can miss an edge and never invents one. Not in
     /// [`Self::value`]: no schedule reads them.
     pub equation_edges: BTreeSet<(SentenceRef, SentenceRef)>,
+    /// Compiled ids matched or applied speculatively in `note_tie` / SMT summaries. Not in
+    /// [`Self::value`].
+    pub tie_matched_ids: BTreeSet<String>,
+    /// Baseline sentences behind `tie_matched_ids`. Not in [`Self::value`].
+    pub tie_matched_sentences: BTreeSet<SentenceRef>,
+    /// Any `tie_matched_ids` with no baseline sentence (fail-closed signal for pruning). Not in
+    /// [`Self::value`].
+    pub tie_matched_unmapped: BTreeSet<String>,
+    /// Non-constructor symbols whose `total`/`functional` definedness/one-value claim the run
+    /// relied on (or that appeared irreducible in final leaves). Not in [`Self::value`].
+    pub definedness_trusted: BTreeSet<String>,
+    /// Whether the run's `short_circuit_readings` list was absent (`None`, backend capability off)
+    /// or non-empty (fail-closed signal for pruning, since `state_exclusion` evaluates
+    /// `ShortCircuitAnalysis::of(mutant_def).direct(&initial_state)` whenever readings are absent
+    /// or non-empty). Not in [`Self::value`].
+    pub has_short_circuit_readings: bool,
 }
 
 /// The equation edges of `edges` by the baseline sentences behind their ids
@@ -717,6 +733,11 @@ impl TestCoverage {
             execution.timed_out(),
             execution.leaves().iter().all(adapted_complete),
             execution.coverage(),
+            execution
+                .facts
+                .short_circuit_readings
+                .as_ref()
+                .is_none_or(|readings| !readings.is_empty()),
             authors,
         )
     }
@@ -733,6 +754,11 @@ impl TestCoverage {
             execution.timed_out,
             execution.leaves.iter().all(unobserved_complete),
             execution.coverage.as_ref(),
+            execution
+                .facts
+                .short_circuit_readings
+                .as_ref()
+                .is_none_or(|readings| !readings.is_empty()),
             authors,
         )
     }
@@ -745,6 +771,7 @@ impl TestCoverage {
         timed_out: bool,
         complete: bool,
         coverage: Option<&RunCoverage>,
+        has_short_circuit_readings: bool,
         authors: &RuleAuthors,
     ) -> Self {
         let Some(coverage) = coverage.filter(|_| !timed_out) else {
@@ -799,6 +826,25 @@ impl TestCoverage {
                 }
             }
         }
+        let mut tie_matched_sentences = BTreeSet::new();
+        let mut tie_matched_unmapped = BTreeSet::new();
+        for id in &coverage.tie_matched {
+            match authors.get(id) {
+                Some(Authorship::Sentences(refs)) => {
+                    tie_matched_sentences.extend(refs.iter().cloned());
+                }
+                Some(Authorship::Unmapped(reason))
+                    if reason != UNMAPPED_UNRESOLVED && reason != UNMAPPED_INSERTED =>
+                {
+                    // Known compiler-generated axiom present in `sentence_provenance`;
+                    // `PrunePlan::of` proves every unmapped axiom is unchanged between baseline
+                    // and mutant.
+                }
+                _ => {
+                    tie_matched_unmapped.insert(id.clone());
+                }
+            }
+        }
         Self {
             test_id: test_id.to_owned(),
             complete,
@@ -820,6 +866,11 @@ impl TestCoverage {
                 .as_ref()
                 .map(|windows| SentenceWindows::of(windows, authors)),
             equation_edges: sentence_edges(&coverage.equation_edges, authors),
+            tie_matched_ids: coverage.tie_matched.clone(),
+            tie_matched_sentences,
+            tie_matched_unmapped,
+            definedness_trusted: coverage.definedness_trusted.clone(),
+            has_short_circuit_readings,
         }
     }
 
@@ -842,6 +893,11 @@ impl TestCoverage {
             depth: 1,
             windows: None,
             equation_edges: BTreeSet::new(),
+            tie_matched_ids: BTreeSet::new(),
+            tie_matched_sentences: BTreeSet::new(),
+            tie_matched_unmapped: BTreeSet::new(),
+            definedness_trusted: BTreeSet::new(),
+            has_short_circuit_readings: true,
         }
     }
 

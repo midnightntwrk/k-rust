@@ -1218,27 +1218,30 @@ mod jobs {
             !finishes.iter().any(|(t, id, _)| *t == 1 && id == "add"),
             "{finishes:?}"
         );
-        assert!(not_started >= 1, "add, after the kills");
+        // `mul-squares-right-sub-off-by-one` drops LHS variable `X` (growing `unread_variables`),
+        // so agreement pruning conservatively leaves `add` unpruned and rest-cancelling skips it
+        // once `sub`/`inline` kill ahead.
+        assert_eq!(not_started, 1, "add was cancelled before starting after kill");
         assert!(
             kills.contains(&(1, 1)),
             "the earliest kill ahead is sub's: {kills:?}"
         );
         assert!(
-            adopted.0 >= 4 && adopted.1 == 0,
-            "sub, and the survivor's three: {adopted:?}"
+            adopted.0 >= 3 && adopted.1 == 0,
+            "sub, and the survivor's two unpruned rest programs: {adopted:?}"
         );
         assert_eq!(dropped, 0);
         assert!(most <= budget, "{most} runs drawn at once");
         assert_eq!(parallel.0, serial.0);
         assert_eq!(parallel.1, serial.1);
         assert_eq!(parallel.2, serial.2);
-        // `--full`: the rest of the first slice (here every program) is made ahead.
+        // `--full`: the rest of the first slice (here every unpruned program) is made ahead.
         let _ = fs::remove_file(&lock);
         let serial = cold_listed(&manifest, 1, ScheduleMode::Full, list);
         let _ = fs::remove_file(&lock);
         let parallel = cold_listed(&manifest, 8, ScheduleMode::Full, list);
         let (adopted, _, _, kills, _, most) = ahead_counters();
-        assert!(adopted.0 >= 6, "two rows past their first: {adopted:?}");
+        assert!(adopted.0 >= 4, "two rows past their first: {adopted:?}");
         assert!(kills.is_empty(), "no kill stops a full row: {kills:?}");
         assert!(most <= budget, "{most} runs drawn at once");
         assert_eq!(parallel.0, serial.0);
@@ -1279,9 +1282,10 @@ mod jobs {
         SETTLE_BEFORE_TAKE.with(|settles| settles.borrow_mut().clear());
         LEAD_RUNS.with(|runs| runs.set(None));
         let (adopted, dropped, _, _, _, _) = ahead_counters();
+        // `sub` is pruned on `add-swaps-operands`, so only `inline` waits at turn 2.
         assert!(
-            dropped >= 2,
-            "inline and sub waited at their turn: {dropped}"
+            dropped >= 1,
+            "inline waited at its turn: {dropped}"
         );
         assert!(adopted.1 >= 1, "nested, in flight at its turn: {adopted:?}");
         assert_eq!(parallel.0, serial.0);
@@ -1385,8 +1389,8 @@ mod jobs {
         );
         let survived = recorded(&parallel.1, "add-swaps-operands");
         assert!(
-            survived.contains("inline") && survived.contains("sub"),
-            "made by the call itself: {survived:?}"
+            survived.contains("inline") && !survived.contains("sub"),
+            "inline made by the call itself; sub pruned: {survived:?}"
         );
         // A second `--jobs` run on what the first wrote.
         let parallel_warm = warm_listed(&manifest, 8, ScheduleMode::FirstKill, list);
@@ -1808,7 +1812,11 @@ mod jobs {
         // Cold and with no lock, every row's live programs are its canonical call's, one slice
         // each: stop after the first slice of the first surviving row that runs several.
         let rows = whole.0["mutations"].as_array().unwrap();
-        let live = |row: &Value| row["executed"].as_array().map_or(0, Vec::len);
+        let live = |row: &Value| {
+            row["executed"].as_array().map_or(0, |entries| {
+                entries.iter().filter(|e| e["pruned"] != true).count()
+            })
+        };
         let target = rows
             .iter()
             .position(|row| row["status"] == "survived" && live(row) > 1)
@@ -1957,8 +1965,15 @@ fn universal_candidate_rank_orders_all_six_tiers_even_when_global_and_is_heredit
         polls,
         complete,
         matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        matches_valid: true,
         applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
         parsed_productions: prods.iter().map(|&s| s.to_owned()).collect(),
+        has_ticket: false,
+        open_horizon: false,
+        tie_matched: Some(BTreeSet::new()),
+        tie_matched_unmapped: false,
+        definedness_trusted: Some(BTreeSet::new()),
+        has_short_circuit_readings: false,
     };
     let candidates = vec![
         // Tier 5: unrelated, fast
@@ -2050,8 +2065,15 @@ fn requires_edits_interleave_applied_and_refuted_rarer_bucket_first_consistently
         polls: Some(polls),
         complete: true,
         matches: matches.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
+        matches_valid: true,
         applies: applies.iter().map(|&(m, i)| (m.to_owned(), i)).collect(),
         parsed_productions: BTreeSet::new(),
+        has_ticket: false,
+        open_horizon: false,
+        tie_matched: Some(BTreeSet::new()),
+        tie_matched_unmapped: false,
+        definedness_trusted: Some(BTreeSet::new()),
+        has_short_circuit_readings: false,
     };
     // 4 applied programs, 2 refuted (matched \ applied) programs, 1 rest program.
     let candidates = vec![
@@ -2317,5 +2339,124 @@ fn infrastructure_detail_surfaces_on_executed_entries_and_mutant_scope_failures(
             Some(&live.mutant.evidence[0]),
         ),
         "the mutant's run failed (`time-limit`)"
+    );
+}
+
+#[test]
+fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
+    // 1. `pruned_entry` slot map matches `report::slots_value` (no null difference/cause fields).
+    let entry = super::entries::pruned_entry("p1", &["exit-stop", "whole-term"]);
+    assert_eq!(entry["pruned"], json!(true));
+    assert_eq!(entry["outcome"], json!("agree"));
+    assert_eq!(
+        entry["slots"],
+        json!({
+            "exit-stop": { "outcome": "agree" },
+            "whole-term": { "outcome": "agree" },
+        })
+    );
+
+    // 2. Malformed `coverage.sentences` or non-string `definedness_trusted` fail closed in `comparable`.
+    let make_row = |coverage: Value| {
+        let digest = Sha256Digest::parse(&"1".repeat(64)).unwrap();
+        crate::results::ProgramRow {
+            row: json!({
+                "id": "p1",
+                "class": "comparable",
+                "expectation": { "verdict": "holds" },
+                "ends": [{ "class": "normal" }],
+            }),
+            record: Some(json!({
+                "class": "comparable",
+                "run_sha256": "abc",
+                "polls": 10,
+                "parsed_productions": [],
+                "coverage": coverage,
+            })),
+            digest: Some(digest),
+            inputs: None,
+            test: None,
+            live: None,
+            failed: false,
+            clock_stopped: false,
+        }
+    };
+    let plan = kink_campaign::PrunePlan::Eligible {
+        dirty_sentences: BTreeSet::new(),
+        withdrawn_symbols: BTreeSet::new(),
+    };
+    let valid = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        super::comparable(0, "p1", &valid)
+            .unwrap()
+            .pruned_by(&plan),
+        "well-formed complete candidate should be prunable"
+    );
+    let with_sc = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+        "has_short_circuit_readings": true,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &with_sc)
+            .unwrap()
+            .pruned_by(&plan),
+        "short_circuit_readings present must fail closed"
+    );
+    let missing_sc = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": 1}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": ["Lblf"],
+    }));
+    assert!(
+        !super::comparable(0, "p1", &missing_sc)
+            .unwrap()
+            .pruned_by(&plan),
+        "missing has_short_circuit_readings must fail closed"
+    );
+    let bad_sentences = make_row(json!({
+        "complete": true,
+        "sentences": [{"module": "M", "index": "not-a-number"}],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": [],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &bad_sentences)
+            .unwrap()
+            .pruned_by(&plan),
+        "malformed coverage.sentences must fail closed"
+    );
+    let bad_trusted = make_row(json!({
+        "complete": true,
+        "sentences": [],
+        "applied_sentences": [],
+        "tie_matched": [],
+        "tie_matched_unmapped": false,
+        "definedness_trusted": [123],
+        "has_short_circuit_readings": false,
+    }));
+    assert!(
+        !super::comparable(0, "p1", &bad_trusted)
+            .unwrap()
+            .pruned_by(&plan),
+        "non-string definedness_trusted must fail closed"
     );
 }

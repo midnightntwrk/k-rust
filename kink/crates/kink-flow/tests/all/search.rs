@@ -335,7 +335,7 @@ fn the_runner_runs_the_mutant_in_the_chosen_order() {
     );
     assert_eq!(
         calls(&document, "add-swaps-operands"),
-        vec![strings(&["add", "nested", "inline", "sub"])]
+        vec![strings(&["add", "nested", "inline"])]
     );
     // An `--only` run writes no lock.
     assert!(killers(&manifest, &document).is_empty());
@@ -1895,4 +1895,378 @@ note = "right-hand side"
         }
         assert_eq!(document["counts"]["unkillable"], 1);
     }
+}
+
+/// Sound per-program agreement pruning:
+/// 1. A surviving mutation on an unreached rule is proved `survived` with 0 live runs (`calls == []`)
+///    and every program marked `"pruned": true`, `"cached": false`, `"outcome": "agree"`.
+/// 2. A surviving mutation on a rule reached by `p1` (not `p2`) runs only `p1` live and prunes `p2`.
+/// 3. A refused mutation (`equivalent` / `compile-failed`) on an unreached rule is still reported
+///    with its canonical refusal status, never falsely pruned to `survived`.
+/// 4. `--full` cold and warm runs produce identical `executed` rows (`p2` pruned on both, no fake
+///    tier-1 record written for pruned programs).
+/// 5. `--verify` (both `FirstKill` and `Full`) disables pruning, runs every program live, and
+///    confirms every pruned-eligible program agrees live with 0 mismatches.
+/// 6. `--jobs 4` matches `--jobs 1` on statuses, executed entries, and lock output.
+#[test]
+fn agreement_pruning_proves_unreached_programs_agree_and_matches_verify_and_jobs() {
+    let spec = r#"
+module PRUNE-SYNTAX
+  imports INT
+  syntax Exp ::= "a" "(" Int ")" | "b" "(" Int ")" | "c" "(" Int ")"
+endmodule
+
+module PRUNE
+  imports PRUNE-SYNTAX
+  configuration <k> $PGM:Exp </k>
+  rule [ra]: a(I:Int) => I +Int 0
+  rule [rb]: b(I:Int) => I +Int 1
+  rule [rc]: c(I:Int) => I +Int 2
+endmodule
+"#;
+    let dir = inline_flow(
+        "agree-prune-e2e",
+        "prune.k",
+        spec,
+        ("PRUNE", "PRUNE-SYNTAX"),
+        &[("p1", "a(5)"), ("p2", "b(5)")],
+        &[
+            // Reached only by `p1`; survives on `p1`, prunes `p2`.
+            ("ra-noop", "ra", "I +Int 0", "0 +Int I"),
+            // Reached by neither `p1` nor `p2`; prunes BOTH -> 0 live runs!
+            ("rc-unreached", "rc", "I +Int 2", "I +Int 3"),
+            // Unreached rule with `[group(noop)]` -> compiles to identical KORE -> must be
+            // `equivalent`, never falsely pruned to `survived`.
+            ("rc-equiv", "rc", "c(I:Int) => I +Int 2", "c(I:Int) => I +Int 2 [group(noop)]"),
+            // Unreached rule with an unbound variable -> must fail admission (`not-admitted`),
+            // never falsely pruned to `survived`.
+            ("rc-bad", "rc", "I +Int 2", "I +Int Z"),
+        ],
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    let flow = FlowManifest::read(&manifest).unwrap();
+    let list = MutationList::read(&mutations).unwrap();
+
+    // 1. Cold FirstKill run (`--jobs 1`).
+    let (doc1, ok1) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok1, "{doc1:#}");
+
+    let ra = mutation(&doc1, "ra-noop");
+    assert_eq!(ra["status"], "survived", "{ra:#}");
+    assert_eq!(calls(&doc1, "ra-noop"), vec![strings(&["p1"])], "{ra:#}");
+    let ra_exec = ra["executed"].as_array().unwrap();
+    let ra_p2 = ra_exec.iter().find(|e| e["program"] == "p2").unwrap();
+    assert_eq!(ra_p2["outcome"], "agree", "{ra_p2:#}");
+    assert_eq!(ra_p2["pruned"], true, "{ra_p2:#}");
+    assert_eq!(ra_p2["cached"], false, "{ra_p2:#}");
+
+    let rc = mutation(&doc1, "rc-unreached");
+    assert_eq!(rc["status"], "survived", "{rc:#}");
+    assert_eq!(rc["calls"], json!([]), "{rc:#}");
+    let rc_exec = rc["executed"].as_array().unwrap();
+    assert_eq!(rc_exec.len(), 2, "{rc:#}");
+    assert!(
+        rc_exec
+            .iter()
+            .all(|e| e["outcome"] == "agree" && e["pruned"] == true && e["cached"] == false),
+        "{rc:#}"
+    );
+
+    let eq = mutation(&doc1, "rc-equiv");
+    assert_eq!(eq["status"], "equivalent", "{eq:#}");
+    let bad = mutation(&doc1, "rc-bad");
+    assert_eq!(bad["status"], "not-admitted", "{bad:#}");
+
+    // 2. `--full` cold vs warm parity.
+    let (full_cold, ok_fc) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_fc, "{full_cold:#}");
+    let (full_warm, ok_fw) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_fw, "{full_warm:#}");
+    for id in ["ra-noop", "rc-unreached"] {
+        let cold_exec: Vec<_> = mutation(&full_cold, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["program"].clone(), e["outcome"].clone(), e["pruned"].clone()))
+            .collect();
+        let warm_exec: Vec<_> = mutation(&full_warm, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["program"].clone(), e["outcome"].clone(), e["pruned"].clone()))
+            .collect();
+        assert_eq!(cold_exec, warm_exec, "{id}: cold vs warm executed mismatch");
+    }
+    assert_eq!(mutation(&full_warm, "rc-unreached")["calls"], json!([]));
+
+    // 3. `--verify` under both FirstKill and Full (and both `--jobs 1` and `--jobs 2`) disables
+    //    pruning and proves live agreement with zero mismatches.
+    for schedule in [
+        kink_campaign::ScheduleMode::FirstKill,
+        kink_campaign::ScheduleMode::Full,
+    ] {
+        for jobs in [1usize, 2usize] {
+            let (verified, ok_v) = kink_flow::search::run_with(
+                &flow,
+                &list,
+                &RunOptions {
+                    schedule,
+                    jobs: std::num::NonZeroUsize::new(jobs),
+                    ..RunOptions::default()
+                },
+                kink_flow::search::RunMode::Verify,
+            );
+            assert!(ok_v, "verify {schedule:?} jobs={jobs}: {verified:#}");
+            assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+            assert_eq!(
+                calls(&verified, "rc-unreached"),
+                vec![strings(&["p1", "p2"])],
+                "verify {schedule:?} jobs={jobs} must run all programs cold: {verified:#}"
+            );
+            for id in ["ra-noop", "rc-unreached"] {
+                let row = mutation(&verified, id);
+                assert_eq!(
+                    row["status"],
+                    "survived",
+                    "{schedule:?} jobs={jobs} {id}: {row:#}"
+                );
+                assert!(
+                    row["executed"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|e| e["pruned"] != true),
+                    "{schedule:?} jobs={jobs} {id} must run live under --verify: {row:#}"
+                );
+            }
+        }
+    }
+
+    // 4. `--jobs 4` parity with `--jobs 1` on a fresh cache.
+    let _ = fs::remove_dir_all(dir.join(kink_flow::results::CACHE_DIRECTORY));
+    let (par, ok_p) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            jobs: std::num::NonZeroUsize::new(4),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_p, "{par:#}");
+    assert_eq!(verdicts(&par), verdicts(&doc1));
+    assert_eq!(mutation(&par, "rc-unreached")["calls"], json!([]));
+    assert_eq!(calls(&par, "ra-noop"), vec![strings(&["p1"])]);
+}
+
+/// Adversarial differential soundness suite (`--verify` with `Full` schedule) exercising the
+/// highest-risk agreement-pruning boundaries simultaneously:
+/// - `[function, total]` with transitive callers (`ClaimSupport::withdraw` stripping `total` from
+///   both `leafFn` and its caller `midFn`),
+/// - `requires` guard weakening/strengthening with `[owise]` siblings (induced `\not(...)` guard
+///   changes),
+/// - `Map` terms holding `total` function applications (`ceil_free` collection propagation),
+/// - short-circuit operators (`andThenBool` / `orBool`) beside a withdrawn `total` function
+///   (`has_short_circuit_readings` fail-closed gate),
+/// - RHS edits on a rewrite rule.
+///
+/// Asserts BOTH (a) zero `--verify` mismatches across every mutation and every program (soundness),
+/// and (b) non-zero pruning on genuinely unaffected programs (non-vacuousness).
+#[test]
+fn agreement_pruning_adversarial_differential_soundness_under_verify() {
+    let spec = r#"
+module DIFF-PRUNE-SYNTAX
+  imports INT
+  imports BOOL
+  imports MAP
+  syntax Exp ::= "useMid" "(" Int ")"
+               | "useMid2" "(" Int ")"
+               | "useOther" "(" Int ")"
+               | "useSc" "(" Int ")"
+               | "useMap" "(" Int ")"
+               | "useGuarded" "(" Int ")"
+               | "usePlain" "(" Int ")"
+               | "box" "(" Int ")"
+               | "done" "(" Int ")"
+               | "doneMap" "(" Map ")"
+endmodule
+
+module DIFF-PRUNE
+  imports DIFF-PRUNE-SYNTAX
+  configuration <k> $PGM:Exp </k>
+
+  syntax Int ::= leafFn(Int) [function, total]
+  rule [leaf-pos]: leafFn(I:Int) => I +Int 10 requires I >Int 0
+  rule [leaf-ow]:  leafFn(I:Int) => I [owise]
+
+  syntax Int ::= midFn(Int) [function, total]
+  rule [mid-call]: midFn(I:Int) => leafFn(I) +Int 1
+
+  syntax Int ::= leaf2Fn(Int) [function, total]
+  rule [leaf2-pos]: leaf2Fn(I:Int) => I +Int 20 requires I >Int 0
+  rule [leaf2-ow]:  leaf2Fn(I:Int) => I [owise]
+
+  syntax Int ::= mid2Fn(Int) [function, total]
+  rule [mid2-call]: mid2Fn(I:Int) => leaf2Fn(I) +Int 1
+
+  syntax Int ::= otherFn(Int) [function, total]
+  rule [other-zero]: otherFn(0) => 42
+  rule [other-ow]:   otherFn(I:Int) => I +Int 2 [owise]
+
+  syntax Bool ::= scCheck(Int) [function, total]
+  rule [sc-guard]: scCheck(0) => true requires false andThenBool (1 /Int 0 ==Int 0)
+  rule [sc-ow]:    scCheck(_) => false [owise]
+
+  rule [r-mid]:     useMid(I:Int)     => done(midFn(I))
+  rule [r-mid2]:    useMid2(I:Int)    => done(mid2Fn(I))
+  rule [r-other]:   useOther(I:Int)   => done(otherFn(I))
+  rule [r-sc]:      useSc(I:Int)      => done(1) requires scCheck(I) orBool (leafFn(I) >Int 0)
+  rule [r-sc-ow]:   useSc(_)          => done(0) [owise]
+  rule [r-map]:     useMap(I:Int)     => doneMap(I |-> leaf2Fn(I))
+  rule [r-guarded]: useGuarded(I:Int) => done(I) requires I >Int 0
+  rule [r-plain]:   usePlain(I:Int)   => box(I)
+  rule [r-box]:     box(I:Int)        => done(I +Int I)
+endmodule
+"#;
+    let dir = inline_flow(
+        "agree-prune-diff-soundness",
+        "diff_prune.k",
+        spec,
+        ("DIFF-PRUNE", "DIFF-PRUNE-SYNTAX"),
+        &[
+            ("p_mid_neg", "useMid(-1)"),
+            ("p_mid2_neg", "useMid2(-1)"),
+            ("p_mid2_pos", "useMid2(3)"),
+            ("p_other_zero", "useOther(0)"),
+            ("p_other_five", "useOther(5)"),
+            ("p_sc_zero", "useSc(0)"),
+            ("p_map_neg", "useMap(-2)"),
+            ("p_guarded_zero", "useGuarded(0)"),
+            ("p_plain", "usePlain(7)"),
+        ],
+        &[
+            // 1. `requires` edit on `leafFn` which sits under `orBool` in `r-sc`: stripping `total`
+            //    from `leafFn` flips `mutant_exclusions.short_circuit_flagged()` from false -> true
+            //    and turns `p_sc_zero` into `unknown: short-circuit-reading`. Must fail closed
+            //    (0 programs pruned, status `unknown`).
+            ("leaf-req-sc-flip", "leaf-pos", "I >Int 0", "I >=Int 0"),
+            // 2. `requires` edit on `[function, total]` `leaf2Fn` with `[owise]` sibling,
+            //    transitive caller `mid2Fn`, and `Map` usage (`p_map_neg`): strips `total` from
+            //    both `leaf2Fn` and `mid2Fn` without flipping short-circuit flags. Unaffected
+            //    programs (`p_plain`, `p_other_zero`) must be pruned; `p_mid2_*` and `p_map_neg`
+            //    must run live.
+            ("leaf2-req-weaken", "leaf2-pos", "I >Int 0", "I >=Int 0"),
+            // 3. Pure RHS edit on `otherFn` `[owise]` sibling.
+            ("other-ow-rhs", "other-ow", "I +Int 2", "I +Int 3"),
+            // 4. Guard weakening on rewrite rule `r-guarded`.
+            ("guarded-weaken", "r-guarded", "I >Int 0", "I >=Int 0"),
+            // 5. RHS edit on `r-plain` reusing subterm.
+            ("plain-rhs", "r-plain", "box(I)", "box(I +Int 0)"),
+        ],
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    let flow = FlowManifest::read(&manifest).unwrap();
+    let list = MutationList::read(&mutations).unwrap();
+
+    // 1. Full run with pruning enabled: verify fail-closed on short-circuit flip AND non-vacuous
+    //    pruning on genuinely unaffected programs.
+    let (pruned_doc, ok_p) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(2),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_p, "{pruned_doc:#}");
+    let pruned_programs = |id: &str| -> Vec<String> {
+        mutation(&pruned_doc, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["pruned"] == true)
+            .map(|e| e["program"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        mutation(&pruned_doc, "leaf-req-sc-flip")["status"],
+        "unknown",
+        "short-circuit flip must remain unknown: {:#}",
+        mutation(&pruned_doc, "leaf-req-sc-flip")
+    );
+    assert!(
+        pruned_programs("leaf-req-sc-flip").is_empty(),
+        "short-circuit flip must fail closed with 0 pruned programs"
+    );
+    for (mut_id, expected_pruned) in [
+        ("leaf2-req-weaken", "p_plain"),
+        ("leaf2-req-weaken", "p_other_zero"),
+        ("other-ow-rhs", "p_plain"),
+        ("guarded-weaken", "p_plain"),
+        ("plain-rhs", "p_other_zero"),
+    ] {
+        let pruned = pruned_programs(mut_id);
+        assert!(
+            pruned.iter().any(|p| p == expected_pruned),
+            "{mut_id}: expected {expected_pruned} to be pruned, got pruned={pruned:?}, row={:#}",
+            mutation(&pruned_doc, mut_id)
+        );
+    }
+    // `p_sc_zero` carries `short_circuit_readings` on baseline, so `B5-H1` must NEVER prune it
+    // even on unrelated mutations like `other-ow-rhs` or `plain-rhs`.
+    for mut_id in ["leaf2-req-weaken", "other-ow-rhs", "guarded-weaken", "plain-rhs"] {
+        assert!(
+            !pruned_programs(mut_id).iter().any(|p| p == "p_sc_zero"),
+            "{mut_id}: p_sc_zero has baseline short_circuit_readings and must not be pruned"
+        );
+    }
+
+    // 2. Full `--verify` run: proves live execution agrees with every single pruning decision
+    //    across all 5 adversarial mutations and all 9 corpus programs (`mismatches == []`).
+    let (verified, ok_v) = kink_flow::search::run_with(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(2),
+            ..RunOptions::default()
+        },
+        kink_flow::search::RunMode::Verify,
+    );
+    assert!(ok_v, "verify failed: {verified:#}");
+    assert_eq!(
+        verified["mismatches"],
+        json!([]),
+        "differential soundness mismatch detected: {verified:#}"
+    );
+    assert_eq!(
+        verdicts(&pruned_doc),
+        verdicts(&verified),
+        "pruned verdicts must match live --verify verdicts"
+    );
 }

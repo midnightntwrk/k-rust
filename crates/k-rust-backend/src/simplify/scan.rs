@@ -253,8 +253,25 @@ fn note_tie(
         SIBLING_ATTEMPTS.set(SIBLING_ATTEMPTS.get() + 1);
         let trace = key.is_some().then(|| SiblingTrace::start(replay));
         let buffering = diagnostic::Buffering::start();
-        let (outcome, record) =
-            crate::stop::with_operation_record(|| crate::coverage::suspend(|| attempt(other)));
+        let ((outcome, tie_matched, definedness_trusted), record) =
+            crate::stop::with_operation_record(|| {
+                crate::coverage::collect_tie(|| {
+                    let other_facts_before = crate::path_facts::marker();
+                    let other_answered_before = crate::open_point::answered();
+                    let outcome = attempt(other);
+                    let non_refuted = !matches!(
+                        outcome,
+                        Ok(EquationAttempt::NotApplicable(_) | EquationAttempt::ContextDependent)
+                    );
+                    if non_refuted
+                        || crate::path_facts::noted_since(other_facts_before)
+                        || crate::open_point::answered() != other_answered_before
+                    {
+                        crate::coverage::note_tie_matched(&other.attributes.unique_id);
+                    }
+                    outcome
+                })
+            });
         // How the attempt ended, where otherwise than without applying, which no kept attempt did.
         let end = match &outcome {
             Ok(EquationAttempt::ContextDependent | EquationAttempt::Unused) => None,
@@ -264,7 +281,7 @@ fn note_tie(
             Ok(EquationAttempt::Recurred) => Some("recurred"),
             Err(_) => Some("stopped"),
         };
-        let trace = trace.map(|trace| trace.finish(&record));
+        let trace = trace.map(|trace| trace.finish(&record, tie_matched, definedness_trusted));
         if let Some(kept) = checked {
             let made = trace.expect("a kept attempt has a key, and so a trace");
             verify_replay(
@@ -658,6 +675,12 @@ fn sibling_trace_differences(
     if kept.budget != made.budget {
         differs.push("budget reading");
     }
+    if kept.tie_matched != made.tie_matched {
+        differs.push("tie matched");
+    }
+    if kept.definedness_trusted != made.definedness_trusted {
+        differs.push("definedness trusted");
+    }
     differs
 }
 
@@ -712,6 +735,7 @@ struct SiblingKey {
     stated_ceil_conditions: bool,
     suspended: bool,
     answers: crate::open_point::AnswerScope,
+    collecting_coverage: bool,
 }
 
 impl SiblingKey {
@@ -752,6 +776,7 @@ impl SiblingKey {
             stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
             suspended: crate::path_facts::suspended(),
             answers: crate::open_point::answer_scope(),
+            collecting_coverage: crate::coverage::collecting_any(),
         })
     }
 }
@@ -815,6 +840,8 @@ impl SiblingTrace {
     fn finish(
         self,
         record: &crate::stop::OperationRecord,
+        tie_matched: Vec<String>,
+        definedness_trusted: Vec<String>,
     ) -> Result<SiblingTraceKept, SiblingNotKeepable> {
         let budget = super::budget_readings_finish(self.budget);
         // Under `Counters` an attempt is kept only where its answers wrote no record; otherwise
@@ -854,6 +881,8 @@ impl SiblingTrace {
             }),
             undecided: super::undecided_so_far().wrapping_sub(self.undecided),
             budget,
+            tie_matched: Arc::from(tie_matched),
+            definedness_trusted: Arc::from(definedness_trusted),
         })
     }
 }
@@ -910,6 +939,8 @@ struct SiblingTraceKept {
     facts: Arc<crate::path_facts::FactSet>,
     undecided: u64,
     budget: Option<usize>,
+    tie_matched: Arc<[String]>,
+    definedness_trusted: Arc<[String]>,
 }
 
 impl SiblingTraceKept {
@@ -927,6 +958,8 @@ impl SiblingTraceKept {
         if let Some(budget) = self.budget {
             super::note_budget_reading(budget);
         }
+        crate::coverage::note_tie_matched_many(&self.tie_matched);
+        crate::coverage::note_definedness_trusted_many(&self.definedness_trusted);
     }
 }
 
@@ -1034,6 +1067,8 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             // takes no reading: a left-hand side that holds no such literal is refuted as
             // written, by its key, and one that holds one with each value an open literal may
             // have written replaced by a variable (`literal::generalized`).
+            let facts_before = crate::path_facts::marker();
+            let answered_before = crate::open_point::answered();
             if let Some(answer) = crate::literal::answer_where(definition, rule, term, || {
                 rule.computed_attributes
                     .left_side_key
@@ -1041,15 +1076,22 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             }) {
                 match answer {
                     crate::literal::Attempt::Refuted(failed) => {
+                        if crate::path_facts::noted_since(facts_before)
+                            || crate::open_point::answered() != answered_before
+                        {
+                            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                        }
                         return Ok(EquationAttempt::NotApplicable(failed));
                     }
                     crate::literal::Attempt::Read => {}
                     crate::literal::Attempt::Withheld => {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                         return Ok(EquationAttempt::Indeterminate(
                             ConditionIndeterminacy::ImplicationIndeterminate,
                         ));
                     }
                     crate::literal::Attempt::Open => {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                         return Err(crate::literal::open_point_failure(term).into());
                     }
                 }
@@ -1061,20 +1103,53 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 .left_side_key
                 .refutes(definition, term)
             {
+                if crate::path_facts::noted_since(facts_before)
+                    || crate::open_point::answered() != answered_before
+                {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                }
                 measure::bump(Counter::SimplifyEquationsRefutedByKey);
                 return Ok(EquationAttempt::NotApplicable(failed));
             }
             applied_instance.set(0);
-            Ok(match attempt(rule, set_aside, &applied_instance)? {
-                EquationAttempt::Applied(result) => {
-                    EquationAttempt::Applied((result, Arc::clone(rule)))
+            let outcome = match attempt(rule, set_aside, &applied_instance) {
+                Ok(EquationAttempt::Applied(result)) => {
+                    Ok(EquationAttempt::Applied((result, Arc::clone(rule))))
                 }
-                EquationAttempt::NotApplicable(failed) => EquationAttempt::NotApplicable(failed),
-                EquationAttempt::ContextDependent => EquationAttempt::ContextDependent,
-                EquationAttempt::Unused => EquationAttempt::Unused,
-                EquationAttempt::Indeterminate(reason) => EquationAttempt::Indeterminate(reason),
-                EquationAttempt::Recurred => EquationAttempt::Recurred,
-            })
+                Ok(EquationAttempt::NotApplicable(failed)) => {
+                    if crate::path_facts::noted_since(facts_before)
+                        || crate::open_point::answered() != answered_before
+                    {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    }
+                    Ok(EquationAttempt::NotApplicable(failed))
+                }
+                Ok(EquationAttempt::ContextDependent) => {
+                    if crate::path_facts::noted_since(facts_before)
+                        || crate::open_point::answered() != answered_before
+                    {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    }
+                    Ok(EquationAttempt::ContextDependent)
+                }
+                Ok(EquationAttempt::Unused) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    Ok(EquationAttempt::Unused)
+                }
+                Ok(EquationAttempt::Indeterminate(reason)) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    Ok(EquationAttempt::Indeterminate(reason))
+                }
+                Ok(EquationAttempt::Recurred) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    Ok(EquationAttempt::Recurred)
+                }
+                Err(err) => {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    Err(err)
+                }
+            };
+            outcome
         })? {
             GroupScan::Applied((result, rule)) => {
                 // An `owise` equation beside a non-executable sibling its premise does not
@@ -1111,7 +1186,28 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                                 continue;
                             }
                             applied_instance.set(0);
-                            match attempt(sibling, SetAsideRequires::Decide, &applied_instance)? {
+                            let sib_facts_before = crate::path_facts::marker();
+                            let sib_answered_before = crate::open_point::answered();
+                            let sib_outcome = match attempt(
+                                sibling,
+                                SetAsideRequires::Decide,
+                                &applied_instance,
+                            ) {
+                                Ok(outcome) => outcome,
+                                Err(err) => {
+                                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                                    crate::coverage::note_tie_matched(
+                                        &sibling.attributes.unique_id,
+                                    );
+                                    return Err(err);
+                                }
+                            };
+                            if crate::path_facts::noted_since(sib_facts_before)
+                                || crate::open_point::answered() != sib_answered_before
+                            {
+                                crate::coverage::note_tie_matched(&sibling.attributes.unique_id);
+                            }
+                            match sib_outcome {
                                 EquationAttempt::NotApplicable(_)
                                 | EquationAttempt::ContextDependent => {}
                                 EquationAttempt::Applied(value) => {
@@ -1137,6 +1233,12 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     }
                 };
                 if may_apply {
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    if let Some(siblings) = &rule.computed_attributes.nonexecutable_siblings {
+                        for sibling in &siblings.rules {
+                            crate::coverage::note_tie_matched(&sibling.attributes.unique_id);
+                        }
+                    }
                     let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
                     let reading = crate::open_point::parameter_reading!(
                         crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
@@ -1181,11 +1283,21 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                         &rule,
                         &mut |other| {
                             applied_instance.set(0);
-                            Ok(!matches!(
-                                attempt(other, SetAsideRequires::Decide, &applied_instance)?,
-                                EquationAttempt::NotApplicable(_)
-                                    | EquationAttempt::ContextDependent
-                            ))
+                            let other_facts_before = crate::path_facts::marker();
+                            let other_answered_before = crate::open_point::answered();
+                            let outcome = attempt(other, SetAsideRequires::Decide, &applied_instance);
+                            let blocking = !matches!(
+                                outcome,
+                                Ok(EquationAttempt::NotApplicable(_)
+                                    | EquationAttempt::ContextDependent)
+                            );
+                            if blocking
+                                || crate::path_facts::noted_since(other_facts_before)
+                                || crate::open_point::answered() != other_answered_before
+                            {
+                                crate::coverage::note_tie_matched(&other.attributes.unique_id);
+                            }
+                            outcome.map(|_| blocking)
                         },
                     )?;
                     applied_instance.set(applied_at);
@@ -1279,21 +1391,28 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     && matches!(term.kind(), crate::term::TermKind::Application { arguments, .. }
                         if arguments.iter().all(applies_no_function))
                     && matches!(crate::open_point::scope_key(), Some((_, true, _)))
-                    && groups[position..].iter().any(|(_, rules)| {
-                        rules.iter().any(|rule| {
-                            rule.computed_attributes.owise_premise
+                {
+                    let mut triggered_owise = false;
+                    for (_, rules) in &groups[position..] {
+                        for rule in rules.iter() {
+                            if rule.computed_attributes.owise_premise
                                 && rule
                                     .computed_attributes
                                     .left_side_key
                                     .refutes(definition, term)
                                     .is_none()
-                        })
-                    })
-                {
-                    return Err(super::SimplificationError::UndecidedPremise {
-                        term: term.clone(),
+                            {
+                                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                                triggered_owise = true;
+                            }
+                        }
                     }
-                    .into());
+                    if triggered_owise {
+                        return Err(super::SimplificationError::UndecidedPremise {
+                            term: term.clone(),
+                        }
+                        .into());
+                    }
                 }
                 return Ok(TheoryScan::Blocked);
             }
@@ -2342,7 +2461,7 @@ endmodule []
         let made = |work: &dyn Fn()| {
             let trace = super::SiblingTrace::start(super::SiblingReplay::Counters);
             let ((), record) = crate::stop::with_operation_record(work);
-            trace.finish(&record)
+            trace.finish(&record, Vec::new(), Vec::new())
         };
         let moved = |work: &dyn Fn()| {
             let mark = crate::open_point::answer_mark();
@@ -2384,7 +2503,7 @@ endmodule []
     ) -> Result<super::SiblingTraceKept, super::SiblingNotKeepable> {
         let trace = super::SiblingTrace::start(replay);
         let ((), record) = crate::stop::with_operation_record(work);
-        trace.finish(&record)
+        trace.finish(&record, Vec::new(), Vec::new())
     }
 
     /// Under `exact`, a sibling's attempt whose answer took a reading into the record of the
