@@ -1940,7 +1940,8 @@ impl ManifestFile {
 /// `[owed]` or `[ruled]` (`name`) of a manifest in `directory` whose programs are `programs`
 /// ([`OwedSection`], [`RuledSection`]): `programs`, a path relative to the manifest's directory
 /// that stays inside it, of a list whose keys are `source` (nonblank) and `programs` (distinct
-/// ids, each a program of the flow).
+/// ids, each a program of the flow, written as the id or as `{ program = ID, why = WHY }`, the
+/// producer's nonblank reason for listing it, which kink does not read).
 fn program_list(
     section: &Table,
     name: &str,
@@ -1981,9 +1982,40 @@ fn program_list(
         .map(|program| program.id.as_str())
         .collect::<BTreeSet<_>>();
     let mut listed = BTreeSet::new();
-    for (i, id) in ids.iter().enumerate() {
-        let Value::String(id) = id else {
-            return Err(refuse(format!("`programs[{i}]` is no string")));
+    for (i, entry) in ids.iter().enumerate() {
+        // An entry is the program's id, or a table of its id (`program`) and why the producer
+        // lists it (`why`, a nonblank string kink reads nothing from), so that a list's counts
+        // can be told apart by why.
+        let id = match entry {
+            Value::String(id) => id,
+            Value::Table(entry) => {
+                if let Some(other) = entry.keys().find(|k| *k != "program" && *k != "why") {
+                    return Err(refuse(format!(
+                        "`programs[{i}]`: unknown key `{other}`: an entry states `program` and \
+                         `why` alone"
+                    )));
+                }
+                match entry.get("why") {
+                    None => {}
+                    Some(Value::String(why)) if !why.trim().is_empty() => {}
+                    Some(_) => {
+                        return Err(refuse(format!(
+                            "`programs[{i}].why` must be a nonblank string"
+                        )));
+                    }
+                }
+                let Some(Value::String(id)) = entry.get("program") else {
+                    return Err(refuse(format!(
+                        "`programs[{i}].program` must be a program id"
+                    )));
+                };
+                id
+            }
+            _ => {
+                return Err(refuse(format!(
+                    "`programs[{i}]` is neither a program id nor a table of one"
+                )));
+            }
         };
         if !known.contains(id.as_str()) {
             return Err(refuse(format!(

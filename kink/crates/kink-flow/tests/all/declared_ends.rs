@@ -2625,6 +2625,88 @@ mod kink_tier {
         }
     }
 
+    /// A ticket baseline whose case states a value beside the ticket kills where that case
+    /// refutes the mutant's answer, once the flow judges it by its ruling (`[ruled]`; KILLDOC,
+    /// 2026-12-10): `todo.toml` states `<out>` 7 and the ticket `later(7)` it reaches, so its
+    /// expectation holds with no waiver, and its list entry carries the producer's reason
+    /// (`why`), which kink does not read. `todo-wrong`'s 8 is refuted, so `todo.toml` kills it;
+    /// `todo-fix`'s 7 is accepted, a difference that kills nothing (`ruled_beside`); and
+    /// `todo-ticket`'s other ticket is refuted, yet a ticket answer is never a kill
+    /// (`ruled_undecided`). Unlisted, the program is in O and its baseline is no reference, so
+    /// every mutant that changes it is `unknown` (`a_ticket_baseline_kills_by_value_only_against_a_stated_value`).
+    #[test]
+    #[ignore = "kink"]
+    fn a_ruled_ticket_baseline_kills_where_its_case_refutes_the_mutant() {
+        let todo = json!(["cases/todo.toml"]);
+        for listed in [false, true] {
+            let (name, extra) = if listed {
+                ("ticket-ruled", "\n[ruled]\nprograms = \"RULED.toml\"\n")
+            } else {
+                ("ticket-ruled-unlisted", "")
+            };
+            let dir = ticket_flow(name, &format!("{PRINTS_SEVEN}, {AT_TICKET}"), extra);
+            write(
+                &dir.join("RULED.toml"),
+                "source = \"a unit test's ruling\"\n\
+                 programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
+            );
+            let mutations = dir.join("MUTATIONS.toml");
+            write(&mutations, TODO_MUTANTS);
+            let (document, _) = command(
+                &dir,
+                "run",
+                CommandFiles {
+                    mutations: Some(mutations),
+                    ..CommandFiles::default()
+                },
+                &[],
+            );
+            assert_eq!(
+                program_row(&document, "cases/todo.toml")["incomplete"],
+                json!({"end": "unsupported", "ticket": "KK-7"}),
+                "{document:#}"
+            );
+            let cell = |id: &str| {
+                let row = mutation_row(&document, id);
+                json!([
+                    row["status"],
+                    row["killer"],
+                    row.get("ruled_beside"),
+                    row.get("ruled_undecided")
+                ])
+            };
+            let rows = json!({
+                "todo-fix": cell("todo-fix"),
+                "todo-wrong": cell("todo-wrong"),
+                "todo-ticket": cell("todo-ticket"),
+            });
+            let want = if listed {
+                json!({
+                    "todo-fix": ["survived", null, todo, null],
+                    "todo-wrong": ["killed", "cases/todo.toml", null, null],
+                    "todo-ticket": ["survived", null, null, todo],
+                })
+            } else {
+                json!({
+                    "todo-fix": ["unknown", null, null, null],
+                    "todo-wrong": ["unknown", null, null, null],
+                    "todo-ticket": ["unknown", null, null, null],
+                })
+            };
+            assert_eq!(rows, want, "{name}: {rows:#}");
+            if listed {
+                assert_eq!(
+                    (&document["ruled"]["ruled"], &document["ruled"]["beside"]),
+                    (
+                        &json!(1),
+                        &json!([{"mutation": "todo-fix", "program": "cases/todo.toml"}])
+                    ),
+                    "{document:#}"
+                );
+            }
+        }
+    }
+
     /// A mutant's ticket kills where the program owes a value (a8's ruling Q30, 2026-12-09):
     /// the flow's `[owed]` list names `cases/print.toml`, whose case states `<out>` 3, which its
     /// baseline meets at a `finished` end, so it owes that value. `print-defers` ends `print 3 ;`
