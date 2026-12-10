@@ -41,8 +41,9 @@
 # other end beside it makes expect.ts write nothing (README.md (b)). A hypothesis is never passed and
 # ignored. Slice 1 (DD-S1) reads kk:t03-applied-rule-blocks's two readings. (INTEG-C added
 # kk:t466-string-int-conversions-off-syntax's no-leading-zeros; INTEG-D removed it, a8 2026-11-27:
-# t466's point (9) bears only where a conversion's result string is observed, and no program reads
-# one; an Int value standing in an end is compared in the writer's canonical form.)
+# no program then read a conversion's result string, and an Int value standing in an end is compared
+# in the writer's canonical form. Since a8's re-judgement of 2026-11-30 (bc5cc685f5) t466 (9) is
+# settled, no leading zero, and names no point; t466's one open point is (4)'s base2string-letter-case.)
 #
 # PENDING: a check of the ids and the points against KCore's reading map (kk id to Spec.ReadingId,
 # ConvReading or HookReadingId, with its open point) waits for a committed TOML or JSON form of that
