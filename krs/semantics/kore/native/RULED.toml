@@ -3,7 +3,7 @@
 # why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
 # why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that
 # value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 626 (p3 330, ticket-value 296).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 628 (p3 330, ticket-value 298).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)"
 programs = [
@@ -566,6 +566,8 @@ programs = [
   { program = "native/controls/c5620-bindrefine-req-holds-after-empty/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5622-bindrefine-req-holds-not-one-way/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel/kore-k.toml", why = "p3" },
+  { program = "native/controls/c5670-p3cut4-gen-self-in-exists/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5671-p3cut4-gen-dv-plain/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c57-h3-keq-literals-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c58-h3-keq-ctors-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c59-h3-keq-undecided/kore-k.toml", why = "ticket-value" },
