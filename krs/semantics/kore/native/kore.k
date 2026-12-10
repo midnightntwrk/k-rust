@@ -21009,9 +21009,15 @@ module KORE-NATIVE
   rule jsonOwnSubsBy(false, Sy:Map, At:Map, Fu:Set, _, L:List) => jsonOwnSubs(Sy, At, Fu, L)
   rule jsonOwnSubsBy(true, Sy:Map, At:Map, Fu:Set, A:KoreSort, L:List) => jsonOwnSort(Sy, At, Fu, A) orBool jsonOwnSubs(Sy, At, Fu, L)
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled; jObjNon, t834's class. jsonJoin is commutative: jOut over jNoVal over jNon over jObjNon
-  // over jIn (jNon and jObjNon each give the unnamed application under their decided readings, so which
-  // one a whole holding both is named by changes no value). jRest, the argument of a
+  // not ruled; jObjNon, t834's class. jsonJoin is commutative: jOut over jNoVal over jObjNon over jNon
+  // over jIn. A whole holding both an object with an item that is no entry and t795's part ({ Infinity },
+  // { 1, "k" : Infinity }, an entry standing alone whose value holds { 1 }) is t834's: t795 (6)'s "Not
+  // ruled here" names a term whose JSON counterpart turns on the grammar of JSON's objects ({ 1 }), and
+  // that exclusion takes the whole out of t795's class before its parts clause reaches it, so t834's
+  // reading governs the whole; the Float inside is still t795's where the part is valued on its own
+  // (k-rust-a8, 2026-12-11, DEEPREVIEW Q45 (a), K45-03, K143). Under the decided defaults (t795 and t834
+  // both converted) the two classes give the unnamed application, so no end moves; only the -taken
+  // mutants' answers at such a whole follow. jRest, the argument of a
   // text where no sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k
   // as written produces it, and jsonJoin never meets it (jsonSubRead reads the joined class). jNoVal, a
   // place JSON2String has no value at (t795's syntax at an injected term of t803's sort, the mutant
@@ -21033,9 +21039,9 @@ module KORE-NATIVE
                 | jsonLit(Map, KoreSort, DvLit)                [function, total, symbol(jsonLit)]
   rule jsonJoin(jOut, _) => jOut
   rule jsonJoin(jIn, C) => C
-  rule jsonJoin(jNon, C) => #if C ==K jOut orBool C ==K jNoVal #then C #else jNon #fi
+  rule jsonJoin(jNon, C) => #if C ==K jOut orBool C ==K jNoVal orBool C ==K jObjNon #then C #else jNon #fi
   rule jsonJoin(jNoVal, C) => #if C ==K jOut #then jOut #else jNoVal #fi
-  rule jsonJoin(jObjNon, C) => #if C ==K jOut orBool C ==K jNoVal orBool C ==K jNon #then C #else jObjNon #fi
+  rule jsonJoin(jObjNon, C) => #if C ==K jOut orBool C ==K jNoVal #then C #else jObjNon #fi
   rule jsonTop(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
     => jsonJoin(jNon, jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V)))   // an entry standing alone: t795's
     requires jsonCtor(Sy, At, G) ==K jcEntry
