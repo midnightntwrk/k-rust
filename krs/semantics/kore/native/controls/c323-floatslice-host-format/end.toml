@@ -45,13 +45,13 @@ the at-most part of c stands under t397's functional-axiom, t400's one-value, or
 (the functional pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded
 here). The count is asked at the end, where the
 c-term is final (C1); abs's value is the hook's and needs none.
-What kore.k answers today. kore.k reads a literal at binary32 and binary64 alone (fFmtTk) and answers
-KK-WAVE0-S2-FLOAT-FORMAT at any other format, the waiver of this control in native/FLOW.toml: a gap
-of kore.k's host, never coverage. Main's krust computes absFloat at p20x8 (an exact operation at
-every format whose fields are at least 2), but kore.k's reader builds the datum by exact *Float and
-/Float scalings by powers of two (fBuild, fScale), and its writer reads one back the same way
-(fDatText), which main's krust refuses at p20x8; the ticket moves when krust computes those at the
-format (branch krust-float-format) and kore.k admits the format.
+What kore.k answers today. Since FLOATHOSTK fFmtTk admits every format whose two fields are at
+least 2, p20x8 among them, so kore.k reads the literal, computes absFloat at p20x8 on its host, and
+writes the datum back (fBuild, fScale, fDatText) where krust computes FLOAT's operations at that
+format (krust-float-format). FLOATSUP measured c323 equal to its end, and its waiver on
+KK-WAVE0-S2-FLOAT-FORMAT is gone from native/FLOW.toml (the note there on FLOATFMT-K names the krust
+pins that compute it). Before FLOATHOSTK kore.k read a literal at binary32 and binary64 alone and
+answered that ticket here, a gap of kore.k's host, never coverage.
 What this control tells. Once reached, the end tells a reader that takes p20x8 for binary32 or
 binary64 (1.5 is a datum of each too, but written with another suffix), one that drops the suffix's
 format, and a writer that spells the datum otherwise than its exact decimal.

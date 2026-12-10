@@ -237,8 +237,10 @@ labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-e
 # whose laws equate the symbol's terms at different arguments): a function's
 # own equations no longer withhold the fact (at the real sites, KEVM's bool2Word and WASM's
 # unwrapInt, the equations' model is injective; kore.k section 3). Alternatives:
-# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
-# and unique-output have no mutation yet (READINGS-BASELINE.toml).
+# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit);
+# injective-gloss, t801-injective-gloss-taken, and unique-output, t801-unique-output-taken (NOMUT-STRUCT),
+# each killed by c2011-kdnomutstruct-t801-function-one-way (MUTATIONS.toml) and told apart by
+# c5752-n1c-t801-function-one-way-inside's argument too.
 [[default]]
 entry = "kk:t801-injective-function-symbol"
 parameter = "injective-function-symbol-meaning"
@@ -287,7 +289,7 @@ labels = ["KORE-NATIVE.t448-replaceat-empty-description"]
 # (rmMarks, [t790-range-by-id]; t790-by-kywd-taken-range and t790-rest-taken-range, killed by
 # c1780-rangebuf-t790-kywd-renamed) and JSON.json2string's JSON-SYNTAX constructors (jsonCtorBy,
 # [t790-json-by-id]; t790-by-kywd-taken-json and t790-rest-taken-json, killed by
-# c1781-jsonk-t790-kywd-renamed).
+# c4319-jsonk-t790-rest-dropped, not by c1781-jsonk-t790-kywd-renamed, EXISTLOSS).
 [[default]]
 entry = "kk:t790-hook-constant-recognition"
 parameter = "hook-constant-recognition"
