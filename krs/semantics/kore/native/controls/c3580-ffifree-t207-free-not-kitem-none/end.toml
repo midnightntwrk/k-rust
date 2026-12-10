@@ -43,6 +43,10 @@ A rewrite axiom whose left side's head the run reaches writes c; under readings 
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below. (STRICTSWEEP wrote this paragraph while the default end was {}, where no c-term was at the end; since Q21 the default run reaches c(dotk()), and the same three points part it.)
+The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). K151 left
+functional-attribute-meaning and constructor-term-value-count out of the defaults while the [default_end]
+was {}, which held no c term. Since Q21 the default run's right side has a value and the end holds
+c(dotk()), whose count those two parameters fix, so the [default_end] rests on them again and names them.
 '''
 
 [[end]]

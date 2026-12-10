@@ -47,10 +47,25 @@ kk:t144-float-comparisons's point float-infinity-token-order, which no sentence 
 the registry decides ends. So the [default_end], whose finals write those values with the tokens,
 also rests on ends (float-infinity-token-order = ends in its defaults); its finals do not move. The
 strict end's exact form under Q23 is STRICTFORM's.
+Joint bearing (a8's ruling of 2026-12-11 at the count-held controls; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+"Where a point bears" and "Which list an assignment gives"), superseding the open set named above and
+STRICTFORM's sentence on Q23 that stood here.
+An id stays in the strict open set only where, under some assignment of the other open points, its
+reading moves the end.
+Where the count is unsettled (kk:t400-ctor-functional's at-least-one, kk:t397-functional-attribute-alone's
+stated-laws-only, kk:t493-injective-attribute-alone's attribute-only), the step writes the c-term and no
+list fixes the finals, under every reading of kk:t537-rat2float-nearest.
+Where it is settled, every reading of kk:t537-rat2float-nearest at above-range (overflow-to-infinity the infinity of the value's sign, nearest-finite the format's largest finite value) gives a value (each `some`), so none changes
+whether go's right side has a value or whether a rule applies; the unnamed list c(r2f(..), r2f(..), r2f(..)), each Rat2Float application as written, holds in
+every model of each, and a reading that names a value names only what that list leaves unnamed.
+So kk:t537-rat2float-nearest moves the end under no assignment and leaves the open set: the strict end is open on
+{t397, t400, t493} alone.
+The [default_end] keeps rat2float-above-range, on which it rests though the strict open set no longer names
+kk:t537-rat2float-nearest, as at c1333-float-minvalue-t525-p1x1.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t537-rat2float-nearest"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"), \dv{SortF{}}("-Infinityp24x8"), \dv{SortF{}}("340282346638528859811704183484516925440.0p24x8"))']

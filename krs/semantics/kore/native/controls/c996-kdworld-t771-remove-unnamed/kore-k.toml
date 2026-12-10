@@ -50,7 +50,7 @@
 #   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
-#   This count bears under rest, where the end is {c(rm("f"))}. Under the registry's decided defaults the end is no model (above), which no reading of the three changes: the written functional axiom stands under each; that is the [default_end] below (DEEPREVIEW Q31 (a); STRICTSWEEP's default end was {c(rm("f"))}).
+#   This count bears under rest, where the end is {c(rm("f"))}. Under the registry's decided defaults the end is no model (above), which no reading of the three changes: the written functional axiom stands under each; that is the [default_end] below (DEEPREVIEW Q31 (a); STRICTSWEEP's default end was {c(rm("f"))}). It does not rest on functional-attribute-meaning or constructor-term-value-count, which leave its defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11).
 
 [inputs]
 DEF = { "$file" = "c996-kdworld-t771-remove-unnamed.kore" }
