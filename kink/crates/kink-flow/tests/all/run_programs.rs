@@ -18,8 +18,8 @@ use kink_flow::{
     outcomes::OUTCOMES_DIRECTORY,
     results::CACHE_DIRECTORY,
     search::{
-        NOT_KILLED_ON_SELECTION, PROGRAMS_SELECTED, PollFloor, RunMode, RunOptions,
-        UNDECIDED_ON_SELECTION, run_with,
+        Candidates, NO_SELECTED_PROGRAM, NOT_KILLED_BY_CANDIDATES, NOT_KILLED_ON_SELECTION,
+        PROGRAMS_SELECTED, PollFloor, RunMode, RunOptions, UNDECIDED_ON_SELECTION, run_with,
     },
 };
 use serde_json::{Value, json};
@@ -546,6 +546,172 @@ mod kink_tier {
         for (path, witness) in witnesses {
             assert_eq!(full_witnesses[&path], witness, "{}", path.display());
         }
+    }
+
+    /// The candidate list at `dir/candidates.toml`: each mutation id with its programs.
+    fn candidates(dir: &Path, rows: &[(&str, &[&str])]) -> Candidates {
+        let mut text = String::new();
+        for (id, programs) in rows {
+            let listed = programs
+                .iter()
+                .map(|program| format!("{program:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            text.push_str(&format!(
+                "[[mutation]]\nid = {id:?}\ncandidates = [{listed}]\n\n"
+            ));
+        }
+        let path = dir.join("candidates.toml");
+        fs::write(&path, text).unwrap();
+        Candidates::read(&path).unwrap()
+    }
+
+    fn executed(row: &Value) -> Vec<&str> {
+        row["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["program"].as_str().unwrap())
+            .collect()
+    }
+
+    /// `run --full --candidates FILE --no-sweep` (the command line fills `only` with the list's
+    /// ids; the library does too): a list giving every mutation the same programs is the
+    /// selection of those programs, row for row; a list of each mutation's own programs runs
+    /// each mutant on its list alone, in corpus order, so its killers are the full run's killers
+    /// that its list holds, and a mutation none of them kills is not-killed-by-candidates (an
+    /// empty list's for want of a program), never survived; the lock is read, never written.
+    #[test]
+    #[ignore = "kink"]
+    fn candidates_run_each_mutation_on_its_own_list_alone() {
+        let ids = [
+            "add-becomes-sub",
+            "sub-off-by-one",
+            "mul-becomes-add",
+            "no-mul",
+            "add-swaps-operands",
+        ];
+        // A uniform list against the selection of its programs.
+        let by_selection = run(
+            &calc("candidates-selection"),
+            RunOptions {
+                programs: vec!["add".to_owned(), "sub".to_owned()],
+                only: ids.iter().map(|id| (*id).to_owned()).collect(),
+                ..RunOptions::default()
+            },
+        );
+        let uniform = calc("candidates-uniform");
+        let both: &[&str] = &["add", "sub"];
+        let listed = candidates(&uniform, &ids.map(|id| (id, both)));
+        let by_list = run(
+            &uniform,
+            RunOptions {
+                candidates: Some(listed.clone()),
+                ..RunOptions::default()
+            },
+        );
+        assert_eq!(
+            by_list[PROGRAMS_SELECTED]["candidates"],
+            json!(listed.path.display().to_string())
+        );
+        // The same baselines (their walls aside).
+        let baselines = |document: &Value| {
+            document["programs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|program| (program["id"].clone(), program["digest"].clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(baselines(&by_list), baselines(&by_selection));
+        assert_eq!(by_list["poll_floor"], by_selection["poll_floor"]);
+        for id in ids {
+            let (a, b) = (row(&by_list, id), row(&by_selection, id));
+            let status = if b["status"] == NOT_KILLED_ON_SELECTION {
+                json!(NOT_KILLED_BY_CANDIDATES)
+            } else {
+                b["status"].clone()
+            };
+            assert_eq!(a["status"], status, "{id}");
+            assert_eq!(a["killed_by"], b["killed_by"], "{id}");
+            assert_eq!(executed(a), executed(b), "{id}");
+            assert_eq!(a["candidates"], json!(both), "{id}");
+        }
+        // Each mutation's own list, whose union is the corpus, so the floor is the full run's.
+        let whole_dir = calc("candidates-full");
+        let full = run(
+            &whole_dir,
+            RunOptions {
+                lock: Some(whole_dir.join("kink.lock")),
+                ..RunOptions::default()
+            },
+        );
+        let own = calc("candidates-own");
+        let lock = own.join("kink.lock");
+        fs::copy(whole_dir.join("kink.lock"), &lock).unwrap();
+        let lock_before = fs::read(&lock).unwrap();
+        let lists: [(&str, &[&str]); 5] = [
+            ("add-becomes-sub", &["sub", "add"]),
+            ("sub-off-by-one", &["add"]),
+            ("mul-becomes-add", &["nested"]),
+            ("no-mul", &[]),
+            ("add-swaps-operands", &["inline", "sub"]),
+        ];
+        let document = run(
+            &own,
+            RunOptions {
+                candidates: Some(candidates(&own, &lists)),
+                lock: Some(lock.clone()),
+                ..RunOptions::default()
+            },
+        );
+        assert_eq!(document["poll_floor"], full["poll_floor"]);
+        let corpus = ["add", "nested", "sub", "inline"];
+        for (id, list) in lists {
+            let whole = row(&full, id);
+            let row = row(&document, id);
+            assert_eq!(executed(whole), corpus, "{whole:#}");
+            let in_order = corpus
+                .iter()
+                .filter(|program| list.contains(program))
+                .copied()
+                .collect::<Vec<_>>();
+            assert_eq!(executed(row), in_order, "{row:#}");
+            let killers = whole["killed_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|killer| list.iter().any(|program| killer == program))
+                .cloned()
+                .collect::<Vec<_>>();
+            // An empty list runs nothing, so its row lists no killer at all.
+            let killed_by = if row["killed_by"].is_null() {
+                json!([])
+            } else {
+                row["killed_by"].clone()
+            };
+            assert_eq!(killed_by, json!(killers), "{row:#}");
+            let status = if killers.is_empty() {
+                NOT_KILLED_BY_CANDIDATES
+            } else {
+                "killed"
+            };
+            assert_eq!(row["status"], status, "{row:#}");
+            assert_eq!(row["candidates"], json!(list), "{row:#}");
+            assert!(
+                row["expectation"].is_null() || status == "killed",
+                "{row:#}"
+            );
+        }
+        assert_eq!(row(&document, "no-mul")["reason"], NO_SELECTED_PROGRAM);
+        assert_eq!(
+            row(&document, "sub-off-by-one")["status"],
+            NOT_KILLED_BY_CANDIDATES
+        );
+        assert_eq!(document["counts"]["survived"], 0);
+        assert!(document["counts"][NOT_KILLED_BY_CANDIDATES].as_u64() >= Some(2));
+        assert_eq!(document["lock"]["status"], "not-written");
+        assert_eq!(fs::read(&lock).unwrap(), lock_before);
     }
 
     /// `--poll-floor corpus` takes a selection's floor over the corpus's counting programs, those
