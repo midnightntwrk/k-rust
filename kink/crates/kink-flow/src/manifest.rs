@@ -1794,11 +1794,19 @@ impl ManifestFile {
         projection::domains_hold(&projections, &programs)?;
         let owed = top
             .get("owed")
-            .map(|value| program_list(value, "owed", directory, &programs))
+            .map(|value| {
+                let section = table(value, "owed")?;
+                known_keys(section, "owed", &["programs"])?;
+                program_list(section, "owed", directory, &programs)
+            })
             .transpose()?;
         let ruled = top
             .get("ruled")
-            .map(|value| program_list(value, "ruled", directory, &programs))
+            .map(|value| {
+                let section = table(value, "ruled")?;
+                known_keys(section, "ruled", &["programs"])?;
+                program_list(section, "ruled", directory, &programs)
+            })
             .transpose()?;
         if let (Some(owed), Some(ruled)) = (&owed, &ruled)
             && let Some(both) = owed.programs.intersection(&ruled.programs).next()
@@ -1923,13 +1931,11 @@ impl ManifestFile {
 /// that stays inside it, of a list whose keys are `source` (nonblank) and `programs` (distinct
 /// ids, each a program of the flow).
 fn program_list(
-    value: &Value,
+    section: &Table,
     name: &str,
     directory: &Path,
     programs: &[Program],
 ) -> Result<OwedSection, ManifestError> {
-    let section = table(value, name)?;
-    known_keys(section, name, &["programs"])?;
     let key = &format!("{name}.programs");
     let path = relative_path(
         section.get("programs").ok_or_else(|| missing(key))?,
