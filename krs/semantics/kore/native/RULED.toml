@@ -3,7 +3,7 @@
 # why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
 # why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that
 # value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 633 (p3 328, ticket-value 305).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 633 (p3 333, ticket-value 300).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)"
 programs = [
@@ -55,7 +55,7 @@ programs = [
   { program = "native/controls/c1290-kdeqoff-hook-eq-false-unapplied/kore-k.toml", why = "p3" },
   { program = "native/controls/c131-kd400-t397-functional-unselected/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1338-t495-described-defined/kore-k.toml", why = "ticket-value" },
-  { program = "native/controls/c1339-worseev-t493-equated-and-form/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c1339-worseev-t493-equated-and-form/kore-k.toml", why = "p3" },
   { program = "native/controls/c134-kd400-t464-total-unselected/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c1341-t842-pair-bound-not-forall-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c1342-t842-term-bound-exists-apart-nomodel/kore-k.toml", why = "p3" },
@@ -120,7 +120,7 @@ programs = [
   { program = "native/controls/c2185-finite-carrier-ctor-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c2190-fincount-three-nullary-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c2191-fincount-two-nullary-value/kore-k.toml", why = "ticket-value" },
-  { program = "native/controls/c2192-fincount-equated-pair-value/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c2192-fincount-equated-pair-value/kore-k.toml", why = "p3" },
   { program = "native/controls/c2193-fincount-mint1-three-nullary-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c2194-fincount-no-base-nomodel/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c2198-finfollow-no-base-plain-sort/kore-k.toml", why = "p3" },
@@ -218,7 +218,7 @@ programs = [
   { program = "native/controls/c4134-keysorder5-two-injections-overload/kore-k.toml", why = "p3" },
   { program = "native/controls/c4135-keysorder6-inj2-term-inj-rule/kore-k.toml", why = "p3" },
   { program = "native/controls/c4136-keysorder6-ovldown-inj2/kore-k.toml", why = "p3" },
-  { program = "native/controls/c4140-readand-t493-equated-top-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c4140-readand-t493-equated-top-first/kore-k.toml", why = "p3" },
   { program = "native/controls/c4142-readand-audit4-implies-and-top/kore-k.toml", why = "p3" },
   { program = "native/controls/c4143-readand-audit4-implies-and-top-mirrored/kore-k.toml", why = "p3" },
   { program = "native/controls/c4144-unreadeq-forall-mirror-beside-equation/kore-k.toml", why = "p3" },
@@ -503,7 +503,7 @@ programs = [
   { program = "native/controls/c5367-cycsib-sibling-lower-inj-anywhere-conditioned/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5368-cycsib-sibling-lower-inj-t401-acyclic/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5369-cycsib-sibling-lower-inj-one-ctor-conditioned/kore-k.toml", why = "ticket-value" },
-  { program = "native/controls/c5370-wtonto2-ctor-omitted-equated-value/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5370-wtonto2-ctor-omitted-equated-value/kore-k.toml", why = "p3" },
   { program = "native/controls/c5371-wtonto2-ctor-omitted-mixed-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5372-wtonto2-ctor-args-omitted-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel/kore-k.toml", why = "p3" },
@@ -557,7 +557,7 @@ programs = [
   { program = "native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5542-varguard-var-result-ctor-no-nojunk-final/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel/kore-k.toml", why = "p3" },
-  { program = "native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml", why = "p3" },
   { program = "native/controls/c5561-varprobe-member-written-apart-cycle-conditioned/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5562-varprobe-unit-law-var-ctor-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5563-varprobe-inj-target-anywhere-var-ctor-conditioned/kore-k.toml", why = "ticket-value" },
@@ -574,8 +574,8 @@ programs = [
   { program = "native/controls/c5783-closecouple-nojunk-element-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5784-readhook-element-equal-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c58-h3-keq-ctors-apart/kore-k.toml", why = "ticket-value" },
-  { program = "native/controls/c5810-sentclass-attr-inj-bound-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c59-h3-keq-undecided/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5960-sentclass-attr-inj-bound-decides/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c60-c1-map-lookup-present/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c600-intb2-hook-in-equation/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c61-c1-map-lookup-missing/kore-k.toml", why = "ticket-value" },

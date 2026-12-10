@@ -31,8 +31,9 @@ one datum. -1.0e401 names binary64's negative infinity, which signFloat, a funct
 positive one (1532-1536): the second axiom does not apply. 1.0e39f names binary32's positive
 infinity, of another format, which precisionFloat and exponentBitsFloat, functions, tell from any
 datum of binary64 (1511, 1519): the third does not apply. 1.0e401 names binary64's positive infinity
-(the reading's consequence: two such literals of one sign and format are one element, and each is
-==K the Infinity literal of its sign and format), so the fourth applies. g is a constructor and no left
+(the reading's consequence: two such literals of one sign and format are one element; whether each is
+also the Infinity token's datum is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11, and the end does not
+turn on it), so the fourth applies. g is a constructor and no left
 side; the end is {g}.
 Under the reading rest: each literal names one datum of its format per interpretation, none named,
 and s2f("1.0e400") is the datum 1.0e400 names there, so it has a value and go steps to d of it. 1.0e39f
@@ -51,11 +52,19 @@ format is not. A kore.k that drops the sign there matches -1.0e401 too, {e, g}; 
 format matches 1.0e39f too, {f, g}; one that leaves the infinity against a past-range literal
 undecided answers a ticket; one that keeps a finite value outside the format (t90's
 finite-outside-format) tells 10^400 from 10^401 and ends at the d-term.
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1 and 1b).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d, e, f and g.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes the g term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+A rewrite axiom whose left side's head the run reaches writes d, e and f; under readings of the open points above at which that rule applies, such a term is at the end.
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ["Lblg{}()"]
-defaults = { float-literal-above-range = "overflow-to-infinity" }
+defaults = { float-literal-above-range = "overflow-to-infinity", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

@@ -63,14 +63,23 @@ const BOOL_IMPORTERS: &[&str] = &[
     "BOOL",
     "BYTES",
     "FLOAT",
+    "ID",
     "INT",
     "K-EQUAL",
     "K-IO",
     "MAP-SYMBOLIC",
     "STRING",
 ];
-const K_EQUAL_IMPORTERS: &[&str] = &["BYTES", "INT", "K-EQUAL", "K-IO", "MAP-SYMBOLIC", "STRING"];
-const INT_IMPORTERS: &[&str] = &["BYTES", "INT", "K-IO", "STRING"];
+const K_EQUAL_IMPORTERS: &[&str] = &[
+    "BYTES",
+    "ID",
+    "INT",
+    "K-EQUAL",
+    "K-IO",
+    "MAP-SYMBOLIC",
+    "STRING",
+];
+const INT_IMPORTERS: &[&str] = &["BYTES", "ID", "INT", "K-IO", "STRING"];
 const BYTES_IMPORTERS: &[&str] = &["BYTES"];
 /// Every definition's: K's own modules, which every definition imports, import `ML-SYNTAX`.
 const EVERY_DEFINITION: &[&str] = &[];

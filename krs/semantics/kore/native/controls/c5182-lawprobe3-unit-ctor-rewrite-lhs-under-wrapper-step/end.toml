@@ -18,10 +18,14 @@ forms: the one \not(\and(..)) sentence (:18) applies check and found, neither ca
 sentence relates e, a or c.
 A constructor with unit{}(). t100 [ruling.kore] (5) leaves what constructor{}() states at a symbol that
 also carries unit{}() to kk:t396-ctor-attribute-alone, whose [ruling.kore] (4) computes each reading.
-Under the default constructors-unless-equated (the registry's). c heads the law's equation, added by a
-convention, so the reading states neither c's no confusion with itself nor c apart from e or a; e, a,
-check and found head no equation and are constructors of their sorts (e and a apart, check one way),
-and every element of S is an e, an a or a c-term. The step: a has an element u and e an element z (:12,
+Under the default constructors-unless-equated (the registry's), as rule 5 fixes it (t396's reading
+statement). c is a unit cell, rule 5's pattern (a): it carries unit{}(e()) and t100's convention adds its
+unit law, so the reading states neither c's no confusion with itself nor c apart from e or a; e, a,
+check and found are no unit cell or law cell (none carries unit{}(), assoc{}(), comm{}() or idem{}()),
+so the reading states both facts of each: they are constructors of their sorts (e and a apart, check
+one way), and every element of S is an e, an a or a c-term. (Rule 5, a8 2026-12-11, DEEPREVIEW K024
+C001-02: this was argued by the withdrawn criterion, c heading the law's equation; pattern (a) gives the
+same facts, and no end moves.) The step: a has an element u and e an element z (:12,
 :13); the right unit law at K := u gives c(u, z) = {u}, so c(a(), e()) is a's set {u}, and r's left
 side check(c(a(), e())) and the start check(a) denote one set; the start's elements are in r's left side
 and it steps to found (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor; found is
@@ -34,17 +38,37 @@ no confusion of c with any constructor of S (the unit law's pair, equatedVar), a
 Under no-confusion and constructors-for-sort. Each states c apart from a at every carrier, whatever
 sentences stand: c(u, z) and u share no element. The law makes c(u, z) = {u}: the theory has no model,
 whatever the start, as at c5179 (t396 (4): the unit law meets c's distinctness).
-The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
-open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at c5177.
+The count of found (T400-END, as at native/controls/c31-h0b-int-escape; a8, 2026-12-11, DEEPREVIEW
+K021 C001-01: the strict end was open on t396 alone). found is a constant of P with constructor{}() and
+functional{}() (:10), its one-value sentence written (:16); a symbol sentence at a sort other than SortK
+with none of the attributes kk:t400-ctor-functional's test ([ruling.kore] (3)) excludes, so the test
+selects it. The finals claim {found} needs found's at-most part: the step route's at-least parts give
+only that the start reaches some element of found. Under t400's one-value, the registry's decided
+default (constructor-term-value-count), :16 is stated whole (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument; either gives the
+at-most part, and the argument above holds. Under at-least-one and stated-laws-only together, :16 keeps
+its at-least part alone, and nothing else bounds found: no reading of t396 states an upper bound, no
+symbol carries injective{}(), so kk:t493-injective-attribute-alone does not reach it, and :18 and t100's
+unit law say nothing of found's count. found may denote two elements q1 and q2, and r's step, which the
+rule writes into found, reaches q1 alone in one model and both in another (t423 (7)'s two models, c31's
+argument), so no pattern list gives the finals in every model.
+The strict end. Readings of t396 give different ends (no model; {found}), and so do readings of t400 and
+of t397, each against the other's bounding reading (the count above), so the strict end is open on
+{t396, t397, t400} (../SCHEMA.md 2.3, "Where a point bears"), as at c5177 for t396.
 The default end, by rank (a route's rank is the set of readings it needs; the top rank is the
 inclusion-minimal sets, and the ids are the union over every top-rank route). The step route needs t100's
 unit law, ruled with no reading, and the written sentences; no route reaches {found} with no reading,
 since no-confusion and constructors-for-sort give no model. In default mode the one top-rank route is the
 step route under t396's default constructors-unless-equated (stated-laws-only gives {found} by the same
-route, but it is no default), so the [default_end] records that reading. Every route uses only at-least
-parts of the one-value sentences, written under every reading of kk:t400-ctor-functional, and
-kk:t710-ctor-terms-finite parts nothing a route uses (e, a and found are finite generators; c and check
-build over them), so no route needs a reading of either. No route of the default mode reaches a no
+route, but it is no default), so the [default_end] records that reading. The step uses only at-least
+parts of the one-value sentences, written under every reading of kk:t400-ctor-functional, but the finals
+claim {found} needs found's at-most part, which t400's one-value or t397's functional-axiom states (the
+count above): each top-rank route needs one of the two, so the [default_end] records both. (Before
+DEEPREVIEW K021 C001-01, a8 2026-12-11, this paragraph said no route needs a reading of t400; that holds
+of the step, not of the finals claim.) kk:t710-ctor-terms-finite parts nothing a route uses (e, a and
+found are finite generators; c and check build over them), so no route needs a reading of it. No route
+of the default mode reaches a no
 model, so kk:t836-written-facts-no-denotation is named by none. In default mode the end is {found}, the
 [default_end] below.
 What this probes. The step's matcher at a rewrite axiom's left side whose c-term is equal to the start's
@@ -56,8 +80,8 @@ of the default: a precision gap; a ticket is a precision gap too.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = ['Lblfound{}()']
-defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

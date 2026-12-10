@@ -134,6 +134,7 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
             programs_from: None,
             try_killers: Vec::new(),
             poll_floor: None,
+            candidates: None,
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
@@ -1137,14 +1138,14 @@ fn forge_agreements(
 }
 
 /// The macro fixture's cold statuses: with a macro in the specification, a mutant that
-/// compiles equal to the baseline fails kink-native's equivalence check, the runner's
-/// mutant-scope `Infrastructure` failure (status error, reason infrastructure), on every host.
+/// compiles equal to the baseline passes kink-native's equivalence check (`macros_kore` parsed as
+/// a bare sentence list) and classifies as `equivalent` (`equivalent-compilation`).
 fn macro_after_cold(test: &str) -> (PathBuf, Value) {
     let (dir, cold) = after_cold("macro", "FLOW.toml", "MUTATIONS.toml", test);
     assert_eq!(
         statuses(&cold),
         vec![
-            ("plus-in-a-group".into(), "error".into(), None),
+            ("plus-in-a-group".into(), "equivalent".into(), None),
             (
                 "plus-becomes-minus".into(),
                 "killed".into(),
@@ -1155,14 +1156,7 @@ fn macro_after_cold(test: &str) -> (PathBuf, Value) {
     );
     assert_eq!(
         mutation(&cold, "plus-in-a-group")["reason"],
-        "infrastructure"
-    );
-    let infra_detail = mutation(&cold, "plus-in-a-group")["detail"]
-        .as_str()
-        .expect("mutant-scope infrastructure row must carry underlying detail");
-    assert!(
-        infra_detail.contains("checking equivalent compilation"),
-        "expected equivalence-check detail, got: {infra_detail}"
+        "equivalent-compilation"
     );
     assert_eq!(mutation(&cold, "plus-unbound")["reason"], "rejected");
     (dir, cold)
@@ -2568,14 +2562,14 @@ endmodule
         warm_and_forged("calc", "FLOW.toml", "MUTATIONS-statuses.toml");
     }
 
-    /// F-14 review 1 m2 (flow F-16): a mutant-scope infrastructure failure while cached agreements
-    /// exist gives the status a cold run gives (error, reason infrastructure), not the corpus
-    /// error `outcome-conflict`; the run goes on, the cached agreements do not enter the row, and
-    /// nothing is written.
+    /// An equivalent-compilation mutant next to forged cached agreements is the corpus error
+    /// `outcome-conflict` (the mutant compiles identically to baseline and runs no tests, so the
+    /// cached agreement cannot form one plan with it); the `Infrastructure`-dominates-cache path
+    /// is covered directly in `search::tests::assemble_infrastructure_failure_drops_cached_records`.
     #[test]
     #[ignore = "kink"]
-    fn an_infrastructure_failure_next_to_cached_agreements_is_the_cold_status() {
-        let (dir, cold) = macro_after_cold("infrastructure-conflict");
+    fn an_equivalent_mutant_next_to_cached_agreements_is_an_outcome_conflict() {
+        let (dir, cold) = macro_after_cold("equivalent-conflict");
         let manifest = dir.join("FLOW.toml");
         let mutations = dir.join("MUTATIONS.toml");
         forge_agreements(
@@ -2587,19 +2581,11 @@ endmodule
         );
         let before = fs::read_to_string(outcome_file(&manifest, &cold, "plus-in-a-group")).unwrap();
         let (document, ok) = search(&manifest, &mutations, &["plus-in-a-group"]);
-        assert!(ok, "no corpus error: {document:#}");
+        assert!(!ok, "expected outcome-conflict: {document:#}");
         let row = mutation(&document, "plus-in-a-group");
-        let cold_row = mutation(&cold, "plus-in-a-group");
-        assert_eq!(
-            (&row["status"], &row["reason"]),
-            (&cold_row["status"], &cold_row["reason"])
-        );
-        assert_eq!(row["reason"], "infrastructure");
-        // The live call ran over the program without a record only; the cached agreement left
-        // the row and the counts, so the row's executed list is the cold row's.
+        assert_eq!(row["status"], "error");
+        assert_eq!(row["reason"], "outcome-conflict", "{row:#}");
         assert_eq!(calls(&document, "plus-in-a-group"), vec![strings(&["sum"])]);
-        assert_eq!(row["executed"], cold_row["executed"]);
-        assert_eq!(document["outcome_cache"]["programs_from_cache"], 0);
         assert_eq!(document["outcome_cache"]["records_written"], 0);
         assert_eq!(
             fs::read_to_string(outcome_file(&manifest, &cold, "plus-in-a-group")).unwrap(),

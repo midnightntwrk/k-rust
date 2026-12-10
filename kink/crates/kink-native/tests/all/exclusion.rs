@@ -1793,9 +1793,10 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   their sentences state.
 ///   - At an improper range, `updateRng` is the decided `rangemap-update-improper-range`
 ///     (`update-no-value`).
-///   - `removeRng` and `removeAll` meet `rangemap-remove-improper-range`, decided `rest`. There
-///     a default-mode run takes krust's pick `remove-unchanged` and records it as krust's, so a
-///     leaf that rests on it is an open-point leaf.
+///   - At an improper range `removeRng` and `removeAll` give `M`, which t717 (2) settles. Until
+///     KCore's rel51 they met `rangemap-remove-improper-range`, decided `rest`, where a
+///     default-mode run took krust's pick `remove-unchanged` and recorded it as krust's. rel51
+///     dropped that row, so no point is recorded there now.
 ///   - An update contiguous to a range of one value is the decided
 ///     `rangemap-adjacent-keys-and-size` (`merged`).
 /// - `keys` is determined at every map (a `Set`).

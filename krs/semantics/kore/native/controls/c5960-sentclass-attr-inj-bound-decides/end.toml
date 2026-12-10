@@ -1,6 +1,6 @@
-# The end the native kore.k must give the control c5810-sentclass-attr-inj-bound-decides (README.md,
+# The end the native kore.k must give the control c5960-sentclass-attr-inj-bound-decides (README.md,
 # "Controls"; SENTCLASS): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
-module = "C5810-SENTCLASS-ATTR-INJ-BOUND-DECIDES"
+module = "C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES"
 argument = '''
 The text. Sorts T, E and W; constants a and b at E, st : E -> T and done : T, each with its written
 one-value axiom and no attribute; w : E -> W carrying constructor{}() and no written sentence; the

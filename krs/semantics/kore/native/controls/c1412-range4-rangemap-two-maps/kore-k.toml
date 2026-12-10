@@ -23,16 +23,21 @@
 #   is read from the sentence, not a point) is M less the keys 1 and 2: 1 unbound (9), 3 bound to 1.
 #   (10) ([0, 1) r|-> 1) [ [1, 2) <- 1 ] binds 0 and 1 to 1 (kk:t565-rangemap-lookup-update (4)) from
 #   two contiguous pairs of one value, built by an update, not a concatenation. Whether it is one pair is
-#   of the kind kk:t736-rangemap-keys-size (4) leaves open (merged gives size 1, as-written 2); t736 (5)
-#   and t565 (4) say the update's case is "not ruled here", while the registry's row
-#   rangemap-adjacent-keys-and-size, whose entry is t736, decides it, naming the update.
+#   kk:t736-rangemap-keys-size (4)'s point, which states the update's case with the concatenation's
+#   (a8, 2026-12-11, Q16): merged gives size 1, as-written, which stores R as its own pair, 2. The
+#   registry's row rangemap-adjacent-keys-and-size, whose entry is t736, decides it. t736 (4) names it
+#   kk:t469-rangemap-element-choice-writings (5)'s point, which since Q16 (a8, 2026-12-11) is the same
+#   point at an update's result as at a concatenation's: whether contiguous ranges of one value are one
+#   range, however the map holding them is built; merged makes the result [0, 2) r|-> 1, as-written keeps
+#   [1, 2) as its own pair (row rangemap-contiguous-split-writing).
 #   (11) t736 (3), under every reading: ([0, 1) r|-> 1) ([1, 2) r|-> 2), contiguous pairs of different
 #   values, has size 2.
-#   The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading: open on
-#   kk:t736-rangemap-keys-size. No concatenation here writes contiguous pairs of one value, so
-#   kk:t469-rangemap-element-choice-writings (5)'s point is not met, and every range is proper.
-#   The end under the registry's decided default merged (parameter rangemap-adjacent-keys-and-size,
-#   kcore/open-points.toml): the one final t(1, 9, 1, 2, 1, true, false, 9, 1, 1, 2), no rewrite axiom
+#   The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading of t469 (5)
+#   and t736 (4): open on kk:t469-rangemap-element-choice-writings and kk:t736-rangemap-keys-size. No
+#   concatenation here writes contiguous pairs of one value, but the update at (10) leaves two, so t469
+#   (5)'s point is met there (T469R5, its widening to updates); every range is proper.
+#   The end under the registry's decided defaults merged (parameters rangemap-contiguous-split-writing and
+#   rangemap-adjacent-keys-and-size, kcore/open-points.toml): the one final t(1, 9, 1, 2, 1, true, false, 9, 1, 1, 2), no rewrite axiom
 #   being written. Under t736-as-written-taken (10) is 2.
 
 [inputs]

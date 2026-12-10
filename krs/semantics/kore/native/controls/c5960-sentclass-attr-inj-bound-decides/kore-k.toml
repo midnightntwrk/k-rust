@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5810-sentclass-attr-inj-bound-decides.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5960-sentclass-attr-inj-bound-decides.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
@@ -34,9 +34,9 @@
 #   ticket, an answer the boundary accepts outside it.
 
 [inputs]
-DEF = { "$file" = "c5810-sentclass-attr-inj-bound-decides.kore" }
+DEF = { "$file" = "c5960-sentclass-attr-inj-bound-decides.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C5810-SENTCLASS-ATTR-INJ-BOUND-DECIDES"
+MODULE = "C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES"
 READINGS = "readings{}()"
 
 [expect]

@@ -1,5 +1,5 @@
 []
-module C5810-SENTCLASS-ATTR-INJ-BOUND-DECIDES
+module C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES
   sort SortT{} []
   sort SortE{} []
   sort SortW{} []
