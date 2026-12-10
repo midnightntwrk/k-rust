@@ -17,7 +17,8 @@
 #   Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03), so T is one element,
 #   and h's one-value sentence makes h(y) that element at every element y of Exp. Under
 #   kk:t493-injective-attribute-alone's reading injectivity-unless-equated (registry row
-#   injective-attribute-meaning; h heads the left side of no equation) h is one way: h(y) and h(z) meet
+#   injective-attribute-meaning; h carries injective{}() alone, so it is none of rule 5's named patterns,
+#   unit cell, same-head anywhere symbol or law cell) h is one way: h(y) and h(z) meet
 #   only in h(\and(y, z)), so y = z, and Exp is one element; p(i) is then inj{Int,Exp}(one())'s element for
 #   any element i of Int. Under kk:t407-overload-uncovered's overload-equal (policy meet-closed-family,
 #   registry row overload-uncovered-arguments, {g, p} closed under meets) p(x) shares no element with

@@ -477,7 +477,7 @@ ticket = "KK-UNIT-SHAPE"
 family = "KK-UNIT"
 construct = "unit attribute of another shape"
 function = "ticketUnitShape"
-prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S (unitOf: unitOther). kk:t100-ctor-unit [ruling.kore] (2) states no form of the law there and no entry holds the point; the ticket names that undecided point (evUnit, evFnUnit)."
+prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S, and is not of kk:t100-ctor-unit [ruling.kore] (2) (i)'s shape as kore.k tests it (unitOf: unitOther). At (2) (i)'s shape, where no form of the unit law is a well-sorted sentence, the attribute states nothing and c heads no unit law, so kore.k reads c as a symbol with no unit attribute and answers no ticket (unitOf: unitVoid; k-rust-a8's ruling of 2026-12-11, Q4). kore.k places a shape there where c and e are declared with no sort parameters, c carries exactly one unit{}(e{}()), e has no argument, and no argument sort of c is, or is above in the closed subsort relation, c's result sort, or none is, or is above, e's result sort (unitSplit, rule t100-unit-shape-no-form). The ticket stands at (2) (ii)'s shapes, where some form of the law is well sorted but none is of (2)'s form, which are open and which no entry holds, and at every shape kore.k does not place in (i), among them a shape of (i) where operand and unit each fit some argument but only the same one (evUnit, evFnUnit)."
 
 [[ticket]]
 ticket = "KK-UNIT-FN"
