@@ -116,6 +116,8 @@ mod outcomes;
 mod overload_value;
 #[path = "all/plain_one_value.rs"]
 mod plain_one_value;
+#[path = "all/program_scope.rs"]
+mod program_scope;
 #[path = "all/prune.rs"]
 mod prune;
 #[path = "all/query.rs"]

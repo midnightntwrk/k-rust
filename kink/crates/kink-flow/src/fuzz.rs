@@ -1308,6 +1308,7 @@ fn fragment(template: &Template, instance: &Instance, case: &WitnessCase) -> Fra
         provenance: None,
         rejected: None,
         stop_count: instance.stop_count,
+        scope: crate::ProgramScope::All,
     };
     let inputs = CaseInputs {
         text,
@@ -1588,6 +1589,7 @@ fn template_program(template: &Template, instance: &Instance) -> Program {
         provenance: None,
         rejected: None,
         stop_count: instance.stop_count,
+        scope: crate::ProgramScope::All,
     }
 }
 
@@ -1660,9 +1662,14 @@ fn last_run(
         ));
         return json!({"found": true, "current": false});
     }
-    // The stop is part of every program's meaning, and the specification's digest leaves it
-    // out: a run under another stop (other rules, or other counts) judged other runs.
-    if document["stop"] != manifest.stop_value().unwrap_or(Value::Null) {
+    // The stop is part of every verification program's meaning, and the specification's digest
+    // leaves it out: a run under another stop (other rules, or other counts) judged other runs.
+    let expected_stop = if manifest.has_compare_only_programs() {
+        manifest.verification_manifest().stop_value()
+    } else {
+        manifest.stop_value()
+    };
+    if document["stop"] != expected_stop.unwrap_or(Value::Null) {
         warnings.push(warning(
             "stale-run-document",
             format!(
@@ -1690,11 +1697,12 @@ fn last_run(
         ));
         return json!({"found": true, "current": false});
     }
-    // The corpus's programs as `run` keys them: each id with its program digest, null for a
-    // program whose inputs are refused (as its row's).
+    // The corpus's verification-scoped programs as `run` keys them: each id with its program
+    // digest, null for a program whose inputs are refused (as its row's).
     let corpus = manifest
         .programs
         .iter()
+        .filter(|program| program.scope.includes_verification())
         .map(|program| {
             let digest = inputs
                 .read(program)
@@ -4245,7 +4253,9 @@ fn confirm(
         }
     };
     let mut overlay = manifest.clone();
-    overlay.programs = vec![program.clone()];
+    let mut candidate = program.clone();
+    candidate.scope = crate::ProgramScope::All;
+    overlay.programs = vec![candidate];
     // A rule job reads the rule's `matched_by` and `fired_by`, which no `[coverage]` value
     // changes; the section's deeper families are what `coverage` may refuse, so the overlay
     // asks for none of them.

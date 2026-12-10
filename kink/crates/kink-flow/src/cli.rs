@@ -1827,7 +1827,11 @@ impl FlowCommand {
     #[must_use]
     pub fn domain_cache(&self) -> Option<Option<&Path>> {
         match self {
-            Self::Run { options, .. } => Some(options.cache.as_deref()),
+            Self::Run { options, mode, .. }
+                if *mode != RunMode::BaselinesOnly && options.from.is_empty() =>
+            {
+                Some(options.cache.as_deref())
+            }
             Self::Compare { options, .. } => Some(options.cache.as_deref()),
             Self::Prune { options, .. } => Some(options.cache.as_deref()),
             Self::Accept { options, .. } => Some(options.cache.as_deref()),
@@ -2069,20 +2073,49 @@ pub fn run_command(
         return crate::compare::summary::command(path);
     }
     // A projection's behavioral domain is resolved once, before the command reads it, by every
-    // command that reads membership (`crate::domain`).
+    // command that reads membership (`crate::domain`). For `run` and `prune`, scope resolution to
+    // the exact programs the command will evaluate (selected IDs under `--program`/`--programs-from`,
+    // otherwise verification-scoped programs) so `scope = "compare"` entries never trigger
+    // unneeded baseline runs.
     let resolved = match command.domain_cache() {
-        Some(cache) => match crate::domain::resolve(manifest, front.pattern_sources(), cache) {
-            Ok(resolved) => resolved,
-            Err(error) => {
-                let mut document = command.manifest_refused(&error);
-                if document["lock"].is_null()
-                    && let Some(path) = command.lock()
-                {
-                    document["lock"] = crate::lock::not_written(path, "refused");
+        Some(cache) => {
+            let result = match command {
+                FlowCommand::Prune { .. } => crate::domain::resolve_for_verification(
+                    manifest,
+                    front.pattern_sources(),
+                    cache,
+                ),
+                FlowCommand::Run { options, mode, .. } if options.selects_programs() => {
+                    match crate::search::program_selection(manifest, options, *mode) {
+                        Ok(Some(ids)) => crate::domain::resolve_for_ids(
+                            manifest,
+                            &ids,
+                            front.pattern_sources(),
+                            cache,
+                        ),
+                        Ok(None) | Err(_) => Ok(None),
+                    }
                 }
-                return (front.annotated(document), EXIT_UNASKED);
+                FlowCommand::Run { .. } => crate::domain::resolve_for_verification(
+                    manifest,
+                    front.pattern_sources(),
+                    cache,
+                ),
+                _ => crate::domain::resolve(manifest, front.pattern_sources(), cache),
+            };
+            match result {
+                Ok(resolved) => resolved,
+                Err(error) => {
+                    let mut document = command.manifest_refused(&error);
+                    if document["lock"].is_null()
+                        && let Some(path) = command.lock()
+                    {
+                        document["lock"] = crate::lock::not_written(path, "refused");
+                    }
+                    return (front.annotated(document), EXIT_UNASKED);
+                }
             }
-        },
+        }
         None => None,
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
@@ -2172,7 +2205,15 @@ pub fn run_command(
         .and_then(|list| only_refused(&list, &options.only).map(|()| list))
         {
             Err(error) => {
-                let mut document = crate::query::named(manifest, pattern_list_refused(&error));
+                let verification;
+                let named_manifest = if manifest.has_compare_only_programs() {
+                    verification = manifest.verification_manifest();
+                    &verification
+                } else {
+                    manifest
+                };
+                let mut document =
+                    crate::query::named(named_manifest, pattern_list_refused(&error));
                 if let Some(path) = &options.lock {
                     document["lock"] = crate::lock::not_written(path, "refused");
                 }

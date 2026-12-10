@@ -119,6 +119,7 @@ text = "2"
             provenance: None,
             rejected: None,
             stop_count: None,
+            scope: Default::default(),
         }
     );
     // A literal component may name a hidden directory; `*` and `?` match within one name.
@@ -611,6 +612,7 @@ fn a_case_document_is_the_whole_case() {
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             },
             Program {
                 id: "cases/empty/case.toml".into(),
@@ -626,6 +628,7 @@ fn a_case_document_is_the_whole_case() {
                 provenance: None,
                 rejected: None,
                 stop_count: None,
+                scope: Default::default(),
             }
         ]
     );
