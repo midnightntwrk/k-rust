@@ -909,6 +909,26 @@ parameter = "float-exp-sin-cos-atan-rounding"
 reading = "kk:t725-float-exp-sin-cos-atan#nearest-even"
 labels = ["KORE-NATIVE.t725-nonzero-nearest-even"]
 
+# K112 (DEEPREVIEW, via STRICTSWEEP3, 2026-12-11): logFloat, tanFloat, asinFloat and acosFloat at a
+# binary64 operand in the function's domain whose real value is not 0 (kk:t824-float-log-tan-asin-acos-operands
+# (4)) are the datum nearest the real value, ties to even: t824's decided nearest-even (parameter
+# float-transcendental-rounding). At those operands the real value is irrational (log at a rational
+# x > 0, x =/= 1; tan, asin and acos at a nonzero rational in their domains), so it is never itself a
+# datum, and every value the rule gives is the default's rounding. Rule t824-irrational-nearest-even
+# (kore.k section 15, fPartAt) takes that datum from the host's hook. lxIn keeps the rule to operands
+# where the real value exists, and fNear keeps the datum only where it is a normal number; elsewhere
+# the answer is the ticket. The operands of value-0 image (lxZero) and those outside the domain
+# (t824-off-domain-declared, hDeclSilent) are no instance of the point. Alternative: unnamed-or-none,
+# t824-unnamed-or-none-taken (the residual hRest at the same rule), killed by value at
+# native/controls/c4265-floatround-log-two (MUTATIONS.toml: c(lg(2.0)) against the pinned
+# {c(0.69314718055994528622676398299518041312694549560546875p53x11)}, measured by krust krun on 2026-12-04;
+# kink.lock does not yet record the kill).
+[[default]]
+entry = "kk:t824-float-log-tan-asin-acos-operands"
+parameter = "float-transcendental-rounding"
+reading = "kk:t824-float-log-tan-asin-acos-operands#nearest-even"
+labels = ["KORE-NATIVE.t824-irrational-nearest-even"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
 # t142-rest-taken (the residual), killed by native/controls/c327-floatslice-t142-int2float-inexact;
