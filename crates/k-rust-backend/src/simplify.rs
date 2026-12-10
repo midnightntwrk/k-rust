@@ -5352,6 +5352,10 @@ fn defined_arm(
 /// (`open_point::provisionally`): where it decides, the run takes the readings the value rests
 /// on, as it would had it evaluated the operand itself; where the run's scope takes not every
 /// one (a strict run, a withholding scope), the atom stays open.
+///
+/// Where agreement pruning's telemetry is asked for, a decision marks it incomplete
+/// (`coverage::note_telemetry_incomplete`): the isolated evaluation reports nothing it relied on,
+/// so no prune rests on a record that omits what the decision relied on.
 fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppable<bool> {
     if !term.attributes().variables.is_empty()
         || crate::deferred::holds_impure_application(definition, term)
@@ -5408,7 +5412,15 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
         && !contains_term_conjunction(&value)
         && !crate::deferred::has_function_application(&value)
         && ceil_term(definition, &value).is_ok_and(|obligations| obligations.is_empty());
-    Ok(defined && (pending.is_empty() || pending.record()))
+    let decided = defined && (pending.is_empty() || pending.record());
+    if decided {
+        // The evaluation ran with no collection (`coverage::isolated`), so what it relied on
+        // (the equations it applied, the definedness it trusted) reaches no agreement-pruning
+        // telemetry, where a run that evaluated the operand itself would have reported it: the
+        // telemetry asked for here is incomplete, and no prune rests on it.
+        crate::coverage::note_telemetry_incomplete();
+    }
+    Ok(decided)
 }
 
 /// The bound on the evaluations [`ground_value_defined`] makes: at most
