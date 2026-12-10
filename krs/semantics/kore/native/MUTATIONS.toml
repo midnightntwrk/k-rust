@@ -3532,6 +3532,14 @@ misunderstanding = "kk:t444-int2bytes-nolen-unsigned-negative's reading rest is 
   replace = '''    => hNoRead'''
 
 [[mutation]]
+id = "t818-written-only-taken"
+misunderstanding = "kk:t818-kore-anywhere-apart's reading written-only is taken: the text states its written axioms and nothing else, so an anywhere symbol's terms (no function{}(), no constructor{}(), heading an equation that carries anywhere{}()) are apart from a constructor's only where a sentence is written; the registry's decided default is congruence-apart (kcore/open-points.toml kore-anywhere-apart): the KORE text means what the K text it writes means, a constructor modulo the anywhere axioms, so two ground terms of the symbol and the sort's constructors are one element exactly where the anywhere equations' congruence relates them, and a constructor outside the symbol's root class (t818 (7)) is apart from its terms. The edit is at rule t818-root-class-apart (kore.k section 3, apartStated's t818Pair): no pair is recorded, and the match of a constructor against the symbol's standing term answers the unstated fact's ticket. native/controls/c5787-anywhere2-t818-root-class-apart tells it apart: st(a) => bad at the start st(f(b)), f(a) = c its anywhere equation; kore.k answers the default end, the start, final; the mutant answers the ticket [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => t818PairsAt(F, R, symIds(At), Fu, At, Sy)'''
+  replace = '''    => .Set'''
+
+[[mutation]]
 id = "t495-one-treatment-taken"
 misunderstanding = "kk:t495-bytes-foreign-enum-value's described is read as fixing the treatment: an Endianness or Signedness value that is none of BYTES' constants is read as LE (and as Signed), so the conversion at it is the conversion at that constant, a value, where the two treatments part; the entry's own consequence of described calls that one interpretation's choice (t495 [reading] described: \"computing ME as LE or as BE is one interpretation's choice\"), and its [default] leaves to each interpretation which of the two it is, so where they part the value is one no sentence names, the unnamed application. The edit is at rule t495-described-part (kore.k BYTESSLICE, described2). KILL by value (BYTESEND, measured by krust krun of the mutant's own kcompile on the desktop, answer.ts --expect): since kore.k writes a Bytes value's \\dv in an end (kk:t835-bytes-end-written-form, rule t835-bytes-end-dv), where the treatments part c798-kd790-t790-id-renamed gives {c(\\dv{SortB{}}(\"\\x02\\x01\"))} against the base's {c(i2b(2, 258, le))}, and c3974-bytesend-t495-b2i-sign-part (go => c(b2i(i2b(1, 255, BE), BE, sg))) gives {c(-1)} against the base's {c(b2i(\\dv{SortB{}}(\"\\xff\"), BE, sg))}; c3970-c3972 and c1338 (the treatments agree) equal their ends (re-measured at BYTESEND2, after the merge of main and the b2iConsts guard rewrite, on the desktop: the same two kills)"
   [[mutation.edit]]
