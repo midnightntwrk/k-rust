@@ -1055,12 +1055,22 @@ impl SymbolAttributes {
                     SymbolType::Function(FunctionType::Partial)
                 )
             );
-        let stated_ok = stated_a.one_way == stated_b.one_way
-            && stated_a.apart_from == stated_b.apart_from
-            && (stated_a.one_value || !stated_b.one_value)
-            && stated_b
-                .one_value_instances
-                .is_subset(&stated_a.one_value_instances);
+        // Destructured without `..`, as the attributes are, so that a new stated fact fails to
+        // compile here until it is classified.
+        let StatedSymbolFacts {
+            one_value: ov_a,
+            one_value_instances: ovi_a,
+            one_way: ow_a,
+            apart_from: af_a,
+        } = stated_a;
+        let StatedSymbolFacts {
+            one_value: ov_b,
+            one_value_instances: ovi_b,
+            one_way: ow_b,
+            apart_from: af_b,
+        } = stated_b;
+        let stated_ok =
+            ow_a == ow_b && af_a == af_b && (*ov_a || !*ov_b) && ovi_b.is_subset(ovi_a);
         let total_with_function_ok = *twf_a || !*twf_b;
         if symbol_type_ok
             && stated_ok

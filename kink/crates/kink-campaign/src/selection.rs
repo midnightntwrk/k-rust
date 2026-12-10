@@ -1,4 +1,5 @@
-//! Coverage chooses test order only; it does not supply an oracle outcome.
+//! Coverage chooses test order, and, through [`PrunePlan`] alone, proves that a program agrees.
+//! The order part supplies no oracle outcome: everything below up to [`PrunePlan`] is about order.
 //!
 //! A mutant's tests run in two groups: first the tests whose baseline run's coverage witnesses an
 //! edited site ([`coverage_selected`]), then the rest, each group in manifest order. No test is
@@ -82,6 +83,17 @@
 //! k-rust's sets are no over-approximation of what can affect a result (a higher-priority rule
 //! that failed to match is absent, though its failure lets the owise rule fire), so a test that
 //! does not witness an edit may still kill it; it only runs later.
+//!
+//! Agreement pruning ([`PrunePlan`]) is the one place where coverage decides an outcome: a pruned
+//! program is folded as `Agree` without running the mutant. It does not read the sets above as a
+//! witness of the edit. It reads k-rust's `matched` with `tie_matched` (the matches made in
+//! speculative same-priority checks and SMT summaries) and `definedness_trusted`, and it is
+//! eligible only for edits under which a rule the run never matched cannot take a step the
+//! baseline did not take: an edit confined to a `requires`, a right-hand side or an `ensures`,
+//! a deletion, or an `owise` sibling whose only change is the premise its edited competitors
+//! induce. It refuses every left-hand side edit (which could match where the old rule did not),
+//! every attribute edit (which could move the rule in its site's trial order, where an undecided
+//! match blocks lower priority groups and `offered` is not collected), and every added rule.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1293,6 +1305,13 @@ impl PrunePlan {
         let mutant_authors = RuleAuthors::of(claim_free);
         let base_rules = index_backend_rules(baseline_def);
         let mut_rules = index_backend_rules(mutant_def);
+        // Every removed id must be a rule of the baseline backend's rewrite or function theory:
+        // a run's `matched` and `tie_matched` record only consultations of those rules, so a
+        // removed axiom the backend holds anywhere else could change a run that records nothing
+        // of it.
+        if removed.iter().any(|id| !base_rules.contains_key(id.as_str())) {
+            return Self::Ineligible;
+        }
 
         // Map claim-free mutant SentenceRef sets -> unique_ids (fallback when claim stripping
         // regenerated an edited rule's UNIQUE_ID).
@@ -2016,15 +2035,26 @@ const fn is_allowed_prune_attr(attribute: KoreAttribute) -> bool {
     }
 }
 
+/// Whether `axiom` carries an attribute that rules it out of agreement pruning: one that
+/// [`is_allowed_prune_attr`] refuses, or one whose name is no [`KoreAttribute`] and is not the
+/// KORE spelling of a k-rust key that records only provenance or a source position
+/// ([`AttributeKey::is_provenance_only`], [`AttributeKey::is_source_position`]). An attribute of
+/// any other name is unknown here, so its effect on a run is unknown, and it fails closed.
 fn has_disallowed_prune_attr(axiom: &Changed) -> bool {
     axiom.attributes.iter().any(|attr| {
         let Pattern::Application { symbol, .. } = attr else {
             return true;
         };
-        KoreAttribute::ALL
+        match KoreAttribute::ALL
             .iter()
             .find(|k| k.as_str() == symbol.name)
-            .is_some_and(|&k| !is_allowed_prune_attr(k))
+        {
+            Some(&k) => !is_allowed_prune_attr(k),
+            None => !AttributeKey::ALL.iter().any(|key| {
+                (key.is_provenance_only() || key.is_source_position())
+                    && k_rust::kast::identifier::encode(key.as_str()) == symbol.name
+            }),
+        }
     })
 }
 
