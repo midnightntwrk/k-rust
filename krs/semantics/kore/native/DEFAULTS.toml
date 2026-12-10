@@ -1438,9 +1438,9 @@ labels = ["KORE-NATIVE.t440-distinct-elements"]
 
 # STR2TOK (kore.k section 17, TOKENSLICE, tokOff): STRING.string2token into a sort hooked INT.Int,
 # BOOL.Bool or KVAR.KVar, at a string that is no literal of the sort's token syntax, with the
-# symbol's one value stated, is the unnamed application. Alternatives: no-model,
-# t529-no-model-taken, and rest, t529-rest-taken (each killed by c1261-str2tok-t529-hooked-values,
-# krust krun of the mutant's own kcompile and answer.ts).
+# symbol's one value stated, is the unnamed application. Alternative: no-model,
+# t529-no-model-taken (killed by c1261-str2tok-t529-hooked-values, krust krun of the mutant's own
+# kcompile and answer.ts). rest has no mutation: t529-rest-taken is retired (MUTATIONS.toml, KTIDY).
 [[default]]
 entry = "kk:t529-string2token-hooked-sort"
 parameter = "string-to-token-no-element"
