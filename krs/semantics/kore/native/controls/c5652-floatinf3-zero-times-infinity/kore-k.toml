@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5652-floatinf3-zero-times-infinity.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5648-floatinf2-negative-limits's, with mul hooked FLOAT.mul alone, function{}() and no
+#   total{}(), as K's text declares *Float (domains.md:1563-1570), with no one-value axiom; the one rewrite
+#   axiom go => c(mul(0.0, Infinity), mul(-Infinity, 0.0)), every literal binary64 (no suffix,
+#   domains.md:1484-1490). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   Absence read: the text writes the one-value axioms of go and of every c-term, and none of mul.
+#   The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+#   float-infinity-token-order); under its rest kk:t849-float-arith-infinite-operand's points do not arise
+#   as stated ((4)). So t144 is open in the strict end and its default is recorded. The zero is 0.0, so no
+#   reading of kk:t290-float-literal-neg-zero bears.
+#   The point. 0.0 *Float Infinity and -Infinity *Float 0.0 are *Float of a zero and an infinity, either
+#   order: t849's point zero-times-infinity ((3), (6)). Read with the registry's sense of a zero operand
+#   (row float-zero-divisor: a value tending to 0 from its side), the product approaches every value of
+#   its sign, 0 and that infinity among them, as both factors tend together: no limit ((6)). Its readings:
+#   held-signed-zero and held-positive-zero (the zero held at its exact value), indeterminate-nan (a NaN of
+#   the operands' format whose datum no sentence names) and unnamed-or-none. The registry decides
+#   indeterminate-nan (parameter float-zero-times-infinity).
+#   The steps and the strict end: as at c5648; the strict end is open on t144, t849 and t03.
+#   The default end. Under float-zero-times-infinity = indeterminate-nan and float-infinity-token-order =
+#   ends each application is one element, a NaN of binary64 whose datum no sentence names, written as the
+#   unnamed application, as c4521 writes its NaN; its operands in their one spelling (the number's,
+#   0.0p53x11, as kore.k writes a number; the token's, [-]Infinity and pNxM, a8's ruling of 2026-12-10).
+#   go's right side has a value, so t03's point does not arise:
+#   {c(mul(0.0p53x11, Infinityp53x11), mul(-Infinityp53x11, 0.0p53x11))}.
+#   What this control tells. A gate that reads either pair as infinite-operand writes an infinity, a value
+#   no reading names; held-signed-zero gives 0.0 and -0.0 (the product of the signs), held-positive-zero
+#   0.0 at both: each a value against the default's.
+
+[inputs]
+DEF = { "$file" = "c5652-floatinf3-zero-times-infinity.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5652-FLOATINF3-ZERO-TIMES-INFINITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmul\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblmul\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

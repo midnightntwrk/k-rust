@@ -1,0 +1,17 @@
+[]
+module C5654-FLOATSPELL-OPERAND-TOKEN-SPELLINGS
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rm is hooked FLOAT.rem, a function and not total, as K's text declares %Float (domains.md:1567): no one-value axiom
+  hooked-symbol Lblrm{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.rem")]
+  // go steps to c of rm at four tokens of other spellings: +Infinity, -InfinityD and NaNd (binary64), Infinityf (binary32)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrm{}(\dv{SortF{}}("+Infinity"), \dv{SortF{}}("3.0")), Lblrm{}(\dv{SortF{}}("-InfinityD"), \dv{SortF{}}("3.0d")), Lblrm{}(\dv{SortF{}}("Infinityf"), \dv{SortF{}}("3.0F")), Lblrm{}(\dv{SortF{}}("NaNd"), \dv{SortF{}}("3.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}, K3:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}), \and{SortF{}}(X3:SortF{}, Y3:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, \exists{SortS{}}(X3:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

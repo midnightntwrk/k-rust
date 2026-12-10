@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c5650-floatinf3-sum-quotient-negative-limits
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5650-FLOATINF3-SUM-QUOTIENT-NEGATIVE-LIMITS"
+argument = '''
+The text: c5648-floatinf2-negative-limits's, with add hooked FLOAT.add and div hooked FLOAT.div in
+place of sub and mul, each function{}() and no total{}(), as K's text declares +Float and /Float
+(domains.md:1563-1570), with no one-value axiom of either; the one rewrite axiom go => c(add(1.0,
+-Infinity), div(Infinity, -2.0)), every literal binary64 (no suffix, domains.md:1484-1490). No name is
+read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of add or div.
+The operands. The values below rest on kk:t144-float-comparisons's reading ends (registry parameter
+float-infinity-token-order), under which Infinity and -Infinity are binary64's ends; under its rest
+kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is open in the
+strict end and its default is recorded.
+The points. 1.0 +Float -Infinity is +Float of a finite value and an infinity, the infinity second;
+Infinity /Float -2.0 is /Float of an infinity by a nonzero finite value: each is t849's point
+infinite-operand ((3)). Under infinity-limit each is the infinity of the operands' format of the sign
+the real limit has ((4)): c + y with y tending to the bottom end tends to the bottom end ("a sum ...
+takes the end its infinite term tends to, signed as it enters"), here the second operand's;
+x / c with c = -2 and x tending to the top end tends to the bottom end ("a ... quotient by a nonzero
+finite value ... takes the end of the product of the operands' signs"). Both are -Infinity of
+binary64. Under unnamed-or-none each is, per interpretation, no value or one Float the text does not
+name (1565-1570; t849 (1), (4)).
+The steps and the strict end: as at c5648. The finals are c(v, w) where each application is one Float;
+where either is none, kk:t03-applied-rule-blocks decides. So the strict end is open on t144, t849 and
+t03.
+The default end. Under float-arith-infinite-operand = infinity-limit and float-infinity-token-order =
+ends both applications are -Infinity of binary64, go's right side has a value, and t03's point does
+not arise: {c(-Infinityp53x11, -Infinityp53x11)}, each value in its one spelling.
+What this control tells. c5130 (Infinity +Float 1.0) and c5133 (Infinity /Float 2.0) end at the
+positive infinity with the infinity first and every sign positive, so a sign rule that reads a sum's
+sign from its first operand (here a number, positive) or a quotient's from its dividend alone gives
+Infinity at one argument here, a value no reading names.
+'''
+
+[[end]]
+open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }
