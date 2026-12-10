@@ -1,0 +1,353 @@
+// N1MET: the go-ahead number N1 (draft-personal OBLIGATIONS.md, "Go-ahead for the clean room": "open
+// meaning decisions met by real compiler output") as a mechanical count. README.md beside this file,
+// "N1: open points met (n1met.ts)", states the definition this script computes.
+//
+//   bun n1/n1met.ts RUN.json [--coverage COVERAGE.json] [--out FILE]      (from krs/semantics/kore)
+//
+// RUN.json is a `kink-flow run native/FLOW.toml --baselines-only` document (the one corpusn.ts joins).
+// COVERAGE.json, optional, is a `kink-flow coverage` document over some of the same programs; where
+// given, each witness is also checked against the rules its run fired (below, "Fired").
+//
+// Inputs, each read as TOML or JSON alone:
+//   - kcore/open-points.toml: the registry rows (one per decided point);
+//   - texts/*/entry.toml: the unsettled entries, their [[reading]] `points`, their strict and default
+//     ends;
+//   - native/DEFAULTS.toml and native/DEFAULTS-EXEMPT.toml: which registry rows kore.k takes by a
+//     labelled choice rule, and which are not kore.k's to take;
+//   - native/BOUNDARY.toml: each program's boundary verdict;
+//   - native/controls/*/end.toml: each control's strict [[end]] block and [default_end];
+//   - n1/N1.json (rows' `entries`, the entries whose claims rule the row) and n1/REAL-CENSUS.json
+//     (per construct, how many inside reference outputs use it): the construct-to-point mapping.
+// No KORE or K is read, printed or compared: ends are classified by their TOML keys, kore.k's answer
+// by the run document's `facts.kind`, and ids are compared whole. A point's id and a reading id are
+// composed from the registry row's fields (`kk:` + entry [+ `/` + point] + `#` + reading), never cut
+// out of an id.
+
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { type Json, type Obj, isEntry, isObj, layout, readToml } from '../native/n3/n3.ts'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const PACKAGE = dirname(HERE)
+const NATIVE = join(PACKAGE, 'native')
+const CHECKOUT = dirname(dirname(dirname(PACKAGE)))
+
+type RegRow = { name: string; entry: string; point?: string; default?: string; policy?: string; picks?: string[]; status: string; kind?: string }
+type Reading = { name: string; points?: string[] }
+type EntryToml = {
+  reading?: Reading[]
+  ruling?: { status?: string; kore?: { end?: Obj; default_end?: Obj } }
+}
+type Point = {
+  id: string; entry: string; point: string | null; parameter: string | null; status: string
+  decision: string | null; readingIds: string[]
+}
+type RunProgram = { id: string; ends?: { facts?: { kind?: Json }; readings?: Json }[] | null; expectation?: { verdict?: string } | null }
+
+// ---------------------------------------------------------------------------------------------------
+// The open points.
+
+/** The open points: one per registry row, and one per point of an unsettled entry with no row. */
+function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
+  const reg = readToml<{ parameter: RegRow[] }>(join(CHECKOUT, 'kcore', 'open-points.toml')).parameter
+  const entries = new Map<string, EntryToml>()
+  for (const d of readdirSync(join(PACKAGE, 'texts')).sort()) {
+    const f = join(PACKAGE, 'texts', d, 'entry.toml')
+    if (existsSync(f)) entries.set(`kk:${d}`, readToml<EntryToml>(f))
+  }
+  const points: Point[] = []
+  const withRow = new Set<string>()
+  for (const r of reg) {
+    withRow.add(r.entry)
+    const id = r.point === undefined ? r.entry : `${r.entry}/${r.point}`
+    const picks = r.policy !== undefined ? (r.picks ?? []) : r.default !== undefined ? [r.default] : []
+    points.push({
+      id, entry: r.entry, point: r.point ?? null, parameter: r.name, status: r.status,
+      decision: r.policy !== undefined ? `policy ${r.policy}` : r.default ?? null,
+      readingIds: picks.map(p => `${id}#${p}`),
+    })
+  }
+  // An unsettled entry with readings and no registry row: its points are the names its readings'
+  // `points` list, or the entry itself where no reading names one (../SCHEMA.md 2.4).
+  for (const [e, t] of entries) {
+    if (withRow.has(e) || t.ruling?.status !== 'unsettled' || (t.reading ?? []).length === 0) continue
+    const named = [...new Set((t.reading ?? []).flatMap(r => r.points ?? []))].sort()
+    for (const p of named.length > 0 ? named : [null]) {
+      points.push({ id: p === null ? e : `${e}/${p}`, entry: e, point: p, parameter: null, status: 'no-row', decision: null, readingIds: [] })
+    }
+  }
+  return { points, entries }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Reach: the construct-to-point mapping.
+
+type Reach = 'claims-inside' | 'claims-outside-only' | 'claims-unused' | 'unmapped'
+
+function reachOf(): { reach: (entry: string) => Reach; constructsOf: (entry: string) => string[]; source: Obj } {
+  const n1 = JSON.parse(readFileSync(join(HERE, 'N1.json'), 'utf8')) as { rows: { id: string; entries: string[] }[]; source?: Json }
+  const census = JSON.parse(readFileSync(join(HERE, 'REAL-CENSUS.json'), 'utf8')) as { constructs: Record<string, { definitions: number; insideDefinitions: number }>; source?: Json }
+  const claims = new Map<string, string[]>()
+  for (const r of n1.rows) for (const e of r.entries) (claims.get(`kk:${e}`) ?? claims.set(`kk:${e}`, []).get(`kk:${e}`)!).push(r.id)
+  // A row group the census does not count (declaration rows `d:`, validity rows `v-`) maps nothing:
+  // a claim on it says nothing of whether real output reaches the point. The census's groups are
+  // read from the prefixes of its own construct ids (`g-`, `a:`, `h:`, `r:`), as corpusn.ts writes them.
+  const group = (id: string) => (id.startsWith('g-') ? 'g-' : id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : id)
+  const censused = new Set(Object.keys(census.constructs).map(group))
+  const reach = (entry: string): Reach => {
+    const rows = (claims.get(entry) ?? []).filter(r => censused.has(group(r)))
+    if (rows.length === 0) return 'unmapped'
+    if (rows.some(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0)) return 'claims-inside'
+    if (rows.some(r => (census.constructs[r]?.definitions ?? 0) > 0)) return 'claims-outside-only'
+    return 'claims-unused'
+  }
+  const constructsOf = (entry: string) => (claims.get(entry) ?? []).filter(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0).sort()
+  return { reach, constructsOf, source: { n1: n1.source ?? null, census: census.source ?? null } }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Witnesses: programs whose strict end names the point's entry and whose default end rests on its
+// decided reading.
+
+type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; how: 'defaults' | 'readings' }
+
+const strictBlock = (end: Json | undefined): Obj | undefined => {
+  const blocks = (Array.isArray(end) ? end : [end]).filter(isObj)
+  return blocks.find(b => b.readings === undefined || (Array.isArray(b.readings) && b.readings.length === 0))
+}
+const idsOf = (v: Json | undefined): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+type StrictOpen = { program: string; document: string; strict: string[]; defaults: string[]; readings: string[]; defaultKind: string | null }
+
+/** Every program whose strict end is `open`, with what its default end names. */
+function strictOpenPrograms(entries: Map<string, EntryToml>): StrictOpen[] {
+  const out: StrictOpen[] = []
+  const endKind = (o: Obj | undefined) => (o === undefined ? null : Object.keys(o).filter(k => k !== 'defaults' && k !== 'readings').join('|') || null)
+  const controls = join(NATIVE, 'controls')
+  for (const c of readdirSync(controls).sort()) {
+    const f = join(controls, c, 'end.toml')
+    if (!existsSync(f)) continue
+    const t = readToml<{ end?: Json; default_end?: Obj }>(f)
+    const s = strictBlock(t.end)
+    if (s === undefined || s.open === undefined) continue
+    const d = isObj(t.default_end) ? t.default_end : undefined
+    out.push({
+      program: `native/controls/${c}`, document: `native/controls/${c}/kore-k.toml`, strict: idsOf(s.open),
+      defaults: d !== undefined && isObj(d.defaults) ? Object.keys(d.defaults) : [], readings: [], defaultKind: endKind(d),
+    })
+  }
+  for (const [e, t] of entries) {
+    const k = t.ruling?.kore
+    if (!isObj(k?.end) || k!.end!.open === undefined) continue
+    const d = isObj(k!.default_end) ? k!.default_end : undefined
+    const dir = `texts/${e.slice('kk:'.length)}`
+    out.push({ program: dir, document: `${dir}/kore-k.toml`, strict: idsOf(k!.end!.open), defaults: [], readings: d !== undefined ? idsOf(d.readings) : [], defaultKind: endKind(d) })
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Fired: a coverage document's rules, by label.
+
+function firedByLabel(file: string): { fired: Map<string, Set<string>>; programs: Set<string>; source: Obj } {
+  const doc = JSON.parse(readFileSync(file, 'utf8')) as Obj
+  const fam = isObj(doc.families) && isObj(doc.families.rules) ? doc.families.rules : null
+  if (fam === null || !Array.isArray(fam.items)) throw new Error(`${file}: no families.rules.items (a kink-flow coverage document is expected)`)
+  const fired = new Map<string, Set<string>>()
+  for (const it of fam.items) {
+    if (!isObj(it) || typeof it.label !== 'string' || !Array.isArray(it.fired_by)) continue
+    const s = fired.get(it.label) ?? fired.set(it.label, new Set()).get(it.label)!
+    for (const p of it.fired_by) if (typeof p === 'string') s.add(p)
+  }
+  const programs = new Set<string>()
+  for (const p of Array.isArray(doc.programs) ? doc.programs : []) if (isObj(p) && typeof p.id === 'string' && p.class === 'comparable') programs.add(p.id)
+  return { fired, programs, source: { file: basename(file), k_rust_revision: (doc.k_rust_revision ?? null) as Json, programs: programs.size } }
+}
+
+// ---------------------------------------------------------------------------------------------------
+
+function main(): void {
+  const args = process.argv.slice(2)
+  const opt = (name: string): string | null => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? null }
+  const runFile = args[0]
+  if (runFile === undefined || runFile.startsWith('--')) {
+    process.stderr.write('usage: n1met.ts RUN.json [--coverage COVERAGE.json] [--out FILE]\n')
+    process.exit(2)
+  }
+  const coverageFile = opt('--coverage')
+  const outFile = opt('--out')
+
+  const { points, entries } = openPoints()
+  const { reach, constructsOf, source: reachSource } = reachOf()
+  const defaults = readToml<{ default: { parameter: string; labels: string[] }[] }>(join(NATIVE, 'DEFAULTS.toml')).default
+  const labelsOf = new Map<string, string[]>()
+  for (const d of defaults) labelsOf.set(d.parameter, [...(labelsOf.get(d.parameter) ?? []), ...d.labels])
+  const exempt = new Map(readToml<{ exempt: { parameter: string; class: string }[] }>(join(NATIVE, 'DEFAULTS-EXEMPT.toml')).exempt.map(x => [x.parameter, x.class]))
+  const boundary = new Map(readToml<{ program: { id: string; verdict: string }[] }>(join(NATIVE, 'BOUNDARY.toml')).program.map(p => [p.id, p.verdict]))
+  const run = JSON.parse(readFileSync(runFile, 'utf8')) as Obj
+  const runPrograms = new Map((run.programs as unknown as RunProgram[]).map(p => [p.id, p]))
+  const verdictOf = (doc: string) => runPrograms.get(doc)?.expectation?.verdict ?? 'not-run'
+  const kindsOf = (doc: string) => [...new Set((runPrograms.get(doc)?.ends ?? []).map(e => (typeof e.facts?.kind === 'string' ? e.facts.kind : 'none')))].sort().join('|') || 'none'
+  const cov = coverageFile === null ? null : firedByLabel(coverageFile)
+  // The reading ids the run's ends record (k-rust's registry readings taken while it ran kore.k: those
+  // of kore.k's own text, and those of a host hook kore.k's evaluation reaches), per id the documents.
+  const recorded = new Map<string, number>()
+  for (const p of runPrograms.values()) {
+    const ids = new Set((p.ends ?? []).flatMap(e => idsOf(e.readings)))
+    for (const i of ids) recorded.set(i, (recorded.get(i) ?? 0) + 1)
+  }
+
+  // The witnesses of each point.
+  const strictOpen = strictOpenPrograms(entries)
+  const witnessesOf = new Map<string, Witness[]>()
+  for (const p of points) {
+    const ws: Witness[] = []
+    for (const s of strictOpen) {
+      if (!s.strict.includes(p.entry)) continue
+      const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
+        : p.readingIds.some(r => s.readings.includes(r)) ? 'readings' : null
+      if (how === null) continue
+      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, how })
+    }
+    witnessesOf.set(p.id, ws)
+  }
+  // A witness owes a value: its default end is finals and kore.k's run meets it (corpusn's owed and
+  // matched). A ticket, an open set or a nomodel beside its P3 record holds without computing the end.
+  const counts = (w: Witness) => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'finals' && w.run === 'finals'
+  const firedAt = (p: Point, w: Witness): boolean | null => {
+    if (cov === null || p.parameter === null) return null
+    if (!cov.programs.has(w.document)) return null
+    const labels = labelsOf.get(p.parameter) ?? []
+    if (labels.length === 0) return null
+    return labels.some(l => cov.fired.get(l)?.has(w.document) ?? false)
+  }
+
+  // Each point's row.
+  type Row = Obj & { id: string; reach: Reach; inDenominator: boolean; decided: boolean; taken: string | null; witnessed: number; met: boolean; unmet: string[] }
+  const rows: Row[] = points.map(p => {
+    const r = reach(p.entry)
+    const decided = p.status === 'decided'
+    const taken = p.parameter === null ? null : labelsOf.has(p.parameter) ? 'defaults' : exempt.has(p.parameter) ? `exempt:${exempt.get(p.parameter)}` : null
+    const ws = witnessesOf.get(p.id) ?? []
+    const good = ws.filter(counts)
+    const needsWitness = taken === 'defaults'
+    const unmet: string[] = []
+    if (!decided) unmet.push(p.status === 'no-row' ? 'no registry row (undecided)' : `registry row ${p.status}`)
+    if (decided && taken === null) unmet.push('decided, but neither DEFAULTS.toml nor DEFAULTS-EXEMPT.toml names its parameter')
+    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose finals default end kore.k meets')
+    const fired = good.map(w => firedAt(p, w))
+    return {
+      id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision,
+      reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(p.entry).slice(0, 5),
+      decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
+      witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
+      witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
+      witnessExamples: good.slice(0, 3).map(w => w.program),
+      firedChecked: fired.filter(f => f !== null).length, firedYes: fired.filter(f => f === true).length,
+      runReadingDocuments: p.readingIds.reduce((a, i) => a + (recorded.get(i) ?? 0), 0),
+      met: unmet.length === 0, unmet,
+    }
+  })
+  const den = rows.filter(r => r.inDenominator)
+  const tier = (rs: Row[]) => ({
+    points: rs.length, decided: rs.filter(r => r.decided).length,
+    taken: rs.filter(r => r.decided && r.taken !== null).length,
+    met: rs.filter(r => r.met).length,
+  })
+  const byReach: Obj = {}
+  for (const k of ['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused'] as Reach[]) byReach[k] = tier(rows.filter(r => r.reach === k)) as unknown as Json
+
+  // Consistency of strict sets with default ends: a parameter a default end rests on whose entry the
+  // strict open set does not name (the full dependency set, DECISIONS 12-10), and an id of a strict
+  // open set that is no open point's entry.
+  const byParameter = new Map(points.filter(p => p.parameter !== null).map(p => [p.parameter!, p]))
+  const openEntries = new Set(points.map(p => p.entry))
+  const defaultsNotInStrict: Obj[] = []
+  const strictNotOpen: Obj[] = []
+  for (const s of strictOpen) {
+    const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !s.strict.includes(p.entry) })
+    if (missing.length > 0) defaultsNotInStrict.push({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', parameters: missing, strict: s.strict })
+    const unknownParams = s.defaults.filter(d => !byParameter.has(d))
+    const notOpen = s.strict.filter(i => !openEntries.has(i))
+    if (notOpen.length > 0 || unknownParams.length > 0) strictNotOpen.push({ program: s.program, idsNotOpenPoints: notOpen, defaultsNotRegistryRows: unknownParams })
+  }
+
+  // The strict-end question: what kore.k's no-hypothesis run answers on every program whose strict
+  // end is open. Where the program states a default end, its no-hypothesis document is that end's.
+  const strictRows = strictOpen.map(s => ({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', hasDefaultEnd: s.defaultKind !== null, documentEnd: s.defaultKind ?? 'open', run: kindsOf(s.document), verdict: verdictOf(s.document) }))
+  const tally = (f: (x: (typeof strictRows)[number]) => string) => { const o: Record<string, number> = {}; for (const x of strictRows) o[f(x)] = (o[f(x)] ?? 0) + 1; return o }
+  const openAnswers = [...runPrograms.values()].filter(p => (p.ends ?? []).some(e => e.facts?.kind === 'open-point')).map(p => p.id)
+
+  // Fired against named, per program the coverage document ran: the points whose choice rule fired
+  // beside the entries the strict set names.
+  // The entries whose choice rule fired in every program the coverage document ran: their firing says
+  // nothing about one program (a decided default kore.k computes wherever the form is read).
+  const firedVsNamed: Obj[] = []
+  const firedEverywhere: string[] = []
+  if (cov !== null) {
+    const firedEntriesAt = (doc: string) => [...new Set(points.filter(p => p.parameter !== null && (labelsOf.get(p.parameter) ?? []).some(l => cov.fired.get(l)?.has(doc) ?? false)).map(p => p.entry))].sort()
+    const all = [...cov.programs].map(firedEntriesAt)
+    if (all.length > 0) for (const e of all[0]) if (all.every(a => a.includes(e))) firedEverywhere.push(e)
+    for (const s of strictOpen) {
+      if (!cov.programs.has(s.document)) continue
+      const firedEntries = firedEntriesAt(s.document)
+      firedVsNamed.push({
+        program: s.program, strict: s.strict, defaults: s.defaults,
+        namedFired: s.strict.filter(i => firedEntries.includes(i)),
+        namedNotFired: s.strict.filter(i => !firedEntries.includes(i)),
+        firedNotNamed: firedEntries.filter(i => !s.strict.includes(i) && !firedEverywhere.includes(i)),
+      })
+    }
+  }
+
+  const n1 = tier(den)
+  const report: Obj = {
+    n1met: 'N1, open meaning decisions met by real compiler output (n1/README.md, "N1: open points met")',
+    source: {
+      run: { file: basename(runFile), k_rust_revision: (run.k_rust_revision ?? null) as Json },
+      coverage: cov === null ? null : cov.source, reach: reachSource,
+    },
+    definition: {
+      openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row',
+      denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted)',
+      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose strict open set names the entry, whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and whose default document holds',
+    },
+    openPoints: { total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])) },
+    byReach,
+    n1: { ...n1, unmet: n1.points - n1.met },
+    unmet: den.filter(r => !r.met).map(r => ({ id: r.id, parameter: r.parameter, reach: r.reach, unmet: r.unmet, witnessesBy: r.witnessesBy as Json })) as unknown as Json,
+    unmetOutsideDenominator: rows.filter(r => !r.inDenominator && !r.met).map(r => ({ id: r.id, reach: r.reach, unmet: r.unmet })) as unknown as Json,
+    consistency: { defaultsNotInStrict: defaultsNotInStrict as unknown as Json, strictNotOpen: strictNotOpen as unknown as Json },
+    strictEnd: {
+      note: 'kore.k has no run that withholds a decided default: the no-hypothesis run computes each one (native/README.md (d), KDEFAULTS), so a program with a default end runs only that end, and no run compares a strict open set',
+      programs: strictRows.length, withDefaultEnd: strictRows.filter(x => x.hasDefaultEnd).length,
+      byRunKind: tally(x => x.run), byVerdict: tally(x => x.verdict), byBoundary: tally(x => x.boundary),
+      openAnswersInRun: openAnswers,
+    },
+    firedEverywhere,
+    firedVsNamed: firedVsNamed as unknown as Json,
+    rows: rows as unknown as Json,
+  }
+  if (outFile !== null) writeFileSync(outFile, layout(report))
+
+  const t = (o: { points: number; decided: number; taken: number; met: number }) => `${o.points} points, ${o.decided} decided, ${o.taken} taken, ${o.met} met`
+  const lines = [
+    `n1met: run ${basename(runFile)} (k-rust ${String(run.k_rust_revision ?? '?')})${cov === null ? '' : `; coverage ${cov.source.file} (${cov.programs.size} comparable programs)`}`,
+    `open points: ${rows.length} (` + Object.entries((report.openPoints as Obj).byStatus as Obj).map(([k, v]) => `${k} ${v}`).join(', ') + ')',
+    ...(['claims-inside', 'unmapped', 'claims-outside-only', 'claims-unused'] as Reach[]).map(k => `  ${k}: ${t(byReach[k] as never)}`),
+    `N1: ${n1.points - n1.met} unmet of ${n1.points} in the denominator (claims-inside + unmapped): ${t(n1)}`,
+    ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
+      + (r.witnessesAnywhere > 0 ? ` (witnesses elsewhere: ${Object.entries(r.witnessesBy as Obj).map(([k, v]) => `${k} ${String(v)}`).join(', ')})` : '')),
+    `strict ends: ${strictRows.length} programs state a strict open end, ${strictRows.filter(x => x.hasDefaultEnd).length} with a default end; no-hypothesis runs: ` + Object.entries(tally(x => x.run)).map(([k, v]) => `${k} ${v}`).join(', ') + `; open answers anywhere in the run: ${openAnswers.length}`,
+    `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,
+    ...(cov === null ? [] : [
+      `fired (coverage): witnesses checked ${rows.reduce((a, r) => a + (r.firedChecked as number), 0)}, whose choice rule fired ${rows.reduce((a, r) => a + (r.firedYes as number), 0)} (points with a checked witness ${rows.filter(r => (r.firedChecked as number) > 0).length}, with a fired one ${rows.filter(r => (r.firedYes as number) > 0).length})`,
+      `  fired in every program ran (no evidence of one program's reach): ${firedEverywhere.join(', ') || 'none'}`,
+      `  per strict-open program: ${firedVsNamed.length} ran; named and fired ${firedVsNamed.reduce((a, x) => a + (x.namedFired as string[]).length, 0)}, named not fired ${firedVsNamed.reduce((a, x) => a + (x.namedNotFired as string[]).length, 0)}, fired not named (apart from those) ${firedVsNamed.reduce((a, x) => a + (x.firedNotNamed as string[]).length, 0)}`,
+    ]),
+  ]
+  process.stdout.write(lines.join('\n') + '\n')
+}
+
+if (isEntry(import.meta)) main()
