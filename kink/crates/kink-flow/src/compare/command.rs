@@ -601,7 +601,18 @@ fn compared_selected(
             records.staged(&implementation.name, identity);
         }
     }
-    let (mut record, admitted) = admit_spec(manifest);
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
     };
@@ -611,7 +622,6 @@ fn compared_selected(
         return refused(manifest, "declaration", detail);
     }
     let mut inputs = inputs.session(&spec);
-    let cache = cache_directory(manifest, options.cache.as_deref());
     // `--fill`: the requests are made and their answers kept, with no baseline of the
     // definition run and nothing judged (`super::fill`).
     if options.fill {

@@ -22,6 +22,14 @@ impl Severity {
             Self::Warning => "warning",
         }
     }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "error" => Some(Self::Error),
+            "warning" => Some(Self::Warning),
+            _ => None,
+        }
+    }
 }
 
 /// Warning categories in the order used by K's `ExceptionType`.
@@ -136,6 +144,11 @@ macro_rules! diagnostic_codes {
         impl DiagnosticCode {
             /// Every diagnostic code, in declaration order.
             pub const ALL: &'static [DiagnosticCode] = &[$(Self::$variant,)*];
+
+            /// Recover a diagnostic code from its stable spelling ([`Self::as_str`]).
+            pub fn from_name(name: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|code| code.as_str() == name)
+            }
 
             /// The code's stable public identifier.
             ///

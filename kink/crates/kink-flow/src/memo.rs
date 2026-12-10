@@ -123,6 +123,10 @@ use std::{fs, path::Path};
 /// never memoised (its `generation` refuses, as a grammar mutation's does), so a v4 record of its
 /// facts, which a run from the specification's configurations decided, is not read.
 pub const RESOLUTION_MEMO_VERSION: &str = "kink-flow/resolution-memo/v6";
+/// The format and meaning of a compiled baseline memo record (its key's `version` and its
+/// envelope's domain): the `CompiledKoreArtifacts` of one admitted baseline load, encoded via
+/// `kink_native::encode_compiled_artifacts`.
+pub const BASELINE_MEMO_VERSION: &str = "kink-flow/baseline-memo/v1";
 /// The format and meaning of a census memo record (its key's `version` and its digest's domain).
 /// v2 since the memo is read and written under the Z3 profile too, its key naming the solver
 /// (`smt`).
@@ -140,12 +144,15 @@ pub const CONNECTION_MEMO_VERSION: &str = "kink-flow/connection-memo/v2";
 /// R1-UNDEF-REVERT), where a v1 record left such a run undecided.
 pub const EVIDENCE_MEMO_VERSION: &str = "kink-flow/evidence-memo/v3";
 /// The memos' directory in the cache directory: `memo/resolutions/<spec digest>/<entry
-/// digest>.json`, `memo/census/<spec digest>.json`, `memo/whole_text/<spec digest>.json`,
-/// `memo/connections/<key digest>.json` and `memo/evidence/<key digest>.json`.
+/// digest>.json`, `memo/census/<spec digest>.json`, `memo/baseline/<spec digest>.bin`,
+/// `memo/whole_text/<spec digest>.json`, `memo/connections/<key digest>.json` and
+/// `memo/evidence/<key digest>.json`.
 pub const MEMO_DIRECTORY: &str = "memo";
 
 /// The record schema of both memos.
 const MEMO_SCHEMA: &str = "kink-flow-memo";
+/// The record schema of the binary-framed compiled baseline memo.
+const BASELINE_MEMO_SCHEMA: &str = "kink-flow-baseline-memo";
 
 /// Whether `run` uses the memos (`--no-memo`: never read or written).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -353,6 +360,20 @@ pub fn resolution_key(
     )
 }
 
+/// The compiled baseline memo key of the specification digest `spec` under kink's build `build`
+/// and the solver of `budget`.
+pub fn baseline_key(spec: Sha256Digest, build: Sha256Digest, budget: Budget) -> Value {
+    with_solver(
+        json!({
+            "version": BASELINE_MEMO_VERSION,
+            "evaluation": build.to_string(),
+            "kink": kink_campaign::kink_identity(),
+            "spec": spec.to_string(),
+        }),
+        budget,
+    )
+}
+
 /// The census memo key of the specification digest `spec` under kink's build `build` and the
 /// solver of `budget`.
 pub fn census_key(spec: Sha256Digest, build: Sha256Digest, budget: Budget) -> Value {
@@ -493,6 +514,15 @@ pub fn resolution_path(
         ))
 }
 
+/// Where the compiled baseline memo keeps the compiled artifacts of the specification digest
+/// `spec`.
+pub fn baseline_path(cache: &Path, spec: Sha256Digest) -> std::path::PathBuf {
+    cache
+        .join(MEMO_DIRECTORY)
+        .join("baseline")
+        .join(format!("{spec}.bin"))
+}
+
 /// Where the census memo keeps the census of the specification digest `spec`.
 pub fn census_path(cache: &Path, spec: Sha256Digest) -> std::path::PathBuf {
     cache
@@ -552,6 +582,121 @@ pub fn write_facts(store: &Store, path: &Path, key: &Value, facts: &Facts) {
     if facts.memoisable() {
         write(store, path, RESOLUTION_MEMO_VERSION, key, &facts.value());
     }
+}
+
+/// The outcome of reading a stored compiled baseline memo ([`read_baseline_checked`]).
+#[derive(Debug)]
+pub enum BaselineRead {
+    /// No file exists at the memo path.
+    Missing,
+    /// A well-formed memo exists at the path, but its header names another key (e.g. an older
+    /// build, kink semantics identity, or solver budget).
+    OtherKey,
+    /// A file exists at the path, but is truncated, unreadable, has an invalid header/schema, or
+    /// matches `key` while failing length, SHA-256, or artifact decoding.
+    Corrupt(String),
+    /// The stored compiled baseline matched `key` and decoded cleanly.
+    Hit(Box<k_rust::kompile::CompiledKoreArtifacts>),
+}
+
+/// Inspect the compiled baseline memo at `path` against `key`, distinguishing a missing/stale
+/// entry from a corrupted one so `--verify` can report corruption without overwriting.
+pub fn read_baseline_checked(path: &Path, key: &Value) -> BaselineRead {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return BaselineRead::Missing,
+        Err(err) => return BaselineRead::Corrupt(format!("could not read baseline memo: {err}")),
+    };
+    let Some(prefix) = bytes.get(..8).and_then(|s| <[u8; 8]>::try_from(s).ok()) else {
+        return BaselineRead::Corrupt("truncated baseline memo header length".into());
+    };
+    let Ok(header_len) = usize::try_from(u64::from_le_bytes(prefix)) else {
+        return BaselineRead::Corrupt("invalid baseline memo header length".into());
+    };
+    let Some(body_start) = 8usize.checked_add(header_len) else {
+        return BaselineRead::Corrupt("baseline memo header length overflow".into());
+    };
+    let Some(header_bytes) = bytes.get(8..body_start) else {
+        return BaselineRead::Corrupt("truncated baseline memo header".into());
+    };
+    let Ok(header) = serde_json::from_slice::<Value>(header_bytes) else {
+        return BaselineRead::Corrupt("baseline memo header is not valid JSON".into());
+    };
+    if header.get("schema").and_then(Value::as_str) != Some(BASELINE_MEMO_SCHEMA) {
+        return BaselineRead::Corrupt("baseline memo header has unexpected schema".into());
+    }
+    if header.get("version").and_then(Value::as_str) != Some(BASELINE_MEMO_VERSION)
+        || header.get("key") != Some(key)
+    {
+        return BaselineRead::OtherKey;
+    }
+    let Some(payload_len) = header
+        .get("payload_len")
+        .and_then(Value::as_u64)
+        .and_then(|n| usize::try_from(n).ok())
+    else {
+        return BaselineRead::Corrupt("baseline memo header missing payload_len".into());
+    };
+    let Some(payload) = bytes.get(body_start..) else {
+        return BaselineRead::Corrupt("baseline memo missing payload".into());
+    };
+    if payload.len() != payload_len {
+        return BaselineRead::Corrupt(format!(
+            "baseline memo payload length {} differs from header {}",
+            payload.len(),
+            payload_len
+        ));
+    }
+    let expected_sha = header.get("payload_sha256").and_then(Value::as_str);
+    if expected_sha != Some(sha256(payload).to_string().as_str()) {
+        return BaselineRead::Corrupt("baseline memo payload digest mismatch".into());
+    }
+    match kink_native::decode_compiled_artifacts(payload) {
+        Some(artifacts) => BaselineRead::Hit(Box::new(artifacts)),
+        None => BaselineRead::Corrupt("baseline memo payload failed to decode".into()),
+    }
+}
+
+/// The compiled baseline artifacts stored under exactly `key` at `path`: `None` when missing,
+/// unreadable, framed improperly, naming another key, or failing its payload digest or decode.
+pub fn read_baseline(path: &Path, key: &Value) -> Option<k_rust::kompile::CompiledKoreArtifacts> {
+    match read_baseline_checked(path, key) {
+        BaselineRead::Hit(artifacts) => Some(*artifacts),
+        BaselineRead::Missing | BaselineRead::OtherKey | BaselineRead::Corrupt(_) => None,
+    }
+}
+
+/// Atomically store `artifacts` under `key` at `path` using a length-prefixed binary envelope.
+/// A memo that cannot be encoded faithfully or written is silently skipped (next run recompiles).
+pub fn write_baseline(
+    store: &Store,
+    path: &Path,
+    key: &Value,
+    artifacts: &k_rust::kompile::CompiledKoreArtifacts,
+    source_table: &k_rust::provenance::SourceTable,
+) {
+    let Some(payload) = kink_native::encode_compiled_artifacts(artifacts, source_table) else {
+        return;
+    };
+    let header = canonical_json(&json!({
+        "schema": BASELINE_MEMO_SCHEMA,
+        "version": BASELINE_MEMO_VERSION,
+        "key": key,
+        "payload_len": payload.len(),
+        "payload_sha256": sha256(&payload).to_string(),
+    }));
+    let header_bytes = header.as_bytes();
+    let Some(total) = 8usize
+        .checked_add(header_bytes.len())
+        .and_then(|n| n.checked_add(payload.len()))
+    else {
+        return;
+    };
+    let mut out = Vec::with_capacity(total);
+    out.extend_from_slice(&(header_bytes.len() as u64).to_le_bytes());
+    out.extend_from_slice(header_bytes);
+    out.extend_from_slice(&payload);
+    let _ = store.write_bytes(path, &out);
 }
 
 /// The census stored under exactly `key` at `path`.

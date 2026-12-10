@@ -204,6 +204,12 @@ fn mark(object: &mut serde_json::Value, check: &str, key: &str) {
 #[must_use]
 pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
     let mut document = document.clone();
+    annotate(&mut document);
+    document
+}
+
+/// Annotate `document` in place with `determination` beside each richer word ([`annotated`]).
+pub fn annotate(document: &mut serde_json::Value) {
     for program in array(document.get_mut("programs")) {
         mark(program, "baseline", "class");
         if let Some(end) = program
@@ -259,7 +265,6 @@ pub fn annotated(document: &serde_json::Value) -> serde_json::Value {
     if let Some(lock) = document.get_mut("lock").filter(|lock| lock.is_object()) {
         mark(lock, "lock", "status");
     }
-    document
 }
 
 #[cfg(test)]

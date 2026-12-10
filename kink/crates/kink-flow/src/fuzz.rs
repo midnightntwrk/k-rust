@@ -129,14 +129,14 @@
 
 use crate::fuzz_filter::{FilterJob, FilterSide, KinkJudgement};
 use crate::{
-    admit::{AdmittedSpec, CaseInputs, InputSession, ProgramBinding, ProgramInputs, admit_spec},
+    admit::{AdmittedSpec, CaseInputs, InputSession, ProgramBinding, ProgramInputs},
     cli::{CommandSpelling, FrontEnd, Verb},
     digest::{program_digest, spec_digest},
     manifest::{FlowManifest, ManifestError, Program},
     mutation::{Expect, Expected, InvalidReason, MutationList, RuleText, resolve, rule_texts},
     pattern::{INVALID_PATTERN, Lowering, PatternList, Searcher},
     report::claims_value,
-    results::kebab,
+    results::{cache_directory, kebab},
     search::status_name,
     search::{RunMode, RunOptions},
 };
@@ -2237,7 +2237,18 @@ pub fn fuzz_derived(
             // Refused flips return here instead of entering fuzz_front, which scopes admitted
             // flips after admitting the specification.
             let coverage_action = if entry.has_scope_sentences() {
-                let (record, admitted) = admit_spec(manifest);
+                let cache_dir = cache_directory(manifest, options.cache.as_deref());
+                let mut admission_mismatches = Vec::new();
+                let (record, admitted) = crate::admit::admit_spec_cached(
+                    manifest,
+                    Some(crate::admit::AdmissionCache {
+                        cache: &cache_dir,
+                        read_only: true,
+                        verify: false,
+                    }),
+                    crate::memo::MemoUse::On,
+                    &mut admission_mismatches,
+                );
                 let Some((spec, _)) = admitted else {
                     let refusal = specification_refusal(&record);
                     let spec = refusal.value();
@@ -2471,7 +2482,18 @@ pub fn fuzz_front(
         | FuzzJob::Refuted { .. }
         | FuzzJob::Cover { .. } => None,
     };
-    let (record, admitted) = admit_spec(manifest);
+    let cache_dir = cache_directory(manifest, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache_dir,
+            read_only: true,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         let refusal = specification_refusal(&record);
         document["spec"] = refusal.value();
@@ -4149,7 +4171,18 @@ pub fn confirm_program(
     let refused = |reason: &str, cause: String| json!({"confirmed": false, "status": "refused", "reason": reason, "cause": cause});
     let front = FrontEnd::default();
     let admitted = || {
-        let (record, admitted) = admit_spec(manifest);
+        let cache_dir = cache_directory(manifest, options.cache.as_deref());
+        let mut admission_mismatches = Vec::new();
+        let (record, admitted) = crate::admit::admit_spec_cached(
+            manifest,
+            Some(crate::admit::AdmissionCache {
+                cache: &cache_dir,
+                read_only: true,
+                verify: false,
+            }),
+            crate::memo::MemoUse::On,
+            &mut admission_mismatches,
+        );
         match admitted {
             Some((spec, _)) => Ok((record, spec)),
             None => Err(record.refusal.as_ref().map_or_else(

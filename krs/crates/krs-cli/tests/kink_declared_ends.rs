@@ -995,8 +995,8 @@ fn compare_compares_the_answers_of_a_check() {
     let record = package.read("kink/kink.lock");
     assert!(
         record.contains(
-            "[[compare.check]]\ncheck = \"off-n\"\nprogram = \"cases/halt.toml\"\nverdict = \
-             \"does-not-hold\"\nclasses = [[\"first\"], [\"off\"]]\n"
+            "[[compare.check]]\ncheck = \"off-n\"\nprogram = \"cases/halt.toml\"\n\
+             required = true\nverdict = \"does-not-hold\"\nclasses = [[\"first\"], [\"off\"]]\n"
         ),
         "{record}"
     );

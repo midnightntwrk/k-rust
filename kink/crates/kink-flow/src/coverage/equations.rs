@@ -360,6 +360,7 @@ pub(super) fn derive(
     rules: &[Value],
     waived: &BTreeMap<String, Value>,
     named: &BTreeSet<String>,
+    truncate: bool,
 ) -> super::windows::Derived {
     let none = super::windows::Derived {
         counts: None,
@@ -475,9 +476,16 @@ pub(super) fn derive(
             "fuzz": null,
         }));
     }
-    let truncated = super::truncate(items, targets, named, &listing);
-    let targets = truncated.targets;
-    let frontier_count = frontier_count + truncated.prior;
+    let (targets, unlisted, prior) = if truncate {
+        let truncated = super::truncate(items, targets, named, &listing);
+        (truncated.targets, truncated.unlisted, truncated.prior)
+    } else {
+        let prior = listing["unlisted_frontier"]
+            .as_u64()
+            .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        (targets, prior, prior)
+    };
+    let frontier_count = frontier_count + prior;
     let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
     let universe = super::universe_lengths(&family_lengths);
     let obligations = universe
@@ -491,7 +499,7 @@ pub(super) fn derive(
         );
     }
     let listed = items.len();
-    family["listing"]["unlisted_frontier"] = json!(truncated.unlisted);
+    family["listing"]["unlisted_frontier"] = json!(unlisted);
     family["listing"]["listed"] = json!(listed);
     super::listing_warning(family, "equation windows", "equation window");
     family["obligations"] = json!(obligations);
@@ -502,7 +510,7 @@ pub(super) fn derive(
         "open": obligations.saturating_sub(covered_count + waived_count),
         "waived": waived_count,
         "frontier": frontier_count,
-        "unlisted_frontier": truncated.unlisted,
+        "unlisted_frontier": unlisted,
         "by_length": lengths,
     });
     super::windows::Derived {
@@ -512,7 +520,7 @@ pub(super) fn derive(
             Some((covered_count, obligations))
         },
         targets,
-        unlisted: truncated.unlisted,
+        unlisted,
     }
 }
 
@@ -639,7 +647,7 @@ mod tests {
             json!([{"rules": [{"module": "M", "index": 0}, {"module": "M", "index": 3}],
                     "covered_by": ["p"]}])
         );
-        let derived = derive(&mut whole, &rules, &BTreeMap::new(), &BTreeSet::new());
+        let derived = derive(&mut whole, &rules, &BTreeMap::new(), &BTreeSet::new(), true);
         assert_eq!(derived.counts, Some((1, 4)));
         let ids = whole["items"]
             .as_array()
@@ -675,7 +683,7 @@ mod tests {
         assert_eq!(whole["counts"]["frontier"], 3);
         // The bound cuts the listing alone.
         let mut cut = built(2);
-        let derived = derive(&mut cut, &rules, &BTreeMap::new(), &BTreeSet::new());
+        let derived = derive(&mut cut, &rules, &BTreeMap::new(), &BTreeSet::new(), true);
         assert_eq!(derived.counts, Some((1, 4)));
         assert_eq!(derived.unlisted, 2);
         assert_eq!(cut["items"].as_array().unwrap().len(), 2);
@@ -710,7 +718,7 @@ mod tests {
             .into_iter()
             .map(|id| (id.to_owned(), json!({"reason": "never"})))
             .collect();
-        derive(&mut built, &rules, &waived, &BTreeSet::new());
+        derive(&mut built, &rules, &waived, &BTreeSet::new(), true);
         let item = built["items"]
             .as_array()
             .unwrap()

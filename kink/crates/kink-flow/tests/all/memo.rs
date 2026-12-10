@@ -18,9 +18,12 @@
 
 use kink_corpus::Store;
 use kink_flow::{
-    Budget, EditAction, FlowManifest, Mutation, MutationList, admit_spec,
+    Budget, EditAction, FlowManifest, Mutation, MutationList,
+    admit::{AdmissionCache, admit_spec, admit_spec_cached},
     digest::spec_digest,
-    memo::{self, CENSUS_MEMO_VERSION, Facts, MemoUse, RESOLUTION_MEMO_VERSION},
+    memo::{
+        self, BASELINE_MEMO_VERSION, CENSUS_MEMO_VERSION, Facts, MemoUse, RESOLUTION_MEMO_VERSION,
+    },
     results::CACHE_DIRECTORY,
     search::{RunMode, RunOptions, run_with},
 };
@@ -278,6 +281,17 @@ fn census_key_of(version: &str, build: Sha256Digest, kink: &Value, spec: Sha256D
     }))
 }
 
+/// A baseline memo key built here from every input it must name: the memo version, kink's build,
+/// kink's semantics identity and the specification digest.
+fn baseline_key_of(version: &str, build: Sha256Digest, kink: &Value, spec: Sha256Digest) -> Value {
+    with_solver(json!({
+        "version": version,
+        "evaluation": build.to_string(),
+        "kink": kink,
+        "spec": spec.to_string(),
+    }))
+}
+
 /// The budget of every fixture here: the default one, whose solver is kink's
 /// (`kink_native::BACKEND_OPTIONS`).
 fn budget() -> Budget {
@@ -349,6 +363,11 @@ fn compare(name: &str, list: &str, rounds: &[&str]) {
             .filter(|path| path.starts_with("memo/whole_text"))
             .count();
         assert_eq!(whole_text, 1, "{name} {list} {round}: {:?}", memos.keys());
+        let baseline = memos
+            .keys()
+            .filter(|path| path.starts_with("memo/baseline"))
+            .count();
+        assert_eq!(baseline, 1, "{name} {list} {round}: {:?}", memos.keys());
         // One record per mutation that resolves (an `invalid-mutation` has none).
         let resolving = on["mutations"]
             .as_array()
@@ -357,7 +376,7 @@ fn compare(name: &str, list: &str, rounds: &[&str]) {
             .filter(|row| row["status"] != "invalid-mutation")
             .count();
         assert_eq!(
-            memos.len() - census - whole_text,
+            memos.len() - census - whole_text - baseline,
             resolving,
             "{name} {list} {round}"
         );
@@ -1287,6 +1306,10 @@ fn the_memo_keys_name_every_input() {
         memo::census_key(spec, build, budget()),
         census_key_of(CENSUS_MEMO_VERSION, build, &identity, spec)
     );
+    assert_eq!(
+        memo::baseline_key(spec, build, budget()),
+        baseline_key_of(BASELINE_MEMO_VERSION, build, &identity, spec)
+    );
     // The solver: under the Z3 profile another unit budget is another key, differing exactly in
     // `smt`; under the no-Z3 profile no key names a solver.
     let other = Budget {
@@ -1298,6 +1321,10 @@ fn the_memo_keys_name_every_input() {
         (
             memo::census_key(spec, build, budget()),
             memo::census_key(spec, build, other),
+        ),
+        (
+            memo::baseline_key(spec, build, budget()),
+            memo::baseline_key(spec, build, other),
         ),
         (
             memo::resolution_key(spec, build, budget(), mutation),
@@ -1313,6 +1340,235 @@ fn the_memo_keys_name_every_input() {
         other.as_object_mut().unwrap().remove("smt");
         assert_eq!(key, other);
     }
+}
+
+/// Compiled baseline artifacts persist under `.kink-flow/memo/baseline/`, respect `read_only` and
+/// `MemoUse::Off`, fail closed on corruption (reporting mismatches under `--verify`), and
+/// invalidate when `definition.k` (`calc.k`) changes.
+#[test]
+fn baseline_memo_persists_across_verbs_and_invalidates_on_spec_change() {
+    let dir = fixture("calc", "baseline-memo");
+    let cache = dir.join(CACHE_DIRECTORY);
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let build = kink_flow::evaluation::evaluation_identity().expect("build identity");
+
+    // 1. `read_only: true` (as `check` / `admit` use) writes no baseline memo.
+    let mut mismatches = Vec::new();
+    let (_, admitted) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: true,
+            verify: false,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    let (spec, _) = admitted.expect("calc is admitted");
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    assert!(
+        files(&cache, "memo/baseline").is_empty(),
+        "read_only admission must not write baseline memo"
+    );
+    assert!(
+        files(&cache, "memo/census").is_empty(),
+        "read_only admission must not write census memo"
+    );
+
+    // 2. `MemoUse::Off` writes no baseline memo.
+    let (_, admitted) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        MemoUse::Off,
+        &mut mismatches,
+    );
+    assert!(admitted.is_some());
+    assert!(mismatches.is_empty());
+    assert!(
+        files(&cache, "memo/baseline").is_empty(),
+        "MemoUse::Off must not write baseline memo"
+    );
+
+    // 3. Cold writable admission persists `memo/baseline/<spec>.bin`.
+    let spec_hash = spec_digest(&manifest, &spec.loaded.files);
+    let key = memo::baseline_key(spec_hash, build, manifest.budget);
+    let path = memo::baseline_path(&cache, spec_hash);
+    let (_, admitted) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    assert!(admitted.is_some());
+    assert!(mismatches.is_empty());
+    assert!(
+        path.is_file(),
+        "cold writable admission must write {}",
+        path.display()
+    );
+    let cached = memo::read_baseline(&path, &key).expect("baseline memo decodes under exact key");
+
+    // 4. Warm admission (`verify: false`, even `read_only: true`) reuses the persisted baseline
+    //    directly: verify with a positive control by writing a valid forged baseline memo with an
+    //    extra synthetic warning under the exact key and checking `record.kompile_warnings` sees
+    //    it on warm reuse, while `--verify` flags the forged valid memo as a mismatch without
+    //    overwriting it.
+    let mut forged = cached.clone();
+    forged.diagnostics.push(k_rust::diagnostic::Diagnostic {
+        severity: k_rust::diagnostic::Severity::Warning,
+        code: k_rust::diagnostic::DiagnosticCode::ALL[0],
+        message: "forged-baseline-memo-sentinel".to_owned(),
+        source: None,
+        location: None,
+        input_addresses: Vec::new(),
+    });
+    let store = Store::new(&cache);
+    memo::write_baseline(&store, &path, &key, &forged, spec.loaded.baseline.loaded().source_table());
+    let (warm_record, admitted_warm) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: true,
+            verify: false,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    let (warm_spec, _) = admitted_warm.expect("warm read_only admission succeeds");
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+    assert_eq!(warm_spec.data.value(), spec.data.value());
+    assert!(
+        warm_record
+            .kompile_warnings
+            .as_deref()
+            .unwrap_or(&[])
+            .iter()
+            .any(|w| w.message == "forged-baseline-memo-sentinel"),
+        "positive control: warm verify:false admission must seed from memo/baseline: {warm_record:#?}"
+    );
+
+    // `--verify` against the forged valid memo reports a mismatch and leaves the file untouched.
+    let forged_bytes = fs::read(&path).unwrap();
+    let (_, admitted_forged_verify) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: true,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    assert!(admitted_forged_verify.is_some());
+    assert!(
+        !mismatches.is_empty(),
+        "verify must report a valid-but-differing forged baseline memo"
+    );
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        forged_bytes,
+        "verify must not overwrite a differing baseline memo"
+    );
+    mismatches.clear();
+
+    // Restore the genuine baseline memo and verify `--verify` reports zero mismatches.
+    memo::write_baseline(&store, &path, &key, &cached, spec.loaded.baseline.loaded().source_table());
+    let (_, admitted_verified) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: true,
+            verify: true,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    assert!(admitted_verified.is_some());
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+
+    // 5. Corrupting the stored baseline causes `--verify` to report a mismatch without overwriting,
+    //    and a normal run to fail closed, recompile live, and rewrite valid bytes.
+    let original_bytes = fs::read(&path).unwrap();
+    let mut corrupted = original_bytes.clone();
+    let last = corrupted.last_mut().unwrap();
+    *last ^= 0xff;
+    fs::write(&path, &corrupted).unwrap();
+    let (_, admitted_verify) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: true,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    assert!(admitted_verify.is_some());
+    assert!(
+        !mismatches.is_empty(),
+        "verify must report a corrupted baseline memo"
+    );
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        corrupted,
+        "verify must not overwrite the corrupted baseline memo"
+    );
+    mismatches.clear();
+
+    let (_, admitted_recover) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    assert!(admitted_recover.is_some());
+    assert!(mismatches.is_empty());
+    assert_eq!(
+        memo::read_baseline(&path, &key).expect("recovered baseline memo decodes"),
+        cached
+    );
+
+    // 6. Changing `calc.k` changes `spec_digest`, misses the old memo, and writes a new one.
+    let spec_file = dir.join("calc.k");
+    let mut text = fs::read_to_string(&spec_file).unwrap();
+    text.push_str("\n// invalidate baseline memo\n");
+    fs::write(&spec_file, text).unwrap();
+    let (_, admitted_edited) = admit_spec_cached(
+        &manifest,
+        Some(AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: false,
+        }),
+        MemoUse::On,
+        &mut mismatches,
+    );
+    let (edited_spec, _) = admitted_edited.expect("edited calc is admitted");
+    let edited_hash = spec_digest(&manifest, &edited_spec.loaded.files);
+    assert_ne!(edited_hash, spec_hash);
+    assert!(
+        memo::baseline_path(&cache, edited_hash).is_file(),
+        "edited spec must write a new baseline memo under its new digest"
+    );
+    assert!(
+        memo::read_baseline(
+            &memo::baseline_path(&cache, edited_hash),
+            &memo::baseline_key(edited_hash, build, manifest.budget),
+        )
+        .is_some()
+    );
 }
 
 /// Serves the bytes of the fixture file `file` once, through a named pipe at its path, while
