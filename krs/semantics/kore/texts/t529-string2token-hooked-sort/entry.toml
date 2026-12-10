@@ -62,12 +62,6 @@ source = "manual"
 locator = "docs/user_manual.md:546-551 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
 
-[default]
-parameter = "string-to-token-no-element"
-reading = "unnamed-element"
-decided_by = "KCore"
-reason = '''StringToInt(String) is declared function and total with result sort Int, so it has exactly one value of Int at every string (user_manual.md:546-551), and the hook on Int makes the sort the integers, the values its literals write (kk:t405-hook-attribute D). The manual's "Thus, we can create arbitary tokens of any sort" follows from "does *NOT* do any sort of parsing or validation" (user_manual.md:634-635), so it says what the conversion does not check: at a sort with no hook, as its Bar, the token of any text is an element, since no sentence bounds such a sort by its syntax (kk:t443-hookless-token-beyond-regex), while at a sort with a hook the hook names the domain, and no sentence adds to it a token whose text none of its literals writes. So at a string that is no literal of the sort, as "abc", the application is one element of the sort that no sentence names, and no rule may assume which, while StringToInt("07") stays 7; at K's own KVar the same holds of String2KVar("1x") and of freshKVar(-1), which is String2KVar("_-1"): each is one KVar the text does not name (kk:t742-kvar-sort (3), (7)).'''
-
 [[reading]]
 name = "unnamed-element"
 statement = "At a string that is no literal of the sort, the value is one element of the sort that no sentence names: the conversion does not validate its argument, the sort has no element but its literals' values, and the production is total."
@@ -96,6 +90,12 @@ text = "kink-flow refuses a definition under test that itself declares a token-c
 [[note]]
 implementation = "kore.k"
 text = "kore.k at b5121336b4 (krust krun of its kcompile, a hand-written module declaring a hooked-symbol of (SortString{}) : SortInt{} with hook{}(\"STRING.string2token\"), SortInt{} hooked INT.Int, and the rewrite d{}() => s2i{}(\\dv{SortString{}}(\"07\")) from d{}()) answers unsupported(\"KK-WAVE0-S2-HOOK\"): its token hooks' signature names a token sort with no hook (TOKENSLICE, sigSort at tokenDomain), so the application fails the signature test at Int and the gate answers its hook ticket, at a literal string as at any other."
+
+[default]
+parameter = "string-to-token-no-element"
+reading = "unnamed-element"
+decided_by = "KCore"
+reason = '''StringToInt(String) is declared function and total with result sort Int, so it has exactly one value of Int at every string (user_manual.md:546-551), and the hook on Int makes the sort the integers, the values its literals write (kk:t405-hook-attribute D). The manual's "Thus, we can create arbitary tokens of any sort" follows from "does *NOT* do any sort of parsing or validation" (user_manual.md:634-635), so it says what the conversion does not check: at a sort with no hook, as its Bar, the token of any text is an element, since no sentence bounds such a sort by its syntax (kk:t443-hookless-token-beyond-regex), while at a sort with a hook the hook names the domain, and no sentence adds to it a token whose text none of its literals writes. So at a string that is no literal of the sort, as "abc", the application is one element of the sort that no sentence names, and no rule may assume which, while StringToInt("07") stays 7; at K's own KVar the same holds of String2KVar("1x") and of freshKVar(-1), which is String2KVar("_-1"): each is one KVar the text does not name (kk:t742-kvar-sort (3), (7)).'''
 
 [rules]
 hook = ["STRING.string2token"]

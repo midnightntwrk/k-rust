@@ -218,8 +218,6 @@ strict = false
 "kk:t330-ovl-fun-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t332-ovl-fun-lhs-int#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
 "kk:t332-ovl-fun-lhs-int#terms-only" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
-"kk:t344-pred-user-equation-false#functional-axiom" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
-"kk:t344-pred-user-equation-false#stated-laws-only" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 # STALETEXT (2026-12-03): the behind-ticket reason here, that kore.k computes no RANGEMAP hook (read
 # at ad8cadbdca), is stale since RANGEBUF2: kore.k computes the decided default no-value (rules
 # t355-concat-overlap-no-value, t355-lookup-off-domain and t355-find-range-off-domain, kore.k section

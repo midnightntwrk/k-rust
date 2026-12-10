@@ -10,11 +10,12 @@
 #   (kk:t396-ctor-attribute-alone (1)).
 #   The theory read. No sentence has t100 (4)'s form, so no erratum condition is read and nothing is left
 #   out: the theory is the written sentences.
-#   The unit attribute names nothing, so it states nothing: the text means exactly the text without
-#   the attribute (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED). plus then carries no
-#   unit attribute, and t100 [ruling.kore] (2)'s law is not read at plus: plus is a constructor of the
-#   text with no law, so plus(x, .E) is a term of its own, and no rule rewrites it. The end is
-#   {plus(x, .E)}.
+#   The law. Lbly is declared nowhere, so Lbly() is no pattern of the text and no form of t100
+#   [ruling.kore] (2)'s law is a well-sorted sentence: shape (2)(i), where the attribute states nothing
+#   and plus heads no unit law (before BOUNDALIAS this rested on k-rust-a8's statement of 2026-11-30 that
+#   the attribute names nothing, which a8's ruling of 2026-12-11 withdrew at (4)'s erratum condition; at
+#   the law (2)(i) gives the same). plus is a symbol of the text with no law, so plus(x, .E) is a term of
+#   its own, and no rule rewrites it. The end is {plus(x, .E)}.
 #   What this control tells. c104 reads the theory; this control reads the step, at the start's
 #   application of plus: the application stands as written, not the ticket.
 
