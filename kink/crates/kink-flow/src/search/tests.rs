@@ -452,6 +452,7 @@ fn tier_one_follows_the_record() {
         extent: kink_campaign::Extent::Complete,
         request: None,
         stops: None,
+        pruned: false,
     };
     let killed = |c| (c, record(CachedOutcome::Killed));
     let agree = |c| (c, record(CachedOutcome::Agree));

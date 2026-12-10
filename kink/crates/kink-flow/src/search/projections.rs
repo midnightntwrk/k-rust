@@ -219,6 +219,19 @@ pub(super) enum Executed<'r> {
     Pruned,
 }
 
+impl<'r> Executed<'r> {
+    /// A valid outcome record as a program the status read: a pruned record
+    /// ([`OutcomeRecord::pruned`]) as the agreement it proved, whose mutant's ends are the
+    /// baseline's (no mutant run made them, so the ends store holds none), any other as cached.
+    pub(super) fn of_record(record: &'r OutcomeRecord) -> Self {
+        if record.pruned {
+            Self::Pruned
+        } else {
+            Self::Cached(record)
+        }
+    }
+}
+
 /// What [`Search::project_row`] judges a row's projections from: O (`order`, corpus order),
 /// the search order C when it is known (`search`), the mutation's identity (the ends store's
 /// directory), valid tier-1 records of O that the projections may read besides the row's
@@ -660,7 +673,7 @@ impl Search<'_, '_> {
             .records
             .iter()
             .filter(|(c, _)| !read.contains(c))
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         let sources = if mutation_level {
             input.executed.iter().collect::<Vec<_>>()
@@ -724,6 +737,7 @@ impl Search<'_, '_> {
                 break;
             };
             if prune_plan.is_none()
+                && self.prune
                 && self.mode != RunMode::Verify
                 && self.starts.is_empty()
                 && self.grammar.is_none()
@@ -771,6 +785,14 @@ impl Search<'_, '_> {
                     .map(|c| (c, Executed::Pruned))
                     .collect::<Vec<_>>();
                 if !pruned_extra.is_empty() {
+                    let proved = pruned_extra.iter().map(|(c, _)| *c).collect::<Vec<_>>();
+                    self.write_pruned(
+                        input.identity,
+                        mutation,
+                        row.as_object_mut().expect("a row is an object"),
+                        &proved,
+                        None,
+                    );
                     pruned_for_projections.extend(pruned_extra.iter().map(|(c, _)| *c));
                     let refs = pruned_extra.iter().collect::<Vec<_>>();
                     let extra_named = self.judge_all(
@@ -1239,7 +1261,7 @@ impl Search<'_, '_> {
         let mut sources = phase
             .cached
             .iter()
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         if let Some((_, _, live)) = &phase.call {
             sources.extend(self.live_executed(&live.mutant));
@@ -1783,7 +1805,7 @@ impl Search<'_, '_> {
         let listed = std::mem::take(&mut projected.listed);
         let sources = records
             .iter()
-            .map(|(c, record)| (*c, Executed::Cached(record)))
+            .map(|(c, record)| (*c, Executed::of_record(record)))
             .collect::<Vec<_>>();
         let domains = self.domains(&listed, order);
         let mut judged = vec![BTreeMap::<usize, Verdict>::new(); listed.len()];

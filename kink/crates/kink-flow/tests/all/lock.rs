@@ -757,9 +757,11 @@ mod kink_tier {
         let manifest = calc("agrees", &CALC);
         fs::write(lock_of(&manifest), lock_with(&[("add-becomes-sub", "sub")])).unwrap();
         let document = locked_run(&manifest);
+        // The recorded killer `sub` never reaches the add rule: agreement pruning proves it
+        // agrees with no run, so only the canonical call runs.
         assert_eq!(
             calls(&document, "add-becomes-sub"),
-            [vec!["sub"], vec!["add", "nested", "inline", "sub"]]
+            [vec!["add", "nested", "inline"]]
         );
         let killed = row(&document, "add-becomes-sub");
         assert_eq!(
@@ -813,9 +815,10 @@ mod kink_tier {
             ),
             (&json!("add"), &json!("not-in-corpus"), &Value::Null)
         );
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&document, "add-becomes-sub"),
-            [["add", "nested", "inline", "sub"]]
+            [["add", "nested", "inline"]]
         );
         let bad = row(&document, "no-mul");
         assert_eq!(bad["killer_change"], "not-comparable");

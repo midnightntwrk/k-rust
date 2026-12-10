@@ -174,6 +174,7 @@ fn search_jobs(
             cache: None,
             compile_workers: Some(1),
             memo,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(dir.join(list).with_extension("lock")),
             locked: false,

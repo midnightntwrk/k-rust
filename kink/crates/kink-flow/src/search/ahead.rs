@@ -952,7 +952,7 @@ impl<'a> Search<'a, '_> {
                 .into_iter()
                 .map(|c| self.candidates[c].clone())
                 .collect(),
-            prune: self.mode != RunMode::Verify && !self.in_grammar,
+            prune: self.prune && self.mode != RunMode::Verify && !self.in_grammar,
             #[cfg(test)]
             hooks: crate::results::AHEAD_HOOKS.with(|hooks| hooks.borrow().clone()),
             #[cfg(test)]

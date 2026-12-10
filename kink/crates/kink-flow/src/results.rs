@@ -2569,7 +2569,7 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
             .map(|at| stored_sentence(spec, at))
             .collect::<Vec<_>>()
     };
-    json!({
+    let mut value = json!({
         "complete": coverage.complete,
         "sentences": sentences(&coverage.sentences),
         "applied_sentences": sentences(&coverage.applied_sentences),
@@ -2612,7 +2612,36 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
         "tie_matched_unmapped": !coverage.tie_matched_unmapped.is_empty(),
         "definedness_trusted": coverage.definedness_trusted,
         "has_short_circuit_readings": coverage.has_short_circuit_readings,
-    })
+    });
+    value["prune_seal"] = json!(prune_seal(&value));
+    value
+}
+
+/// The members of a record's coverage that agreement pruning reads (`search::Candidate`):
+/// whether the run was complete, the sentences it matched, those it matched speculatively and
+/// whether any such id had no sentence, the claims it noted relying on, and whether it read a
+/// short circuit.
+const PRUNE_INPUTS: [&str; 6] = [
+    "complete",
+    "sentences",
+    "tie_matched",
+    "tie_matched_unmapped",
+    "definedness_trusted",
+    "has_short_circuit_readings",
+];
+
+/// The seal of the members of a record's coverage that agreement pruning reads (C6): the SHA-256
+/// of the canonical JSON of those members ([`PRUNE_INPUTS`]) as the record holds them, written
+/// as the coverage's `prune_seal` from the live run's own coverage. Pruning reads a program's
+/// coverage only where the seal it holds is the seal of what it holds, so an empty set reads as
+/// one the run recorded empty and never as one a later rewrite of the record emptied or dropped;
+/// `None` where a member is absent, which no seal matches.
+pub fn prune_seal(coverage: &Value) -> Option<String> {
+    let mut inputs = serde_json::Map::new();
+    for key in PRUNE_INPUTS {
+        inputs.insert(key.to_owned(), coverage.get(key)?.clone());
+    }
+    Some(kink_patch::sha256(canonical_json(&Value::Object(inputs)).as_bytes()).to_string())
 }
 
 /// The depth a record's run collected at (its coverage's `depth`): the longest rule window and

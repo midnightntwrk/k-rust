@@ -181,6 +181,7 @@ fn kink_run(dir: &Path, only: &str) -> Value {
         cache: Some(dir.join("cache")),
         compile_workers: None,
         memo: MemoUse::On,
+        prune: None,
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,

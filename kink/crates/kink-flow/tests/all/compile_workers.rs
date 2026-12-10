@@ -130,6 +130,7 @@ fn search(dir: &Path, list: &str, workers: usize, schedule: ScheduleMode) -> (Va
             cache: None,
             compile_workers: Some(workers),
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule,
             lock: Some(dir.join(list).with_extension("lock")),
             locked: false,

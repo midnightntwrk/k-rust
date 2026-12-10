@@ -180,6 +180,7 @@ const fn options(work: WorkBudget) -> CampaignOptions {
             stop: kink_campaign::Stop::NONE,
             observe: kink_campaign::Observe::NONE,
             determinacy: false,
+            prune: true,
         },
         compile_workers: 1,
     }
@@ -601,6 +602,7 @@ fn search(manifest: &Path) -> Value {
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,

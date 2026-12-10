@@ -740,6 +740,11 @@ pub struct RunOptions {
     /// its only obstacle. `false` by default, under which every run, slot, key and verdict is the
     /// one before the option existed.
     pub determinacy: bool,
+    /// Whether a mutant's admission computes its agreement-pruning plan
+    /// ([`crate::selection::PrunePlan`]); `true` by default. Off, every admitted mutant's plan is
+    /// ineligible and none of the plan's reads of the baseline is made. No run, slot, key or
+    /// verdict depends on it: the plan only says which programs a caller may leave unrun.
+    pub prune: bool,
 }
 
 impl Default for RunOptions {
@@ -754,6 +759,7 @@ impl Default for RunOptions {
             stop: Stop::NONE,
             observe: Observe::NONE,
             determinacy: false,
+            prune: true,
         }
     }
 }
@@ -793,6 +799,8 @@ impl RunOptions {
             stop,
             observe,
             determinacy,
+            // Which programs a caller leaves unrun, never what a run gives: not a member.
+            prune: _,
         } = *self;
         let work = match work {
             WorkBudget::Unbounded => Value::Null,
@@ -4681,6 +4689,7 @@ fn mutant_sides_given(
                 compiled_baseline,
                 admission,
                 options.run.stop.when().is_some() || !options.run.observe.is_none(),
+                options.run.prune,
             ),
         },
     }?;
@@ -4836,6 +4845,7 @@ fn prepare_mutant(
     compiled_baseline: &ValidatedDefinition,
     admission: &MutantAdmission,
     declarations: bool,
+    prune: bool,
 ) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
     let load_key = MutantLoadKey {
         patch: patch.clone(),
@@ -4885,7 +4895,13 @@ fn prepare_mutant(
     if tests::STACK_STOPPED_MUTANT_LOADS.with(std::cell::Cell::get) {
         runtime.exclusions.load_stack_stops += 1;
     }
-    let prune_plan = if MutantRuns::shareable(&runtime)
+    // The cheap refusals first, so a mutant the plan refuses on its face reads nothing of the
+    // baseline's load for it: pruning off, and any withdrawn claim (C2, `PrunePlan::of`).
+    let prune_plan = if !prune {
+        crate::selection::PrunePlan::Ineligible("agreement pruning is off")
+    } else if !claims.withdrawn.is_empty() {
+        crate::selection::PrunePlan::Ineligible("the mutant withdraws a claim")
+    } else if MutantRuns::shareable(&runtime)
         && let Some(authors) = baseline_authors.as_deref()
         && let Ok(baseline_data) = admission.data.as_ref()
         && let Ok((baseline_def, _)) = campaign.validator.baseline_definition(campaign.module)
@@ -10115,6 +10131,8 @@ mod tests {
             stop: Stop::NONE,
             observe: Observe::NONE,
             determinacy: false,
+            // Not a member of the value, on or off.
+            prune: false,
         };
         assert_eq!(
             options.value(),
@@ -12907,9 +12925,11 @@ mod tests {
                             evidence: Some(BTreeMap::new()),
                         };
                         let (mut sides_a, claims_a) =
-                            prepare_mutant(&campaign, &a, &compiled, &support, false).unwrap();
+                            prepare_mutant(&campaign, &a, &compiled, &support, false, true)
+                                .unwrap();
                         let (mut sides_b, claims_b) =
-                            prepare_mutant(&campaign, &b, &compiled, &support, false).unwrap();
+                            prepare_mutant(&campaign, &b, &compiled, &support, false, true)
+                                .unwrap();
                         assert!(claims_a.withdrawn.is_empty());
                         assert_eq!(claims_b.withdrawn.len(), 2);
                         assert!(claims_b.patch().is_some());
@@ -12947,7 +12967,8 @@ mod tests {
                             .unwrap();
                         cached.evidence.run = SideRun::Failed(ExecutionFailureKind::Infrastructure);
                         let (mut repeated, _) =
-                            prepare_mutant(&campaign, &a, &compiled, &support, false).unwrap();
+                            prepare_mutant(&campaign, &a, &compiled, &support, false, true)
+                                .unwrap();
                         let (_, hit, _) = run_tests(
                             &campaign,
                             &mut repeated,

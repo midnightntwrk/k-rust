@@ -570,6 +570,11 @@ pub struct RunOptions {
     /// Whether the warm path's memos are used (`--no-memo`: [`MemoUse::Off`]; re-pin L1-4,
     /// [`crate::memo`]). Every run document, outcome record and lock is the same either way.
     pub memo: MemoUse,
+    /// `--prune on|off`: whether agreement pruning proves programs agree without running them
+    /// and reads the pruned records ([`crate::outcomes::OutcomeRecord::pruned`]); `None`: the
+    /// manifest's `[run] prune` ([`crate::FlowManifest::run_prune`]). Every verdict is the same
+    /// either way; `off` runs and records every program a mutation is asked on.
+    pub prune: Option<bool>,
     /// Which programs each mutation runs on: [`ScheduleMode::FirstKill`] (the default), the kill
     /// search, which stops at the first killing program; [`ScheduleMode::Full`] (`--full`), every
     /// comparable program in corpus order, so that each row holds every cell of the kill matrix
@@ -624,6 +629,7 @@ impl Default for RunOptions {
             cache: None,
             compile_workers: None,
             memo: MemoUse::default(),
+            prune: None,
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
@@ -695,8 +701,9 @@ struct Candidate<'r> {
     /// The `(module, index)` of every baseline sentence its cached coverage matches (k-rust
     /// `matched`, the record's `coverage.sentences`).
     matches: BTreeSet<(String, u64)>,
-    /// Whether `coverage.sentences` decoded without malformed or missing entries (fail-closed
-    /// guard for agreement pruning).
+    /// Whether `coverage.sentences` decoded without malformed or missing entries and the
+    /// coverage's `prune_seal` is the seal of the members pruning reads (fail-closed guard for
+    /// agreement pruning, C6: `results::prune_seal`).
     matches_valid: bool,
     /// The `(module, index)` of every baseline sentence its cached coverage applies (k-rust
     /// `applied`, the record's `coverage.applied_sentences`; re-pin L2-1-tail): every candidate a
@@ -881,7 +888,11 @@ fn comparable<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Cand
                 .collect::<Option<BTreeSet<_>>>()
         });
     let strict_matches = opt_sentences("sentences");
-    let matches_valid = strict_matches.is_some();
+    // C6: what pruning reads is what the live run recorded, empty sets included, only where the
+    // coverage's seal is the seal of what it holds (`results::prune_seal`).
+    let sealed = crate::results::prune_seal(&record["coverage"])
+        .is_some_and(|seal| record["coverage"]["prune_seal"].as_str() == Some(seal.as_str()));
+    let matches_valid = strict_matches.is_some() && sealed;
     let matches = strict_matches.unwrap_or_else(|| sentences("sentences"));
     let open_horizon = record["class"] == "comparable-prefix"
         || record.get("observations").is_some_and(|o| {
@@ -949,6 +960,14 @@ struct Stats {
     programs_from_cache: usize,
     /// Tier-1 records written.
     records_written: usize,
+    /// `run --verify`: the valid records re-proved against a live run of their program.
+    verified_records: usize,
+    /// `run --verify`: the (mutation, program) pairs agreement pruning would prune that a live
+    /// run compared, each checked to agree.
+    verified_pruned: usize,
+    /// `run --verify`: the records and pruned pairs no live run compared (the program's call
+    /// ended at a mutant-scope failure first): neither checked nor a mismatch.
+    unverified: usize,
 }
 
 /// One live campaign call of the kill search: the mutant's run, the call's baseline evidence
@@ -1030,6 +1049,8 @@ struct Search<'a, 's> {
     mismatches: Vec<Value>,
     /// Which programs each mutation runs on ([`RunOptions::schedule`]).
     schedule: ScheduleMode,
+    /// Whether agreement pruning is on ([`RunOptions::prune`], else `[run] prune`).
+    prune: bool,
     /// The one candidate O holds while a cell of the kill matrix is asked alone
     /// ([`KillCells::cell`]); `None` for the search, whose O is every candidate. It changes only
     /// which programs O holds, never the floor of the bound of polls, which is the corpus's.

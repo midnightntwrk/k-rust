@@ -97,6 +97,7 @@ fn search_with(manifest: &Path, schedule: kink_campaign::ScheduleMode) -> Value 
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule,
             lock: None,
             locked: false,

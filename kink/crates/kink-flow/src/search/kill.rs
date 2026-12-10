@@ -306,7 +306,7 @@ impl Search<'_, '_> {
                     verdict_row(row, &report, None, killer, reason, source, calls, executed);
                 let judged = read
                     .iter()
-                    .map(|(c, record)| (*c, Executed::Cached(record)))
+                    .map(|(c, record)| (*c, Executed::of_record(record)))
                     .collect::<Vec<_>>();
                 let error = self.project_row(
                     &mut value,
@@ -366,7 +366,9 @@ impl Search<'_, '_> {
         let mut pruned_set = BTreeSet::<usize>::new();
         let mut pruned_list = Vec::<usize>::new();
         let mut pruned_preferred = Vec::<usize>::new();
-        if self.starts.is_empty() && !self.in_grammar {
+        // The admission is pruning's alone: `--prune off` makes none, and the live call admits
+        // the mutant as it always has.
+        if self.prune && self.starts.is_empty() && !self.in_grammar {
             match self.admit_mutant(generation) {
                 Err(error) => return Some(self.corpus_error(row, error, &calls, executed)),
                 Ok(kink_campaign::AdmittedMutant::Refused(_)) => {
@@ -388,13 +390,20 @@ impl Search<'_, '_> {
                         }
                         witness = Some(w);
                     }
-                    if prune_plan.is_eligible() {
+                    if self.prune && prune_plan.is_eligible() {
                         for &c in &order {
                             if !known(c) && self.candidates[c].pruned_by(&prune_plan) {
                                 pruned_set.insert(c);
                                 pruned_list.push(c);
                             }
                         }
+                        self.write_pruned(
+                            identity,
+                            mutation,
+                            &mut row,
+                            &pruned_list,
+                            witness.as_ref(),
+                        );
                     }
                 }
             }
@@ -738,7 +747,7 @@ impl Search<'_, '_> {
         } else {
             let mut items = agree
                 .iter()
-                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .map(|(c, record)| (*c, Executed::of_record(record)))
                 .collect::<Vec<_>>();
             if last_failure.is_none() {
                 if !counting_killed {
@@ -813,7 +822,8 @@ impl Search<'_, '_> {
         let mut witness = None;
         let mut admitted_claims: Option<Withdrawal> = None;
         let mut pruned_list = Vec::<usize>::new();
-        let live_order = if !uncached.is_empty()
+        let live_order = if self.prune
+            && !uncached.is_empty()
             && self.starts.is_empty()
             && !self.in_grammar
             && let Some(generation) = generation
@@ -837,7 +847,7 @@ impl Search<'_, '_> {
                         self.insert_witnesses(&mut row, order, &w);
                         witness = Some(w);
                     }
-                    if prune_plan.is_eligible() {
+                    if self.prune && prune_plan.is_eligible() {
                         let slots = self.slot_names();
                         let mut active = Vec::with_capacity(uncached.len());
                         for c in uncached {
@@ -848,6 +858,13 @@ impl Search<'_, '_> {
                                 active.push(c);
                             }
                         }
+                        self.write_pruned(
+                            facts.identity,
+                            mutation,
+                            &mut row,
+                            &pruned_list,
+                            witness.as_ref(),
+                        );
                         active
                     } else {
                         uncached
@@ -1236,11 +1253,11 @@ impl Search<'_, '_> {
             }
             Some(live) if live.mutant.plan.mutant_failure.is_some() => cached
                 .iter()
-                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .map(|(c, record)| (*c, Executed::of_record(record)))
                 .collect::<Vec<_>>(),
             _ => cached
                 .iter()
-                .map(|(c, record)| (*c, Executed::Cached(record)))
+                .map(|(c, record)| (*c, Executed::of_record(record)))
                 .chain(pruned_list.iter().map(|&c| (c, Executed::Pruned)))
                 .collect::<Vec<_>>(),
         };
@@ -1364,7 +1381,7 @@ impl Search<'_, '_> {
         let mut cold = None;
         // Admit the mutant once before the cold call(s) so `verify_prune_plan` is computed and
         // its prepared load is reused by the subsequent `self.call` without compiling twice.
-        let verify_prune_plan = if self.starts.is_empty() && !self.in_grammar {
+        let verify_prune_plan = if self.prune && self.starts.is_empty() && !self.in_grammar {
             self.admit_mutant(generation).ok().and_then(|admitted| {
                 match admitted {
                     kink_campaign::AdmittedMutant::Admitted { prune_plan, .. }
@@ -1550,6 +1567,28 @@ impl Search<'_, '_> {
         // The record's report (an unknown's cause, the undecided-answer counts) is compared too:
         // it is a function of the key, as the outcome is (CF-33d).
         for (c, record) in audited {
+            // A pruned record holds no mutant run and no report: its agreement is what a live
+            // run re-proves. A program no live run compared is left unverified, not a mismatch.
+            if record.pruned {
+                match &live[c] {
+                    Live::Ran(outcome, ..) => {
+                        self.stats.verified_records += 1;
+                        if outcome != CachedOutcome::Agree.as_str() {
+                            mismatches.push(json!({
+                                "mutation": mutation.id,
+                                "program": self.candidates[*c].id,
+                                "cached": {"outcome": "agree", "pruned": true},
+                                "live": {"outcome": outcome},
+                            }));
+                        }
+                    }
+                    Live::NotRun(_) => self.stats.unverified += 1,
+                }
+                continue;
+            }
+            if matches!(live[c], Live::Ran(..)) {
+                self.stats.verified_records += 1;
+            }
             let (outcome, mutant, report) = match &live[c] {
                 Live::Ran(outcome, mutant, report) => {
                     (outcome.clone(), mutant.clone(), report.clone())
@@ -1626,22 +1665,24 @@ impl Search<'_, '_> {
             && let Some(prune_plan) = &verify_prune_plan
         {
             let mut checked = BTreeSet::new();
+            let mut not_run = BTreeSet::new();
             for (&c, live_entry) in &live {
                 if !self.candidates[c].pruned_by(prune_plan) {
                     continue;
                 }
+                // A program no live run compared (its call ended at a mutant-scope failure)
+                // says nothing of the proof: it is not checked, and not a mismatch.
+                let Live::Ran(outcome, ..) = live_entry else {
+                    not_run.insert(c);
+                    continue;
+                };
                 checked.insert(c);
-                let agreed = matches!(live_entry, Live::Ran(outcome, ..) if outcome == "agree");
-                if !agreed {
-                    let live_desc = match live_entry {
-                        Live::Ran(outcome, ..) => json!({ "outcome": outcome }),
-                        Live::NotRun(status) => json!({ "not_run": status }),
-                    };
+                if outcome != "agree" {
                     mismatches.push(json!({
                         "mutation": mutation.id,
                         "program": self.candidates[c].id,
                         "cached": {"pruned": "agree"},
-                        "live": live_desc,
+                        "live": {"outcome": outcome},
                     }));
                 }
             }
@@ -1653,6 +1694,8 @@ impl Search<'_, '_> {
                     && !checked.contains(&c)
                     && self.candidates[c].pruned_by(prune_plan)
                 {
+                    checked.insert(c);
+                    not_run.remove(&c);
                     let agreed = matches!(
                         &test.run,
                         TestRun::Compared(outcomes)
@@ -1668,6 +1711,8 @@ impl Search<'_, '_> {
                     }
                 }
             }
+            self.stats.verified_pruned += checked.len();
+            self.stats.unverified += not_run.len();
         }
         let calls = self.calls(&calls);
         if let Some(first) = mismatches.first() {

@@ -444,11 +444,13 @@ mod kink_tier {
             "unreached"
         );
         // The unplaced flip has the unreached flip's patch: its guard occurrences are unplaced,
-        // so it enters the kill search, where sound agreement pruning proves every program agrees
-        // with 0 live runs.
+        // so it enters the kill search. Agreement pruning proves `write` agrees with no run: its
+        // baseline matched neither of the flip's sentences. `irq` and `idle` matched both (their
+        // runs never reached the flipped conjunct, but matching the rule is what the proof
+        // reads), so they run live, and agree.
         let runs = item(&document, "flip--halted+wake--I-unplaced");
         assert_eq!(runs["status"], "undistinguished", "{runs:#}");
-        assert_eq!(runs["live_runs"].as_u64().unwrap(), 0, "{runs:#}");
+        assert_eq!(runs["live_runs"].as_u64().unwrap(), 2, "{runs:#}");
         assert!(
             runs["occurrences"]
                 .as_array()

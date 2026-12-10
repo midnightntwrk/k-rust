@@ -262,6 +262,7 @@ mod kink_tier {
                 cache: None,
                 compile_workers: Some(1),
                 memo: kink_flow::memo::MemoUse::On,
+                prune: None,
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,

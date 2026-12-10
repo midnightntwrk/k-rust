@@ -4519,9 +4519,12 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn verify_re_derives_the_ends_records_a_projection_reads() {
+        // Pruning off: `other` runs on `note-offset`, so its ends record is the run's to re-derive
+        // (pruned, it would agree with no run and no ends record).
         let text = with_other(
             "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
-         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n",
+         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n\
+         [run]\nprune = false\n\n",
         );
         let dir = fixture("verify-ends", &[("verified", &text)]);
         let manifest = dir.join("FLOW-verified.toml");
@@ -4794,9 +4797,19 @@ mod kink_tier {
         let row = &warm["mutations"][0];
         assert_eq!(row["executed"][0]["cached"], true, "{row:#}");
         assert_eq!(row["calls"], json!([]), "{row:#}");
+        // `other` never reaches the rule `note-offset` edits, so agreement pruning proves it
+        // agrees under `out` with no run, after the memo's row admitted the mutant.
         assert_eq!(
             warm["mutations"][0]["projection_search"]["calls"],
-            json!([{"programs": ["other"], "status": "survived"}]),
+            json!([]),
+            "{warm:#}"
+        );
+        assert!(
+            warm["mutations"][0]["projection_search"]["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["program"] == "other" && entry["pruned"] == true),
             "{warm:#}"
         );
     }
