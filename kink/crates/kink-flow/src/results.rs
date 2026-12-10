@@ -882,10 +882,20 @@ impl<'a> BaselineRunner<'a> {
     /// runner (kink-campaign `BaselineSession::adopt`), so that the command's later calls reuse
     /// them and its `baseline_runs` counts them. The caller adopts only a runner whose runs are
     /// inside k-rust's promise ([`BaselineAnswer::inside_promise`]).
-    fn adopt(&self, other: Self) {
+    fn adopt(&self, other: WorkerSession<'a>) {
         self.diagnostic
-            .set(self.diagnostic.get() + other.diagnostic.get());
-        self.session.borrow_mut().adopt(other.session.into_inner());
+            .set(self.diagnostic.get() + other.diagnostic);
+        self.session.borrow_mut().adopt(other.session);
+    }
+
+    /// What [`Self::adopt`] takes of this runner: its session's stored runs and counts
+    /// (kink-campaign `BaselineSession::into_runs`) and its count of diagnostic runs. The rest of
+    /// the runner (its rule authors, its session's baseline data, its readers) goes.
+    fn into_adopted(self) -> WorkerSession<'a> {
+        WorkerSession {
+            diagnostic: self.diagnostic.get(),
+            session: self.session.into_inner().into_runs(),
+        }
     }
 
     /// The counts of live, reused and diagnostic runs this runner made, which [`Self::adopt`]
@@ -3434,6 +3444,11 @@ pub(crate) fn update_results_with<'r, 's>(
                         WorkerTestPrep::Ready(test, parsed_productions) => {
                             match BaselineRunner::with_depth(spec_of, manifest_of, depth) {
                                 Ok(worker) => {
+                                    // The command's own runner stores slim; so does each job's,
+                                    // whose run the row adopts only once every job has ended.
+                                    if stored_runs == StoredRuns::Searched {
+                                        worker.slim_store();
+                                    }
                                     let (mut result, unjudged) = worker.run_noted(test.clone());
                                     result.parsed_productions = parsed_productions.clone();
                                     // The record, written now, is the one this program's row would
@@ -3459,17 +3474,27 @@ pub(crate) fn update_results_with<'r, 's>(
                                     // the job wrote it, no row reads the coverage again where
                                     // nothing after the rows reads a row's record
                                     // (`StoredRuns::Dropped`), so it goes now, as the job ends.
-                                    let without_coverage =
-                                        stored_runs == StoredRuns::Dropped && written.is_some();
+                                    let without_coverage = written.is_some()
+                                        && stored_runs != StoredRuns::Kept;
                                     if without_coverage {
-                                        result.coverage = None;
+                                        match stored_runs {
+                                            StoredRuns::Dropped => result.coverage = None,
+                                            // The row holds of the coverage only what the kill
+                                            // search reads ([`SEARCH_UNREAD_COVERAGE`]); every
+                                            // job's answer is held until the last job ends.
+                                            _ => {
+                                                if let Some(coverage) = &mut result.coverage {
+                                                    keep_searched_coverage(coverage);
+                                                }
+                                            }
+                                        }
                                     }
                                     // The worker's runner, its live run with it, is dropped here,
                                     // as the job ends, where no later call reads that run: its
                                     // counts alone are kept.
                                     let runner = match stored_runs {
                                         StoredRuns::Kept | StoredRuns::Searched => {
-                                            WorkerRuns::Runner(Box::new(worker))
+                                            WorkerRuns::Runner(worker.into_adopted())
                                         }
                                         StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
                                     };
@@ -3668,6 +3693,16 @@ impl ProgramContext<'_> {
 pub(crate) const SEARCH_UNREAD_COVERAGE: [&str; 5] =
     ["guards", "bindings", "windows", "equation_edges", "strictness"];
 
+/// `coverage` without what a record of it holds under [`SEARCH_UNREAD_COVERAGE`] (a job's
+/// result under [`StoredRuns::Searched`], once its record is written).
+fn keep_searched_coverage(coverage: &mut kink_native::coverage::TestCoverage) {
+    coverage.guards.clear();
+    coverage.bindings = None;
+    coverage.windows = None;
+    coverage.equation_edges.clear();
+    coverage.strictness = Default::default();
+}
+
 /// Whether the command's runner keeps the live baseline runs its rows made or adopted past those
 /// rows ([`update_results_with`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3694,10 +3729,19 @@ pub(crate) enum StoredRuns {
 
 /// What a worker thread's job keeps of its runner for the program's row ([`BaselineAnswer`]).
 pub(crate) enum WorkerRuns<'r> {
-    /// The runner, which holds the live run, for the row to adopt ([`StoredRuns::Kept`]).
-    Runner(Box<BaselineRunner<'r>>),
+    /// What the row adopts of the runner, which holds the live run ([`StoredRuns::Kept`],
+    /// [`StoredRuns::Searched`]; [`BaselineRunner::into_adopted`]): every job's answer is held
+    /// until the last job ends, so it holds no more of the runner than that.
+    Runner(WorkerSession<'r>),
     /// Its counts alone ([`StoredRuns::Dropped`]).
     Counts(RunCounts),
+}
+
+/// A worker runner's session, reduced to its stored runs and counts, and its count of diagnostic
+/// runs ([`BaselineRunner::into_adopted`], [`BaselineRunner::adopt`]).
+pub(crate) struct WorkerSession<'r> {
+    session: BaselineSession<'r>,
+    diagnostic: usize,
 }
 
 /// A runner's counts of live, reused and diagnostic runs ([`BaselineRunner::counts`]).
@@ -3719,9 +3763,11 @@ pub(crate) struct BaselineAnswer<'r> {
     /// The path of the record of `result` the job wrote as it ended ([`Queued::record`]);
     /// `None` where it wrote none.
     written: Option<PathBuf>,
-    /// The job dropped `result`'s coverage once it wrote that record ([`StoredRuns::Dropped`]):
-    /// the result can no longer give its record, so only a row that takes the record as written
-    /// (its record path is `written`) takes this answer; any other row runs its program again.
+    /// The job dropped `result`'s coverage once it wrote that record ([`StoredRuns::Dropped`]),
+    /// or the members of it the kill search does not read ([`StoredRuns::Searched`],
+    /// [`keep_searched_coverage`]): the result can no longer give its record, so only a row that
+    /// takes the record as written (its record path is `written`) takes this answer; any other
+    /// row runs its program again.
     without_coverage: bool,
 }
 
@@ -4016,7 +4062,7 @@ impl<'r> BaselineAnswer<'r> {
             return (self.test, None);
         }
         match self.runner {
-            WorkerRuns::Runner(worker) => runner.adopt(*worker),
+            WorkerRuns::Runner(worker) => runner.adopt(worker),
             WorkerRuns::Counts(counts) => runner.adopt_counts(counts),
         }
         #[cfg(test)]
