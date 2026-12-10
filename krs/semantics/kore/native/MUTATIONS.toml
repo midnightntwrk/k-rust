@@ -2009,6 +2009,15 @@ misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor
   find = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)))'''
   replace = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evCtor(F, A)))'''
 
+# N4C5182 (2026-12-10): the unit law at a ground pattern (kore.k section 4, rule [t100-unit-law-pattern]).
+[[mutation]]
+id = "t100-unit-law-pattern-unread"
+misunderstanding = "the unit law holds of the terms the step builds but not of a rewrite axiom's left side, so a ground left side c(a, e()) at a constructor c with unit{}(e()) is matched as a c-application against the start's a (against kk:t100-ctor-unit [ruling.kore] (2), settled: the theory holds c(K, e()) = K at every K, so c(a, e()) and a are one set in every model, introduction-to-matching-logic.tex:704-715 extending c to argument sets). The edit makes the labelled rule t100-unit-law-pattern (kore.k section 4) never apply. native/controls/c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step kills it: its end under the default constructors-unless-equated is {found}; with the edit the match meets the heads c and a, c's apartness from a withheld (equatedSym), and the answer is the conditioned list {check(a) and not check(c(a, e())), found where the two check-terms meet} that kore.k gave before N4C5182 (FLOW.toml's former precision waiver of c5182). Measured (N4C5182, kink-flow run --full --only on c5182, c5800, c5175 and c5179): killed, killed_by c5182 and native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-step (the left unit law); at c5175 and c5179 the edit gives back the ticket KK-WAVE0-L3-UNSTATED where kore.k answers nomodel (kk:t836), their end nomodel {t100, t836} (ruled p3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires unitDrops(unitOf(Sy, At, G), P1, P2) andBool ctorSym(Sy, At, G) andBool notBool headedBy(T, G)'''
+  replace = '''    requires false andBool unitDrops(unitOf(Sy, At, G), P1, P2) andBool ctorSym(Sy, At, G) andBool notBool headedBy(T, G)'''
+
 # kerr-parametric-read-as-fact is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the
 # non-ground pre-gate), which read the stated sentences, the rules, the attributes and the symbols,

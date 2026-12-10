@@ -8233,6 +8233,10 @@ id = "native/controls/c580-collslice-list-range-push"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-step"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c581-collslice-t356-range-off-range"
 verdict = "inside"
 
