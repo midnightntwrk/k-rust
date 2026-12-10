@@ -11,8 +11,9 @@ cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}), the alias rec{}(X:So
 rec{}(X:SortT{}, Y:SortT{}), declared binary, and the rewrite axiom
 \left-assoc{}(rec(c)) => cap(Y:SortT{}). The start is a.
 The chain. \left-assoc{}(foo(P1)) at a binary head foo stands for its operand P1, of P1's sort
-(kk:t691-assoc-chain (1)(e)); (1)(d) gives this at every binary head and (3)(a) treats a symbol and an
-alias alike, so the alias rec, declared binary, is such a head. The chain of one operand has no
+(kk:t691-assoc-chain (1)(e)); t691's statement opens settled at a binary head with one or more
+arguments ((1)(d) gives (a)-(c), two or more operands, at every binary head), and (3)(a) treats a
+symbol and an alias alike, so the alias rec, declared binary, is such a head. The chain of one operand has no
 application of rec, so \left-assoc{}(rec(c)) stands for c, and rec is applied nowhere in the text but
 in its own right side.
 Validity. cap's left side is one variable of the declared sort, rec's two; each right side is of the
