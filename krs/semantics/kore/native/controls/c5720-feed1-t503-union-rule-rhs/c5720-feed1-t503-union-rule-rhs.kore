@@ -1,0 +1,35 @@
+[]
+module C5720-FEED1-T503-UNION-RULE-RHS
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook (as at c4671-hookreada-t503-union-ground-true)
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // Set and its unit, element and concatenation as kompile 7.1.337 writes them in every text's prelude
+  hooked-sort SortSet{} [concat{}(Lbl'Unds'Set'Unds'{}()), element{}(LblSetItem{}()), hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), functional{}(), hook{}("SET.unit"), symbol'Kywd'{}(".Set"), total{}()]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(), symbol'Kywd'{}("_Set_"), unit{}(Lbl'Stop'Set{}())]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{} [function{}(), functional{}(), hook{}("SET.element"), injective{}(), symbol'Kywd'{}("SetItem"), total{}()]
+  // |Set, SET.union by its hook, at the signature K's library declares it at (domains.md:748), (Set, Set) : Set
+  hooked-symbol Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(SortSet{}, SortSet{}) : SortSet{} [function{}(), functional{}(), hook{}("SET.union"), total{}()]
+  symbol Lblgo{}(SortSet{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortSet{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // every go-term and every r-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortSet{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortSet{}))) [functional{}()]
+  // go and r are one-to-one, and no element is both a go-term and an r-term
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortSet{}), Lblgo{}(Y0:SortSet{})), Lblgo{}(\and{SortSet{}} (X0:SortSet{}, Y0:SortSet{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblr{}(X0:SortSet{}), Lblr{}(Y0:SortSet{})), Lblr{}(\and{SortSet{}} (X0:SortSet{}, Y0:SortSet{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortSet{}), Lblr{}(Y0:SortSet{}))) [constructor{}()]
+  // every element of S is a go-term or an r-term
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortSet{}, Lblgo{}(X0:SortSet{})), \exists{SortS{}} (X0:SortSet{}, Lblr{}(X0:SortSet{})), \bottom{SortS{}}()) [constructor{}()]
+  // the functional axioms kompile writes for the total SET symbols
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, Lbl'Stop'Set{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, LblSetItem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(K0:SortSet{}, K1:SortSet{}))) [functional{}()]
+  // rule go(S) => r(S |Set SetItem(1)), in kompile's form of a rewrite axiom (cases/c28-set-overlap,
+  // kore.txt:107-112, without the cells)
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(VarS:SortSet{}), \top{SortS{}}()),
+      \and{SortS{}} (Lblr{}(Lbl'UndsPipe'Set'UndsUnds'SET'Unds'Set'Unds'Set'Unds'Set{}(VarS:SortSet{}, LblSetItem{}(\dv{SortKItem{}}("1")))), \top{SortS{}}()))
+  []
+endmodule []
