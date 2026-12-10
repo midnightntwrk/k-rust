@@ -27,8 +27,10 @@ root = ".."
 
 # Declared ends (kore.k, "declared ends"): a run ends where the answer cell holds an answer, and
 # each answer kind of the L0 vocabulary has one end (README.md, "The interface", (e)).
-# - answerFinished: done(_), open(_) and nomodel(_). An open answer is a named silence of the
-#   catalogue, a nomodel answer an inconsistency a settled entry rules; coverage, no refusal.
+# - answerFinished: done(_), open(_), nomodel(_), unwritable(_, _) and undetermined(_). An open
+#   answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled entry
+#   rules, an unwritable answer a value of a sort the signature names no symbol to write, an
+#   undetermined answer finals the text's models disagree on; coverage, no refusal.
 # - answerRefused: refused(_), a text a catalogue entry rules invalid; a ruled refusal, coverage.
 # - answerUnsupported: unsupported(_), a construct kore.k does not read yet; open, never coverage.
 #   Declared incomplete (kink-flow's README, "Incomplete ends"): a run ending there states that
