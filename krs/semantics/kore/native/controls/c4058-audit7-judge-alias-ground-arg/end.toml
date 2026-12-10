@@ -10,53 +10,43 @@ axiom of go and done; the axiom axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), al(x()
 axiom go => done. The start is go. The text is valid: al's left side is one variable of the declared
 sort, and its right side is of the declared result sort with no free variable (kk:t419-alias-sentence
 (3)).
-No erratum. kk:t100-ctor-unit [ruling.kore] (4)(a)'s form is \not of the \and of c's application at
-pairwise different element variables and a second application d{}(Y0, ..) at element variables
-different from those and from each other. The axiom's second application is al{}(x()), whose argument
-x() is no variable, so the sentence as written is not of (a)'s form, nor of (b)'s or any other
-erratum's (no other sentence carries a symbol with unit{}() but the axiom itself). An erratum is
-defined by a sentence's exact written form, which decides which sentences are in the theory before
-any is read for meaning (k-rust-a8's ruling of 2026-11-27: the filter comes first, alias reading is
-meaning). So the axiom stays in the theory as written (t100 (4): a sentence of another form stays).
-Its meaning. al's application is its right side, x() (kk:t419-alias-sentence), so the axiom states
-that no plus-term shares an element with x: for all elements a and b of Exp, plus(a, b) and x are
-apart.
-No model. t100 [ruling.kore] (2)'s unit law at plus holds at every K: plus(K, .E) = K. At K = x, x is
-one element (its one-value axiom), so plus(x, .E) is that element. plus(x, .E) is within the union of
-plus(a, b) over the elements a of x and b of .E, and each such plus(a, b) is apart from x by the
-axiom, so plus(x, .E) shares no element with x, while it is x's element: a contradiction, whatever
-.E's count (if .E denotes nothing, plus(x, .E) denotes nothing and the law makes x empty, against x's
-one-value axiom). By t100 (3)'s principle, ruled in its (4) for a written sentence of another form
-than its errata that states the law's negation, the theory has no model, and no start has an end in
-one. No unsettled entry bears: the contradiction uses x's written one-value axiom alone, not
-kk:t400-ctor-functional's count of any term, and no symbol carries constructor{}(), injective{}() or
-functional{}().
-Which entries the end names. The construct is kk:t836-written-facts-no-denotation's clause (f): two
-applications, plus(x, .E) and x, made one set beside a written sentence that makes them share no
-element (the axiom, read through al), x given an element by its written one-value axiom. (f)'s
-"written sentences" cover a sentence added by a convention the naming line names (a law), KCore's
-ruling of 2026-12-05: here t100's unit law makes them one set. Without the law the written sentences
-have a model (plus-terms fresh elements apart from x), so t100 is needed beside t836: the end is
-nomodel {t100, t836}.
-kore.k decides the no model by section 3's no-model check (unitNoModel, unitClash's case (a)'s
-apartValued: the expanded axiom is the apart fact dpair(plus, x), and x's term has a value) and names
-t100 alone, short of this end's ids (a precision waiver in native/FLOW.toml, ticket
-KK-NOMODEL-CONVENTION-T836-UNNAMED).
-Expanded before the errata are found (judge-expand-before-errata), the axiom would read \not(\and(
-plus(X0, X1), x())): x() is an application at no arguments, so it is of (a)'s form, an erratum, and
-would be left out. That theory has a model (every sentence left holds where plus(t, .E) =
-plus(.E, t) = t and go and done are two elements), go steps to done, which is final, and the end
-would be the finals done. This control tells the filter first from expansion first by a value: a
-no model against a final.
+The erratum. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
+(4)'s forms are read at plus. (4) as the owner's ruling of 2026-12-01 states it (commit 00dc47dfde, via
+k-rust-a8): an alias application in the sentence is read as what it denotes, its right side with its
+arguments in place of its variables (kk:t480-alias-sort-instance (2)), so the sentence compared with
+the form is the one its aliases expand to, and a sentence that expands to the form is of it, whether
+or not it spells it with an alias. al's right side is x() and has no variable, so al{}(x()) denotes
+x(), and the axiom expands to axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), x())): unconditional, with no
+sort parameter, \not of the \and of plus's application first at the different element variables X0
+and X1 and a second application d{}() with d = x at no arguments, whose variables (none) are trivially
+different from X0, X1 and from each other. That is (4)(a)'s form, so the axiom is an erratum and is
+left out of the theory by t100's id. No other axiom is of an erratum's form: none applies a symbol
+with unit{}().
+The theory. The one-value axioms of go, done and x, the apart axiom of go and done, the rewrite axiom
+go => done, and t100 [ruling.kore] (2)'s unit law at plus. It has a model: S's carrier is two
+elements g and e, go = {g}, done = {e}; Exp's carrier is one element a, x = .E = {a} and plus(a, a) =
+a. Each one-value axiom holds (go, done and x are one element each), go and done are apart (g is not
+e), and the law holds at every K, plus(K, .E) = plus(.E, K) = K: at K = {a} both sides are {a}, at
+K empty both are empty. The rewrite axiom is go's step, below; the erratum left out is not asked to
+hold.
+The end. In every model go is one element, the rewrite axiom's left side, so it steps to done's one
+element and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); at done's element no left
+side has an element (go's is apart from it), so it is final (kk:t06-final-configuration). The end is
+the finals done. No unsettled entry bears: go, done and x carry no attribute, and their counts are
+their written one-value axioms; plus's count is not read by the step.
+A change of ruling. Until 00dc47dfde, k-rust-a8's ruling of 2026-11-27 had the errata found by a
+sentence's exact written form before any alias was read. As written, al{}(x()) applies al at the
+ground argument x(), no variable, so the axiom was of no form of (4) and stayed; read through al it
+stated every plus-term apart from x, which the unit law at K = x contradicts (plus(x, .E) is x's one
+element and a plus-term), and the end was nomodel {kk:t100-ctor-unit,
+kk:t836-written-facts-no-denotation} with its P3 record. The end moves to {done} because the ruling
+now puts the axiom out of the theory and the theory left has the model above; kore.k has not ceased
+to compute anything (T100ALIAS). Under the old order (mutation judge-filter-before-expand) the axiom
+stays in kore.k's theory as a stated sentence, and kore.k's ground run answers the finals done all
+the same (kink-flow run --full, T100ALIAS, measured: kore.k reads no unit-law no model there since P3
+left its computation, so its answer was {done} beside the old end's P3 record before this change
+too). The control tells the two orders apart in kore.k's <stated> cell only, not by its answer.
 '''
 
 [[end]]
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-
-# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
-# this file's argument (CONTROLS_ARGUE_THEIR_END).
-[[p3]]
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-under = "strict"
-evidence = "argued"
+finals = ['''Lbldone{}()''']

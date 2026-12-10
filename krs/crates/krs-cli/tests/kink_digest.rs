@@ -161,9 +161,15 @@ impl Package {
         assert_eq!(programs.len(), 1, "{coverage:#}");
         let program = &programs[0];
         assert_eq!(program["class"], "comparable", "{program:#}");
+        // The end lists the readings its path took: the start's (kk:t439), and kk:t397's and
+        // kk:t400's.
         assert_eq!(
             program["ends"],
-            serde_json::json!([{"class": "normal", "head": null}]),
+            serde_json::json!([{"class": "normal", "head": null, "readings": [
+                "kk:t397-functional-attribute-alone#functional-axiom",
+                "kk:t400-ctor-functional#one-value",
+                "kk:t439-kompiled-start#initializer-value",
+            ]}]),
             "{program:#}"
         );
         assert_eq!(program["expectation"]["verdict"], "holds", "{program:#}");

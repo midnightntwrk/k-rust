@@ -1366,8 +1366,9 @@ module KORE-NATIVE
   // c", below; errataCheck answers that ticket). Each entry's form is stated by its
   // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
   // renaming: a rule binds each by a K variable, so only which of them are the same is read.
-  // The filter is applied once, to the axioms of $MODULE's theory before they are sorted by kind
-  // (judge, below), so every reader of <rules> and <stated> (the facts, the equation axioms, the
+  // The filter is applied once, to the axioms of $MODULE's theory as their aliases expand them
+  // (t100 (4), the owner's ruling of 2026-12-01; judge and aliasRead, below), before they are
+  // sorted by kind, so every reader of <rules> and <stated> (the facts, the equation axioms, the
   // equalities, the sentences not read) reads one theory. The validity conditions still read the
   // whole text: an erratum is a sentence of a valid text. A sentence of another form stays in the
   // theory as written, a fact where section 3 reads one: a variant of t100's form with an
@@ -1677,12 +1678,19 @@ module KORE-NATIVE
        <missing> _ => X </missing>
        <attrs> _ => withSymOrder(sortAttrs(L, symAttrs(L)), L) </attrs>
 
-  // The axioms of the theory: the written ones but the errata ("errata", above), then each kept one
-  // read through its aliases (section 15). An erratum is a written sentence by its exact form, so the
-  // errata are found among the axioms as written, before any alias is expanded.
-  // kk:t100-ctor-unit [ruling.kore] (4)(a): the errata filter comes before alias reading, since an erratum is defined by a sentence's written form, which decides which sentences are in the theory before any is read for meaning.
+  // The axioms of the theory: each written one read through its aliases (section 15), then the
+  // expanded ones but the errata ("errata", above; keptAxioms and errataCheck at aliasRead, below).
+  // kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it (00dc47dfde):
+  // an alias application in a sentence is read as what it denotes, so the sentence compared with an
+  // erratum's form is the one its aliases expand to, and a sentence that expands to the form is of
+  // it, whether or not it spells it with an alias; otherwise one sentence would leave or stay in the
+  // theory by its notation. An axiom whose expansion stops (an alias whose denotation no entry
+  // gives, t481's recursive alias) is kept as written with its ticket (axiomRead), and tested as
+  // written. Until T100ALIAS the errata were found among the axioms as written, before any alias was
+  // expanded (k-rust-a8's ruling of 2026-11-27, which 00dc47dfde supersedes): mutation
+  // judge-filter-before-expand.
   rule <k> judge(sig(So, Sy, Ax, C), Cm, Ad, Cs)
-        => aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, At, Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, At, Cs), Ax), Ad) </k>
+        => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, At, Cs)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
        <attrs> At => At:Map [ cellsKey <- Cs ] </attrs>   // the cell declarations, for c1Sym's cell test (cellsIn, section 12)
@@ -1705,7 +1713,7 @@ module KORE-NATIVE
   // the step from the start, read so too.
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
   // Ax is the theory k-rust-a8's ruling of 2026-12-01 (2) names: the axioms of $MODULE and of its
-  // transitive import closure (visit, importsOf, section 1), after the errata (keptAxioms, judge),
+  // transitive import closure (visit, importsOf, section 1), after the errata (keptAxioms, aliasRead),
   // and no claim (a claim sentence answers ticketClaim before this verdict, readSentence). The
   // census of MInt literals reads the same closure plus the input evaluated, here the start; kore.k
   // has no prove entry, and one would pass the claim under proof where P stands.
@@ -9579,18 +9587,77 @@ module KORE-NATIVE
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
   // is split on. The other source kore.k does not read, a stated sentence no reader takes, is gated
   // by its own rule below ([t423-condnf-unread]).
+  // The one-way facts supplied are those the hook states. r|-> (RANGEMAP.elementRng) is one way where
+  // K's text gives its values, at ranges [a, b) (t469 (1); kk:t565-rangemap-lookup-update), and the
+  // hook gives its operation there and nowhere else (kk:t405-hook-attribute A). At a range written
+  // with a constructor of the text's own (rangeMark rmNotRange, ctorSelected: rule
+  // [t761-range-foreign-element]'s element, which no production of K's text builds,
+  // kk:t761-library-constructor-sorts (5)) no sentence of the hook gives r|-> a value, whether it has
+  // one is kk:t468-rand-uuid-results's point, decided rest, and injective{}() on r|-> states nothing
+  // beyond the hook's equations under t469's decided default injectivity-unless-equated (row
+  // rangemap-element-injective; under injective-word the attribute itself makes r|-> one way, read by
+  // [t801-unless-equated-one-way] apart from this gate). So no sentence and no attribute under its
+  // decided reading states r|-> one way at a pair with such an element: whether
+  // elem(j(1), 1) and [0, 1) r|-> 1 share an element is a fact the theory does not decide, the split's
+  // ground (native/controls/c5795-n3s4-t469-nonpair-range-element). The one-way fact is supplied per
+  // symbol, so it is left out only where it is supplied at no pair a match reads without it: every
+  // application of r|-> in L and T is ground and is either at such a range or at a proper range whose
+  // map the hooks show (rmElemProper). Two of the second kind are read one way by
+  // [t469-element-proper-range-one-way] whatever the facts hold, so the supply changes nothing there;
+  // every other pair holds an element of the first kind. An application with a variable, or at an
+  // empty, reversed or unread range, keeps the supply, and so does every apart fact of r|-> against
+  // another symbol (the unit's, at a proper range, is the hook's and unread).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
-  syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
+                | splitReadBy(Ctx, List, List, KorePattern, KorePattern) [function, total, symbol(splitReadBy)]   // .., the unread symbols, the symbols of L and T, L, T
+  syntax Facts ::= readSupplied(Facts, List, Set, List) [function, total, symbol(readSupplied)]   // the unread symbols, those of them whose one way is supplied at no pair (elemNoOneWay), the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
                 | symsListAll(List)             [function, total, symbol(symsListAll)]
                 | unreadOf(Ctx, List)           [function, total, symbol(unreadOf)]
                 | apartWith(List, List)         [function, total, symbol(apartWith)]
                 | apartOne(KoreSymbolId, List)  [function, total, symbol(apartOne)]
-  rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)
-    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)
+  rule splitRead(Cx, L:KorePattern, T:KorePattern) => splitReadBy(Cx, unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T), L, T)
+  rule [t423-condnf-read]: splitReadBy(Cx, H, Ls, L:KorePattern, T:KorePattern)
+    => match(readSupplied(cxFa(Cx), H, elemNoOneWay(Cx, H, L, T, .Set), Ls), L, T)
        ==K match(cxFa(Cx), L, T)
-  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set listSet(H), At, Sy)
-  rule readSupplied(Fa, _, _) => Fa [owise]
+  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ow, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set (listSet(H) -Set Ow), At, Sy)
+  rule readSupplied(Fa, _, _, _) => Fa [owise]
+  // The r|-> symbols among the unread ones whose one way is supplied at no pair (above), each tested
+  // once (the List repeats a symbol at each application); the walk is reached by one rule per value
+  // of the cheap test (elemSymAt), so no operand is skipped.
+  syntax Set  ::= elemNoOneWay(Ctx, List, KorePattern, KorePattern, Set) [function, total, symbol(elemNoOneWay)]   // .., the unread symbols, L, T, the symbols tested
+                | elemNoOneWayAt(Bool, Ctx, KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(elemNoOneWayAt)]
+                | elemNoOneWayIf(Bool, KoreSymbolId) [function, total, symbol(elemNoOneWayIf)]
+  syntax Bool ::= elemSymAt(Ctx, KoreSymbolId)          [function, total, symbol(elemSymAt)]
+                | elemAppsOk(Ctx, KoreSymbolId, List)   [function, total, symbol(elemAppsOk)]   // .., the patterns left to walk
+                | elemAppsAt(Bool, Ctx, KoreSymbolId, List) [function, total, symbol(elemAppsAt)]
+                | elemAppOk(Ctx, KorePattern)           [function, total, symbol(elemAppOk)]
+                | elemAppGround(Bool, Ctx, KorePattern) [function, total, symbol(elemAppGround)]
+                | elemForeign(Ctx, KorePattern)         [function, total, symbol(elemForeign)]
+  rule elemNoOneWay(_, .List, _, _, _) => .Set
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen)
+    requires F in Seen
+  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen)
+    => elemNoOneWayAt(elemSymAt(Cx, F), Cx, F, L, T) |Set elemNoOneWay(Cx, H, L, T, Seen SetItem(F))
+    requires notBool F in Seen
+  rule elemNoOneWay(Cx, ListItem(_) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen) [owise]
+  rule elemNoOneWayAt(false, _, _, _, _) => .Set
+  rule elemNoOneWayAt(true, Cx, F:KoreSymbolId, L:KorePattern, T:KorePattern) => elemNoOneWayIf(elemAppsOk(Cx, F, ListItem(L) ListItem(T)), F)
+  rule elemNoOneWayIf(true, F:KoreSymbolId) => SetItem(F)
+  rule elemNoOneWayIf(false, _) => .Set
+  rule elemSymAt(Cx, F:KoreSymbolId) => hookOf(cxAt(Cx), F) ==String "RANGEMAP.elementRng" andBool c1Sym(cxSy(Cx), cxAt(Cx), F)
+  rule elemAppsOk(_, _, .List) => true
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(`kore'App`(F, Ss:KoreSorts, Ps:KorePatterns)) Rest)
+    => elemAppsAt(elemAppOk(Cx, `kore'App`(F, Ss, Ps)), Cx, F, patList(Ps) Rest)
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(P:KorePattern) Rest) => elemAppsOk(Cx, F, subPatterns(P) Rest) [priority(60)]
+  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(_) Rest) => elemAppsOk(Cx, F, Rest) [owise]
+  rule elemAppsAt(false, _, _, _) => false
+  rule elemAppsAt(true, Cx, F:KoreSymbolId, Rest) => elemAppsOk(Cx, F, Rest)
+  rule elemAppOk(Cx, A:KorePattern) => elemAppGround(freeVars(A, .Set) ==K .Set, Cx, A)
+  rule elemAppGround(false, _, _) => false
+  rule elemAppGround(true, Cx, A:KorePattern) => elemForeign(Cx, A) orBool rmElemProper(cxFa(Cx), A)
+  rule elemForeign(Cx, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KorePatterns)))
+    => rangeMark(Cx, G) ==K rmNotRange andBool ctorSelected(cxSy(Cx), cxAt(Cx), G)
+  rule elemForeign(_, _) => false [owise]
   rule symsList(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => ListItem(F) symsListAll(patList(Ps))
   rule symsList(P:KorePattern) => symsListAll(subPatterns(P)) [owise]
   rule symsListAll(.List) => .List
@@ -26455,10 +26522,10 @@ module KORE-NATIVE
   // before); then the verdict, as before KK-ALIAS, with the lazy stops the run reads. The last
   // argument of startRead and aliasVerdict is the verdict on the aliases of $MODULE's scope whose
   // right side is a string literal alone (aliasLiterals; t751 (5)), which t751's refusal reads.
-  syntax KItem ::= aliasRead(AxExp, Check, Map)       [symbol(aliasRead)]
+  syntax KItem ::= aliasRead(AxExp, Check, Map, ErrCx) [symbol(aliasRead)]   // the expansion, the verdict, the aliases, the errata context
                  | startRead(Exp, Check, List, List, Check)  [symbol(startRead)]
                  | aliasVerdict(Check, List, Check)   [symbol(aliasVerdict)]
-  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx, Ax, Z, aliasLiterals(Ad, keysAmong(symIds(At), Ad))) </k>
+  rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad, Ec) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx &&C errataCheck(Ec, Ax), keptAxioms(Ec, Ax), Z, aliasLiterals(Ad, keysAmong(symIds(At), Ad))) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>

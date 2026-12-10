@@ -27,10 +27,10 @@ literal of 3 denotes it: "3", "03" and "+3" write one integer (kk:t405-hook-attr
 [ruling.kore] (3), two literals of one integer one element). So the end is the one final c(3),
 whatever literal writes it; how the end writes the value is the end writer's canonical form, the
 one kore.k writes (intDv, README.md, "The interface", (c)), and ends are compared after that form,
-so c(\dv{N}("3")) and a c-term of "03" are one end. The text applies no Int2String or Base2String,
-and no decision of the run reads a string, so kk:t466-string-int-conversions-off-syntax's point (9),
-which bears only where such a result string is observed, is not met (a8, 2026-11-27). The finals
-pattern c(\dv{N}("3")).
+so c(\dv{N}("3")) and a c-term of "03" are one end. The text applies no Int2String, Base2String or
+String2Int, and no decision of the run reads a string, so the run reaches neither
+kk:t466-string-int-conversions-off-syntax's settled spelling (9), no leading zero, nor its one open
+point, (4)'s base2string-letter-case. The finals pattern c(\dv{N}("3")).
 The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
 that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
 a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries

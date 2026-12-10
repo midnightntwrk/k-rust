@@ -502,9 +502,15 @@ impl EnumConstructorDeclaration {
         let mut variants = Vec::with_capacity(item.variants.len());
         let mut seen_variants = BTreeSet::new();
         for variant in &mut item.variants {
+            // A variant's name is its production's identity: its K symbol, its entry in a
+            // precedence chain, and the key by which `krs expand`'s reference projection finds
+            // its collected constructor are the enum and the variant name, with no `#[cfg]` in
+            // them. The check runs before any `#[cfg]` is evaluated, so it also refuses two
+            // variants whose conditions exclude each other, which Rust admits; two enums of one
+            // name under exclusive enum-level conditions are the supported form.
             if !seen_variants.insert(variant.ident.unraw().to_string()) {
                 return Err(unsupported_enum(
-                    "duplicate enum constructor variant name; variants in a `#[k::constructors]` enum must have distinct names",
+                    "duplicate enum constructor variant name; variants in a `#[k::constructors]` enum must have distinct names, even when their `#[cfg(...)]` conditions exclude each other; to vary a variant by configuration, declare the enum twice under exclusive enum-level `#[cfg(...)]` conditions",
                     variant.ident.span(),
                 ));
             }

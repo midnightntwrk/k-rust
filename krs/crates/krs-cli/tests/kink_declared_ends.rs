@@ -605,6 +605,14 @@ fn a_gap_expected_by_the_flow_s_scoped_expectation_is_no_finding() {
     );
 }
 
+/// The readings the definition's side of each compared case took: the start's (kk:t439), and
+/// kk:t397's and kk:t400's.
+const DEFINITION_READINGS: [&str; 3] = [
+    "kk:t397-functional-attribute-alone#functional-axiom",
+    "kk:t400-ctor-functional#one-value",
+    "kk:t439-kompiled-start#initializer-value",
+];
+
 /// `compare` on the declared ends' corpus (projections PJ-02):
 ///
 /// - an end view of a program the definition refuses at every end (`trap`) is judged by
@@ -645,8 +653,7 @@ fn assert_acceptance(package: &Package) {
     let accepts = |definition: &str, implementation: &str| {
         serde_json::json!({"format": "kink-accepts/1", "definition": definition,
                            "implementation": implementation,
-                           "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
-                                        "implementation": []}})
+                           "readings": {"definition": DEFINITION_READINGS, "implementation": []}})
     };
 
     // The end view of a program the definition refuses at every end: no longer a pass.
