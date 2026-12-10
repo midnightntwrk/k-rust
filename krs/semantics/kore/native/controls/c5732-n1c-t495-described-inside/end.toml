@@ -1,0 +1,73 @@
+# The end the native kore.k must give the control c5732-n1c-t495-described-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5732-N1C-T495-DESCRIBED-INSIDE"
+argument = '''
+N1C (2026-12-10): c1338-t495-described-defined's step, K-shaped, so that a program inside the
+boundary witnesses kk:t495-bytes-foreign-enum-value's decision (c1338 is kept unmarked on purpose).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axiom of the total function i2b); the derivation below uses the hand-written
+sentences and those axioms.
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+whose one constructor le carries symbol'Kywd'{}("littleEndianBytes"), LE's attribute
+(domains.md:2043), and whose id, Lblle, is none of the ids kompile writes for BYTES' constants (Lbl
+followed by a symbol(_) argument, user_manual.md:341-344: LbllittleEndianBytes, LblbigEndianBytes,
+LblsignedBytes, LblunsignedBytes); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B,
+function and total (domains.md:2083), with the functional axiom kompile writes for it;
+constructors go and c of one argument at B; and the rewrite axiom go => c(i2b(2, 257, le)). The
+run starts at go.
+Why 257. 257 = 1 * 256 + 1 lies below 2^16, so a two-byte result of it needs no padding and no
+truncation (domains.md:2065-2072), and its two low-order bytes are 01 and 01. Least significant
+first (LE, domains.md:2038-2040) they are <01 01>, and most significant first (BE) <01 01> too: the
+two orders BYTES describes give one Bytes here (kk:t180-int2bytes-length, settled, at LE and BE).
+The value of i2b(2, 257, le). Its order argument is a symbol whose two marks part: its
+symbol'Kywd' names LE and its id names none of the constants. That is
+kk:t790-hook-constant-recognition's point, its readings by-kywd (le is LE: <01 01>), by-id (le is
+none of BYTES' constants, a value outside them: kk:t495-bytes-foreign-enum-value's point) and rest
+(the application has no stated value). The registry decides it by-id (row hook-constant-recognition).
+Under by-id, t495's readings part:
+- closed-sort: the definition adds a value outside BYTES' constants and is outside the text, the
+  request refused naming t495.
+- described (the registry's decided default, row bytes-conversion-added-enum-constructor): le is
+  treated as one of BYTES' two orders, the text not saying which (t495 (3), (5)). Treated as LE,
+  i2b(2, 257, le) is <01 01>; as BE, <01 01>: the same Bytes in every model, named.
+- rest: i2b's functional axiom gives the application exactly one value, a Bytes of length 2 by the
+  first variant's length sentence (t495 (4)), which nothing ties to either of BYTES' orders: <01 01>
+  in some models and another Bytes of length 2 in others. The final holds the application itself,
+  {c(i2b(2, 257, le))}, not the end under described.
+The end under the registry's decided readings. go's rule has no requires, so it applies at go, and
+c(<01 01>) is go's one successor (kk:t02-step-successors [ruling.kore] (2), (3)), a c-term no rule
+rewrites, final (kk:t06-final-configuration). It holds a Bytes value, written as its \dv at B,
+declared with hook BYTES.Bytes (kk:t835-bytes-end-written-form): \dv{B}("\x01\x01") denotes exactly
+<01 01> (kk:t405-hook-attribute [ruling.kore] (3)). The end is {c(\dv{B}("\x01\x01"))}.
+The strict end. t790's readings part it (by-kywd {c(<01 01>)}; rest, the application's value
+unstated but for the functional axiom, {c(i2b(2, 257, le))}; by-id as above), t495's under by-id
+(closed-sort refused, described {c(<01 01>)}, rest the held application).
+The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+constructor-term-value-count) c's written one-value axiom is stated; under
+kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+attribute states one value at every argument; under kk:t493-injective-attribute-alone's
+unique-output the functional pattern is stated for c. Under at-least-one, stated-laws-only and a
+reading of t493 that states no value count, together, c's one-value axiom keeps its at-least part
+alone and c of the value may denote two elements, which go's step reaches alone in one model and
+both in another, so no pattern list gives the finals in every model (as at
+c1334-float-host-min-round-exact). The three part the end only together.
+So the strict end is open on t790, t495, t397, t400 and t493, and the [default_end] is
+{c(\dv{B}("\x01\x01"))} under rows hook-constant-recognition (by-id),
+bytes-conversion-added-enum-constructor (described), constructor-term-value-count (one-value) and
+functional-attribute-meaning (functional-axiom).
+What this control tells. t495-rest-taken holds the application, {c(i2b(2, 257, le))}, against
+described's {c(<01 01>)}; t495-closed-sort-taken refuses the text; t790-rest-taken leaves the
+application unnamed too. t790-by-kywd-taken gives described's end by meaning: this control does not
+tell by-kywd from by-id (c797 and c798 do).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
+
+[default_end]
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lblc{}(\dv{SortB{}}("\x01\x01"))''']
