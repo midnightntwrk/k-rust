@@ -915,7 +915,7 @@ fn implied_by_integers_flat(
     }
     let mut conjuncts = known.iter().cloned().collect::<BTreeSet<_>>();
     let negation = literal(definition, obligation)
-        .filter(|(term, _)| term.attributes().ceil_free() && one_element_asking_nothing(term))
+        .filter(|(term, _)| term.ceil_free() && one_element_asking_nothing(term))
         .and_then(|(term, polarity)| {
             let value = if polarity { "false" } else { "true" };
             let literal = definition.domain_value(term.sort(), value).ok()?;
@@ -1103,8 +1103,12 @@ fn refuted_reading_last(refuted: &dyn Fn(bool, Admit<'_>) -> bool) -> bool {
 /// value rests on `functional{}()` alone, which kk:t397-functional-attribute-alone's reading
 /// `functional-axiom` states and [`refuted_reading_last`] asks where a refutation rests on it.
 fn one_value_counted(symbol: &crate::term::Symbol, functional: bool) -> bool {
-    symbol.attributes.exactly_one_value()
-        || (functional && symbol.attributes.one_value_rests_on_functional_axiom())
+    let ok = symbol.attributes.exactly_one_value()
+        || (functional && symbol.attributes.one_value_rests_on_functional_axiom());
+    if ok {
+        symbol.note_definedness_trusted();
+    }
+    ok
 }
 
 /// Which `\not` literals a reader reads: one is read as the negated literal of one valuation of
@@ -1864,7 +1868,7 @@ impl Definedness {
                         facts.nonzero.insert(right);
                     }
                 }
-                (Atom::Other(term), false) if !under_not || term.attributes().ceil_free() => {
+                (Atom::Other(term), false) if !under_not || term.ceil_free() => {
                     match hooked(&term) {
                         Some(("MAP.in_keys", [key, map])) => {
                             facts.absent.insert((key.clone(), map.clone()));
@@ -1892,7 +1896,7 @@ impl Definedness {
     /// rest). A symbol whose one value rests on kk:t397's `functional-axiom` alone counts only
     /// where `functional` holds ([`one_value_counted`]).
     fn defined(&self, term: &Term, functional: bool) -> bool {
-        if term.attributes().ceil_free() {
+        if term.ceil_free() {
             return true;
         }
         let defined = |term: &Term| self.defined(term, functional);
@@ -2468,7 +2472,7 @@ fn integer_bounds_empty(
     constraints
         .into_iter()
         .any(|(key, (shown_defined, found))| {
-            if !shown_defined && !key.attributes().ceil_free() {
+            if !shown_defined && !key.ceil_free() {
                 return false;
             }
             let mut bounds = Bounds::default();
@@ -2757,8 +2761,8 @@ fn integer_comparison(
                 (Some(value), None) => (right.clone(), value),
                 (None, Some(value)) => (left.clone(), value),
                 (None, None) if is_int(left) && is_int(right) => {
-                    let shows = left.attributes().ceil_free()
-                        || right.attributes().ceil_free()
+                    let shows = left.ceil_free()
+                        || right.ceil_free()
                         || super::switches::active().misread_equals_definedness;
                     return Some((left.clone(), right.clone(), Relation::Equal, shows));
                 }
@@ -2901,7 +2905,7 @@ impl Differences {
                 || form
                     .mentioned
                     .iter()
-                    .all(|atom| defined.contains(atom) || atom.attributes().ceil_free());
+                    .all(|atom| defined.contains(atom) || atom.ceil_free());
             if !usable {
                 continue;
             }

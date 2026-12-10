@@ -105,6 +105,7 @@ fn single_path(backend: &mut Backend, state: &Pattern, budget: ExecutionBudget) 
             cancelled_result: CancelledResultOutput::Error,
             match_states: None,
             collect_committed: false,
+            collect_prune_telemetry: false,
             collect_windows: None,
             // The mode kink's own runs read in, so the path is one of the run kink judged.
             reading_mode: READING_MODE,

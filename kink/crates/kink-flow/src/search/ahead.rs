@@ -54,6 +54,8 @@ pub(super) struct WorkerParts<'a> {
     /// the exact same canonical order over O (including polarity interleaving on `requires` edits)
     /// before restricting to a job's subset.
     pub(super) full_candidates: Vec<Candidate<'a>>,
+    /// Whether worker leads may filter out agreement-pruned candidates (false under `--verify`).
+    pub(super) prune: bool,
     /// A test's holds of rest jobs made ahead ([`crate::results::AHEAD_HOOKS`]), read on the
     /// calling thread.
     #[cfg(test)]
@@ -105,12 +107,58 @@ pub(super) fn worker_call<'a>(
     let worker = BaselineRunner::with_depth(parts.spec, parts.manifest, parts.depth)
         .ok()?
         .with_session(session);
+    // For a lead (`limit.is_some()`), admit the mutant first and filter out agreement-pruned
+    // candidates so the lead never wastes runs on programs that will be pruned (disabled under
+    // `--verify` so every program runs cold).
+    let (filtered_candidates, filtered_tests): (Vec<&Candidate<'_>>, Vec<TestCase>) =
+        if limit.is_some() && parts.prune {
+            match worker.admit_mutant(generation, &parts.options) {
+                Ok(kink_campaign::AdmittedMutant::Admitted { prune_plan, .. })
+                    if prune_plan.is_eligible() =>
+                {
+                    let mut fc = Vec::with_capacity(candidates.len());
+                    let mut ft = Vec::with_capacity(tests.len());
+                    for (&cand, test) in candidates.iter().zip(tests) {
+                        if !cand.pruned_by(&prune_plan) {
+                            fc.push(cand);
+                            ft.push(test);
+                        }
+                    }
+                    if ft.is_empty() {
+                        return Some((
+                            Some(CallRead {
+                                order: Vec::new(),
+                                refused: false,
+                                killed: false,
+                                ran: 0,
+                            }),
+                            worker.into_session(),
+                        ));
+                    }
+                    (fc, ft)
+                }
+                Ok(kink_campaign::AdmittedMutant::Refused(_)) => {
+                    return Some((
+                        Some(CallRead {
+                            order: Vec::new(),
+                            refused: true,
+                            killed: false,
+                            ran: 0,
+                        }),
+                        worker.into_session(),
+                    ));
+                }
+                _ => (candidates.to_vec(), tests),
+            }
+        } else {
+            (candidates.to_vec(), tests)
+        };
     let empty_starts = kink_campaign::MutantStarts::new();
     let mut first = |compiled: &CompiledEdit| {
         let read = EditWitness::of(compiled, parts.authors);
         match parts.schedule {
             ScheduleMode::FirstKill => rank_candidate_refs_in_context(
-                candidates,
+                &filtered_candidates,
                 &parts.full_candidates,
                 &read,
                 target,
@@ -121,7 +169,7 @@ pub(super) fn worker_call<'a>(
     };
     let run = worker
         .call_ordered(
-            &tests,
+            &filtered_tests,
             std::slice::from_ref(generation),
             &parts.options,
             &mut first,
@@ -904,6 +952,7 @@ impl<'a> Search<'a, '_> {
                 .into_iter()
                 .map(|c| self.candidates[c].clone())
                 .collect(),
+            prune: self.prune && self.mode != RunMode::Verify && !self.in_grammar,
             #[cfg(test)]
             hooks: crate::results::AHEAD_HOOKS.with(|hooks| hooks.borrow().clone()),
             #[cfg(test)]

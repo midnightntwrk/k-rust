@@ -173,6 +173,7 @@ fn search(dir: &Path) -> (Value, bool) {
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
@@ -531,6 +532,7 @@ mod kink_tier {
                 extent: kink_campaign::Extent::Complete,
                 request: None,
                 stops: None,
+                pruned: false,
             };
             store
                 .write(

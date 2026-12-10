@@ -837,7 +837,10 @@ impl<'a> BaselineRunner<'a> {
                     .assuming(manifest.assume_joined_k())
                     .with_baseline_data(spec.data.clone())
                     .with_bindings(crate::coverage::binding_collection(spec, manifest))
-                    .with_depth(depth),
+                    .with_depth(depth)
+                    // Agreement pruning's telemetry, which only a command that prunes reads
+                    // (`[run] prune`, `--prune`); off, every run is the run without it.
+                    .with_prune_telemetry(manifest.run_prune),
             ),
             diagnostic: Cell::new(0),
             uncounted: Cell::new((0, 0)),
@@ -876,7 +879,8 @@ impl<'a> BaselineRunner<'a> {
     /// Drops every mutant load this runner's session holds (kink-campaign
     /// `BaselineSession::drop_mutant_loads`): the kill search's turn to a new mutation, so that
     /// the last mutation's kept preparation ([`Self::keep_prepared_mutants`]) is neither held
-    /// through the new one's calls nor given to their forks.
+    /// through the new one's calls nor given to their forks, and a row's end, so that no prepared
+    /// mutant definition is held in RAM past its row.
     pub(crate) fn drop_mutant_loads(&self) {
         self.session.borrow_mut().drop_mutant_loads();
     }
@@ -998,6 +1002,16 @@ impl<'a> BaselineRunner<'a> {
     /// `--jobs` rest workers.
     pub(crate) fn shared_mutant_loads(&self) -> Vec<std::sync::Arc<kink_campaign::PreparedMutant>> {
         self.session.borrow().shared_mutant_loads()
+    }
+
+    /// Gives this runner's session `loads` (kink-campaign
+    /// `BaselineSession::give_shared_mutant_loads`): a lead's preparations, so that the row's
+    /// admission ([`Self::admit_mutant`]) rebuilds its mutant from one in place of preparing it.
+    pub(crate) fn give_shared_mutant_loads(
+        &self,
+        loads: Vec<std::sync::Arc<kink_campaign::PreparedMutant>>,
+    ) {
+        self.session.borrow_mut().give_shared_mutant_loads(loads);
     }
 
     /// Drops every mutant run this runner's session was given; returns the programs they were
@@ -1267,6 +1281,41 @@ impl<'a> BaselineRunner<'a> {
             &mut self.session.borrow_mut(),
             first,
             starts,
+        )
+    }
+
+    /// Admits a single mutant in this runner's session without executing any tests: compiles,
+    /// validates, checks equivalence/claims/confluence/consistency, resolves `[stop]`/`[observe]`
+    /// on the mutant, computes its [`kink_campaign::PrunePlan`], and caches the prepared mutant
+    /// load in the session so any following `call_ordered` reuses it with zero double-loading;
+    /// under [`Self::keep_prepared_mutants`] its preparation is kept for the row's later calls and
+    /// given to their forks and `--jobs` jobs ([`Self::shared_mutant_loads`]).
+    pub fn admit_mutant(
+        &self,
+        generation: &CandidateGeneration<'_>,
+        options: &CampaignOptions,
+    ) -> Result<kink_campaign::AdmittedMutant, CampaignFailure> {
+        let mut options = options.clone();
+        options.run.baseline_max_work = self.baseline_max_work;
+        options.run.baseline_max_polls = self.baseline_max_polls;
+        options.run.smt_resource_limit = self.smt_resource_limit;
+        options.run.stop = self.stop;
+        options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
+        let campaign = Campaign {
+            validator: &self.spec.validator,
+            module: &self.module,
+            observation: &[],
+            classify: &classify,
+            tickets: None,
+            tests: &[],
+            budget: self.budget,
+        };
+        kink_campaign::admit_mutant_session(
+            &campaign,
+            generation,
+            &options,
+            &mut self.session.borrow_mut(),
         )
     }
 
@@ -1755,7 +1804,10 @@ impl<'a> BaselineRunner<'a> {
             Ok(loaded) => loaded,
             Err(e) => return self.error(format!("{refused}; no diagnostic run: {e}")),
         };
-        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        // Its coverage is recorded as a baseline's, with agreement pruning's telemetry under
+        // `[run] prune` (kink-native `ExecutionAdapter::with_prune_telemetry`).
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD)
+            .with_prune_telemetry(self.manifest.run_prune);
         // The campaign's request: with a stop, the staged run to the program's count.
         let execution = match self.stop.execute_result(
             &adapter,
@@ -2520,7 +2572,7 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
             .map(|at| stored_sentence(spec, at))
             .collect::<Vec<_>>()
     };
-    json!({
+    let mut value = json!({
         "complete": coverage.complete,
         "sentences": sentences(&coverage.sentences),
         "applied_sentences": sentences(&coverage.applied_sentences),
@@ -2559,7 +2611,45 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
                 ])
             })
             .collect::<Vec<_>>(),
-    })
+    });
+    // Agreement pruning's inputs and their seal, from a run that collected its telemetry
+    // completely (kink-native `TestCoverage::prune_telemetry`); a record without them holds no
+    // seal, and pruning never reads it (C6).
+    if coverage.prune_telemetry {
+        value["tie_matched"] = json!(sentences(&coverage.tie_matched_sentences));
+        value["tie_matched_unmapped"] = json!(!coverage.tie_matched_unmapped.is_empty());
+        value["definedness_trusted"] = json!(coverage.definedness_trusted);
+        value["has_short_circuit_readings"] = json!(coverage.has_short_circuit_readings);
+        value["prune_seal"] = json!(prune_seal(&value));
+    }
+    value
+}
+
+/// The members of a record's coverage that agreement pruning reads (`search::Candidate`):
+/// whether the run was complete, the sentences it matched, those it matched speculatively and
+/// whether any such id had no sentence, the claims it noted relying on, and whether it read a
+/// short circuit.
+const PRUNE_INPUTS: [&str; 6] = [
+    "complete",
+    "sentences",
+    "tie_matched",
+    "tie_matched_unmapped",
+    "definedness_trusted",
+    "has_short_circuit_readings",
+];
+
+/// The seal of the members of a record's coverage that agreement pruning reads (C6): the SHA-256
+/// of the canonical JSON of those members ([`PRUNE_INPUTS`]) as the record holds them, written
+/// as the coverage's `prune_seal` from the live run's own coverage. Pruning reads a program's
+/// coverage only where the seal it holds is the seal of what it holds, so an empty set reads as
+/// one the run recorded empty and never as one a later rewrite of the record emptied or dropped;
+/// `None` where a member is absent, which no seal matches.
+pub fn prune_seal(coverage: &Value) -> Option<String> {
+    let mut inputs = serde_json::Map::new();
+    for key in PRUNE_INPUTS {
+        inputs.insert(key.to_owned(), coverage.get(key)?.clone());
+    }
+    Some(kink_patch::sha256(canonical_json(&Value::Object(inputs)).as_bytes()).to_string())
 }
 
 /// The depth a record's run collected at (its coverage's `depth`): the longest rule window and
@@ -2584,6 +2674,19 @@ pub fn record_answers(record: &Value, depth: std::num::NonZeroUsize) -> bool {
     record_depth(record).is_none_or(|collected| {
         usize::try_from(collected).is_ok_and(|collected| collected >= depth.get())
     })
+}
+
+/// Whether a stored record answers a command that prunes: it holds no coverage, which a new run
+/// of the same key would not hold either; or an incomplete one, which pruning never reads; or
+/// its coverage holds agreement pruning's telemetry (its `prune_seal`, which only a run that
+/// collected the telemetry completely writes).
+pub fn record_holds_prune_telemetry(record: &Value) -> bool {
+    let coverage = &record["coverage"];
+    !coverage.is_object()
+        || coverage["complete"] != true
+        || coverage
+            .get("prune_seal")
+            .is_some_and(|seal| !seal.is_null())
 }
 
 /// What a run's fired instances bound as a record stores it: `operands`, per sentence
@@ -2878,6 +2981,82 @@ fn verify_record(record: &Value, result: &ProgramResult) -> Vec<String> {
             "undefined_steps: cached {undefined}, now {}",
             result.undefined_steps
         ));
+    }
+    let cached_has_cov = record.get("coverage").is_some_and(|v| !v.is_null());
+    if cached_has_cov != result.coverage.is_some() {
+        differences.push(format!(
+            "coverage: cached {}, now {}",
+            if cached_has_cov { "present" } else { "null" },
+            if result.coverage.is_some() {
+                "present"
+            } else {
+                "null"
+            },
+        ));
+    }
+    if let Some(cov) = &result.coverage {
+        let decode_sentences = |key: &str| -> Option<BTreeSet<(String, u64)>> {
+            let arr = record["coverage"].get(key)?.as_array()?;
+            let mut set = BTreeSet::new();
+            for sentence in arr {
+                set.insert((
+                    sentence["module"].as_str()?.to_owned(),
+                    sentence["index"].as_u64()?,
+                ));
+            }
+            Some(set)
+        };
+        if record["coverage"]["complete"].as_bool() != Some(cov.complete) {
+            differences.push(format!(
+                "coverage.complete: cached {}, now {}",
+                record["coverage"]["complete"], cov.complete
+            ));
+        }
+        let now_sentences: BTreeSet<(String, u64)> = cov
+            .sentences
+            .iter()
+            .map(|s| (s.module.clone(), u64::from(s.index)))
+            .collect();
+        if decode_sentences("sentences").as_ref() != Some(&now_sentences) {
+            differences.push("coverage.sentences differs from live run".into());
+        }
+        // Agreement pruning's inputs are checked where both the record and the live run hold
+        // them: a run that did not collect the telemetry has nothing to check them against, and
+        // a record that holds none claims nothing pruning reads.
+        let cached_telemetry = record["coverage"]
+            .get("prune_seal")
+            .is_some_and(|seal| !seal.is_null());
+        if cached_telemetry && cov.prune_telemetry {
+            let now_tie: BTreeSet<(String, u64)> = cov
+                .tie_matched_sentences
+                .iter()
+                .map(|s| (s.module.clone(), u64::from(s.index)))
+                .collect();
+            if decode_sentences("tie_matched").as_ref() != Some(&now_tie) {
+                differences.push("coverage.tie_matched differs from live run".into());
+            }
+            let cached_unmapped = record["coverage"]["tie_matched_unmapped"].as_bool();
+            let now_unmapped = !cov.tie_matched_unmapped.is_empty();
+            if cached_unmapped != Some(now_unmapped) {
+                differences.push(format!(
+                    "tie_matched_unmapped: cached {cached_unmapped:?}, now {now_unmapped}"
+                ));
+            }
+            let now_trusted = json!(cov.definedness_trusted);
+            if record["coverage"]["definedness_trusted"] != now_trusted {
+                differences.push(format!(
+                    "definedness_trusted: cached {}, now {now_trusted}",
+                    record["coverage"]["definedness_trusted"]
+                ));
+            }
+            let cached_sc = record["coverage"]["has_short_circuit_readings"].as_bool();
+            if cached_sc != Some(cov.has_short_circuit_readings) {
+                differences.push(format!(
+                    "has_short_circuit_readings: cached {cached_sc:?}, now {}",
+                    cov.has_short_circuit_readings
+                ));
+            }
+        }
     }
     let now = result.run_sha256().map(|d| d.to_string());
     if stored_digest != now.as_deref() {
@@ -4189,13 +4368,16 @@ fn stored_record(
     // Where the store is off (no build identity, an unnamed Z3 build or a solver the clock
     // bounds: `result_store`), no record is honoured (packet CACHE-ID-fix-1).
     // A record collected at a smaller window depth than the command's does not answer: the
-    // program runs again and its record is replaced.
+    // program runs again and its record is replaced. Likewise, for a command that prunes, a
+    // record with coverage but without agreement pruning's telemetry (a run that did not
+    // collect it, so its coverage holds no `prune_seal`): its run is made again with it.
     let stored = context
         .store
         .ok()
         .and_then(|_| read_record(&path, &key))
         .flatten()
-        .filter(|record| record_answers(record, depth));
+        .filter(|record| record_answers(record, depth))
+        .filter(|record| !manifest.run_prune || record_holds_prune_telemetry(record));
     (key, path, stored)
 }
 
@@ -5051,5 +5233,88 @@ mod tests {
             "the record's end decodes to another pattern"
         );
         fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn verify_record_detects_corrupted_coverage_fields_used_by_agreement_pruning() {
+        let key = json!({"schema_version": RESULT_SCHEMA_VERSION, "program": "cov"});
+        let digest = payload_digest("test", b"spec");
+        let mut result = comparable(&deep_list(1));
+        result.coverage = Some(TestCoverage {
+            test_id: "cov".to_owned(),
+            complete: true,
+            rule_ids: BTreeSet::new(),
+            applied_ids: BTreeSet::new(),
+            sentences: BTreeSet::from([kink_patch::SentenceRef {
+                module: "M".to_owned(),
+                index: 2,
+            }]),
+            applied_sentences: BTreeSet::new(),
+            fired_sentences: BTreeSet::new(),
+            unmapped: BTreeMap::new(),
+            guards: BTreeMap::new(),
+            bindings: None,
+            strictness: kink_native::coverage::StrictnessCoverage::default(),
+            depth: 1,
+            windows: None,
+            equation_edges: BTreeSet::new(),
+            tie_matched_ids: BTreeSet::new(),
+            tie_matched_sentences: BTreeSet::from([kink_patch::SentenceRef {
+                module: "M".to_owned(),
+                index: 5,
+            }]),
+            tie_matched_unmapped: BTreeSet::new(),
+            definedness_trusted: BTreeSet::from(["Lblf".to_owned()]),
+            has_short_circuit_readings: false,
+            prune_telemetry: true,
+        });
+        let mut base_cov = json!({
+            "complete": true,
+            "sentences": [{"module": "M", "index": 2}],
+            "tie_matched": [{"module": "M", "index": 5}],
+            "tie_matched_unmapped": false,
+            "definedness_trusted": ["Lblf"],
+            "has_short_circuit_readings": false,
+        });
+        base_cov["prune_seal"] = json!(prune_seal(&base_cov));
+        let mut record = record_facts(&key, digest, "cov", &result, base_cov);
+        record["baseline"] = json!(result.baseline);
+        assert!(verify_record(&record, &result).is_empty());
+
+        let mut bad_complete = record.clone();
+        bad_complete["coverage"]["complete"] = json!(false);
+        assert!(
+            !verify_record(&bad_complete, &result).is_empty(),
+            "coverage.complete mismatch must be reported"
+        );
+
+        let mut bad_sentences = record.clone();
+        bad_sentences["coverage"]["sentences"] = json!([]);
+        assert!(
+            !verify_record(&bad_sentences, &result).is_empty(),
+            "coverage.sentences mismatch must be reported"
+        );
+
+        let mut bad_tie = record.clone();
+        bad_tie["coverage"]["tie_matched"] = json!([]);
+        assert!(
+            !verify_record(&bad_tie, &result).is_empty(),
+            "coverage.tie_matched mismatch must be reported"
+        );
+
+        // A record that holds no telemetry claims nothing pruning reads: its members are not
+        // checked against the live run's.
+        let mut unsealed = bad_tie.clone();
+        if let Some(coverage) = unsealed["coverage"].as_object_mut() {
+            coverage.remove("prune_seal");
+        }
+        assert!(verify_record(&unsealed, &result).is_empty());
+
+        let mut null_cov = record.clone();
+        null_cov["coverage"] = Value::Null;
+        assert!(
+            !verify_record(&null_cov, &result).is_empty(),
+            "missing coverage object must be reported"
+        );
     }
 }

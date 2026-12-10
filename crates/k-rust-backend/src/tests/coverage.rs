@@ -448,6 +448,11 @@ fn collecting() -> ExecutionOptions {
     }
 }
 
+/// [`collect`] under agreement pruning's telemetry (`coverage::with_prune_telemetry`).
+fn collect_telemetry<T>(action: impl FnOnce() -> T) -> (T, RunCoverage) {
+    crate::coverage::with_prune_telemetry(true, || collect(action))
+}
+
 fn ids(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -2607,4 +2612,352 @@ fn a_served_equation_becomes_a_child_of_the_scope_open_at_the_serve() {
     });
     assert!(unheld.applied.is_empty());
     assert!(unheld.equation_edges.is_empty());
+}
+
+/// `collect_tie` captures axioms matched/applied (including unconditional `note_applied` siblings)
+/// and symbols whose definedness was trusted into `tie_matched` and `definedness_trusted` without
+/// polluting `applied` or `matched`; `suspend` isolates both channels completely.
+#[test]
+fn collect_tie_captures_speculative_axioms_and_definedness_without_polluting_applied() {
+    use crate::coverage::{
+        collect_tie, note_applied, note_definedness_trusted, note_matched, note_tie_matched,
+    };
+
+    let ((), cov) = collect_telemetry(|| {
+        note_applied("main_eq");
+        let ((), tie_ids, def_syms) = collect_tie(|| {
+            note_matched("cond_sibling");
+            note_applied("uncond_sibling");
+            note_definedness_trusted("LbltotalFn");
+            suspend(|| {
+                note_applied("suspended_eq");
+                note_matched("suspended_cond");
+                note_tie_matched("suspended_tie");
+                note_definedness_trusted("LblsuspendedSym");
+            });
+        });
+        assert_eq!(tie_ids, vec!["cond_sibling", "uncond_sibling"]);
+        assert_eq!(def_syms, vec!["LbltotalFn"]);
+    });
+    assert_eq!(cov.applied, ids(&["main_eq"]));
+    assert_eq!(cov.matched, ids(&["main_eq"]));
+    assert_eq!(cov.tie_matched, ids(&["cond_sibling", "uncond_sibling"]));
+    assert_eq!(cov.definedness_trusted, ids(&["LbltotalFn"]));
+
+    // Calling `collect_tie` inside an outer `suspend` collects nothing.
+    let ((), outer) = collect_telemetry(|| {
+        suspend(|| {
+            let ((), tie_ids, def_syms) = collect_tie(|| {
+                note_applied("hidden");
+                note_definedness_trusted("Lblhidden");
+            });
+            assert!(tie_ids.is_empty());
+            assert!(def_syms.is_empty());
+        });
+    });
+    assert!(outer.tie_matched.is_empty());
+    assert!(outer.definedness_trusted.is_empty());
+    // Without the telemetry the speculative check is suspended, as before the telemetry existed:
+    // nothing it reports reaches the collection, and it captures nothing.
+    let ((), plain) = collect(|| {
+        let ((), tie_ids, def_syms) = collect_tie(|| {
+            note_matched("cond_sibling");
+            note_applied("uncond_sibling");
+            note_definedness_trusted("LbltotalFn");
+        });
+        assert!(tie_ids.is_empty());
+        assert!(def_syms.is_empty());
+        note_tie_matched("direct_tie");
+        note_definedness_trusted("LbldirectSym");
+    });
+    assert!(plain.applied.is_empty(), "{plain:?}");
+    assert!(plain.matched.is_empty(), "{plain:?}");
+    assert!(plain.tie_matched.is_empty(), "{plain:?}");
+    assert!(plain.definedness_trusted.is_empty(), "{plain:?}");
+}
+
+/// A solver keeps its prelude's telemetry only when built under it; one built without it,
+/// answering a collection under the telemetry, marks that telemetry incomplete, so no prune rests
+/// on it.
+#[cfg(feature = "z3")]
+#[test]
+fn a_solver_built_without_prelude_telemetry_marks_a_telemetry_run_incomplete() {
+    use crate::coverage::{telemetry_complete, with_prune_telemetry};
+    let source = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+        endmodule []
+    "#;
+    let parsed = parse_definition(source).unwrap();
+    let def = BackendDefinition::internalize(&parsed, "TEST").unwrap();
+    let plain = crate::smt::Z3Solver::new(&def).expect("Z3 should initialize");
+    assert!(!plain.has_prelude_telemetry());
+    let built = with_prune_telemetry(true, || crate::smt::Z3Solver::new(&def))
+        .expect("Z3 should initialize");
+    assert!(built.has_prelude_telemetry());
+    let complete = |solver: &crate::smt::Z3Solver| {
+        with_prune_telemetry(true, || {
+            let ((), _) = collect(|| solver.note_prelude_telemetry());
+            telemetry_complete()
+        })
+    };
+    assert!(!complete(&plain));
+    assert!(complete(&built));
+    // Outside the telemetry, the solver's answers note nothing either way.
+    let ((), untold) = collect(|| plain.note_prelude_telemetry());
+    assert!(untold.tie_matched.is_empty());
+}
+
+/// `Term::ceil_free()` records non-constructor `total`/`functional` symbols into
+/// `definedness_trusted` while leaving pure constructors unrecorded, and `execute` records
+/// irreducible non-constructor symbols appearing in final leaves.
+#[test]
+fn definedness_trusted_captures_total_functions_and_final_leaf_non_constructors() {
+    let source = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+            symbol b{}() : S{} [constructor{}(), functional{}()]
+            symbol totalFn{}(S{}) : S{} [function{}(), total{}()]
+            symbol partialFn{}(S{}) : S{} [function{}()]
+
+            axiom{} \rewrites{S{}}(a{}(), partialFn{}(a{}())) [UNIQUE'Unds'ID{}("r1")]
+        endmodule []
+    "#;
+    let parsed = parse_definition(source).unwrap();
+    let def = BackendDefinition::internalize(&parsed, "TEST").unwrap();
+
+    // `Term::ceil_free()` on `a()` (constructor) records nothing; on `totalFn(a())` records `totalFn`.
+    let a = def
+        .internalize_pattern(&parse_pattern("a{}()").unwrap(), &[])
+        .unwrap();
+    let total_a = def
+        .internalize_pattern(&parse_pattern("totalFn{}(a{}())").unwrap(), &[])
+        .unwrap();
+    let ((), cov_ctor) = collect_telemetry(|| {
+        assert!(a.term.ceil_free());
+    });
+    assert!(cov_ctor.definedness_trusted.is_empty());
+    let ((), cov_total) = collect_telemetry(|| {
+        assert!(total_a.term.ceil_free());
+    });
+    assert_eq!(cov_total.definedness_trusted, ids(&["totalFn"]));
+
+    // Executing `a()` -> `partialFn(a())` leaves irreducible non-constructor `partialFn` in the
+    // final leaf, which must be recorded in `definedness_trusted`.
+    let result = execute(
+        &def,
+        a.clone(),
+        ExecutionOptions {
+            collect_prune_telemetry: true,
+            ..collecting()
+        },
+    );
+    let cov = result.coverage.expect("coverage collected");
+    assert!(cov.prune_telemetry, "the run asked for the telemetry");
+    assert!(
+        cov.definedness_trusted.contains("partialFn"),
+        "expected partialFn in definedness_trusted, got {:?}",
+        cov.definedness_trusted
+    );
+    assert!(
+        !cov.definedness_trusted.contains("a"),
+        "pure constructor `a` should not be in definedness_trusted: {:?}",
+        cov.definedness_trusted
+    );
+
+    // A run that does not ask records none of it, and says so.
+    let plain = execute(&def, a, collecting());
+    let plain = plain.coverage.expect("coverage collected");
+    assert!(!plain.prune_telemetry);
+    assert!(plain.definedness_trusted.is_empty(), "{plain:?}");
+    assert!(plain.tie_matched.is_empty(), "{plain:?}");
+}
+
+#[test]
+fn telemetry_capture_isolates_suspend_and_lacking_ceil_free_records_definedness() {
+    use crate::coverage::{
+        TelemetryCapture, note_definedness_trusted, note_tie_matched, suspend,
+    };
+
+    // 1. TelemetryCapture mirrors tie_matched and definedness_trusted alongside the outer sink
+    //    and isolates across `suspend`.
+    let (captured, outer) = collect_telemetry(|| {
+        let cap = TelemetryCapture::start();
+        note_tie_matched("ax-outer");
+        note_definedness_trusted("fnA");
+        suspend(|| {
+            // Suspended work must not leak into either `cap` or `outer`.
+            note_tie_matched("ax-hidden");
+            note_definedness_trusted("fnHidden");
+        });
+        note_tie_matched("ax-after");
+        cap.finish()
+    });
+    assert!(captured.0, "capture ran under active coverage");
+    assert_eq!(
+        captured.1.into_iter().collect::<BTreeSet<_>>(),
+        ids(&["ax-outer", "ax-after"])
+    );
+    assert_eq!(
+        captured.2.into_iter().collect::<BTreeSet<_>>(),
+        ids(&["fnA"])
+    );
+    assert_eq!(outer.tie_matched, ids(&["ax-outer", "ax-after"]));
+    assert_eq!(outer.definedness_trusted, ids(&["fnA"]));
+
+    // 2. `children_lacking(..., Flag::CeilFree)` records `definedness_trusted` for
+    //    `ceil_free_uses_computed` children it skips.
+    let source = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+            symbol pair{}(S{}, S{}) : S{} [constructor{}(), functional{}()]
+            symbol totalFn{}(S{}) : S{} [function{}(), total{}()]
+        endmodule []
+    "#;
+    let parsed = parse_definition(source).unwrap();
+    let def = BackendDefinition::internalize(&parsed, "TEST").unwrap();
+    let pair_term = def
+        .internalize_pattern(&parse_pattern("pair{}(a{}(), totalFn{}(a{}()))").unwrap(), &[])
+        .unwrap()
+        .term;
+    let (lacking_empty, cov_lacking) = collect_telemetry(|| {
+        crate::term::children_lacking(pair_term.kind(), crate::term::items::Flag::CeilFree)
+            .is_empty()
+    });
+    assert!(lacking_empty, "pair(a(), totalFn(a())) is ceil-free");
+    assert_eq!(
+        cov_lacking.definedness_trusted,
+        ids(&["totalFn"]),
+        "skipping ceil-free computed child must record totalFn in definedness_trusted"
+    );
+}
+
+#[test]
+fn telemetry_log_marker_fails_closed_preserves_boundary_and_receives_batch_replays() {
+    use crate::coverage::{
+        note_definedness_trusted, note_definedness_trusted_many, note_tie_matched,
+        note_tie_matched_many, telemetry_log_enter, telemetry_log_leave, telemetry_marker,
+        telemetry_since,
+    };
+
+    let ((), cov) = collect_telemetry(|| {
+        // 1. P3-C1: Before `telemetry_log_enter`, `telemetry_marker` must fail closed (`open = false`)
+        //    so an `UnspecifiedValues` record begun outside the log scope is never served under
+        //    active coverage.
+        let before_log = telemetry_marker();
+        telemetry_log_enter();
+        note_tie_matched("ax-1");
+        let (ok_before, _, _) = telemetry_since(before_log);
+        assert!(
+            !ok_before,
+            "marker taken before telemetry_log_enter must fail closed"
+        );
+
+        // 2. P3-H1: Adjacent deduplication must never suppress the first event after a
+        //    `telemetry_marker()` boundary even when it repeats the last logged id/symbol.
+        note_tie_matched("ax-repeat");
+        note_definedness_trusted("symRepeat");
+        let boundary = telemetry_marker();
+        note_tie_matched("ax-repeat");
+        note_definedness_trusted("symRepeat");
+        let (ok_boundary, ties, defs) = telemetry_since(boundary);
+        assert!(ok_boundary);
+        assert_eq!(ties, vec!["ax-repeat".to_owned()]);
+        assert_eq!(defs, vec!["symRepeat".to_owned()]);
+
+        // 3. P3-H2: Batch replay helpers (`note_tie_matched_many`, `note_definedness_trusted_many`,
+        //    `replay`) must feed `TELEMETRY_LOG` even when `TELEMETRY_CAPTURING` is false.
+        let batch_marker = telemetry_marker();
+        note_tie_matched_many(&["ax-batch".to_owned()]);
+        note_definedness_trusted_many(&["symBatch".to_owned()]);
+        let mut stored = RunCoverage::default();
+        stored.tie_matched.insert("ax-replayed".to_owned());
+        stored.definedness_trusted.insert("symReplayed".to_owned());
+        replay(&stored);
+        let (ok_batch, batch_ties, batch_defs) = telemetry_since(batch_marker);
+        assert!(ok_batch);
+        assert_eq!(
+            batch_ties,
+            vec!["ax-batch".to_owned(), "ax-replayed".to_owned()]
+        );
+        assert_eq!(
+            batch_defs,
+            vec!["symBatch".to_owned(), "symReplayed".to_owned()]
+        );
+
+        telemetry_log_leave();
+    });
+    assert!(cov.tie_matched.contains("ax-repeat"));
+    assert!(cov.tie_matched.contains("ax-batch"));
+    assert!(cov.tie_matched.contains("ax-replayed"));
+    assert!(cov.definedness_trusted.contains("symRepeat"));
+    assert!(cov.definedness_trusted.contains("symBatch"));
+    assert!(cov.definedness_trusted.contains("symReplayed"));
+}
+
+#[test]
+fn load_analysis_diff_rejects_strengthening_non_functions_and_smt_lemma_edits() {
+    // 1. P4-C1: Monotone weakening `Total -> Partial` is allowed (returns `Some({"f"})`),
+    //    whereas strengthening `Partial -> Total` MUST fail closed (`None`).
+    let total_src = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+            symbol f{}(S{}) : S{} [function{}(), total{}()]
+        endmodule []
+    "#;
+    let partial_src = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+            symbol f{}(S{}) : S{} [function{}()]
+        endmodule []
+    "#;
+    let def_total = BackendDefinition::internalize(&parse_definition(total_src).unwrap(), "TEST")
+        .unwrap();
+    let def_partial =
+        BackendDefinition::internalize(&parse_definition(partial_src).unwrap(), "TEST").unwrap();
+    assert_eq!(
+        def_total.load_analysis_diff(&def_partial),
+        Some(ids(&["f"])),
+        "monotone Total -> Partial weakening on Function must be eligible with f withdrawn"
+    );
+    assert_eq!(
+        def_partial.load_analysis_diff(&def_total),
+        None,
+        "strengthening Partial -> Total must fail closed"
+    );
+
+    // 2. P4-H2: Editing a `[smt-lemma]` equation in `function_theory` must fail closed.
+    let smt_a = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+            symbol b{}() : S{} [constructor{}(), functional{}()]
+            symbol f{}(S{}) : S{} [function{}()]
+            axiom{R} \implies{R}(
+                \and{R}(\top{R}(), \and{R}(\in{S{}, R}(X0:S{}, X:S{}), \top{R}())),
+                \equals{S{}, R}(f{}(X0:S{}), \and{S{}}(a{}(), \top{S{}}()))
+            ) [label{}("lem"), smt-lemma{}()]
+        endmodule []
+    "#;
+    let smt_b = smt_a.replace("a{}(), \\top", "b{}(), \\top");
+    let def_smt_a =
+        BackendDefinition::internalize(&parse_definition(smt_a).unwrap(), "TEST").unwrap();
+    let def_smt_b =
+        BackendDefinition::internalize(&parse_definition(&smt_b).unwrap(), "TEST").unwrap();
+    assert_eq!(
+        def_smt_a.load_analysis_diff(&def_smt_b),
+        None,
+        "mutating a function_theory [smt-lemma] equation must fail closed"
+    );
 }

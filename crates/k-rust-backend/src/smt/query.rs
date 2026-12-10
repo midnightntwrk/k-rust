@@ -109,6 +109,7 @@ mod tests {
             user_script: false,
             dropped_lemmas: Vec::new(),
             reading_dependent_lemmas: Vec::new(),
+            stated_lemma_ids: Vec::new(),
             congruence: None,
             unhooked_builtin_sorts: super::super::UnhookedSorts::default(),
             source: None,

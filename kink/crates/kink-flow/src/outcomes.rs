@@ -240,6 +240,12 @@ pub const OUTCOMES_SCHEMA: &str = "kink-flow-outcomes";
 /// and the request `past`.
 pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v9";
 
+/// The version of the agreement pruning a pruned record rests on ([`OutcomeRecord::pruned`]): a
+/// record that names another is not read. Bump it whenever the conditions under which kink
+/// proves a program agrees without running it change (kink-campaign `PrunePlan`, kink-flow
+/// `Candidate::pruned_by`).
+pub const PRUNED_RECORD_VERSION: &str = "kink-flow/pruned-record/v1";
+
 /// The polls of a recorded mutant run (FB45-KINK, `[budget] work_factor`): what it counted
 /// (k-rust `polls`), the bound it ran under (`max_polls`, `max(work_factor × P, P_max)` when it
 /// ran) and whether it ended there (`cut`: its last leaf is `poll-bound`).
@@ -486,6 +492,18 @@ pub struct OutcomeRecord {
     /// request stops at the first decided difference on a channel of its set, so what it reached
     /// is a function of the key and the set. Inside the record digest, as a member of the report.
     pub stops: Option<BTreeSet<String>>,
+    /// Whether the record is an agreement kink proved without running the mutant on the program
+    /// (agreement pruning, kink-campaign `PrunePlan`): the baseline's complete run of the program
+    /// matched no sentence the mutant edits and read no claim the mutant withdraws, so the
+    /// mutant's run is the baseline's, step for step. Such a record is `agree` and `complete`, has
+    /// no mutant run digest (no run was made: the file holds `null`), no request and no stop
+    /// set, and names [`PRUNED_RECORD_VERSION`] as its `pruned` member, inside the record digest
+    /// as a member of the report; a record without the member is a run's, with the digest it
+    /// had. A pruned record serves every bound of polls a request of its program makes: the
+    /// mutant's run ends where the baseline's did, after `P` polls, and a request's bound is
+    /// `max(work_factor × P, P_max)`, never below `P` ([`RunPolls`]). A run's record of the
+    /// program replaces it, never the reverse ([`OutcomeStore::write_with`]).
+    pub pruned: bool,
 }
 
 /// The key of a record of program `program_digest` in a mutation's file (R2-1 step 4b): the
@@ -527,6 +545,47 @@ pub struct Stored {
 }
 
 impl OutcomeRecord {
+    /// The pruned record of the program `program_id` whose baseline run has the digest
+    /// `baseline_run_sha256` and counted `baseline_polls` polls (`None` where the run counted
+    /// none), under the bound of polls `bound` ([`Self::pruned`]): an agreement on every one of
+    /// `slots` slots, `complete`, that serves every bound at least the baseline's count.
+    #[must_use]
+    pub fn pruned_agree(
+        program_id: &str,
+        baseline_run_sha256: &str,
+        slots: usize,
+        baseline_polls: Option<u64>,
+        bound: u64,
+    ) -> Self {
+        Self {
+            program_id: program_id.to_owned(),
+            baseline_run_sha256: baseline_run_sha256.to_owned(),
+            outcome: CachedOutcome::Agree,
+            slots: vec![OracleOutcome::Agree; slots],
+            mutant_run_sha256: String::new(),
+            difference: Value::Null,
+            cause: None,
+            open_application: false,
+            ticket: false,
+            owed: Value::Null,
+            smt_unknowns: 0,
+            decider_smt_unknowns: 0,
+            allowance_bytes: None,
+            observation: Value::Null,
+            // Without a count, the bound alone: the record then serves only bounds at least the
+            // one it was proved under.
+            polls: RunPolls {
+                count: baseline_polls.unwrap_or(bound).min(bound),
+                bound,
+                cut: false,
+            },
+            extent: Extent::Complete,
+            request: None,
+            stops: None,
+            pruned: true,
+        }
+    }
+
     /// Whether the record serves a request of the program under the stop set `stops` (`None`:
     /// every channel; R2-1): a `complete` record serves every request, a `cut` one exactly the
     /// set it was made under (every channel where it names none).
@@ -596,6 +655,9 @@ impl OutcomeRecord {
         if !self.owed.is_null() {
             report["owed"] = self.owed.clone();
         }
+        if self.pruned {
+            report["pruned"] = json!(PRUNED_RECORD_VERSION);
+        }
         with_extent(
             &mut report,
             &RecordExtent {
@@ -645,6 +707,9 @@ impl OutcomeRecord {
         if let Some(owed) = record.get("owed").filter(|value| !value.is_null()) {
             report["owed"] = owed.clone();
         }
+        if let Some(pruned) = record.get("pruned") {
+            report["pruned"] = pruned.clone();
+        }
         report["extent"] = record["extent"].clone();
         if let Some(request) = record.get("request").filter(|value| !value.is_null()) {
             report["request"] = request.clone();
@@ -661,7 +726,11 @@ impl OutcomeRecord {
             "baseline_run_sha256": self.baseline_run_sha256,
             "outcome": self.outcome.as_str(),
             "slots": self.slot_names(),
-            "mutant_run_sha256": self.mutant_run_sha256,
+            "mutant_run_sha256": if self.pruned {
+                Value::Null
+            } else {
+                json!(self.mutant_run_sha256)
+            },
             "difference": self.difference,
             "cause": self.cause,
             "open_application": self.open_application,
@@ -682,6 +751,9 @@ impl OutcomeRecord {
         }
         if !self.owed.is_null() {
             value["owed"] = self.owed.clone();
+        }
+        if self.pruned {
+            value["pruned"] = json!(PRUNED_RECORD_VERSION);
         }
         if let Some(request) = &self.request {
             value["request"] = request.value();
@@ -972,12 +1044,23 @@ impl OutcomeStore {
             Some(owed @ Value::Object(_)) if outcome == CachedOutcome::Killed => owed.clone(),
             Some(_) => return None,
         };
+        // A pruned record names this build's pruning, and has no mutant run.
+        let pruned = match value.get("pruned") {
+            None => false,
+            Some(Value::String(version)) if version == PRUNED_RECORD_VERSION => true,
+            Some(_) => return None,
+        };
+        let mutant_run_sha256 = match value.get("mutant_run_sha256")? {
+            Value::Null if pruned => String::new(),
+            Value::String(digest) if !pruned => digest.clone(),
+            _ => return None,
+        };
         let record = OutcomeRecord {
             program_id: field("program_id")?,
             baseline_run_sha256: field("baseline_run_sha256")?,
             outcome,
             slots,
-            mutant_run_sha256: field("mutant_run_sha256")?,
+            mutant_run_sha256,
             difference: value.get("difference")?.clone(),
             cause,
             open_application,
@@ -1007,10 +1090,16 @@ impl OutcomeStore {
                         .collect::<Option<BTreeSet<_>>>()?,
                 ),
             },
+            pruned,
         };
         // A stop set only on a cut record, under the key it names; a request only on a complete
-        // record or a cut one with its set.
-        if (record.stops.is_some() && record.extent != Extent::Cut)
+        // record or a cut one with its set; a pruned record is a complete agreement with neither.
+        if (record.pruned
+            && (record.outcome != CachedOutcome::Agree
+                || record.extent != Extent::Complete
+                || record.request.is_some()
+                || record.stops.is_some()))
+            || (record.stops.is_some() && record.extent != Extent::Cut)
             || record_key(key_program(key), record.stops.as_ref()) != key
             || (record.request.is_some()
                 && record.extent != Extent::Complete
@@ -1079,6 +1168,17 @@ impl OutcomeStore {
         };
         let mut stored = BTreeSet::new();
         for (program, record) in written.records {
+            // A pruned record never replaces a run's record of the same baseline run: the run is
+            // the evidence the proof stands for.
+            if record.pruned
+                && all.iter().any(|(key, other)| {
+                    key_program(key) == program
+                        && !other.pruned
+                        && other.baseline_run_sha256 == record.baseline_run_sha256
+                })
+            {
+                continue;
+            }
             let superseded = record.extent == Extent::Cut
                 && all.iter().any(|(key, other)| {
                     key_program(key) == program
@@ -1191,6 +1291,7 @@ mod tests {
             extent,
             request: None,
             stops: stops.map(|stops| stops.iter().map(|s| (*s).to_owned()).collect()),
+            pruned: false,
         };
         let write = |records: &[(String, OutcomeRecord)]| {
             outcomes

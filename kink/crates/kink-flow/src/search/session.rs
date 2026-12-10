@@ -74,6 +74,20 @@ pub fn run_front(
         }
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
+    // `--prune` decides, for this command, what `[run] prune` does: also whether its baseline
+    // runs collect agreement pruning's telemetry and which stored records answer it
+    // (`results::record_holds_prune_telemetry`).
+    let overridden;
+    let manifest = match options.prune {
+        Some(prune) if prune != manifest.run_prune => {
+            overridden = FlowManifest {
+                run_prune: prune,
+                ..manifest.clone()
+            };
+            &overridden
+        }
+        _ => manifest,
+    };
     run_stored(manifest, list, options, mode, front, true)
 }
 
@@ -691,8 +705,10 @@ pub(crate) fn run_session(
         try_killers,
         store: Store::new(&cache),
         stats: Stats::default(),
+        pending_pruned: Vec::new(),
         mismatches: Vec::new(),
         schedule: options.schedule,
+        prune: options.prune.unwrap_or(manifest.run_prune),
         jobs: jobs.map(|jobs| std::sync::Arc::new(crate::jobs::Admission::new(jobs))),
         lead: None,
         mutant_ran: false,
@@ -1665,6 +1681,9 @@ pub(crate) fn search_derived(
     let verify = mode == RunMode::Verify;
     let owed = crate::results::owed_programs(manifest, &update.rows);
     runner.owe(owed.clone());
+    // As `run`'s kill search ([`run_session`]): a row's admission and calls prepare its mutant
+    // once, and give that preparation to the row's lead and `--jobs` jobs.
+    runner.keep_prepared_mutants();
     // `coverage`'s flips keep the programs `[ruled]` lists in O (they count towards coverage's
     // obligations and its flips' kills, `crate::manifest::RuledSection`), so its records are
     // those of a flow without the list.
@@ -1708,8 +1727,10 @@ pub(crate) fn search_derived(
         try_killers: BTreeMap::new(),
         store: Store::new(cache),
         stats: Stats::default(),
+        pending_pruned: Vec::new(),
         mismatches: Vec::new(),
         schedule: ScheduleMode::FirstKill,
+        prune: manifest.run_prune,
         within: None,
         within_case: None,
         selection: None,

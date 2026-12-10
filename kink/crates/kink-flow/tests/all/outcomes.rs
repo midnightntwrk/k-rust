@@ -140,6 +140,7 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(lock),
             locked: false,
@@ -519,6 +520,7 @@ fn an_outcome_written_under_another_identity_is_ignored() {
         extent: kink_campaign::Extent::Complete,
         request: None,
         stops: None,
+        pruned: false,
     };
     let records = [(program.clone(), record)];
     let here = OutcomeStore::new(&cache, context.clone());
@@ -608,6 +610,7 @@ fn the_outcome_file_keeps_the_compiled_edit() {
                 extent: kink_campaign::Extent::Complete,
                 request: None,
                 stops: None,
+                pruned: false,
             },
         )
     };
@@ -776,6 +779,7 @@ fn an_unknown_record_says_why_and_no_other_record_has_a_cause() {
         extent: kink_campaign::Extent::Complete,
         request: None,
         stops: None,
+        pruned: false,
     };
     let unknown = record(
         CachedOutcome::Unknown,
@@ -2348,12 +2352,10 @@ endmodule
             status_only(&document),
             vec![("add-swaps-operands".into(), "survived".into())]
         );
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&document, "add-swaps-operands"),
-            vec![
-                strings(&["add"]),
-                strings(&["add", "nested", "inline", "sub"])
-            ]
+            vec![strings(&["add"]), strings(&["add", "nested", "inline"])]
         );
         assert_eq!(
             executed(&document, "add-swaps-operands"),
@@ -2725,11 +2727,15 @@ endmodule
             "record"
         );
         assert_eq!(calls(&budget, "add-becomes-sub"), vec![strings(&["add"])]);
+        // `sub` never reaches the add rule: its pruned record is read back under the new
+        // budget, which a proof without a run serves at every bound.
         assert_eq!(
             calls(&budget, "add-swaps-operands"),
-            vec![strings(&["add", "nested", "inline", "sub"])]
+            vec![strings(&["add", "nested", "inline"])]
         );
-        // The program text of sub changes: only sub runs for the survivor.
+        // The program text of sub changes: only sub is asked again for the survivor, and its new
+        // baseline run still never reaches the add rule, so agreement pruning proves it agrees
+        // with no run.
         fs::write(dir.join("programs/sub.calc"), "9 - 4 - 3\n").unwrap();
         let (program, ok) = search(&manifest, &mutations, &only);
         assert!(ok, "{program:#}");
@@ -2740,7 +2746,15 @@ endmodule
         );
         assert_eq!(
             calls(&program, "add-swaps-operands"),
-            vec![strings(&["sub"])]
+            Vec::<Vec<String>>::new()
+        );
+        assert!(
+            mutation(&program, "add-swaps-operands")["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["program"] == "sub" && entry["pruned"] == true),
+            "{program:#}"
         );
     }
 
@@ -2769,10 +2783,22 @@ endmodule
         );
         assert!(ok, "{cold:#}");
         assert_eq!(status_only(&edited), status_only(&cold));
-        assert_eq!(
-            calls(&edited, "mul-becomes-add")[0],
-            strings(&["nested"]),
-            "the recorded killer is tried first"
+        // The recorded killer is tried first: its baseline run is now stuck before any `mul`
+        // step, so agreement pruning proves it agrees with no run, and the first call is the
+        // canonical one.
+        assert!(
+            mutation(&edited, "mul-becomes-add")["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["program"] == "nested" && entry["pruned"] == true),
+            "{edited:#}"
+        );
+        assert!(
+            !calls(&edited, "mul-becomes-add")
+                .iter()
+                .any(|call| call.contains(&"nested".to_owned())),
+            "the recorded killer is never run"
         );
         assert_eq!(
             mutation(&edited, "mul-becomes-add")["killer_source"],

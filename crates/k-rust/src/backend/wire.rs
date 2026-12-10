@@ -3694,6 +3694,9 @@ fn run_coverage_output<K: WireKore>(
             .into_iter()
             .map(|(parent, child)| super::EquationEdgeOutput { parent, child })
             .collect(),
+        tie_matched: coverage.tie_matched.into_iter().collect(),
+        definedness_trusted: coverage.definedness_trusted.into_iter().collect(),
+        prune_telemetry: coverage.prune_telemetry,
     })
 }
 

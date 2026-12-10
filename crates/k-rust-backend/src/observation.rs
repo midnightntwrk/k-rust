@@ -37,17 +37,18 @@ use crate::{
     term::{Name, Sort, Symbol, Term, TermKind, Variable},
 };
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Selectors {
     by_name: BTreeMap<Name, Selector>,
     by_rank: BTreeMap<(Sort, Sort), Option<Name>>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Selector {
     head: Arc<Symbol>,
     value: Variable,
     embedding: Term,
+    axiom_ids: [String; 3],
 }
 
 impl Selector {
@@ -329,13 +330,14 @@ impl BackendDefinition {
                 if selected.as_ref().is_some_and(|prior| prior != &observed) {
                     return None;
                 }
+                crate::coverage::note_tie_matched_many(&selector.axiom_ids);
                 selected = Some(observed);
             }
         }
         selected
     }
 
-    fn selectors(&self) -> Option<&Selectors> {
+    pub(crate) fn selectors(&self) -> Option<&Selectors> {
         if let Some(selectors) = self.selector_contracts.get() {
             return Some(selectors);
         }
@@ -349,7 +351,9 @@ impl BackendDefinition {
         // absence as a permanent contract decision.
         let selectors = self.selectors()?;
         let name = selectors.by_rank.get(&(*input, *value))?.as_ref()?;
-        selectors.by_name.get(name)
+        let selector = selectors.by_name.get(name)?;
+        crate::coverage::note_tie_matched_many(&selector.axiom_ids);
+        Some(selector)
     }
 }
 
@@ -467,10 +471,11 @@ impl Selectors {
         {
             return None;
         }
-        let candidate = Selector {
+        let mut candidate = Selector {
             head: symbol.clone(),
             value: value.clone(),
             embedding: embedding.clone(),
+            axiom_ids: [String::new(), String::new(), String::new()],
         };
         let projected = candidate.project(input.clone())?;
         let inverse_left = candidate.embed(projected.clone());
@@ -564,6 +569,11 @@ impl Selectors {
         {
             return None;
         }
+        candidate.axiom_ids = [
+            domain_rule.attributes.unique_id.clone(),
+            inverse.attributes.unique_id.clone(),
+            forward.attributes.unique_id.clone(),
+        ];
         Some(candidate)
     }
 }

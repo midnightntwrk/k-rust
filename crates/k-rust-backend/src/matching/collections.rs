@@ -1291,12 +1291,12 @@ fn solve_map_pair(
         && narrowing.is_none()
         && subject_rest.is_none()
         && subject.attributes().variables.is_empty()
-        && subject.attributes().ceil_free()
+        && subject.ceil_free()
         && pattern_only.len() == 1
         && pattern_rest.is_some();
     let unread_rest = narrowing.is_none()
         && subject_rest.is_none()
-        && subject.attributes().ceil_free()
+        && subject.ceil_free()
         && pattern_rest.as_ref().is_some_and(|rest| {
             matches!(rest.kind(), TermKind::Variable(v)
                 if v.sort == pattern.sort()
@@ -1774,12 +1774,12 @@ fn solve_set_pair(
         && narrowing.is_none()
         && subject_rest.is_none()
         && subject.attributes().variables.is_empty()
-        && subject.attributes().ceil_free()
+        && subject.ceil_free()
         && found.pattern_only.len() == 1
         && pattern_rest.is_some();
     let unread_rest = narrowing.is_none()
         && subject_rest.is_none()
-        && subject.attributes().ceil_free()
+        && subject.ceil_free()
         && pattern_rest.as_ref().is_some_and(|rest| {
             matches!(rest.kind(), TermKind::Variable(v)
                 if v.sort == pattern.sort()
@@ -3863,6 +3863,7 @@ pub(super) fn list_update_cannot_match(pattern: &Term, subject: &Term) -> bool {
             .attributes
             .has_one_value(crate::term::OneValue::Exactly)
     {
+        symbol.note_definedness_trusted();
         return false;
     }
     // false only declines to refute the match (an open point a strict run stops at included,
@@ -3966,7 +3967,7 @@ pub(super) fn prepend(pair: (Term, Term), mut pairs: Vec<(Term, Term)>) -> Vec<(
 pub(super) fn binds_each_key_once(map: &Term) -> bool {
     let reading_keys = matches!(map.kind(), TermKind::Map { entries, .. }
         if entries.len() > 1 && entries.summary().extra.holds_reading_pair_key());
-    (map.attributes().constructor_like && !reading_keys) || map.attributes().ceil_free()
+    (map.attributes().constructor_like && !reading_keys) || map.ceil_free()
 }
 
 /// Whether `entries`, a map term's entries in their stored `(key, value)` order, bind some key

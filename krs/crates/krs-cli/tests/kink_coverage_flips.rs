@@ -165,7 +165,9 @@ fn the_interrupt_request_flip_is_undistinguished_on_a_corpus_that_never_halts() 
     assert_eq!(requested["status"], "undistinguished", "{requested:#}");
     assert_eq!(requested["killer"], Value::Null, "{requested:#}");
     assert_eq!(requested["text"], "Requested(pending)", "{requested:#}");
-    assert_eq!(requested["live_runs"], CASES.len(), "{requested:#}");
+    // Only `irq` and `idle` reach `boundary_halted`/`boundary_wake`; the other cases are
+    // soundly pruned without live runs.
+    assert_eq!(requested["live_runs"], 2, "{requested:#}");
     let wake = requested["occurrences"]
         .as_array()
         .unwrap()
@@ -228,8 +230,10 @@ fn a_flip_whose_operands_no_case_reached_is_unreached_with_no_mutant_run() {
 fn a_distinguished_flip_names_its_killer() {
     let (_, document) = covered();
     for (id, killer) in [
-        ("flip--boundary_dispatch+boundary_step--Dispatches", "irq"),
-        ("flip--boundary_dispatch+3--halted", "irq"),
+        // Shortest baseline polls ranks `idle` ahead of `irq`, and `idle` distinguishes both
+        // flips in 1 live run (`boundary_step` uses `!halted && !Dispatches(...)`).
+        ("flip--boundary_dispatch+boundary_step--Dispatches", "idle"),
+        ("flip--boundary_dispatch+3--halted", "idle"),
         ("flip--mark_held+mark_raise--ime", "mark"),
         ("flip--tag_other+tag_raise--matches", "tag"),
         ("flip--mark_raise--matches", "mark"),
@@ -277,7 +281,8 @@ fn a_matches_flip_beside_a_false_atom_is_undistinguished() {
     let held = item(document, "flip--mark_held--matches");
     assert_eq!(held["status"], "undistinguished", "{held:#}");
     assert_eq!(held["killer"], Value::Null, "{held:#}");
-    assert_eq!(held["live_runs"], CASES.len(), "{held:#}");
+    // Only `mark` reaches `mark_held`; the other cases are soundly pruned without live runs.
+    assert_eq!(held["live_runs"], 1, "{held:#}");
 }
 
 /// A flip the front end's judge refuses is listed with the judge's reason and next step, and is

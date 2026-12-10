@@ -113,7 +113,7 @@ pub(crate) const UNFOLDING_LIMIT: u64 = 1 << 22;
 /// loading the patterns the operation supplied costs.
 pub(crate) const UNFOLDING_FACTOR: u64 = 32;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AliasDefinition {
     pub(crate) sort_parameters: Vec<String>,
     pub(crate) argument_sorts: Vec<kore::Sort>,
@@ -1072,7 +1072,7 @@ fn callee<'a: 'm, 'm>(
 /// The nodes of the body are numbered in pre-order, the order in which unfolding walks them, as
 /// [`crate::nesting::children`] lists the subpatterns of a node; a node's subpatterns are the
 /// positions after it, up to the end of its subtree.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct Layout {
     /// The number of nodes in the subtree of each position.
     subtree: Vec<usize>,

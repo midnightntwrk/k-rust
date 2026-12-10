@@ -75,8 +75,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "run"
-meaning = "What run compares by: the projections it judges mutants under, whether a pair has a determinacy slot, which kills a mutant whose run reaches a value the decisions leave open where the baseline's reads none, and whether a first-kill row judges its other projections only on the programs run up to its first kill under one."
-keys = ["projections", "determinacy", "executed_cells_only"]
+meaning = "What run compares by: the projections it judges mutants under, whether a pair has a determinacy slot, which kills a mutant whose run reaches a value the decisions leave open where the baseline's reads none, whether a first-kill row judges its other projections only on the programs run up to its first kill under one, and whether agreement pruning proves, with no run, that a program whose baseline coverage never reached the mutant's edit agrees (`prune`, default true; `--prune` overrides it)."
+keys = ["projections", "determinacy", "executed_cells_only", "prune"]
 refused_at = "run.zz_unknown"
 probe = '''
 [spec]

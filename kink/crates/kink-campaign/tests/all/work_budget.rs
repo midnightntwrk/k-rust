@@ -194,6 +194,7 @@ const fn calibrated(factor: u64, floor: u64) -> RunOptions {
         stop: kink_campaign::Stop::NONE,
         observe: kink_campaign::Observe::NONE,
         determinacy: false,
+        prune: true,
     }
 }
 
@@ -346,6 +347,7 @@ mod kink_tier {
                 stop: kink_campaign::Stop::NONE,
                 observe: kink_campaign::Observe::NONE,
                 determinacy: false,
+                prune: true,
             };
             for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                 for options in [

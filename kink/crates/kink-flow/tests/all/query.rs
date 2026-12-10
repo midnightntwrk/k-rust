@@ -1958,6 +1958,7 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         cancelled_result: CancelledResultOutput::Error,
         match_states: None,
         collect_committed: false,
+        collect_prune_telemetry: false,
         collect_windows: None,
         // The mode kink's own runs read in, so the walk steps as they do.
         reading_mode: READING_MODE,
