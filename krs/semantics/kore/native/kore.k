@@ -101,8 +101,10 @@ module KORE-NATIVE
       <namesNoDatum> noFinalsRun </namesNoDatum>   // whether every final of each run names no datum (section 5, finalsNameNoDatum); decides no end
     </kore>
 
-  // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
-  // answer is a named silence, a nomodel one an inconsistency a settled entry rules. refused(_), a
+  // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_), nomodel(_), unwritable(_, _)
+  // and undetermined(_) finish (answerFinished): an open answer is a named silence, a nomodel one an
+  // inconsistency a settled entry rules, an unwritable one a value of a sort the signature names no
+  // symbol to write, an undetermined one finals the text's models disagree on. refused(_), a
   // ruled refusal, and unsupported(_), a construct not read yet, each refuse at an end of its own,
   // so no reason's form tells them apart. The reason is the id or ticket, a String. No answer: no class.
   // Every done(Fs) finishes (../SCHEMA.md 2.3): Fs states the end in full, and a final holding an
