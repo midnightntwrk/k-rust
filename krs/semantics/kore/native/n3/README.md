@@ -14,7 +14,7 @@ Its consumers are KCore's must-be-complete set (K7 and K9) and family 1 of HP an
 - **Where it is read:** the reference kompile's `kompiled/definition.kore` in the kompiled cache, at `<root>/<pin>/<key>/`.
   `<root>` is the cache root, resolved as tools/excerpt.ts resolves it; `KK_KOMPILED` moves it.
 - **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`9f0ea37b…`).
-- **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from the earlier key `3058e50c…` (definition sha256 `f4364403…`), whose row the table keeps; it follows that key until KCore re-cuts it.
+- **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from H1's key `53a8db6e…` (definition sha256 `7bedca04…`), whose row the table keeps; the key of record is the one the fixture's `FIXTURE.txt` names, and KCore's check reads that key's row, so the fixture follows it until KCore re-cuts it.
   N3 does not check the fixture: that it matches its row is KCore's check (`check-kk.sh`), so a KCore re-cut never turns N3's `--check` red.
 - **A new build:** when a new kore.k build becomes the current row, `--check` fails until `N3.json` is regenerated.
 
