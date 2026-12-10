@@ -36,6 +36,25 @@
 #   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 #   The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: float-zero-divisor's entry kk:t143-float-special-operands, whose readings part the end (the argument above finds other ends under nan-and-negative-zero and rest, as c1767-kdfollowb-t143-zero-divisor-picks names it), joins the open set, as ENDCHECK converted c118 and c187.
+#   Joint bearing (a8's ruling of 2026-12-11 at the count-held controls; lane STRICTSWEEP2; ../SCHEMA.md 2.3,
+#   "Where a point bears" and "Which list an assignment gives"), superseding the open set named above and
+#   STRICTFORM's sentence on Q23 that stood here.
+#   An id stays in the strict open set only where, under some assignment of the other open points, its
+#   reading moves the end.
+#   Where the count is unsettled (kk:t400-ctor-functional's at-least-one, kk:t397-functional-attribute-alone's
+#   stated-laws-only, kk:t493-injective-attribute-alone's attribute-only), the step writes the c-term and no
+#   list fixes the finals, under every reading of kk:t143-float-special-operands and kk:t03-applied-rule-blocks.
+#   Where it is settled, t143's zero-divisor still bears, by definedness, not by naming: under its rest
+#   the quotient div(1.0, 0.0) has a value in some models and none in others (rest's value at the point is
+#   `some-or-none`; /Float is not total), and where it has none go's right side denotes nothing and go
+#   has no successor. Whether go is then final is kk:t03-applied-rule-blocks's point, as at
+#   c1767-kdfollowb-t143-zero-divisor-picks: under undefined-rhs-does-not-block go is final in those
+#   models, so rest gives no list there while signed-limits gives [c(div(1.0, 0.0))]; under applied-blocks
+#   go has no end there, and [c(div(1.0, 0.0))] holds under every reading of t143. So t143 moves the end
+#   where t03 is undefined-rhs-does-not-block, and t03 moves it where t143 is rest: both stay, and
+#   kk:t03-applied-rule-blocks, which the open set above left out, joins it. No other point is named.
+#   The [default_end] does not move: under the decided per-case pick the quotient has a value and t03's
+#   point is not met.
 
 [inputs]
 DEF = { "$file" = "c507-floatslice-t143-zero-divisor.kore" }
