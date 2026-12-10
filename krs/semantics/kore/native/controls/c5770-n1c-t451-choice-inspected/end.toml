@@ -45,6 +45,22 @@ The end under the registry's decided reading value-order (row collection-member-
 in CONDNF's normal form, the set's operands in the order of their literals' spellings ("10", "9").
 What this control tells. t451-least-first-taken gives {u} and t451-greatest-first-taken
 {t(inj(10))}; neither is the default end.
+Why no written sentence decides the fact (N3S6). The split rests on whether ch(..) is inj(9). Every
+written sentence is true in a model of each answer, so none decides it. Take N's carrier the
+integers, KItem's the injections inj(Z) of them (inj one-to-one), S's the terms t(K) for K in KItem's
+carrier and u, t and u interpreted as those terms, it, nil and cat as the finite sets of KItem with
+their element, empty set and union, and ch(C), for each set C with a member, C's least member: in
+M9 under the integers' order (inj(9) at C = {inj(9), inj(10)}), in M10 under its reverse (inj(10)).
+Both satisfy t and u one value (each a term), t one-to-one, t apart from u, the subsort axiom (every
+inj(Z) is a KItem element), S's no-junk sentence (S's carrier is t's values and u), and KItem's
+no-junk sentence \or{KItem}(\exists Val:N. inj(Val), \bottom): KItem's carrier is inj(Z) in both,
+whatever ch chooses, since both members are N's injections. In both ch gives a member, the same at
+every occurrence (t451 (1)), and the least member under one total order on KItem fixed once for
+every collection, so both are models of the decided default value-order (t451 (4)). In M9 the start is t(inj(9))'s element and in M10 it shares none with it: the fact is
+open in the theory, and the end is the conditioned pair with every written sentence read. KItem's
+no-junk sentence is in the closure of the fact (it applies inj and is written at KItem, ch's result
+sort), so P3CUT5's set-aside, which reads only sentences apart from the closure, keeps the ticket
+there; the argument above is why that sentence does not bear (lane SENTCLASS's classification).
 '''
 
 [[end]]
