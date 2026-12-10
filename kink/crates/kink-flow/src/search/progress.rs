@@ -17,7 +17,6 @@
 //! the search decides no slice from it or from [`HEARTBEAT`].
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
@@ -26,18 +25,6 @@ pub(super) const HEARTBEAT: Duration = Duration::from_secs(60);
 
 /// How far back the programs-per-minute rate of a slice's line looks.
 const WINDOW: Duration = Duration::from_secs(600);
-
-/// The programs whose mutant run a live call's pool finished (`run --jobs`,
-/// `Search::run_pool`), counted over the process: a slice's heartbeat reads how many finished
-/// since it started ([`program_finished`]). Read by the heartbeat alone.
-static FINISHED: AtomicUsize = AtomicUsize::new(0);
-
-/// A program of the live call's pool finished its mutant run: counted for the heartbeat of the
-/// slice running ([`with_heartbeat`]), so a slow slice is told from a stopped one. Nothing else
-/// reads the count.
-pub(super) fn program_finished() {
-    FINISHED.fetch_add(1, Ordering::Relaxed);
-}
 
 /// What a progress line is printed through.
 type Line<'a> = &'a (dyn Fn(&str) + Sync);
@@ -62,11 +49,9 @@ pub(super) struct Progress<'a> {
     projection_hinted: bool,
 }
 
-/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): its line, and the count of
-/// [`FINISHED`] when the slice started, the slice's programs and when it started, from which
-/// each beat says how many of them finished and for how long the slice has run. Opaque outside
-/// this module.
-pub(super) struct Beat<'a>(Option<(Line<'a>, String, (usize, usize, Instant))>);
+/// What a heartbeat prints while a slice runs ([`with_heartbeat`]): its line, and the number of
+/// the slice's programs, of which each beat says how many finished. Opaque outside this module.
+pub(super) struct Beat<'a>(Option<(Line<'a>, String, usize)>);
 
 impl<'a> Progress<'a> {
     /// The progress of a run that prints to `line`, or nothing with `None`.
@@ -109,12 +94,11 @@ impl<'a> Progress<'a> {
     /// `total` programs of the call run and `running` in the slice.
     pub(super) fn slice_started(&mut self, done: usize, total: usize, running: usize) -> Beat<'a> {
         self.slice_start = Some(Instant::now());
-        let counted = (FINISHED.load(Ordering::Relaxed), running, Instant::now());
         Beat(self.prefix().map(|(line, prefix)| {
             (
                 line,
                 format!("{prefix}: {done} of {total} programs done, {running} running"),
-                counted,
+                running,
             )
         }))
     }
@@ -179,7 +163,6 @@ impl<'a> Progress<'a> {
     ) -> Beat<'a> {
         self.slice_start = Some(Instant::now());
         let names = projections.join(", ");
-        let counted = (FINISHED.load(Ordering::Relaxed), running, Instant::now());
         Beat(self.prefix().map(|(line, prefix)| {
             (
                 line,
@@ -187,7 +170,7 @@ impl<'a> Progress<'a> {
                     "{prefix}: projections [{names}]: {done} of {total} programs done, {running} \
                      running"
                 ),
-                counted,
+                running,
             )
         }))
     }
@@ -351,17 +334,24 @@ fn span(seconds: u64) -> String {
 }
 
 /// `work`, with `beat`'s line printed every [`HEARTBEAT`] while it runs, so a long slice is
-/// never silent for more than that; without a beat, `work` alone.
-pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
-    let Some((line, text, (base, running, started))) = beat.0 else {
+/// never silent for more than that; without a beat, `work` alone. `finished` is the caller's
+/// count of programs its pool finished (`calls::programs_finished`), read when the slice starts
+/// and at each beat: the difference is the slice's.
+pub(super) fn with_heartbeat<R>(
+    beat: Beat<'_>,
+    finished: fn() -> usize,
+    work: impl FnOnce() -> R,
+) -> R {
+    let Some((line, text, running)) = beat.0 else {
         return work();
     };
+    let (base, started) = (finished(), Instant::now());
     with_heartbeat_of(
         Some(line),
         &|| {
             beat_text(
                 &text,
-                FINISHED.load(Ordering::Relaxed).saturating_sub(base),
+                finished().saturating_sub(base),
                 running,
                 started.elapsed(),
             )
@@ -371,7 +361,7 @@ pub(super) fn with_heartbeat<R>(beat: Beat<'_>, work: impl FnOnce() -> R) -> R {
 }
 
 /// A heartbeat's line: the slice's opening `text`, and how long it has run; with `--jobs`, whose
-/// pool counts each program it finishes ([`program_finished`]), how many of its `running`
+/// pool counts each program it finishes (`calls::program_finished`), how many of its `running`
 /// programs finished (with one job at a time the call runs its programs on the calling thread
 /// and counts none, so the line says only how long). The count is the process's, so it also
 /// counts a lead made ahead that finished meanwhile; it is at most `running` as printed.
@@ -531,7 +521,7 @@ mod tests {
             beat.0.as_ref().map(|(_, text, _)| text.as_str()),
             Some("run: mutation 2 of 4, `m`: 0 of 40 programs done, 32 running")
         );
-        assert_eq!(with_heartbeat(beat, || 7), 7);
+        assert_eq!(with_heartbeat(beat, || 0, || 7), 7);
         progress.slice_done(1, 2, 32, 40, 32, false, false);
         progress.mutation_done(2, 4);
         let lines = lines.lock().unwrap().clone();
