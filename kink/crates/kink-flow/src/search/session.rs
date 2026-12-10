@@ -1681,6 +1681,9 @@ pub(crate) fn search_derived(
     let verify = mode == RunMode::Verify;
     let owed = crate::results::owed_programs(manifest, &update.rows);
     runner.owe(owed.clone());
+    // As `run`'s kill search ([`run_session`]): a row's admission and calls prepare its mutant
+    // once, and give that preparation to the row's lead and `--jobs` jobs.
+    runner.keep_prepared_mutants();
     // `coverage`'s flips keep the programs `[ruled]` lists in O (they count towards coverage's
     // obligations and its flips' kills, `crate::manifest::RuledSection`), so its records are
     // those of a flow without the list.
