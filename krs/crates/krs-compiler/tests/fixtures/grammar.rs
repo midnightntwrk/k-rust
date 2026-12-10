@@ -485,6 +485,7 @@ pub fn bundle() -> (DescriptorBundleInputs, StableItemId) {
                 .try_into()
                 .unwrap(),
             }],
+            prune_empty_groups: false,
         })),
     ));
     let assoc_primary = key(ProvenanceRole::AssociativityDeclaration, 0);
@@ -508,6 +509,7 @@ pub fn bundle() -> (DescriptorBundleInputs, StableItemId) {
                     group: additive,
                 }],
             }],
+            prune_empty_groups: false,
         })),
     ));
 

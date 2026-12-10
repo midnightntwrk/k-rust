@@ -859,3 +859,81 @@ fn variant_symbol_override_rejects_duplicates_and_bad_paths() {
         }
     }
 }
+
+#[test]
+fn cons_list_rejects_per_variant_cfg() {
+    for attr in [
+        r#"#[cfg(feature = "extra")]"#,
+        r#"#[r#cfg(feature = "extra")]"#,
+    ] {
+        let source = format!(
+            r#"#[k::constructors(sort = ExprList, result = KResult)]
+#[k::cons_list]
+enum ListSyntax {{
+    {attr}
+    Nil,
+    Cons {{ head: Expr, tail: ExprList }},
+}}"#
+        );
+        let error = EnumConstructorDeclaration::parse_source(&source).unwrap_err();
+        assert!(
+            matches!(error.kind(), SyntaxErrorKind::InvalidConsList { reason } if reason.contains("`Nil` carries `#[cfg(...)]`")),
+            "unexpected error for {attr}: {error}"
+        );
+    }
+}
+
+#[test]
+fn variant_rejects_cfg_attr_containing_cfg_and_allows_other_cfg_attr() {
+    for bad in [
+        r#"#[cfg_attr(all(), cfg(feature = "extra"))] A"#,
+        r#"#[cfg_attr(all(), cfg(feature = "extra"),)] A"#,
+        r#"#[cfg_attr(all(), cfg(feature = "extra"), doc = "x")] A"#,
+        r#"#[cfg_attr(all(), doc = "x", cfg(feature = "extra"))] A"#,
+        r#"#[cfg_attr(all(), r#cfg(feature = "extra"),)] A"#,
+        r#"#[r#cfg_attr(all(), cfg(feature = "extra"))] A"#,
+        r#"#[cfg_attr(true, cfg_attr(all(), cfg(feature = "extra"),))] A"#,
+    ] {
+        let source =
+            format!("#[k::constructors(sort = Expr, result = KResult)] enum Bad {{ {bad} }}");
+        let error = EnumConstructorDeclaration::parse_source(&source).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("use `#[cfg(...)]` directly on an enum constructor variant"),
+            "unexpected error for `{bad}`: {error}"
+        );
+    }
+
+    // Benign `#[cfg_attr(..., doc = "...")]` or `#[cfg_attr(..., non_exhaustive)]` stays allowed.
+    let ok = EnumConstructorDeclaration::parse_source(
+        r#"#[k::constructors(sort = Expr, result = KResult)]
+enum Good {
+    #[cfg_attr(feature = "extra", non_exhaustive, doc = "ok")]
+    A,
+}"#,
+    );
+    assert!(ok.is_ok(), "unexpected error: {ok:?}");
+}
+
+#[test]
+fn duplicate_variant_names_are_rejected_cleanly() {
+    for second in ["Add", "r#Add"] {
+        let source = format!(
+            r#"#[k::constructors(sort = Expr, result = KResult)]
+enum Dup {{
+    #[cfg(feature = "v1")]
+    Add {{ a: Expr, b: Expr }},
+    #[cfg(not(feature = "v1"))]
+    {second} {{ a: Expr, b: Expr }},
+}}"#
+        );
+        let error = EnumConstructorDeclaration::parse_source(&source).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("duplicate enum constructor variant name"),
+            "unexpected error for `{second}`: {error}"
+        );
+    }
+}

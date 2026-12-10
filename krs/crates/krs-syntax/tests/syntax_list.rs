@@ -156,6 +156,26 @@ fn malformed_lists_are_rejected() {
             INTS,
             "on the cons variant's strictness attribute",
         ),
+        (
+            r#"separator = ",""#,
+            r#"pub enum Ints { #[cfg(feature = "extra")] Cons { head: Int, tail: Ints }, Nil() }"#,
+            "syntactic-list variants cannot carry `#[cfg(...)]`",
+        ),
+        (
+            r#"separator = ",""#,
+            r#"pub enum Ints { #[r#cfg(feature = "extra")] Cons { head: Int, tail: Ints }, Nil() }"#,
+            "syntactic-list variants cannot carry `#[cfg(...)]`",
+        ),
+        (
+            r#"separator = ",""#,
+            r#"pub enum Ints { Cons { head: Int, tail: Ints }, #[cfg_attr(all(), cfg(feature = "extra"),)] Nil() }"#,
+            "syntactic-list variants cannot carry `#[cfg(...)]`",
+        ),
+        (
+            r#"separator = ",""#,
+            r#"pub enum Ints { Cons { head: Int, tail: Ints }, #[r#cfg_attr(all(), r#cfg(feature = "extra"), doc = "x")] Nil() }"#,
+            "syntactic-list variants cannot carry `#[cfg(...)]`",
+        ),
     ];
     for (attribute, item, expected) in cases {
         let error = declaration(attribute, item).unwrap_err();
