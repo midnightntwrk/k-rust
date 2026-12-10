@@ -2719,6 +2719,61 @@ mod kink_tier {
         }
     }
 
+    /// A ruled program's cell whose run gave no answer keeps the row undecided (L5PREP5,
+    /// 2026-12-10): `todo-loops` makes `todo 7` step to itself forever, so the mutant's run of
+    /// `todo.toml`, ruled as `ticket-value`, reaches no end within the bound and its one cell is
+    /// unknown, while `print.toml`, the one program of O, agrees. A document judges an answer, and
+    /// the mutant gave none there, so nothing can be set beside the document: the row is
+    /// `unknown`, the cell listed in `ruled_undecided`, never `survived`; the warm run, which
+    /// reads the cell from the stores, says the same. Unlisted, `todo.toml` is in O at a ticket
+    /// baseline, and the row is `unknown` too.
+    #[test]
+    #[ignore = "kink"]
+    fn an_unknown_cell_of_a_ruled_program_keeps_its_row_undecided() {
+        let todo = json!(["cases/todo.toml"]);
+        let loops = "[[mutation]]\nid = \"todo-loops\"\nmisunderstanding = \"todo loops\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"todo I\"\n";
+        for listed in [false, true] {
+            let (name, extra) = if listed {
+                ("ruled-loops", "\n[ruled]\nprograms = \"RULED.toml\"\n")
+            } else {
+                ("ruled-loops-unlisted", "")
+            };
+            let dir = ticket_flow(name, &format!("{PRINTS_SEVEN}, {AT_TICKET}"), extra);
+            write(
+                &dir.join("RULED.toml"),
+                "source = \"a unit test's ruling\"\n\
+                 programs = [{ program = \"cases/todo.toml\", why = \"ticket-value\" }]\n",
+            );
+            let mutations = dir.join("MUTATIONS.toml");
+            write(&mutations, loops);
+            for pass in ["cold", "warm"] {
+                let (document, _) = command(
+                    &dir,
+                    "run",
+                    CommandFiles {
+                        mutations: Some(mutations.clone()),
+                        ..CommandFiles::default()
+                    },
+                    &[],
+                );
+                let row = mutation_row(&document, "todo-loops");
+                let cell = json!([
+                    row["status"],
+                    row["killer"],
+                    row.get("ruled_beside"),
+                    row.get("ruled_undecided")
+                ]);
+                let want = if listed {
+                    json!(["unknown", null, null, todo])
+                } else {
+                    json!(["unknown", null, null, null])
+                };
+                assert_eq!(cell, want, "{name} {pass}: {row:#}");
+            }
+        }
+    }
+
     /// A mutant's ticket kills where the program owes a value (a8's ruling Q30, 2026-12-09):
     /// the flow's `[owed]` list names `cases/print.toml`, whose case states `<out>` 3, which its
     /// baseline meets at a `finished` end, so it owes that value. `print-defers` ends `print 3 ;`

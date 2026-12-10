@@ -1013,11 +1013,7 @@ impl Search<'_, '_> {
                     .as_deref(),
                 order,
             )
-            .or_else(|| {
-                waived
-                    .as_ref()
-                    .and_then(|phase| phase.kept.first().copied())
-            })
+            .or_else(|| waived.as_ref().and_then(super::waived::WaivedPhase::killer))
             .filter(|_| report.status == MutantStatus::Killed);
         let mut waived_calls = Calls::new();
         if let Some(phase) = &waived {
@@ -1325,11 +1321,7 @@ impl Search<'_, '_> {
                 .first()
                 .and_then(|id| self.position(id)),
         }
-        .or_else(|| {
-            waived
-                .as_ref()
-                .and_then(|phase| phase.kept.first().copied())
-        })
+        .or_else(|| waived.as_ref().and_then(super::waived::WaivedPhase::killer))
         .filter(|_| report.status == MutantStatus::Killed);
         if let Some(phase) = &waived {
             if let Some((_, _, call)) = &phase.call {
