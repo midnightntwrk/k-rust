@@ -15,9 +15,11 @@ kk:t454-sort-parametric-hook-signature, per instance); the one-value axioms of g
 BE; go and c apart; and the one rewrite axiom go => c(len(ratm(i2b(200, 0, BE), 150p8, i2b(50, 0,
 BE)))). The run starts at go.
 The values. i2b(200, 0, BE) is 200 zero bytes and i2b(50, 0, BE) 50 (kk:t180-int2bytes-length (2)).
-150p8 is above 2^7 - 1, so it is kk:t427-mint-literal-width's out-of-range point, which the registry
-decides (mint-literal-out-of-range, residue): the machine integer of 8 bits whose unsigned value is
-150, its signed value -106.
+150p8 has 2^7 <= 150 < 2^8, a half-range literal, which kk:t427-mint-literal-width (9) leaves to
+another entry: it is not t427's out-of-range point (its (5), v < -2^(N-1) or v >= 2^N).
+kk:t810-mint-carrier (settled, d2fe22cba4) names it, under every reading of t427: the machine integer
+of 8 bits whose unsigned value is 150, its signed value -106 (DEEPREVIEW K105; N1WIT, 2026-12-11;
+until N1WIT this control called 150p8 t427's out-of-range point).
 - ratm at index 150p8 and a src of 50 bytes: how the MInt index is read is
   kk:t538-bytes-mint-signedness's point, which the registry decides (bytes-mint-argument-signedness,
   default unsigned; kore.k rule t538-bytes-mint-unsigned): the index is 150. The operation is then
@@ -28,13 +30,11 @@ decides (mint-literal-out-of-range, residue): the machine integer of 8 bits whos
 So go steps to c(200), which no rule rewrites (kk:t06-final-configuration).
 What this control tells. Under t538's signed reading the index is -106, and index + N = -56 is no
 valid index: no value, and the end is {} (t538-signed-taken).
-The strict end. Each of the three points moves the end: under t427's no-value 150p8 has no value and
-neither has the right side; under t538's signed the end is {} (above); under t178's letter replaceAt
-at index + N equal to the length has no value. So the strict end is open on
-kk:t178-replaceat-end-bound, kk:t427-mint-literal-width and kk:t538-bytes-mint-signedness, and the
-default end {c(200)} follows from the registry's decided readings (rows mint-literal-out-of-range,
-residue, bytes-mint-argument-signedness, unsigned, and replaceat-end-bound, description,
-kcore/open-points.toml).
+The strict end. Each of the two points moves the end: under t538's signed the end is {} (above);
+under t178's letter replaceAt at index + N equal to the length has no value. So the strict end is
+open on kk:t178-replaceat-end-bound and kk:t538-bytes-mint-signedness, and the default end {c(200)}
+follows from the registry's decided readings (rows bytes-mint-argument-signedness, unsigned, and
+replaceat-end-bound, description, kcore/open-points.toml).
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
@@ -45,8 +45,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t178-replaceat-end-bound", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t427-mint-literal-width", "kk:t493-injective-attribute-alone", "kk:t538-bytes-mint-signedness"]
+open = ["kk:t178-replaceat-end-bound", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t538-bytes-mint-signedness"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("200"))']
-defaults = { mint-literal-out-of-range = "residue", bytes-mint-argument-signedness = "unsigned", replaceat-end-bound = "description", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { bytes-mint-argument-signedness = "unsigned", replaceat-end-bound = "description", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
