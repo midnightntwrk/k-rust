@@ -21911,17 +21911,23 @@ module KORE-NATIVE
   rule padDom(_) => h2Open(ticketUnbuilt()) [owise]
 
   // The values inside the domains: the host's hook at h2In alone. memset's value there is the
-  // host's BYTES.memset (2158-2164): dest with the count bytes from the index each Int2Bytes(1, v, _),
-  // the one byte whose two's-complement value is v. msDom gives h2In only at count >= 1, 0 <= index
-  // and index + count <= length (the run inside dest, its end at the length included, t449), and v in
-  // -128..127, the domain where that description names one Bytes and the host's memsetBytes is that
-  // Bytes (krust evaluates it there since 17286806a7).
+  // description's (2158-2164): dest with the count bytes from the index each Int2Bytes(1, v, _), the
+  // one byte whose two's-complement value is v, that is the byte v modulo 256. msDom gives h2In only
+  // at count >= 1, 0 <= index and index + count <= length (the run inside dest, its end at the length
+  // included, t449), and v in -128..127. There dest is its first index bytes, then the run, then its
+  // bytes from index + count to its length, each part a substr inside 0 <= start <= end <= length
+  // (2136-2139), and the run is count bytes of v modulo 256, padRight of .Bytes to count, the fewest
+  // bytes that reach the length (t181's decided fewest; the value is in 0..255): the host's substr,
+  // padRight and concat, each inside its own domain, compose it (rule t449-memset-run-host; N3S2).
+  // The host's BYTES.memset gives the same Bytes there (krust evaluates it since 17286806a7), and is
+  // not called, so that a reading which reaches this row at a v outside -128..127
+  // (t450-description-taken) gets the description's byte, v modulo 256, rather than a host refusal.
   rule h2Value(h2In, "BYTES.substr", ListItem(hBytes(S)) ListItem(hInt(B)) ListItem(hInt(E))) => hBytes(substrBytes(S, B:Int, E:Int))
   rule h2Value(h2In, "BYTES.get", ListItem(hBytes(S:Bytes)) ListItem(hInt(I))) => hInt(S[I:Int])
   rule h2Value(h2In, "BYTES.update", ListItem(hBytes(S:Bytes)) ListItem(hInt(I)) ListItem(hInt(V))) => hBytes(S[I:Int <- V:Int])
   rule h2Value(h2In, "BYTES.replaceAt", ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, I:Int, S))
   rule [t449-memset-run-host]: h2Value(h2In, "BYTES.memset", ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hInt(C)) ListItem(hInt(V)))
-    => hBytes(memsetBytes(D, I:Int, C:Int, V:Int))
+    => hBytes(substrBytes(D, 0, I:Int) +Bytes padRightBytes(.Bytes, C:Int, V:Int modInt 256) +Bytes substrBytes(D, I:Int +Int C:Int, lengthBytes(D)))
   rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padLeftBytes(B, N:Int, V:Int))
   rule h2Value(h2In, "BYTES.padRight", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padRightBytes(B, N:Int, V:Int))
 

@@ -9584,7 +9584,7 @@ id = "t449-memset-run-host-dest-kept"
 misunderstanding = '''N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memsetBytes inside its domain (count >= 1, the run inside dest, its end at the length included, kk:t449-memset-end-bound, settled; v in -128..127) read as dest unchanged, as if the run's bytes were not replaced. Against the description (domains.md:2158-2164): the count bytes from the index are each Int2Bytes(1, v, _), the one byte whose two's-complement value is v. Killer by value: native/controls/c307-bytesslice-memset-host, whose default end is c(65535) (the bytes 0x00, 0xff, 0xff read big-endian unsigned); the mutant answers c(0). [premise: hooks]'''
 [[mutation.edit]]
 file = "kore.k"
-find = '''    => hBytes(memsetBytes(D, I:Int, C:Int, V:Int))'''
+find = '''    => hBytes(substrBytes(D, 0, I:Int) +Bytes padRightBytes(.Bytes, C:Int, V:Int modInt 256) +Bytes substrBytes(D, I:Int +Int C:Int, lengthBytes(D)))'''
 replace = '''    => hBytes(D)'''
 
 [[mutation]]
