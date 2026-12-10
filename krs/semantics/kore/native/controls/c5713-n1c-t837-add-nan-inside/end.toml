@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5713-n1c-t837-add-nan-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5713-N1C-T837-ADD-NAN-INSIDE"
+argument = '''
+N1C (2026-12-10): c3930-floatnan3-add-nan-rest's text, K-shaped, so that a program inside the boundary
+witnesses kk:t837-float-arith-nan-operand's decision (c3930's text is unmarked).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); add,
+not total, gains no functional axiom, so the derivation below uses only the hand-written sentences,
+which the shaped text keeps, and the constructors' marks.
+The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add") at
+(F, F) : F, function{}() and no total{}(), as K's text declares +Float (domains.md:1565);
+constructors go, c of one argument and d; go => c(add(NaN, 1.0)) and c(X) => d, NaN and 1.0 \dv's of
+F, both of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of add(NaN, 1.0). A NaN operand, two operands of one format, not a zero divisor: the point of
+kk:t837-float-arith-nan-operand. No sentence names a value there or writes its absence (its (2)); its
+readings:
+  - nan-propagates, the registry's decided default (row float-arith-nan-operand): add(NaN, 1.0) is a
+    NaN of binary64, which datum not said. go => c(add(NaN, 1.0)) steps to that c-term, and every
+    c-term steps to d (c(X) => d, X any Float): {d}, whichever NaN it is.
+  - nan-no-value: add(NaN, 1.0) denotes nothing, go's right side is undefined, and go has no
+    successor (kk:t02-step-successors): under kk:t03-applied-rule-blocks's applied-blocks {}, under
+    undefined-rhs-does-not-block {go}.
+  - unit-power-one is ^Float's alone and reads +Float as nan-propagates: {d}.
+So the strict end is open on t837 and t03, and the end under the default is {d}: d is a constructor
+that no rule rewrites (kk:t06-final-configuration).
+What this control tells. Under t837-arith-nan-no-value-taken, {}; under t837-arith-declaration-taken
+(the declaration's reading, add not total) the final d is conditioned on add(NaN, 1.0) being defined.
+'''
+
+[[end]]
+open = ["kk:t837-float-arith-nan-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-arith-nan-operand = "nan-propagates" }

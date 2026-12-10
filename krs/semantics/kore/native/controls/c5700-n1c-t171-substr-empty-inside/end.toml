@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5700-n1c-t171-substr-empty-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5700-N1C-T171-SUBSTR-EMPTY-INSIDE"
+argument = '''
+N1C (2026-12-10): c205-strslice-t171-substr-empty's step, K-shaped, so that a program inside the
+boundary witnesses kk:t171-substr-empty-range's decision (c205 is kept unmarked on purpose).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axiom of the total function sub); the derivation below uses the hand-written sentences
+and that functional axiom.
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
+declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constructors go
+and c of one argument at T; and the one rewrite axiom go => c(sub("abc", 1, 1)). The run starts at
+go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N
+Int's by their sort hooks, and sub passes t405 (2)'s test at the sorts K's text states STRING.substr
+at, (String, Int, Int) : String (domains.md:1758).
+The value of sub("abc", 1, 1). startIndex equals endIndex, at 1, inside the string of length 3:
+kk:t171-substr-empty-range's point, its readings empty-range (the value is ""), prose-holds (no
+value inside the string) and rest (the symbol is total, the value is one string no sentence names).
+Its edge empty ranges, (0, 0) and (3, 3), are "" under every reading (its reason; c208), but (1, 1)
+is no edge: no library equation reaches it, and the readings part there. The registry decides the
+point: row substr-empty-range-inside, default empty-range (kcore/open-points.toml). So sub("abc",
+1, 1) is "", go's rule applies at go (no requires) and gives c(""), a c-term no rule rewrites: the
+end is {c("")} (kk:t06-final-configuration).
+What the other readings give. Under prose-holds sub("abc", 1, 1) has no value, while the functional
+axiom kompile writes for sub, \exists Val. Val = sub(K0, K1, K2), states that it has one at every
+argument: the text has no model, an end other than {c("")}. Under rest sub("abc", 1, 1) is one string no sentence names, and
+the end is {c(sub("abc", 1, 1))}, the application unnamed. Mutations t171-prose-holds-taken and
+t171-rest-taken take those readings.
+The strict end. Since prose-holds and rest move the end, the strict end is open on
+kk:t171-substr-empty-range. The count of c("") (as at c205; a8's t400 parting test 3(a) and 5,
+2026-11-30): under kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part
+alone, so c("") may denote two elements, and no pattern list gives the finals in every model; t400
+joins the open set. Under the registry's decided readings (rows substr-empty-range-inside,
+empty-range; constructor-term-value-count, one-value) the default end is {c("")}.
+'''
+
+[[end]]
+open = ["kk:t171-substr-empty-range", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortT{}}(""))']
+defaults = { substr-empty-range-inside = "empty-range", constructor-term-value-count = "one-value" }

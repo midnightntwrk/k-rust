@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5701-n1c-t176-count-empty-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5701-N1C-T176-COUNT-EMPTY-INSIDE"
+argument = '''
+N1C (2026-12-10): c207-strslice-t176-count-empty's step, K-shaped, so that a program inside the
+boundary witnesses kk:t176-count-empty-needle's decision (c207 is kept unmarked on purpose).
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axiom of the total function cnt); the derivation below uses the hand-written sentences
+and that functional axiom.
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cnt
+declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, function{}() and total{}();
+constructors go and c of one argument at N; and the one rewrite axiom go => c(cnt("ab", "")). The
+run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's
+domain and N Int's by their sort hooks, and cnt passes t405 (2)'s test at the sorts K's text states
+STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855).
+The value of cnt("ab", ""). The needle is empty: kk:t176-count-empty-needle's point, its readings
+description (the prose with the total declaration: the count of the empty string in a string of
+length n is n + 1, the empty string occurring at each index 0 to n by kk:t185-find-empty-needle (5),
+so 3), 1898-holds (the second equation holds as written, c = 1 + c, and the application has no value)
+and rest (the total declaration alone: exactly one integer, which no sentence names).
+The end under each reading. go's rule has no requires and no competitor. Under description c(3) is
+go's one successor, a c-term no rule rewrites, final (kk:t06-final-configuration): {c(3)}. Under
+1898-holds the application has no value, while the functional axiom kompile writes for cnt,
+\exists Val. Val = cnt(K0, K1), states that it has one at every argument: the text has no model.
+Under rest the end is the one final c(cnt("ab", "")), the application unnamed. The three ends differ,
+so the strict end is open on kk:t176-count-empty-needle. No reading leaves the right side without a
+value in a model of the text, so kk:t03-applied-rule-blocks's point is not met (as it is at c207's
+unmarked text, which has models where cnt("ab", "") has no value).
+The end under the registry's decided default. The row count-empty-needle decides description (a8's
+ruling on KCore's rel51, 2026-11-29): countAllOccurrences counts the occurrences of its needle, and
+"" occurs at 0, 1 and 2 in "ab", so cnt("ab", "") is 3, and the [default_end] is {c(3)}.
+What this control tells. t176-rest-taken leaves the application a residual, {c(cnt("ab", ""))};
+t176-below-length-taken gives {c(2)}; t176-1898-holds-taken takes the reading with no value. None is
+{c(3)}.
+The count of c(3) (as at c207; a8's t400 parting test 3(a) and 5, 2026-11-30). Under
+kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part alone, so c(3) may
+denote two elements, and no pattern list gives the finals in every model; t400 joins the open set.
+Under one-value, the registry's decided default, the default end is {c(3)}.
+'''
+
+[[end]]
+open = ["kk:t176-count-empty-needle", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortN{}}("3"))']
+defaults = { count-empty-needle = "description", constructor-term-value-count = "one-value" }

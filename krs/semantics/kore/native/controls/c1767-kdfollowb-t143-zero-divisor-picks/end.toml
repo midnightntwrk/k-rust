@@ -37,8 +37,23 @@ comparison reads.
 The end rests on the policy's pick signed-limits at div(-1.0, 0.0) and nan-and-negative-zero at the
 other two quotients, so no one pick is the reading it rests on, and `defaults` names the policy
 itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30).
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). The ends
+named under the mutations are the ends under t143's readings at zero-divisor taken alone:
+signed-limits gives c(-Infinityp53x11, true, false), nan-and-negative-zero the unnamed quotient
+first, and rest quotients of unknown definedness. Under rest a quotient may have no value, so the
+right side of go's rule may denote nothing and go has no successor (kk:t02-step-successors); whether
+go is then final is kk:t03-applied-rule-blocks's point. The end also rests on the signs of the zero
+literals: under kk:t290-float-literal-neg-zero's rest 0.0 names a zero of either sign, and the sign
+of div(-1.0, 0.0)'s infinity is no longer stated. So the strict end is open on
+kk:t143-float-special-operands, kk:t290-float-literal-neg-zero and kk:t03-applied-rule-blocks, and
+the [default_end] {c(-Infinityp53x11, false, false)} is the end under the registry's decided readings
+(rows float-zero-divisor, the policy per-case; float-zero-literal-sign, written-sign), under which
+every quotient has a value and t03's point is not met.
 '''
 
 [[end]]
+open = ["kk:t143-float-special-operands", "kk:t290-float-literal-neg-zero", "kk:t03-applied-rule-blocks"]
+
+[default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
-defaults = { float-zero-divisor = "per-case" }
+defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign" }

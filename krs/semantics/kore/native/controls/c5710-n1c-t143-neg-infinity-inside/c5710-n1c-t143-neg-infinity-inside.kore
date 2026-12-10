@@ -1,0 +1,20 @@
+[]
+module C5710-N1C-T143-NEG-INFINITY-INSIDE
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // --Float and absFloat, by their hook attributes, total, as K's text declares them (domains.md:1562, 1608)
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg"), functional{}()]
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs"), functional{}()]
+  // go steps to c of the negation of binary64's Infinity and the absolute value of binary32's -Infinity
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblneg{}(\dv{SortF{}}("Infinity")), Lblabs{}(\dv{SortF{}}("-Infinityf")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblneg{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblabs{}(K0:SortF{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

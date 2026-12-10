@@ -18,10 +18,11 @@
 #   every Bytes, each byte in order as two hexadecimal digits, the more significant first; no digit here
 #   is a to f, so no letter case is asked: the value is "1234". go steps to c("1234"), which no rule
 #   rewrites (kk:t06-final-configuration): the end is {c("1234")} where c("1234") is one element (below).
-#   What kore.k reaches. That value is the host's BYTES.bytes2hex (HOOK-PLAN.md section 1, rule 5).
-#   krust, kore.k's host, does not evaluate BYTES.bytes2hex, so kore.k does not apply it and answers
-#   KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX; the expectation is waived in FLOW.toml until krust
-#   evaluates it.
+#   What kore.k reaches. That value is the host's BYTES.bytes2hex (HOOK-PLAN.md section 1, rule 5),
+#   which krust evaluates at a Bytes with no hexadecimal letter digit, and kore.k applies it there (rule
+#   t477-bytes2hex-digits-host, N3S2): its default end is the [default_end] below. Until N3S2 krust did
+#   not evaluate BYTES.bytes2hex, and kore.k answered KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX under a
+#   FLOW.toml expectation waiver.
 #   The count of the c-term (KDHOURS3, k-rust-a8's ruling 3 of 2026-11-30; a8's parting test: a point
 #   parts the end where some combination of its readings with the others' gives another end, not only
 #   under the decided defaults). c is selected by kk:t400-ctor-functional's test, and it carries
@@ -48,8 +49,9 @@
 #   this control stated strictly before KDHOURS3 (functional-axiom then gave it alone; that argument
 #   read t400 at t397's default only, so missed the combination). c309, whose c carries no attribute, is
 #   open on t400 alone.
-#   What this control tells. Once the waiver goes, a Bytes2Hex that writes the bytes in another order,
-#   or the less significant digit first, moves the "1234".
+#   What this control tells. A Bytes2Hex that writes the bytes in another order, or the less
+#   significant digit first, moves the "1234": the mutation t477-bytes2hex-digits-reversed answers
+#   c("3412").
 
 [inputs]
 DEF = { "$file" = "c308-bytesslice-t477-bytes2hex-host.kore" }

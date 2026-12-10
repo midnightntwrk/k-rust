@@ -1,0 +1,19 @@
+[]
+module C5700-N1C-T171-SUBSTR-EMPTY-INSIDE
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // sub is STRING.substr, by its hook: function and total, as K's text declares it (domains.md:1758)
+  hooked-symbol Lblsub{}(SortT{}, SortN{}, SortN{}) : SortT{} [function{}(), total{}(), hook{}("STRING.substr"), functional{}()]
+  // go steps to c of the substring at the empty range (1, 1), inside the string
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsub{}(\dv{SortT{}}("abc"), \dv{SortN{}}("1"), \dv{SortN{}}("1")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblsub{}(K0:SortT{}, K1:SortN{}, K2:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

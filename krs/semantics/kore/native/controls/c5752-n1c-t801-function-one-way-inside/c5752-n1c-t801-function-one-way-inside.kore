@@ -1,0 +1,23 @@
+[]
+module C5752-N1C-T801-FUNCTION-ONE-WAY-INSIDE
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // k carries function{}(), functional{}() and injective{}(): no anywhere{}(), no total{}(), no
+  // hook, and no axiom of its injectivity, so k heads no equation
+  symbol Lblk{}(SortS{}) : SortS{} [function{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortS{}, SortS{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // g of one element twice steps to c
+  axiom{} \rewrites{SortT{}} (Lblg{}(X:SortS{}, X:SortS{}), Lblc{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblg{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{} \implies{SortT{}}(\and{SortT{}}(Lblg{}(X0:SortS{}, X1:SortS{}), Lblg{}(Y0:SortS{}, Y1:SortS{})), Lblg{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}), \and{SortS{}}(X1:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \not{SortT{}}(\and{SortT{}}(Lblg{}(X0:SortS{}, X1:SortS{}), Lblc{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblc{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(\exists{SortT{}}(X0:SortS{}, \exists{SortT{}}(X1:SortS{}, Lblg{}(X0:SortS{}, X1:SortS{}))), Lblc{}(), \bottom{SortT{}}()) [constructor{}()]
+endmodule []
