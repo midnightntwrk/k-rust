@@ -22,7 +22,8 @@
 #   Under the reading overflow-to-infinity L overflows: rounded at binary32's precision with the exponent
 #   unbounded, T lies midway between MAX, whose last significand bit is 1, and 2^128, so ties to even
 #   gives 2^128, above MAX, an overflow (the reading's statement: at or above T), and L names binary32's
-#   positive infinity, the datum the token Infinityf writes. abs there is
+#   positive infinity (whether the token Infinityf names it is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11;
+#   the end does not turn on it). abs there is
 #   kk:t143-float-special-operands's point abs-infinity: under its reading abs-infinity, the datum the
 #   token Infinity of the operand's format writes, Infinityf, in its one spelling Infinityp24x8; under
 #   t143's rest one datum no sentence names, the unnamed application. c's one-value axiom gives the
