@@ -9239,7 +9239,9 @@ module KORE-NATIVE
   // under every reading of t427's point (0 <= v, 2v < 2^W), so no reading of it is leaned on: 0p<W>
   // and 1p<W> from W = 2, and 2p<W> and 3p<W> too from W = 3. A sort whose width no name writes
   // (a literal's width, (3a), or t800 (8)'s unruled spelling), or of width 1, has none here, and the
-  // ticket stays.
+  // ticket stays. (MINTCENSUS reads a literal's width at the result-width hooks, sortWidth, section
+  // 11; these witnesses do not read it yet: no control holds a \dv no literal of a sort its literals
+  // mark.)
   syntax List ::= mintWits(WidthRd) [function, total, symbol(mintWits)]
   syntax String ::= mintWit(Int, Int) [function, total, symbol(mintWit)]   // the width, the value
   rule mintWit(W, U) => "\"" +String Int2String(U) +String "p" +String Int2String(W) +String "\""
@@ -15747,10 +15749,10 @@ module KORE-NATIVE
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, hookRestBy(F, Vs, declSilentEv(oneValueWhy(cxFa(Cx), F) ==K noWhy, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
               hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy, totalUnwritten(cxFa(Cx), F, .KoreSorts), fnAxiomAlone(cxFa(Cx), F, .KoreSorts), totalWritten(cxFa(Cx), F, .KoreSorts),
-              hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
+              atWidthIn(cxAt(Cx), hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,   // atWidthIn: MINTCENSUS, section 11
               hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
               tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), tokCount(oneValueWhy(cxFa(Cx), F) ==K noWhy, fnAttr(cxAt(Cx), F)), hookOf(cxAt(Cx), F),   // STR2TOK, section 17
-                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))))
+                unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))))))
     requires F in_keys(cxSy(Cx))
   // A hook's no value that the text states (hNoValueStated, section 11: kk:t174-chr-off-range's, settled,
   // read through kk:t405-hook-attribute [ruling] (B): where K's text states the operation has no value,
@@ -18411,16 +18413,52 @@ module KORE-NATIVE
   // the decimal numeral of a positive integer with no leading zero, whatever its declaration's
   // attributes (rule t800-result-width-by-name). A name that is no numeral after Sort writes no width
   // under by-name (wNone); a numeral with a leading zero or 0 (Sort08, Sort0) is t800 (8)'s unruled
-  // spelling (wUnruled). The hook's value is then computed at the width read (widthValue, at the hook),
-  // and encodeH writes it at R; no literal is read here, so t800-mint-marks-part's guard is untouched.
+  // spelling (wUnruled). Where X's name writes none, the width is its literals' (MINTCENSUS, sortWidth,
+  // below). The hook's value is then computed at the width read (widthValue, at the hook), and
+  // encodeH writes it at R; no literal's value is read here, so t800-mint-marks-part's guard is
+  // untouched.
   syntax HVal ::= hAtWidth(String, List)       [symbol(hAtWidth)]   // the hook, its held arguments: its value needs the result's width
   syntax WidthRd ::= rwN(Int) [symbol(rwN)] | "rwNone" [symbol(rwNone)] | "rwUnruled" [symbol(rwUnruled)]
+  // MINTCENSUS (DEEPREVIEW K119): the width a sort SortMInt{X} writes, read where the attributes are
+  // held (sortWidth). kk:t800-mint-kore-width (3a): where an MInt literal with suffix pN is written at
+  // SortMInt{X} and the sort's own marks write no other width, X writes N; (4): "So does a sort at
+  // which a literal is written", under every reading of its point; kk:t454-sort-parametric-hook-
+  // signature [ruling.kore] (4) (settled), the same, wherever the literal is written. So X's name is
+  // read first (resultWidth, by-name, decided): where it writes a width, that is X's, and a literal of
+  // another suffix is kk:t829-mint-literal-suffix-against-marks's point, decided marks-width, which
+  // keeps the marks' width (t829-marks-width-no-literal); where it is t800 (8)'s unruled spelling, the
+  // unruled reading stays, as at t800-mint-marks-part. Where it writes none (rwNone: by-name's nat writes
+  // none either), the census's literals at X write it (litWidthAt, every axiom of the closure Ax and the
+  // start, simplification included, MINTCENSUS in section 16): their one suffix N where they have one (rule
+  // t800-literal-marks-width); none where no literal is written at X, as before; and where literals of
+  // two suffixes sit at X, which t454 (4), t800 (8) and kk:t427-mint-literal-width (4) leave unruled,
+  // the unruled reading (rwUnruled), which answers ticketMIntWidth as rwNone does. The census holds
+  // that reading per X already (litWidthJoin, section 16), so no Set is read here.
+  // Since the value at a hook is built where no attribute is held (hookValue, encodeH), the width is
+  // read after it, at hookBy's three callers (hookApp, silentAt and mintParamAt, each holding the
+  // attributes): encodeH gives evAtWidth, the result sort, the hook and its held arguments, and
+  // atWidthIn there reads the width and writes the value. hookDecided (HOOKEQP3) marks evAtWidth as
+  // read under a sentence that applies the symbol, and atWidthIn then passes the value it writes
+  // through hookDecided, as encodeH's value went through it before.
+  syntax WidthRd ::= sortWidth(Map, KoreSort)                  [function, total, symbol(sortWidth)]
+                   | sortWidthBy(WidthRd, Map, KoreSort)       [function, total, symbol(sortWidthBy)]   // the name's width, the attributes, the sort
+  rule sortWidth(At, S:KoreSort) => sortWidthBy(resultWidth(S), At, S)
+  rule [t800-literal-marks-width]: sortWidthBy(rwNone, At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts))) => litWidthAt(At, X)
+  rule sortWidthBy(W, _, _) => W [owise]   // X's name writes a width, or an unruled spelling of one; or a sort of no parameter t800 reads
+  syntax EvRes ::= evAtWidth(Bool, KoreSort, String, List)   [symbol(evAtWidth)]   // read under hookDecided, the result sort, the hook, its held arguments
+                 | atWidthIn(Map, EvRes)                     [function, total, symbol(atWidthIn)]
+                 | atWidthDecided(Bool, String, EvRes)       [function, total, symbol(atWidthDecided)]
+  rule hookDecided(_, evAtWidth(_, R:KoreSort, H, L)) => evAtWidth(true, R, H, L)
+  rule atWidthIn(At, evAtWidth(D, R:KoreSort, H, L)) => atWidthDecided(D, H, encodeH(R, widthValue(H, sortWidth(At, R), L)))
+  rule atWidthIn(_, E) => E [owise]
+  rule atWidthDecided(true, H, E) => hookDecided(H, E)
+  rule atWidthDecided(false, _, E) => E
   syntax WidthRd ::= resultWidth(KoreSort)     [function, total, symbol(resultWidth)]
                    | nameWidth(String)         [function, total, symbol(nameWidth)]
                    | nameWidthAt(String, String) [function, total, symbol(nameWidthAt)]   // the name's first four characters, the rest
                    | digitsWidth(String, String) [function, total, symbol(digitsWidth)]   // the rest's first character, the rest
   syntax HVal ::= widthValue(String, WidthRd, List) [function, total, symbol(widthValue)]   // the hook, the result's width, the held arguments
-  rule encodeH(R:KoreSort, hAtWidth(H, L)) => encodeH(R, widthValue(H, resultWidth(R), L))
+  rule encodeH(R:KoreSort, hAtWidth(H, L)) => evAtWidth(false, R, H, L)   // the width read by atWidthIn (MINTCENSUS, above)
   rule [t800-result-width-by-name]: resultWidth(`kore'Sort'App`(_:KoreId, `kore'Sorts`(`kore'Sort'App`(X:KoreId, .KoreSorts), .KoreSorts))) => nameWidth(idString(X))
   rule resultWidth(_) => rwNone [owise]   // a sort variable, or a parameter with arguments: no name t800 reads
   rule nameWidth(T) => nameWidthAt(substrString(T, 0, 4), substrString(T, 4, lengthString(T))) requires lengthString(T) >Int 4
@@ -18620,8 +18658,9 @@ module KORE-NATIVE
   // the text states exactly one value and names none (t562 (4), kk:t14-total-no-equation's shape): the
   // unnamed value, decided before any host call, which would give a value no sentence names (rule
   // t562-round-same-width-unnamed). The host is applied at the pairs of the widths kore.k writes as
-  // sorts (8, 64, 256), and from 8 to 4 and to 16, t562's own points (round only: no other hook
-  // writes 4 or 16); any other pair answers ticketMIntHostWidth.
+  // sorts (8, 64, 256), from 8 to 4 and to 16, t562's own points, and from 16 to 8, the low 8 bits of
+  // a literal of width 16 at a sort its literals mark as 8 (MINTCENSUS, native/controls/c4080) (round
+  // only: no other hook writes 4 or 16); any other pair answers ticketMIntHostWidth.
   rule hookSig("MINT.round") => hsig(ListItem("MINT.MInt"), "MINT.MInt")
   rule hookValue("MINT.round", L) => hAtWidth("MINT.round", L)
   rule widthValue("MINT.round", rwN(W), ListItem(hMInt(N, U))) => mintRound(W, N, U)
@@ -18647,6 +18686,9 @@ module KORE-NATIVE
                      | mr64to256(MInt{64}) [function, total, symbol(mr64to256)]
   syntax MInt{8}   ::= mr64to8(MInt{64})   [function, total, symbol(mr64to8)]
                      | mr256to8(MInt{256}) [function, total, symbol(mr256to8)]
+                     | mr16to8(MInt{16})   [function, total, symbol(mr16to8)]
+  syntax MInt{16}  ::= mi16(Int)           [function, total, symbol(mi16)]
+  rule mi16(U) => Int2MInt(U)
   rule mr8to4(A) => roundMInt(A)
   rule mr8to16(A) => roundMInt(A)
   rule mr8to64(A) => roundMInt(A)
@@ -18655,12 +18697,14 @@ module KORE-NATIVE
   rule mr64to256(A) => roundMInt(A)
   rule mr64to8(A) => roundMInt(A)
   rule mr256to8(A) => roundMInt(A)
+  rule mr16to8(A) => roundMInt(A)
   rule mintRoundAt(4, 8, U) => hMInt(4, MInt2Unsigned(mr8to4(mi8(U)))) requires MInt2Unsigned(mi8(U)) ==Int U
   rule mintRoundAt(16, 8, U) => hMInt(16, MInt2Unsigned(mr8to16(mi8(U)))) requires MInt2Unsigned(mi8(U)) ==Int U
   rule mintRoundAt(64, 8, U) => hMInt(64, MInt2Unsigned(mr8to64(mi8(U)))) requires MInt2Unsigned(mi8(U)) ==Int U
   rule mintRoundAt(256, 8, U) => hMInt(256, MInt2Unsigned(mr8to256(mi8(U)))) requires MInt2Unsigned(mi8(U)) ==Int U
   rule mintRoundAt(8, 64, U) => hMInt(8, MInt2Unsigned(mr64to8(mi64(U)))) requires MInt2Unsigned(mi64(U)) ==Int U
   rule mintRoundAt(256, 64, U) => hMInt(256, MInt2Unsigned(mr64to256(mi64(U)))) requires MInt2Unsigned(mi64(U)) ==Int U
+  rule mintRoundAt(8, 16, U) => hMInt(8, MInt2Unsigned(mr16to8(mi16(U)))) requires MInt2Unsigned(mi16(U)) ==Int U
   rule mintRoundAt(8, 256, U) => hMInt(8, MInt2Unsigned(mr256to8(mi256(U)))) requires MInt2Unsigned(mi256(U)) ==Int U
   rule mintRoundAt(64, 256, U) => hMInt(64, MInt2Unsigned(mr256to64(mi256(U)))) requires MInt2Unsigned(mi256(U)) ==Int U
   rule mintRoundAt(_, _, _) => hTicket(ticketMIntHostWidth()) [owise]
@@ -24350,14 +24394,14 @@ module KORE-NATIVE
   // lengthMInt. The list is read by dec, as LIST.size's; a sentence that applies the symbol is
   // KK-WAVE0-S2-HOOK-EQ's.
   syntax EvRes ::= sizeMIntAt(Bool, Ctx, Map, List, Map, KoreSort, KorePatterns) [function, total, symbol(sizeMIntAt)]
-                 | sizeMIntBy(Map, KoreSort, Dec)                              [function, total, symbol(sizeMIntBy)]
+                 | sizeMIntBy(Map, KoreSort, WidthRd, Dec)                     [function, total, symbol(sizeMIntBy)]   // .., the width R writes (sortWidth, MINTCENSUS), ..
                  | sizeMIntOut(KoreSort, WidthRd, Int)                         [function, total, symbol(sizeMIntOut)]
   rule sizeMIntAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.sizeMInt")))
-  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(Sg, R, dec(collList, Cx, Sg, Stk, Th, L))
+  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(Sg, R, sortWidth(cxAt(Cx), R), dec(collList, Cx, Sg, Stk, Th, L))
   rule sizeMIntAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
-  rule sizeMIntBy(_, _, decNone) => vals(.List)
-  rule sizeMIntBy(_, _, decStop(E)) => E
-  rule sizeMIntBy(Sg, R:KoreSort, decItems(Es:List)) => keptIn(Sg, itemResids(Sg, Es), sizeMIntOut(R, resultWidth(R), size(Es:List)::Int))
+  rule sizeMIntBy(_, _, _, decNone) => vals(.List)
+  rule sizeMIntBy(_, _, _, decStop(E)) => E
+  rule sizeMIntBy(Sg, R:KoreSort, W:WidthRd, decItems(Es:List)) => keptIn(Sg, itemResids(Sg, Es), sizeMIntOut(R, W, size(Es:List)::Int))
   rule sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N))) requires N <Int 2 ^Int W
   rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N
   rule sizeMIntOut(_, _, _) => evStop(unsupported(ticketMIntWidth())) [owise]   // rwNone, rwUnruled (t800 (8))
@@ -30114,8 +30158,8 @@ module KORE-NATIVE
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, silentBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss), totalWritten(cxFa(Cx), F, Ss),   // the fact at the instance, as unnTotal below and mintParamAt read it; fnAxiomAlone: KDC1345, section 9; declSilentEv, section 9 (BYTES1); declEv: hookApp's comment (CASTS2); the declaration a total function's (HOOKNV, section 9)
-              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
-              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))   // the fact at the instance (PARAM6: before, F's own, which no instance's sentence gives)
+              atWidthIn(cxAt(Cx), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),   // atWidthIn: MINTCENSUS, section 11
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))))   // the fact at the instance (PARAM6: before, F's own, which no instance's sentence gives)
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule silentAt(_, _, _, argNone) => vals(.List)
   rule silentAt(_, _, _, argStop(E)) => E
@@ -30203,8 +30247,8 @@ module KORE-NATIVE
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
               hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss), totalWritten(cxFa(Cx), F, Ss),   // the declaration a total function's, no one-value sentence written at Ss (HOOKNV, section 9); the one value functional{}()'s alone (KDC1345, section 9)
-              hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),
-              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
+              atWidthIn(cxAt(Cx), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),   // atWidthIn: MINTCENSUS, section 11
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs))))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E
@@ -30302,8 +30346,8 @@ module KORE-NATIVE
   // with a leading zero is t800 (8)'s unruled spelling, which keeps ticketMIntWidth), its declaration
   // carries no nat{}(..), and no MInt literal is written at SortMInt{X} (a \dv at a sort hooked MINT.MInt
   // whose parameter is X) in the theory's axioms or the start (mintLitXs, over every pattern form by
-  // subPatterns; an axiom carrying simplification, a claim, is skipped: rule t823-census-no-claim,
-  // PARAM7). A width any of the three writes keeps the instance where MINTWIDTH reads it.
+  // subPatterns, an axiom carrying simplification included: MINTCENSUS, below). A width any of the
+  // three writes keeps the instance where MINTWIDTH reads it.
   // Where the one value is not written (no one-value sentence at the instance, no functional{}()), the
   // text does not declare the application total: the hook, which K's text describes nowhere at that
   // signature, is read as kk:t405-hook-attribute (14) rules such a hook, and whether the function has
@@ -30314,26 +30358,57 @@ module KORE-NATIVE
   // a declaration without sort parameters is section 11's, so neither moves. Not read here, keeping
   // the gate's ticketParam: the symbol in a left side.
   // The census is taken once, where the theory is held (the verdict rule, section 2), and kept in the
-  // attribute map under mintLitsKey, a key no KORE name is, as cellsKey (section 12): a Set of sorts,
-  // so the configuration holds no second copy of the text.
+  // attribute map under mintLitsKey, a key no KORE name is, as cellsKey (section 12): a Map from each
+  // X at which a \dv of a sort hooked MINT.MInt is written to the width its MInt literals write (the
+  // suffix of each string read as MInt's token, mintDec, as litOf reads it): rwN(N) where every
+  // literal there has the suffix N, rwUnruled where two suffixes sit there, rwNone where only strings
+  // of no literal's form do (litWidthJoin, joined by the widths' equality as each \dv is read, so no
+  // Set of widths is matched). So the configuration holds no second copy of the text. mintLits is its
+  // keys, the sorts t823-writes-no-width asks for; litWidthAt the width at one X, which the width
+  // reader reads (sortWidth, MINTCENSUS, section 11).
+  //
+  // MINTCENSUS (DEEPREVIEW K119): which literals the census reads. kk:t454-sort-parametric-hook-signature
+  // [ruling.kore] (4) (settled) and its reason (6): X writes a width wherever an MInt literal sits at
+  // SortMInt{X}, "wherever the literal is written, a start included, since a start is a pattern over
+  // the same signature"; kk:t800-mint-kore-width (3a): "a pattern over the text's signature, a sentence
+  // of the text or the start of a run, gives a literal there the same sort". The mark is a reading of
+  // the literal's notation, its suffix (domains.md:2878-2882), not a fact a sentence asserts of the
+  // models, so what a sentence states does not bear on it: an axiom carrying simplification, a claim
+  // that kk:t217-simp-ens keeps out of the theory, is a sentence of the text whose patterns are over the
+  // same signature as the start's, and a literal written inside it marks its sort as one written in any
+  // other axiom or in the start does. No entry limits the literals that count to the sentences that
+  // state something, so the census reads every axiom of Ax, the closure the verdict rule gives it
+  // (section 2: $MODULE's import closure after the errata), simplification included, and the start.
+  // Which literals outside Ax mark a width (an axiom an erratum drops, a module outside the closure)
+  // is not settled here; claims answer ticketClaim before the census.
   syntax KItem ::= "mintLitsKey" [symbol(mintLitsKey)]
-  syntax Set ::= mintLits(Map) [function, total, symbol(mintLits)]   // each X with an MInt literal at SortMInt{X}
-  rule mintLits(At) => setOr(At:Map [ mintLitsKey ] orDefault .Set, .Set)   // .Set at no entry, and at an entry of no Set (CASTSA; no text reaches it: the writer invariant beside idxIn)
-  syntax Set ::= mintLitXs(Map, List)        [function, total, symbol(mintLitXs)]   // each X with an MInt literal at SortMInt{X}
-               | mintLitX(Map, KorePattern)  [function, total, symbol(mintLitX)]
-  rule mintLitXs(_, .List) => .Set
-  // PARAM7 (k-rust-a8's ruling of 2026-12-01 for PARAM7 (2)): an axiom carrying simplification is a
-  // claim and states nothing (kk:t217-simp-ens; kk:t399-inj-coherence-convention (2)), so a literal written inside it writes no
-  // width; the census skips it (rule t823-census-no-claim). The input evaluated still counts.
-  rule mintLitXs(At, ListItem(axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, ListItem(P)) |Set mintLitXs(At, L)
-    requires notBool hasNamed(attrList(As), #token("simplification", "KoreId"))
-  rule [t823-census-no-claim]: mintLitXs(At, ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L:List) => mintLitXs(At, L)
-    requires hasNamed(attrList(As), #token("simplification", "KoreId"))
-  rule mintLitXs(At, ListItem(P:KorePattern) L:List) => mintLitX(At, P) |Set mintLitXs(At, subPatterns(P)) |Set mintLitXs(At, L)
-  rule mintLitXs(At, ListItem(_) L:List) => mintLitXs(At, L) [owise]
-  rule mintLitX(At, \dv { `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)) } ( _:KoreString )) => SetItem(X)
+  syntax Set ::= mintLits(Map)                [function, total, symbol(mintLits)]      // each X with an MInt \dv at SortMInt{X}
+  syntax WidthRd ::= litWidthAt(Map, KoreSort)         [function, total, symbol(litWidthAt)]     // the width the literals at SortMInt{X} write
+                   | widthOr(KItem, WidthRd)           [function, total, symbol(widthOr)]        // the entry, its default
+                   | litWidthJoin(WidthRd, WidthRd)    [function, total, symbol(litWidthJoin)]
+                   | mintLitWidth(DvLit)               [function, total, symbol(mintLitWidth)]
+  rule mintLits(At) => keys(mapOr(At:Map [ mintLitsKey ] orDefault .Map, .Map))   // .Set at no entry, and at an entry of no Map (CASTSA; no text reaches it: the writer invariant beside idxIn)
+  rule litWidthAt(At, X:KoreSort) => widthOr(mapOr(At:Map [ mintLitsKey ] orDefault .Map, .Map) [ X ] orDefault rwNone, rwNone)
+  rule widthOr(W:WidthRd, _) => W
+  rule widthOr(_, D) => D [owise]   // an entry of no WidthRd (CASTSA; no text reaches it: the writer invariant beside idxIn)
+  rule litWidthJoin(rwNone, W) => W
+  rule litWidthJoin(rwN(N), rwNone) => rwN(N)
+  rule litWidthJoin(rwN(N), rwN(M)) => #if N ==Int M #then rwN(N) #else rwUnruled #fi   // two suffixes at one sort: t454 (4), t427 (4), unruled
+  rule litWidthJoin(_, _) => rwUnruled [owise]   // rwUnruled with anything
+  syntax Map ::= mintLitXs(Map, List)                [function, total, symbol(mintLitXs)]   // the census: each X to the width its literals write
+               | mintLitsIn(Map, List, Map)          [function, total, symbol(mintLitsIn)]  // the attributes, the patterns left to read, the census so far
+               | mintLitAdd(Map, KorePattern, Map)   [function, total, symbol(mintLitAdd)]
+  rule mintLitXs(At, L:List) => mintLitsIn(At, L, .Map)
+  rule mintLitsIn(_, .List, M:Map) => M
+  rule [t454-census-simplification-read]: mintLitsIn(At, ListItem(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)   // simplification included (MINTCENSUS, above)
+  rule mintLitsIn(At, ListItem(P:KorePattern) L:List, M:Map) => mintLitsIn(At, subPatterns(P) L, mintLitAdd(At, P, M))
+  rule mintLitsIn(At, ListItem(_) L:List, M:Map) => mintLitsIn(At, L, M) [owise]
+  rule mintLitAdd(At, \dv { `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)) } ( S:KoreString ), M:Map)
+    => M [ X <- litWidthJoin(widthOr(M [ X ] orDefault rwNone, rwNone), mintLitWidth(mintDec(decodeLit(unquote(kstring(S)))))) ]
     requires hookIs(At, N, "MINT.MInt")
-  rule mintLitX(_, _) => .Set [owise]
+  rule mintLitAdd(_, _, M:Map) => M [owise]
+  rule mintLitWidth(dvLitMInt(W, _)) => rwN(W)
+  rule mintLitWidth(_) => rwNone [owise]   // no literal of MInt's token: no width
   syntax Bool ::= noWidthX(Map, KoreSort)   [function, total, symbol(noWidthX)]
                 | natCarried(Map, KoreId)   [function, total, symbol(natCarried)]
                 | natIn(List)               [function, total, symbol(natIn)]
