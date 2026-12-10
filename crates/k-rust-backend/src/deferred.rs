@@ -35,6 +35,13 @@
 //! leads to (`crate::simplify`, `StepChain`); a spent budget gives the whole chain up and keeps
 //! the first atom open. So deciding an atom terminates whatever the definition's equations do.
 //!
+//! One more decision is taken where those steps leave an atom open: a ground subject is
+//! evaluated, isolated from the run and within bounds of its own, and the atom holds where it
+//! reaches a function-free value that owes no obligation, which witnesses its definedness
+//! (`crate::simplify`, `ground_value_defined`). It decides only `true`, never refutes, and a
+//! spent bound keeps the atom open, so deciding still terminates whatever the equations do; an
+//! operand that may perform an effect is never evaluated.
+//!
 //! An operand whose definedness depends on an impure application (a console read, or a function
 //! whose equations perform an effect) cannot be decided without performing it, and a constraint
 //! must never hold an impure application: `deferred_obligations` returns that case as a
@@ -2099,7 +2106,7 @@ pub(crate) fn resumed_constraints(
 }
 
 /// Whether `term` holds an application of a function symbol.
-fn has_function_application(term: &Term) -> bool {
+pub(crate) fn has_function_application(term: &Term) -> bool {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
         if let TermKind::Application { symbol, .. } = term.kind()

@@ -5106,8 +5106,10 @@ fn ceil_of_operand(
 
 /// The deferred-atom arm of [`simplify_predicate_on_stack`] ([`equality_of_sides`]): a deferred
 /// atom is decided only by the steps of `crate::deferred` (and by the known facts and the
-/// solver): its subject is never given to the term simplifier, and no ceil, simplification or
-/// predicate lemma is applied to it.
+/// solver), and no ceil, simplification or predicate lemma is applied to it. Its subject is given
+/// to the term simplifier only where those steps leave it open and it is ground, in an evaluation
+/// isolated from the run and bounded on its own that can only establish it
+/// ([`ground_value_defined`]).
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn defined_arm(
@@ -5189,6 +5191,9 @@ fn defined_arm(
             Ok(Predicate::False)
         }
         Ok(DeferredDecision::Open) => {
+            if ground_value_defined(definition, term)? {
+                return Ok(Predicate::True);
+            }
             crate::path_facts::note_short_circuit_reading_at(
                 None,
                 ReadingOutcome::Undecided,
@@ -5261,8 +5266,12 @@ fn defined_arm(
                             | SimplificationError::IterationLimit { .. }
                     ) =>
                 {
-                    // The chain spent its budget: the atom stays as it was, open.
+                    // The chain spent its budget: the atom stays as it was, open, unless its
+                    // ground subject evaluates to a defined value ([`ground_value_defined`]).
                     *remaining = remaining.saturating_sub(1);
+                    if ground_value_defined(definition, term)? {
+                        return Ok(Predicate::True);
+                    }
                     crate::path_facts::note_short_circuit_reading(
                         None,
                         ReadingOutcome::Undecided,
@@ -5273,6 +5282,139 @@ fn defined_arm(
                 Err(unwind) => Err(unwind),
             }
         }
+    }
+}
+
+/// Whether the deferred atom `Defined(term)`, which the bounded steps of `crate::deferred` left
+/// open, holds because `term` is ground and evaluates to a defined value.
+///
+/// The argument. A ground term denotes the same set under every valuation and every path
+/// condition. Where the simplifier, under no assumption, rewrites it by the definition's
+/// equations to a term `v` with nothing conjoined, each step is an instance of an axiom, so
+/// `term = v` holds in every model. Where `v` applies no function symbol and `ceil_term` derives
+/// no obligation for it (constructors, injections, domain values, collections whose keys and
+/// elements are shown apart), `v` is defined, so `\ceil(term)` holds: the value is the witness.
+/// No `total` or `functional` claim of a function is read for it, so the decision stands in a
+/// definition from which such claims were withdrawn (kink's claim-free mutants), which is where
+/// the bounded steps leave the most atoms open: the operand a short circuit discards applies a
+/// function no longer declared `total`, and its definedness is part of the value
+/// (`crate::deferred`).
+///
+/// It decides only `true`, never `false`: a value of `\bottom`, a conjoined condition, a
+/// failure, a result that still applies a function or owes an obligation, a value the
+/// implementation chooses, and a spent bound all leave the atom open, as before. The operand is
+/// one the short circuit did not take, which may diverge (a recursion the conditional guards),
+/// so the evaluation is bounded and assumes no termination: by the simplifier's iteration budget
+/// (`SimplificationOptions::default`, whatever the caller's), by its own budget of polls, a
+/// function of its work alone ([`GroundValueBudget::POLLS`]), and by [`GroundValueBudget`], which
+/// bounds how many such evaluations nest and how many one atom leads to. A stop inside it (its
+/// polls spent, the stack) is dismissed and the atom stays open; a cancellation stays raised and
+/// stops the run at its next poll.
+///
+/// The evaluation changes nothing in the run when it decides nothing (`coverage::isolated`: no
+/// coverage, diagnostic, path fact, memo entry or count of polls of the run, off the run's
+/// clock; the undecided count restored), performs no effect (an operand that may is not
+/// evaluated, `deferred::holds_impure_application` and `holds_console_effect`, and it runs with no
+/// execution context and no solver), and reads open parameters provisionally
+/// (`open_point::provisionally`): where it decides, the run takes the readings the value rests
+/// on, as it would had it evaluated the operand itself; where the run's scope takes not every
+/// one (a strict run, a withholding scope), the atom stays open.
+fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppable<bool> {
+    if !term.attributes().variables.is_empty()
+        || crate::deferred::holds_impure_application(definition, term)
+        || crate::deferred::holds_console_effect(definition, term)
+    {
+        return Ok(false);
+    }
+    let Some(_budget) = GroundValueBudget::enter() else {
+        return Ok(false);
+    };
+    // The evaluation's own deferred atoms open chains of their own.
+    let _chain = StepChain::aside();
+    let undecided = UNDECIDED.get();
+    let ((simplified, pending), read_chosen) =
+        crate::coverage::isolated(GroundValueBudget::POLLS, || {
+            crate::open_point::provisionally(|| {
+                simplify_with_solver(
+                    definition,
+                    term,
+                    &[],
+                    SimplificationOptions::default(),
+                    &NoSolver,
+                )
+            })
+        });
+    // What the evaluation left undecided is its own, not the enclosing work's.
+    UNDECIDED.set(undecided);
+    let simplified = match simplified {
+        Ok(simplified) => simplified,
+        Err(stop) => {
+            // The atom stays open, which is sound without the evaluation.
+            stop.forgo_refinement();
+            return Ok(false);
+        }
+    };
+    let Ok(simplification) = simplified else {
+        return Ok(false);
+    };
+    if read_chosen || simplification.bottom.is_some() {
+        return Ok(false);
+    }
+    let parts = simplification.into_parts();
+    if !parts.conditions.is_empty()
+        || !parts.effects.is_empty()
+        || parts.exhausted.is_some()
+        || parts.undefined_term.is_some()
+        || parts.contradicted_total.is_some()
+        || !parts.readings.is_empty()
+    {
+        return Ok(false);
+    }
+    let value = parts.term;
+    let defined = value.attributes().variables.is_empty()
+        && !contains_term_conjunction(&value)
+        && !crate::deferred::has_function_application(&value)
+        && ceil_term(definition, &value).is_ok_and(|obligations| obligations.is_empty());
+    Ok(defined && (pending.is_empty() || pending.record()))
+}
+
+/// The bound on the evaluations [`ground_value_defined`] makes: at most
+/// [`Self::MAX_DEPTH`] nested one inside another (an evaluation's own deferred atoms are
+/// decided by evaluations too), and at most [`Self::MAX_EVALUATIONS`] in all under the outermost
+/// one, after which every further atom stays open. Counted, so the same work makes the same
+/// decisions on every host.
+struct GroundValueBudget;
+
+thread_local! {
+    /// `(depth, evaluations)` under the outermost open evaluation; `None` when none is open.
+    static GROUND_VALUE: Cell<Option<(usize, usize)>> = const { Cell::new(None) };
+}
+
+impl GroundValueBudget {
+    /// Most evaluations open one inside another.
+    const MAX_DEPTH: usize = 8;
+    /// Most evaluations under one outermost evaluation, itself included.
+    const MAX_EVALUATIONS: usize = 256;
+    /// The polls each evaluation may take (`coverage::isolated`), a bound of its work alone.
+    const POLLS: u64 = 1 << 16;
+
+    /// Open one more evaluation, or `None` where the budget is spent.
+    fn enter() -> Option<Self> {
+        let (depth, evaluations) = GROUND_VALUE.get().unwrap_or((0, 0));
+        if depth >= Self::MAX_DEPTH || evaluations >= Self::MAX_EVALUATIONS {
+            return None;
+        }
+        GROUND_VALUE.set(Some((depth + 1, evaluations + 1)));
+        Some(Self)
+    }
+}
+
+impl Drop for GroundValueBudget {
+    fn drop(&mut self) {
+        GROUND_VALUE.set(match GROUND_VALUE.get() {
+            Some((1, _)) | None => None,
+            Some((depth, evaluations)) => Some((depth - 1, evaluations)),
+        });
     }
 }
 
@@ -5315,6 +5457,14 @@ impl StepChain {
 
     fn is_open() -> bool {
         STEP_CHAIN.get().is_some()
+    }
+
+    /// Close the open chain, if any, until the guard drops: work that is not a link of it (the
+    /// evaluation of [`ground_value_defined`]) opens chains of its own.
+    fn aside() -> Self {
+        Self {
+            previous: STEP_CHAIN.replace(None),
+        }
     }
 
     /// Take one step from the open chain's budget; `false` when it is spent.
