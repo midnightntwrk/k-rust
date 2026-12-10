@@ -2,7 +2,7 @@
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
 # Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 691.
 
-source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables"
+source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
   "native/controls/c10-t211-owise-premise/kore-k.toml",
   "native/controls/c100-kerr-t100-no-unit/kore-k.toml",
@@ -32,7 +32,6 @@ programs = [
   "native/controls/c1063-sort-library-constructor-sorts/kore-k.toml",
   "native/controls/c1064-sort-rat-pairs/kore-k.toml",
   "native/controls/c1065-sort-io-result-sorts/kore-k.toml",
-  "native/controls/c108-kerr-unit-undeclared-step/kore-k.toml",
   "native/controls/c1080-maplists-t451-one-entry-per-key/kore-k.toml",
   "native/controls/c11-t210-tie-agrees/kore-k.toml",
   "native/controls/c110-guard-set-concat-overlap/kore-k.toml",
@@ -607,6 +606,7 @@ programs = [
   "native/controls/c5810-boundalias-t100-alias-erratum-step/kore-k.toml",
   "native/controls/c582-collslice-t356-range-negative/kore-k.toml",
   "native/controls/c5841-strictsweep2-t525-minvalue-held/kore-k.toml",
+  "native/controls/c5850-boundalias2-t207-held-open-cell-set-idem/kore-k.toml",
   "native/controls/c6-t424-6-inside/kore-k.toml",
   "native/controls/c620-keqite-values/kore-k.toml",
   "native/controls/c621-keqite-else-undefined/kore-k.toml",
