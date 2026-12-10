@@ -36,7 +36,8 @@
 //! the first atom open. So deciding an atom terminates whatever the definition's equations do.
 //!
 //! One more decision is taken where those steps leave an atom open: a ground subject is
-//! evaluated, isolated from the run and within bounds of its own, and the atom holds where it
+//! evaluated, isolated from the run but counted in its polls, within the run's bounds and bounds
+//! of its own, and the atom holds where it
 //! reaches a function-free value that owes no obligation, which witnesses its definedness
 //! (`crate::simplify`, `ground_value_defined`). It decides only `true`, never refutes, and a
 //! spent bound keeps the atom open, so deciding still terminates whatever the equations do; an

@@ -5339,15 +5339,19 @@ fn defined_arm(
 /// implementation chooses, and a spent bound all leave the atom open, as before. The operand is
 /// one the short circuit did not take, which may diverge (a recursion the conditional guards),
 /// so the evaluation is bounded and assumes no termination: by the simplifier's iteration budget
-/// (`SimplificationOptions::default`, whatever the caller's), by its own budget of polls, a
-/// function of its work alone ([`GroundValueBudget::POLLS`]), and by [`GroundValueBudget`], which
-/// bounds how many such evaluations nest and how many one atom leads to. A stop inside it (its
-/// polls spent, the stack) is dismissed and the atom stays open; a cancellation stays raised and
-/// stops the run at its next poll.
+/// (`SimplificationOptions::default`, whatever the caller's), by the run's own bound of polls,
+/// by a budget of [`GroundValueBudget::POLLS`] polls for each evaluation, and by
+/// [`GroundValueBudget`], which bounds how many such evaluations nest and how many
+/// one atom leads to. A stop inside it (a bound of polls spent, the stack) is dismissed and the
+/// atom stays open; a spent bound of the run's polls and a cancellation stay raised and stop the
+/// run at its next poll.
 ///
-/// The evaluation changes nothing in the run when it decides nothing (`coverage::isolated`: no
-/// coverage, diagnostic, path fact, memo entry or count of polls of the run, off the run's
-/// clock; the undecided count restored), performs no effect (an operand that may is not
+/// Its work is the run's: its polls count in the run's count of polls
+/// (`coverage::isolated_counted`), which is a function of the run's work, so a run's cost
+/// includes every evaluation it made, decided or not. Nothing else of the run changes when it
+/// decides nothing (no coverage, diagnostic, path fact or memo entry, off the run's clock, so the
+/// clock never decides what it finds; the undecided count restored), performs no effect (an
+/// operand that may is not
 /// evaluated, `deferred::holds_impure_application` and `holds_console_effect`, and it runs with no
 /// execution context and no solver), and reads open parameters provisionally
 /// (`open_point::provisionally`): where it decides, the run takes the readings the value rests
@@ -5371,7 +5375,7 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
     let _chain = StepChain::aside();
     let undecided = UNDECIDED.get();
     let ((simplified, pending), read_chosen) =
-        crate::coverage::isolated(GroundValueBudget::POLLS, || {
+        crate::coverage::isolated_counted(GroundValueBudget::POLLS, || {
             crate::open_point::provisionally(|| {
                 simplify_with_solver(
                     definition,
@@ -5387,7 +5391,8 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
     let simplified = match simplified {
         Ok(simplified) => simplified,
         Err(stop) => {
-            // The atom stays open, which is sound without the evaluation.
+            // The atom stays open, which is sound without the evaluation. A spent bound of the
+            // run's polls stays spent, so the run's next poll stops it there.
             stop.forgo_refinement();
             return Ok(false);
         }
@@ -5415,7 +5420,7 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
         && ceil_term(definition, &value).is_ok_and(|obligations| obligations.is_empty());
     let decided = defined && (pending.is_empty() || pending.record());
     if decided {
-        // The evaluation ran with no collection (`coverage::isolated`), so what it relied on
+        // The evaluation ran with no collection (`coverage::isolated_counted`), so what it relied on
         // (the equations it applied, the definedness it trusted) reaches no agreement-pruning
         // telemetry, where a run that evaluated the operand itself would have reported it: the
         // telemetry asked for here is incomplete, and no prune rests on it.
@@ -5441,7 +5446,8 @@ impl GroundValueBudget {
     const MAX_DEPTH: usize = 8;
     /// Most evaluations under one outermost evaluation, itself included.
     const MAX_EVALUATIONS: usize = 256;
-    /// The polls each evaluation may take (`coverage::isolated`), a bound of its work alone.
+    /// The polls each evaluation may take (`coverage::isolated_counted`), counted in the run's
+    /// polls besides.
     const POLLS: u64 = 1 << 16;
 
     /// Open one more evaluation, or `None` where the budget is spent.
