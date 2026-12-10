@@ -96,7 +96,7 @@ text = "k-rust's KORE parser (through the prebuilt napi binding's parseKoreDefin
 
 [[note]]
 implementation = "kore.k"
-text = "Cross-entry masking, confirmed by k-rust-a8 (2026-11-24, not rerun by the corpus lane): kore.k, KCore and krust each answer a text with the first entry it fails in the order t414, t418, t415, t416, t417, t412, t419 of reason (5), so that all three give one id per text."
+text = "Cross-entry masking, confirmed by k-rust-a8 (2026-11-24, not rerun by the corpus lane): kore.k, KCore and krust each answer a text with the first entry it fails in the order t414, t418, t415, t416, t417, t412, t419, reason (5)'s order then, so that all three give one id per text. Since DEEPREVIEW K023 (k-rust-a8, 2026-12-11) reason (5) reads kk:t492-raw-non-ascii-literal and kk:t807-string-literal-control-character before t414; that the three answer those two first is not confirmed here."
 
 [[note]]
 implementation = "kompile"

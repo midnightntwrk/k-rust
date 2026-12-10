@@ -1442,7 +1442,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # c1339-worseev-t493-equated-and-form had an expectation waiver here at KK-EQ-OFF-FORM (AUDIT4): kore.k
 # read neither p's nor r's form \and(\equals(..), \top). Since READAND (eqBody, at classify) a stated
 # body \and(\equals(A, B), \top) is the equality it denotes, and c1339 reaches its [default_end]
-# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone.
+# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone. Since rule 5
+# (DEEPREVIEW K024 R006a-02) c1339's and c4140's [default_end] is nomodel [kk:t493-injective-attribute-alone],
+# their ends P3's (RULED.toml p3); c4140 no longer kills readand-sentence-equality-unread or
+# readand-and-top-left-unread (MUTATIONS.toml).
 
 # N3S3 (2026-12-10; k-rust-a8's ruling on c4141: the HOOK-EQ guard is P3):
 # native/controls/c4141-readand-hook-eq-right-and-top had an expectation waiver here (ticket

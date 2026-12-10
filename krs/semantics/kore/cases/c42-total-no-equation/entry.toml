@@ -18,7 +18,7 @@ What every reading shares:
 What the text leaves to each model:
 (3) Which Bool value even(3) is. kk:t14-total-no-equation settles it at the K level: even(3) is one Bool value the text does not name, and the text holds of it only what holds under both values. That even(3) is true, or that it is false, is one of that entry's two value hypotheses (its reason (5); [ruling.kore], "The end is the same under every hypothesis"), and no reading of it. So the K-level end is settled in substance: go(3) has one successor, which is final, yes(3) where even(3) is true and no(3) where it is not, each under the condition on even(3) that selects it. That is the reading rest below, and value-true and value-false are the two hypotheses with the final configuration each gives.
 (4) Why this case is unsettled. It is a limit of the case schema, not a point K's text leaves open: a settled case states its ruling as finals, a list of terms that carries no condition (SCHEMA.md 2.1), and no list of terms without a condition is this end, since yes(3) and no(3) each hold under one hypothesis only. The status unsettled and the readings below record that conditioned end in the forms the schema has. No K-level question is open at this case.
-[ruling.kore] states the end of the written KORE, open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, on which the case rests at the KORE level only."""
+[ruling.kore] states the end of the written KORE, open on kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t439-kompiled-start, on which the case rests at the KORE level only (t400 since DEEPREVIEW K021, 2026-12-11)."""
 interpreter = "outside"
 
 [[ruling.basis]]
