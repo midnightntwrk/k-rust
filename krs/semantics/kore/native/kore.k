@@ -16156,12 +16156,12 @@ module KORE-NATIVE
   // (hbSetHook, hbList: set values hSet, compared by their items whatever the order, rule
   // t34-hook-eq-set-values), and an application of SET.concat at two sets with an item in common has no
   // value (hVoid, rule t35-hook-eq-set-overlap-void). A sentence one side of which has no value at a
-  // valuation where the other has one is false there by kk:t35-set-concat-overlap's own no model, not
+  // valuation where the other has one is false there: at a ground sentence the no model is t836 (c)'s hook form, t35 its premise (k-rust-a8's Q39), not
   // t340's (verdict hbVoids, marker hookEqVoid, rule t35-hook-eq-set-void-fails); a Set concatenation's
   // sentence with a variable of the Set sort is read by witness in hlKeep, as a List's is.
   // Since HOOKSUP2 a division hook's application at a zero divisor has no value too (hDivNone), and a
   // sentence false where it meets an integer is false by kk:t31-int-division's absence (verdict
-  // hbDivs, marker hookEqDiv, rule t31-hook-eq-int-div-zero-fails).
+  // hbDivs, marker hookEqDiv, rule t31-hook-eq-int-div-zero-fails); its no model is t836's, t31 the premise (Q39).
   // Since T30 an absence passes through any application (hAbs, rule t30-hook-eq-strict-carry): a
   // sentence false where one side is such an application and the other has a value is false by the
   // absence's own entry and by kk:t30-hooks-strict (verdict hbStrict, its ids; marker hookEqStrict,
@@ -16175,15 +16175,15 @@ module KORE-NATIVE
   // of 2026-12-02 06:50, the union of the entries that state it).
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax EqAx ::= "hookEqFalse" [symbol(hookEqFalse)]   // on F's list, where a hook's own sentence is false of the hook (t340)
-                | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35)
-                | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31; HOOKSUP2)
+                | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35's absence; at a ground sentence its no model is t836's, Q39)
+                | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31's absence, HOOKSUP2; its no model t836's, Q39)
                 | "hookEqStrict" [symbol(hookEqStrict)] // on F's list, where one side has no value through an application and the other one (t30; T30)
                 | "hookEqBit"   [symbol(hookEqBit)]     // on F's list, where one side has no value by t201's stated absence and the other one (t201; HOOKREAD-B2)
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
                 | "hbFails" [symbol(hbFails)]   // false at a valuation: two values (t340)
                 | "hbVoids" [symbol(hbVoids)]   // false at a valuation: no value against a value (t35)
                 | "hbBoth"  [symbol(hbBoth)]    // false both ways, at two valuations or two sentences
-                | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31), and whether t340's, t35's falsity too (HOOKSUP2)
+                | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31's absence; t836's no model, Q39), and whether t340's, t35's falsity too (HOOKSUP2)
                 | hbStrict(Set)      [symbol(hbStrict)] // false at a valuation: no value through an application (T30), or by t201's stated absence (HOOKREAD-B2), against a value; the ids of the entries stating each falsity met
                 | "hbOpen"  [symbol(hbOpen)]
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
@@ -16303,9 +16303,9 @@ module KORE-NATIVE
   // denotes none, and the other one an integer, which denotes one element, the sentence is false at
   // that valuation (rule t31-hook-eq-int-div-zero-fails and its mirror). A sentence whose premise
   // holds there (an axiom with premise \top states it at every valuation, the zero divisor
-  // included) then leaves the text no model, and the entry that states it is kk:t31-int-division
-  // itself (the absence at B = 0), not t340's two values (k-rust-a8, HOOKSUP: verdict hbDivs, marker
-  // hookEqDiv, the id beside t340's and t35's by the union where they hold too). Where the premise
+  // included) then leaves the text no model, kk:t836-written-facts-no-denotation's (c) in its hook form,
+  // t31's absence at B = 0 its premise, recorded and not named, not t340's two values (k-rust-a8's Q39, 2026-12-11; HOOKSUP named t31: verdict hbDivs, marker
+  // hookEqDiv, whose no model is t836's, beside t340's and t35's by the union where they hold too). Where the premise
   // fails at the zero divisor (hbAtBy's hBool(false)) the sentence states nothing there; where it
   // is not read (hNone) the valuation stays open. Both sides with no value hold there (both denote
   // none, rule t31-hook-eq-int-div-zero-holds). A division at a zero divisor inside another
@@ -20797,7 +20797,7 @@ module KORE-NATIVE
   // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
   // subsort-only text (jsonSubOwn).
   syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
-  rule s2jAside(true, _) => true   // t475 (7): a constructor production of result sort JSON, unruled
+  rule s2jAside(true, _) => true   // jsonExtended: a constructor of its own at JSON, JSONs or JSONKey (t475 (7), Q33), or a subsort t803 (6) leaves unruled
   rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false   // t475 (7), t803 (5); a8 2026-12-02
   rule s2jAside(false, false) => false
   rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))
@@ -22014,46 +22014,12 @@ module KORE-NATIVE
   syntax HVal ::= described2(HVal, HVal) [function, total, symbol(described2)]   // the values at the two treatments
   rule [t495-described-agree]: described2(V1:HVal, V2:HVal) => V1 requires V1 ==K V2
   rule [t495-described-part]: described2(V1:HVal, V2:HVal) => hUnnamed requires V1 =/=K V2
-  // Int2Bytes without a length at a negative integer with Unsigned (N1E; kk:t444-int2bytes-nolen-
-  // unsigned-negative, decided length-bound, registry row int-to-bytes-unsigned-negative). The second
-  // variant, Int2Bytes(Int, Endianness, Signedness), carries no hook (domains.md:2084): it is declared
-  // function and total with symbol(Int2BytesNoLen), which kompile writes as the id LblInt2BytesNoLen,
-  // and K's text states its value only where some Bytes converts back to the integer (t444 (4)). No
-  // Bytes read unsigned is negative, so at I < 0 with Unsigned no sentence names the value: the
-  // application is one Bytes (its one-value fact, the declaration's total{}() beside function{}()),
-  // the unnamed application itself (section 7, uncovered). What the text states of it there is the
-  // length sentence (2077-2079): the array is at least N+1 bits long, rounded up to the nearest byte,
-  // where N is the index of the highest bit set in the magnitude of the integer. That magnitude is
-  // -I whatever the signedness, so the value has at least (log2Int(-I) + 8) / 8 bytes in every model
-  // (t444's length-bound: one byte at -1, two at -256). kore.k reads that bound and nothing else: the
-  // value is apart from every Bytes literal shorter than the bound (the literal denotes an array of
-  // its own length, kk:t405-hook-attribute (12)), the empty array among them; against a literal no
-  // shorter, which bytes the value holds no sentence says, and the match keeps the answer an
-  // unnamed application's head gives (ticketDvMatch). The symbol is recognised as K's production by
-  // the id kompile writes for it, Lbl followed by its symbol(_) argument, as the BYTES constants are
-  // (t790's decided by-id, constMark), and by its declaration: a function, no hook, result sort
-  // hooked BYTES.Bytes, its arguments read as an integer and two of BYTES' constants (argIn). Only
-  // an application with a written or stated one value is read (oneValueWhy): without it, whether the
-  // application has a value at all is another point (kk:t13-fn-no-equation). The order does not
-  // bear on the length, but an order outside LE and BE is t495's foreign value, which this rule does
-  // not read.
-  // Alternative: rest, t444-rest-taken (the bound not read: no sentence bounds the value, and every
-  // match at it answers as at any unnamed application's head).
-  syntax HVal ::= hBytesMin(Int)       [symbol(hBytesMin)]                       // an unnamed Bytes of at least this many bytes
-                | i2bNoLenHV(HArgs)    [function, total, symbol(i2bNoLenHV)]     // the integer, the order, the signedness, read
-  rule headHValAt(false, facts(Fu, Di, In, At, Sy), G:KoreSymbolId,
-                  `kore'Patterns`(I:KorePattern, `kore'Patterns`(E:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns))))
-    => i2bNoLenHV(argIn(At, Sy, I, argIn(At, Sy, E, argIn(At, Sy, S, hargs(.List)))))
-    requires symString(G) ==String "LblInt2BytesNoLen" andBool fnAttr(At, G) andBool hookOf(At, G) ==String ""
-             andBool domainSort(At, resultAt(Sy, G), "BYTES.Bytes")
-             andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy
-    [priority(40)]
-  rule [t444-unsigned-negative-length-bound]: i2bNoLenHV(hargs(ListItem(hInt(I)) ListItem(hEnum(E)) ListItem(hEnum(G))))
-    => hBytesMin((log2Int(0 -Int I) +Int 8) /Int 8)
-    requires I <Int 0 andBool isEndian(E) andBool G ==String "unsignedBytes"
-  rule i2bNoLenHV(_) => hNoRead [owise]
-  rule [t444-shorter-literal-apart]: unnClassMatch(hBytesMin(L), dvLitBytes(T))
-    => #if lengthString(T) <Int L #then apart #else unnWhich(false) #fi
+  // No rule here reads Int2Bytes without a length (id LblInt2BytesNoLen). It carries no hook
+  // (kk:t790-hook-constant-recognition (10)), and a one-to-one renaming of a symbol no hook reads
+  // leaves the theory unchanged (kk:t107-generated-names, kk:t756-symbol-label-names), so its id
+  // states nothing, and K's length sentence for it (domains.md:2077-2079) is no sentence of the
+  // written text. Its application is read as any hookless function's (section 7, uncovered).
+  // DEEPREVIEW K145 removed N1E's name-keyed length bound.
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
   // An order or signedness argument whose two marks part, under t790's rest (reached only by the
   // mutant t790-rest-taken; the decided by-id, [t790-marks-by-id], names a constant there): no

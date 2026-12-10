@@ -1068,7 +1068,9 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # nonzero divisor and none at 0 (rules t31-hook-eq-int-division, t31-hook-eq-int-div-zero-fails), and
 # a polynomial sentence on a grid of d + 1 integers per variable (rule t340-hook-eq-int-degree-bound):
 # c3950 reaches nomodel(kk:t31-int-division, kk:t340-hook-eq-values) and c3951
-# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect).
+# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect). Since Q39
+# (k-rust-a8, 2026-12-11) c3950's end is nomodel(kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation):
+# the zero divisor's no model is t836 (c)'s hook form, t31 its premise.
 
 # c3950's shape with quot at INT.tdiv replaced by len at STRING.length (HOOKSUP3): len(S) = plus(len(S), 1)
 # under STRING.length and INT.add is false at every string, so the text has no model
@@ -2754,6 +2756,17 @@ mutation = "t451-choice-one-value-unread"
 cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770 both answer KK-EQ-SILENT (the split gate's ticket comes first), and at the scratch probe with KItem's no-junk sentence dropped, where kore.k reaches c5770's end, the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6). A ticket against kore.k's waived ticket at c5770 becomes a ticket against a value once SENTCLASS's set-aside lands, still no kill"
+
+# DEEPREVIEW K145 (2026-12-11, V-K48-1): native/controls/c5786-n1e-t444-unsigned-negative-length-bound's
+# end is the conditioned list (end.toml's argument), and kore.k, without N1E's name-keyed rules,
+# answers KK-WAVE0-S2-DV-MATCH there (kink-flow run --baselines-only): new N3 debt.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-S2-DV-MATCH"
+reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
 
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's

@@ -2,46 +2,48 @@
 # (README.md, "Controls"; N1E): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
 module = "C5786-N1E-T444-UNSIGNED-NEGATIVE-LENGTH-BOUND"
 argument = '''
-N1E (2026-12-10): the inside witness of kk:t444-int2bytes-nolen-unsigned-negative.
+N1E (2026-12-10) wrote this control as the inside witness of kk:t444-int2bytes-nolen-unsigned-negative.
+DEEPREVIEW K145 (V-K48-1, 2026-12-11) restated its end: t444 does not bear on this text, and its end is the conditioned list below.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 G with the constants LE, BE, Signed and Unsigned declared as kompile writes K's (their ids
 LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes, LblunsignedBytes and the symbol attributes
 of domains.md:2044, 2054); Int2BytesNoLen at (N, E, G) : B declared as BYTES-HOOKED declares the
 second variant of Int2Bytes (domains.md:2084): function{}(), total{}(), functional{}(), the id
 LblInt2BytesNoLen and symbol'Kywd'{}("Int2BytesNoLen"), no hook and no equation (module BYTES'
-equations, 2245-2259, are not written: kk:t444-int2bytes-nolen-unsigned-negative (1), a text that
-imports BYTES-HOOKED without BYTES); constructors st at (B) : S and bad, with their one-value, one-way
+equations, 2245-2259, are not written); constructors st at (B) : S and bad, with their one-value, one-way
 and no-confusion sentences and the no junk of S, E and G; the one rewrite axiom
 st(\dv{B}("")) => bad. The start is st(Int2BytesNoLen(-1, BE, Unsigned)).
-The value. Int2BytesNoLen is total and functional, so Int2BytesNoLen(-1, BE, Unsigned) is exactly
-one Bytes (its one-value sentence), and no sentence names it: no equation is written, and no
-unsigned representation is negative (kk:t444-int2bytes-nolen-unsigned-negative (4)).
-The step. The rule's left side holds the state where that Bytes is the empty array \dv{B}("")
-(kk:t405-hook-attribute (12): the \dv of the empty string denotes .Bytes), st one way.
-- Under t444's length-bound, the registry's decided default (row int-to-bytes-unsigned-negative), the
-  value is at least N+1 bits long rounded up to a byte, N the index of the highest bit set in the
-  magnitude of -1, which is 0: at least one byte, so not the empty array. The left side does not hold,
-  no other rewrite axiom is written, and the start is final (kk:t06-final-configuration): the end is
-  {st(Int2BytesNoLen(-1, BE, Unsigned))}.
-- Under t444's rest the value is a Bytes no sentence names or bounds, the empty array in some models
-  and another in others: whether the step is taken is the unstated fact of
-  kk:t423-unstated-fact-conditional-end, and the end is the conditioned list of bad and the start.
-Both readings have models (the entry's (6)). The strict end is open on
-kk:t444-int2bytes-nolen-unsigned-negative; the default end, under length-bound, is the start.
-What this control tells. kore.k's rule t444-unsigned-negative-length-bound reads the bound and puts
-the value apart from every Bytes literal shorter than it; mutation t444-rest-taken drops the bound.
-The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
+The value. Int2BytesNoLen carries function{}() and total{}(), so Int2BytesNoLen(-1, BE, Unsigned) is exactly one element of B (kk:t465-total-with-function; its written one-value sentence states the same).
+No sentence of the text names it: no equation of the symbol is written, and it carries no hook attribute, so no hook convention gives it a value (kk:t405-hook-attribute [ruling.kore] (1)).
+What the symbol's id does not state. K's text says of the production Int2Bytes(Int, Endianness, Signedness) that its array is at least N+1 bits long (domains.md:2077-2079), and kk:t444-int2bytes-nolen-unsigned-negative asks whether that sentence reaches a negative integer with Unsigned.
+That sentence is K's prose, and no sentence of this text.
+The written text carries what K's text states of an operation only by the hook attribute (kk:t405-hook-attribute [ruling.kore] (1)), and Int2Bytes without a length has no hook (kk:t790-hook-constant-recognition (10)).
+Two texts that differ by a one-to-one renaming of symbols are one theory, except at the symbol of a production a hook reads (kk:t107-generated-names, kk:t756-symbol-label-names), and no hook reads this symbol.
+So this text with LblInt2BytesNoLen renamed LblFoo is the same theory, and nothing in it bounds Foo(-1, BE, Unsigned).
+Neither reading of t444 adds or removes a sentence of the text, so t444 does not part the end.
+The step. The rule's left side holds the state where that element is the empty array \dv{B}("") (kk:t405-hook-attribute (12): the \dv of the empty string denotes .Bytes), st one way.
+Whether it is, no sentence states: the element is the empty array in some models and another Bytes in others.
+st(Int2BytesNoLen(-1, BE, Unsigned)) is one element and st(\dv{B}("")) is ground, so in each model either the state is in the left side or it shares no element with it (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3, "A value the text names none of").
+Not met, the state stays, cut by the left side, and is final (kk:t06-final-configuration): \and(st(Int2BytesNoLen(-1, BE, Unsigned)), \not(st(\dv{B}("")))).
+Met, the step gives bad under the predicate that the state meets the left side, and bad is final.
+The two finals are one list in every model, under the decided defaults below; that list is the [default_end].
+What this control tells. kore.k reads no rule keyed on Int2BytesNoLen's id: K145 removed N1E's rules t444-unsigned-negative-length-bound and t444-shorter-literal-apart, which read the length bound by the id and ended at the start alone.
+Mutation t107-name-keyed-length-bound-taken reads the bound by the id again, and its end {st(Int2BytesNoLen(-1, BE, Unsigned))} differs from this list.
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects bad.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
-A rewrite axiom whose left side's head the run reaches writes bad; under readings of the open points above at which that rule applies, such a term is at the end.
+A rewrite axiom's right side writes the bad term of the end above, at the top.
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
-So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
-Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t444-int2bytes-nolen-unsigned-negative", "kk:t493-injective-attribute-alone"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-finals = ['Lblst{}(LblInt2BytesNoLen{}(\dv{SortN{}}("-1"), LblbigEndianBytes{}(), LblunsignedBytes{}()))']
-defaults = { int-to-bytes-unsigned-negative = "length-bound", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals = [
+  '\and{SortS{}}(Lblst{}(LblInt2BytesNoLen{}(\dv{SortN{}}("-1"), LblbigEndianBytes{}(), LblunsignedBytes{}())), \not{SortS{}}(Lblst{}(\dv{SortB{}}(""))))',
+  '\and{SortS{}}(Lblbad{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblst{}(LblInt2BytesNoLen{}(\dv{SortN{}}("-1"), LblbigEndianBytes{}(), LblunsignedBytes{}())), Lblst{}(\dv{SortB{}}("")))))',
+]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
