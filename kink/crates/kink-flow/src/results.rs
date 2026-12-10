@@ -867,6 +867,24 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().set_slim_store();
     }
 
+    /// Keeps the preparation of the mutant its calls prepare across those calls (kink-campaign
+    /// `BaselineSession::set_keep_prepared_mutants`): `run`'s kill search, which makes several
+    /// calls of one mutant (its slices, its waived programs, the search under its projections),
+    /// each of which would otherwise compile, load and check the mutant again, and gives it to
+    /// the forks of those calls ([`Self::shared_mutant_loads`]).
+    pub fn keep_prepared_mutants(&self) {
+        self.session.borrow_mut().set_keep_prepared_mutants();
+    }
+
+    /// Drops every mutant load this runner's session holds (kink-campaign
+    /// `BaselineSession::drop_mutant_loads`): the kill search's turn to a new mutation, so that
+    /// the last mutation's kept preparation ([`Self::keep_prepared_mutants`]) is neither held
+    /// through the new one's calls nor given to their forks, and a row's end, so that no prepared
+    /// mutant definition is held in RAM past its row.
+    pub(crate) fn drop_mutant_loads(&self) {
+        self.session.borrow_mut().drop_mutant_loads();
+    }
+
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth
@@ -986,37 +1004,14 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow().shared_mutant_loads()
     }
 
-    /// Drops cached mutant loads from this runner's session (called at the end of a mutation so
-    /// prepared mutant definitions do not accumulate in RAM across a campaign).
-    pub(crate) fn drop_mutant_loads(&self) {
-        self.session.borrow_mut().drop_mutant_loads();
-    }
-
-    /// Adds shared immutable mutant loads into this runner's session (for reusing a lead's
-    /// prepared mutant inside `admit_mutant`).
-    pub(crate) fn push_shared_mutant_loads(
+    /// Gives this runner's session `loads` (kink-campaign
+    /// `BaselineSession::give_shared_mutant_loads`): a lead's preparations, so that the row's
+    /// admission ([`Self::admit_mutant`]) rebuilds its mutant from one in place of preparing it.
+    pub(crate) fn give_shared_mutant_loads(
         &self,
         loads: Vec<std::sync::Arc<kink_campaign::PreparedMutant>>,
     ) {
-        if loads.is_empty() {
-            return;
-        }
-        let mut session = self.session.borrow_mut();
-        let mut existing = session.shared_mutant_loads();
-        for load in loads {
-            if !existing
-                .iter()
-                .any(|held| std::sync::Arc::ptr_eq(held, &load))
-            {
-                existing.push(load);
-            }
-        }
-        // Replace via `with_shared_mutant_loads` using a temporary swap? No — just take/replace.
-        let taken = std::mem::replace(
-            &mut *session,
-            BaselineSession::new(&self.spec.validator),
-        );
-        *session = taken.with_shared_mutant_loads(existing);
+        self.session.borrow_mut().give_shared_mutant_loads(loads);
     }
 
     /// Drops every mutant run this runner's session was given; returns the programs they were
@@ -1292,7 +1287,9 @@ impl<'a> BaselineRunner<'a> {
     /// Admits a single mutant in this runner's session without executing any tests: compiles,
     /// validates, checks equivalence/claims/confluence/consistency, resolves `[stop]`/`[observe]`
     /// on the mutant, computes its [`kink_campaign::PrunePlan`], and caches the prepared mutant
-    /// load in the session so any following `call_ordered` reuses it with zero double-loading.
+    /// load in the session so any following `call_ordered` reuses it with zero double-loading;
+    /// under [`Self::keep_prepared_mutants`] its preparation is kept for the row's later calls and
+    /// given to their forks and `--jobs` jobs ([`Self::shared_mutant_loads`]).
     pub fn admit_mutant(
         &self,
         generation: &CandidateGeneration<'_>,
@@ -3448,6 +3445,76 @@ pub fn update_results(
 /// only what the document reads ([`ProgramRow::keep_judged_only`]). So what the command holds of
 /// a program past its job is the job's answer (its test and result, without coverage) until its
 /// row, then its row's `row`.
+/// `run --poll-floor corpus` on a selection: the rows of `programs` (the corpus's programs the
+/// selection leaves out, `manifest` the corpus's) as their stored result records give them, each
+/// made as [`update_results`] makes the row of a program whose record is current, so no program
+/// runs; or the ids of those whose current record is absent. A program kink rejects, or whose
+/// inputs are refused, has no baseline in any run and is the row such a run gives it, not an
+/// absent record.
+pub(crate) fn stored_rows<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    programs: &[&Program],
+) -> Result<Vec<ProgramRow>, Vec<String>> {
+    let execution = execution_digest(manifest, spec);
+    let store = Store::new(cache);
+    let directory = cache.join("results").join(execution.digest.to_string());
+    let context = ProgramContext {
+        spec_digest: spec_digest(manifest, &spec.loaded.files),
+        execution,
+        build: crate::evaluation::evaluation_identity().ok(),
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify: false,
+    };
+    let mut rows = Vec::new();
+    let mut absent = Vec::new();
+    let mut mismatches = Vec::new();
+    for program in programs {
+        let prepared = if program.rejected.is_some() {
+            None
+        } else {
+            match inputs.read(program) {
+                Err(refusal) => Some(PreparedProgram::Refused(None, refusal)),
+                Ok(case) => {
+                    let digest = program_digest(program, &case);
+                    let (key, path, stored) =
+                        stored_record(manifest, runner.depth(), &context, program, digest);
+                    if stored.is_none() {
+                        absent.push(program.id.clone());
+                        continue;
+                    }
+                    Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                        case: Some(case),
+                        digest,
+                        key,
+                        path,
+                        stored,
+                        first: true,
+                        outcome: None,
+                    })))
+                }
+            }
+        };
+        rows.push(program_row(
+            spec,
+            manifest,
+            inputs,
+            runner,
+            &context,
+            program,
+            &mut mismatches,
+            prepared,
+        ));
+    }
+    if absent.is_empty() { Ok(rows) } else { Err(absent) }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r, 's>(
     spec: &AdmittedSpec,

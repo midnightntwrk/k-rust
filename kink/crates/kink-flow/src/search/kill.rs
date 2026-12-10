@@ -211,6 +211,10 @@ impl Search<'_, '_> {
                     .as_deref(),
                 identity,
                 &records,
+                match decision {
+                    Tier1::Decided { killer, .. } => killer,
+                    _ => None,
+                },
             )
         {
             return None;

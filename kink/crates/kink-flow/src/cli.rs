@@ -72,7 +72,7 @@ macro_rules! usage_line {
          [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
          [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] \
-         [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--full [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
          [--no-memo] [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow run \
          FLOW.toml [MUTATIONS] --baselines-only [--lock FILE [--locked]] [--jobs N|auto \
          [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow run \
@@ -774,6 +774,13 @@ const RUN_OPTIONS: &[VerbOption] = &[
          lists under its unexplained and open differences, the cells compare --explain lacks",
     ),
     option(
+        "--poll-floor corpus|N",
+        "with a selection: the floor of each mutant's bound of polls; corpus: the corpus's, the \
+         largest baseline polls of its counting programs, read from their stored result records \
+         (refused, naming them, where a record is absent: no baseline runs for the floor); N: N \
+         polls; without it, the selection's",
+    ),
+    option(
         "--lock FILE",
         "the killer record: try each mutation's recorded killer first, and rewrite FILE after a \
          run that judged the whole list",
@@ -1210,7 +1217,8 @@ impl Verb {
             }
             Self::Run => {
                 "run FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] [--full \
-                 [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] \
+                 [--program ID]... [--programs-from SUMMARY] [--poll-floor corpus|N]] \
+                 [--lock FILE [--locked]] \
                  [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--no-memo] \
                  [--prune on|off] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow \
                  run FLOW.toml \
@@ -2099,6 +2107,7 @@ pub fn run_command(
                             &ids,
                             front.pattern_sources(),
                             cache,
+                            options.poll_floor,
                         ),
                         Ok(None) | Err(_) => Ok(None),
                     }
@@ -3157,11 +3166,23 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
             "--memory-reserve" if options.memory_reserve_kib.is_none() => {
                 options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
             }
+            "--poll-floor" if options.poll_floor.is_none() => {
+                options.poll_floor = Some(poll_floor_value(args.next())?);
+            }
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    // The floor of a run of the whole corpus is the corpus's, and its rows are the lock's, so
+    // only a selection's floor is the option's to set.
+    if options.poll_floor.is_some() && (!options.selects_programs() || mode != RunMode::Search) {
+        return Err(
+            "--poll-floor sets the floor of polls of a selection's run: give --full and --program \
+             or --programs-from"
+                .to_owned(),
+        );
     }
     if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
         return Err(
@@ -3460,6 +3481,21 @@ fn jobs_value(value: Option<&String>) -> Result<std::num::NonZeroUsize, String> 
 }
 
 /// `--memory-reserve GIB` (`compare`, `run`) in KiB ([`gib_in_kib`]).
+fn poll_floor_value(value: Option<&String>) -> Result<crate::search::PollFloor, String> {
+    let value = value.ok_or("--poll-floor needs corpus or a number of polls")?;
+    if value == "corpus" {
+        return Ok(crate::search::PollFloor::Corpus);
+    }
+    match value.parse::<u64>() {
+        Ok(polls) if value.bytes().all(|byte| byte.is_ascii_digit()) => {
+            Ok(crate::search::PollFloor::Given(polls))
+        }
+        _ => Err(format!(
+            "--poll-floor {value:?}: expected corpus or a number of polls"
+        )),
+    }
+}
+
 fn memory_reserve_value(value: Option<&String>) -> Result<u64, String> {
     let value = value.ok_or("--memory-reserve needs a positive number of GiB")?;
     gib_in_kib(value)

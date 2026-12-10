@@ -279,6 +279,7 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
         programs: Vec::new(),
         programs_from: None,
         try_killers: Vec::new(),
+        poll_floor: None,
         jobs: None,
         memory_reserve_kib: None,
         only: Vec::new(),

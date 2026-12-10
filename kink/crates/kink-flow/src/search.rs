@@ -147,7 +147,11 @@
 //!   most a full run's. A cut is never a kill and polls are deterministic, so a kill on the
 //!   selection is the full run's kill and a decided not-killed the full run's; only a run the
 //!   smaller bound cuts may be [`UNDECIDED_ON_SELECTION`] where the full run decides. Where the
-//!   selection holds the corpus's largest `P`, the floor and so every cell is the full run's. A
+//!   selection holds the corpus's largest `P`, the floor and so every cell is the full run's.
+//!   [`RunOptions::poll_floor`] (`--poll-floor`) states it instead: [`PollFloor::Corpus`], the
+//!   corpus's, the left-out programs' polls read from their stored result records alone (the run
+//!   refuses, naming them, where one is absent, and runs no baseline for the floor), or
+//!   [`PollFloor::Given`]; an undecided row names the floor it is undecided at (`undecided_at`). A
 //!   record names the bound its run was made under and serves only the requests that make that
 //!   run (`outcomes::RunPolls::serves`), so no record of a selection serves a request it does not
 //!   answer. A live call is the full call restricted to the selection, through the same `--jobs`
@@ -610,6 +614,34 @@ pub struct RunOptions {
     /// `--try SPEC` (repeatable): try a program first on a mutation (`PROG` with a single
     /// `--only ID`, or `MUT=PROG`) without editing `kink.lock`.
     pub try_killers: Vec<TryKiller>,
+    /// `--poll-floor corpus|N`, with a selection only: the floor `P_max` of each mutant's bound of
+    /// polls (module documentation, "A selection of programs"). `None`: the selection's own.
+    pub poll_floor: Option<PollFloor>,
+}
+
+/// `run --poll-floor`: over what a selection's floor of polls `P_max` is taken, in place of the
+/// selection's largest baseline polls.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PollFloor {
+    /// `corpus`: the largest baseline polls of the corpus's counting programs, every one read from
+    /// its stored result record; the run refuses, naming them, where a record is absent, and runs
+    /// no baseline of a program left out.
+    Corpus,
+    /// `N`: the floor stated.
+    Given(u64),
+}
+
+impl PollFloor {
+    /// The run document's `poll_floor_over` of a run with this option.
+    #[must_use]
+    pub const fn over(this: Option<Self>, selected: bool) -> &'static str {
+        match this {
+            Some(Self::Given(_)) => "given",
+            Some(Self::Corpus) => "corpus",
+            None if selected => "selection",
+            None => "corpus",
+        }
+    }
 }
 
 impl RunOptions {
@@ -639,6 +671,7 @@ impl Default for RunOptions {
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
         }
     }
 }

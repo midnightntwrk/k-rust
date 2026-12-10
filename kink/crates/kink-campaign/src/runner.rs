@@ -1854,6 +1854,10 @@ struct MutantRuns {
     /// Shareable immutable mutant preparations ([`PreparedMutant`]) that worker threads can reuse
     /// without re-compiling, re-internalizing, or re-running `DataFacts`/consistency.
     shared_loads: Vec<Arc<PreparedMutant>>,
+    /// Whether the session keeps the preparation of each mutant its own calls prepare in
+    /// `shared_loads`, across calls, until a call prepares another patch's
+    /// ([`BaselineSession::set_keep_prepared_mutants`]).
+    keep_prepared: bool,
     /// How many given loads the session's calls took in place of loading.
     loads_taken: usize,
     /// The outside stop of the session's mutant runs ([`BaselineSession::with_cancel`]).
@@ -2049,6 +2053,56 @@ impl MutantRuns {
         runtime.exclusions.definition_exclusion().is_none()
             && !runtime.data.as_ref().is_some_and(DataFacts::stack_stopped)
     }
+
+    /// The one way a session's preparation of a mutant ([`PreparedMutant`]) is found again: the
+    /// load of `key` the session holds whole (a lead's, adopted, or its admission's,
+    /// [`admit_mutant_session`]), taken from it, or else the runtime rebuilt from a shared
+    /// preparation of `key` (one the session keeps, [`BaselineSession::set_keep_prepared_mutants`],
+    /// or was given, [`BaselineSession::with_shared_mutant_loads`]). Before it, a session that
+    /// keeps its preparations drops every other patch's: it holds one mutant's at a time. The
+    /// flag is whether taking it counts toward `loads_taken`.
+    fn given(
+        &mut self,
+        campaign: &Campaign<'_>,
+        key: &MutantLoadKey,
+        solver: BackendOptions,
+    ) -> Option<(MutantSides, Withdrawal, bool)> {
+        if self.keep_prepared {
+            self.shared_loads.retain(|held| held.key.patch == key.patch);
+        }
+        if let Some(at) = self.loads.iter().position(|load| load.key == *key) {
+            let load = self.loads.remove(at);
+            return Some((load.sides, load.claims, load.count_as_taken));
+        }
+        let prepared = self
+            .shared_loads
+            .iter()
+            .find(|load| load.key == *key)
+            .cloned()?;
+        let sides = MutantSides::from_prepared(campaign, prepared, solver).ok()?;
+        let claims = sides
+            .prepared
+            .as_ref()
+            .expect("from_prepared keeps its prepared payload")
+            .claims
+            .clone();
+        Some((sides, claims, true))
+    }
+
+    /// The one way a session holds a mutant's preparation for its later calls and their forks:
+    /// where the session keeps its preparations ([`BaselineSession::set_keep_prepared_mutants`])
+    /// or is a fork's lead keeping its load ([`BaselineSession::with_mutant_load_kept`]), and the
+    /// load is shareable ([`Self::shareable`]), once per key.
+    fn share(&mut self, runtime: &Runtime, prepared: Option<&Arc<PreparedMutant>>) {
+        if !(self.keep_prepared || (self.keep && self.keep_load)) || !Self::shareable(runtime) {
+            return;
+        }
+        if let Some(prepared) = prepared
+            && !self.shared_loads.iter().any(|held| held.key == prepared.key)
+        {
+            self.shared_loads.push(Arc::clone(prepared));
+        }
+    }
 }
 
 /// A value run's request ([`observed_values`]): the channels whose elements' values the call's
@@ -2090,6 +2144,19 @@ impl<'v> BaselineSession<'v> {
     /// reuses read those must not ask for it. A fork ([`Self::fork`]) stores as its session does.
     pub const fn set_slim_store(&mut self) {
         self.slim = true;
+    }
+
+    /// Keeps the preparation of each mutant this session's calls prepare ([`PreparedMutant`]:
+    /// its claim-free compile, its backend's load, its data facts, its consistency check and its
+    /// exclusions, every one a function of the load key alone) across its calls, so that a later
+    /// call of the same patch, and every fork given it ([`Self::with_shared_mutant_loads`]),
+    /// builds its runtime from it instead of preparing the mutant again (kink-flow `run`, whose
+    /// search makes many calls of one mutant: its slices, its waived phase and the search under
+    /// its projections). Preparing another patch drops the loads of every other patch, so it holds
+    /// one mutant's at a time; [`Self::drop_mutant_loads`] drops them. A load whose runtime is not
+    /// shareable ([`MutantRuns::shareable`]) is never kept, as no fork is given one.
+    pub const fn set_keep_prepared_mutants(&mut self) {
+        self.mutants.keep_prepared = true;
     }
 
     /// This session reduced to what [`Self::adopt`] takes of it: its stored baseline runs and its
@@ -2224,6 +2291,17 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// Adds `loads` to the preparations this session holds, one per key (kink-flow `run`: a
+    /// lead's, so that the row's admission rebuilds its mutant from it instead of preparing it
+    /// again). The caller gives only loads inside k-rust's promise.
+    pub fn give_shared_mutant_loads(&mut self, loads: Vec<Arc<PreparedMutant>>) {
+        for load in loads {
+            if !self.mutants.shared_loads.iter().any(|held| held.key == load.key) {
+                self.mutants.shared_loads.push(load);
+            }
+        }
+    }
+
     /// How many given mutant loads this session's calls took in place of loading, since the
     /// last [`Self::clear_mutant_runs`].
     #[must_use]
@@ -2290,11 +2368,14 @@ impl<'v> BaselineSession<'v> {
         taken
     }
 
-    /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]).
+    /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]), and the loads
+    /// it holds but the preparations it keeps ([`Self::set_keep_prepared_mutants`]).
     pub fn clear_mutant_runs(&mut self) {
         self.mutants.runs.clear();
         self.mutants.loads.clear();
-        self.mutants.shared_loads.clear();
+        if !self.mutants.keep_prepared {
+            self.mutants.shared_loads.clear();
+        }
         self.mutants.loads_taken = 0;
     }
 
@@ -3092,29 +3173,7 @@ pub fn admit_mutant_session(
     let load_key = MutantLoadKey::of(campaign, patch, &setup.admission, options);
     let given = session
         .mutants
-        .loads
-        .iter()
-        .position(|load| load.key == load_key)
-        .map(|at| {
-            let load = session.mutants.loads.remove(at);
-            (load.sides, load.claims, load.count_as_taken)
-        })
-        .or_else(|| {
-            let prepared = session
-                .mutants
-                .shared_loads
-                .iter()
-                .find(|load| load.key == load_key)
-                .cloned()?;
-            let sides = MutantSides::from_prepared(campaign, prepared, setup.admission.solver).ok()?;
-            let claims = sides
-                .prepared
-                .as_ref()
-                .expect("from_prepared keeps its prepared payload")
-                .claims
-                .clone();
-            Some((sides, claims, true))
-        });
+        .given(campaign, &load_key, setup.admission.solver);
     let count_as_taken = given.as_ref().is_some_and(|(_, _, taken)| *taken);
     let given = given.map(|(sides, claims, _)| (sides, claims));
     match mutant_sides_given(
@@ -3132,18 +3191,8 @@ pub fn admit_mutant_session(
             let ground_witness = sides.ground_witness.clone();
             let prune_plan = sides.prune_plan.clone();
             let prepared = sides.prepared.clone();
+            session.mutants.share(&sides.runtime, prepared.as_ref());
             if MutantRuns::shareable(&sides.runtime) {
-                if session.mutants.keep
-                    && session.mutants.keep_load
-                    && let Some(prepared) = prepared.as_ref()
-                    && !session
-                        .mutants
-                        .shared_loads
-                        .iter()
-                        .any(|held| held.key == load_key)
-                {
-                    session.mutants.shared_loads.push(Arc::clone(prepared));
-                }
                 if !session
                     .mutants
                     .loads
@@ -3589,11 +3638,19 @@ fn run_campaign_session(
             );
         }
         stage_log::note(campaign, stage_log::Stage::Mutant(index));
-        let identity = mutant_identity(
-            campaign.validator.baseline(),
-            &candidate.patch,
-            &admission.support,
-        );
+        // A mutant's identity is read only to find an earlier candidate of the call it equals
+        // (`same_as`), so a call of one candidate (kink-flow `run`'s, every one of its `--jobs`
+        // jobs) leaves it uncomputed: applying the patch twice and hashing both definitions
+        // costs about as much as a short run.
+        let identity = (candidates.len() > 1)
+            .then(|| {
+                mutant_identity(
+                    campaign.validator.baseline(),
+                    &candidate.patch,
+                    &admission.support,
+                )
+            })
+            .flatten();
         let same_as = identity.as_ref().and_then(|identity| {
             identities
                 .iter()
@@ -4539,29 +4596,7 @@ fn run_mutant(
     mutants: &mut MutantRuns,
 ) -> MutantExecution {
     let load_key = MutantLoadKey::of(campaign, patch, admission, options);
-    let given = mutants
-        .loads
-        .iter()
-        .position(|load| load.key == load_key)
-        .map(|at| {
-            let load = mutants.loads.remove(at);
-            (load.sides, load.claims, load.count_as_taken)
-        })
-        .or_else(|| {
-            let prepared = mutants
-                .shared_loads
-                .iter()
-                .find(|load| load.key == load_key)
-                .cloned()?;
-            let sides = MutantSides::from_prepared(campaign, prepared, admission.solver).ok()?;
-            let claims = sides
-                .prepared
-                .as_ref()
-                .expect("from_prepared keeps its prepared payload")
-                .claims
-                .clone();
-            Some((sides, claims, true))
-        });
+    let given = mutants.given(campaign, &load_key, admission.solver);
     if given.as_ref().is_some_and(|(_, _, taken)| *taken) {
         mutants.loads_taken += 1;
     }
@@ -4635,12 +4670,8 @@ fn run_mutant(
                 observations,
                 mutants,
             );
+            mutants.share(&sides.runtime, sides.prepared.as_ref());
             if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
-                if let Some(prepared) = sides.prepared.clone()
-                    && !mutants.shared_loads.iter().any(|held| held.key == load_key)
-                {
-                    mutants.shared_loads.push(prepared);
-                }
                 mutants.loads.push(StoredLoad {
                     key: load_key,
                     sides,
@@ -13417,6 +13448,30 @@ mod tests {
                             );
                             assert_eq!(run, serial, "{case}");
                         }
+                        // A session that keeps its preparations prepares the mutant on its first
+                        // call alone: its next call of the patch builds its runtime from the kept
+                        // preparation, and runs as the first did.
+                        let mut session = BaselineSession::new(&validator);
+                        session.set_keep_prepared_mutants();
+                        let first =
+                            run_campaign_multi_with(&campaign, &generations, &options, &mut session)
+                                .unwrap();
+                        assert_eq!(session.mutant_loads_taken(), 0);
+                        assert_eq!(first, serial, "{schedule:?}: the preparing call");
+                        session.clear_mutant_runs();
+                        assert!(session.holds_mutant_load(), "{schedule:?}: the preparation is kept");
+                        let start = stage_log::LOG.lock().unwrap().len();
+                        let again =
+                            run_campaign_multi_with(&campaign, &generations, &options, &mut session)
+                                .unwrap();
+                        assert_eq!(session.mutant_loads_taken(), 1, "{schedule:?}");
+                        assert!(
+                            !mutant_stages(start)
+                                .iter()
+                                .any(|stage| matches!(stage, Stage::Backend | Stage::Consistency)),
+                            "{schedule:?}: the kept preparation is neither loaded nor checked again"
+                        );
+                        assert_eq!(again, serial, "{schedule:?}: the call on the kept preparation");
                     }
                 })
                 .unwrap()

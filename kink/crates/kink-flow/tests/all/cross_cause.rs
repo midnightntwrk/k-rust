@@ -44,6 +44,7 @@ fn only_cause(manifest: &Path, mutations: &Path) -> String {
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),

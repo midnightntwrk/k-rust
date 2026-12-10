@@ -819,10 +819,8 @@ impl Search<'_, '_> {
         if !stack_stopped
             && let Some(lead) = &self.lead
         {
-            let shared = lead.session.shared_mutant_loads();
-            if !shared.is_empty() {
-                self.runner.push_shared_mutant_loads(shared);
-            }
+            self.runner
+                .give_shared_mutant_loads(lead.session.shared_mutant_loads());
         }
         // If the lead's post-pruning order became empty (every program in the lead was pruned),
         // we have already adopted its prepared mutant load above and no call will adopt its runs.
@@ -834,28 +832,16 @@ impl Search<'_, '_> {
             self.consume_lead_without_call();
         }
         let options = self.call_options();
-        let admitted = self
-            .runner
+        // The admission's preparation serves the row's call and every `--jobs` job of it, which
+        // rebuild their runtime from it in place of loading the mutant again (a load per job
+        // made the first call of a pruned run several times slower; AGREEPRUNE2 item 4): the
+        // runner's session keeps it (`BaselineRunner::keep_prepared_mutants`) until the row ends.
+        self.runner
             .admit_mutant(generation, &options)
             .map_err(|failure| CorpusError {
                 reason: "campaign-refused".into(),
                 detail: format!("the campaign runner refused mutant admission: {failure}"),
-            })?;
-        // The admission's load serves the row's call and every `--jobs` job of it, which adopt a
-        // shared load of the same key in place of loading the mutant again (a load per job made
-        // the first call of a pruned run several times slower; AGREEPRUNE2 item 4). The session
-        // drops it with the row's other loads. A test that stops loads on the stack shares none,
-        // as it adopts no lead's.
-        if !stack_stopped
-            && let kink_campaign::AdmittedMutant::Admitted {
-                prepared: Some(prepared),
-                ..
-            } = &admitted
-        {
-            self.runner
-                .push_shared_mutant_loads(vec![std::sync::Arc::clone(prepared)]);
-        }
-        Ok(admitted)
+            })
     }
 
     /// Drops a work-ahead lead that is no longer needed because all programs were pruned or the
@@ -1575,6 +1561,8 @@ impl Search<'_, '_> {
         mutation: &Mutation,
         resolution: &Result<ResolvedMutation, InvalidMutation>,
     ) -> (Value, bool) {
+        // The last mutation's preparation, kept across its calls, serves none of this one's.
+        self.runner.drop_mutant_loads();
         let mut row = Map::new();
         row.insert("id".into(), json!(mutation.id));
         // The row's `note` is the mutation's misunderstanding (its key keeps the run schema).
@@ -1771,7 +1759,9 @@ impl<'a> Search<'a, '_> {
             // so the rest is spread over the pool as soon as the call's order is known.
             None => {
                 let all = (0..order.len()).collect::<Vec<_>>();
-                // The lead adopts the admission's load as the rest jobs do.
+                // The mutant's load its admission made, and the preparation an earlier call of it
+                // kept, if any, so that the lead builds its runtime from one as the rest jobs do,
+                // instead of preparing the mutant again.
                 let lead_session = self
                     .runner
                     .fork_session(&ids)
