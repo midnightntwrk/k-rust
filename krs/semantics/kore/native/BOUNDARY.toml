@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1595; inside 884, outside 443, unjudged 268.
+# Programs: 1596; inside 885, outside 443, unjudged 268.
 
 checker = "kompileBoundary slice 3, errata matched as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS from main 2b549af754; inside is an upper bound until the checker is complete) and the start's freeVariables"
 
@@ -8271,6 +8271,10 @@ reasons = [
 
 [[program]]
 id = "native/controls/c5901-krules-t356-make-in-range-unwritable"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5902-krules-t770-unclosed-function-value"
 verdict = "inside"
 
 [[program]]
