@@ -376,6 +376,50 @@ fn try_killer_runs_hinted_program_first_without_mutating_lock_and_falls_back_on_
     assert_eq!(bad_prog["options"]["outcome"], "refused", "{bad_prog:#}");
 }
 
+/// A preferred killer (`--try` or locked killer) that executes live and does not kill is NOT
+/// executed a second time in the canonical call, while its outcome still enters Step 5's folded
+/// report and the outcome cache.
+#[test]
+fn non_killing_preferred_killer_is_not_rerun_in_canonical_call() {
+    let manifest = calc("try-dedup", &CALC);
+    let lock = lock_of(&manifest);
+    fs::write(&lock, lock_with(&[("add-swaps-operands", "add")])).unwrap();
+    let (doc, ok) = run_as(
+        &manifest,
+        "MUTATIONS.toml",
+        &RunOptions {
+            only: vec!["add-swaps-operands".to_owned()],
+            ..options(Some(&lock))
+        },
+        RunMode::Search,
+    );
+    assert!(ok, "{doc:#}");
+    let survived = row(&doc, "add-swaps-operands");
+    assert_eq!(survived["status"], "survived", "{survived:#}");
+    // `add` ran live in Tier 2 and agreed; `kill_slices` runs only `nested` and `inline`,
+    // never running `add` a second time.
+    assert_eq!(
+        calls(&doc, "add-swaps-operands"),
+        vec![vec!["add"], vec!["nested", "inline"]],
+        "{survived:#}"
+    );
+    assert_eq!(survived["killer_change"], "no-longer-kills", "{survived:#}");
+    let executed_programs: Vec<&str> = survived["executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["program"].as_str())
+        .collect();
+    assert_eq!(
+        executed_programs
+            .iter()
+            .filter(|&&p| p == "add")
+            .count(),
+        1,
+        "add must appear once in executed: {survived:#}"
+    );
+}
+
 /// The parser: `--lock FILE` once, `--locked` once and only with `--lock`.
 #[test]
 fn the_lock_options_parse() {

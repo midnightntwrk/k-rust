@@ -1416,10 +1416,12 @@ note = "right-hand side"
             verdicts(&stale),
             expect(&[("countdown-escapes", "timeout", None, false)])
         );
-        // `twice` never reaches the edited rule: agreement pruning proves it agrees with no run.
+        // `countdown` was already executed live in Tier 2 (timed out), and `twice` never reaches
+        // the edited rule (pruned), so no duplicate canonical call runs and Step 5 preserves the
+        // Tier 2 timeout.
         assert_eq!(
             calls(&stale, "countdown-escapes"),
-            vec![strings(&["countdown"]), strings(&["countdown"])]
+            vec![strings(&["countdown"])]
         );
         assert!(killers(&manifest, &stale).is_empty());
 
@@ -1477,10 +1479,7 @@ note = "right-hand side"
         );
         assert_eq!(
             calls(&fourth, "countdown-escapes"),
-            vec![
-                strings(&["countdown"]),
-                strings(&["countdown", "countdown-one"])
-            ]
+            vec![strings(&["countdown"]), strings(&["countdown-one"])]
         );
         assert_eq!(
             mutation(&fourth, "countdown-escapes")["killer_change"],
@@ -1597,7 +1596,7 @@ note = "right-hand side"
         );
         assert_eq!(
             calls(&second, "add-swaps-operands"),
-            vec![strings(&["add"]), strings(&["add", "nested", "inline"])]
+            vec![strings(&["add"]), strings(&["nested", "inline"])]
         );
         for id in ["add-becomes-sub", "add-swaps-operands"] {
             assert_eq!(

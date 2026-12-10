@@ -290,6 +290,12 @@ impl KinkOutcome {
         self.status = status;
         self
     }
+
+    fn json_owned(mut self, document: Value, status: u8) -> Self {
+        self.stdout = format!("{}\n", kink_flow::report::render_owned(document)).into_bytes();
+        self.status = status;
+        self
+    }
 }
 
 /// Run one `krs kink` command, recording its stages' timings in `measurement`.
@@ -510,7 +516,7 @@ fn selection_refused(
                 .and_then(|(files, options)| FlowCommand::parse(verb.as_str(), files, &options))
             {
                 let document = refused(&command, "krs-build", "krs-refused", &detail);
-                finish(outcome, &document, EXIT_UNASKED, command.output())
+                finish(outcome, document, EXIT_UNASKED, command.output())
             } else {
                 let document = refused_document(
                     verb.manifest_refused(&ManifestError::new("", &detail)),
@@ -662,12 +668,12 @@ fn flow_command(
         Ok(declared) => declared,
         Err(CorpusRefusal::Manifest(error)) => {
             let document = command.manifest_refused(&error);
-            return finish(outcome, &document, EXIT_UNASKED, output);
+            return finish(outcome, document, EXIT_UNASKED, output);
         }
         // Another definition's flow: nothing is built, and no file of the corpus is written.
         Err(CorpusRefusal::OtherDefinition(detail)) => {
             let document = refused(&command, "definition", ANOTHER_DEFINITION, &detail);
-            return finish(outcome, &document, EXIT_UNASKED, output);
+            return finish(outcome, document, EXIT_UNASKED, output);
         }
     };
     let name = paths.selected.name();
@@ -682,7 +688,7 @@ fn flow_command(
         } else {
             EXIT_UNASKED
         };
-        return finish(outcome, &document, status, output);
+        return finish(outcome, document, status, output);
     }
     let retain = needs_lowering_for_mutations(&command);
     tell_progress(&command, "run: building the package and emitting its K");
@@ -699,7 +705,7 @@ fn flow_command(
                     &krs_refused_detail(&error),
                 );
                 outcome.error = Some(error);
-                return finish(outcome, &document, EXIT_UNASKED, output);
+                return finish(outcome, document, EXIT_UNASKED, output);
             }
         };
     let definition_path = corpus.join(DEFINITION_FILE);
@@ -716,7 +722,7 @@ fn flow_command(
                 error.reason(),
                 &error.detail(&shown),
             );
-            return finish(outcome, &document, EXIT_UNASKED, output);
+            return finish(outcome, document, EXIT_UNASKED, output);
         }
     };
     if status == DefinitionStatus::Stale {
@@ -727,7 +733,7 @@ fn flow_command(
             &stale_detail(&shown, "--locked", &spelling),
         );
         document["definition"] = emit::definition_value(&shown, status, &name);
-        return finish(outcome, &document, EXIT_UNASKED, output);
+        return finish(outcome, document, EXIT_UNASKED, output);
     }
     let definition = emit::definition_value(&shown, status, &name);
     let observers = render::Observers::new(selection_request(request), outcome.sources.clone());
@@ -1102,7 +1108,7 @@ fn run_flow(
         Ok(bound) => bound,
         Err(mut document) => {
             document["definition"] = definition;
-            return finish(outcome, &document, EXIT_UNASKED, output);
+            return finish(outcome, document, EXIT_UNASKED, output);
         }
     };
     resolve_rule(&mut command, emitted);
@@ -1165,7 +1171,7 @@ fn run_flow(
         Ok(result) => result,
         Err(panicked) => return flow_refused(outcome, &panicked),
     };
-    finish(outcome, &document, status_code, output)
+    finish(outcome, document, status_code, output)
 }
 
 fn flow_refused(mut outcome: KinkOutcome, note: &str) -> KinkOutcome {
@@ -1185,7 +1191,7 @@ fn checked_outcome(
     match checked {
         Ok((mut document, status_code)) => {
             document["definition"] = definition;
-            finish(outcome, &document, status_code, output)
+            finish(outcome, document, status_code, output)
         }
         Err(note) => {
             outcome.notes.push(note.into());
@@ -2043,41 +2049,45 @@ fn refused_document(mut document: Value, stage: &str, reason: &str, detail: &str
 /// Print `document` as `output` asks, with kink-flow's exit status `status`.
 fn finish(
     mut outcome: KinkOutcome,
-    document: &Value,
+    mut document: Value,
     status: u8,
     output: OutputFormat,
 ) -> KinkOutcome {
     // A lock `--locked` found stale: what would change, one line each, whatever the output; then
     // a record of an implementation's answer `--locked` found missing, or that cannot be written.
     outcome.notes.extend(
-        kink_flow::lock::stale_lines(document)
+        kink_flow::lock::stale_lines(&document)
             .into_iter()
-            .chain(kink_flow::answer_records::record_lines(document))
+            .chain(kink_flow::answer_records::record_lines(&document))
             .map(|line| format!("krs kink: {line}")),
     );
     // What of the lock rests on a run the clock stopped, and each entry it kept unverified.
     outcome.notes.extend(
-        kink_flow::clock::clock_lines(document)
+        kink_flow::clock::clock_lines(&document)
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );
     // A mutation's expectation the run does not meet, or cannot confirm: one line each.
     outcome.notes.extend(
-        kink_flow::report::expectation_lines(document)
+        kink_flow::report::expectation_lines(&document)
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );
     // A kill whose premise a claim found contradicted past its point denies: one line each.
     outcome.notes.extend(
-        kink_flow::report::contradicted_later_lines(document)
+        kink_flow::report::contradicted_later_lines(&document)
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );
     match output {
-        OutputFormat::Json => outcome.json(document, status),
-        OutputFormat::Text => match kink_flow::cli::text(document) {
+        OutputFormat::Json => outcome.json_owned(document, status),
+        OutputFormat::SummaryJson => {
+            kink_flow::coverage::compact(&mut document);
+            outcome.json_owned(document, status)
+        }
+        OutputFormat::Text => match kink_flow::cli::text(&document) {
             Ok(mut text) => {
-                text.extend(implementations::several_ends_line(document));
+                text.extend(implementations::several_ends_line(&document));
                 outcome.stdout = text.into_bytes();
                 outcome.status = status;
                 outcome
@@ -2088,10 +2098,10 @@ fn finish(
                 outcome
             }
         },
-        OutputFormat::Verdicts => match kink_flow::verdicts(document) {
+        OutputFormat::Verdicts => match kink_flow::verdicts(&document) {
             Ok(text) => {
                 outcome.notes.extend(
-                    kink_flow::verdicts::refusal_details(document)
+                    kink_flow::verdicts::refusal_details(&document)
                         .into_iter()
                         .map(|detail| format!("krs kink: {detail}")),
                 );
