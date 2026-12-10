@@ -1100,6 +1100,14 @@ status = "decided"
 lean = "KCore follows the default. rmConcat writes the canonical entries, with touching intervals of one value merged (Hooks.lean:775-778; rmMerge and rmCanon, 717-727), so the two writings are one value."
 
 [[parameter]]
+name = "rangemap-foreign-range-results"
+entry = "kk:t850-rangemap-foreign-range-results"
+default = "rest"
+reason = '''At a Range element no production of K's text builds, r|->, the update and the removal (RANGEMAP.elementRng, updateRng, removeRng) are hooked functions whose sentences speak of the keys a range holds (domains.md:521-522, 564-566, 574-576), and K's text states no key of such an element (kk:t761-library-constructor-sorts (5)); so no sentence states a value there or its absence, and the declarations, function and not total, bound each application to at most one value (kk:t850-rangemap-foreign-range-results (2)-(4)). A K user cannot build such an element from K's own Range and can rely neither on a range map nor on its absence there, which is what rest leaves to each interpretation, as row random-and-uuid-results decides t468's point and rows kreflection-sort-getsymbol-results and string-category-results decide it at their hooks. closure-none would read a domain into "The range of keys is on the left" that the sentence does not state (kk:t850-rangemap-foreign-range-results (5)), and any-member would promise a range map at an argument whose keys no sentence gives.'''
+status = "decided"
+lean = "Not established: recorded by T469R5 (DEEPREVIEW Q26, option (b)) without a reading of KCore's Lean at a Range element no production builds. rest excludes no interpretation's outcome there."
+
+[[parameter]]
 name = "float-literal-forms"
 entry = "kk:t90-float-literal-forms"
 point = "literal-forms"

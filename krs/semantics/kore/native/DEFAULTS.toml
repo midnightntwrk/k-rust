@@ -580,6 +580,20 @@ parameter = "string-category-results"
 reading = "kk:t793-string-category-results#rest"
 labels = ["KORE-NATIVE.t793-string-category-rest"]
 
+# kore.k section 12 (d), rmExist and rmForeignAt: t468's point at r|->, updateRng and removeRng at a
+# Range element no production builds, which kk:t850-rangemap-foreign-range-results takes (k-rust-a8's
+# ruling of 2026-12-11 on DEEPREVIEW Q26, option (b); lane T469R5). Where the symbol that reads such a
+# range has no existence basis, the application is the residual of unknown definedness (rest). The two
+# rules carried t468's labels before (t468-range-foreign-rest, t468-range-foreign-rest-at); the existence
+# basis read beside them (rule t465-range-foreign-unnamed) is t465's, not this row's. Alternatives:
+# closure-none and any-member have no mutation yet (READINGS-BASELINE.toml); c5795, whose end holds
+# under every reading of the point, tells none of them apart.
+[[default]]
+entry = "kk:t850-rangemap-foreign-range-results"
+parameter = "rangemap-foreign-range-results"
+reading = "kk:t850-rangemap-foreign-range-results#rest"
+labels = ["KORE-NATIVE.t850-range-foreign-rest", "KORE-NATIVE.t850-range-foreign-rest-at"]
+
 [[default]]
 entry = "kk:t741-kreflection-unparsekore"
 parameter = "unparsekore-results"

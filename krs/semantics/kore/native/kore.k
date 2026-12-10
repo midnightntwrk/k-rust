@@ -24795,8 +24795,11 @@ module KORE-NATIVE
   // their operations "at every argument at which K's text states its value, and nothing else"
   // (kk:t405-hook-attribute A), and K's text states RANGEMAP's values only at ranges [ a , b )
   // (kk:t565-rangemap-lookup-update), so no sentence states a value of the hook that reads it, and
-  // whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided
-  // rest: no value or one, each interpretation's. Existence holds only on a basis that reaches the text
+  // whether it has one is kk:t468-rand-uuid-results's point, which kk:t850-rangemap-foreign-range-results
+  // takes at r|->, updateRng and removeRng (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q26, option
+  // (b): their sentences speak of a range's keys, and K's text states none of such an element), decided
+  // rest by its row rangemap-foreign-range-results: no value or one, each interpretation's. removeAll
+  // at a Set holding such an element is read by the same rules; t850 (6) leaves it out of its scope. Existence holds only on a basis that reaches the text
   // (rmExists): a written one-value fact of the symbol (oneValueWhy, bases (a) and (d)) or the
   // declaration's function{}() and total{}() together (basis (e), kk:t465-total-with-function, read on
   // the attribute strings whether or not a hook is present). The marker evRangeForeign carries "every
@@ -24813,11 +24816,11 @@ module KORE-NATIVE
   rule rmExists(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool (fnAttr(At, F) andBool symHas(At, F, #token("total", "KoreId")))
   syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]
-  rule [t468-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
+  rule [t850-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
   rule rmExist(_, D) => D [owise]
   syntax EvRes ::= rmForeignAt(Bool, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis, the answer
   rule [t465-range-foreign-unnamed]: rmForeignAt(true, evRangeForeign) => evRangeUnnamed
-  rule [t468-range-foreign-rest-at]: rmForeignAt(false, evRangeForeign) => evRangeRest
+  rule [t850-range-foreign-rest-at]: rmForeignAt(false, evRangeForeign) => evRangeRest
   rule rmForeignAt(_, E) => E [owise]
   // Two stops met: a rest marker beside one whose hooks all have a basis is rest (the whole has no
   // stated existence); any other pair as worseEv ranks it.

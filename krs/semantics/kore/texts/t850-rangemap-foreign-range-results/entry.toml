@@ -1,0 +1,116 @@
+id = "t850-rangemap-foreign-range-results"
+kind = "text"
+family = "collections"
+subject = '''Whether r|-> (RANGEMAP.elementRng), the update M [ R <- V ] (RANGEMAP.updateRng) and the removal M [ R <- undef ] (RANGEMAP.removeRng), each function and not total, have a value at a Range element no production of K's text builds, as j(1) where j is a constructor of Range of the text's own; here elem(j(1), 1), M [ j(1) <- 1 ] and M [ j(1) <- undef ]. That K's text states no element of Range beyond its one production, and no no-junk, is kk:t761-library-constructor-sorts (5)'s; which entry takes the point is DEEPREVIEW Q26's (k-rust-a8, 2026-12-11, option (b)).'''
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t761-library-constructor-sorts", "kk:t469-rangemap-element-choice-writings", "kk:t565-rangemap-lookup-update"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:525, 569, 579 (K 7.1.337)", quote = '''  syntax RangeMap ::= Range "r|->" KItem                      [function, hook(RANGEMAP.elementRng), symbol(_r|->_), injective]
+  syntax RangeMap ::= RangeMap "[" keyRange: Range "<-" value: KItem "]"           [function, symbol(RangeMap:update), hook(RANGEMAP.updateRng), prefer]
+  syntax RangeMap ::= RangeMap "[" Range "<-" "undef" "]"     [function, hook(RANGEMAP.removeRng), symbol(_r[_<-undef])]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md.
+(1) The Range elements K's text states. Range has one building production, "[" KItem "," KItem ")" (491), and its element [A, B) holds the keys K with A <= K < B (488; kk:t469-rangemap-element-choice-writings (1)). No sentence of K's text names a further element of Range or says that every element is built by that production, so an element no production builds, as j(1) where a text declares j a constructor of Range of its own, is unstated (kk:t761-library-constructor-sorts (5), settled): it exists in some model of every text, and K's text states no key that it holds.
+(2) What the three hooks' sentences speak of. An element "is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right" (521-522); the update inserts "a range/value pair" and updates the ranges adjacent to or overlapping with "the range to be inserted" (564-566); the removal removes "a range/value pair", and "If all or any part of the range is present in the range map, it will be removed" (574-576). Each sentence's subject is the keys a range holds: the element binds them, the update binds them and adjusts the ranges beside or over them, the removal unbinds them. At j(1) K's text states no key, so none of the three sentences reaches an application whose Range argument is j(1): none states a value there, and none states that there is none. It is not of the second kind of kk:t405-hook-attribute B (a stated absence): the sentences speak of the range's keys and name no argument at which the operation has no value, and domains.md:14-17, that some functions are not defined on all inputs and the behaviour on such an input is undefined, states no value and excludes none (kk:t405-hook-attribute reason (5), its third kind). So each hook states nothing at such an argument (kk:t405-hook-attribute A, B), and its convention adds no sentence there ([ruling.kore] (2)).
+(3) What the declarations state. Each is function and not total (525, 569, 579): function states at most one value (user_manual.md:540-544), and total is absent, so no declaration states that a value exists (user_manual.md:546-548). So in each model each application at such an argument is one range map or nothing, the same at every occurrence at one argument. r|->'s injective{}() states its injectivity there as everywhere (kk:t469-rangemap-element-choice-writings, row rangemap-element-injective, under rule 5), which bears on which range map an application is where it has one, not on whether it has one.
+What the text does not determine.
+(4) So at a Range element no production builds, r|->, the update and the removal are applications of hooked functions, not total, at which no sentence states a value and no sentence states one value. Whether such an application has a value is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID, and which kk:t792-kreflection-sort-getsymbol and kk:t793-string-category-results take at further hooks; kk:t405-hook-attribute (14) routes there a hook K's text describes nowhere, and the hooks here are described, but not at these arguments, which per hook is this entry's judgment (kk:t405-hook-attribute B: "The per-hook points stay in their own entries"; DEEPREVIEW Q26, k-rust-a8, 2026-12-11). The readings are taken over: closure-none, no value at any such argument; any-member, one range map at each, the same at every occurrence, unnamed; rest, either per interpretation. Under none of them is a range map named.
+(5) The step most open to reversal is (2)'s, that "The range of keys is on the left" states no domain. Read as a stated domain, the sentences would state that the operations have no value at a Range element that gives no key set, closure-none's answer by a sentence, as kk:t806-rangemap-non-int-arguments (3) judges at a pair one of whose bounds is no Int, and this entry would be settled at none.
+(6) Scope: the three hooks at a Range argument no production builds, at the signatures kk:t405-hook-attribute [ruling.kore] (2) covers. A Range place holding a function's application or another hooked symbol, whose element may be a range the text states, is not this entry's. The entry has no [ruling.kore]. Read: domains.md 10-18, 484-531 and 560-580.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:491 (K 7.1.337)"
+quote = '''  syntax Range ::= "[" KItem "," KItem ")"    [symbol(RangeMap:Range)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-525 (K 7.1.337)"
+quote = '''An element of a `RangeMap` is constructed via the `r|->` operator. The range
+of keys is on the left, and the value is on the right.
+
+```k
+  syntax RangeMap ::= Range "r|->" KItem                      [function, hook(RANGEMAP.elementRng), symbol(_r|->_), injective]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:564-569 (K 7.1.337)"
+quote = '''You can insert a range/value pair into a `RangeMap` in O(log(N)) time (where N
+is the size of the `RangeMap`). Any ranges adjacent to or overlapping with the
+range to be inserted will be updated accordingly.
+
+```k
+  syntax RangeMap ::= RangeMap "[" keyRange: Range "<-" value: KItem "]"           [function, symbol(RangeMap:update), hook(RANGEMAP.updateRng), prefer]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:574-579 (K 7.1.337)"
+quote = '''You can remove a range/value pair from a `RangeMap` in O(log(N)) time (where N
+is the size of the `RangeMap`). If all or any part of the range is present in
+the range map, it will be removed.
+
+```k
+  syntax RangeMap ::= RangeMap "[" Range "<-" "undef" "]"     [function, hook(RANGEMAP.removeRng), symbol(_r[_<-undef])]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = '''Note that some functions in the K prelude functions are not total, that is,
+they are not defined on all possible input values. When you invoke such a
+function on an undefined input, the behavior is undefined.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[reading]]
+name = "closure-none"
+statement = "r|->, the update and the removal have no value at a Range element no production builds, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "elem(j(1), 1), M [ j(1) <- 1 ] and M [ j(1) <- undef ] denote nothing."
+consequence = "A rule whose right side applies one of them at such an element gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "r|->, the update and the removal have one range map each at each argument whose Range is an element no production builds, the same at every occurrence, which the text does not name."
+answer = "elem(j(1), 1), M [ j(1) <- 1 ] and M [ j(1) <- undef ] are each some range map, none named; elem(j(1), 1) is apart from every element of r|-> at another argument (r|->'s injectivity, row rangemap-element-injective)."
+consequence = "A rule whose right side applies one of them at such an element has a successor holding a range map the text does not determine."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation r|->, the update and the removal have no value or one range map at each argument whose Range is an element no production builds, the same at every occurrence, as that interpretation gives."
+answer = "elem(j(1), 1) is, per interpretation, nothing or one range map; and so M [ j(1) <- 1 ] and M [ j(1) <- undef ]."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no range map is ever named at such an element."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at three hooks of RANGEMAP at one kind of argument, as kk:t792-kreflection-sort-getsymbol's and kk:t793-string-category-results's are at theirs, and it is decided by this entry's own registry row, rangemap-foreign-range-results, with the outcome random-and-uuid-results gives t468's point. None of the three hooks is impure or depends on a world."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k reads a range written with a constructor of the text's own (rule t761-range-foreign-element, lane COLLRESID3) and answers this point's default at the rules t850-range-foreign-rest and t850-range-foreign-rest-at (kore.k section 12 (d), rmExist and rmForeignAt): where the symbol that reads the range has no existence basis (a written one-value fact, or function{}() with total{}()), the application is the residual of unknown definedness, rest's. Before T469R5 the two rules carried t468's labels (t468-range-foreign-rest, t468-range-foreign-rest-at). The same rules read removeAll at a Set holding such an element, which (6) leaves out of this entry's scope. native/controls/c5795-n3s4-t469-nonpair-range-element meets the point at elem(j(1), 1)."
+
+[default]
+parameter = "rangemap-foreign-range-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At a Range element no production of K's text builds, r|->, the update and the removal (RANGEMAP.elementRng, updateRng, removeRng) are hooked functions whose sentences speak of the keys a range holds (domains.md:521-522, 564-566, 574-576), and K's text states no key of such an element (kk:t761-library-constructor-sorts (5)); so no sentence states a value there or its absence, and the declarations, function and not total, bound each application to at most one value (kk:t850-rangemap-foreign-range-results (2)-(4)). A K user cannot build such an element from K's own Range and can rely neither on a range map nor on its absence there, which is what rest leaves to each interpretation, as row random-and-uuid-results decides t468's point and rows kreflection-sort-getsymbol-results and string-category-results decide it at their hooks. closure-none would read a domain into "The range of keys is on the left" that the sentence does not state (kk:t850-rangemap-foreign-range-results (5)), and any-member would promise a range map at an argument whose keys no sentence gives.'''
+
+[rules]
+hook = ["RANGEMAP.elementRng", "RANGEMAP.updateRng", "RANGEMAP.removeRng"]

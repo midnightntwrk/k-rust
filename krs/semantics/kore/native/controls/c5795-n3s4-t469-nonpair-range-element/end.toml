@@ -18,11 +18,14 @@ it is the range map binding the key 0 to 1 ((1)). E is r|-> at j(1), a Range ele
 K's text builds (kk:t761-library-constructor-sorts (5), settled): K's text states RANGEMAP's values only
 at ranges [a, b) (kk:t565-rangemap-lookup-update), the hook gives its operation at every argument at
 which K's text states its value and nothing else (kk:t405-hook-attribute A), so no sentence states E's
-value, and whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)),
-decided rest (row random-and-uuid-results): no value or one, each interpretation's. elem is declared
-function{}() alone, so no sentence gives E a value either (no total{}(), no one-value axiom). Which
-entry decides E's definedness, and how, is DEEPREVIEW Q26's question, unruled; this end is argued so
-that it holds whether E has a value or none, and function{}() gives E at most one.
+value: r|->'s sentence speaks of "the range of keys" on the left (domains.md:521-522), and K's text
+states no key of j(1), so it states neither a value of E nor its absence. Whether E has one is
+kk:t468-rand-uuid-results's point, which kk:t850-rangemap-foreign-range-results takes at r|->, updateRng
+and removeRng at a Range element no production builds (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW
+Q26, option (b)), decided rest by its row rangemap-foreign-range-results: no value or one, each
+interpretation's. elem is declared function{}() alone, so no sentence gives E a value either (no
+total{}(), no one-value axiom), and function{}() gives E at most one. This end is argued so that it
+holds whether E has a value or none.
 The point. Whether E and m1 share an element is what g(X, X) asks at the start (X met twice,
 kk:t17-nonlinear). t469's decided default injectivity-unless-equated (row rangemap-element-injective)
 withholds the attribute's injectivity only at rule 5's named patterns (k-rust-a8, 2026-12-09, Q23: a
@@ -41,17 +44,18 @@ only where some element X denotes is both E's and m1's (g one way, its written a
 none, so no rule applies to the start, and no other rule exists: the start is final
 (kk:t06-final-configuration) and the end is {g(E, m1)}. Where E has no value, g(E, m1) denotes nothing
 (g is strict), and so does that final: the end is {g(E, m1)} in every model, whether E has a value or
-not, so it rests on no reading of E's definedness (t468's or what Q26 rules); defaults below names
-t468's decided rest because the strict end is open on t468.
+not, so it rests on no reading of t850's point; defaults below names t850's decided rest because the
+strict end is open on t850.
 The strict end. Under injective-gloss the end is t423's conditioned pair (kk:t423-unstated-fact-conditional-end
 (6)(ii)): where g(E, m1) is within \exists X. g(X, X), b under \ceil(\and(g(E, m1), \exists X. g(X, X)))
 (W2), and g(E, m1) cut by the left side, \and(g(E, m1), \not(\exists X. g(X, X))) (W1); in a model where
 E = m1 the first holds b and the second nothing, so it differs from {g(E, m1)} by meaning (SCHEMA.md
-2.3; a8's Q10, ends compare by meaning). The end is open on t469, and on t468, which decides whether E
-has a value (closure-none: none; any-member: one; rest: either, per interpretation), pending Q26, which
-asks which entry decides E's definedness at a foreign Range element; under each reading of t469 the
-finals above hold whichever way E's definedness goes, so t468 parts no end argued here, and it stays
-named until Q26 rules. Before T469R5 this control was argued under t469's earlier criterion, which had
+2.3; a8's Q10, ends compare by meaning). The end is open on t469, and on t850, which decides whether E
+has a value (closure-none: none; any-member: one; rest: either, per interpretation); under each
+reading of t469 the finals above hold whichever way E's definedness goes (under closure-none they denote
+nothing), so t850 parts no end argued here, and it is named as the point E's definedness is. Before Q26 the strict end named
+kk:t468-rand-uuid-results in t850's place, through kk:t405-hook-attribute (14), whose scope is a hook
+no sentence describes; r|-> is described, though not at j(1). Before T469R5 this control was argued under t469's earlier criterion, which had
 the attribute state nothing beyond the hook's equations (the gloss's end was then the default end);
 that criterion is withdrawn.
 What kore.k reaches. The matcher compares X's two values E and m1: one head, elem, whose one-way fact
@@ -73,10 +77,10 @@ kore.k here: the matcher decides apart, and no split is asked.
 '''
 
 [[end]]
-open = ["kk:t469-rangemap-element-choice-writings", "kk:t468-rand-uuid-results"]
+open = ["kk:t469-rangemap-element-choice-writings", "kk:t850-rangemap-foreign-range-results"]
 
 [default_end]
 finals = [
   '''Lblg{}(Lblelem{}(Lblj{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))''',
 ]
-defaults = { rangemap-element-injective = "injectivity-unless-equated", random-and-uuid-results = "rest" }
+defaults = { rangemap-element-injective = "injectivity-unless-equated", rangemap-foreign-range-results = "rest" }
