@@ -21,10 +21,14 @@ use serde_json::{Value, json};
 /// - `repairs`: each sentence set aside as a repair, `{module, sentence, entry}`: a registered
 ///   erratum's catalogue id, or `t493-same-head-anywhere`;
 /// - `scope`: the modules reached, in the order the text writes them;
-/// - `conventions`: `{subsortPairs, apartByT401}`, the injection facts the settled conventions
-///   alone state: the pairs of the written subsort relation, closed under transitivity
-///   (kk:t399-inj-coherence-convention, the injection one-to-one at each), and the pairs of a
-///   constructor-like symbol and a subsort of its sort stated apart (kk:t401-inj-ctor-distinct).
+/// - `conventions`: `{subsortPairs, apartByT401, t818}`, the facts conventions alone state: the
+///   pairs of the written subsort relation, closed under transitivity
+///   (kk:t399-inj-coherence-convention, the injection one-to-one at each), the pairs of a
+///   constructor-like symbol and a subsort of its sort stated apart (kk:t401-inj-ctor-distinct),
+///   and what kk:t818-kore-anywhere-apart's decided default (congruence-apart) states of
+///   evaluated anywhere symbols, `{apartByClass, apartByCongruence, oneWay}`: the pairs with a
+///   constructor or injected subsort apart by root class, those of one root class the
+///   congruence rules, and the symbols whose one way it rules.
 ///
 /// Each reason is `{module, sentence, clause, fact, form, symbols}`: `sentence` its index among
 /// the module's sentences from 0 (`null` only for `main-module-absent`), `clause` its name
@@ -59,6 +63,11 @@ pub fn kompile_boundary(text: &str, main_module: &str) -> Result<String, String>
         "conventions": {
             "subsortPairs": reading.subsort_pairs,
             "apartByT401": reading.apart_by_t401,
+            "t818": {
+                "apartByClass": reading.t818.apart_by_class,
+                "apartByCongruence": reading.t818.apart_by_congruence,
+                "oneWay": reading.t818.one_way,
+            },
         },
     })
     .to_string())

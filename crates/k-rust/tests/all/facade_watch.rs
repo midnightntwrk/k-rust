@@ -6,8 +6,8 @@
 
 use k_rust::{
     backend::{
-        Backend, BackendOptions, ExecuteRequest, ReadingModeArg, SearchPatternRequest,
-        SearchRequest,
+        Backend, BackendErrorKind, BackendOptions, ExecuteRequest, ReadingModeArg,
+        SearchPatternRequest, SearchRequest,
     },
     direct_answer::tickets,
     kore::parser::{parse_definition, parse_pattern},
@@ -129,6 +129,16 @@ fn a_session_holding_the_text_refuses_a_coverage_its_run_meets_midway() {
     ];
     for (form, refusal) in refusals {
         assert!(is_coverage_refusal(refusal.message()), "{form}: {refusal}");
+        // The refusal is typed, with its ticket, so a host tells it from a failure of the
+        // backend; no end of this run carries an open deferred-definedness atom.
+        assert_eq!(
+            refusal.kind(),
+            Some(BackendErrorKind::UndecidedText {
+                ticket: tickets::NOJUNK_COVERAGE,
+                open_definedness: false,
+            }),
+            "{form}: {refusal}"
+        );
     }
     // A run that meets no coverage answers, and its JSON is a checked answer's, with no
     // `checked` member.

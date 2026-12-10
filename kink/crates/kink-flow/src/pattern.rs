@@ -1668,6 +1668,10 @@ fn exclusion_cause(exclusion: Exclusion, what: &str) -> String {
         Exclusion::PassedStop => {
             "the run went on past a step of a stop rule that had another successor (passed-stop)"
         }
+        Exclusion::UndecidedText { .. } => {
+            "the run's watch refused it at a sentence of the text that k-rust does not decide \
+             (undecided-text)"
+        }
     };
     format!("{what}: {why}")
 }

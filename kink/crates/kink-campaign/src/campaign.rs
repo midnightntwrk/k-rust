@@ -248,6 +248,13 @@ pub enum ExecutionFailureKind {
     /// k-rust's `passedStops` list, so its leaves need not be the ends of the truncated system
     /// its stop states ([`kink_native::exclusion::Exclusion::PassedStop`]).
     PassedStop,
+    /// The run's watch refused it at a sentence of the text k-rust does not decide, named by its
+    /// ticket (k-rust `UndecidedText`), at an end that does not rest on an open
+    /// deferred-definedness atom: no final state is established, so it is no evidence for any
+    /// slot, and no failure of the backend either
+    /// ([`kink_native::exclusion::Exclusion::UndecidedText`]). One met only at such atoms is
+    /// [`Self::ShortCircuitReading`].
+    UndecidedText { ticket: &'static str },
     /// The run's stop condition ([`crate::Stop::with_when`]) was left undecided at an arrival,
     /// where a path then ended, or refused at one (its observation has no value at that stop
     /// state), or could not be asked: whether the run ended where the condition says is not
@@ -294,6 +301,7 @@ impl ExecutionFailureKind {
             | Self::ImplementationChosenValue
             | Self::UnsupportedHook
             | Self::PassedStop
+            | Self::UndecidedText { .. }
             | Self::StopCondition
             | Self::InputGate
             | Self::Cancelled
@@ -319,6 +327,7 @@ impl ExecutionFailureKind {
             Self::ImplementationChosenValue => Exclusion::ImplementationChosenValue,
             Self::UnsupportedHook => Exclusion::UnsupportedHook,
             Self::PassedStop => Exclusion::PassedStop,
+            Self::UndecidedText { ticket } => Exclusion::UndecidedText { ticket },
             Self::Indeterminate
             | Self::ResourceLimit
             | Self::TimeLimit
@@ -347,6 +356,7 @@ impl From<kink_native::exclusion::Exclusion> for ExecutionFailureKind {
             Exclusion::ImplementationChosenValue => Self::ImplementationChosenValue,
             Exclusion::UnsupportedHook => Self::UnsupportedHook,
             Exclusion::PassedStop => Self::PassedStop,
+            Exclusion::UndecidedText { ticket } => Self::UndecidedText { ticket },
         }
     }
 }
