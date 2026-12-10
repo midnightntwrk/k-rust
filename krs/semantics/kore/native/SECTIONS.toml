@@ -104,6 +104,10 @@ name = "2a. set variables in a rule's sides (SETVARSLICE)"
 first_line = 2361
 
 [[section]]
+name = "2b. a right side's variable its left side lacks (N3S2)"
+first_line = 2524
+
+[[section]]
 name = "3. the facts the text writes"
 first_line = 3051
 

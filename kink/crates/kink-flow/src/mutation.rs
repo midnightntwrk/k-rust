@@ -2062,14 +2062,38 @@ fn normalize(name: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// Finds the byte offset and byte length of the first k-rust line terminator in `text`, if any.
+fn next_terminator(text: &str) -> Option<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut index = 0;
+    while index < text.len() {
+        if let Some(terminator) = k_rust::lines::terminator_at(text, index) {
+            return Some((index, terminator.len()));
+        }
+        index += bytes[index + 1..]
+            .iter()
+            .position(|byte| k_rust::lines::may_start_terminator(*byte))
+            .map_or(text.len() - index, |offset| offset + 1);
+    }
+    None
+}
+
 /// The byte offset of a 1-based (line, column) position, columns counting characters.
+///
+/// Lines are separated by k-rust's line-terminator table (`k_rust::lines::LINE_TERMINATORS`),
+/// matching `k_rust::outer::parse`'s `Location` line numbers.
 fn offset_at(text: &str, line: u32, column: u32) -> Option<usize> {
+    if line == 0 {
+        return None;
+    }
     let mut start = 0;
     for _ in 1..line {
-        start += text[start..].find('\n')? + 1;
+        let (offset, len) = next_terminator(&text[start..])?;
+        start += offset + len;
     }
     let rest = &text[start..];
-    let line_text = &rest[..rest.find('\n').unwrap_or(rest.len())];
+    let line_end = next_terminator(rest).map_or(rest.len(), |(offset, _)| offset);
+    let line_text = &rest[..line_end];
     let column = usize::try_from(column.checked_sub(1)?).ok()?;
     match line_text.char_indices().nth(column) {
         Some((offset, _)) => Some(start + offset),
@@ -4374,6 +4398,36 @@ pub(crate) fn nearest_text(haystack: &str, needle: &str) -> Option<NearestText> 
     })
 }
 
+/// Byte offset of the start of the line holding byte `focus` in `text`, using k-rust's line
+/// terminator table ([`k_rust::lines::LINE_TERMINATORS`]).
+fn line_start_at(text: &str, focus: usize) -> usize {
+    let mut start = 0;
+    while let Some((offset, len)) = next_terminator(&text[start..]) {
+        let end = start + offset + len;
+        if end > focus {
+            break;
+        }
+        start = end;
+    }
+    start
+}
+
+/// 1-based line number of byte `offset` in `text`, using k-rust's line terminator table
+/// ([`k_rust::lines::LINE_TERMINATORS`]).
+fn line_number_at(text: &str, offset: usize) -> usize {
+    let mut line = 1;
+    let mut start = 0;
+    while let Some((rel, len)) = next_terminator(&text[start..]) {
+        let end = start + rel + len;
+        if end > offset {
+            break;
+        }
+        line += 1;
+        start = end;
+    }
+    line
+}
+
 /// `text` as a refusal quotes it (`{:?}`, so a quoted text is one line, and a TOML basic string
 /// holds it as printed when it has no control character but tab, carriage return and line feed): whole when it has at most [`EXCERPT_CHARS`] characters, else that many
 /// characters from the start of the line holding the byte `focus`, marked `...` where cut.
@@ -4381,7 +4435,7 @@ pub(crate) fn excerpt(text: &str, focus: usize) -> String {
     if text.chars().count() <= EXCERPT_CHARS {
         return format!("{text:?}");
     }
-    let from = text[..focus].rfind('\n').map_or(0, |newline| newline + 1);
+    let from = line_start_at(text, focus);
     let to = text[from..]
         .char_indices()
         .nth(EXCERPT_CHARS)
@@ -4412,7 +4466,7 @@ fn find_hint(text: &str, scope: Range<usize>, find: &str, file: &str, rule: bool
     let close = nearest.filter(|near| near.distance <= limit && near.distance < length);
     let mut hint = match (&close, searched_whole) {
         (Some(near), _) => {
-            let line = |offset: usize| 1 + text[..scope.start + offset].matches('\n').count();
+            let line = |offset: usize| line_number_at(text, scope.start + offset);
             let (first, last) = (line(near.range.start), line(near.range.end));
             format!(
                 "; nearest text, {} edit{} from find, at {file}:{first}{}: {:?}",
@@ -5443,5 +5497,102 @@ mod tests {
             "; no label is \"unrelated\" up to case and `_`, contains it, shares a word with it \
              or is within 3 edits of it"
         );
+    }
+
+    #[test]
+    fn offset_at_and_rule_texts_handle_all_unicode_line_terminators() {
+        assert_eq!(offset_at("abc", 0, 1), None);
+        assert_eq!(offset_at("abc", 1, 0), None);
+        // Every k-rust line terminator advances the 1-based line number (CRLF counts as one).
+        let text = "a\r\nb\nc\rd\u{b}e\u{c}f\u{85}g\u{2028}h\u{2029}i";
+        let expected = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+        for (index, ch) in expected.iter().enumerate() {
+            let line = u32::try_from(index + 1).unwrap();
+            let start = offset_at(text, line, 1).expect("line start");
+            let end = offset_at(text, line, 2).expect("line end");
+            assert_eq!(&text[start..end], ch.to_string(), "line {line}");
+        }
+        // Trailing terminator: EOF at the next line's column 1 resolves to text.len().
+        assert_eq!(offset_at("a\r\n", 2, 1), Some(3));
+        // Multi-byte UTF-8 sharing leading bytes 0xC2 / 0xE2 (\u{a0}, \u{2014}) must NOT be
+        // treated as line terminators, and adjacent/mixed terminators advance once each.
+        let non_terms = "x\u{a0}y\u{2014}z\r\r\n\n\r\u{85}\u{2028}\u{2029}end";
+        assert_eq!(offset_at(non_terms, 1, 1), Some(0));
+        assert_eq!(offset_at(non_terms, 1, 6), Some("x\u{a0}y\u{2014}z".len()));
+        // Terminators: \r (1->2), \r\n (2->3), \n (3->4), \r (4->5), \u{85} (5->6), \u{2028} (6->7), \u{2029} (7->8).
+        let end_start = offset_at(non_terms, 8, 1).expect("line 8 after 7 terminators");
+        assert_eq!(&non_terms[end_start..], "end");
+        assert_eq!(line_number_at(non_terms, end_start), 8);
+        assert_eq!(line_start_at(non_terms, end_start + 1), end_start);
+
+        // `find_hint` reports 1-based line numbers consistent with k-rust after Unicode terminators.
+        let hint_text = "a\u{85}b\u{2028}c\u{2029}rule alpha => beta\n";
+        let scope = hint_text.find("rule").unwrap()..hint_text.len();
+        let hint = find_hint(hint_text, scope, "rule alphX => beta", "def.k", true);
+        assert!(
+            hint.contains("at def.k:4:"),
+            "expected line 4 after 3 Unicode terminators, got: {hint}"
+        );
+
+        // Realistic syntax/kink scenario: literal \u{85}, \u{2028}, \u{2029} inside regexes before
+        // a labelled rule must not skew `view_span` or cause `rule_texts` to drop `text`.
+        let dir = std::env::temp_dir().join(format!(
+            "kink-flow-unicode-terminators-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let def = concat!(
+            "module UNI-SYNTAX\n",
+            "  imports INT-SYNTAX\n",
+            "  syntax lexical LineComment = r\"(//[^\\n\\r\u{85}\u{2028}\u{2029}]*)\"\n",
+            "  syntax #Layout ::= r\"[ \\t\\n\\r\u{85}\u{2028}\u{2029}]\" [token]\n",
+            "  syntax Exp ::= Int\n",
+            "endmodule\n",
+            "module UNI\n",
+            "  imports UNI-SYNTAX\n",
+            "  imports INT\n",
+            "  imports BOOL\n",
+            "  configuration <k> $PGM:Exp </k>\n",
+            "  syntax Int ::= f(Int) [function]\n",
+            "  rule f(X:Int) => X +Int 1 requires X >=Int 0 [label(uni--f--pos)]\n",
+            "endmodule\n",
+        );
+        std::fs::write(dir.join("def.k"), def).unwrap();
+        let manifest = FlowManifest::decode(
+            "[spec]\nentry = \"def.k\"\nmain_module = \"UNI\"\n\n\
+             [[program]]\nid = \"p\"\ntext = \"1\"\n",
+            &dir,
+        )
+        .unwrap();
+        let loaded =
+            kink_corpus::resolver::load_source(&crate::admit::corpus_source(&manifest)).unwrap();
+        let rules = rule_texts(&manifest, &loaded);
+        let found = rules
+            .iter()
+            .find(|rule| rule.label.as_deref() == Some("uni--f--pos"))
+            .expect("rule uni--f--pos must be listed");
+        assert_eq!(
+            found.text.as_deref(),
+            Some("rule f(X:Int) => X +Int 1 requires X >=Int 0 [label(uni--f--pos)]")
+        );
+        let mutation = Mutation {
+            id: "flip-pos".into(),
+            misunderstanding: "test".into(),
+            expect: None,
+            edits: vec![EditSpec {
+                file: None,
+                rule: Some("uni--f--pos".into()),
+                production: None,
+                line: None,
+                action: EditAction::Replace {
+                    find: "X >=Int 0".into(),
+                    replace: "notBool (X >=Int 0)".into(),
+                },
+            }],
+        };
+        resolve(&manifest, &loaded, &mutation)
+            .expect("edit on rule after unicode terminators resolves");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

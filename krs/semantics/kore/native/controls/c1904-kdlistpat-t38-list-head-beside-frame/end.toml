@@ -35,8 +35,8 @@ positions and the frame the items between", and reason (4), this very pattern at
 at X = 1, L = ListItem(2)". One valuation; X = 2 is none, since the list of 2 followed by any list starts
 with 2.
 The step. a(t) has one successor, b(1, elem(2)), one element by b's one-value axiom, and no other
-(kk:t38-collection-patterns [ruling] reason (5): "b(ListItem(1) ListItem(2)) has the successor v(1) and
-not v(2)", kk:t02-step-successors [ruling.kore] (2) and (3)). No b-term is an a-term by the apart axiom,
+(kk:t38-collection-patterns [ruling] statement: "b(ListItem(1) ListItem(2)) has the successor v(1) and
+not v(2)"; for no other, t38 reason (5) and kk:t02-step-successors [ruling.kore] (2) and (3)). No b-term is an a-term by the apart axiom,
 so no rule applies to it, and it is final (kk:t06-final-configuration).
 The end: the final b(1, elem(2)), the one-item list written as its elem term (../SCHEMA.md 2.3's normal
 form of a library collection, a convention, not a ruling).

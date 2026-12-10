@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 
+use super::alias_expansion::{Aliases, Expansion, Stop};
 use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
 use super::query::{
     attribute, attribute_string, cell_collection_instance_sort, cell_collection_sort,
@@ -32,8 +33,8 @@ pub enum Erratum {
     /// `c(x, e())` and `c(e(), x)` are both `x`, so `c` is not one way.
     T100,
     /// kk:t446-cell-collection-nojunk-erratum, [ruling.kore] (1): the one-step no-junk sentence
-    /// `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the sort `Y` of a `Set` or
-    /// `Map` cell collection, `C` its instance sort, scoped by kk:t405-hook-attribute
+    /// `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the sort `Y` of a `Set`, `Map`
+    /// or `List` cell collection, `C` its instance sort, scoped by kk:t405-hook-attribute
     /// [ruling.kore] (5)'s test of a cell collection's sort. It states that every element of `Y`
     /// is the injection of one instance. K's text states what the elements of `Y` are, the
     /// finite collections of instances built from the unit, the element and the concatenation,
@@ -77,6 +78,12 @@ impl Erratum {
 /// the order the outer one pairs the applications: exchanging the outer conjuncts and every inner
 /// pair together is a renaming of the form, and exchanging one alone is not the form. The axiom's
 /// own attributes, `constructor{}()` among them, are not part of the match.
+///
+/// The sentence is compared with each form as its aliases expand it ([`matching_with_stop`]):
+/// kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it
+/// (00dc47dfde), reads an alias application in the sentence as what it denotes, so a sentence
+/// that expands to a form is of it, whether or not it spells it with an alias, and one that spells
+/// a form through an alias expanding to another is not.
 #[must_use]
 pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum> {
     matching_in(&Declarations::scanning(definition), sentence)
@@ -86,6 +93,11 @@ pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum>
 /// same forms, for a reader that asks of many sentences of one definition.
 #[must_use]
 pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Erratum> {
+    matching_with_stop(declarations, sentence).0
+}
+
+/// The forms matched on `sentence` as written, before any alias is expanded.
+fn matching_written(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Erratum> {
     if unit_no_confusion(declarations, sentence) {
         Some(Erratum::T100)
     } else if idempotent_set_concatenation(declarations, sentence) {
@@ -94,6 +106,75 @@ pub fn matching_in(declarations: &Declarations<'_>, sentence: &Sentence) -> Opti
         Some(Erratum::T446)
     } else {
         None
+    }
+}
+
+/// [`matching_in`] with the stop of the sentence's alias expansion, where it has one: the erratum
+/// whose form the sentence expanded by the aliases of `declarations`' definition
+/// ([`Aliases::expand`]) has, if any, and the stop where the expansion does not end.
+///
+/// kk:t100-ctor-unit [ruling.kore] (4), as the owner's ruling of 2026-12-01 states it
+/// (00dc47dfde): an alias application in the sentence is read as what it denotes, so the sentence
+/// compared with the form is the one its aliases expand to, and one that expands to the form is
+/// of it, whether or not it spells it with an alias. An alias is an abbreviation, so the same
+/// reading holds of every form here (k-rust-a8, BOUNDALIAS), as kore.k's judge reads them. Where
+/// the expansion stops, the sentence is matched as written, as kore.k keeps a stopped axiom as
+/// written and finds the errata among the axioms so kept; the stop is returned beside it, for the
+/// caller to report.
+#[must_use]
+pub fn matching_with_stop(
+    declarations: &Declarations<'_>,
+    sentence: &Sentence,
+) -> (Option<Erratum>, Option<Stop>) {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        attributes,
+    } = sentence
+    else {
+        return (matching_written(declarations, sentence), None);
+    };
+    if declarations.aliases.is_empty() {
+        return (matching_written(declarations, sentence), None);
+    }
+    match declarations.aliases.expand(pattern) {
+        Expansion::Unchanged => (matching_written(declarations, sentence), None),
+        Expansion::Expanded(expanded) => {
+            let expanded = Sentence::Axiom {
+                parameters: parameters.clone(),
+                pattern: Box::new(expanded),
+                attributes: attributes.clone(),
+            };
+            (matching_written(declarations, &expanded), None)
+        }
+        Expansion::Stops(stop) => (matching_written(declarations, sentence), Some(stop)),
+    }
+}
+
+/// `sentence` as its aliases expand it, where it is an axiom that applies an alias and the
+/// expansion ends; `None` where the sentence is read as written (see [`matching_with_stop`]).
+pub(crate) fn expanded_axiom(
+    declarations: &Declarations<'_>,
+    sentence: &Sentence,
+) -> Option<Sentence> {
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        attributes,
+    } = sentence
+    else {
+        return None;
+    };
+    if declarations.aliases.is_empty() {
+        return None;
+    }
+    match declarations.aliases.expand(pattern) {
+        Expansion::Expanded(expanded) => Some(Sentence::Axiom {
+            parameters: parameters.clone(),
+            pattern: Box::new(expanded),
+            attributes: attributes.clone(),
+        }),
+        Expansion::Unchanged | Expansion::Stops(_) => None,
     }
 }
 
@@ -137,6 +218,8 @@ pub fn set_concatenation_idempotency<'d>(
     declarations: &Declarations<'d>,
     sentence: &Sentence,
 ) -> Option<&'d str> {
+    let expanded = expanded_axiom(declarations, sentence);
+    let sentence = expanded.as_ref().unwrap_or(sentence);
     let Sentence::Axiom {
         parameters,
         pattern,
@@ -203,16 +286,17 @@ pub fn set_concatenation_idempotency<'d>(
 ///
 /// - `inj` is the symbol declared with `sortInjection{}()`: the applied symbol's one declaration
 ///   carries that attribute, whatever its name;
-/// - `Y` is a sort applied to no arguments, declared with `hook{}("SET.Set")` or
-///   `hook{}("MAP.Map")`, that passes kk:t405-hook-attribute [ruling.kore] (5)'s test of a cell
-///   collection's sort ([`cell_collection_sort`]);
-/// - `C` is that test's instance sort ([`cell_collection_instance_sort`]).
+/// - `Y` is a sort applied to no arguments, declared with `hook{}("SET.Set")`, `hook{}("MAP.Map")`
+///   or `hook{}("LIST.List")`, that passes kk:t405-hook-attribute [ruling.kore] (5)'s reader's
+///   test of a cell collection's sort, which tells a `List` collection's sort too (t813);
+/// - `C` is that test's instance sort ([`cell_collection_instance_sort`]): the argument sort of
+///   `Y`'s element for `SET.Set` and `LIST.List`, its second for `MAP.Map`.
 ///
 /// Not this form (t446 [ruling.kore] (4)): an optional cell's no-junk, whose sort carries no
-/// collection hook and whose `\or` has the absent cell as a further operand; a `List` cell
-/// collection, which kk:t405-hook-attribute leaves to kk:t207-hook-result-sort; a sentence at
-/// `Y` with any further disjunct; and a sentence of the same meaning in another form. Each of
-/// those stays in the theory with what it states.
+/// collection hook and whose `\or` has the absent cell as a further operand; a sentence at `Y`
+/// with any further disjunct; and a sentence of the same meaning in another form. Each of those
+/// stays in the theory with what it states. (Until BOUNDALIAS a `List` cell collection's
+/// sentence was read as not this form, after t446 (1)'s reading before f6a79f93bb.)
 fn cell_collection_injection_no_junk(declarations: &Declarations<'_>, sentence: &Sentence) -> bool {
     let definition = declarations.definition;
     let Sentence::Axiom {
@@ -295,6 +379,10 @@ pub struct Declarations<'a> {
     /// Each declared name with its one declaration, or `None` when it is declared more than
     /// once; absent when the definition is scanned at each question instead.
     index: Option<HashMap<&'a str, Option<Declaration<'a>>>>,
+    /// The aliases the definition declares, through which each sentence is matched. An alias's
+    /// name is unique in a valid definition (kore-syntax.md, definition condition 3), so those of
+    /// the whole definition are those of any module's scope.
+    aliases: Aliases<'a>,
 }
 
 impl<'a> Declarations<'a> {
@@ -312,6 +400,7 @@ impl<'a> Declarations<'a> {
         Self {
             definition,
             index: Some(index),
+            aliases: Aliases::declared_in(&definition.modules),
         }
     }
 
@@ -321,6 +410,7 @@ impl<'a> Declarations<'a> {
         Self {
             definition,
             index: None,
+            aliases: Aliases::declared_in(&definition.modules),
         }
     }
 
@@ -373,6 +463,8 @@ pub fn unit_no_confusion_under_sort_parameters(
     declarations: &Declarations<'_>,
     sentence: &Sentence,
 ) -> bool {
+    let expanded = expanded_axiom(declarations, sentence);
+    let sentence = expanded.as_ref().unwrap_or(sentence);
     unit_no_confusion_pattern(declarations, sentence)
         .is_some_and(|parameters| !parameters.is_empty())
 }
@@ -488,7 +580,10 @@ fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool
 }
 
 /// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
-/// a symbol applied to no argument.
+/// a symbol applied to no argument, declared in the text or not: kk:t100-ctor-unit [ruling.kore]
+/// (4)'s condition is the attribute's form, "for any e", and no entry excepts an `e` declared
+/// nowhere (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, K005). Whether the attribute states the
+/// unit law is (2)'s question, not this one.
 fn carries_unit(declarations: &Declarations<'_>, symbol: &Symbol) -> bool {
     let Some((declared, _, attributes)) = declarations.sole(&symbol.name) else {
         return false;

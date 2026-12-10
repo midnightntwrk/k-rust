@@ -52,25 +52,36 @@ pub fn equivalent_compilation(
         return Ok(false);
     }
 
-    for (left, right) in [
-        (&left.syntax_definition_kore, &right.syntax_definition_kore),
-        (&left.macros_kore, &right.macros_kore),
-    ] {
-        if left.trim().is_empty() || right.trim().is_empty() {
-            if left.trim() != right.trim() {
-                return Ok(false);
-            }
-            continue;
-        }
-        if normalized_kore(left)? != normalized_kore(right)? {
+    if left.syntax_definition_kore.trim().is_empty()
+        || right.syntax_definition_kore.trim().is_empty()
+    {
+        if left.syntax_definition_kore.trim() != right.syntax_definition_kore.trim() {
             return Ok(false);
         }
+    } else if normalized_kore(&left.syntax_definition_kore)?
+        != normalized_kore(&right.syntax_definition_kore)?
+    {
+        return Ok(false);
+    }
+
+    if left.macros_kore.trim().is_empty() || right.macros_kore.trim().is_empty() {
+        if left.macros_kore.trim() != right.macros_kore.trim() {
+            return Ok(false);
+        }
+    } else if normalized_macros(&left.macros_kore)? != normalized_macros(&right.macros_kore)? {
+        return Ok(false);
     }
     Ok(true)
 }
 
 fn normalized_kore(source: &str) -> Result<Definition, ParseError> {
     Ok(normalize_definition(&parse_definition(source)?))
+}
+
+fn normalized_macros(source: &str) -> Result<Definition, ParseError> {
+    Ok(normalize_definition(&crate::representation::parse_macros(
+        source,
+    )?))
 }
 
 pub(crate) fn normalize_definition(parsed: &Definition) -> Definition {
@@ -187,6 +198,30 @@ mod tests {
         assert_ne!(
             normal(&axiom(&format!(r#"{label}{{}}("one"), {}"#, at("a.k", 1)))),
             normal(&axiom(&format!(r#"{label}{{}}("two"), {}"#, at("a.k", 1))))
+        );
+    }
+
+    #[test]
+    fn normalized_macros_parses_bare_sentence_lists_and_strips_origin_attributes() {
+        let source = KoreAttribute::Source.as_str();
+        let location = KoreAttribute::Location.as_str();
+        let id = KoreAttribute::UniqueId.as_str();
+        let bare = |file: &str, line: u32, rhs: &str| {
+            format!(
+                r#"axiom{{}} \equals{{S{{}}, S{{}}}}(m{{}}(), {rhs}{{}}()) [{id}{{}}("m1"), {source}{{}}("{file}"), {location}{{}}("({line},1,{line},9)")]"#
+            )
+        };
+        assert_eq!(
+            normalized_macros(&bare("a.k", 1, "v")).expect("bare macro sentence list parses"),
+            normalized_macros(&bare("b.k", 9, "v")).expect("bare macro sentence list parses")
+        );
+        assert_ne!(
+            normalized_macros(&bare("a.k", 1, "v")).expect("bare macro sentence list parses"),
+            normalized_macros(&bare("a.k", 1, "w")).expect("bare macro sentence list parses")
+        );
+        assert!(
+            normalized_macros("endmodule []").is_err(),
+            "module-closing macro text must fail closed"
         );
     }
 }

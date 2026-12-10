@@ -23,9 +23,12 @@
 #   kk:t146-float-rem-tie is not reached.
 #   r2f. Rat2Float's two equations give the hook its value at (numerator, denominator, precision,
 #   exponent bits) of the rational in RAT's canonical form (rat.md:227-228), and the hook gives that
-#   application what K's text states of Rat2Float (kk:t537-rat2float-nearest, settled, (1)); 1/3 and 1/2
+#   application what K's text states of Rat2Float (kk:t537-rat2float-nearest (1)); 1/3 and 1/2
 #   are in that form. Rat2Float(1 /Rat 3, 24, 8) is the binary32 float nearest 1/3, 11184811 * 2^-25,
-#   the literal 0.33333334f's datum, and Rat2Float(1 /Rat 2, 53, 11) is 0.5 (t537 points 3 and 1).
+#   the literal 0.33333334f's datum, and Rat2Float(1 /Rat 2, 53, 11) is 0.5: t537 states both values
+#   under every reading (its reason, "What every reading states", and (3)). t537 is unsettled at one
+#   point alone, above-range, a magnitude at or past MAX plus half a unit in the last place ((4)), which
+#   neither operand reaches, so t537's readings do not part this end.
 #   11184811 * 2^-25 is exactly 0.3333333432674407958984375, written with binary32's suffix.
 #   c is a constructor, go's rule has no requires and c-terms are no left side, so its one successor is
 #   final (kk:t06-final-configuration). The end is {c(8.0p53x11, 9.0p53x11, -1.0p53x11, 1.0p53x11,
@@ -45,7 +48,8 @@
 #   t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points
 #   part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
 #   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
-#   end, where the c-term is final (C1); its arguments' values are the settled entries' and need none.
+#   end, where the c-term is final (C1); its arguments' values are those the settled t535 and t536 state
+#   and t537 states under every reading, and need none.
 #   What this control tells. The base against the exponent of pow, the nearest integer (not truncation:
 #   5.0 %Float 3.0 is 2.0 under fmod's truncated quotient) in rem, and r2f's argument order and its
 #   rounding to nearest at binary32 (1/3 rounded towards zero is 11184810 * 2^-25).
