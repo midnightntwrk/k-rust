@@ -34,10 +34,9 @@
 #   t100's no model, whether or not its fact is a step (mutation errparam2-t833-any-variant), gives
 #   nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant}; this end's Set tells it apart (a
 #   different decided nomodel id Set is a different value, a8, 2026-12-01).
-#   What kore.k computes. nomodel {kk:t100-ctor-unit} (ERRPARAM2: rules t100-unit-no-model-ids and
-#   t833-mixed-not-step, no meeting of NOMODEL's check at times holding the variant's one-way fact), short
-#   of this end's t836 (a precision waiver in native/FLOW.toml, ticket
-#   KK-NOMODEL-CONVENTION-T836-UNNAMED).
+#   What kore.k computes. kore.k decides no model existence since P3CUT2, which deleted NOMODEL's
+#   check and the rules that named this no model's ids (t100-unit-no-model-ids, t833-mixed-not-step):
+#   the end is P3's, held by its [[p3]] record (RULED.toml, p3).
 
 [inputs]
 DEF = { "$file" = "c4226-errparam2-t833-variant-no-step.kore" }
