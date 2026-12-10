@@ -18150,9 +18150,9 @@ module KORE-NATIVE
   // native/HOOK-PLAN.md section 6.2, MINT. The sort: a sort application with one argument whose sort
   // is declared with hook{}("MINT.MInt") is MInt at that instance (domainSort, above; t405 [ruling.kore]
   // (1), the key is the attribute; kk:t454-sort-parametric-hook-signature, MInt{N} the sort of width
-  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X writes the
-  // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
-  // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
+  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X at which MInt
+  // literals of one suffix sit writes that suffix's width (t454 (6), kk:t427-mint-literal-width (4)),
+  // so a value's width is its literal's suffix. t454 rules no other case ((4)): which width a sort
   // that no literal marks writes is kk:t800-mint-kore-width's point, decided by-name. A literal at a
   // sort whose name writes another numeral is kk:t829-mint-literal-suffix-against-marks's point,
   // decided marks-width: no literal of the sort (rules t829-marks-width-no-literal and
@@ -29975,8 +29975,9 @@ module KORE-NATIVE
   // variants, KDBYTES5; and roundMInt, hsig, PARAM1, below), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
   // Sj, passes the table's test at those sorts (sigPasses at msig: every MInt place one sort
   // SortMInt{X}, each other place by its sort hook; rule t454-mint-instance), as at a declaration
-  // without sort parameters. X writes the width of the MInt literals at SortMInt{X}, wherever they are
-  // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
+  // without sort parameters. X at which MInt literals of one suffix sit writes that suffix's width,
+  // wherever they are written (t454 (6), t427 (4); t454 (4) rules no other case, t800 and t829 are
+  // the points beside it): every such hook has an MInt argument, held as a literal of its width
   // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
   // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
   // no width is read (hookArgs' argTicket, litTicket); lengthMInt and Int2MInt (FEED3), whose MInt is
