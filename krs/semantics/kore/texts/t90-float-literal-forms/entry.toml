@@ -203,3 +203,7 @@ point = "nan-literal-sign"
 reading = "one-positive-nan"
 decided_by = "KCore"
 reason = '''Every occurrence and every spelling of one format's NaN literal denote one element, which the text settles (kk:t90-float-literal-forms (3); domains.md:1484-1490, 1497), so what it leaves is that element's sign: signFloat is declared total (domains.md:1536) and observes it, and no sentence names it, so rest, the sign open per interpretation, is a reading. A NaN's sign takes part in no arithmetic and shows only through signFloat, which is why rest is honest and positive is a choice; the default makes it for a K user who asks signFloat of a written NaN and expects what a written 0.0 gives, a literal with no minus sign naming the positive datum, consistent with row float-zero-literal-sign (itself a decision, so support and not the ground). The payload stays unobserved, Float2String writing "NaN" at every NaN. LLVM gives signFloat false at the literal and at all seven spellings (PROBE14 case 011, PROBE14b cases 019-025), as evidence only; Haskell is unmeasured there, its FLOAT.sign hook missing.'''
+
+[rules]
+hook = ["FLOAT.Float"]
+grammar = ['\dv']

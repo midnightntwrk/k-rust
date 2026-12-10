@@ -68,3 +68,6 @@ parameter = "overloading-constructor-in-left-side"
 reading = "terms-only"
 decided_by = "KCore"
 reason = '''Under constructor-terms-finite's generated, an element of a constructor sort is built finitely from its constructors (kk:t710-ctor-terms-finite). An element of Exp is then inj(i), or dblExp(v) for an element v built before it, and since dblExp(inj(i)) = inj(2 * i) (kk:t332-ovl-fun-lhs-int (1)), induction makes every element of Exp an injected integer. So no element is taken by dblExp to an odd inj(n): run(n) is done(1) at an odd n and done(0) at an even n, which is terms-only. LLVM and Haskell give done(1) at run(4) too, against the overload axiom, and are recorded as departing columns.'''
+
+[rules]
+attribute = ["symbol-overload"]

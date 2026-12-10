@@ -397,8 +397,17 @@ status = "decided"
 lean = "Not checked on this text. KCore's reader takes a user symbol declared anywhere{}(), with neither function{}() nor constructor{}(), as an overloading symbol (Parse.lean:8125-8131, Semantics.ovls), read through its symbol-overload axioms. How it reads an equation carrying anywhere{}() that is no overload axiom, and whether it states the congruence's apartness, was not checked."
 
 # Not parameters:
-# - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
-# - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
+# - The aliasing entries. Every reading of each is a same_as of a reading of one row's point
+#   (krs/semantics/kore/SCHEMA.md 2.4, "A reading alias"): its point is that row's, the row decides
+#   it, and the entry carries no [default] and has no row of its own (as kk:t712-chrchar-surrogate
+#   since CHRROWS, 343b5ed558). krs/semantics/kore/n1/n1met.ts counts each as its target's point.
+#   - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
+#   - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
+#   - kk:t344-pred-user-equation-false: functional-attribute-meaning, at kseq and dotk.
+#   - kk:t357-endianness-extended: bytes-conversion-added-enum-constructor, at Bytes2Int.
+#   - kk:t712-chrchar-surrogate: string-surrogate-code-points, at chrChar.
+#   - kk:t727-float-sign: float-zero-literal-sign, at signFloat of a zero literal.
+#   - kk:t808-floatformat-hex-zero: floatformat-negative-zero-sign, at the conversions a and A.
 # - kk:t14-total-no-equation: settled at the KORE level, never open. The one value is written
 #   (kore.txt:50) and no K sentence is a candidate to choose it, so the end is the theory's own: the
 #   unnamed application where nothing inspects it, conditioned where something does. Its readings

@@ -141,3 +141,6 @@ parameter = "anywhere-production-value"
 reading = "is-value"
 decided_by = "KCore"
 reason = '''A production with no function attribute under an anywhere rule is still a constructor production (user_manual.md:1338-1340), and what K's text states of constructor terms holds of its terms: at arguments with values, its application has a value (kk:t400-ctor-functional (2); exactly one under constructor-term-value-count). The anywhere attribute adds no sentence (kk:t490-anywhere-symbol-attribute, settled). What "still a constructor" states of apartness is settled at kk:t816-anywhere-production-apart: a constructor modulo the anywhere axioms, whose terms share no element except where the anywhere equations' congruence relates them. That is one sentence per pair of terms, with many models (kk:t816-anywhere-production-apart (8)). It bears on which terms are apart, not on whether an application at value arguments has a value, so it is no alternative at this point. No confusion without the modulo has no model whenever an anywhere rule equates the head's term to another constructor term (kk:t816-anywhere-production-apart (5); kk:t491-anywhere-production-value's case).'''
+
+[rules]
+attribute = ["anywhere"]

@@ -86,3 +86,6 @@ contains = "kseq{}(inj{SortFoo{}, SortKItem{}}(Lblpair{}(Var'Unds'Gen0:SortFoo{}
 [[note]]
 implementation = "kcore"
 text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 3 read [user], 0 stage refusals, coreOK true; [owise] equations read as clauses of priority 200 (owiseAsPriority): 1; and isFoo among the functions whose equations' agreement no decider confirms (agree_named), the agreement owed as ClausesAgree. The text is read, isFoo being the function of its equations, with their agreement owed; no tie on this text was run. findings/work/decision-hybrid-pred-read.md (0) item 5 left open whether such a text is refused or read with the disagreement owed: KCore at 915a09c07 reads it."
+
+[rules]
+attribute = ["functional"]

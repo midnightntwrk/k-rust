@@ -83,3 +83,6 @@ parameter = "float-isinfinite-at-infinity-tokens"
 reading = "ends"
 decided_by = "KCore"
 reason = '''isInfinite checks "whether a `Float` value is infinite" (domains.md:1541) and is total (1545), and its equation says what that means: F lies above the largest finite value of its own format or below its negation (1673). The token Infinity names its format's positive infinity and -Infinity the negative one (row float-infinity-token-order), each beyond every finite value of the format, so isInfinite(Infinity) and isInfinite(-Infinity) are true: the predicate says of the infinity tokens what their name says, and a K user who tests isInfinite on an infinity expects true (kk:t147-float-defined-ops). The equation asks of the tokens exactly the comparisons that row decides, so the two answers are one question and stay together.'''
+
+[rules]
+symbol = ["LblisInfinite'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float", "LblsqrtFloat'LParUndsRParUnds'FLOAT'Unds'Float'Unds'Float", "Lbl'UndsEqlsSlshEqls'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float"]

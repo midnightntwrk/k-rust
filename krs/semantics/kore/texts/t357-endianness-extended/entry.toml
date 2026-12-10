@@ -85,3 +85,7 @@ contains = '''LblmiddleEndianBytes{}(), \bottom{SortEndianness{}}()) [constructo
 [[note]]
 implementation = "kcore"
 text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 6 read [user], 0 stage refusals, wf true, coreOK true. KCore's silentTable keeps Bytes2Int a key at an Endianness or Signedness that is no constructor of BYTES (KcoreSpec/Hooks.lean: 'a negative length, or an Endianness or Signedness that is no constructor of BYTES, is not described'): the value is the interpretation's, not none (findings/work/decision-silent-float-cmp.md:48; test/SilentPoints.lean bytes2Int_extra), coreOK not excluding a definition that extends Endianness. That is the reading rest."
+
+[rules]
+hook = ["BYTES.bytes2int"]
+sort = ["SortEndianness", "SortSignedness"]

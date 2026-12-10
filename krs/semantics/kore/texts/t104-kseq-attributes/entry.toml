@@ -114,3 +114,4 @@ reason = '''K is the sort of computations: the K cell holds a sequence of tasks 
 
 [rules]
 sort = ["SortK"]
+symbol = ["kseq", "dotk"]
