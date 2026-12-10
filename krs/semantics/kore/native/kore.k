@@ -9706,7 +9706,8 @@ module KORE-NATIVE
   // independent. A sort a collection hook fixes is not independent: its carrier is fixed by its
   // element sorts' carriers (kk:t34-collection-values: a LIST.List sort over E is the finite sequences
   // of E's elements, a SET.Set sort the finite sets, a MAP.Map sort the finite maps from its keys to
-  // its values, a RANGEMAP.RangeMap sort the finite maps from ranges to its values). So a sentence at a
+  // its values; a RANGEMAP.RangeMap sort the finite maps from ranges to its values, by kk:t405
+  // [ruling.kore] (2) and kk:t798 (2), section 12 (d)). So a sentence at a
   // collection sort constrains its element sorts and one at an element sort constrains the
   // collections over it, with no written sentence between them: c5783's no-junk sentence at E with
   // one generator makes E one element and SL = SET.Set over E two, so e, apart from d as c is, is
