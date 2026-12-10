@@ -18357,7 +18357,8 @@ module KORE-NATIVE
   // hNoValue. CHRREC marked t174's two rules and t712's; H2NONE (a8's CHRREC ruling, 2026-12-01)
   // marks the INT predicates of this section: t31, t200, t201 and t203's C = 0 stated, t202's and
   // t208's no-value picks decided. The sites H2NONE sorted and left unmarked (STRING, BYTES, FLOAT,
-  // MINT, JSON and the collections) are listed in its hand-back for a follow-up lane.
+  // MINT, JSON and the collections) are listed in its hand-back for a follow-up lane; JSON's
+  // String2JSON at an invalid string is marked stated since KRULES (DEEPREVIEW K136).
   syntax HVal ::= "hNoValue"     [symbol(hNoValue)]
                 | "hNoValueStated" [symbol(hNoValueStated)]
                 | "hNoValueDecided" [symbol(hNoValueDecided)]
@@ -19608,9 +19609,11 @@ module KORE-NATIVE
   rule foreignHook(H) => H =/=String "" andBool findString(H, "\\", 0) ==Int -1 andBool notBool libraryHook(H)
   // The library's hook names (LIBHOOK, 2026-11-30): every hook string a sentence of the two universe
   // compiles declares (n1/universe.k and n1/universe-concrete.k, K 7.1.337's builtin modules; N1.json's
-  // hook rows; n1/n1.ts treeHookSets(...).library), sort hooks and symbol hooks alike, 300 names. It is
-  // a fact of K's builtin files, not of kore.k's rules: native/tools/undescribed.ts --check holds it
-  // equal to treeHookSets' library. A hook kore.k does not read is still a library hook (c994).
+  // hook rows; n1/n1.ts treeHookSets(...).library), sort hooks and symbol hooks alike, 300 names, and
+  // rat.md's 13 hooks, which K's builtin files declare but the compiles do not keep (rule
+  // [t405-rat-library-hooks]). It is a fact of K's builtin files, not of kore.k's rules:
+  // native/tools/undescribed.ts --check holds it true at every name of treeHookSets' library and false
+  // at its off-library probes, none of which is a RAT name. A hook kore.k does not read is still a library hook (c994).
   syntax Bool ::= libraryHook(String) [function, total, symbol(libraryHook)]
   rule libraryHook("BOOL.Bool") => true
   rule libraryHook("BOOL.and") => true
@@ -19856,6 +19859,26 @@ module KORE-NATIVE
   rule libraryHook("RANGEMAP.updateAll") => true
   rule libraryHook("RANGEMAP.updateRng") => true
   rule libraryHook("RANGEMAP.values") => true
+  // rat.md's hooks (DEEPREVIEW K140, K40-01): K 7.1.337's builtin rat.md (universe.k requires it and
+  // imports its modules) declares these 13 and describes each operation in prose beside its
+  // production, so none is a string that names no hook of the library, nor a hook no sentence of
+  // K's text describes (kk:t405-hook-attribute reason (14)); the compiles keep none, so N1's
+  // library lacks them. Rat carries no sort hook (kk:t763-rat-sort), so every signature of such a
+  // symbol fails t405 [ruling.kore] (2)'s reader's test and is kk:t207-hook-result-sort's point (7),
+  // which keeps the gate's ticket here.
+  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => true
+  rule libraryHook("RAT.div") => true
+  rule libraryHook("RAT.eq") => true
+  rule libraryHook("RAT.ge") => true
+  rule libraryHook("RAT.gt") => true
+  rule libraryHook("RAT.le") => true
+  rule libraryHook("RAT.lt") => true
+  rule libraryHook("RAT.max") => true
+  rule libraryHook("RAT.min") => true
+  rule libraryHook("RAT.mul") => true
+  rule libraryHook("RAT.ne") => true
+  rule libraryHook("RAT.pow") => true
+  rule libraryHook("RAT.sub") => true
   rule libraryHook("SET.Set") => true
   rule libraryHook("SET.choice") => true
   rule libraryHook("SET.concat") => true
@@ -20757,7 +20780,10 @@ module KORE-NATIVE
   //     (hUnnamed, kk:t14-total-no-equation's shape, as JSONK's [t475-json2string-unnamed] gives
   //     JSON2String), rule [t475-t838-string2json-valid-unnamed]. Which term is a hypothesis, not a
   //     reading (t475 (4), t805 (2)-(4), t838 (12)), so no term is read;
-  //   not valid (false): no value (hNoValue), rule [t475-t838-string2json-invalid-no-value].
+  //   not valid (false): no value, stated by the settled t475 (6) (hNoValueStated, as at t466's and
+  //     t470's off-syntax strings; DEEPREVIEW K136), so hookNoValueIn reads it beside the symbol's
+  //     one-value fact: where one is stated the text has no model (t465, t836 (6)), rule
+  //     [t475-t838-string2json-invalid-no-value].
   // hookUnnamedBy (section 12) reads the same value as the head's one value. The alternatives
   // (MUTATIONS.toml): t475-string2json-every-string-valid-taken and -invalid-taken (validity ignored,
   // each way), and one per grammar clause of t838 (t838-*-taken, at the labelled rules below).
@@ -20812,7 +20838,7 @@ module KORE-NATIVE
   rule hookUnnamedBy(_, hargsS2j(B)) => s2jValue(B) ==K hUnnamed   // its head's one value (section 12)
   syntax HVal ::= s2jValue(Bool) [function, total, symbol(s2jValue)]
   rule [t475-t838-string2json-valid-unnamed]: s2jValue(true) => hUnnamed
-  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue
+  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValueStated
 
   // jsonValid(S): S's code points are one JSON text, kk:t838-string2json-valid-text-grammar's statement
   // (settled), clause by clause. A recursive-descent recogniser: each function takes the index it reads
@@ -23080,13 +23106,17 @@ module KORE-NATIVE
                 | decStop(EvRes)  [symbol(decStop)]
   // A concatenation's no value that K's text states through its hook (lane H2NONE6, a8's CHRREC
   // ruling of 2026-12-01 as H2NONE sorted the INT predicates': h2NoneStated, section 11). It is made
-  // only where the concatenation itself has no value by its hook (crossed's t36 rule), and it never
+  // only where the concatenation itself has no value by its hook (crossed's t36 and t35 rules), and it never
   // leaves decHead's concatenation rule, which reads it at once against the concatenation symbol's
   // one-value fact (decStated); an operand with no value propagates as decNone (concatDec), its own
   // concatenation having read it already.
+  // decNoneDecided: the same where the no value is a registry default's, not stated (a Set cell
+  // collection's shared instance under kk:t207-hook-result-sort's hook-carries), read as
+  // hNoValueDecided is (DEEPREVIEW K141).
   syntax Dec  ::= "decNoneStated"     [symbol(decNoneStated)]
-                | decStated(Bool, Dec) [function, total, symbol(decStated)]
-                | decStatedBy(Bool)    [function, total, symbol(decStatedBy)]
+                | "decNoneDecided"    [symbol(decNoneDecided)]
+                | decStated(Ctx, KoreSymbolId, Dec) [function, total, symbol(decStated)]   // .., the concatenation symbol, its Dec
+                | decStatedBy(EvRes)  [function, total, symbol(decStatedBy)]
   syntax CollRole ::= "roleUnit"   [symbol(roleUnit)]
                     | "roleElem"   [symbol(roleElem)]
                     | "roleConcat" [symbol(roleConcat)]
@@ -23120,20 +23150,31 @@ module KORE-NATIVE
   rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
   rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, evArgs(Cx, Sg, Stk, Th, Ps))
   rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => decStated(oneValueWhy(cxFa(Cx), G) ==K noWhy, concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B)))
+    => decStated(Cx, G, concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B)))
   // A stated no value at G(A, B) (decNoneStated), read as hookNoValueIn reads a hook's stated no value
-  // (section 9), with the same Bool: whether a sentence of the text states G's one value (oneValueWhy;
-  // a written one-value sentence, or an attribute the decided defaults read as one). Where none does,
+  // (section 9), by hookNoValueIn itself, so with the same four Bools (DEEPREVIEW K141, K49-02):
+  // whether a sentence of the text states G's one value (oneValueWhy; a written one-value sentence,
+  // or an attribute the decided defaults read as one), and whether it is total{}() beside function{}()
+  // with or without a written sentence. Where none does,
   // G(A, B) denotes nothing, decNone, as before. Where one does, the text's written facts state two
   // things of G(A, B): no element, by the hook (kk:t36-map-concat, kk:t405-hook-attribute [ruling]
   // (B)), and exactly one, by the one-value sentence (introduction-to-matching-logic.tex:960-964). No
   // subset of the result carrier is both, so the text has no model (tex:704-713):
   // kk:t836-written-facts-no-denotation's clause (c) in its hook form (its reason (6), "Through a
-  // hook"), the entry that states the no model; t36 and t405 supply its premise. Any other Dec passes.
-  rule decStated(B:Bool, decNoneStated) => decStatedBy(B)
-  rule decStated(_, D:Dec) => D requires D =/=K decNoneStated
-  rule [t836-map-concat-no-value-no-model]: decStatedBy(true) => decStop(evNoModelAt(SetItem(writtenFactsNoDen())))
-  rule decStatedBy(false) => decNone
+  // hook"), the entry that states the no model; t36 and t405 supply its premise. Where the one value
+  // is total{}() beside function{}() with no sentence written, the no model is
+  // kk:t465-total-with-function's alone (t836 (6) leaves a no value beside t465's one value to t465),
+  // and with a sentence written too, both (totalBeside), as at a hook's stated no value. Any other
+  // Dec passes.
+  rule decStated(Cx, G:KoreSymbolId, decNoneStated)
+    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, totalUnwritten(cxFa(Cx), G, .KoreSorts),
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), totalWritten(cxFa(Cx), G, .KoreSorts), evHookNoValueStated))
+  rule decStated(Cx, G:KoreSymbolId, decNoneDecided)
+    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, totalUnwritten(cxFa(Cx), G, .KoreSorts),
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), totalWritten(cxFa(Cx), G, .KoreSorts), evHookNoValueDecided))
+  rule decStated(_, _, D:Dec) => D [owise]
+  rule decStatedBy(vals(.List)) => decNone
+  rule [t836-map-concat-no-value-no-model]: decStatedBy(E) => decStop(E) [owise]
   rule decHead(_, _, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // ev's value at an operand that is no unit, element or concatenation term (a variable, a function's
   // application). One value that is itself a term of K's unit, element or concatenation symbols at
@@ -23181,13 +23222,17 @@ module KORE-NATIVE
   // The alternative (mutation t36-map-concat-stated-unread): the unsorted decNone.
   rule [t36-map-concat-shared-key-stated]: crossed(collMap, kSame, _, _) => decNoneStated
   rule crossed(collSet, kApart, L1, L2) => decItems(L1 L2)
-  rule crossed(collSet, kSame, _, _) => decNone   // t35: an item in common, no value
+  // t35: an item in common, no value. K's text states it (kk:t35-set-concat-overlap [ruling], settled:
+  // domains.md's #False read as kk:t31-int-division reads it), so it is stated as t36's is above
+  // (DEEPREVIEW K141, K49-01).
+  rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated
   // Two Set cell collections: with no instance in common, the union (kk:t405-hook-attribute
   // [ruling.kore] (5), at every reading of kk:t207-hook-result-sort); with one, t207 (5)'s open
   // point, at the registry's decided default hook-carries (parameter hook-at-declared-sort;
-  // native/DEFAULTS.toml): the Set sort's nilpotence carried to the cell collection's sort, no value.
+  // native/DEFAULTS.toml): the Set sort's nilpotence carried to the cell collection's sort, no value,
+  // a reading's (decNoneDecided), read against the symbol's one-value fact as a decided hook no value is.
   rule crossed(collCellSet, kApart, L1, L2) => decItems(L1 L2)
-  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone
+  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided
   rule crossed(_, kUndec(why(A:Answer)), _, _) => decStop(evStop(A))
   // The one undecided pair asked (crossOne, kAsk): the value rests on whether its keys (items) meet,
   // no value where they do (t36, t35), the union where they do not; the evaluation asks that fact
@@ -23968,7 +24013,7 @@ module KORE-NATIVE
   // conditioned on R's definedness, which kore.k does not write: silentAnswer, as at a step whose
   // successor drops R (residsKeptWhy, section 8, whose allHeldIn this reads). No value (an index off
   // the list, a key no key of the map) is none in every model and passes, as does every stop
-  // (the fork that marks R among them). A collection term that stands (standing) and LIST.push hold
+  // (the fork that marks R among them) but an unwritable end (keptStop, below). A collection term that stands (standing) and LIST.push hold
   // every item they read, and are not read here. A residual whose definedness is decided
   // (resDefined: one element in every model, section 7's classes) denotes something wherever the
   // application does, and is not read (unknownResids), as at a step.
@@ -23998,7 +24043,16 @@ module KORE-NATIVE
                  | argResids(Map, EvArgs)                            [function, total, symbol(argResids)]
                  | evResids(Map, EvRes)                              [function, total, symbol(evResids)]
   rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi
-  rule keptOf(_, E) => E [owise]
+  rule keptOf(Ds, E) => keptStop(Ds, E) [owise]
+  // An unwritable end (unwrAt, the writer's unwritten answer at a sort with no symbol to write a value
+  // an entry states) claims that value in every model (../SCHEMA.md 2.3; OBLIGATIONS.md T3's
+  // unwritable clause). Where the arguments' values hold a residual of unknown definedness, the
+  // application denotes nothing in a model where the residual does (kk:t30-hooks-strict), so no value
+  // is the same in every model: silentAnswer, as at a written value that drops the residual
+  // (DEEPREVIEW K146). Every other stop claims nothing of every model and passes.
+  syntax EvRes ::= keptStop(List, EvRes) [function, total, symbol(keptStop)]
+  rule [t30-kept-unwritable-conditioned]: keptStop(Ds, evStop(unwritable(_, _))) => evStop(silentAnswer()) requires Ds =/=K .List
+  rule keptStop(_, E) => E [owise]
   // keptIn: keptOf where the run asks it, else, under pDropMark (a right side evaluated again at a
   // step, section 5b, rule [t423-cond-end-hook-dropped]), the value marked with the residuals it
   // does not hold, dropMark(V, Ds): a pattern that denotes V where each of Ds has a value and
@@ -24016,7 +24070,7 @@ module KORE-NATIVE
     requires pDropMark in_keys(Sg) andBool notBool allHeldIn(Ds, V)
   rule keptIn(Sg, Ds, vals(ListItem(V:KorePattern))) => vals(ListItem(V))
     requires pDropMark in_keys(Sg) andBool allHeldIn(Ds, V)
-  rule keptIn(Sg, _, E) => E requires pDropMark in_keys(Sg) andBool notBool isOneVal(E)
+  rule keptIn(Sg, Ds, E) => keptStop(Ds, E) requires pDropMark in_keys(Sg) andBool notBool isOneVal(E)
   syntax Bool ::= isOneVal(EvRes) [function, total, symbol(isOneVal)]
   rule isOneVal(vals(ListItem(_:KorePattern))) => true
   rule isOneVal(_) => false [owise]
@@ -24446,7 +24500,11 @@ module KORE-NATIVE
                   Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns)))   // F(N, V) kept as a pattern (lane COLLRESID, above)
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule makeOut(_, _, idxStop(E), _) => E
-  rule makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N
+  // At N >= 0 the value is stated by kk:t356-list-off-range's part (1) under every reading of its open
+  // points (its makeList bullet: n elements each holding v; (3) and (6) open only n < 0), as
+  // range's within the list is, so where no symbol writes it the end is unwritable citing that part
+  // (unwrAt; DEEPREVIEW K142).
+  rule [t356-list-make-in-range-unwritable]: makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N
   rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List) requires N <Int 0
 
   // updateList and fillList: the index's and count's literals, then the point.
@@ -24817,9 +24875,9 @@ module KORE-NATIVE
   // in R into that end. R is the hook's own result, so an unwritten answer there is its writer's at
   // S: the arguments' answers are taken before (queryBy's dsStop, pushBy's decStop and argStop),
   // and the matcher's verdicts in R (crossOne, keyBy) write no value. E = "" (a hook no entry
-  // states the value of, queryEntry) keeps R as it is: LIST.make, the RANGEMAP writers and section
-  // 12b's lists keep the ticket until an entry is named for them. At LIST.range the value is stated
-  // by t356's part (1) under every reading of its open points, so E cites that part, written
+  // states the value of, queryEntry) keeps R as it is: the RANGEMAP writers and section 12b's lists
+  // keep the ticket until an entry is named for them. At LIST.range and LIST.make (n >= 0) the value
+  // is stated by t356's part (1) under every reading of its open points, so E cites that part, written
   // "kk:t356-list-off-range (1)": the entry's full id, a space and the part in parentheses (../SCHEMA.md
   // 2.3, unwritable). Control c2507 (SET.difference, no unit hooked at the sort) holds this end;
   // c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).

@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c5903-krules-t475-string2json-invalid-total (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5903-KRULES-T475-STRING2JSON-INVALID-TOTAL"
+argument = '''
+Lane KRULES (DEEPREVIEW K136, K31-01): native/controls/c1304-depart-t475-string2json-invalid's text with
+total{}() on s2j, so String2JSON's no value meets a one value function{}() beside total{}() states.
+The text: c1304's, sentence for sentence (String, Int, Float and Bool by their sort hooks; SortJSON{},
+SortJSONs{} and SortJSONKey{} with no attribute; every production of JSON-SYNTAX, json.md:21-27, with its
+KORE name and its symbol'Kywd' naming one production; the subsort axioms; constants go and d, and c of
+one argument at JSON, with their one-value, apart and kompile axioms; two rewrite axioms of one priority,
+(1) go => c(s2j("NaN")) and (2) go => d), except that s2j, hook{}("JSON.string2json") at (String) :
+JSON, carries total{}() beside function{}(). The sorts and symbols are read as c1304's argument reads
+them (kk:t405-hook-attribute [ruling.kore] (2); kk:t798-hookless-library-sort-recognition; kk:t790-hook-constant-recognition).
+The no value. As at c1304: "NaN" is not written in valid JSON for either specification
+kk:t475-json-string-conversions (4) reads, and there String2JSON is "not defined" (domains.md:14-15;
+t475 (6), its third point, which names String2JSON("NaN")): s2j("NaN") is the empty set, a no value t475
+(settled) states.
+The one value. s2j carries function{}() and total{}() and no sort parameter, so
+kk:t465-total-with-function (settled, form means) gives it exactly one value at every argument,
+total{}() the lower bound and function{}() the upper, read through t405 [ruling.kore] (1)'s bridge,
+hooked or not. No subset of JSON's carrier is both empty and one element, so no interpretation of s2j
+satisfies both: the text has no model, by the model definition alone
+(introduction-to-matching-logic.tex:704-713). The entry that states it is t465, its reason (5): a fact
+giving its symbol no value at some argument leaves the text no model. t465 supplies the one value, so it
+is named alone, as at native/controls/c5340-hooknv-t465-total-get-past-end:
+kk:t836-written-facts-no-denotation's clause (c) leaves a no value beside the one value function{}()
+beside total{}() states to t465 (t836 reason (6), "Narrowed (the hook form)"). t475 supplies the premise
+and is not named.
+No reading parts the end: t475 and t465 are settled, no functional{}() is declared on s2j (so
+kk:t397-functional-attribute-alone is not read), and the no model holds whatever the rules do, so
+kk:t03-applied-rule-blocks's readings and d's count (c1304's open points) change nothing. The strict
+end is the no model.
+What this control kills. t475-string2json-no-value-unsorted: String2JSON's no value read as the unsorted
+hNoValue, which hookNoValueIn never reads beside s2j's one value; (1) then gives go no successor and
+(2) steps to d, c1304's end {d}.
+'''
+
+[[end]]
+nomodel = ["kk:t465-total-with-function"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t465-total-with-function"]
+under = "strict"
+evidence = "argued"

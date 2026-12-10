@@ -1786,16 +1786,16 @@ id = "c1-set-concat-idempotent"
 misunderstanding = "SET.concat is idempotent where the two sets share an item, S S = S, as the idem attribute is read to state (against kk:t35-set-concat-overlap: the sets are nilpotent, the concatenation of two sets with an item in common has no value, domains.md:705-709, and idem states no value there). native/controls/c63-c1-set-concat-common kills it (the start has no value, done of the empty set; under the mutant the set has a value outside any lookup, which since INTEG-C stands as its object term, so the mutant ends with a final where none is due; before INTEG-C it answered KK-WAVE0-S2-COLL-VALUE). native/controls/c110-guard-set-concat-overlap kills it too (GUARD-2's scratch run, c110 alone): dec is the single place that refuses a shared item, which KK-GUARDED-FACT's guard relies on (valuesIn sees only values the evaluation built), so this mutation, not one of the guard, is what c110 guards"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule crossed(collSet, kSame, _, _) => decNone"
-  replace = "rule crossed(collSet, kSame, L1, _) => decItems(L1)"
+  find = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated"
+  replace = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, L1, _) => decItems(L1)"
 
 [[mutation]]
 id = "t35-library-dedup-evidence"
 misunderstanding = "An evidence mutant of kk:t35-set-concat-overlap, no reading of its text (k-rust-a8, 2026-11-27): the plain wording of the tutorial's 'an idempotent unordered collection where elements are deduplicated' (k-distribution/k-tutorial/1_basic/16_collections/README.md:278-281, K 7.1.337) read as S S = S at every set, so the concatenation of two library sets with an item in common is the merged set, the items of both, SetItem(1) SetItem(1) = SetItem(1). It is no reading of the text, because it makes domains.md:705-709's #False at sets with an item in common false, and kk:t35-set-concat-overlap (3)'s joint-truth rule keeps only meanings under which every sentence holds: the entry stays settled, the sets nilpotent, the concatenation of two sets with an item in common without a value, idem stating S S = S only where S S has a value (its reasons (3) and (8)). The edit is at crossed's rule for a Set whose operands share an item (dec in kore.k, the one place that refuses an overlap): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one item, since every reader of a Set's items asks membership only (crossAll and crossOne cross the items pair by pair) and standing writes the concatenation's own term, so the list is the merged set's items. c1-set-concat-idempotent, the same rule's left operand's items only, coincides with it only where the right operand's items are all the left's. native/controls/c63-c1-set-concat-common kills it: the start c(sconcat(item(1), item(01))) has no value, done of the empty set; under the mutant sconcat's operands, which share the item 1, have a value, which stands as its object term, so the mutant ends with a final where none is due. native/controls/c110-guard-set-concat-overlap kills it too, at (SetItem(1) SetItem(2)) SetItem(1)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule crossed(collSet, kSame, _, _) => decNone"
-  replace = "rule crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
+  find = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated"
+  replace = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
 
 [[mutation]]
 id = "t34-list-repeat-no-value-taken"
@@ -3185,7 +3185,7 @@ id = "t207-dedup-taken"
 misunderstanding = "kk:t207-hook-result-sort's reading dedup is taken at (5): the manual's de-duplication rules two Set cell collections with an instance in common, so their concatenation is the collection of the instances of either, each once (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value there, the Set sort's nilpotence carried to the collection's sort). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one instance, as in t35-library-dedup-taken, since every reader of a Set's items asks membership only, so the list is dedup's collection. native/controls/c230-collslice-t207-cell-set-shared kills it: the start xs(xconcat(xitem(x(1)), xitem(x(01)))) has no value under the default, done of the empty set; taken, xconcat's operands, which share the instance x(1), have a value, which stands as its object term, so the run ends with a final where none is due"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, L1, L2) => decItems(L1 L2)'''
 
 [[mutation]]
@@ -3193,7 +3193,7 @@ id = "t207-rest-taken"
 misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's text states no single value of the concatenation of two Set cell collections with an instance in common, each interpretation giving its own element of the declared sort or none, so the point's readings cannot all be run to an end and kore.k answers the cell collection's hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12). native/controls/c230-collslice-t207-cell-set-shared kills it: under the default the start has no value and the end is done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
 
 [[mutation]]
@@ -6009,7 +6009,7 @@ id = "t475-string2json-every-string-valid-taken"
 misunderstanding = "String2JSON is read as having a value at every String, its domain json.md:34-35 (\"Given a string written in valid JSON\") ignored: the unnamed application at a String not written in valid JSON too (against kk:t475-json-string-conversions (6), settled: no value there, \"not defined\", domains.md:14-15; kk:t838-string2json-valid-text-grammar (2), (5), (9)). The edit is at the labelled rule t475-t838-string2json-invalid-no-value (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1304-depart-t475-string2json-invalid kills it: s2j(\"NaN\") has no value and the end is {d}; taken, go also steps to c(s2j(\"NaN\")), {c(s2j(\"NaN\")), d}. So do c4103-kdjson1-t838-nested-nan-invalid (\"[NaN]\"), c4104-kdjson1-t838-trailing-comma-invalid (\"[1,]\") and c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), each {d} against {c(s2j(S)), d}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValueStated'''
   replace = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hUnnamed'''
 
 [[mutation]]
@@ -10183,3 +10183,85 @@ misunderstanding = '''KRULES (kore.k section 9, hbArgsEq, rule [t34-hook-sibling
   file = "kore.k"
   find = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => listSet(A) ==K listSet(B)'''
   replace = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => A ==K B'''
+
+[[mutation]]
+id = "t405-rat-hooks-foreign"
+misunderstanding = '''KRULES (kore.k section 11, libraryHook, rule [t405-rat-library-hooks]; DEEPREVIEW K140, K40-01): rat.md's 13 hooks (RAT.add, .div, .eq, .ge, .gt, .le, .lt, .max, .min, .mul, .ne, .pow, .sub) are read as strings that name no hook of K's library, so a written RAT-hooked symbol takes kk:t405-hook-attribute reason (14)'s answer (the unnamed application at a total symbol, t468's rest at a function-only one). Against reason (14) itself, which needs no sentence of K's text to describe H (rat.md describes each operation beside its production), and t405 [ruling.kore] (2) with kk:t207-hook-result-sort (7): Rat carries no sort hook, so every signature is t207's point, whose strict end is open and whose default is hook-carries' graph; kore.k keeps the gate's ticket. The edit makes the 13 names foreign again. Killer: none; no control holds a RAT hook string, and the fixed kore.k answers a ticket there, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => true
+  rule libraryHook("RAT.div") => true
+  rule libraryHook("RAT.eq") => true
+  rule libraryHook("RAT.ge") => true
+  rule libraryHook("RAT.gt") => true
+  rule libraryHook("RAT.le") => true
+  rule libraryHook("RAT.lt") => true
+  rule libraryHook("RAT.max") => true
+  rule libraryHook("RAT.min") => true
+  rule libraryHook("RAT.mul") => true
+  rule libraryHook("RAT.ne") => true
+  rule libraryHook("RAT.pow") => true
+  rule libraryHook("RAT.sub") => true'''
+  replace = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => false
+  rule libraryHook("RAT.div") => false
+  rule libraryHook("RAT.eq") => false
+  rule libraryHook("RAT.ge") => false
+  rule libraryHook("RAT.gt") => false
+  rule libraryHook("RAT.le") => false
+  rule libraryHook("RAT.lt") => false
+  rule libraryHook("RAT.max") => false
+  rule libraryHook("RAT.min") => false
+  rule libraryHook("RAT.mul") => false
+  rule libraryHook("RAT.ne") => false
+  rule libraryHook("RAT.pow") => false
+  rule libraryHook("RAT.sub") => false'''
+
+[[mutation]]
+id = "t475-string2json-no-value-unsorted"
+misunderstanding = '''KRULES (kore.k section 11, rule [t475-t838-string2json-invalid-no-value]; DEEPREVIEW K136, K31-01): String2JSON's no value at a String not written in valid JSON is the unsorted hNoValue, so hookNoValueIn never reads it beside the symbol's one-value fact and the application is empty (no successor) where the text has no model. Against kk:t475-json-string-conversions (6), settled (the absence is stated, as t466's and t470's off-syntax strings are, which kore.k marks stated), with kk:t465-total-with-function and kk:t836-written-facts-no-denotation (6): beside total{}() the end is nomodel {t465}, beside a written sentence {t836}. The edit answers hNoValue. Killer: native/controls/c5903-krules-t475-string2json-invalid-total (c1304's text with total{}() on s2j; inside), nomodel {t465} against the mutant's {d}. [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValueStated'''
+  replace = '''  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+
+[[mutation]]
+id = "t35-set-concat-stated-unread"
+misunderstanding = '''KRULES (kore.k section 12, rule [t35-set-concat-shared-item-stated]; DEEPREVIEW K141, K49-01): SET.concat's no value at two sets with an item in common is the unsorted decNone, so beside the concatenation symbol's one-value fact the application is empty where the text has no model. Against kk:t35-set-concat-overlap [ruling] (settled: the no value is stated, as t36's of MAP.concat) and kk:t836-written-facts-no-denotation (6) "Through a hook": the end is nomodel {t836} beside a written sentence. The edit answers decNone. Killer: native/controls/c5904-krules-t35-set-concat-shared-written-one-value (SET.concat with its one-value sentence written, at two sets sharing an item; inside), nomodel {t836} against the mutant's {}. [premise: collections]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated'''
+  replace = '''  rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNone'''
+
+[[mutation]]
+id = "t207-cell-set-decided-unread"
+misunderstanding = '''KRULES (kore.k section 12, rule [t207-hook-at-declared-sort]; DEEPREVIEW K141, K49-01): two Set cell collections with an instance in common give the unsorted decNone under hook-carries, so beside the concatenation symbol's one-value fact the application is empty. Against kk:t207-hook-result-sort (5) under its decided default hook-carries with kk:t836-written-facts-no-denotation (6)'s narrowing: the default end is nomodel {t836} (strict open on t207). The edit answers decNone. Killer: none; no control declares such a symbol with a one-value fact (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
+  replace = '''  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+
+[[mutation]]
+id = "t836-concat-no-value-total-named-t836"
+misunderstanding = '''KRULES (kore.k section 12, decStated; DEEPREVIEW K141, K49-02): a concatenation's stated no value beside a one value names t836 whenever any one-value fact stands, including total{}() beside function{}() with no sentence written (and t836 alone beside a written sentence of a total function). Against kk:t836-written-facts-no-denotation (6) "Narrowed (the hook form)" and kk:t465-total-with-function: the no model is t465's there, and {t465, t836} with a written sentence too, as hookNoValueIn names a hook's. The edit drops the two total Bools. Killer: none; no control declares MAP.concat or SET.concat total{}() (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, totalUnwritten(cxFa(Cx), G, .KoreSorts),
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), totalWritten(cxFa(Cx), G, .KoreSorts), evHookNoValueStated))'''
+  replace = '''    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, false,
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), false, evHookNoValueStated))'''
+
+[[mutation]]
+id = "t356-list-make-in-range-ticket"
+misunderstanding = '''KRULES (kore.k section 12, rule [t356-list-make-in-range-unwritable]; DEEPREVIEW K142, K50-01): LIST.make's value at n >= 0, at a list sort with no symbol hooked to the needed role, keeps the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Against kk:t356-list-off-range (1) (its makeList bullet states the value at n >= 0 under every reading; (3) and (6) open only n < 0) and ../SCHEMA.md 2.3's unwritable row: the end is unwritable(S, "kk:t356-list-off-range (1)"), as at LIST.range within the list. The edit drops unwrAt. Killer: native/controls/c5901-krules-t356-make-in-range-unwritable (makeList(0, k(0)) at a list sort with no unit or concatenation hooked; inside), unwritable at t356 (1) against the mutant's ticket. [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N'''
+  replace = '''=> collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N'''
+
+[[mutation]]
+id = "t30-kept-unwritable-passed"
+misunderstanding = '''KRULES (kore.k section 12, keptStop, rule [t30-kept-unwritable-conditioned]; DEEPREVIEW K146, K53-01): keptOf passes every stop, so an unwritable end that unwrAt makes inside keptIn stands where the hook's value drops (or holds) a residual of unknown definedness of its arguments. Against kk:t30-hooks-strict [ruling] (the application denotes nothing where the residual does) with OBLIGATIONS.md T3's unwritable clause and ../SCHEMA.md 2.3 (the value the same in every model): no unwritable end holds there; the answer is silentAnswer, as at a sort that can write the value. The edit passes the stop. Killer: none; no control drops a residual at an unwritable writer (KRULES; listed as missing). [premise: final]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t30-kept-unwritable-conditioned]: keptStop(Ds, evStop(unwritable(_, _))) => evStop(silentAnswer()) requires Ds =/=K .List'''
+  replace = '''  rule [t30-kept-unwritable-conditioned]: keptStop(_, evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''

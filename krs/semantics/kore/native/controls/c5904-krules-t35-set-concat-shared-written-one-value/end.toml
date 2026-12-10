@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c5904-krules-t35-set-concat-shared-written-one-value
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C5904-KRULES-T35-SET-CONCAT-SHARED-WRITTEN-ONE-VALUE"
+argument = '''
+Lane KRULES (DEEPREVIEW K141, K45-01): the Set form of native/controls/c4257-h2none6-t36-map-concat-shared-written-one-value.
+The text: KItem a plain sort with the one constructor a; C with hook{}("SET.Set"), its element el at
+KItem; nil, el and cat by their SET hooks at the library's signature, cat with function{}() and no
+total{}() and no idem{}(), as K's text declares _Set_ apart from idem (domains.md:721); r a constructor of
+one argument at C; the one-value sentences of r-terms, a, el, nil and, written here, of cat at every two
+arguments (\exists Val. Val = cat(K0, K1); introduction-to-matching-logic.tex:960-964); r's injectivity
+and the no-junk axioms of KItem and S. No rewrite axiom; the start is r(cat(el(a), el(a))). No name is
+read (kk:t405-hook-attribute [ruling.kore] (1) to (3)); the signatures pass its [ruling.kore] (2)'s test.
+el(a) is the set of the one item a (kk:t34-collection-values; el is total and functional, one value).
+Two written facts about cat(el(a), el(a)). (1) The hook: cat is SET.concat (kk:t405-hook-attribute
+[ruling] (A)), and where K's text states the operation has no value, the production has none there (its
+(B)). K's text states that two sets with an element in common are nilpotent, their concatenation #False
+(domains.md:705-709; kk:t35-set-concat-overlap, settled: its point SetItem(1) SetItem(1) is no value).
+el(a) and el(a) share a, so cat(el(a), el(a)) is the empty set. No idem{}() and no idempotency axiom is
+written, so t35's [ruling.kore] erratum points are not met. (2) The written one-value sentence at these
+arguments: it is exactly one element of C.
+No subset of C's carrier is both empty and one element, so no interpretation of cat satisfies (1) and
+(2), and the text has no model, by the model definition alone (tex:704-713). That is
+kk:t836-written-facts-no-denotation's clause (c) in its hook form (its reason (6), "Through a hook"):
+the no value is one the hook's own entry rules (t35, settled), the hook reaches cat at the library's
+signature (t405 [ruling] (A); so kk:t207-hook-result-sort's point is not met), and the one value is a
+written sentence, not function{}() beside total{}() (cat carries no total{}()). The end names t836, the
+entry that states the no model, not t35 or t405, which supply the premise. cat carries function{}(), so
+kk:t400-ctor-functional's reader's test does not select it, and its one-value sentence stands whole
+under each of t400's readings; no reading of an unsettled entry is used, so the strict end is the no
+model. The run reaches cat(..) at the start; kore.k reads it at rule t35-set-concat-shared-item-stated
+(decNoneStated) and rule t836-map-concat-no-value-no-model (section 12, decHead's concatenation,
+decStated).
+What this control kills. t35-set-concat-stated-unread: the shared item read as the unsorted no value
+(decNone), cat(..) empty whatever the text writes of its one value; r at an argument with no value has
+none (kk:t10-fn-innermost (2)), the start denotes nothing, done of the empty set
+(kk:t07-undefined-initial-term), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

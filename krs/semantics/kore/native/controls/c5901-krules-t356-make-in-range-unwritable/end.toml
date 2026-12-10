@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c5901-krules-t356-make-in-range-unwritable (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5901-KRULES-T356-MAKE-IN-RANGE-UNWRITABLE"
+argument = '''
+Lane KRULES (DEEPREVIEW K142, K50-01): LIST.make's value at a length n >= 0, where the text's
+signature has no symbol to write it.
+The text: N declared with INT.Int's sort hook; L with LIST.List's, its element el at (SortKItem{}). el
+is L's element by its hook, and mk at (N, KItem) : L is LIST.make, function and not total as K's text
+declares makeList (domains.md:988), so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test.
+No symbol of the text is hooked LIST.unit or LIST.concat. r and k are constructors, each with its
+one-value, injectivity and no-junk axioms, so k(0) is one element of KItem.
+The start is r(mk(0, k(0))), and no rewrite axiom is written.
+The value. makeList(n, v) "creates a list with n elements each holding v" (domains.md:984-985;
+kk:t356-list-off-range [ruling.kore] (1), its makeList bullet). The sentence describes a list at every
+n >= 0: its open points, (3) to (6), are the negative lengths alone. At n = 0 the list has no element:
+the empty list, one element of L in every model.
+The end. The empty list's writings in a collection's symbols are its unit, the symbol at L hooked
+LIST.unit, and a concatenation of no items, which needs one (kk:t34-collection-values [ruling.kore]
+(2)); a collection's unit, element and concatenation are found by their hooks alone, never by a key of
+the sort (kk:t794-collection-sort-keys). The text hooks neither, and el's terms each hold one item, so
+no term of the text's symbols denotes the value: the run reaches a value of L that t356 (1) states and
+the signature cannot write, the end unwritable at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3,
+unwritable, its part written "kk:t356-list-off-range (1)"). Not a ticket: no reading of any entry parts
+the value, and the run ends there (no rule applies to r).
+What this control tells. LIST.make within its range is a t356 writer as LIST.range within the list is
+(kore.k section 12's unwrAt): kore.k answered the ticket KK-WAVE0-S2-LIST-UNWRITTEN here before KRULES,
+and the mutation t356-list-make-in-range-ticket restores that answer.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }
