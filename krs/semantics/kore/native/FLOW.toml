@@ -179,8 +179,13 @@ kind = "accepts"
 # `determinacy`, follows every other. KDFLOAT10's float-literal-range-host-read, killed at c324 by
 # it, is retired (KDT90B): since KDT90 a past-range literal names the decided infinity, which is the
 # host's overflow value too, so its host read is no free choice.
+# Executed cells only (kink-flow's README, "Kills under each projection"; DECISIONS.md, 2026-12-10, "The
+# layer-5 campaign stops a row at its first kill"): a mutant is detected once `answer` or `kore-text`
+# kills it, so a first-kill row stops there, and the other projection is judged on the programs run up
+# to that kill: killed, or not-judged (never survived). A row neither kills still sweeps every program.
 [run]
 determinacy = true
+executed_cells_only = true
 
 # Owed values (kink-flow's README, "Owed values"; DECISIONS.md, "Mutation kills on owed values" (Q30)
 # and "Argued value end"): inside the boundary, a program whose default run's argued end is a value

@@ -427,6 +427,93 @@ fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
     );
 }
 
+/// `[run] executed_cells_only`: a projection judged on the cells run is killed by tier 1's
+/// first-kill rule over the programs of its domain in C up to the cut and its preferred killers
+/// judged under it, and otherwise not judged (`None`), never a survival: neither an agreement on
+/// every cell up to the cut, nor a kill past it, nor an unjudged program before a kill decides.
+#[test]
+fn a_projection_judged_on_the_cells_run_is_killed_or_not_judged() {
+    let judged = |pairs: &[(usize, Verdict)]| pairs.iter().cloned().collect::<BTreeMap<_, _>>();
+    // O: 0..4; C: 3, 0, 1, 2; the projection's domain: 0, 1, 2.
+    let c = [3, 0, 1, 2];
+    let o = [0, 1, 2];
+    assert_eq!(ExecutedCut::of(&[], Some(&c)), None);
+    assert_eq!(
+        ExecutedCut::of(&[1, 0], Some(&c)),
+        Some(ExecutedCut { at: Some(1) })
+    );
+    assert_eq!(ExecutedCut::of(&[1], None), Some(ExecutedCut { at: None }));
+    let at = |at| ExecutedCut { at: Some(at) };
+    // Cut at 1 (C position 2): the cells 0 and 1; a kill at 1 after 0 agrees.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Agree), (1, Verdict::Killed)]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        Some(1)
+    );
+    // Every cell up to the cut agrees: not judged, not survived.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Agree), (1, Verdict::Agree)]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        None
+    );
+    // A kill past the cut (2) is not read, whatever the stores held.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[
+                (0, Verdict::Agree),
+                (1, Verdict::Agree),
+                (2, Verdict::Killed)
+            ]),
+            Some(&c),
+            &[],
+            at(2)
+        ),
+        None
+    );
+    // A kill at 1 with 0 not judged decides nothing.
+    assert_eq!(
+        executed_killer(&o, &judged(&[(1, Verdict::Killed)]), Some(&c), &[], at(2)),
+        None
+    );
+    // A recorded killer run alone, past the cut or with C unknown, kills while it kills.
+    assert_eq!(
+        executed_killer(&o, &judged(&[(2, Verdict::Killed)]), Some(&c), &[2], at(0)),
+        Some(2)
+    );
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(2, Verdict::Killed)]),
+            None,
+            &[2],
+            ExecutedCut { at: None }
+        ),
+        Some(2)
+    );
+    // C unknown and no recorded killer: nothing is judged.
+    assert_eq!(
+        executed_killer(
+            &o,
+            &judged(&[(0, Verdict::Killed)]),
+            None,
+            &[],
+            ExecutedCut { at: None }
+        ),
+        None
+    );
+}
+
 #[test]
 fn tier_one_follows_the_record() {
     let record = |outcome| OutcomeRecord {
