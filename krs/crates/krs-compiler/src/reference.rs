@@ -428,7 +428,10 @@ impl<'a> Expansion<'a> {
     fn materialize_constructor_ends(
         &self,
         item: &mut syn::Item,
+        file: &SourceFile<'_>,
+        item_authored: Option<&std::ops::Range<usize>>,
         package: PathScope<'_>,
+        module_path: &[String],
     ) -> Result<Vec<syn::Item>, ReferenceExpansionError> {
         let mut found = Vec::new();
         match item {
@@ -441,13 +444,33 @@ impl<'a> Expansion<'a> {
                         name.clone(),
                         quote!(#name),
                         structure.fields.clone(),
+                        Vec::new(),
                     ));
                 }
             }
             syn::Item::Enum(family) if has_attribute(&family.attrs, "constructors") => {
                 let owner = family.ident.clone();
+                let family_configured_out = configured_out(&family.attrs);
                 for variant in &mut family.variants {
                     if let Some(end) = take_end_helper(&mut variant.attrs)? {
+                        let active = has_enum_variant_constructor(
+                            &self.descriptor_index,
+                            package.package,
+                            module_path,
+                            &owner,
+                            &variant.ident,
+                            file,
+                            item_authored,
+                        );
+                        if !active && (configured_out(&variant.attrs) || family_configured_out) {
+                            continue;
+                        }
+                        let variant_conditions = variant
+                            .attrs
+                            .iter()
+                            .filter(|attribute| is_cfg_attribute(attribute))
+                            .cloned()
+                            .collect::<Vec<_>>();
                         let name = variant.ident.clone();
                         found.push((
                             end,
@@ -455,6 +478,7 @@ impl<'a> Expansion<'a> {
                             name.clone(),
                             quote!(#owner::#name),
                             variant.fields.clone(),
+                            variant_conditions,
                         ));
                     }
                 }
@@ -480,51 +504,33 @@ impl<'a> Expansion<'a> {
         let cell = render_rule_cell_field(&cell.cell, configuration, package)?;
         found
             .into_iter()
-            .map(|(end, visibility, name, application, fields)| {
-                let function = rust_ident(&krs_syntax::end_item_name(&name.unraw().to_string()))?;
-                let word = end.word();
-                let (binders, pattern) = match &fields {
-                    syn::Fields::Unit => (Vec::new(), application),
-                    syn::Fields::Unnamed(_) => (Vec::new(), quote!(#application())),
-                    syn::Fields::Named(record) => {
-                        let bound = record
-                            .named
-                            .iter()
-                            .filter_map(|field| field.ident.clone())
-                            .collect::<Vec<_>>();
-                        let binders = record
-                            .named
-                            .iter()
-                            .filter_map(|field| {
-                                let name = field.ident.as_ref()?;
-                                // A binder names only its sort: a collection's element types
-                                // are the field's.
-                                let sort = krs_syntax::binder_sort_type(&field.ty);
-                                Some(quote!(#name: #sort))
-                            })
-                            .collect::<Vec<_>>();
-                        (binders, quote!(#application { #(#bound),* }))
-                    }
-                };
-                let sort = constructor_sort(item, &name)?;
-                let (result, body) = match end.class() {
-                    krs_ir::EndClass::Finished => (TokenStream::new(), TokenStream::new()),
-                    krs_ir::EndClass::Refused => (quote!(-> k::Term<#sort>), pattern.clone()),
-                };
-                syn::parse2(quote! {
-                    #[k::end(#word)]
-                    #visibility fn #function(
-                        #(#binders,)*
-                        k::cells! {
-                            #cell: k::configuration::KCell(#pattern, ..),
-                            ..
-                        }: #configuration_type,
-                    ) #result {
-                        #body
-                    }
-                })
-                .map_err(ReferenceExpansionError::GeneratedRust)
-            })
+            .map(
+                |(end, visibility, name, application, fields, variant_conditions)| {
+                    let function =
+                        rust_ident(&krs_syntax::end_item_name(&name.unraw().to_string()))?;
+                    let word = end.word();
+                    let (binders, pattern) = constructor_end_binders(&fields, application);
+                    let sort = constructor_sort(item, &name)?;
+                    let (result, body) = match end.class() {
+                        krs_ir::EndClass::Finished => (TokenStream::new(), TokenStream::new()),
+                        krs_ir::EndClass::Refused => (quote!(-> k::Term<#sort>), pattern.clone()),
+                    };
+                    let end_item = syn::parse2(quote! {
+                        #[k::end(#word)]
+                        #visibility fn #function(
+                            #(#binders,)*
+                            k::cells! {
+                                #cell: k::configuration::KCell(#pattern, ..),
+                                ..
+                            }: #configuration_type,
+                        ) #result {
+                            #body
+                        }
+                    })
+                    .map_err(ReferenceExpansionError::GeneratedRust)?;
+                    Ok(with_attributes(end_item, &variant_conditions))
+                },
+            )
             .collect()
     }
 
@@ -720,18 +726,39 @@ impl<'a> Expansion<'a> {
                     semantic_rules,
                 )?;
             }
+            // Capture the item's authored byte range before helpers are stripped so
+            // identically named items under mutually exclusive `#[cfg]`s disambiguate cleanly.
+            let item_authored = krs_syntax::TokenRange::for_tokens(&item)
+                .ok()
+                .and_then(|range| authored_bytes(&file.lines, range));
             // A constructor's `#[k::end(..)]` is written as the `fn` it stands for, after the
             // constructor's item.
-            let trailing_ends = self.materialize_constructor_ends(&mut item, package)?;
+            let trailing_ends = self.materialize_constructor_ends(
+                &mut item,
+                file,
+                item_authored.as_ref(),
+                package,
+                module_path,
+            )?;
             if let syn::Item::Struct(item_struct) = &mut item {
                 materialize_configuration_wrappers(item_struct)?;
                 materialize_constructor_flags(item_struct);
                 materialize_function_syntax(item_struct)?;
             }
             let trailing_enum_grammar = if let syn::Item::Enum(item_enum) = &mut item {
-                materialize_syntax_list(item_enum, package, module_path, bundle, descriptor_index)?;
+                materialize_syntax_list(
+                    item_enum,
+                    file,
+                    item_authored.as_ref(),
+                    package,
+                    module_path,
+                    bundle,
+                    descriptor_index,
+                )?;
                 materialize_enum_productions(
                     item_enum,
+                    file,
+                    item_authored.as_ref(),
                     package,
                     module_path,
                     bundle,
@@ -987,6 +1014,44 @@ fn originates_in(
         && origin.end_byte as usize <= authored.end
 }
 
+/// The binders and the cell pattern of a constructor's `#[k::end(..)]` fn: one binder per named
+/// field, which the pattern binds by name; a unit or tuple constructor binds nothing.
+fn constructor_end_binders(
+    fields: &syn::Fields,
+    application: TokenStream,
+) -> (Vec<TokenStream>, TokenStream) {
+    match fields {
+        syn::Fields::Unit => (Vec::new(), application),
+        syn::Fields::Unnamed(_) => (Vec::new(), quote!(#application())),
+        syn::Fields::Named(record) => {
+            let bound = record
+                .named
+                .iter()
+                .filter_map(|field| field.ident.clone())
+                .collect::<Vec<_>>();
+            let binders = record
+                .named
+                .iter()
+                .filter_map(|field| {
+                    let name = field.ident.as_ref()?;
+                    // A binder names only its sort: a collection's element types are the field's.
+                    let sort = krs_syntax::binder_sort_type(&field.ty);
+                    Some(quote!(#name: #sort))
+                })
+                .collect::<Vec<_>>();
+            (binders, quote!(#application { #(#bound),* }))
+        }
+    }
+}
+
+/// Whether `attribute` is `#[cfg(..)]`, written plainly or as the raw identifier `r#cfg`.
+fn is_cfg_attribute(attribute: &syn::Attribute) -> bool {
+    attribute
+        .path()
+        .get_ident()
+        .is_some_and(|ident| ident.unraw() == "cfg")
+}
+
 /// Whether a readable clause or table row in which no collected sentence
 /// originates was configured out: it, or the macro invocation that holds it, carries a
 /// `#[cfg(..)]`, which the macro writes on what it generates for the clause (rustc removes the
@@ -994,14 +1059,15 @@ fn originates_in(
 /// A clause whose condition does not hold denotes nothing, as an item Rust
 /// removes before any macro sees it, so its expanded surface is its absence.
 fn configured_out(attributes: &[syn::Attribute]) -> bool {
-    attributes
-        .iter()
-        .any(|attribute| attribute.path().is_ident("cfg"))
+    attributes.iter().any(is_cfg_attribute)
 }
 
 /// Whether `attribute` is a condition on its item: `cfg`, or a `cfg_attr` that may apply one.
 fn is_condition(attribute: &syn::Attribute) -> bool {
-    attribute.path().is_ident("cfg") || attribute.path().is_ident("cfg_attr")
+    attribute
+        .path()
+        .get_ident()
+        .is_some_and(|ident| matches!(ident.unraw().to_string().as_str(), "cfg" | "cfg_attr"))
 }
 
 /// `item` with `attributes` written before its own: an item a readable form declares, under the
@@ -1186,8 +1252,77 @@ fn contains_use_tree(items: &[syn::Item], expected: &str) -> bool {
     })
 }
 
+fn has_enum_variant_constructor(
+    descriptor_index: &DescriptorIndex<'_>,
+    package: &krs_ir::PackageId,
+    module_path: &[String],
+    family: &Ident,
+    variant: &Ident,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
+) -> bool {
+    let disambiguator = format!("{ENUM_VARIANT_DISAMBIGUATOR_PREFIX}{family}");
+    descriptor_index.constructors().any(|(descriptor, _)| {
+        descriptor.id().package() == package
+            && descriptor.id().module_path() == module_path
+            && variant == descriptor.id().item_name()
+            && descriptor.id().disambiguator() == disambiguator
+            && originates_in(descriptor, file.relative, authored)
+    })
+}
+
+/// Takes out of `item` the variants a `#[cfg]` (the variant's or the enum's) configured out: those
+/// with such a condition and no collected constructor that originates in the item. A family none
+/// of whose variants is configured out keeps its variants as written, with their punctuation:
+/// rebuilding the list would drop a trailing comma, and the item would differ from its authored
+/// form though nothing was taken out of it. A family left with no variant is no family: it loses
+/// its family helpers, and the result is `true`.
+fn drop_configured_out_variants(
+    item: &mut syn::ItemEnum,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
+    package: PathScope<'_>,
+    module_path: &[String],
+    descriptor_index: &DescriptorIndex<'_>,
+) -> bool {
+    let family_configured_out = configured_out(&item.attrs);
+    let kept = item
+        .variants
+        .iter()
+        .map(|variant| {
+            has_enum_variant_constructor(
+                descriptor_index,
+                package.package,
+                module_path,
+                &item.ident,
+                &variant.ident,
+                file,
+                authored,
+            ) || !(configured_out(&variant.attrs) || family_configured_out)
+        })
+        .collect::<Vec<_>>();
+    if kept.contains(&false) {
+        item.variants = std::mem::take(&mut item.variants)
+            .into_pairs()
+            .zip(kept)
+            .filter_map(|(pair, kept)| kept.then_some(pair))
+            .collect();
+    }
+    if !item.variants.is_empty() {
+        return false;
+    }
+    item.attrs.retain(|attribute| {
+        !attribute_is(attribute, "constructors")
+            && !attribute_is(attribute, "precedence")
+            && !attribute_is(attribute, "cons_list")
+    });
+    true
+}
+
 fn materialize_enum_productions(
     item: &mut syn::ItemEnum,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
     package: PathScope<'_>,
     module_path: &[String],
     bundle: &DescriptorBundle,
@@ -1198,12 +1333,16 @@ fn materialize_enum_productions(
     }
     let declaration = krs_syntax::EnumConstructorDeclaration::from_attributed_item(item.clone())
         .map_err(ReferenceExpansionError::KrsSyntax)?;
+    if drop_configured_out_variants(item, file, authored, package, module_path, descriptor_index) {
+        return Ok(Vec::new());
+    }
     // A family already written in the reference form, such as the KItem
     // freezers of hand-written heating rules (KF-014), is its own expansion.
     if declaration.is_reference_family() {
         return Ok(Vec::new());
     }
     materialize_reference_family_attribute(item, &declaration)?;
+    let mut active_groups = BTreeSet::new();
     for output_variant in &mut item.variants {
         let variant = declaration
             .variants()
@@ -1215,6 +1354,9 @@ fn materialize_enum_productions(
                     "enum variant disappeared during reference projection",
                 ))
             })?;
+        if let Some(group_ordinal) = variant.precedence_group() {
+            active_groups.insert(group_ordinal);
+        }
         let Some(syntax) = variant.syntax() else {
             continue;
         };
@@ -1276,6 +1418,8 @@ fn materialize_enum_productions(
         materialize_reference_variant_fields(
             output_variant,
             declaration.enum_name(),
+            file,
+            authored,
             package,
             module_path,
             bundle,
@@ -1283,7 +1427,7 @@ fn materialize_enum_productions(
         )?;
         materialize_reference_strictness(output_variant, variant.strictness())?;
     }
-    render_family_grammar(&declaration)
+    render_family_grammar(&declaration, &active_groups)
 }
 
 /// Writes the reference form of a readable `#[k::syntax_list]` enum (KF-020):
@@ -1291,6 +1435,8 @@ fn materialize_enum_productions(
 /// result on the cons variant's strictness attribute.
 fn materialize_syntax_list(
     item: &mut syn::ItemEnum,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
     package: PathScope<'_>,
     module_path: &[String],
     bundle: &DescriptorBundle,
@@ -1302,6 +1448,19 @@ fn materialize_syntax_list(
     let declaration = krs_syntax::SyntaxListDeclaration::from_attributed_item(item.clone())
         .map_err(ReferenceExpansionError::KrsSyntax)?;
     if declaration.attribute().is_reference() {
+        return Ok(());
+    }
+    if configured_out(&item.attrs)
+        && !has_enum_variant_constructor(
+            descriptor_index,
+            package.package,
+            module_path,
+            declaration.name(),
+            declaration.cons().name(),
+            file,
+            authored,
+        )
+    {
         return Ok(());
     }
     let index = item
@@ -1329,6 +1488,8 @@ fn materialize_syntax_list(
         materialize_reference_variant_fields(
             output_variant,
             declaration.name(),
+            file,
+            authored,
             package,
             module_path,
             bundle,
@@ -1554,9 +1715,15 @@ fn materialize_reference_family_attribute(
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Field projection threads source origin and bundle context together."
+)]
 fn materialize_reference_variant_fields(
     output: &mut syn::Variant,
     family: &Ident,
+    file: &SourceFile<'_>,
+    authored: Option<&std::ops::Range<usize>>,
     package: PathScope<'_>,
     module_path: &[String],
     bundle: &DescriptorBundle,
@@ -1570,6 +1737,7 @@ fn materialize_reference_variant_fields(
                 && descriptor.id().module_path() == module_path
                 && output.ident == descriptor.id().item_name()
                 && descriptor.id().disambiguator() == disambiguator
+                && originates_in(descriptor, file.relative, authored)
         })
         .collect::<Vec<_>>();
     let [(_, constructor)] = descriptors.as_slice() else {
@@ -1871,25 +2039,29 @@ fn materialize_reference_strictness(
 
 fn render_family_grammar(
     declaration: &krs_syntax::EnumConstructorDeclaration,
+    active_groups: &BTreeSet<usize>,
 ) -> Result<Vec<syn::Item>, ReferenceExpansionError> {
     let owner = declaration.enum_name();
     let groups = declaration
         .precedence_groups()
         .enumerate()
+        .filter(|(ordinal, _)| active_groups.contains(ordinal))
         .map(|(ordinal, group)| {
-            syn::parse_str::<Ident>(&group.emitted_name(owner, ordinal)).map_err(|error| {
-                ReferenceExpansionError::GeneratedRust(syn::Error::new(
-                    group.range().first(),
-                    error,
-                ))
-            })
+            let ident =
+                syn::parse_str::<Ident>(&group.emitted_name(owner, ordinal)).map_err(|error| {
+                    ReferenceExpansionError::GeneratedRust(syn::Error::new(
+                        group.range().first(),
+                        error,
+                    ))
+                })?;
+            Ok((group, ident))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, ReferenceExpansionError>>()?;
     let mut items = Vec::new();
     if groups.len() >= 2 {
         let mut chain = TokenStream::new();
-        for (ordinal, group) in groups.iter().enumerate() {
-            if ordinal != 0 {
+        for (index, (_, group)) in groups.iter().enumerate() {
+            if index != 0 {
                 chain.extend(quote!(>));
             }
             group.to_tokens(&mut chain);
@@ -1902,11 +2074,10 @@ fn render_family_grammar(
     }
 
     let mut sentences = TokenStream::new();
-    for (ordinal, group) in declaration.precedence_groups().enumerate() {
+    for (group, name) in &groups {
         let Some(associativity) = group.associativity() else {
             continue;
         };
-        let name = &groups[ordinal];
         match associativity {
             krs_syntax::GroupAssociativity::Left => {
                 sentences.extend(quote!(left: #name;));

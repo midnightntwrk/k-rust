@@ -8225,6 +8225,10 @@ id = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c5787-anywhere2-t818-root-class-apart"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c58-h3-keq-ctors-apart"
 verdict = "outside"
 reasons = [
@@ -8234,6 +8238,10 @@ reasons = [
 
 [[program]]
 id = "native/controls/c580-collslice-list-range-push"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c5800-n4c5182-unit-left-ctor-rewrite-lhs-under-wrapper-step"
 verdict = "inside"
 
 [[program]]

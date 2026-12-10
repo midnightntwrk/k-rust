@@ -311,6 +311,15 @@ parameter = "int-to-bytes-unsigned-negative"
 reading = "kk:t444-int2bytes-nolen-unsigned-negative#length-bound"
 labels = ["KORE-NATIVE.t444-unsigned-negative-length-bound", "KORE-NATIVE.t444-shorter-literal-apart"]
 
+# t818 (ANYWHERE2): an anywhere symbol's terms apart from a constructor of its sort outside its root
+# class under the anywhere equations (congruence-apart's first slice; injections, the one way and a
+# constructor inside the class keep the ticket). Alternative written-only, t818-written-only-taken (c5787).
+[[default]]
+entry = "kk:t818-kore-anywhere-apart"
+parameter = "kore-anywhere-apart"
+reading = "kk:t818-kore-anywhere-apart#congruence-apart"
+labels = ["KORE-NATIVE.t818-root-class-apart"]
+
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
 entry = "kk:t179-memset-bounds"
