@@ -1404,3 +1404,5 @@ hookeq-p3-guard-kept = ["hooks"]
 t790-declared-sort-unread = ["hooks"]
 # N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]): BYTES.get at the empty Bytes and an index no literal left to the argument ticket (against kk:t177-bytes-valid-index at every integer).
 t177-get-empty-any-index-unread = ["hooks"]
+# FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt at a width taken as its argument, not its residue modulo 2^W (against kk:t526-int-to-mint).
+c1-int2mint-no-residue = ["hooks"]

@@ -37,12 +37,15 @@ functional pattern); c(5p64) under t397's and t400's decided defaults. No other 
 What this control tells (lane FEED3, from the deep stall map of the legacy cases at main e1fab83898).
 cases/c1341-mint-result-width, inside native/BOUNDARY.toml, applies Int2MInt at MInt{64} three times,
 lengthBytes and size at MInt{64} once each, in its rule's right side, and its run ends
-unsupported("KK-WAVE0-S2-PARAM") where its document states a value. kore.k's MINTWIDTH reads the MINT
+unsupported("KK-WAVE0-S2-PARAM") where its document states a value. kore.k's MINTWIDTH read the MINT
 hooks of its table (hookSig's msig signatures) at an instance of a width, and LIST's and BYTES's MInt
-variants too (PARAM3; c3598, c1641), but MINT.integer has no row there: its (Int) : MInt{Width}
-signature is read only at an instance of no width (PARAM5, noWidthSig; t823). At a width the
-application reaches the gate's ticketParam. The expectation is waived in FLOW.toml until kore.k reads
-MINT.integer at an instance of a width.
+variants too (PARAM3; c3598, c1641), but MINT.integer had no row there: its (Int) : MInt{Width}
+signature was read only at an instance of no width (PARAM5, noWidthSig; t823), so at a width the
+application reached the gate's ticketParam (lengthBytes and size at MInt{64}, written as c1341 writes
+them, held). Since FEED3 section 11 has MINT.integer's row (msig, its value at the result sort's
+width, rule t526-int-to-mint-residue), and MINTWIDTH reads it at an instance as it reads the others.
+Before FEED3 kore.k answered KK-WAVE0-S2-PARAM here. c5725 is this shape at an argument past the
+width, where the residue and the argument differ.
 '''
 
 [[end]]

@@ -9870,3 +9870,11 @@ misunderstanding = '''N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]; 
 file = "kore.k"
 find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
 replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
+
+[[mutation]]
+id = "c1-int2mint-no-residue"
+misunderstanding = '''FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt(I) at MInt{W} taken as the machine integer whose unsigned value is I itself, not reduced modulo 2^W. Against kk:t526-int-to-mint (settled, hook-value): the value is the machine integer of W bits congruent to I modulo 2^W, and an integer at or past 2^W is no unsigned value of W bits. native/controls/c5725-feed3-t526-int2mint-residue kills it: Int2MInt{Sort8}(300) is 44p8 under the ruling; taken, c(300p8), which is no end.'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))'''
+replace = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I)'''

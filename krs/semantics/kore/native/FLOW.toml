@@ -2724,15 +2724,8 @@ reason = "c5771's comparison through an injection, f() against s(inj{T,U}(f())):
 # overloading a function with a written no-confusion established only that the text keeps a model
 # (P3), and is cut; kore.k gives the overload equality's value there and reaches c5775's end {fin}.
 
-# FEED3 (2026-12-10, k-rust-a8's ruling: each stop of the deep stall map of the legacy cases becomes a
-# minimal control, an N3 debt under a waiver, kore.k not changed here). cases/c1341-mint-result-width,
-# inside the boundary with a value end, ends unsupported("KK-WAVE0-S2-PARAM") at main e1fab83898;
-# c5724 is its minimal shape (lengthBytes and size at MInt{64}, written as c1341 writes them, hold:
-# Int2MInt alone stops). `reaches` by kink-flow run of this branch's FLOW.toml, --baselines-only.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5724-feed3-t526-int2mint-width-instance/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
-cites = "kk:t526-int-to-mint"
-ticket = "KK-WAVE0-S2-PARAM"
-reason = "N3 debt; FEED3: go => c(Int2MInt{Sort64}(5)), Sort64 carrying nat 64; t526 (settled, hook-value) gives Int2MInt(5) at MInt{64} the residue 5, the literal 5p64, so the end is the final c(5p64) (end.toml's argument). kore.k's MINTWIDTH reads the MINT hooks of hookSig's table (msig) and LIST's and BYTES's MInt variants at an instance of a width, but MINT.integer's (Int) : MInt{Width} has no row there: it is read only at an instance of no width (PARAM5, noWidthSig; t823), so at a width the application reaches the gate's ticketParam. Closed forward by reading MINT.integer at an instance of a width, its value t526's residue"
+# FEED3 (2026-12-10): cases/c1341-mint-result-width, inside the boundary with a value end, ended
+# unsupported("KK-WAVE0-S2-PARAM") at main e1fab83898, at Int2MInt applied at MInt{64}; its minimal
+# shape is native/controls/c5724-feed3-t526-int2mint-width-instance. No waiver: kore.k reads
+# MINT.integer at a width (section 11's msig row, rule t526-int-to-mint-residue) and reaches c5724's
+# end c(5p64) and c5725's c(44p8).
