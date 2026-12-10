@@ -10,44 +10,62 @@ and the rewrite axiom go => c(mul(\dv{N}("2"), \dv{N}("3"))); beside them .E at 
 \dv{N}("3"))), and the axiom axiom{} \not{S}(\and{S}(plus(X0, X1), al(Y0))). The start is go. The
 text is valid: al's left side is one variable of the declared sort, and its right side is of the
 declared result sort with no free variable (kk:t419-alias-sentence (3)).
-The erratum. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
-(4)'s forms are read at plus. The axiom is (a) as written: axiom{}, unconditional, \not of the \and of
-plus's application first and a second application, d{}(Y0) with d = al, applied with no sort
-argument, its variables X0, X1 and Y0 pairwise different element variables; (a) puts no condition on
-d. An erratum is defined by the sentence's exact written form, which decides which sentences are in
-the theory before any is read for meaning (k-rust-a8's ruling of 2026-11-27: the filter comes first,
-and alias reading is meaning). So the axiom is left out of the theory by t100's id, and al's
-application in it is never read. No other axiom is of an erratum's form: the apart axiom of go and c
-carries no symbol with unit{}().
-The theory. The one-value axioms of go and of every c-term, the apart axiom of go and c, and the rule
-go => c(mul(2, 3)). No sentence of the theory applies mul.
-The hook. K's text states INT.mul at (Int, Int) : Int (domains.md:1248-1293, README.md's "Hooks: H1" table), and every sort of mul is
-declared with INT.Int's sort hook, so it passes kk:t405-hook-attribute [ruling.kore] (2)'s test: mul(2,
-3) is the product of the integers its literals write ([ruling.kore] (3); reason (11)), 6, one element.
-The step. go steps to c(6), one element by c's one-value axiom, and to no other
-(kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
-c(6) is final (kk:t06-final-configuration).
-The end: the finals pattern c(\dv{N}("6")), in the value's one spelling, Int2String's
-(domains.md:1822-1823). No unsettled entry bears but kk:t400-ctor-functional, below.
-Expanded before the errata are found, the axiom would read \not(\and(plus(X0, X1), c(mul(2, 3)))):
-c's argument is no variable, so it is not of (a)'s form and would stay (t100 (4): a sentence of
-another form stays in the theory). With the unit law at K = c(6), plus(c(6), .E) is c(6), one
-element, while the sentence says that no plus-term shares an element with c(6): by t100 (3)'s
-principle that theory has no model. kore.k reads no such contradiction; it would meet the stayed
-sentence as one applying mul that it does not read, and answer the interim
-unsupported("KK-WAVE0-S2-HOOK-EQ") at go's right side. Either way the end is not {c(6)}: this
-control tells the filter first from expansion first.
-The count of c(6) (T400REGEN; a8's t400 parting test 3(a), 2026-11-30). mul(2, 3) is one integer,
-but c is no hooked symbol and carries no attribute, and under kk:t400-ctor-functional's at-least-one
-its written one-value axiom keeps its at-least part alone (the filtered t100 axiom bounds nothing),
-so c(6) may denote {e1, e2}: go's step reaches e1 only in one model and both in another, so no
-pattern list gives the finals in every model, and the strict end is open on t400. Under one-value,
-the registry's decided default, the end is {c(6)}, the [default_end] below.
+No erratum. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
+(4)'s forms are read at plus. (4) as the owner's ruling of 2026-12-01 states it (commit 00dc47dfde, via
+k-rust-a8): an alias application in the sentence is read as what it denotes, its right side with its
+arguments in place of its variables (kk:t480-alias-sort-instance (2)), so the sentence compared with
+the form is the one its aliases expand to. al's right side has no variable, so al{}(Y0) denotes
+c(mul(2, 3)) and the axiom expands to axiom{} \not{S}(\and{S}(plus(X0, X1), c(mul(\dv{N}("2"),
+\dv{N}("3"))))). Its second application applies c at mul(2, 3), no variable, so it is not of (a)'s
+form (whose second application is at element variables), nor of (b)'s (an \implies), and it stays in
+the theory (t100 (4): a sentence of another form stays). No other axiom is of an erratum's form: the
+apart axiom of go and c carries no symbol with unit{}().
+The hook. K's text states INT.mul at (Int, Int) : Int (domains.md:1248-1293, README.md's "Hooks: H1"
+table), and every sort of mul is declared with INT.Int's sort hook, so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test: mul(2, 3) is the product of the integers its literals
+write ([ruling.kore] (3); reason (11)), 6, one element.
+No model. The sentence kept states that no plus-term shares an element with c(6): for all elements a
+and b of S, plus(a, b) and c(6) are apart. c(6) has an element: c's written one-value axiom holds at
+the element 6 (under kk:t400-ctor-functional's one-value it is c(6)'s one element, and under
+at-least-one, which keeps the axiom's at-least part, c(6) still has one at least). t100 [ruling.kore]
+(2)'s unit law at plus at K = c(6): plus(c(6), .E) = c(6). If .E denotes nothing, plus(c(6), .E)
+denotes nothing and the law makes c(6) empty, against its element. Else plus(c(6), .E) is the union of
+plus(a, u) over the elements a of c(6) and u of .E, each apart from c(6) by the sentence, so
+plus(c(6), .E) shares no element with c(6) while the law makes it c(6), which has an element: a
+contradiction. By t100 (3)'s principle, ruled in its (4) for a written sentence of another form than
+its errata that states the law's negation, the theory has no model, under each reading of t400, so the
+strict end is nomodel and no default end stands beside it.
+Which entries the end names. The construct is kk:t836-written-facts-no-denotation's clause (f), as at
+native/controls/c4058-audit7-judge-alias-ground-arg: two applications, plus(c(6), .E) and c(6), made
+one set beside a written sentence that makes them share no element (the axiom, read through al), c(6)
+given an element by c's written one-value sentence at the argument K's text gives mul(2, 3). (f)'s
+"written sentences" cover a sentence added by a convention the naming line names (a law), KCore's
+ruling of 2026-12-05: here t100's unit law makes them one set. Without the law the written sentences
+have a model (plus-terms fresh elements apart from c's), so t100 is needed beside t836: the end is
+nomodel {t100, t836}. t405 supplies mul(2, 3)'s value, not an apartness, and t836's naming line names
+it only where it states two domain values apart.
+What kore.k computes. kore.k does not compute whether the theory has a model (P3); the kept sentence
+is a stated sentence of its theory, \not(\and(plus(X0, X1), c(mul(2, 3)))), which its ground run
+does not read, and it answers the interim unsupported("KK-EQ-OFF-FORM") (T100ALIAS, kink-flow run
+--full, measured), beside the P3 record below (P3_BESIDE).
+A change of ruling. Until 00dc47dfde, k-rust-a8's ruling of 2026-11-27 had the errata found by a
+sentence's exact written form before any alias was read: as written, the axiom is (a)'s form (d = al
+at the element variable Y0), so it was left out, al's application never read, and go stepped to c(6),
+final by the apart axiom of go and c; the end was open on t400, with the default end the finals
+c(\dv{N}("6")) under one-value. The end moves to nomodel because the ruling now keeps the axiom; kore.k
+has not ceased to compute anything (T100ALIAS). Under the old order (mutation
+judge-filter-before-expand) kore.k answers the finals c(6); beside the P3 record a done answer meets
+T3 vacuously (P3_BESIDE), so this control does not tell the two orders apart by its answer: the
+filter-first order's value killers are c4058, c4059 and c4150, whose ends are finals.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
 
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
-finals =['''Lblc{}(\dv{SortN{}}("6"))''']
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

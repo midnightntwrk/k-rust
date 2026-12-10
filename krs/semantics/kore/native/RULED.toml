@@ -3,7 +3,7 @@
 # why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
 # why = "ticket-value": a document outside the boundary that states a finals end (TICKET_VALUE), which accepts that
 # value, unsupported(_) and open(_), and refutes every other value, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 632 (p3 330, ticket-value 302).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 632 (p3 328, ticket-value 304).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a finals end)"
 programs = [
@@ -11,7 +11,7 @@ programs = [
   { program = "native/controls/c103-kerr-t100-parametric/kore-k.toml", why = "p3" },
   { program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml", why = "p3" },
   { program = "native/controls/c107-kerr-t100-a-parametric/kore-k.toml", why = "p3" },
-  { program = "native/controls/c112-judge-t100-a-alias/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c112-judge-t100-a-alias/kore-k.toml", why = "p3" },
   { program = "native/controls/c113-t407-not-meet-closed/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c114-kdefaults-t493-injective-value/kore-k.t493-injective-attribute-alone.injectivity-unless-equated.toml", why = "ticket-value" },
   { program = "native/controls/c114-kdefaults-t493-injective-value/kore-k.toml", why = "ticket-value" },
@@ -209,8 +209,8 @@ programs = [
   { program = "native/controls/c4043-kdside6-t05-ensures-blocks/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c4043-kdside6-t05-ensures-blocks/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4053-audit4-t340-bool-eq-false-unapplied/kore-k.toml", why = "p3" },
-  { program = "native/controls/c4058-audit7-judge-alias-ground-arg/kore-k.toml", why = "p3" },
-  { program = "native/controls/c4059-audit7-t397-functional-unit-apart/kore-k.toml", why = "p3" },
+  { program = "native/controls/c4058-audit7-judge-alias-ground-arg/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c4059-audit7-t397-functional-unit-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4110-chrrec-t174-chr-written-one-value/kore-k.toml", why = "p3" },
   { program = "native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value/kore-k.toml", why = "p3" },
   { program = "native/controls/c4132-keysorder5-fincount-exact-clique/kore-k.toml", why = "p3" },
@@ -226,7 +226,7 @@ programs = [
   { program = "native/controls/c4146-unreadeq2-left-and-top-premise/kore-k.toml", why = "p3" },
   { program = "native/controls/c4147-unreadeq2-and-top-body-premise/kore-k.toml", why = "p3" },
   { program = "native/controls/c4148-unreadeq2-audit4-premise-no-model/kore-k.toml", why = "p3" },
-  { program = "native/controls/c4150-audit7-t464-total-unit-apart/kore-k.toml", why = "p3" },
+  { program = "native/controls/c4150-audit7-t464-total-unit-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c4180-nomodelset2-t836-tie-nonexec-axiom/kore-k.toml", why = "p3" },
   { program = "native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c4203-audit9-t427-literal-stands/kore-k.toml", why = "ticket-value" },

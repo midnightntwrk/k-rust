@@ -8,50 +8,39 @@ The text: c4059-audit7-t397-functional-unit-apart's, with d declared with total{
 in place of functional{}() and anywhere{}(), and no sentence of d's value. Its one axiom on plus is
 axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), al(x()))), al{}(Y:Exp) := d(). The start is go. The text is
 valid (kk:t419-alias-sentence (3)).
-No erratum. As at c4058-audit7-judge-alias-ground-arg, the axiom's second application al{}(x()) is at
-a ground argument, so the sentence as written is of no form of kk:t100-ctor-unit [ruling.kore] (4)
-and stays in the theory (k-rust-a8's ruling of 2026-11-27: the filter comes first, alias reading is
-meaning). Read through al it states that no plus-term shares an element with d.
-d's existence. d carries no function{}(), so kk:t464-total-attribute-alone's point is met; anywhere{}()
-leaves d out of kk:t400-ctor-functional's reader's test ([ruling.kore] (3)), and d carries no
-functional{}(), so no other entry states a value of d. Under the registry's decided default
-at-least-one (parameter total-attribute-meaning) the attribute states \ceil(d()), as though written:
-d has at least one element.
-No model under the default. t100 [ruling.kore] (2)'s unit law at plus: plus(K, .E) = K at every K. Let
-a be an element of d. If .E denotes nothing, plus(a, .E) denotes nothing and the law makes a's
-singleton empty, a contradiction. Else, for an element u of .E, plus(a, u) is within plus(a, .E) = a,
-and the law at K = a gives plus(a, .E) = a nonempty, so plus(a, u) is a for some u: a plus-term with
-d's element a, which the apart axiom denies. By t100 (3)'s principle, ruled in its (4) for a written
-sentence of another form than its errata that states the law's negation, the theory has no model
-under the default.
-Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
-(f), as at c4058-audit7-judge-alias-ground-arg: plus(a, .E) and d's element a made one set beside the
-written sentence that makes them share no element. (f)'s "written sentences" cover a sentence added by
-a convention the naming line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. d's
-element rests on total{}() alone, t464's point, a value count (its at-least part), recorded among the
-defaults and not named, with the strict end open on it, as t836's naming line records t397's. So the
-default end is nomodel {t100, t836}. kore.k decides it by section 3's no-model check (unitClash's
-apartValued: dpair(plus, d), d valued by valuedAt's totalAtLeastOne, rule t464-at-least-one) and
-names t100 alone, short of this end's ids (a precision waiver in native/FLOW.toml, ticket
-KK-NOMODEL-CONVENTION-T836-UNNAMED).
-Why the strict end is open. Under t464's reading states-nothing the attribute adds nothing, d may
-denote nothing, and the theory has a model where it does (plus(t, .E) = plus(.E, t) = t, the apart
-axiom then empty of content): go steps to done, final by the apart axiom of go and done, and that
-reading's end is the finals done. So the end rests on t464's point, and this control tells at-least-one
-from states-nothing by a value: a no model against a final.
+The erratum. As at c4058-audit7-judge-alias-ground-arg, under kk:t100-ctor-unit [ruling.kore] (4) as
+the owner's ruling of 2026-12-01 states it (commit 00dc47dfde, via k-rust-a8: an alias application is
+read as what it denotes, and a sentence that expands to an erratum's form is of it): al's right side
+is d() with no variable, so the axiom expands to axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), d())),
+plus's application at the different element variables X0, X1 first and d's at no arguments second,
+(4)(a)'s form. It is an erratum, left out of the theory by t100's id. No other axiom applies a symbol
+with unit{}().
+The theory. The one-value axioms of go, done and x, the apart axiom of go and done, the rewrite axiom
+go => done, t100 [ruling.kore] (2)'s unit law at plus, and whatever d's attributes state. d carries no
+function{}(), so kk:t464-total-attribute-alone's point is met; anywhere{}() leaves d out of
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)), and d carries no functional{}(): under the
+registry's default at-least-one total{}() states \ceil(d()), under states-nothing nothing. One model
+serves both readings: S's carrier is g and e, go = {g}, done = {e}; Exp's carrier is one element a,
+x = d = .E = {a}, plus(a, a) = a. Every axiom holds (go, done and x are one element each; g is not e;
+at every K, plus(K, .E) = plus(.E, K) = K, as at c4058), and d's one element meets at-least-one's
+\ceil(d()) and is allowed by states-nothing.
+The end. In every model go steps to done's one element and to no other (kk:t02-step-successors
+[ruling.kore] (2) and (3)), and done's element is final, apart from go's (kk:t06-final-configuration).
+No sentence left in the theory reads d, so the end does not rest on t464's point: it is the finals
+done under every reading, the strict end, with no default end beside it.
+A change of ruling. Until 00dc47dfde, k-rust-a8's ruling of 2026-11-27 had the errata found by the
+written form, so the axiom, al at the ground argument x(), stayed and stated every plus-term apart
+from d. Under at-least-one d had an element a, and the unit law (plus(a, .E) = a) put a in a plus-term
+against that apart fact: the default end was nomodel {kk:t100-ctor-unit,
+kk:t836-written-facts-no-denotation} with its P3 record, and the strict end open on t464 (under
+states-nothing d could denote nothing and the end was {done}). The end moves to {done} because the
+ruling now puts the axiom out of the theory and the theory left has the model above; kore.k has not
+ceased to compute anything (T100ALIAS). So this control no longer tells at-least-one from
+states-nothing (mutation t464-states-nothing-taken). Under the old order (mutation
+judge-filter-before-expand) the axiom stays in kore.k's theory as a stated sentence, and kore.k's
+ground run answers the finals done all the same (kink-flow run --full, T100ALIAS, measured), so the
+control tells the two errata orders apart in kore.k's <stated> cell only, not by its answer.
 '''
 
 [[end]]
-open = "kk:t464-total-attribute-alone"
-
-[default_end]
-defaults = { total-attribute-meaning = "at-least-one" }
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-
-# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
-# this file's argument (CONTROLS_ARGUE_THEIR_END).
-[[p3]]
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-under = "default"
-evidence = "argued"
+finals = ['''Lbldone{}()''']
