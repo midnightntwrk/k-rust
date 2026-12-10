@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5773-n1c-t197-overload-covered-match.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): a constructor overload family in the shape kompile writes, its member matched at
+#   a covered argument.
+#   The text: the sentences texts/t197-overload-ctor/kore.txt writes for an overload pair (its lines 8,
+#   10, 14, 74-90), at a family of two members g at (Exp) : Exp and p at (Int) : Exp, Int below Exp
+#   (the subsort axiom, inj{Int, Exp}): g declared anywhere{}(), functional{}() and injective{}() with no
+#   constructor{}() (kore.txt:8), p constructor{}(), functional{}() and injective{}() (kore.txt:10);
+#   their one-value (F1) and one-way (F3) sentences; the no-junk axioms of Int (one), Exp (g, p and the
+#   injected Int) and Top; and the overload axiom g(inj{Int, Exp}(K0)) = p(K0) with
+#   symbol-overload{}(g, p) (kore.txt:90). The no-confusion of g with p that kompile also writes
+#   (kore.txt:78) is not written: kk:t197-overload-ctor [ruling] (3)-(4) and
+#   kk:t407-overload-uncovered [ruling] (7) rule that beside the overload axiom it leaves the text no
+#   model under every reading, and the readings are of the K text, which writes none. A harness: top at
+#   (Exp) : Top and fin, written one value, top one way and top apart from fin. One rewrite axiom
+#   top(p(X:Int)) => fin. The start is top(g(inj{Int, Exp}(one()))).
+#   The point. The rule applies where g(inj(one)) is some p(x), top being one way. The argument
+#   inj{Int, Exp}(one) of g is covered by p (kk:t407-overload-uncovered [ruling] (1)).
+#   - Under kk:t197-overload-ctor's overload-equal (and t407's overload-equal and
+#     overload-equal-covered-only, both of which keep the restriction at covered arguments) the overload
+#     axiom holds and nothing written states g and p apart: g(inj(one)) is p(one), one element (p's F1
+#     sentence). The rule applies with X = one and the state steps to fin, which no left side holds,
+#     final (kk:t06-final-configuration): {fin}.
+#   - Under t197's distinct, as under t407's distinct, g and p are constructors distinct at every
+#     argument, so g(inj(one)) and p(one) share no element; the written overload axiom makes them one
+#     set, and p(one) has an element (its F1 sentence, one's F1 sentence, and inj giving one's element
+#     one element, kk:t399-inj-coherence-convention). The text has no model, kk:t836-written-facts-no-denotation's
+#     case, which is no list of finals.
+#   The strict end. The readings part the end ({fin} against no model), so it is open on
+#   kk:t197-overload-ctor and kk:t407-overload-uncovered. The family is closed under meets (its one pair
+#   g and p meets at Int, where p stands), so policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal; row overload-covered-arguments' decided reading
+#   is overload-equal. The default end is {fin}.
+#   What this control tells. A reading that drops the overload axiom, or reads g and p apart, has the
+#   rule fail and the start final; the default steps.
+
+[inputs]
+DEF = { "$file" = "c5773-n1c-t197-overload-covered-match.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5773-N1C-T197-OVERLOAD-COVERED-MATCH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
