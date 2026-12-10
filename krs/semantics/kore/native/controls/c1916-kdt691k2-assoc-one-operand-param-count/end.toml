@@ -9,8 +9,9 @@ done : R, with kompile's one-value, injectivity, no-confusion and no-junk axioms
 go => r(\left-assoc{}(p{S}(b))) and r(b) => done. p's declaration has no sort parameter; the head of
 the chain is written with one sort argument, S.
 What the chain stands for. \left-assoc{}(p(P1)) stands for its operand P1 (kk:t691-assoc-chain (1)(e)),
-and by k-rust-a8's ruling (b) on KDT691K a head that does not match its declaration is judged as the
-bare application p{S}(b) is, by the validity conditions on that application.
+and the head as written is still read by conditions 1a, 2 and 3 (kk:t691-assoc-chain (2): 1b is read
+of the chain, which at one operand has no application, and 1a, 2 and 3 of the written head, an
+<application-pattern>), so it is judged as the bare application p{S}(b) is, by those conditions.
 Validity. The application p{S}(b) gives p one sort argument where its declaration has no sort
 parameter, so it fails condition 1a (the number of sort parameters agrees with the declaration,
 kore-syntax.md:325-327). The text fails no condition that kore.k decides before it: no name is declared

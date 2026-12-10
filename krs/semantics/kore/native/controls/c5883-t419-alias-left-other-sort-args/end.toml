@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c5883-t419-alias-left-other-sort-args (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5883-T419-ALIAS-LEFT-OTHER-SORT-ARGS"
+argument = '''
+The text, K-shaped: sorts S and R, constructors a : S, go : R, r(S) : R and done : R, with kompile's
+one-value, injectivity, no-confusion and no-junk axioms; an alias g{V}(V) : V, of one sort parameter V,
+whose sentence is alias g{V}(V) : V where g{S}(X:V) := X:V. Two rewrite axioms: go => r(g{S}(a)) and
+r(a) => done. The start is go.
+Validity. No name is declared twice, the alias sentence uses only its own sort variable V, no binder
+binds a variable at two sorts, there is no import, every sort of a symbol or alias sentence is declared,
+and every pattern of an axiom applies declared symbols and aliases at their declared numbers of sort
+arguments and at their declared argument sorts (g{S}(a): a is of g's argument sort V at V = S).
+The alias sentence's left side g{S}(X:V) has the alias's head and one variable X:V, of the alias's
+one argument sort V (4a, and 4b read of its variables alone); its right side X:V is of the declared
+result sort V (4c), with no free variable but X:V (4d). But the left side is not the alias at its
+declared parameters: its sort argument is S where the declaration names V. Condition 4b compares the
+left side's arguments with the declaration of the alias, which reads the left side as the alias's own
+application at its declared sort parameters, so a left side at other sort arguments fails it
+(kk:t419-alias-sentence (3), its first case; a8's ruling Q41). No entry before t419 in
+kk:t414-duplicate-declaration reason (5)'s order reads the left side: it is condition 4's, not a
+pattern of the theory. The text is no valid KORE definition, and the request is refused naming
+kk:t419-alias-sentence. The end is refused("kk:t419-alias-sentence").
+What this control tells. c5881-t419-alias-left-other-head witnesses a left side of another head; this
+control witnesses the other half of the same case, the left side's sort arguments, with the head
+right. Reading the sentence as g's definition, its left side's sort arguments not read (kore.k before
+lane T691), makes g{S}(a) stand for a: go => r(a), r(a) => done, the end {done}, which
+c5884-t419-alias-left-sort-params-held gives for the same text with the left side g{V}(X:V).
+'''
+
+[[end]]
+refused = "kk:t419-alias-sentence"
