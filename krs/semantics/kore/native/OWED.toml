@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 652.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 668.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary, main a4318cc16f; inside is an upper bound until the checker is complete) and the start's freeVariables"
 programs = [
@@ -564,6 +564,22 @@ programs = [
   "native/controls/c5700-n1c-t171-substr-empty-inside/kore-k.toml",
   "native/controls/c5701-n1c-t176-count-empty-inside/kore-k.toml",
   "native/controls/c5702-n1c-t733-count-overlap-inside/kore-k.toml",
+  "native/controls/c5710-n1c-t143-neg-infinity-inside/kore-k.toml",
+  "native/controls/c5711-n1c-t143-float2int-infinity-inside/kore-k.toml",
+  "native/controls/c5712-n1c-t143-nan-sign-after-negation-inside/kore-k.toml",
+  "native/controls/c5713-n1c-t837-add-nan-inside/kore-k.toml",
+  "native/controls/c5730-n1c-t766-junk-token-apart/kore-k.toml",
+  "native/controls/c5731-n1c-t529-string2token-inside/kore-k.toml",
+  "native/controls/c5732-n1c-t495-described-inside/kore-k.toml",
+  "native/controls/c5750-n1c-t409-plus-numeral-inside/kore-k.toml",
+  "native/controls/c5752-n1c-t801-function-one-way-inside/kore-k.toml",
+  "native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml",
+  "native/controls/c5771-n1c-t710-unnamed-cycle-ground/kore-k.toml",
+  "native/controls/c5772-n1c-t711-unnamed-cycle-inj-ground/kore-k.toml",
+  "native/controls/c5773-n1c-t197-overload-covered-match/kore-k.toml",
+  "native/controls/c5774-n1c-t407-least-member-vs-injection/kore-k.toml",
+  "native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml",
+  "native/controls/c5777-n1c-t330-ctor-over-function-mark-oneway/kore-k.toml",
   "native/controls/c580-collslice-list-range-push/kore-k.toml",
   "native/controls/c581-collslice-t356-range-off-range/kore-k.toml",
   "native/controls/c582-collslice-t356-range-negative/kore-k.toml",

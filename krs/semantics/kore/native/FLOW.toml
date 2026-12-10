@@ -2774,3 +2774,38 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # no-junk sentence beside the KRYPTO hooks BN128Add and BN128Mul, and c5645 at the subsort axiom of
 # CellCell below its Map cell collection's sort. P3CUT takes those checks out of kore.k's run. On the
 # merge of main both controls hold, so kink-flow reported the waivers lapsed and they are removed.
+
+# N1C (2026-12-10): inside controls written to witness the decisions N1 counts unwitnessed, at which
+# kore.k answers a ticket where end.toml argues a finals default end: new N3 debt. `reaches` by the
+# targeted kink-flow run of N1C's F5 fork (kink-flow at main e451e35f87's kink and crates).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5770-n1c-t451-choice-inspected/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t451-collection-member-order"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at the start t(ch({9, 10})); under value-order the chosen member is unnamed beside the rule's left side, so the end is t423's conditioned list (the start cut by t(inj 9), and u under their meet; end.toml's argument); kore.k answers the unstated fact's ticket at the step without writing the split (c2131's RANGEMAP choice form holds)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5771-n1c-t710-unnamed-cycle-ground/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-EQ-SILENT"
+reason = "an unnamed value f() (a total function with no equation) compared with s(f()): under t710's generated no element is a constructor term that is its own proper subterm, so the two are apart and the end is {other} (end.toml's argument); kore.k reads the cycle only at a start variable and answers the silent ticket at the unnamed value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5772-n1c-t711-unnamed-cycle-inj-ground/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t711-ctor-cycle-through-inj"
+ticket = "KK-EQ-SILENT"
+reason = "c5771's comparison through an injection, f() against s(inj{T,U}(f())): under t711's injection-inclusion and t710's generated the two are apart and the end is {other} (end.toml's argument); kore.k reads the cycle only at a start variable and answers the silent ticket at the unnamed value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-FN-NOCONF\\\"\",\"String\"))" } }] }
+cites = "kk:t330-ovl-fun-ctor"
+ticket = "KK-OVL-FN-NOCONF"
+reason = "c5777's point in kompile's full shape, capGas's injectivity written beside its overload axiom; end.toml argues the text has a model and the end {fin} under overload-equal; kore.k does not decide whether a written no-confusion and the overload equality leave a model and answers its ticket (T330FIX), as kompile's shape always writes that sentence"
