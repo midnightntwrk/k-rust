@@ -371,6 +371,7 @@ pub(crate) fn run_session(
     // stored slimmed to what a reuse reads ([`BaselineRunner::slim_store`]): without it a run
     // of the whole corpus held tens of GB of coverage no reuse reads.
     runner.slim_store();
+    runner.keep_prepared_mutants();
     // k-rust's whole-text answer about the definition the input backend loaded: asked once,
     // before any program runs, so outside every run's clock and poll budget. A report only
     // ([`crate::whole_text`]): it decides no row, verdict, record or key. Persisted under

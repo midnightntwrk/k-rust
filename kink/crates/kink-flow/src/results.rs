@@ -864,6 +864,23 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().set_slim_store();
     }
 
+    /// Keeps the preparation of the mutant its calls prepare across those calls (kink-campaign
+    /// `BaselineSession::set_keep_prepared_mutants`): `run`'s kill search, which makes several
+    /// calls of one mutant (its slices, its waived programs, the search under its projections),
+    /// each of which would otherwise compile, load and check the mutant again, and gives it to
+    /// the forks of those calls ([`Self::shared_mutant_loads`]).
+    pub fn keep_prepared_mutants(&self) {
+        self.session.borrow_mut().set_keep_prepared_mutants();
+    }
+
+    /// Drops every mutant load this runner's session holds (kink-campaign
+    /// `BaselineSession::drop_mutant_loads`): the kill search's turn to a new mutation, so that
+    /// the last mutation's kept preparation ([`Self::keep_prepared_mutants`]) is neither held
+    /// through the new one's calls nor given to their forks.
+    pub(crate) fn drop_mutant_loads(&self) {
+        self.session.borrow_mut().drop_mutant_loads();
+    }
+
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth

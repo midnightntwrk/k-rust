@@ -1355,6 +1355,8 @@ impl Search<'_, '_> {
         mutation: &Mutation,
         resolution: &Result<ResolvedMutation, InvalidMutation>,
     ) -> (Value, bool) {
+        // The last mutation's preparation, kept across its calls, serves none of this one's.
+        self.runner.drop_mutant_loads();
         let mut row = Map::new();
         row.insert("id".into(), json!(mutation.id));
         // The row's `note` is the mutation's misunderstanding (its key keeps the run schema).
@@ -1543,7 +1545,12 @@ impl<'a> Search<'a, '_> {
             // so the rest is spread over the pool as soon as the call's order is known.
             None => {
                 let all = (0..order.len()).collect::<Vec<_>>();
-                let lead_session = self.runner.fork_session(&ids);
+                // The mutant's preparation an earlier call of it kept, if any, so that the lead
+                // builds its runtime from it instead of preparing the mutant again.
+                let lead_session = self
+                    .runner
+                    .fork_session(&ids)
+                    .with_shared_mutant_loads(self.runner.shared_mutant_loads());
                 let lead = crate::jobs::run_admitted(admission, vec![lead_session], &|session| {
                     call(&all, session, Some(1), None)
                 })
