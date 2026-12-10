@@ -3656,7 +3656,7 @@ module KORE-NATIVE
   // named patterns, a unit cell, a law cell or an anywhere symbol of pattern (b), under that
   // entry's default injectivity-unless-equated; false outside the scope, where kore.k reads no
   // one-way fact from the attribute), injFunctionOneWay (below: the symbol carries injective{}()
-  // and function{}(), no anywhere{}() and no hook, and is no unit cell or law cell, under
+  // and function{}(), no anywhere{}() and no hook but r|-> (T469R5), and is no unit cell or law cell, under
   // kk:t801-injective-function-symbol's default injectivity-unless-equated), or ctorOneWay (below:
   // the symbol carries constructor{}() and is no unit cell or law cell, under
   // kk:t396-ctor-attribute-alone's default constructors-unless-equated, and is no overload family
@@ -24792,7 +24792,7 @@ module KORE-NATIVE
   rule rmValSort(Fu, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), _, _)) => V ==K kitemSort() orBool subBelow(V, kitemSort()) in Fu
   rule rmValSort(_, _) => true [owise]   // c1Sym admits r|-> at two places only: none reaches it
   rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rmExist(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
+    => rmExistCat(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
   rule rmDecHead(_, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // A value that is itself a range map term is read as written (as decVal reads one); any other value
   // is ticketCollArg's. Which of the two is stated by one rule each (rmDecTerm by the test), so the
@@ -24829,8 +24829,9 @@ module KORE-NATIVE
   // whether it has one is kk:t468-rand-uuid-results's point, which kk:t850-rangemap-foreign-range-results
   // takes at r|->, updateRng and removeRng (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q26, option
   // (b): their sentences speak of a range's keys, and K's text states none of such an element), decided
-  // rest by its row rangemap-foreign-range-results: no value or one, each interpretation's. removeAll
-  // at a Set holding such an element is read by the same rules; t850 (6) leaves it out of its scope. Existence holds only on a basis that reaches the text
+  // rest by its row rangemap-foreign-range-results: no value or one, each interpretation's. At the
+  // concatenation above such an element and at any other RANGEMAP hook that reads such a map the point
+  // is t468's own (kk:t405-hook-attribute (14)), decided rest as well; the rules below carry each label. Existence holds only on a basis that reaches the text
   // (rmExists): a written one-value fact of the symbol (oneValueWhy, bases (a) and (d)) or the
   // declaration's function{}() and total{}() together (basis (e), kk:t465-total-with-function, read on
   // the attribute strings whether or not a hook is present). The marker evRangeForeign carries "every
@@ -24846,13 +24847,25 @@ module KORE-NATIVE
   syntax Bool ::= rmExists(Facts, KoreSymbolId) [function, total, symbol(rmExists)]
   rule rmExists(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool (fnAttr(At, F) andBool symHas(At, F, #token("total", "KoreId")))
-  syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]
+  // Which entry's point a firing is (k-rust-a8, 2026-12-11, on T469R5's report): at r|->, updateRng
+  // and removeRng it is kk:t850-rangemap-foreign-range-results's (its (6)); at any other RANGEMAP hook
+  // that reads such a map (the concatenation above the element, a lookup, removeAll, size and so on),
+  // no sentence describes the hook there, so it is kk:t468-rand-uuid-results's point through
+  // kk:t405-hook-attribute (14), decided rest by row random-and-uuid-results. The answer is the same
+  // (rest); the rules are split so that each carries its point's label.
+  syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]          // at r|->, the element
+               | rmExistCat(Bool, Dec) [function, total, symbol(rmExistCat)]    // at the concatenation
   rule [t850-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
   rule rmExist(_, D) => D [owise]
-  syntax EvRes ::= rmForeignAt(Bool, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis, the answer
-  rule [t465-range-foreign-unnamed]: rmForeignAt(true, evRangeForeign) => evRangeUnnamed
-  rule [t850-range-foreign-rest-at]: rmForeignAt(false, evRangeForeign) => evRangeRest
-  rule rmForeignAt(_, E) => E [owise]
+  rule [t468-range-foreign-rest-concat]: rmExistCat(false, decStop(evRangeForeign)) => decStop(evRangeRest)
+  rule rmExistCat(_, D) => D [owise]
+  syntax EvRes ::= rmForeignAt(Bool, String, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis and hook, the answer
+  syntax Bool ::= t850Hook(String) [function, total, symbol(t850Hook)]   // t850 (6)'s three hooks
+  rule t850Hook(H) => H ==String "RANGEMAP.elementRng" orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
+  rule [t465-range-foreign-unnamed]: rmForeignAt(true, _, evRangeForeign) => evRangeUnnamed
+  rule [t850-range-foreign-rest-at]: rmForeignAt(false, H, evRangeForeign) => evRangeRest requires t850Hook(H)
+  rule [t468-range-foreign-rest-at]: rmForeignAt(false, H, evRangeForeign) => evRangeRest requires notBool t850Hook(H)
+  rule rmForeignAt(_, _, E) => E [owise]
   // Two stops met: a rest marker beside one whose hooks all have a basis is rest (the whole has no
   // stated existence); any other pair as worseEv ranks it.
   syntax EvRes ::= rmWorse(EvRes, EvRes) [function, total, symbol(rmWorse)]
@@ -24935,7 +24948,7 @@ module KORE-NATIVE
                  | rmResidBy(Bool, KoreSymbolId, KorePatterns)                                     [function, total, symbol(rmResidBy)]
   syntax KorePatterns ::= rmRestPs(String, KorePattern, KorePatterns) [function, total, symbol(rmRestPs)]
   rule rmByAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, M:KorePattern, A:EvArgs)
-    => rmRestBy(rmForeignAt(rmExists(cxFa(Cx), F), rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A)), Cx, Sg, Stk, Th, H, F, M, A)
+    => rmRestBy(rmForeignAt(rmExists(cxFa(Cx), F), H, rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A)), Cx, Sg, Stk, Th, H, F, M, A)
   rule rmRestBy(E, _, _, _, _, _, _, _, _) => E requires E =/=K evRangeRest andBool E =/=K evRangeUnnamed
   rule rmRestBy(evRangeRest, Cx, Sg, Stk, Th, H, F:KoreSymbolId, M:KorePattern, argVals(Vs:KorePatterns))
     => rmResidOf(Sg, `kore'App`(F, .KoreSorts, rmRestPs(H, standTerm(collRMap, Cx, Sg, Stk, Th, M), Vs)))
@@ -25152,7 +25165,7 @@ module KORE-NATIVE
   rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => rmRestOf(F, Vs, rmForeignAt(rmExists(cxFa(Cx), F), keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs))))
+    => rmRestOf(F, Vs, rmForeignAt(rmExists(cxFa(Cx), F), H, keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs))))
     requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E

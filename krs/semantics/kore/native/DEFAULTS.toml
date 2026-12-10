@@ -536,7 +536,7 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
+labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t468-range-foreign-rest-concat", "KORE-NATIVE.t468-range-foreign-rest-at"]
 
 [[default]]
 entry = "kk:t787-io-world-results"
@@ -583,13 +583,15 @@ labels = ["KORE-NATIVE.t793-string-category-rest"]
 # kore.k section 12 (d), rmExist and rmForeignAt: t468's point at r|->, updateRng and removeRng at a
 # Range element no production builds, which kk:t850-rangemap-foreign-range-results takes (k-rust-a8's
 # ruling of 2026-12-11 on DEEPREVIEW Q26, option (b); lane T469R5). Where the symbol that reads such a
-# range has no existence basis, the application is the residual of unknown definedness (rest). The two
-# rules carried t468's labels before (t468-range-foreign-rest, t468-range-foreign-rest-at); the existence
-# basis read beside them (rule t465-range-foreign-unnamed) is t465's, not this row's. The rules fire wider
-# than t850 (6)'s scope: rmExist also at a concatenation (RANGEMAP.concat) above the element, rmForeignAt
-# at whichever RANGEMAP hook reads the map last (rmBy, rmOnBy: a lookup, removeAll, and so on), each
-# where the symbol has no existence basis; those applications are not t850's three hooks at a foreign
-# Range argument, and which entry takes them is not ruled (reported with T469R5). Alternatives:
+# range has no existence basis, the application is the residual of unknown definedness (rest). Before
+# T469R5 one rule at each site carried t468's labels for every hook (t468-range-foreign-rest,
+# t468-range-foreign-rest-at); the existence
+# basis read beside them (rule t465-range-foreign-unnamed) is t465's, not this row's. At the
+# concatenation above such an element (rmExistCat) and at a RANGEMAP hook other than the three that
+# reads such a map (rmForeignAt, t850Hook false: a lookup, removeAll, size and so on), no sentence
+# describes the hook there, and the point is t468's through kk:t405-hook-attribute (14) (k-rust-a8,
+# 2026-12-11, on T469R5's report): rules t468-range-foreign-rest-concat and t468-range-foreign-rest-at,
+# on row random-and-uuid-results above. Alternatives:
 # closure-none and any-member have no mutation yet (READINGS-BASELINE.toml); c5795, whose end holds
 # under every reading of the point, tells none of them apart.
 [[default]]
