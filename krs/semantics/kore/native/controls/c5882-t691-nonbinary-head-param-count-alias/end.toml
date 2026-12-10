@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c5873-t691-nonbinary-head-param-count-alias
+# The end the native kore.k must give the control c5882-t691-nonbinary-head-param-count-alias
 # (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
 # kore-k.toml beside it from this file.
-module = "C5873-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS"
+module = "C5882-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS"
 argument = '''
 The text, K-shaped: sorts S and R, constructors a : S, u(S) : S, go : R, r(S) : R and done : R, with
 kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias k() : R where k() := a, never

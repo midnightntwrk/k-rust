@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5873-t691-nonbinary-head-param-count-alias.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5882-t691-nonbinary-head-param-count-alias.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -25,9 +25,9 @@
 #   stated to fail.
 
 [inputs]
-DEF = { "$file" = "c5873-t691-nonbinary-head-param-count-alias.kore" }
+DEF = { "$file" = "c5882-t691-nonbinary-head-param-count-alias.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C5873-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS"
+MODULE = "C5882-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS"
 READINGS = "readings{}()"
 
 [expect]

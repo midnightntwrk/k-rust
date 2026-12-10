@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5884-t419-alias-left-sort-params-held.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: c5883-t419-alias-left-other-sort-args's, with the alias sentence's left side
+#   g{V}(X:V) in place of g{S}(X:V): sorts S and R, constructors a : S, go : R, r(S) : R and done : R, with
+#   kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias g{V}(V) : V, of one sort
+#   parameter V, whose sentence is alias g{V}(V) : V where g{V}(X:V) := X:V. Two rewrite axioms:
+#   go => r(g{S}(a)) and r(a) => done. The start is go.
+#   Validity. No name is declared twice, the alias sentence uses only its own sort variable V, no binder
+#   binds a variable at two sorts, there is no import, every sort of a symbol or alias sentence is declared,
+#   and every pattern of an axiom applies declared symbols and aliases at their declared numbers of sort
+#   arguments and at their declared argument sorts. The alias sentence's left side is the alias g at its
+#   declared sort parameter V, applied to one variable X:V of its one argument sort (4a, 4b, and
+#   kk:t419-alias-sentence (3)'s first case, a8's ruling Q41, which it does not meet); its right side X:V is
+#   of the declared result sort V (4c), with no free variable but X:V (4d). The text is valid.
+#   Value. g{S}(a) stands for the right side at V = S and X = a, that is a, so the theory's rewrite axioms
+#   are go => r(a) and r(a) => done. From go the one run is go, r(a), done, and done is final: no axiom
+#   rewrites it. The constructors' value count is kk:t400-ctor-functional's open point, so the strict end
+#   is open on it; under its decided default, one value, the finals are {done}.
+#   What this control tells. It is the positive side of c5883-t419-alias-left-other-sort-args and of
+#   c5881-t419-alias-left-other-head: a check of the left side's head and sort arguments that refused a left
+#   side at the declared sort parameters, or read a sort variable of the declaration as unequal to the same
+#   variable in the left side, would refuse this text naming kk:t419-alias-sentence.
+
+[inputs]
+DEF = { "$file" = "c5884-t419-alias-left-sort-params-held.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5884-T419-ALIAS-LEFT-SORT-PARAMS-HELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

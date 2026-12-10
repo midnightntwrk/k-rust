@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5872-t419-alias-left-other-head.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5881-t419-alias-left-other-head.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -23,9 +23,9 @@
 #   equation on h writes an axiom no sentence holds.
 
 [inputs]
-DEF = { "$file" = "c5872-t419-alias-left-other-head.kore" }
+DEF = { "$file" = "c5881-t419-alias-left-other-head.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C5872-T419-ALIAS-LEFT-OTHER-HEAD"
+MODULE = "C5881-T419-ALIAS-LEFT-OTHER-HEAD"
 READINGS = "readings{}()"
 
 [expect]

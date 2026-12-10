@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c5872-t419-alias-left-other-head (README.md,
+# The end the native kore.k must give the control c5881-t419-alias-left-other-head (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
 # it from this file.
-module = "C5872-T419-ALIAS-LEFT-OTHER-HEAD"
+module = "C5881-T419-ALIAS-LEFT-OTHER-HEAD"
 argument = '''
 The text, K-shaped: sorts S and R, constructors a : S, h(S) : S, go : R, r(S) : R and done : R, with
 kompile's one-value, injectivity, no-confusion and no-junk axioms; an alias g(S) : S whose sentence is

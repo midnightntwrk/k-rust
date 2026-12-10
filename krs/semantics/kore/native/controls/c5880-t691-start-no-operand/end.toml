@@ -1,8 +1,8 @@
-# The end the native kore.k must give the control c5871-t691-start-no-operand (README.md,
+# The end the native kore.k must give the control c5880-t691-start-no-operand (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
 # it from this file.
-module = "C5871-T691-START-NO-OPERAND"
+module = "C5880-T691-START-NO-OPERAND"
 argument = '''
 The text, K-shaped: c1914-kdt691-assoc-no-operand's, with its one rewrite axiom go => r(a, a), so that
 no sentence holds the chain: sorts S and R, constructors p(S, S) : S, a : S, go : R and r(S, S) : R,

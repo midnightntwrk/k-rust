@@ -1,5 +1,5 @@
 []
-module C5871-T691-START-NO-OPERAND
+module C5880-T691-START-NO-OPERAND
   sort SortS{} []
   sort SortR{} []
   symbol Lblp{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]

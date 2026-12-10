@@ -1,4 +1,4 @@
-# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5871-t691-start-no-operand.
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5880-t691-start-no-operand.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
@@ -21,9 +21,9 @@
 #   \bottom, gives a final, or no final; refusing the text names t691 against a valid text.
 
 [inputs]
-DEF = { "$file" = "c5871-t691-start-no-operand.kore" }
+DEF = { "$file" = "c5880-t691-start-no-operand.kore" }
 PGM = { "$file" = "start.kore" }
-MODULE = "C5871-T691-START-NO-OPERAND"
+MODULE = "C5880-T691-START-NO-OPERAND"
 READINGS = "readings{}()"
 
 [expect]
