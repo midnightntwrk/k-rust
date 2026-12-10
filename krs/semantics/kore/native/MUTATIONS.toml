@@ -3582,7 +3582,7 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken
 
 [[mutation]]
 id = "t790-rest-taken-range"
-misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at RANGEMAP (t790 (9)), kore.k's reading before by-id was built there: the range constructor is the symbol both of whose marks name RangeMap:Range (t790 (9), ruling hash c66383c1d1..., whose readings speak of Range's [ _ , _ )), and where they part the hooks' applications at a range written with it have no stated value (rest's statement), so a range read there is the marker evRangeRest and the application that reads it stays, a residual of unknown definedness (rmParted, kore.k section 12 (d); lanes COLLRESID2, COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition), which gives t565's stated values there. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed kills it by value: by-id's one final r(..) against one final whose third argument is the residual in_keys application at M2 (the first two, at the unit, equal) (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at RANGEMAP (t790 (9)), kore.k's reading before by-id was built there: the range constructor is the symbol both of whose marks name RangeMap:Range (t790 (9), whose readings speak of Range's [ _ , _ )), and where they part the hooks' applications at a range written with it have no stated value (rest's statement), so a range read there is the marker evRangeRest and the application that reads it stays, a residual of unknown definedness (rmParted, kore.k section 12 (d); lanes COLLRESID2, COLLRESID3; before them, KK-WAVE0-S2-RANGE-MARKS); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition), which gives t565's stated values there. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed kills it by value: by-id's one final r(..) against one final whose third argument is the residual in_keys application at M2 (the first two, at the unit, equal) (COLLRESID2, krust 48414cea98 krun of a scratch kcompile carrying every RANGEMAP rest-taken edit; answer.ts --expect)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi'''
@@ -9911,3 +9911,11 @@ misunderstanding = '''N3S4 (kore.k section 4b, rule [t710-unnamed-value-acyclic]
 file = "kore.k"
 find = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, Fa, Y:KorePattern) => valuesIn(Fa, Y) ==K noWhy'''
 replace = '''rule [t710-unnamed-value-acyclic]: unnCycleBy(true, _, _:KorePattern) => false'''
+
+[[mutation]]
+id = "c1-int2mint-no-residue"
+misunderstanding = '''FEED3 (kore.k section 11, rule [t526-int-to-mint-residue]): Int2MInt(I) at MInt{W} taken as the machine integer whose unsigned value is I itself, not reduced modulo 2^W. Against kk:t526-int-to-mint (settled, hook-value): the value is the machine integer of W bits congruent to I modulo 2^W, and an integer at or past 2^W is no unsigned value of W bits. native/controls/c5725-feed3-t526-int2mint-residue kills it: Int2MInt{Sort8}(300) is 44p8 under the ruling; taken, c(300p8), which is no end.'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))'''
+replace = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I)'''
