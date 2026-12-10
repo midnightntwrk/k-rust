@@ -1836,16 +1836,16 @@ id = "c1-set-concat-idempotent"
 misunderstanding = "SET.concat is idempotent where the two sets share an item, S S = S, as the idem attribute is read to state (against kk:t35-set-concat-overlap: the sets are nilpotent, the concatenation of two sets with an item in common has no value, domains.md:705-709, and idem states no value there). native/controls/c63-c1-set-concat-common kills it (the start has no value, done of the empty set; under the mutant the set has a value outside any lookup, which since INTEG-C stands as its object term, so the mutant ends with a final where none is due; before INTEG-C it answered KK-WAVE0-S2-COLL-VALUE). native/controls/c110-guard-set-concat-overlap kills it too (GUARD-2's scratch run, c110 alone): dec is the single place that refuses a shared item, which KK-GUARDED-FACT's guard relies on (valuesIn sees only values the evaluation built), so this mutation, not one of the guard, is what c110 guards"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule crossed(collSet, kSame, _, _) => decNone"
-  replace = "rule crossed(collSet, kSame, L1, _) => decItems(L1)"
+  find = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated"
+  replace = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, L1, _) => decItems(L1)"
 
 [[mutation]]
 id = "t35-library-dedup-evidence"
 misunderstanding = "An evidence mutant of kk:t35-set-concat-overlap, no reading of its text (k-rust-a8, 2026-11-27): the plain wording of the tutorial's 'an idempotent unordered collection where elements are deduplicated' (k-distribution/k-tutorial/1_basic/16_collections/README.md:278-281, K 7.1.337) read as S S = S at every set, so the concatenation of two library sets with an item in common is the merged set, the items of both, SetItem(1) SetItem(1) = SetItem(1). It is no reading of the text, because it makes domains.md:705-709's #False at sets with an item in common false, and kk:t35-set-concat-overlap (3)'s joint-truth rule keeps only meanings under which every sentence holds: the entry stays settled, the sets nilpotent, the concatenation of two sets with an item in common without a value, idem stating S S = S only where S S has a value (its reasons (3) and (8)). The edit is at crossed's rule for a Set whose operands share an item (dec in kore.k, the one place that refuses an overlap): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one item, since every reader of a Set's items asks membership only (crossAll and crossOne cross the items pair by pair) and standing writes the concatenation's own term, so the list is the merged set's items. c1-set-concat-idempotent, the same rule's left operand's items only, coincides with it only where the right operand's items are all the left's. native/controls/c63-c1-set-concat-common kills it: the start c(sconcat(item(1), item(01))) has no value, done of the empty set; under the mutant sconcat's operands, which share the item 1, have a value, which stands as its object term, so the mutant ends with a final where none is due. native/controls/c110-guard-set-concat-overlap kills it too, at (SetItem(1) SetItem(2)) SetItem(1)"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule crossed(collSet, kSame, _, _) => decNone"
-  replace = "rule crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
+  find = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated"
+  replace = "rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
 
 [[mutation]]
 id = "t34-list-repeat-no-value-taken"
@@ -2434,7 +2434,8 @@ misunderstanding = "A member of an overload family is read free in the cycle rea
     => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
        andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
        andBool (notBool sortHasBelow(S) in Fu
-                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool injSymIn(At, symIds(At)) =/=K severalSyms))
+                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))
        andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))'''
   replace = '''  rule [t407-overload-equal-cycle-member]: cycOvlFree(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
@@ -2445,8 +2446,8 @@ id = "cycsib3-member-k-inj-parted"
 misunderstanding = "kk:t407-overload-uncovered's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at every result sort S, SortK{} included, so that a member of a closed, clean family of result K, K with a sort below it, is read free in the cycle reader (cycOvlFree, and through it cycCtorsSelected at an injection's target K, cycInjFree, and at a mid or sibling sort K, cycMidAt) (kore.k before CYCSIB3). Against t407's overload-equal as narrowed (the owner's a8 of 2026-12-05, e5-t407k, as kk:t401-inj-ctor-distinct [ruling.kore] (4)): its inj{S',S} clause is stated at S not SortK, so nothing parts L(x) from inj{A,K}(w), and the least-term argument of kk:t710-ctor-terms-finite's reason (1) does not go through. The edit drops the S not SortK{} conjunct, the injection clause as before CYCSIB3. Killer by value: native/controls/c5433-cycsib3-member-k-inj-target-conditioned (A < K, K = SortK{}; z and c(K) of A, c carrying constructor{}() alone; the closed family {Qk, L} of result K by symbol-overload{}() alone, Qk(K) with anywhere{}(), L(A) with constructor{}(); the start check(Y, c(inj{A,K}(Y)))): under the edit cycInjFree reads K free through cycOvlFree at L, the cycle reader refutes y = c(inj{A,K}(y)) and the run ends {other}, against the end's conditioned list (a model with inj{A,K}(e) = L(z()), e = c(L(z())) a finite term, keeps every written sentence, t407's narrowed statements, the no junk and generated). Not yet measured."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
-  replace = '''                orBool injSymIn(At, symIds(At)) =/=K severalSyms)'''
+  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu'''
+  replace = '''                orBool (notBool subBelow(S, S) in Fu'''
 
 [[mutation]]
 id = "t801-injective-word-taken"
@@ -3250,7 +3251,7 @@ id = "t207-dedup-taken"
 misunderstanding = "kk:t207-hook-result-sort's reading dedup is taken at (5): the manual's de-duplication rules two Set cell collections with an instance in common, so their concatenation is the collection of the instances of either, each once (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value there, the Set sort's nilpotence carried to the collection's sort). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12): it gives decItems(L1 L2) in place of decNone. A repeat in that list stands for one instance, as in t35-library-dedup-taken, since every reader of a Set's items asks membership only, so the list is dedup's collection. native/controls/c230-collslice-t207-cell-set-shared kills it: the start xs(xconcat(xitem(x(1)), xitem(x(01)))) has no value under the default, done of the empty set; taken, xconcat's operands, which share the instance x(1), have a value, which stands as its object term, so the run ends with a final where none is due"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, L1, L2) => decItems(L1 L2)'''
 
 [[mutation]]
@@ -3258,7 +3259,7 @@ id = "t207-rest-taken"
 misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's text states no single value of the concatenation of two Set cell collections with an instance in common, each interpretation giving its own element of the declared sort or none, so the point's readings cannot all be run to an end and kore.k answers the cell collection's hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default hook-carries, parameter hook-at-declared-sort: no value). The edit is at crossed's rule for a Set cell collection whose operands share an instance (rule t207-hook-at-declared-sort, kore.k section 12). native/controls/c230-collslice-t207-cell-set-shared kills it: under the default the start has no value and the end is done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+  find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
 
 [[mutation]]
@@ -6118,7 +6119,7 @@ id = "t475-string2json-every-string-valid-taken"
 misunderstanding = "String2JSON is read as having a value at every String, its domain json.md:34-35 (\"Given a string written in valid JSON\") ignored: the unnamed application at a String not written in valid JSON too (against kk:t475-json-string-conversions (6), settled: no value there, \"not defined\", domains.md:14-15; kk:t838-string2json-valid-text-grammar (2), (5), (9)). The edit is at the labelled rule t475-t838-string2json-invalid-no-value (kore.k section 11, JSONS2J, s2jValue), which hookBy and hookUnnamedBy both read. native/controls/c1304-depart-t475-string2json-invalid kills it: s2j(\"NaN\") has no value and the end is {d}; taken, go also steps to c(s2j(\"NaN\")), {c(s2j(\"NaN\")), d}. So do c4103-kdjson1-t838-nested-nan-invalid (\"[NaN]\"), c4104-kdjson1-t838-trailing-comma-invalid (\"[1,]\") and c4105-kdjson1-t838-nul-then-text-invalid (null, U+0000, x), each {d} against {c(s2j(S)), d}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+  find = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValueStated'''
   replace = '''rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hUnnamed'''
 
 [[mutation]]
@@ -10088,3 +10089,331 @@ misunderstanding = '''FEED3 (kore.k section 11, rule [t526-int-to-mint-residue])
 file = "kore.k"
 find = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))'''
 replace = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I)'''
+
+[[mutation]]
+id = "t463-start-literal-before-validity"
+misunderstanding = '''KRULES (kore.k "the order of the checks", rule [t463-start-literals-after-validity]; DEEPREVIEW K149): the start's string literals are searched by checks 0 and 0b together with the definition's, before the validity conditions and the module lookup, as if a raw literal in the start were a fault of the text, so an invalid text or a valid one asked at a module it lacks is refused naming kk:t492-raw-non-ascii-literal or kk:t807-string-literal-control-character whenever its start holds such a literal. Against kk:t463-start-not-valid-pattern (4) and (6), kk:t462-requested-module-absent (6) and SCHEMA.md 2.3 "The start": validity is a condition on the definition, the start is no sentence of it, and an invalid text is refused naming the first validity entry it fails, a valid text at an absent module naming t462, whatever the start. The edit puts the start back into the first walk and into the classifying walk. Killer: none inside the boundary. A killing program pairs an invalid definition (say a symbol declared twice), or a valid one asked at a module it lacks, with a start holding a raw literal; the boundary checker answers no inside verdict at an invalid text or an absent module, so no owed control holds one (KRULES; listed as missing). [premise: request]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => rawChecked(rawInText(rawChar, A, Ms), A, Ms, P, M) </k>'''
+  replace = '''        => rawChecked(rawInText(rawChar, A, Ms) orBool rawInPat(rawChar, P), A, Ms, P, M) </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, _:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms)) </k>'''
+  replace = '''  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, P:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms) orBool rawInPat(nonAsciiChar, P)) </k>'''
+
+[[mutation]]
+id = "t411-pair-beside-constructor-sort"
+misunderstanding = '''KRULES (kore.k section 2a, svPair's svNoCtorAt conjunct; DEEPREVIEW K126): t411's two-model pair is shown, and the end answered undetermined, at a sort S where some symbol of result S (or of a sort-variable result) carries constructor{}(), as if that attribute stated nothing of S's carrier. Against kk:t396-ctor-attribute-alone's decided default constructors-unless-equated ([default]; (14)): at a sort with such a symbol it states S's no junk, and at a sort with no hook and no hasDomainValues{}() no \dv is among the generators (kk:t815-dv-outside-domain (1)(b), (5)), so S's carrier is the constructors' values and the comment's witness model, with elements apart from them, is no model; c402's text with a constructor d of S and no sentence has the end finals [] (S = {d}, every step d -> d). The edit drops the conjunct. Killer: none; with it, kore.k keeps the free set variable's ticket at such a text, which is not the argued end, so no witness control is written (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool svOneValues(St) andBool svOneValueOf(St, C)
+       andBool svNoCtorAt(At, Sy, S, symIds(At))'''
+  replace = '''       andBool svOneValues(St) andBool svOneValueOf(St, C)'''
+
+[[mutation]]
+id = "kdinjstep-frames-off-path"
+misunderstanding = '''KRULES (kore.k section 4, rule [kdinjstep-frames-on-path]; DEEPREVIEW K127): a collection pattern's frames are not walked by bindAt, so a frame variable the right side or the requires reads is read freely even below a symbol no fact makes one way, as if the collection's own split bound it at every valuation. Against kk:t02-step-successors [ruling.kore] (1), (2) ("\exists x_r ranges over every substitution") and kk:t423-unstated-fact-conditional-end (5): below such a symbol a(c1) and a(c2) may share an element for another collection c2, at which the frame is bound to another value, so a run from the matched valuations alone misses a successor; the end is the missing fact's conditioned one, whose interim answer is the unstated fact's ticket (as at native/controls/c5520-kdinjstep-noninjective-lhs-step). The edit walks the element patterns' arguments alone, as before KRULES. Killer: none; the fixed kore.k answers the ticket there, which is not a value, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, Fs:List, _), Vs, Ow, W) => worse(bindAtEls(Fa, Es, Vs, Ow, W), bindAtFrames(Fa, Fs, Vs, Ow, W))'''
+  replace = '''  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, _:List, _), Vs, Ow, W) => bindAtEls(Fa, Es, Vs, Ow, W)'''
+
+[[mutation]]
+id = "t493-same-head-function-left-out"
+misunderstanding = '''KRULES (kore.k section 3, sameHeadEq; DEEPREVIEW K128, K11-01): rule 5's pattern (b) is withheld from an anywhere symbol that carries function{}(), so an injective function+anywhere symbol heading both sides of its anywhere equation (or its left side, the right a bare variable) keeps the one-way fact. Against kk:t493-injective-attribute-alone reason (9) Key, widened by k-rust-a8 (2026-12-11, DEEPREVIEW Q13 (a)): its readings apply at every anywhere symbol, function{}() or not, and pattern (b) has no function carve-out, so the attribute states nothing of such a symbol beyond the sentences. The edit restores the notBool fnAttr conjunct in both sameHeadEq rules. Killer: none written; no control declares an injective function+anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId"))
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  replace = '''    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if symHas(At, F, #token("anywhere", "KoreId"))
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  replace = '''    => #if symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+
+[[mutation]]
+id = "t493-same-head-axiom-attribute-unread"
+misunderstanding = '''KRULES (kore.k section 3, equatedOf; DEEPREVIEW K128, K11-02 (1)): a same-head \equals is read as an anywhere equation, rule 5's pattern (b), whether or not the axiom carries the axiom attribute anywhere{}(), so a written \equals(k(a), k(b)) [] at an injective anywhere symbol k withholds k's one-way fact. Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement ("An anywhere equation is a no-claim axiom with the axiom attribute anywhere{}() ..."): such an \equals is a written sentence beside the attribute's fact, and where the two contradict the text has no model. The edit drops the axiom-attribute test. Killer: none written; no control holds a same-head \equals without the axiom attribute at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
+           orBool notBool hasBare(As, #token("anywhere", "KoreId"))
+       #then .Set #else sameHeadBy(At, P) #fi'''
+  replace = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
+       #then .Set #else sameHeadBy(At, P) #fi'''
+
+[[mutation]]
+id = "t493-same-head-forall-unread"
+misunderstanding = '''KRULES (kore.k section 3, rule [t493-same-head-forall]; DEEPREVIEW K128, K11-02 (2)): an anywhere equation behind a top-level \forall prefix is not read for pattern (b), so the one-way fact is kept at a symbol heading both its sides. Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads the equation "through a top-level \forall prefix" as equatedBy does. The edit gives the prefix no pattern. Killer: none written; no control writes a \forall-prefixed same-head anywhere equation (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t493-same-head-forall]: sameHeadBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => sameHeadBy(At, P)'''
+  replace = '''  rule [t493-same-head-forall]: sameHeadBy(_, \forall { _:KoreSort } ( _:KoreElemVar , _:KorePattern )) => .Set'''
+
+[[mutation]]
+id = "t493-same-head-spine-read"
+misunderstanding = '''KRULES (kore.k section 3, sameHeadBy and rule [t493-same-head-first-operand]; DEEPREVIEW K128, K11-02 (3)): every operand of every \and and the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \and(E, \equals(k(a), k(b))) or \implies(P, \implies(Q, \equals(..))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise and an \and whose first operand is the \equals, nothing else. The edit reads a nested \implies again and every \and operand. Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)'''
+  replace = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+    => sameHeadEq(At, spineHead(A), spineHead(B))'''
+  replace = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, Ps:KorePatterns) ))
+    => sameHeadBy(At, P) |Set sameHeadBy(At, \and { S } ( Ps ))'''
+
+[[mutation]]
+id = "t407-cycle-member-on-cycle-parted"
+misunderstanding = '''KRULES (kore.k section 4b, rule [t407-overload-equal-cycle-member]; DEEPREVIEW K129): t407's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at a result sort S on a subsort cycle, so a member of a closed, clean family there is read free in the cycle reader. Against kk:t407-overload-uncovered's overload-equal statement ("nor with inj{S',S}(v) for S' below S, S not below or equal to S', and S not SortK"): some S' below S with S at or below S' exists exactly where S is on a cycle, and there the statement parts the member from no injection, so y = Q(a, y) may hold at an injection's element. The edit drops notBool subBelow(S, S). Killer: none written; no control writes a subsort cycle beside a closed family (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''.KoreSorts) andBool notBool subBelow(S, S) in Fu
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
+  replace = '''.KoreSorts)
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
+
+[[mutation]]
+id = "t818-every-equation-in-class"
+misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-sides-only]; DEEPREVIEW K131, K07-01): every written equation, anywhere or not, joins R(F) and the unbounded-side test, so kompile's projection equation project:S(X0) = K at an anywhere symbol's result sort leaves R(F) unbounded and no pair is recorded. Against kk:t818-kore-anywhere-apart (7): R is built through the anywhere equations' side roots, and only an anywhere equation's unbounded side leaves the classes unbounded; the default (congruence-apart, one sentence per pair, (5)) states the pairs the anywhere congruence does not relate apart, and a pair another sentence would equate leaves the text no model. The edit reads every stated sentence again. Killer: none written; no control holds an anywhere symbol beside a projection equation at its sort (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
+    => anySentence(closedSen(P), true, At) anySidesOf(L, At)
+    requires hasNamed(As, #token("anywhere", "KoreId"))'''
+  replace = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
+    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)'''
+
+[[mutation]]
+id = "t818-premise-symbols-bound"
+misunderstanding = '''KRULES (kore.k section 3, anySideBound, rule [t818-two-roots-bound]; DEEPREVIEW K131, K07-01): an anywhere equation applying a member of R(F) below its roots or in its premise bounds nothing, so at t818's own text (seq in the premise \in(X0, seq(S1, S2)) and below the right side's root) no pair is recorded for seq. Against kk:t818-kore-anywhere-apart (7) ("Two terms whose R are disjoint are apart under congruence-apart, whatever the functions below the sides' roots compute") and its congruence-apart answer: seq(skip, brk) shares no element with brk, with skip or with seq(brk, skip). The edit restores the test of the symbols below the roots and in the premise. Killer: none written; t818's text has no rewrite axiom, and no control asks the pair at a step (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, _, _, _) => true'''
+  replace = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set'''
+
+[[mutation]]
+id = "t818-declaration-key-read"
+misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-key] and t818Partner; DEEPREVIEW K131, K07-02): t818's pairs are keyed on the declaration's anywhere{}(): F is keyed only where its declaration carries it, and a constructor C whose declaration carries it is no partner. Against kk:t818-kore-anywhere-apart's [default] reason and congruence-apart statement (the convention is keyed on the axiom attribute anywhere{}() and on a left-side head with neither function{}() nor constructor{}(); "The declaration's anywhere{}() still states nothing") and (4) (the text means the same with the declaration attribute removed). The edit restores the declaration tests. Killer: none; at c5787's text without the declaration attribute the equation stays unread (anyPremise's slice limit), so the fixed kore.k still answers the gate's ticket there (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("constructor", "KoreId"))'''
+  replace = '''    requires symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+       andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu'''
+  replace = '''    => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+       andBool notBool symHas(At, C, #token("anywhere", "KoreId"))
+       andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu'''
+
+[[mutation]]
+id = "t423-held-app-hook-bare-read"
+misunderstanding = '''KRULES (kore.k sections 5a' and 5a'', appFreeDecl and appStartDecl; DEEPREVIEW K122, K02-01): "F carries no hook" is read by symHas, the bare form hook{}() alone, so a hook as written, hook{}("H"), is never excluded and t423 (7)'s pair is shown at a hooked F (reachable through the injection reader at appStartDecl). Against kk:t405-hook-attribute [ruling.kore] (2) (the convention applies to a symbol declared with hook{}("H")) and kk:t207-hook-result-sort [ruling.kore] (2), (7) under its decided default hook-carries: the library operation's graph is added at the declared sorts, so the hook can fix or deny F's value at the held tuple, which M' sets freely. The edit reads the hook by symHas at both guards. Killer: none; the fixed kore.k keeps the ticket at such a text (c442's shape with inj carrying hook{}("INT.not")), which is not the argued end, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool notBool symHasNamed(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool appLawFree(At, F)'''
+  replace = '''       andBool notBool symHas(At, F, #token("hook", "KoreId")) andBool notBool symHas(At, F, #token("sortInjection", "KoreId"))
+       andBool appLawFree(At, F)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+       andBool appLawFree(At, F)
+  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+  replace = '''       andBool notBool symHas(At, F, #token("hook", "KoreId"))
+       andBool appLawFree(At, F)
+  rule appStartDecl(_, _, _, _, _) => false [owise]'''
+
+[[mutation]]
+id = "t423-held-app-laws-unread"
+misunderstanding = '''KRULES (kore.k sections 5a' and 5a'', rule [t423-held-app-law-free]; DEEPREVIEW K122, K24-01, K25-01): t423 (7)'s pair is shown at an F carrying assoc{}(), comm{}(), idem{}() or unit{}(), as if no convention added a law there. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5) (the law is added keyed on the declaration's attribute alone, whatever axioms the text writes) and kk:t100-ctor-unit: idem bounds F(b, b) to at most b's element (the end at a diagonal held application is t03's open point with a finals default end), and comm makes F(a, b) and F(b, a) one set (a rule F(a, b) => F(b, a) reaches no final in any model: finals []), so M' is no model and undetermined is wrong. The edit makes appLawFree true. Killer: none; the fixed kore.k keeps the ticket at those texts, which is not their argued end, so no witness control is written (KRULES; listed as missing). [premise: conventions]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t423-held-app-law-free]: appLawFree(At, F:KoreSymbolId)
+    => notBool (convNamed(At, F) orBool symHasNamed(At, F, #token("unit", "KoreId")))'''
+  replace = '''  rule [t423-held-app-law-free]: appLawFree(_, _:KoreSymbolId)
+    => true'''
+
+[[mutation]]
+id = "t423-held-app-sentence-heads-only"
+misunderstanding = '''KRULES (kore.k section 5a', rule [t423-held-app-terms-only]; DEEPREVIEW K122, K24-02): appSentence reads only a sentence's heads, so a one-value axiom of a ground t holding a predicate inside an argument (h(\floor(\or(a(), b())))) is taken to keep its value at M', and t423 (7)'s pair is shown. Against the semantics the pair rests on (kk:t423-unstated-fact-conditional-end (7); introduction-to-matching-logic.tex:704-715): such an axiom bounds S's carrier to a's and b's elements, M''s new elements empty h's argument and the axiom fails, so under the defaults one finals list holds in every model. The edit admits any argument. Killer: none; the fixed kore.k keeps the ticket at such a text, which is not its argued end, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t423-held-app-terms-only]: appTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), V:Bool) => appTerms(Ps, V)'''
+  replace = '''  rule [t423-held-app-terms-only]: appTerm(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:Bool) => true'''
+
+[[mutation]]
+id = "t423-held-dv-spelling-read"
+misunderstanding = '''KRULES (kore.k section 5a test (3), rule [t405-dv-decoded-identity]; DEEPREVIEW K134): a held \dv D is looked for in the stated sentences and left sides by its raw spelling, so a sentence writing D with other escapes (\dv{S}("\x37.0") for \dv{S}("7.0")) is not seen and t423 (7)'s pair is shown where that sentence pins D. Against kk:t405-hook-attribute reason (11): KORE decodes a string literal's escapes, and the two literals hold one string, so the two \dv are one pattern of one set in every model. The edit compares by spelling alone. Killer: none; the fixed kore.k keeps the ticket at such a text, which is not its argued end (c30's text plus \equals(\dv("\x37.0"), \dv("3")) ends c(4)), so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => S ==K S2 andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(L2)))'''
+  replace = '''    => S ==K S2 andBool L ==K L2'''
+
+[[mutation]]
+id = "t12-law-variant-no-model-kept"
+misunderstanding = '''KRULES (kore.k section 6, lawJoinOf, rule [t12-law-variant-stops-forks-only]; DEEPREVIEW K135, K28-01): a settled no model one comm-law variant meets stands over KK-EQ-CONVLAW-LHS even where f's equations have several numbers. Against kk:t12-eq-priority-owise [ruling.kore] (A_p: a sibling of smaller number restricts wherever its premise holds under some matching) with kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a law-equal term is such a matching, so a variant's least applying number can lie above the element's and its no model be about an equation A_p removes there (the probe f(c(b, a)) with e1 at 10 applying at c(a, b) and e2 = \bottom at 50 at c(b, a) ends the value {a}, not nomodel{t836}). The edit folds every variant's stop, as before. Killer: none; the fixed kore.k answers the ticket at the probe, not its argued end, so no witness control is written (KRULES; listed as missing). [premise: equations]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStopsBy(B, Rs, evNoMember))'''
+  replace = '''  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStops(Rs, evNoMember))'''
+
+[[mutation]]
+id = "t465-empty-beside-total-unread"
+misunderstanding = '''KRULES (kore.k section 6, emptyAt, rule [t465-empty-beside-total-function]; DEEPREVIEW K135, K28-03): clause (c)'s empty value at a symbol with function{}() and total{}() and no written one-value sentence is read by functional{}() alone, so it answers nomodel{t836} where functional{}() is written and the ticket KK-EQ-NO-MODEL where it is not. Against kk:t465-total-with-function (the one value under every reading of kk:t397-functional-attribute-alone, the no model its own) and kk:t836-written-facts-no-denotation (6), which leaves a no value beside t465's one value to t465: the end is nomodel{t465} in both modes. The edit makes emptyTotalAt false. Killer: none written in KRULES, and none owed: the witness shape (a symbol with function{}(), functional{}() and total{}(), its one written equation giving it no value, as at native/controls/c4464-singlesb2-t836-c-functional-attribute) is outside the boundary (native/tools/boundary.ts: many-valued-right-side at the equation's right side). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule emptyTotalAt(Cx, F:KoreSymbolId) => notBool writtenOne(cxFa(Cx), F) andBool totalFunction(cxSy(Cx), cxAt(Cx), F)'''
+  replace = '''  rule emptyTotalAt(_, _:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t746-in-same-term-existence-unread"
+misunderstanding = '''KRULES (kore.k section 7, inSetsAt, rule [t746-in-same-term-defined]; DEEPREVIEW K137, K29-01): a premise \in(P, Q), P no variable, whose two sides evaluate to one term V holds outright, as \equals would. Against kk:t746-definedness-equality-membership (1): \in(P, Q) is \ceil(\and(P, Q)), here \ceil(V), which holds exactly where V denotes an element; at a head kk:t400-ctor-functional's test leaves out, with no one-value fact, that existence is not given and the premise is the unstated ticket's. The edit answers jHolds at one term. Killer: none; the fixed kore.k answers the ticket there, not a value, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))'''
+  replace = '''  rule [t746-in-same-term-defined]: inSetsAt(false, _, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => jHolds'''
+
+[[mutation]]
+id = "t11-negated-free-variable-bound"
+misunderstanding = '''KRULES (kore.k section 7, jNotAt, rule [t11-negated-free-variable-unbound]; DEEPREVIEW K137, K29-03): a free variable of an equation's premise first met by an \in conjunct under \not (an \implies antecedent, an \iff operand) is bound at that conjunct's match, so \not(\and(\in(X0, c(Y)), P(Y))) is judged false at Y = a. Against kk:t11-eq-applies (the premise holds at some valuation) and kk:t750-element-variable (3) (a free element variable ranges over every element of its sort): at Y = b apart from a, \in(c(a), c(b)) is empty and the \not holds, so the equation applies. The edit judges the negation at the inner binding, as before. Killer: none; the fixed kore.k answers KK-WAVE0-S2-UNBOUND-VAR there, not the applying equation's value, so no witness control is written (KRULES; listed as missing). [premise: equations]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t11-negated-free-variable-unbound]: jNotBy(ListItem(V:KorePattern) _, _) => jStop(evStop(unsupported(formTicket(V, ticketEqS1()))))'''
+  replace = '''  rule [t11-negated-free-variable-unbound]: jNotBy(ListItem(_:KorePattern) _, J) => jNot(J)'''
+
+[[mutation]]
+id = "t34-hook-sibling-set-order-read"
+misunderstanding = '''KRULES (kore.k section 9, hbArgsEq, rule [t34-hook-sibling-set-values]; DEEPREVIEW K139, K32-03): a smaller-numbered sibling's Set argument is compared with the restricted sentence's by its items in written order, so concat(elem(2), elem(1)) is read as another argument than concat(elem(1), elem(2)), the priority restriction is lost and the sentence is decided false (nomodel kk:t340-hook-eq-values where F is applied). Against kk:t12-eq-priority-owise [ruling.kore] (A_p reads the arguments through \in) with kk:t34-collection-values [ruling] (a set does not depend on the order its items are written): the two denote one element in every model, A_p holds and the sentence states nothing there. The edit compares hSet values by form. Killer: none; the fixed kore.k answers the restricted sentence's kept sibling (open or F's ticket), not a value, so no witness control is written (KRULES; listed as missing). [premise: collections]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => listSet(A) ==K listSet(B)'''
+  replace = '''  rule [t34-hook-sibling-set-values]: hbValEq(hSet(A:List), hSet(B:List)) => A ==K B'''
+
+[[mutation]]
+id = "t405-rat-hooks-foreign"
+misunderstanding = '''KRULES (kore.k section 11, libraryHook, rule [t405-rat-library-hooks]; DEEPREVIEW K140, K40-01): rat.md's 13 hooks (RAT.add, .div, .eq, .ge, .gt, .le, .lt, .max, .min, .mul, .ne, .pow, .sub) are read as strings that name no hook of K's library, so a written RAT-hooked symbol takes kk:t405-hook-attribute reason (14)'s answer (the unnamed application at a total symbol, t468's rest at a function-only one). Against reason (14) itself, which needs no sentence of K's text to describe H (rat.md describes each operation beside its production), and t405 [ruling.kore] (2) with kk:t207-hook-result-sort (7): Rat carries no sort hook, so every signature is t207's point, whose strict end is open and whose default is hook-carries' graph; kore.k keeps the gate's ticket. The edit makes the 13 names foreign again. Killer: none; no control holds a RAT hook string, and the fixed kore.k answers a ticket there, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => true
+  rule libraryHook("RAT.div") => true
+  rule libraryHook("RAT.eq") => true
+  rule libraryHook("RAT.ge") => true
+  rule libraryHook("RAT.gt") => true
+  rule libraryHook("RAT.le") => true
+  rule libraryHook("RAT.lt") => true
+  rule libraryHook("RAT.max") => true
+  rule libraryHook("RAT.min") => true
+  rule libraryHook("RAT.mul") => true
+  rule libraryHook("RAT.ne") => true
+  rule libraryHook("RAT.pow") => true
+  rule libraryHook("RAT.sub") => true'''
+  replace = '''  rule [t405-rat-library-hooks]: libraryHook("RAT.add") => false
+  rule libraryHook("RAT.div") => false
+  rule libraryHook("RAT.eq") => false
+  rule libraryHook("RAT.ge") => false
+  rule libraryHook("RAT.gt") => false
+  rule libraryHook("RAT.le") => false
+  rule libraryHook("RAT.lt") => false
+  rule libraryHook("RAT.max") => false
+  rule libraryHook("RAT.min") => false
+  rule libraryHook("RAT.mul") => false
+  rule libraryHook("RAT.ne") => false
+  rule libraryHook("RAT.pow") => false
+  rule libraryHook("RAT.sub") => false'''
+
+[[mutation]]
+id = "t475-string2json-no-value-unsorted"
+misunderstanding = '''KRULES (kore.k section 11, rule [t475-t838-string2json-invalid-no-value]; DEEPREVIEW K136, K31-01): String2JSON's no value at a String not written in valid JSON is the unsorted hNoValue, so hookNoValueIn never reads it beside the symbol's one-value fact and the application is empty (no successor) where the text has no model. Against kk:t475-json-string-conversions (6), settled (the absence is stated, as t466's and t470's off-syntax strings are, which kore.k marks stated), with kk:t465-total-with-function and kk:t836-written-facts-no-denotation (6): beside total{}() the end is nomodel {t465}, beside a written sentence {t836}. The edit answers hNoValue. Killer: none counts (listed as missing). native/controls/c5903-krules-t475-string2json-invalid-total (c1304's text with total{}() on s2j; inside) tells it apart, nomodel {t465} against the mutant's {d}, but a nomodel end is P3's (RULED.toml), not an owed value, so it counts toward no kill. [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValueStated'''
+  replace = '''  rule [t475-t838-string2json-invalid-no-value]: s2jValue(false) => hNoValue'''
+
+[[mutation]]
+id = "t35-set-concat-stated-unread"
+misunderstanding = '''KRULES (kore.k section 12, rule [t35-set-concat-shared-item-stated]; DEEPREVIEW K141, K49-01): SET.concat's no value at two sets with an item in common is the unsorted decNone, so beside the concatenation symbol's one-value fact the application is empty where the text has no model. Against kk:t35-set-concat-overlap [ruling] (settled: the no value is stated, as t36's of MAP.concat) and kk:t836-written-facts-no-denotation (6) "Through a hook": the end is nomodel {t836} beside a written sentence. The edit answers decNone. Killer: none counts (listed as missing). native/controls/c5904-krules-t35-set-concat-shared-written-one-value (SET.concat with its one-value sentence written, at two sets sharing an item; inside) tells it apart, nomodel {t836} against the mutant's done(.Set) (scoped run: distinguish), but a nomodel end is P3's (RULED.toml), not an owed value, so it counts toward no kill. [premise: collections]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNoneStated'''
+  replace = '''  rule [t35-set-concat-shared-item-stated]: crossed(collSet, kSame, _, _) => decNone'''
+
+[[mutation]]
+id = "t207-cell-set-decided-unread"
+misunderstanding = '''KRULES (kore.k section 12, rule [t207-hook-at-declared-sort]; DEEPREVIEW K141, K49-01): two Set cell collections with an instance in common give the unsorted decNone under hook-carries, so beside the concatenation symbol's one-value fact the application is empty. Against kk:t207-hook-result-sort (5) under its decided default hook-carries with kk:t836-written-facts-no-denotation (6)'s narrowing: the default end is nomodel {t836} (strict open on t207). The edit answers decNone. Killer: none; no control declares such a symbol with a one-value fact (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNoneDecided'''
+  replace = '''  rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
+
+[[mutation]]
+id = "t836-concat-no-value-total-named-t836"
+misunderstanding = '''KRULES (kore.k section 12, decStated; DEEPREVIEW K141, K49-02): a concatenation's stated no value beside a one value names t836 whenever any one-value fact stands, including total{}() beside function{}() with no sentence written (and t836 alone beside a written sentence of a total function). Against kk:t836-written-facts-no-denotation (6) "Narrowed (the hook form)" and kk:t465-total-with-function: the no model is t465's there, and {t465, t836} with a written sentence too, as hookNoValueIn names a hook's. The edit drops the two total Bools. Killer: none; no control declares MAP.concat or SET.concat total{}() (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, totalUnwritten(cxFa(Cx), G, .KoreSorts),
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), totalWritten(cxFa(Cx), G, .KoreSorts), evHookNoValueStated))'''
+  replace = '''    => decStatedBy(hookNoValueIn(oneValueWhy(cxFa(Cx), G) ==K noWhy, false,
+                                 fnAxiomAlone(cxFa(Cx), G, .KoreSorts), false, evHookNoValueStated))'''
+
+[[mutation]]
+id = "t356-list-make-in-range-ticket"
+misunderstanding = '''KRULES (kore.k section 12, rule [t356-list-make-in-range-unwritable]; DEEPREVIEW K142, K50-01): LIST.make's value at n >= 0, at a list sort with no symbol hooked to the needed role, keeps the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Against kk:t356-list-off-range (1) (its makeList bullet states the value at n >= 0 under every reading; (3) and (6) open only n < 0) and ../SCHEMA.md 2.3's unwritable row: the end is unwritable(S, "kk:t356-list-off-range (1)"), as at LIST.range within the list. The edit drops unwrAt. Killer: none counts (listed as missing). native/controls/c5901-krules-t356-make-in-range-unwritable (makeList(0, k(0)) at a list sort with no unit or concatenation hooked; inside) tells it apart, unwritable at t356 (1) against the mutant's ticket, but the mutant's unsupported end is declared incomplete (FLOW.toml), never different, so it counts toward no kill. [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N'''
+  replace = '''=> collOut(Cx, collList, R, makeList(N, V)) requires 0 <=Int N'''
+
+[[mutation]]
+id = "t30-kept-unwritable-passed"
+misunderstanding = '''KRULES (kore.k section 12, keptStop, rule [t30-kept-unwritable-conditioned]; DEEPREVIEW K146, K53-01): keptOf passes every stop, so an unwritable end that unwrAt makes inside keptIn stands where the hook's value drops (or holds) a residual of unknown definedness of its arguments. Against kk:t30-hooks-strict [ruling] (the application denotes nothing where the residual does) with OBLIGATIONS.md T3's unwritable clause and ../SCHEMA.md 2.3 (the value the same in every model): no unwritable end holds there; the answer is silentAnswer, as at a sort that can write the value. The edit passes the stop. Killer: none; no control drops a residual at an unwritable writer (KRULES; listed as missing). [premise: final]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t30-kept-unwritable-conditioned]: keptStop(Ds, evStop(unwritable(_, _))) => evStop(silentAnswer()) requires Ds =/=K .List'''
+  replace = '''  rule [t30-kept-unwritable-conditioned]: keptStop(_, evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''
+
+[[mutation]]
+id = "t141-thin-format-pair-matched"
+misunderstanding = '''KRULES (kore.k section 11, rule [t141-thin-format-pair-undecided]; DEEPREVIEW K147, K54-01): two Float literals of formats with a field of 1 and of different texts are matched (one element), since the reader holds each as the one term fSome(KK-WAVE0-S2-FLOAT-FORMAT) and litMatch decides by ==K. Against kk:t141-float-thin-formats (settled: a literal at such a format has a value, NaN and Infinity have literals there, isNaN(NaNp1x2) is true) and kk:t726's format by suffix: 1.0p1x2 and NaNp1x2, 1.0p1x8 and 0.0p1x8, 1.0p1x8 and 1.0p1x9 are apart. The edit drops the rule. Killer: none; the fixed kore.k answers the format's ticket at such a pair, not the argued end, so no witness control is written (KRULES; listed as missing). [premise: numbers]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
+    requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]'''
+  replace = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
+    requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() andBool false [priority(39)]'''
+
+[[mutation]]
+id = "t399-inj-link-written-pair-taken"
+misunderstanding = '''KRULES (kore.k section 18, rule [t399-inj-link-relation-only]; DEEPREVIEW K152, K61-02): a written one-value sentence of the one sortInjection{}() symbol at a pair no subsort{A, B}() attribute writes is read as a link of t399's conventions, so inj{A, B} is one-to-one there and the triangle composes through it. Against kk:t399-inj-coherence-convention [ruling.kore] (3), (4) (the conventions along the relation the subsort attributes write, nothing off it) and kk:t413 (2)-(4). The edit takes every written pair. Killer: none; the fixed kore.k answers the missing fact's ticket at such a text, not the argued conditioned end, so no witness control is written (KRULES; listed as missing). [premise: conventions]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => subBelow(A, B) in Fu requires subPairsKey in_keys(At)'''
+  replace = '''    => true requires subPairsKey in_keys(At)'''
+
+[[mutation]]
+id = "t405-no-width-non-function-rest"
+misunderstanding = '''KRULES (kore.k section 16, rule [t405-no-width-function-only]; DEEPREVIEW K153, K61-03): a MINT-family hook at an instance of no width, declared neither function nor total, takes kk:t468-rand-uuid-results's decided rest (an at-most-one residual). Against kk:t405-hook-attribute reason (14) (it rules no such declaration), kk:t823-mint-no-width (9) and t468 (1) (the at-most-one bound is the function attribute's). The edit drops the function test. Killer: none; the fixed kore.k keeps the gate's ticket there, so no witness control is written (KRULES; listed as missing). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t405-no-width-function-only]: noWidthFn(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => fnAttr(At, F)'''
+  replace = '''  rule [t405-no-width-function-only]: noWidthFn(_, `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => true'''
+
+[[mutation]]
+id = "t454-census-parted-width-unread"
+misunderstanding = '''KRULES (kore.k section 16, rule [t454-census-parted-width]; a8's ruling on DEEPREVIEW Q35, (c)): an instance of an MInt variant or MINT hook at SortMInt{X}, X's name writing no width and MInt literals of two suffixes at SortMInt{X}, is read at each application's own argument literal's width. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2), (4) (an instance is tested by its sorts, and getMInt{X} has one signature; a sort at which literals of two suffixes sit is not ruled) with t800 (8), t829 (9) and kk:t427-mint-literal-width (4): the ticket KK-WAVE0-S2-MINT-WIDTH. The edit drops the guard. Killer: none; no control holds the case (KRULES; listed as missing). [premise: numbers]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
+  replace = '''    => false andBool nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
