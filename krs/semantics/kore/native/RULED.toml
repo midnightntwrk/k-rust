@@ -1,7 +1,7 @@
 # The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c): each P3_BESIDE document, a nomodel
 # end beside its [[p3]] record, whose accepted answers are equally sound. kink kills a mutant on one only where
 # the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 329.
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 330.
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record)"
 programs = [
@@ -248,6 +248,7 @@ programs = [
   "native/controls/c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apart-nomodel/kore-k.toml",
   "native/controls/c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel/kore-k.toml",
   "native/controls/c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step/kore-k.toml",
+  "native/controls/c5191-lawfix2-written-unit-left-side-ctor-rewrite-lhs-step/kore-k.toml",
   "native/controls/c5192-lawfix2-written-var-eq-written-apart-nomodel/kore-k.toml",
   "native/controls/c5193-lawprobe5-default-valued-partner-rewrite-lhs-step/kore-k.toml",
   "native/controls/c5194-lawprobe5-premise-unit-law-rewrite-lhs-step/kore-k.toml",
