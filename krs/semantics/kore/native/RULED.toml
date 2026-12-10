@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 643 (p3 334, ticket-value 309).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 644 (p3 334, ticket-value 310).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -14,6 +14,7 @@ programs = [
   { program = "native/controls/c103-kerr-t100-parametric/kore-k.toml", why = "p3" },
   { program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml", why = "p3" },
   { program = "native/controls/c107-kerr-t100-a-parametric/kore-k.toml", why = "p3" },
+  { program = "native/controls/c108-kerr-unit-undeclared-step/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c112-judge-t100-a-alias/kore-k.toml", why = "p3" },
   { program = "native/controls/c113-t407-not-meet-closed/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c114-kdefaults-t493-injective-value/kore-k.t493-injective-attribute-alone.injectivity-unless-equated.toml", why = "ticket-value" },

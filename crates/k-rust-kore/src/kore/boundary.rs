@@ -24,7 +24,9 @@
 //! - repairs ([`Repair`]): a sentence [`super::errata::matching_in`] names (t35, t100, t446), read as
 //!   its aliases expand it ([`super::errata::matching_with_stop`]; kk:t100-ctor-unit (4) as the
 //!   owner's ruling of 2026-12-01 states it: an alias application is read as what it denotes),
-//!   is set aside: it states nothing and contradicts nothing. So is the named pattern of t493 at
+//!   is set aside: it states nothing and contradicts nothing. So is a held-open sentence
+//!   ([`super::errata::held_open`], kk:t207-hook-result-sort (3)), held out of the theory, and
+//!   the named pattern of t493 at
 //!   same-head anywhere equations (below). An axiom whose expansion stops is matched as written,
 //!   with the stop's reason: a recursive alias applied ([`Clause::RecursiveAliasApplied`],
 //!   Outside) or a construct the expansion does not read ([`Clause::AliasExpansionUnread`]);
@@ -39,10 +41,11 @@
 //!   `hooked-symbol` (or of a symbol marked `constructor{}()`, below);
 //! - anywhere equations, whose left side an anywhere symbol heads: each evaluates its head as a
 //!   function's equation does, so the symbol is evaluated, not constructor-like. Where both
-//!   sides of one are headed by the same anywhere symbol, `injective{}()` on it states nothing
-//!   (k-rust-a8, 2026-12-09, "fixed attribute meanings", after Q21): that equation is listed as
-//!   the repair [`Repair::SameHeadAnywhereInjective`]. The other anywhere equations keep the
-//!   symbol's injectivity, with which they do not conflict;
+//!   sides of one are headed by the same anywhere symbol, or its right side is a bare element
+//!   variable, `injective{}()` on that symbol states nothing (k-rust-a8, 2026-12-09, "fixed
+//!   attribute meanings", after Q21; the bare variable since DEEPREVIEW Q8 (a), 2026-12-11): that
+//!   equation is listed as the repair [`Repair::SameHeadAnywhereInjective`]. The other anywhere
+//!   equations keep the symbol's injectivity, with which they do not conflict;
 //! - overload axioms, `symbol-overload{}(f(), g())` on the overload equation kompile writes for
 //!   `f` and `g`: a written fact. Q21(a) found the written facts beside the 89 real overload
 //!   equations that cross sorts through `inj` to have a model, and nothing contradicts one
@@ -51,8 +54,11 @@
 //!
 //! Every other axiom of the scope is unread ([`Clause::UnreadAxiom`]), among them the equations
 //! headed by a symbol marked neither function nor constructor (`unmarked-equation`: whether the
-//! text evaluates the symbol or equates two of its constructor terms is not read here) and a
-//! sentence at a named silence.
+//! text evaluates the symbol or equates two of its constructor terms is not read here).
+//!
+//! A sentence of kk:t100-ctor-unit (4)'s erratum form with sort parameters its pattern does not
+//! use is read as the fact its pattern states (kk:t833-erratum-parametric-variant (2), (3);
+//! [`variant_fact`]); beside its symbol's unit law it is [`Clause::VariantBesideUnitLaw`].
 //!
 //! The facts a ground step relies on, for each constructor-like symbol of the scope: a symbol
 //! declared `symbol` with no `function{}()`, `sortInjection{}()`, `hook`, `macro`, `macro-rec`,
@@ -69,6 +75,17 @@
 //! - its being apart from each other constructor-like symbol of its result sort: a written F2
 //!   sentence, or `constructor{}()` on both (t396: no confusion with the sort's other symbols
 //!   that carry the attribute). A pair an overload axiom links is not required apart.
+//!
+//! At an overload member (a symbol an overload attribute names), `constructor{}()` states
+//! neither its one way nor its apartness (t396's [ruling.kore] (4)), and what holds of a family's
+//! terms is kk:t407-overload-uncovered's point, whose decided default the checker does not read:
+//! a member's one way that no written sentence (or `injective{}()`) states, where the member
+//! carries `constructor{}()`, and its apartness from a symbol where both carry it, are
+//! [`Clause::OverloadMemberFact`] (Unjudged). A member's fact that no attribute was read as
+//! stating stays [`Clause::UnstatedFact`] as at any symbol; whether t407's decided default
+//! states it there is a question for the owner (BOUNDALIAS2). Nor is a member's overload equation
+//! beside the attribute a contradiction: only a written F2 sentence makes it
+//! [`OVERLOAD_VS_NO_CONFUSION`].
 //!
 //! A fact neither written nor stated is [`Clause::UnstatedFact`] (Outside), unless an unread
 //! axiom of the scope applies the symbol: that axiom may state the fact in a form the checker
@@ -92,18 +109,26 @@
 //! generators', which turns on injections and inhabited sorts not read here. A `\top` disjunct
 //! makes the axiom state nothing; the sort is then read as having no written no junk.
 //!
-//! A constructor carrying `unit{}(e())` and no other law is the symbol kk:t100-ctor-unit's
-//! repair is about: K's text states its unit law, which makes its no-confusion false, so no step
-//! relies on it (the repair withholds both t396's and t493's facts there), and only its one
-//! value is required. A constructor-like symbol carrying `assoc`, `comm` or `idem` is equated by
-//! a law kk:t406-ctor-algebraic-attribute adds, which the checker does not read
+//! A constructor carrying `unit{}(e())` at kk:t100-ctor-unit [ruling.kore] (2)'s form, and no
+//! other law, is the symbol t100's repair is about: K's text states its unit law, which makes its
+//! no-confusion false, so no step relies on it (the repair withholds both t396's and t493's facts
+//! there), and only its one value is required. At a (2) (i) shape ([`UnitShape::Void`]: no form of
+//! the law is well sorted) the attribute states nothing, and the symbol is read as one without it
+//! (k-rust-a8's ruling of 2026-12-11, Q4); so is one whose every unit attribute names a symbol
+//! declared nowhere. At every other shape ((2) (ii), [`UnitShape::Other`]) whether a law holds is
+//! open ([`Clause::UnitShapeOpen`], Unjudged), and only its one value is required. A
+//! constructor-like symbol carrying `assoc`, `comm` or `idem` is equated by a law
+//! kk:t406-ctor-algebraic-attribute adds, which the checker does not read
 //! ([`Clause::LawOnConstructor`], Unjudged).
 //!
 //! A symbol marked `constructor{}()` that heads an operand of an equation of the theory (an
-//! `\equals` on an axiom's spine, neither operand headed by a function or an evaluated anywhere
-//! symbol), is equated with another pattern while its attribute states its no confusion: the
-//! attribute disagrees with the written sentence ([`Clause::EquatedConstructor`], Outside). This
-//! is the site [`super::form_rewrites::kompile_shape`] refuses (its `refuse_equated`).
+//! `\equals` on an axiom's spine, neither operand headed by a function or by an evaluated
+//! anywhere symbol the attribute does not reach), is equated with another pattern while its
+//! attribute states its no confusion: the attribute disagrees with the written sentence
+//! ([`Clause::EquatedConstructor`], Outside). The symbol is one the attribute's facts reach
+//! (kk:t396-ctor-attribute-alone, rule 5): no unit or law cell and no overload member. Its own
+//! anywhere equations count. This is the site [`super::form_rewrites::kompile_shape`] refuses
+//! (its `refuse_equated`).
 //!
 //! Injection facts. A ground step that builds or matches `inj{A, B}(t)` relies on the
 //! injection's one value there, its one way, the triangle along chains, and its image being
@@ -135,8 +160,9 @@
 //!   `S' < S` with `S` below or equal to `S'`;
 //! - two incomparable sorts below a sort, with a common lower sort, each of which has elements
 //!   of its own (not injected into it) that no production of t401's scope builds: a hooked
-//!   sort, or a sort of an anywhere symbol, an overload's argument, or a unit- or law-marked
-//!   symbol ([`Clause::InjectionsMeetUnruled`]): whether their injections meet at such elements
+//!   sort, a sort of an anywhere symbol, an overload's argument, or a unit- or law-marked
+//!   symbol, or a sort of a function's values whose no junk nothing states
+//!   ([`Clause::InjectionsMeetUnruled`]): whether their injections meet at such elements
 //!   is t831 (2)'s unruled point. By the triangle every injected element is the injection of an
 //!   element of its own of some lower sort, and where one of the two is built in t401's scope,
 //!   t831 (1) states it apart from the other's image;
@@ -191,10 +217,13 @@
 //! An anywhere symbol heading an anywhere equation is evaluated at the arguments that equation
 //! applies to, and there the step relies on the equation. At the arguments its equations leave,
 //! its application is a value and a step relies on its one value (F1 or `functional{}()`), its
-//! one way (F3, or `injective{}()` unless a same-head equation repairs it; its own equations
-//! equate it, so `constructor{}()` states nothing, kk:t396-ctor-attribute-alone's constructors
-//! unless equated) and its being apart from its sort's other constructor-like and evaluated
-//! symbols and injected subsorts: a written F2 sentence (t401 leaves anywhere productions out),
+//! one way (F3, `injective{}()` unless a same-head equation repairs it, or `constructor{}()`) and
+//! its being apart from its sort's other constructor-like and evaluated symbols and injected
+//! subsorts: a written F2 sentence (t401 leaves anywhere productions out), `constructor{}()` on
+//! both (kk:t396-ctor-attribute-alone's decided reading under rule 5 states both facts at a
+//! symbol that heads a written equation, an anywhere one among them, as at one that heads none;
+//! where the symbol's anywhere equation equates its term with another pattern, that is
+//! [`Clause::EquatedConstructor`], as at any equation),
 //! or kk:t818-kore-anywhere-apart's decided default, congruence-apart, where the symbol has
 //! neither `function{}()` nor `constructor{}()` and heads the left side of an equation that
 //! carries the axiom attribute `anywhere{}()`. That default states the symbol's terms one
@@ -228,12 +257,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::alias_expansion::Stop;
 use super::ast::VariableKind;
 use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
-use super::errata::{Declarations, Erratum, matching_with_stop};
+use super::errata::{Declarations, Erratum, HeldOpen, held_open, matching_with_stop};
 use super::form_rewrites::{OVERLOAD_VS_NO_CONFUSION, equated_sites, overload_equation_declared};
 use super::query::{applied_symbols, attribute, sentence_attributes};
 use super::stated_facts::{
-    StatedFacts, parametric_one_way, passed_silence, stated_fact, stated_facts_of,
+    StatedFact, StatedFacts, parametric_one_way, passed_silence, stated_fact, stated_facts_of,
+    variant_fact,
 };
+use super::unit_law::{UnitShape, unit_shape};
 
 /// The verdict on a text's scope ([`kompile_boundary`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -310,7 +341,7 @@ pub enum Clause {
     /// one is named, then the construct.
     AliasExpansionUnread,
     /// Unjudged: an axiom of a form the checker does not read, named by `form`: `overload`
-    /// (not the overload equation kompile writes), `unmarked-equation`, `named-silence`, or the connective at the axiom's top (`or`,
+    /// (not the overload equation kompile writes), `unmarked-equation`, `parametric-variant` (kk:t833's variant whose pattern no fact form reads), or the connective at the axiom's top (`or`,
     /// `forall`, …), followed, where the axiom's spine reaches an `\equals`, by the connective
     /// of its left operand (`implies>equals(ceil)`, a function's domain axiom).
     UnreadAxiom { form: String },
@@ -324,6 +355,26 @@ pub enum Clause {
     /// Unjudged: a constructor-like symbol carries `assoc`, `comm` or `idem`, whose law equates
     /// its applications; the law is not read here.
     LawOnConstructor,
+    /// Unjudged: a sentence of kk:t100-ctor-unit [ruling.kore] (4)'s erratum form written with
+    /// sort parameters its pattern does not use (kk:t833-erratum-parametric-variant), at a symbol
+    /// whose unit law holds. The sentence states its pattern, a fact read with the others ((2),
+    /// (3)); beside the law the text has no model where (5)'s steps have an element (an element
+    /// of the symbol's sort that is no element of the unit, or of an application of `d`), which
+    /// is not read here. The reason's symbols are the law's symbol.
+    VariantBesideUnitLaw,
+    /// Unjudged: a fact of an overload member (a symbol an overload attribute names) that no
+    /// written sentence states, nor `injective{}()` for its one way. kk:t396-ctor-attribute-alone
+    /// states no member's no confusion; kk:t407-overload-uncovered's decided default may state it
+    /// at the arguments no more specific member covers, which the checker does not read. The
+    /// reason's symbols are the member and, for [`Fact::Apart`], the symbol it is not seen apart
+    /// from.
+    OverloadMemberFact(Fact),
+    /// Unjudged: a constructor-like symbol carries `unit{}()` at a declaration of a shape
+    /// kk:t100-ctor-unit [ruling.kore] (2) leaves open ([`UnitShape::Other`]: (ii), where some
+    /// form of the law is well sorted but none is (2)'s, and the shapes of (i) its sufficient
+    /// condition does not place). Whether a law equates the symbol's applications is not ruled
+    /// (kore.k's ticket KK-UNIT-SHAPE), so neither are its one way and apartness.
+    UnitShapeOpen,
     /// Unjudged: a sort with a constructor-like symbol has no no-junk statement: no no-junk
     /// axiom lists its generators, and not every constructor-like symbol of it carries
     /// `constructor{}()` (t396). Whether a ground step relies on the sort's no junk depends on
@@ -409,6 +460,9 @@ impl Clause {
             Self::FactInUnreadAxiom(_) => "fact-in-unread-axiom",
             Self::OneValueAtSomeInstances => "one-value-at-some-instances",
             Self::LawOnConstructor => "law-on-constructor",
+            Self::UnitShapeOpen => "unit-shape-open",
+            Self::VariantBesideUnitLaw => "variant-beside-unit-law",
+            Self::OverloadMemberFact(_) => "overload-member-fact",
             Self::NoJunkUnstated => "no-junk-unstated",
             Self::NoJunkOmitsConstructor => "no-junk-omits-constructor",
             Self::InjectionNotUnique => "injection-not-unique",
@@ -430,6 +484,7 @@ impl Clause {
         match self {
             Self::UnstatedFact(fact)
             | Self::FactInUnreadAxiom(fact)
+            | Self::OverloadMemberFact(fact)
             | Self::EvaluatedFactUnstated(fact) => Some(*fact),
             _ => None,
         }
@@ -466,10 +521,16 @@ pub enum Repair {
     /// A compiler erratum [`super::errata::matching_in`] names (t35, t100, t446), read as its
     /// aliases expand it.
     Erratum(Erratum),
+    /// A held-open sentence [`super::errata::held_open`] names (kk:t207-hook-result-sort (3)):
+    /// held out of the text's theory, each reading adding back what it states.
+    HeldOpen(HeldOpen),
     /// The named pattern of t493 at same-head anywhere equations (k-rust-a8, 2026-12-09, after
-    /// Q21): an anywhere equation whose two sides are headed by the same anywhere symbol. There,
-    /// `injective{}()` on the symbol states nothing, so the injectivity it would state does not
-    /// meet the equation. The repair is listed at the equation.
+    /// Q21): an anywhere equation whose two sides are headed by the same anywhere symbol, or
+    /// whose right side is a bare element variable (DEEPREVIEW Q8 (a), 2026-12-11: such an
+    /// equation equates the symbol's applications with other terms as much as a same-head one,
+    /// as at t491's kompiled `idx(X0, X1) = VarE`). There, `injective{}()` on the left side's
+    /// symbol states nothing, so the injectivity it would state does not meet the equation. The
+    /// repair is listed at the equation.
     SameHeadAnywhereInjective,
 }
 
@@ -479,6 +540,7 @@ impl Repair {
     pub fn id(self) -> &'static str {
         match self {
             Self::Erratum(erratum) => erratum.id(),
+            Self::HeldOpen(held) => held.id(),
             Self::SameHeadAnywhereInjective => "t493-same-head-anywhere",
         }
     }
@@ -658,6 +720,34 @@ fn head(pattern: &Pattern) -> Option<&str> {
             }
         }
         _ => None,
+    }
+}
+
+/// Whether `pattern` is a bare element variable: the variable itself, or the one operand of an
+/// `\and` whose other operands are all `\top`, read as [`head`] reads a side.
+fn bare_variable(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+        Pattern::And { arguments, .. } => {
+            let mut rest = arguments
+                .iter()
+                .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+            match (rest.next(), rest.next()) {
+                (Some(only), None) if arguments.len() > 1 => bare_variable(only),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// The symbols a fact names.
+fn fact_symbols(fact: &StatedFact) -> Vec<&str> {
+    match fact {
+        StatedFact::OneValue(symbol)
+        | StatedFact::OneWay(symbol)
+        | StatedFact::OneValueAt { symbol, .. } => vec![symbol.as_str()],
+        StatedFact::Apart(f, g) => vec![f.as_str(), g.as_str()],
     }
 }
 
@@ -863,7 +953,8 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     if scope.is_empty() {
         return reading;
     }
-    let declarations = Declarations::indexed(definition);
+    let declarations = Declarations::indexed(definition)
+        .with_subsort_scope(scope.iter().map(|module| module.name.clone()));
 
     // The symbol declarations of the scope.
     let mut symbols: Vec<Declared<'_>> = Vec::new();
@@ -909,7 +1000,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
 
     // First pass over the axioms: claims, repairs, facts and overloads.
     let facts_reading = stated_facts_of(&declarations, scope.iter().copied());
-    let facts: &StatedFacts = &facts_reading.facts;
+    // The facts of the sentences at kk:t833-erratum-parametric-variant's variant, which
+    // [`stated_facts_of`] passes, read beside the others after the first pass.
+    let mut variant_facts: Vec<StatedFact> = Vec::new();
     let mut set_aside: BTreeSet<(&str, usize)> = BTreeSet::new();
     let mut overloads: Vec<(&str, usize, &str, &str, bool)> = Vec::new();
     let mut parametric_one_ways: BTreeSet<String> = BTreeSet::new();
@@ -932,6 +1025,8 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     let mut anywhere_axioms: Vec<(&Pattern, bool)> = Vec::new();
     let mut anywhere_sides: Vec<(&str, Option<&str>)> = Vec::new();
     let mut overload_edges: Vec<(Option<&str>, Option<&str>)> = Vec::new();
+    // Each anywhere equation axiom's position, with the symbols heading its equations' left sides.
+    let mut anywhere_heads: BTreeMap<(&str, usize), BTreeSet<&str>> = BTreeMap::new();
     for module in &scope {
         for (index, sentence) in module.sentences.iter().enumerate() {
             let Sentence::Axiom { pattern, .. } = sentence else {
@@ -974,9 +1069,33 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .push((module.name.clone(), index, Repair::Erratum(erratum)));
                 set_aside.insert(position);
                 not_theory.insert(position);
-            } else if passed_silence(&declarations, sentence).is_some()
-                || stated_fact(&declarations, sentence).is_some()
-            {
+            } else if let Some(held) = held_open(&declarations, sentence) {
+                reading
+                    .repairs
+                    .push((module.name.clone(), index, Repair::HeldOpen(held)));
+                set_aside.insert(position);
+                not_theory.insert(position);
+            } else if let Some(fact) = variant_fact(&declarations, sentence) {
+                // kk:t833-erratum-parametric-variant (2), (3): the sentence states its pattern, a
+                // fact of the text. Beside the unit law of its symbol, (5): the text has no model
+                // where the steps there have an element, which is not read here.
+                let law = fact_symbols(&fact).into_iter().find(|symbol| {
+                    matches!(
+                        unit_shape(&declarations, symbol),
+                        Some(UnitShape::Law { .. })
+                    )
+                });
+                if let Some(symbol) = law {
+                    reading.unjudged.push(Reason {
+                        module: module.name.clone(),
+                        sentence: Some(index),
+                        clause: Clause::VariantBesideUnitLaw,
+                        symbols: vec![symbol.to_owned()],
+                    });
+                }
+                variant_facts.push(fact);
+                set_aside.insert(position);
+            } else if stated_fact(&declarations, sentence).is_some() {
                 set_aside.insert(position);
             } else if let Some(symbol) = parametric_one_way(&declarations, sentence) {
                 parametric_one_ways.insert(symbol);
@@ -1044,6 +1163,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                         }
                         anywhere_sides.push((symbol, head(right)));
                         anywhere_evaluated.insert(symbol);
+                        anywhere_heads.entry(position).or_default().insert(symbol);
                         evaluations.push((module.name.as_str(), index, symbol, right));
                         if unconditional {
                             evaluated_everywhere.insert(symbol);
@@ -1051,7 +1171,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     }
                     let mut repaired = false;
                     for (left, right) in &equations {
-                        if head(left).is_some() && head(left) == head(right) {
+                        if head(left).is_some()
+                            && (head(left) == head(right) || bare_variable(right))
+                        {
                             same_head.extend(head(left));
                             repaired = true;
                         }
@@ -1067,6 +1189,11 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             }
         }
     }
+    let mut all_facts = facts_reading.facts.clone();
+    for fact in variant_facts {
+        all_facts.record(fact);
+    }
+    let facts: &StatedFacts = &all_facts;
     let overload_linked: BTreeSet<(&str, &str)> = overloads
         .iter()
         .flat_map(|(_, _, f, g, _)| [(*f, *g), (*g, *f)])
@@ -1081,11 +1208,13 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 continue;
             };
             let position = (module.name.as_str(), index);
-            let read = if passed_silence(&declarations, sentence).is_some() {
-                Read::Unread("named-silence".to_owned())
-            } else if set_aside.contains(&position)
-                || matches!(pattern.as_ref(), Pattern::Rewrites { .. })
-            {
+            let read = if set_aside.contains(&position) {
+                Read::Judged
+            } else if passed_silence(&declarations, sentence).is_some() {
+                // A variant whose pattern is of no fact form read here (its (4)(a) at `c` with
+                // itself, say): it states its pattern (t833 (2)), which is not read.
+                Read::Unread("parametric-variant".to_owned())
+            } else if matches!(pattern.as_ref(), Pattern::Rewrites { .. }) {
                 Read::Judged
             } else if has(sentence_attributes(sentence), SYMBOL_OVERLOAD) {
                 Read::Unread("overload".to_owned())
@@ -1122,13 +1251,19 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         }
     }
 
-    // Overload equations beside a statement that their symbols are apart.
+    // The overload members: the symbols an overload attribute names. kk:t396-ctor-attribute-alone
+    // states the no confusion of none of them, whether or not it carries `constructor{}()`
+    // (its [ruling.kore] (4) and the decided reading's statement): what holds of a family's
+    // terms is kk:t407-overload-uncovered's point.
+    let overload_arguments: BTreeSet<&str> = overloads
+        .iter()
+        .flat_map(|(_, _, f, g, _)| [*f, *g])
+        .collect();
+
+    // Overload equations beside a written statement that their symbols are apart. The
+    // constructor attribute states no member apart, so only a written sentence does.
     for &(module, index, f, g, is_equation) in &overloads {
-        let stated_apart = facts.apart(f, g)
-            || (marked_constructor.contains(f)
-                && marked_constructor.contains(g)
-                && same_sort(&symbols, f, g));
-        if is_equation && stated_apart {
+        if is_equation && facts.apart(f, g) {
             reading.outside.push(Reason {
                 module: module.to_owned(),
                 sentence: Some(index),
@@ -1138,26 +1273,69 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         }
     }
 
-    // Equations of the theory equating a marked constructor.
-    let unit_repaired = |declared: &Declared<'_>| {
-        has(declared.attributes, UNIT) && !LAW_MARKS.iter().any(|law| has(declared.attributes, law))
+    // What each symbol's `unit{}()` attributes state (kk:t100-ctor-unit [ruling.kore] (2)), at a
+    // symbol with no law of t406 (which [`Clause::LawOnConstructor`] takes first): at (2)'s form
+    // the law holds, and the symbol is the unit cell t100's repair is about; at a (2) (i) shape
+    // the attribute states nothing, and the symbol is read as one with no unit attribute (a8's
+    // ruling of 2026-12-11, Q4); at every other shape the law is open ([`Clause::UnitShapeOpen`]).
+    let unit_shape_at = |declared: &Declared<'_>| {
+        if LAW_MARKS.iter().any(|law| has(declared.attributes, law)) {
+            return None;
+        }
+        unit_shape(&declarations, declared.name)
     };
+    // A unit attribute withholds t396's and t493's facts unless its shape is (2) (i)'s (it
+    // states nothing, and the facts stand) or another than the law's ((2) (ii)'s open point,
+    // `unit_open`). A unit attribute naming only undeclared symbols is of a (2) (i) shape
+    // (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2): it marks nothing, no erratum is read
+    // there, and the facts stand.
+    let unit_repaired = |declared: &Declared<'_>| {
+        has(declared.attributes, UNIT)
+            && !matches!(
+                unit_shape_at(declared),
+                Some(UnitShape::Void | UnitShape::Other)
+            )
+    };
+    let unit_open =
+        |declared: &Declared<'_>| matches!(unit_shape_at(declared), Some(UnitShape::Other));
+    // Whether `constructor{}()` states the symbol's facts: kk:t396-ctor-attribute-alone's decided
+    // reading, constructors-unless-equated, under rule 5 (k-rust-a8, 2026-12-09, Q23): at a
+    // symbol carrying the attribute, its injectivity and its being apart from each other such
+    // symbol of its sort, except at a unit cell (a), a law cell (c) (an `assoc`, `comm` or `idem`
+    // law, or a unit attribute of a (2) (ii) shape) and an overload member. A symbol heading a
+    // written equation keeps both facts, an anywhere equation among them; pattern (b), an anywhere
+    // symbol at its own anywhere equation, withholds `injective{}()`'s fact alone
+    // (kk:t493-injective-attribute-alone).
+    let t396_reaches = |declared: &Declared<'_>| {
+        has(declared.attributes, CONSTRUCTOR)
+            && !is_function(declared)
+            && !overload_arguments.contains(declared.name)
+            && !LAW_MARKS.iter().any(|law| has(declared.attributes, law))
+            && !unit_repaired(declared)
+            && !unit_open(declared)
+    };
+    // Equations of the theory equating a symbol whose `constructor{}()` states its no confusion.
     let equated_marked: BTreeSet<&str> = symbols
         .iter()
-        .filter(|declared| {
-            marked_constructor.contains(declared.name)
-                && !anywhere.contains(declared.name)
-                && !unit_repaired(declared)
-        })
+        .filter(|declared| t396_reaches(declared))
         .map(|declared| declared.name)
         .collect();
+    // An anywhere equation is about its head's value, unless its head is such a symbol: there it
+    // equates the symbol's term with another pattern, as any equation does.
     let function_heads = &function;
     for site in equated_sites(
         scope.iter().copied(),
         |name| equated_marked.contains(name),
-        |name| function_heads.contains(name) || anywhere_evaluated.contains(name),
+        |name| {
+            function_heads.contains(name)
+                || (anywhere_evaluated.contains(name) && !equated_marked.contains(name))
+        },
         |module, index| {
-            set_aside.contains(&(module, index)) || unread_positions.contains(&(module, index))
+            let marked_anywhere = anywhere_heads
+                .get(&(module, index))
+                .is_some_and(|heads| heads.iter().any(|head| equated_marked.contains(head)));
+            (set_aside.contains(&(module, index)) && !marked_anywhere)
+                || unread_positions.contains(&(module, index))
         },
     ) {
         reading.outside.push(Reason {
@@ -1274,11 +1452,6 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         });
     }
     let injection_name = injections.first().map_or("inj", |declared| declared.name);
-    let overload_arguments: BTreeSet<&str> = overloads
-        .iter()
-        .flat_map(|(_, _, f, g, _)| [*f, *g])
-        .collect();
-
     // The facts each constructor-like symbol needs.
     let hooked_sorts = hooked_sorts(definition);
     let constructor_like: Vec<&Declared<'_>> = symbols
@@ -1328,6 +1501,16 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         };
     let mut laws: Vec<Reason> = Vec::new();
     let mut instances: Vec<Reason> = Vec::new();
+    let mut member_facts: Vec<Reason> = Vec::new();
+    let member_reason = |declared: &Declared<'_>, fact: Fact, other: Option<&str>| Reason {
+        module: declared.module.to_owned(),
+        sentence: Some(declared.sentence),
+        clause: Clause::OverloadMemberFact(fact),
+        symbols: std::iter::once(declared.name)
+            .chain(other)
+            .map(str::to_owned)
+            .collect(),
+    };
     let mut apart_by_t401 = 0;
     for (position, declared) in constructor_like.iter().enumerate() {
         let attributes = declared.attributes;
@@ -1356,14 +1539,29 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         if unit_repaired(declared) {
             continue;
         }
-        // One way.
+        if unit_open(declared) {
+            laws.push(Reason {
+                module: declared.module.to_owned(),
+                sentence: Some(declared.sentence),
+                clause: Clause::UnitShapeOpen,
+                symbols: vec![declared.name.to_owned()],
+            });
+            continue;
+        }
+        // One way. At an overload member, an unwritten fact is one kk:t407-overload-uncovered's
+        // decided default may state, which is not read here.
+        let member = overload_arguments.contains(declared.name);
         if declared.arity > 0
             && !(facts.one_way(declared.name)
                 || parametric_one_ways.contains(declared.name)
-                || has(attributes, CONSTRUCTOR)
+                || t396_reaches(declared)
                 || has(attributes, INJECTIVE))
         {
-            missing(declared, Fact::OneWay, Vec::new(), None);
+            if member && has(attributes, CONSTRUCTOR) {
+                member_facts.push(member_reason(declared, Fact::OneWay, None));
+            } else {
+                missing(declared, Fact::OneWay, Vec::new(), None);
+            }
         }
         // Apart from the later constructor-like symbols of its sort.
         let unapart: Vec<&str> = constructor_like[position + 1..]
@@ -1371,16 +1569,29 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             .filter(|other| {
                 other.result_sort == declared.result_sort
                     && !unit_repaired(other)
+                    && !unit_open(other)
                     && !LAW_MARKS.iter().any(|law| has(other.attributes, law))
                     && !overload_linked.contains(&(declared.name, other.name))
                     && !facts.apart(declared.name, other.name)
-                    && !(has(attributes, CONSTRUCTOR) && has(other.attributes, CONSTRUCTOR))
+                    && !(t396_reaches(declared) && t396_reaches(other))
             })
             .map(|other| other.name)
             .collect();
         // One reason per partner, so that each pair is downgraded on its own unread axiom.
         for other in unapart {
-            missing(declared, Fact::Apart, vec![other], None);
+            let marked = |name: &str| {
+                constructor_like
+                    .iter()
+                    .any(|symbol| symbol.name == name && has(symbol.attributes, CONSTRUCTOR))
+            };
+            if (member || overload_arguments.contains(other))
+                && has(attributes, CONSTRUCTOR)
+                && marked(other)
+            {
+                member_facts.push(member_reason(declared, Fact::Apart, Some(other)));
+            } else {
+                missing(declared, Fact::Apart, vec![other], None);
+            }
         }
         // Apart from the injected elements of each subsort of its sort: stated by
         // kk:t401-inj-ctor-distinct (1) within its scope (no `anywhere{}()`, no overload
@@ -1411,6 +1622,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     }
     reading.unjudged.extend(laws);
     reading.unjudged.extend(instances);
+    reading.unjudged.extend(member_facts);
     reading.apart_by_t401 = apart_by_t401;
 
     // No junk, for each sort of a constructor-like symbol.
@@ -1496,8 +1708,44 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         })
         .map(|declared| declared.result_sort)
         .collect();
-    let unscoped =
-        |sort: &Sort| unscoped_sorts.contains(sort) || sort_is_hooked(&hooked_sorts, sort);
+    // A sort of a function's values whose no junk nothing states (no written no-junk axiom
+    // lists its generators, and not every constructor-like symbol of it carries
+    // `constructor{}()`, or it has none): t831 (2) names "a function's value" first among the
+    // elements no production in t401's scope builds, and where no junk is stated, every element
+    // is a generator's (DEEPREVIEW I01-06).
+    let no_junk_stated = |sort: &Sort| {
+        no_junk.get(sort).is_some_and(|stated| {
+            stated
+                .iter()
+                .any(|(_, _, stated)| matches!(stated, NoJunk::Listed(_)))
+        }) || {
+            let mut of_sort = constructor_like
+                .iter()
+                .filter(|declared| declared.result_sort == sort)
+                .peekable();
+            of_sort.peek().is_some()
+                && of_sort.all(|declared| has(declared.attributes, CONSTRUCTOR))
+        }
+    };
+    let function_sorts: BTreeSet<&Sort> = scope
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                hooked,
+                result_sort,
+                attributes,
+                ..
+            } if *hooked || has(attributes, FUNCTION) => Some(result_sort),
+            _ => None,
+        })
+        .filter(|sort| !no_junk_stated(sort))
+        .collect();
+    let unscoped = |sort: &Sort| {
+        unscoped_sorts.contains(sort)
+            || function_sorts.contains(sort)
+            || sort_is_hooked(&hooked_sorts, sort)
+    };
     let mut met: BTreeSet<(&Sort, &Sort)> = BTreeSet::new();
     if let Some(fallback) = first_subsort {
         for (sort, subs) in &relation.lower {
@@ -1664,13 +1912,17 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         if !(facts.one_value(declared.name) || has(attributes, FUNCTIONAL)) {
             unstated(Fact::OneValue, Vec::new());
         }
-        // `injective{}()` states one way unless a same-head anywhere equation repairs it; the
-        // symbol's own equations equate it, so `constructor{}()` (kk:t396-ctor-attribute-alone,
-        // constructors unless equated) states nothing.
+        // `injective{}()` states one way unless a same-head anywhere equation repairs it
+        // (kk:t493-injective-attribute-alone, pattern (b)); `constructor{}()` states it, and the
+        // symbol's being apart from its sort's other symbols that carry it, at every symbol rule 5
+        // does not name, its own anywhere equations notwithstanding (kk:t396-ctor-attribute-alone:
+        // "a constructor that heads a written equation and is no such cell keeps both facts"). An
+        // equation of the symbol's that contradicts them is [`Clause::EquatedConstructor`].
         let t818_here = in_t818_scope(declared);
         if declared.arity > 0
             && !(facts.one_way(declared.name)
                 || parametric_one_ways.contains(declared.name)
+                || t396_reaches(declared)
                 || (has(attributes, INJECTIVE) && !same_head.contains(declared.name)))
         {
             if t818_here && t818_ruled {
@@ -1692,6 +1944,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             if !same_sort(&symbols, declared.name, other.name)
                 || overload_linked.contains(&(declared.name, other.name))
                 || facts.apart(declared.name, other.name)
+                || (t396_reaches(declared) && t396_reaches(other))
             {
                 continue;
             }
