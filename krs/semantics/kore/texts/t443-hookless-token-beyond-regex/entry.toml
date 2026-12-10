@@ -91,6 +91,3 @@ parameter = "hookless-token-beyond-regex"
 reading = "element"
 decided_by = "KCore"
 reason = '''A token of a hookless token sort is a typed string, a sort and a text (k-tutorial 1_basic/03_parsing/README.md:364-365; user_manual.md:695-699), and #token(t, S) names one by those two parts (kast.md:79), so #token("x", "Key") should denote the token of Key whose text is x, as every other #token term denotes its token. A sort's productions are its lexical syntax, what a parse of program text recognizes, and K's text writes no sentence that bounds the sort's elements by them (kk:t443-hookless-token-beyond-regex (4)-(5)); a token sort with a string2token conversion has tokens of any text (user_manual.md:634-638), and no-value would make a term's denotation turn on whether a regular expression matches its text and leave x ==K #token("x", "Key") without a value. This agrees with row hookless-token-literal, one element at every string of such a sort in a KORE text, and with row hookless-token-sort-inhabitants. LLVM and the Haskell backend agree at kk:c39-tokens-preds, each giving element's two finals (krs/semantics/kore/cases/c39-tokens-preds/evidence.json), as evidence only.'''
-
-[rules]
-attribute = ["token"]
