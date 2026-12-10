@@ -61,13 +61,18 @@ type RunProgram = { id: string; ends?: { facts?: { kind?: Json }; readings?: Jso
 // The open points.
 
 /** The open points: one per registry row, and one per point of an unsettled entry with no row whose
- *  readings are not all aliases of one row's point. */
-function openPoints(): { points: Point[]; entries: Map<string, EntryToml> } {
-  const reg = readToml<{ parameter: RegRow[] }>(join(CHECKOUT, 'kcore', 'open-points.toml')).parameter
+ *  readings are not all aliases of one row's point. A point is decided where its `status` is the
+ *  registry row's "decided"; a point of no row is "no-row", undecided. `read` reads a TOML file
+ *  (native/tools/expect.ts passes its own, OPEN_UNDECIDED), and `registry` is the registry's file. */
+export function openPoints(
+  read: (file: string) => unknown = readToml,
+  registry: string = join(CHECKOUT, 'kcore', 'open-points.toml'),
+): { points: Point[]; entries: Map<string, EntryToml> } {
+  const reg = (read(registry) as { parameter: RegRow[] }).parameter
   const entries = new Map<string, EntryToml>()
   for (const d of readdirSync(join(PACKAGE, 'texts')).sort()) {
     const f = join(PACKAGE, 'texts', d, 'entry.toml')
-    if (existsSync(f)) entries.set(`kk:${d}`, readToml<EntryToml>(f))
+    if (existsSync(f)) entries.set(`kk:${d}`, read(f) as EntryToml)
   }
   const points: Point[] = []
   const withRow = new Set<string>()

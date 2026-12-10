@@ -202,15 +202,19 @@ programs = "OWED.toml"
 # Programs judged by their ruling (kink-flow's README, "Programs judged by their ruling"; tracker Q37c;
 # DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel` claims anything about model
 # existence"): RULED.toml lists each P3_BESIDE document, a nomodel end beside its [[p3]] record. On
-# such a text every answer the document accepts is vacuously sound (T3) and nothing is owed (T4), so a
-# mutant whose answer differs from the baseline's and is still accepted detects nothing: kink kills
-# there only where the mutant's ends do not meet the document (refused, or nomodel naming an id outside
-# the record). The programs still count for coverage. tools/expect.ts (rule RULED) writes the list;
-# `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
+# such a text every answer the document accepts is sound (T3: its model-quantified claims vacuously,
+# and its arguments held by tools/expect.ts's ACCEPTED_ANSWERS to the clauses that are not, DEEPREVIEW
+# Q2) and nothing is owed (T4), so a mutant whose answer differs from the baseline's and is still
+# accepted detects nothing: kink kills there only where the mutant's ends do not meet the document
+# (refused, nomodel naming an id outside the record, a ticket that is no TICKETS.toml row, an
+# undetermined at another entry, an open set naming a decided id, an unwritable on a text whose
+# collection sorts lack no role's symbol). The programs still count for coverage. tools/expect.ts (rule
+# RULED) writes the list; `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
 # KILLDOC (2026-12-10, from P3CUT4; RULEDFIX 2026-12-11 for undetermined and unwritable): RULED.toml also
 # lists, tagged why = "ticket-value", each document outside the boundary (BOUNDARY.toml) whose end is
 # value-bearing (finals, undetermined or unwritable: each claims something of Fin that a done(Fs)
-# contradicts): it accepts that end, unsupported(_) and open(_), and refutes every other value. That is
+# contradicts): it accepts that end, unsupported(_) and an open(S) of open points the registry leaves
+# undecided (none today: every point is decided), and refutes every other value and open set. That is
 # the boundary rule applied to mutants: a mutant whose value the document refutes is killed, also where
 # the baseline answers a ticket, which no difference from it shows (c5670, c5671); one whose answer the
 # document accepts is not. The P3_BESIDE rows are tagged why = "p3"; kink reads neither tag.

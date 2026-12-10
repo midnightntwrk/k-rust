@@ -1,9 +1,11 @@
 # The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c, KILLDOC): kink kills a mutant on one only
 # where the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").
-# why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound.
+# why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound:
+# each meets T3, its arguments held to T3's clauses that do not quantify over models (expect.ts's ACCEPTED_ANSWERS),
+# up to what the harness cannot check (that an open id's point was reached).
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
-# or unwritable), which accepts that end, unsupported(_) and open(_), and refutes every other value, whatever the
-# baseline answers.
+# or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
+# other value and every other open set, whatever the baseline answers.
 # Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 641 (p3 328, ticket-value 313).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
