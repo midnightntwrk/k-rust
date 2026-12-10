@@ -90,8 +90,13 @@ function reachOf(): { reach: (entry: string) => Reach; constructsOf: (entry: str
   const census = JSON.parse(readFileSync(join(HERE, 'REAL-CENSUS.json'), 'utf8')) as { constructs: Record<string, { definitions: number; insideDefinitions: number }>; source?: Json }
   const claims = new Map<string, string[]>()
   for (const r of n1.rows) for (const e of r.entries) (claims.get(`kk:${e}`) ?? claims.set(`kk:${e}`, []).get(`kk:${e}`)!).push(r.id)
+  // A row group the census does not count (declaration rows `d:`, validity rows `v-`) maps nothing:
+  // a claim on it says nothing of whether real output reaches the point. The census's groups are
+  // read from the prefixes of its own construct ids (`g-`, `a:`, `h:`, `r:`), as corpusn.ts writes them.
+  const group = (id: string) => (id.startsWith('g-') ? 'g-' : id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : id)
+  const censused = new Set(Object.keys(census.constructs).map(group))
   const reach = (entry: string): Reach => {
-    const rows = claims.get(entry) ?? []
+    const rows = (claims.get(entry) ?? []).filter(r => censused.has(group(r)))
     if (rows.length === 0) return 'unmapped'
     if (rows.some(r => (census.constructs[r]?.insideDefinitions ?? 0) > 0)) return 'claims-inside'
     if (rows.some(r => (census.constructs[r]?.definitions ?? 0) > 0)) return 'claims-outside-only'
@@ -105,7 +110,7 @@ function reachOf(): { reach: (entry: string) => Reach; constructsOf: (entry: str
 // Witnesses: programs whose strict end names the point's entry and whose default end rests on its
 // decided reading.
 
-type Witness = { program: string; document: string; boundary: string; verdict: string; strict: string[]; how: 'defaults' | 'readings' }
+type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; how: 'defaults' | 'readings' }
 
 const strictBlock = (end: Json | undefined): Obj | undefined => {
   const blocks = (Array.isArray(end) ? end : [end]).filter(isObj)
@@ -203,11 +208,13 @@ function main(): void {
       const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
         : p.readingIds.some(r => s.readings.includes(r)) ? 'readings' : null
       if (how === null) continue
-      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), strict: s.strict, how })
+      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, how })
     }
     witnessesOf.set(p.id, ws)
   }
-  const counts = (w: Witness) => w.boundary === 'inside' && w.verdict === 'holds'
+  // A witness owes a value: its default end is finals and kore.k's run meets it (corpusn's owed and
+  // matched). A ticket, an open set or a nomodel beside its P3 record holds without computing the end.
+  const counts = (w: Witness) => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'finals' && w.run === 'finals'
   const firedAt = (p: Point, w: Witness): boolean | null => {
     if (cov === null || p.parameter === null) return null
     if (!cov.programs.has(w.document)) return null
@@ -228,13 +235,14 @@ function main(): void {
     const unmet: string[] = []
     if (!decided) unmet.push(p.status === 'no-row' ? 'no registry row (undecided)' : `registry row ${p.status}`)
     if (decided && taken === null) unmet.push('decided, but neither DEFAULTS.toml nor DEFAULTS-EXEMPT.toml names its parameter')
-    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose default document holds')
+    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose strict open set names the entry and whose default end rests on the decision' : 'no witness inside the boundary whose finals default end kore.k meets')
     const fired = good.map(w => firedAt(p, w))
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision,
       reach: r, inDenominator: r === 'claims-inside' || r === 'unmapped', realConstructs: constructsOf(p.entry).slice(0, 5),
       decided, taken, witnessed: good.length, witnessesAnywhere: ws.length,
-      witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}` === k).length])),
+      witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
+      witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
       witnessExamples: good.slice(0, 3).map(w => w.program),
       firedChecked: fired.filter(f => f !== null).length, firedYes: fired.filter(f => f === true).length,
       runReadingDocuments: p.readingIds.reduce((a, i) => a + (recorded.get(i) ?? 0), 0),
@@ -273,17 +281,22 @@ function main(): void {
 
   // Fired against named, per program the coverage document ran: the points whose choice rule fired
   // beside the entries the strict set names.
+  // The entries whose choice rule fired in every program the coverage document ran: their firing says
+  // nothing about one program (a decided default kore.k computes wherever the form is read).
   const firedVsNamed: Obj[] = []
+  const firedEverywhere: string[] = []
   if (cov !== null) {
+    const firedEntriesAt = (doc: string) => [...new Set(points.filter(p => p.parameter !== null && (labelsOf.get(p.parameter) ?? []).some(l => cov.fired.get(l)?.has(doc) ?? false)).map(p => p.entry))].sort()
+    const all = [...cov.programs].map(firedEntriesAt)
+    if (all.length > 0) for (const e of all[0]) if (all.every(a => a.includes(e))) firedEverywhere.push(e)
     for (const s of strictOpen) {
       if (!cov.programs.has(s.document)) continue
-      const firedPts = points.filter(p => p.parameter !== null && (labelsOf.get(p.parameter) ?? []).some(l => cov.fired.get(l)?.has(s.document) ?? false))
-      const firedEntries = [...new Set(firedPts.map(p => p.entry))].sort()
+      const firedEntries = firedEntriesAt(s.document)
       firedVsNamed.push({
         program: s.program, strict: s.strict, defaults: s.defaults,
         namedFired: s.strict.filter(i => firedEntries.includes(i)),
         namedNotFired: s.strict.filter(i => !firedEntries.includes(i)),
-        firedNotNamed: firedEntries.filter(i => !s.strict.includes(i)),
+        firedNotNamed: firedEntries.filter(i => !s.strict.includes(i) && !firedEverywhere.includes(i)),
       })
     }
   }
@@ -312,6 +325,7 @@ function main(): void {
       byRunKind: tally(x => x.run), byVerdict: tally(x => x.verdict), byBoundary: tally(x => x.boundary),
       openAnswersInRun: openAnswers,
     },
+    firedEverywhere,
     firedVsNamed: firedVsNamed as unknown as Json,
     rows: rows as unknown as Json,
   }
@@ -329,7 +343,8 @@ function main(): void {
     `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,
     ...(cov === null ? [] : [
       `fired (coverage): witnesses checked ${rows.reduce((a, r) => a + (r.firedChecked as number), 0)}, whose choice rule fired ${rows.reduce((a, r) => a + (r.firedYes as number), 0)} (points with a checked witness ${rows.filter(r => (r.firedChecked as number) > 0).length}, with a fired one ${rows.filter(r => (r.firedYes as number) > 0).length})`,
-      `  per strict-open program: ${firedVsNamed.length} ran; named and fired ${firedVsNamed.reduce((a, x) => a + (x.namedFired as string[]).length, 0)}, named not fired ${firedVsNamed.reduce((a, x) => a + (x.namedNotFired as string[]).length, 0)}, fired not named ${firedVsNamed.reduce((a, x) => a + (x.firedNotNamed as string[]).length, 0)}`,
+      `  fired in every program ran (no evidence of one program's reach): ${firedEverywhere.join(', ') || 'none'}`,
+      `  per strict-open program: ${firedVsNamed.length} ran; named and fired ${firedVsNamed.reduce((a, x) => a + (x.namedFired as string[]).length, 0)}, named not fired ${firedVsNamed.reduce((a, x) => a + (x.namedNotFired as string[]).length, 0)}, fired not named (apart from those) ${firedVsNamed.reduce((a, x) => a + (x.firedNotNamed as string[]).length, 0)}`,
     ]),
   ]
   process.stdout.write(lines.join('\n') + '\n')
