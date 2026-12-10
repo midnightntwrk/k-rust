@@ -39,7 +39,12 @@
 // CASE_DEFAULT_END (a8's Q3, 2026-11-28): a case has no [default] of its own, its defaults being its
 // points' entries'; where it states `[ruling.kore.default_end]` (its points decided) that is its
 // no-hypothesis document's end, else its strict `[ruling.kore].end` (a case whose points are all
-// undecided keeps open). A default_end beside an end that is not open is refused.
+// undecided keeps open). A default_end beside an end that is not open is refused. "Its points
+// decided" is checked against the registry as DEFAULT_END_DECIDED checks a text entry (DEEPREVIEW
+// K120): where every id of the open end has a decided registry default, default_end must be stated
+// and its `readings` must name exactly those defaults; a default_end beside an open id with no
+// decided default (no row, an undecided row, or rows of several points) is refused, never dropped
+// for the strict end.
 // END_BLOCKS: a control's end.toml holds one or more `[[end]]` blocks, and exactly one of them is
 // strict (no `readings`, or an empty list); no two blocks name one set of readings (compared as
 // sets). A plain `[end]` table, or `readings` outside a block, is refused. The strict block's
@@ -126,8 +131,9 @@
 // under it is the decided default's, whichever pick each instance takes. No one pick's end is then
 // its comparand, and it is named `unchecked` (it fails nothing); the policy's name is admitted at
 // its own parameter only, and any other name that is no pick is still refused. A case, having no
-// default of its own, is not compared here at all; tools/check.py checks its `readings` against
-// the defaults and registry rows it names, the policy's name among them.
+// default of its own, is not compared here with a reading's end at all; its `readings` are checked
+// against the registry rows of its open ids by CASE_DEFAULT_END (checkDecidedReadings, the policy's
+// name admitted at its own row), which tools/check.py did until it was deleted.
 // DEFAULT_END_POLICY_COUNTED (k-rust-a8's condition on DEFAULT_END_POLICY, 2026-11-30): so that
 // the gap stays visible, every text entry and case whose default_end's `readings` names, at some
 // parameter, that parameter's own policy is named on stdout as `policy:`, and the summary line
@@ -394,7 +400,7 @@ const START_FROM_THE_BINDING =
 const LLVM_END_FROM_HASKELL =
   "an llvm document states the haskell document's end only where the llvm text and the haskell text are one AST: the same modules in order, and in each the same sentences in order, koreSentencesEqual through the binding";
 const CASE_DEFAULT_END =
-  "a case's no-hypothesis document states [ruling.kore.default_end] where the entry states one (a8's Q3), else its strict [ruling.kore].end";
+  "a case's no-hypothesis document states [ruling.kore.default_end] where the entry states one (a8's Q3), else its strict [ruling.kore].end; at an open end whose every id has one decided registry default, default_end is required and its readings name exactly those defaults, and a default_end beside an id with none is refused (DEEPREVIEW K120)";
 const NO_LLVM_TEXT = "a case with no committed llvm text has its haskell document only";
 // The directories whose `kore-k.toml` this file writes, for `--check`'s unwritten files.
 const PROGRAM_DIRS = ["texts", "malformed", CONTROLS_DIR, CASES_DIR];
@@ -676,13 +682,25 @@ function noHypothesisEnd(entry: Record<string, unknown>, where: string, rows: ()
 // CASE_DEFAULT_END: the end of a case's no-hypothesis document, and whether it is default_end. A case
 // has no [default] of its own: the defaults it is under are its points' entries', which default_end's
 // `readings` names; a case whose points are all undecided states no default_end and keeps its strict
-// end. A default_end beside an end that is not open is refused, as for an entry.
-function caseEnd(entry: Record<string, unknown>, where: string): { end: End; defaultMode: boolean } {
+// end. A default_end beside an end that is not open is refused, as for an entry. At an open end the
+// registry (`rows`, read only there) decides, as DEFAULT_END_DECIDED does for an entry with no
+// [default]: every open id decided, default_end must be stated and name exactly those defaults
+// (checkDecidedReadings); an open id with no decided default and a default_end beside it is refused.
+function caseEnd(entry: Record<string, unknown>, where: string, rows: () => RegistryRow[]): { end: End; defaultMode: boolean } {
   const kore = table(table(entry.ruling ?? {}, `${where} ruling`).kore, `${where} ruling.kore`);
   const strict = endOf(kore.end, `${where} ruling.kore.end`);
-  if (kore.default_end === undefined) return { end: strict, defaultMode: false };
-  const stated = defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
-  if (strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
+  const stated = kore.default_end === undefined ? undefined : defaultEndOf(kore.default_end, `${where} ruling.kore.default_end`);
+  if (stated !== undefined && strict.open === undefined) throw new Refusal(`${where} ruling.kore.default_end: beside an end that is not open (../SCHEMA.md 2.3)`);
+  if (strict.open === undefined) return { end: strict, defaultMode: false };
+  const want = decidedRowsOf(strict.open, rows());
+  if (want === undefined) {
+    if (stated === undefined) return { end: strict, defaultMode: false };
+    throw new Refusal(`${where} ruling.kore.default_end: an id of the open end has no one decided registry row, so the case's points are not decided (${CASE_DEFAULT_END})`);
+  }
+  if (stated === undefined) {
+    throw new Refusal(`${where}: every id of the open end is decided by the registry (${[...want.keys()].join(", ")}), and no [ruling.kore.default_end] states the end under those defaults (${CASE_DEFAULT_END})`);
+  }
+  checkDecidedReadings(want, stated.readings, where);
   return { end: stated.end, defaultMode: true };
 }
 
@@ -1377,7 +1395,7 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     if (!texts.includes("haskell")) throw new Refusal(`${id}: an llvm text with no haskell text (${CASE_TEXTS})`);
     const module = caseMainModule(rows, name);
     if (module === undefined) throw new Refusal(`${id}: no ../kompiled.toml row naming --main-module (${CASE_TEXTS})`);
-    const { end: parsed, defaultMode } = caseEnd(entry, `${id}/entry.toml`);
+    const { end: parsed, defaultMode } = caseEnd(entry, `${id}/entry.toml`, registry);
     const p3Ids = entryP3(entry, parsed, defaultMode, `${id}/entry.toml`);
     const where = `${id}/entry.toml ruling.kore.${defaultMode ? "default_end" : "end"}`;
     const defs = new Map<string, ReturnType<Binding["KoreDefinition"]["parse"]>>();
@@ -2119,17 +2137,22 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     report(got === want, `default-mode document: ${name}`, got, want);
   }
   // CASE_DEFAULT_END: a case has no [default] of its own; default_end is its document's end where stated.
-  const caseModes: [string, Record<string, unknown>, string][] = [
-    ["a case with a default_end and no [default]: default_end", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), JSON.stringify({ end: nomodelEnd, defaultMode: true })],
-    ["a case with no default_end: the strict open end", entryOf({ open: [own, other] }, undefined, undefined), JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
-    ["a case with no default_end: the strict finals end", entryOf({ finals: [] }, undefined, undefined), JSON.stringify({ end: { finals: [] }, defaultMode: false })],
-    ["a case's default_end beside an end that is not open", entryOf({ finals: [] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), "refused"],
-    ["a case's default_end with no readings", entryOf(openOwn, { ...nomodelEnd }, undefined), "refused"],
+  // Its readings are checked against the registry rows of its open ids (DEEPREVIEW K120).
+  const caseModes: [string, Record<string, unknown>, () => RegistryRow[], string][] = [
+    ["a case with a default_end and no [default], every open id decided, the readings its defaults: default_end", entryOf({ open: [own, other] }, bothNamed, undefined), () => decidedRows, JSON.stringify({ end: nomodelEnd, defaultMode: true })],
+    ["a case with no default_end, an open id with no decided default: the strict open end", entryOf({ open: [own, other] }, undefined, undefined), () => undecidedRows, JSON.stringify({ end: { open: [own, other] }, defaultMode: false })],
+    ["a case with no default_end: the strict finals end", entryOf({ finals: [] }, undefined, undefined), noRegistry, JSON.stringify({ end: { finals: [] }, defaultMode: false })],
+    ["a case's default_end beside an end that is not open", entryOf({ finals: [] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), noRegistry, "refused"],
+    ["a case's default_end with no readings", entryOf(openOwn, { ...nomodelEnd }, undefined), () => decidedRows, "refused"],
+    ["a case with every open id decided and no default_end: refused", entryOf({ open: [own, other] }, undefined, undefined), () => decidedRows, "refused"],
+    ["a case's default_end with a reading not the decided default: refused", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "second", "other-point": "x" } }, undefined), () => decidedRows, "refused"],
+    ["a case's default_end with a decided default not named: refused", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "other-point": "x" } }, undefined), () => decidedRows, "refused"],
+    ["a case's default_end beside an open id with no decided default: refused", entryOf({ open: [own, other] }, bothNamed, undefined), () => undecidedRows, "refused"],
   ];
-  for (const [name, entry, want] of caseModes) {
+  for (const [name, entry, rows, want] of caseModes) {
     let got: string;
     try {
-      got = JSON.stringify(caseEnd(entry, name));
+      got = JSON.stringify(caseEnd(entry, name, rows));
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       got = "refused";
