@@ -1942,6 +1942,8 @@ impl PreparedMutant {
 
 /// Result of [`admit_mutant_session`]: either the mutant was admitted (and cached in the session
 /// for zero-double-load execution) or it was refused at mutant scope before running any test.
+// One value per mutation, moved once to its caller: the admitted variant's size costs nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum AdmittedMutant {
     Admitted {
         claims: Withdrawal,

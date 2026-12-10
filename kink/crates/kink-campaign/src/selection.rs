@@ -1387,86 +1387,84 @@ impl PrunePlan {
             if !old_rule.pre_matched_monotone_for_prune(new_rule) {
                 return Self::Ineligible("the backend rules do not pair one to one in their buckets");
             }
-            if !old_rule.lhs.eq_ignoring_symbol_attrs(&new_rule.lhs) {
-                if !same_as_written {
-                    let cf_axioms = match &cf_axioms_cache {
-                        Some(map) => map,
-                        None => {
-                            let Ok(cf_parsed) = claim_free.parsed_definition() else {
-                                return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                            };
-                            let mut map = BTreeMap::new();
-                            for module in &cf_parsed.modules {
-                                for sentence in &module.sentences {
-                                    if let Sentence::Axiom {
-                                        parameters,
-                                        pattern,
-                                        attributes,
-                                    } = sentence
-                                        && let Some(uid) = rule_identity(attributes)
-                                    {
-                                        let ax = changed_from_axiom(parameters, pattern, attributes);
-                                        if map.insert(uid.to_owned(), ax).is_some() {
-                                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                                        }
+            if !old_rule.lhs.eq_ignoring_symbol_attrs(&new_rule.lhs) && !same_as_written {
+                let cf_axioms = match &cf_axioms_cache {
+                    Some(map) => map,
+                    None => {
+                        let Ok(cf_parsed) = claim_free.parsed_definition() else {
+                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                        };
+                        let mut map = BTreeMap::new();
+                        for module in &cf_parsed.modules {
+                            for sentence in &module.sentences {
+                                if let Sentence::Axiom {
+                                    parameters,
+                                    pattern,
+                                    attributes,
+                                } = sentence
+                                    && let Some(uid) = rule_identity(attributes)
+                                {
+                                    let ax = changed_from_axiom(parameters, pattern, attributes);
+                                    if map.insert(uid.to_owned(), ax).is_some() {
+                                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                                     }
                                 }
                             }
-                            cf_axioms_cache = Some(map);
-                            cf_axioms_cache.as_ref().expect("populated")
                         }
-                    };
-                    let base_axioms = match &base_axioms_cache {
-                        Some(map) => map,
-                        None => {
-                            let mut map = BTreeMap::new();
-                            for module in &left_parsed.modules {
-                                for sentence in &module.sentences {
-                                    if let Sentence::Axiom {
-                                        parameters,
-                                        pattern,
-                                        attributes,
-                                    } = sentence
-                                        && let Some(uid) = rule_identity(attributes)
-                                        && removed.contains(uid)
-                                    {
-                                        let ax = changed_from_axiom(parameters, pattern, attributes);
-                                        if map.insert(uid.to_owned(), ax).is_some() {
-                                            return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                                        }
+                        cf_axioms_cache = Some(map);
+                        cf_axioms_cache.as_ref().expect("populated")
+                    }
+                };
+                let base_axioms = match &base_axioms_cache {
+                    Some(map) => map,
+                    None => {
+                        let mut map = BTreeMap::new();
+                        for module in &left_parsed.modules {
+                            for sentence in &module.sentences {
+                                if let Sentence::Axiom {
+                                    parameters,
+                                    pattern,
+                                    attributes,
+                                } = sentence
+                                    && let Some(uid) = rule_identity(attributes)
+                                    && removed.contains(uid)
+                                {
+                                    let ax = changed_from_axiom(parameters, pattern, attributes);
+                                    if map.insert(uid.to_owned(), ax).is_some() {
+                                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                                     }
                                 }
                             }
-                            base_axioms_cache = Some(map);
-                            base_axioms_cache.as_ref().expect("populated")
                         }
-                    };
-                    let Some(old_ax) = base_axioms.get(old_id.as_str()) else {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                    };
-                    let Some(cf_ax) = cf_axioms.get(new_rule.attributes.unique_id.as_str()) else {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                    };
-                    if old_ax.rewrite != cf_ax.rewrite
-                        || old_ax.parameters != cf_ax.parameters
-                        || has_disallowed_prune_attr(cf_ax)
-                    {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                        base_axioms_cache = Some(map);
+                        base_axioms_cache.as_ref().expect("populated")
                     }
-                    let (Some(old_u), Some(cf_u)) = (
-                        prune_unaliased(&strip_owise_not(old_ax)),
-                        prune_unaliased(&strip_owise_not(cf_ax)),
-                    ) else {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                    };
-                    let (Some((_, _, old_rest)), Some((_, _, cf_rest))) =
-                        (parts(&old_u), parts(&cf_u))
-                    else {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                    };
-                    if old_rest != cf_rest {
-                        return Self::Ineligible("the backend rules do not pair one to one in their buckets");
-                    }
+                };
+                let Some(old_ax) = base_axioms.get(old_id.as_str()) else {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                };
+                let Some(cf_ax) = cf_axioms.get(new_rule.attributes.unique_id.as_str()) else {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                };
+                if old_ax.rewrite != cf_ax.rewrite
+                    || old_ax.parameters != cf_ax.parameters
+                    || has_disallowed_prune_attr(cf_ax)
+                {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                }
+                let (Some(old_u), Some(cf_u)) = (
+                    prune_unaliased(&strip_owise_not(old_ax)),
+                    prune_unaliased(&strip_owise_not(cf_ax)),
+                ) else {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                };
+                let (Some((_, _, old_rest)), Some((_, _, cf_rest))) =
+                    (parts(&old_u), parts(&cf_u))
+                else {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
+                };
+                if old_rest != cf_rest {
+                    return Self::Ineligible("the backend rules do not pair one to one in their buckets");
                 }
             }
             let mut_uid = new_rule.attributes.unique_id.as_str();
@@ -2256,6 +2254,15 @@ fn kore_drops_var_multiplicity(old: &Changed, new: &Changed) -> bool {
         .any(|(var, &old_c)| old_c >= 2 && new_total.get(var).copied().unwrap_or(0) < 2)
 }
 
+/// What [`collect_prune_changed_axioms`] gives: the changed axioms of each side by id, the pairs
+/// of an id whose axiom changed on both, and whether the comparison could be made at all.
+type PruneChangedAxioms = (
+    BTreeMap<String, Changed>,
+    BTreeMap<String, Changed>,
+    Vec<(String, Changed, Changed)>,
+    bool,
+);
+
 /// Like [`collect_changed_axioms`], but also accepts unchanged-`UNIQUE_ID` `[owise]` equations
 /// whose synthesized `\not(competitors)` guard changed because a sibling equation was edited
 /// (k-rust computes an `[owise]` axiom's `UNIQUE_ID` from its own source sentence, so its ID stays
@@ -2265,12 +2272,7 @@ fn collect_prune_changed_axioms(
     right: &Definition,
     removed: &BTreeSet<String>,
     added: &BTreeSet<String>,
-) -> (
-    BTreeMap<String, Changed>,
-    BTreeMap<String, Changed>,
-    Vec<(String, Changed, Changed)>,
-    bool,
-) {
+) -> PruneChangedAxioms {
     if left.attributes != right.attributes || left.modules.len() != right.modules.len() {
         return (BTreeMap::new(), BTreeMap::new(), Vec::new(), false);
     }

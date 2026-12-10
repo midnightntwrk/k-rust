@@ -779,13 +779,9 @@ fn denotes_one_element(term: &Term) -> bool {
         TermKind::Injection { term, .. } => denotes_one_element(term),
         TermKind::Application {
             symbol, arguments, ..
-        } => {
-            if !symbol.attributes.owes_definedness() {
-                symbol.note_definedness_trusted();
-                arguments.iter().all(denotes_one_element)
-            } else {
-                false
-            }
+        } if !symbol.attributes.owes_definedness() => {
+            symbol.note_definedness_trusted();
+            arguments.iter().all(denotes_one_element)
         }
         _ => false,
     }

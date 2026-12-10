@@ -1112,7 +1112,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 return Ok(EquationAttempt::NotApplicable(failed));
             }
             applied_instance.set(0);
-            let outcome = match attempt(rule, set_aside, &applied_instance) {
+            match attempt(rule, set_aside, &applied_instance) {
                 Ok(EquationAttempt::Applied(result)) => {
                     Ok(EquationAttempt::Applied((result, Arc::clone(rule))))
                 }
@@ -1148,8 +1148,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                     Err(err)
                 }
-            };
-            outcome
+            }
         })? {
             GroupScan::Applied((result, rule)) => {
                 // An `owise` equation beside a non-executable sibling its premise does not

@@ -2019,7 +2019,7 @@ note = "right-hand side"
         };
         // The first run records every program's baseline result; its mutant prunes nothing.
         let first = run_full("bump-by-two");
-        let mut tamper = |program: &str, edit: &dyn Fn(&mut Value)| {
+        let tamper = |program: &str, edit: &dyn Fn(&mut Value)| {
             let path = record_path(&manifest_path, &first, program);
             let mut record: Value =
                 serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();

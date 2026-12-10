@@ -515,9 +515,13 @@ thread_local! {
     /// Append-only telemetry log `(depth, tie_ids, def_syms, tie_mark_water, def_mark_water)` for
     /// marker/since slicing. `*_mark_water` records the highest marker length taken so adjacent
     /// dedup never suppresses the first event after a marker boundary.
-    static TELEMETRY_LOG: RefCell<(usize, Vec<String>, Vec<String>, usize, usize)> =
+    static TELEMETRY_LOG: RefCell<TelemetryLog> =
         const { RefCell::new((0, Vec::new(), Vec::new(), 0, 0)) };
 }
+
+/// The append-only telemetry log's state: `(depth, tie_ids, def_syms, tie_mark_water,
+/// def_mark_water)` (`TELEMETRY_LOG`).
+type TelemetryLog = (usize, Vec<String>, Vec<String>, usize, usize);
 
 /// Snapshot position in the append-only telemetry log (mirroring `path_facts::Marker`).
 #[derive(Clone, Copy, Default)]
