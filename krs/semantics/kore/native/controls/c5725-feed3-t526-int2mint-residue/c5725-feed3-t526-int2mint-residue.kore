@@ -1,0 +1,26 @@
+[]
+module C5725-FEED3-T526-INT2MINT-RESIDUE
+  sort SortS{} []
+  // Int, and MInt at a sort parameter, by their sort hooks, as kompile 7.1.337 writes them
+  // (cases/c1341-mint-result-width, definition.kompile-7.1.337-haskell.kore:5554)
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortMInt{SortS0} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the width sort of MInt{8}, which carries its width, as kompile writes Sort64 (c1341's text, 7446)
+  sort Sort8{} [nat{}("8")]
+  // Int2MInt, MINT.integer by its hook, declared at {Width} as the library declares it (domains.md:2926;
+  // c1341's text, 6667-6680, without the location attributes)
+  hooked-symbol LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(SortInt{}) : SortMInt{SortWidth} [function{}(), functional{}(), hook{}("MINT.integer"), smt-hook{}("int2bv"), total{}()]
+  axiom{SortWidth, R} \exists{R} (Val:SortMInt{SortWidth}, \equals{SortMInt{SortWidth}, R} (Val:SortMInt{SortWidth}, LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(K0:SortInt{}))) [functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortMInt{Sort8{}}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortMInt{Sort8{}}), Lblc{}(Y0:SortMInt{Sort8{}})), Lblc{}(\and{SortMInt{Sort8{}}} (X0:SortMInt{Sort8{}}, Y0:SortMInt{Sort8{}}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(Y0:SortMInt{Sort8{}}))) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortMInt{Sort8{}}, Lblc{}(X0:SortMInt{Sort8{}})), \bottom{SortS{}}()) [constructor{}()]
+  // rule go => c(Int2MInt(300)), at MInt{8}, in kompile's form of a rewrite axiom
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(), \top{SortS{}}()),
+      \and{SortS{}} (Lblc{}(LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort8{}}(\dv{SortInt{}}("300"))), \top{SortS{}}()))
+  []
+endmodule []

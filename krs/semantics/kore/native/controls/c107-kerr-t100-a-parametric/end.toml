@@ -20,9 +20,12 @@ e) and x share x1, against the sentence; t100 (3) gives the same step at kore.tx
 nomodel, by kk:t833-erratum-parametric-variant, whatever the start. An earlier argument here called
 the fact reading's end c98's {.E}; that was wrong: {.E} is the end of the text without this
 sentence, as when it is left out as an erratum.
-The Set names t833 alone: the theory without the variant meets the unit law nowhere (c98's end is
-{.E}), so the no model is the one t833 (5) states; t100 (4) names the variant a point on which it
-is silent, and the unit law it rests on is a dependence of t833's steps, not a statement of t100's.
+The Set names {t100, t833, t836} (a8, 2026-12-11, DEEPREVIEW Q7 (a), R007b-02, as c106, c4225 and
+c4226 name theirs): t833 (5) states the no model at (4)(a)'s variant, and the route is
+kk:t836-written-facts-no-denotation's: its (6g) and (6f) count a law a convention states among the
+sentences that state the applications' values, here kk:t100-ctor-unit's unit law at plus, so t100
+is named beside t836 (t836's naming line). Before: the Set named t833 alone, calling the unit law
+a dependence of t833's steps and not a statement of t100's.
 What this control tells. A reader that leaves (a)'s variant out as t100's erratum gives c98's end
 {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry
 gives nomodel({kk:t100-ctor-unit}) (kerr-parametric-read-as-fact); this end tells both from it.
@@ -31,12 +34,12 @@ t833-variant-states-no-model); before, the retired ticket KK-ERRATUM-PARAMETRIC.
 '''
 
 [[end]]
-nomodel = ["kk:t833-erratum-parametric-variant"]
+nomodel = ["kk:t100-ctor-unit", "kk:t833-erratum-parametric-variant", "kk:t836-written-facts-no-denotation"]
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t833-erratum-parametric-variant"]
+nomodel = ["kk:t100-ctor-unit", "kk:t833-erratum-parametric-variant", "kk:t836-written-facts-no-denotation"]
 under = "strict"
 evidence = "argued"

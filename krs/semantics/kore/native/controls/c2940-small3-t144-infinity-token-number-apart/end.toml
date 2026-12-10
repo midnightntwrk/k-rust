@@ -35,9 +35,11 @@ end in default mode is ends's {g}, the [default_end] below. The rule at go is th
 its right side has a value under each reading, so kk:t03-applied-rule-blocks's question does not
 arise.
 What this control tells. A token against a number of its format, MAX included, is apart. A kore.k
-that takes t144's rest at the match (mutation t144-infinity-token-number-rest-taken) leaves the pair
-open on t144 instead of {g}; one that leaves it undecided answers KK-WAVE0-S2-FLOAT-INFINITY, as
-kore.k did before SMALL3.
+that takes t144's rest at the match (mutation t144-infinity-token-number-rest-taken) leaves the match
+undecided and answers the token's ticket KK-WAVE0-S2-FLOAT-INFINITY instead of {g}, as kore.k did
+before SMALL3: kore.k writes no open end for a point met at a match without a fork (KTIDY,
+2026-12-11; until then the mutant named the open point through openAt, which kore.k answered as the
+ticket KK-EQ-OPEN-SET-PARTIAL).
 '''
 
 [[end]]

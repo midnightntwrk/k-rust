@@ -19,10 +19,15 @@
 #   c(y, e) is y by the right unit law, at K := y; the start is check(y, y), whatever the readings below. So
 #   the "cycle" Y = c(Y, e) is the unit law itself, and holds at every y.
 #   Under kk:t396-ctor-attribute-alone's default constructors-unless-equated (the registry's, since KCore's
-#   rel53). The unit law is a sentence a convention adds with c on its left side, so c heads an equation and
-#   the reading states neither c's no confusion with itself nor c apart from e (t396 (11): "the new default
-#   states no no confusion and the text keeps a model"). e, check, found and other head no equation: they
-#   are constructors of their sorts, no confusion and no junk. A model: T = {e}, c(e, e) = e, P the three
+#   rel53), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the entry's reading statement). c is a unit
+#   cell, rule 5's pattern (a): it carries unit{}(e()) and t100's convention adds its unit law (above), which
+#   equates c's terms at different arguments. So the reading states neither c's no confusion with itself nor
+#   c apart from e (t396 (11), at a unit cell: "there the default states no no confusion and the text keeps a
+#   model"). e, check, found and other carry constructor{}() alone, so none is a unit cell or a law cell: they
+#   are constructors of their sorts, no confusion and no junk. (Rule 5, a8 2026-12-11, DEEPREVIEW K024
+#   R002-09: before, this paragraph withheld c's facts because c heads the unit law's left side, the
+#   withdrawn criterion, and quoted (11)'s wording of before rule 5; c being a unit cell, the conclusion is
+#   the same.) A model: T = {e}, c(e, e) = e, P the three
 #   elements check(e, e), found and other. In every model the start is check(y, y), one element (check's
 #   one-value sentence); r1 matches it at X := y and its right side found is one element, so the start steps
 #   to found (kk:t02-step-successors [ruling.kore] (2), (3)), and r2 is not tried there. found is apart from

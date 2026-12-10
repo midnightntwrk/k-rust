@@ -2060,6 +2060,11 @@ fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
         (&row["status"], &row["reason"]),
         (&json!(NOT_KILLED_ON_SELECTION), &json!(NO_SELECTED_PROGRAM))
     );
+    // An unbounded run alone (no calibrated poll floor) states `undecided with no poll floor`.
+    let mut unbounded = json!({"status": "timeout", "reason": "timeout", "executed": ran});
+    session::on_selection(&mut unbounded, "unbounded");
+    assert_eq!(unbounded["status"], UNDECIDED_ON_SELECTION);
+    assert_eq!(unbounded["undecided_at"], "undecided with no poll floor");
 }
 
 #[test]
@@ -2604,4 +2609,74 @@ fn pruned_entry_schema_and_fail_closed_candidate_decoding() {
             .pruned_by(&plan),
         "non-string definedness_trusted must fail closed"
     );
+}
+
+#[test]
+fn assemble_infrastructure_failure_drops_cached_records() {
+    let cached_agree = vec![(
+        "seven".to_owned(),
+        TestRun::Compared(vec![OracleOutcome::Agree, OracleOutcome::Agree]),
+    )];
+    let cached_kill = vec![(
+        "sum".to_owned(),
+        TestRun::Compared(vec![OracleOutcome::Distinguish, OracleOutcome::Agree]),
+    )];
+    let live_order = vec!["sum".to_owned()];
+    let make_plan = |failure| MutantPlan {
+        selection: None,
+        mutant_id: MutantId(0),
+        tests: Vec::new(),
+        mutant_failure: Some(failure),
+        claims: Withdrawal::default(),
+        inconsistent_pairs: Vec::new(),
+    };
+
+    // Infrastructure next to cached agreements (FirstKill) or cached kills (Full) drops the
+    // cached records and reports `Error` cleanly rather than failing with `outcome-conflict`.
+    let infra_plan = make_plan(MutantScopeFailure::Infrastructure);
+    for (cached, schedule) in [
+        (&cached_agree, ScheduleMode::FirstKill),
+        (&cached_kill, ScheduleMode::Full),
+    ] {
+        let report = super::calls::assemble_plan_report(
+            cached,
+            &[],
+            Some((&live_order, &infra_plan)),
+            2,
+            schedule,
+        )
+        .expect("infrastructure failure must drop cached records without conflict");
+        assert_eq!(report.status, MutantStatus::Error);
+    }
+
+    // Deterministic mutant-scope refusals (`EquivalentCompilation`, `Rejected`) next to cached
+    // records must still fail assembly (`outcome-conflict`).
+    for failure in [
+        MutantScopeFailure::EquivalentCompilation,
+        MutantScopeFailure::Rejected,
+    ] {
+        let plan = make_plan(failure);
+        assert!(
+            super::calls::assemble_plan_report(
+                &cached_agree,
+                &[],
+                Some((&live_order, &plan)),
+                2,
+                ScheduleMode::FirstKill,
+            )
+            .is_err(),
+            "{failure:?} next to cached agreements must conflict"
+        );
+        assert!(
+            super::calls::assemble_plan_report(
+                &cached_kill,
+                &[],
+                Some((&live_order, &plan)),
+                2,
+                ScheduleMode::Full,
+            )
+            .is_err(),
+            "{failure:?} next to cached kill must conflict"
+        );
+    }
 }

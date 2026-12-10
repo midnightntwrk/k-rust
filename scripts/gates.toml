@@ -579,7 +579,8 @@ paths = ["@krust", "@krs-native", "@krs-harness", "@krs-ports", '^krs/semantics/
 # The native kore.k flow's document checks (krs/semantics/kore/native/check-documents.sh): every
 # case document is the one its stated end and krust's kcompile of kore.k give (tools/expect.ts,
 # bun and node), every mutation's premises are listed and every premise broken (premises.ts),
-# N3.json is current (n3.ts), n1 runs with N1.json's staleness reported (n1.ts), and parse-cases.sh exits 0. It builds krust and
+# N3.json is current (n3.ts), n1 runs with N1.json's staleness reported (n1.ts), parse-cases.sh exits 0,
+# and no ruling moved under a stamp of STAMPS.toml or without a commit trailer (rulinghash.ts). It builds krust and
 # a debug napi binding into target/kore-native-documents, so krust's sources, the binding's crates,
 # and the documents and tools the checks read owe it. n1 and n3 read the kompiled caches under
 # /artifacts (their READMEs), which no commit holds, and the build uses the host's Nix and npm
@@ -599,7 +600,9 @@ paths = [
   '^krs/crates/krs-unparse/(src/|Cargo\.toml$)',
   '^krs/semantics/kore/native/(check-documents|parse-cases)\.sh$',
   '^krs/semantics/kore/native/(controls|tools|n3)/',
-  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|kompiled)\.toml$',
+  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|STAMPS|kompiled)\.toml$',
+  # STAMPS.toml's Rust dependents outside @krust.
+  '^crates/k-rust-kore/tests/errata\.rs$',
   '^krs/semantics/kore/native/kore(-syntax)?\.k$',
   '^krs/semantics/kore/n1/',
   '^krs/semantics/kore/(texts|cases|malformed)/',

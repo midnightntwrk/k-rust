@@ -1065,6 +1065,13 @@ struct Search<'a, 's> {
     /// `P_max`, the largest baseline polls of the comparable programs ([`poll_floor`]): the floor
     /// of every mutant's bound of polls (FB45-KINK, [`Search::poll_bound`]).
     floor: u64,
+    /// Whether `--poll-floor N` explicitly supplied [`Self::floor`].
+    floor_given: bool,
+    /// Whether any `run_alone` call in this session ran with [`kink_campaign::WorkBudget::Unbounded`]
+    /// because the selection had no comparable baseline to calibrate a poll floor.
+    alone_unbounded: bool,
+    /// Whether the row currently being searched ran `run_alone` with no calibrated poll floor.
+    row_alone_unbounded: bool,
     /// Each candidate's test case with the specification's oracles, assembled on first use.
     tests: Vec<Option<TestCase>>,
     mode: RunMode,

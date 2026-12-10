@@ -2,6 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(_), open(_), undetermined(_) and unwritable(_, _) are accepted as answers that stand beside the record, which the state view reports as information.
+# Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c98-kerr-t100-unit-step's, with kk:t100-ctor-unit's (4)(a) sentence (kore.txt:28) written
@@ -20,9 +21,12 @@
 #   nomodel, by kk:t833-erratum-parametric-variant, whatever the start. An earlier argument here called
 #   the fact reading's end c98's {.E}; that was wrong: {.E} is the end of the text without this
 #   sentence, as when it is left out as an erratum.
-#   The Set names t833 alone: the theory without the variant meets the unit law nowhere (c98's end is
-#   {.E}), so the no model is the one t833 (5) states; t100 (4) names the variant a point on which it
-#   is silent, and the unit law it rests on is a dependence of t833's steps, not a statement of t100's.
+#   The Set names {t100, t833, t836} (a8, 2026-12-11, DEEPREVIEW Q7 (a), R007b-02, as c106, c4225 and
+#   c4226 name theirs): t833 (5) states the no model at (4)(a)'s variant, and the route is
+#   kk:t836-written-facts-no-denotation's: its (6g) and (6f) count a law a convention states among the
+#   sentences that state the applications' values, here kk:t100-ctor-unit's unit law at plus, so t100
+#   is named beside t836 (t836's naming line). Before: the Set named t833 alone, calling the unit law
+#   a dependence of t833's steps and not a statement of t100's.
 #   What this control tells. A reader that leaves (a)'s variant out as t100's erratum gives c98's end
 #   {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry
 #   gives nomodel({kk:t100-ctor-unit}) (kerr-parametric-read-as-fact); this end tells both from it.
@@ -36,4 +40,4 @@ MODULE = "C107-KERR-T100-A-PARAMETRIC"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }, { cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }, { cells = { answer = "done(_)" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }, { cells = { answer = "undetermined(_)" } }, { cells = { answer = "unwritable(_,_)" } }]

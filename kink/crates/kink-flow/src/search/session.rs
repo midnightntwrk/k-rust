@@ -695,6 +695,9 @@ pub(crate) fn run_session(
         grammar: None,
         in_grammar: false,
         floor,
+        floor_given: matches!(options.poll_floor, Some(PollFloor::Given(_))),
+        alone_unbounded: false,
+        row_alone_unbounded: false,
         candidates,
         waived_from,
         mode,
@@ -1116,6 +1119,7 @@ pub(crate) fn run_session(
             search
                 .progress
                 .start_mutation(position, selected.len(), &mutation.id);
+            search.row_alone_unbounded = false;
             let (mut row, corpus_error) = match resolution {
                 Resolution::Live(resolution) => search.search_one(mutation, resolution),
                 Resolution::Memo(facts) => {
@@ -1145,7 +1149,12 @@ pub(crate) fn run_session(
             }
             search.fill_projections(&mut row);
             if search.selection.is_some() {
-                on_selection(&mut row, PollFloor::over(options.poll_floor, true));
+                let floor_over = if search.row_alone_unbounded {
+                    "unbounded"
+                } else {
+                    PollFloor::over(options.poll_floor, true)
+                };
+                on_selection(&mut row, floor_over);
             }
             row["action"] = json!(
                 front
@@ -1314,13 +1323,18 @@ pub(crate) fn run_session(
     // the verdicts rendering and so the lock name, and the floor of its bound of polls, the
     // corpus's largest baseline polls.
     document["work_factor"] = json!(manifest.budget.work_factor);
-    document["poll_floor"] = json!(search.floor);
-    // Over what the floor was taken: the corpus's counting programs, a selection's alone, or
-    // the number `--poll-floor` gave (`given`).
-    document["poll_floor_over"] = json!(PollFloor::over(
-        options.poll_floor,
-        search.selection.is_some()
-    ));
+    if search.alone_unbounded && search.candidates.is_empty() {
+        document["poll_floor"] = Value::Null;
+        document["poll_floor_over"] = json!("unbounded");
+    } else {
+        document["poll_floor"] = json!(search.floor);
+        // Over what the floor was taken: the corpus's counting programs, a selection's alone, or
+        // the number `--poll-floor` gave (`given`).
+        document["poll_floor_over"] = json!(PollFloor::over(
+            options.poll_floor,
+            search.selection.is_some()
+        ));
+    }
     // The floor of the chain runs that resolved the listed projections' behavioral domains
     // (`crate::domain`), where the command resolved one: the same rule as the mutants' floor, so
     // the document names the floor of every bound of polls the run used. Absent where no domain
@@ -1717,6 +1731,9 @@ pub(crate) fn search_derived(
         grammar: None,
         in_grammar: false,
         floor,
+        floor_given: false,
+        alone_unbounded: false,
+        row_alone_unbounded: false,
         waived_from: candidates.len(),
         candidates,
         mode,
@@ -2421,11 +2438,16 @@ pub(super) fn on_selection(row: &mut Value, floor_over: &str) {
     let ran = row["executed"]
         .as_array()
         .is_some_and(|executed| !executed.is_empty());
+    let undecided_at = if floor_over == "unbounded" {
+        "undecided with no poll floor".to_owned()
+    } else {
+        format!("undecided at the {floor_over} floor")
+    };
     let undecided = |entry: &mut Value| {
         if ran && (entry["status"] == "timeout" || entry["status"] == "unknown") {
             entry["selected_status"] = entry["status"].take();
             entry["status"] = json!(UNDECIDED_ON_SELECTION);
-            entry["undecided_at"] = json!(format!("undecided at the {floor_over} floor"));
+            entry["undecided_at"] = json!(undecided_at);
         }
     };
     undecided(row);

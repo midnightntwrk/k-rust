@@ -86,7 +86,7 @@ value = "nomodel"
 name = "rest"
 statement = "The text does not choose: per interpretation of the sentences of reason (4), the value at a string that is no literal is one unnamed element of the sort, or the text has no model there."
 answer = "StringToInt(\"07\") is 7; StringToInt(\"abc\") is one unnamed integer, or the point has no model, per interpretation."
-consequence = "Only what holds under both is a consequence: at a literal string the integer it writes, and nothing off the literals."
+consequence = "A consequence is what holds in every model. The interpretations with no model add none, so the models under rest are those under unnamed-element, and what unnamed-element states holds in each of them: at a literal string, the integer it writes; off the literals, one integer no sentence names. A value claim holds in models only, so rest gives unnamed-element's ends, and the readings part only on whether the text has a model (a8, 2026-12-11, DEEPREVIEW Q22 (b))."
 value = "some-or-none"
 
 [[note]]

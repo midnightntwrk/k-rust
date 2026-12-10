@@ -1047,3 +1047,55 @@ fn definedness_rederivation_bool_param_guard_and_open_partial_function() {
     assert_eq!(open_row["status"], "unknown", "{open_row:#}");
     assert_eq!(open_row["reason"], "open-application", "{open_row:#}");
 }
+
+/// Regression test: literal Unicode line terminators (`\u{85}`, `\u{2028}`, `\u{2029}`) inside
+/// `k::lexical!` / `k::layout!` regexes emitted before guarded rules must not skew `kink-flow`'s
+/// line-to-offset mapping and cause `Speller::sentence` to refuse flips as `not-judged`.
+#[test]
+fn condition_flips_spell_cleanly_after_unicode_line_terminators_in_layout_regexes() {
+    let library = format!(
+        "{LIBRARY}\n\
+         k::lexical! {{\n\
+             LineComment = \"(//[^\\\\n\\\\r\\u{{85}}\\u{{2028}}\\u{{2029}}]*)\";\n\
+         }}\n\n\
+         k::layout! {{\n\
+             \"[ \\\\t\\\\n\\\\r\\u{{85}}\\u{{2028}}\\u{{2029}}]\",\n\
+             \"{{LineComment}}\",\n\
+         }}\n"
+    );
+    let package = Package::new(
+        "krs-cli-unicode-layout-flips",
+        "UNICODE-LAYOUT-FLIPS",
+        &library,
+        FLOW,
+    );
+    let flips = package.flips();
+    // Every admitted flip from the baseline fixture must stay admitted with resolved sentences
+    // (only `peek`, whose lookup guard is not judged by the front end, is refused).
+    let admitted_count = flips
+        .flips
+        .iter()
+        .filter(|flip| matches!(flip.status, FlipStatus::Admitted { .. }))
+        .count();
+    assert!(
+        admitted_count >= 5,
+        "expected admitted flips after Unicode layout terminators, got: {:#}",
+        flips.value()
+    );
+    for flip in &flips.flips {
+        assert!(
+            !flip.sentences.is_empty(),
+            "flip `{}` must carry resolved sentences even if refused: {:#}",
+            flip.id,
+            flips.value()
+        );
+        if let FlipStatus::Refused { detail, .. } = &flip.status {
+            assert!(
+                !detail.contains("reads no rule labelled")
+                    && !detail.contains("could not slice its source text"),
+                "flip `{}` failed rule text lookup after Unicode layout terminators: {detail}",
+                flip.id
+            );
+        }
+    }
+}
