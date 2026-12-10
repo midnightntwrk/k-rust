@@ -218,14 +218,13 @@ module KORE-NATIVE
   // valid or not in its own module's scope. Whether the text would otherwise have a meaning is
   // each entry's statement, case by case; the refusal is the same either way and carries only the
   // id. Where a text fails several, the answer names the first of
-  //   0. kk:t492-raw-non-ascii-literal: a string literal that holds, as itself, a character at or
-  //      above U+0080, which no <char> is (kore-syntax.md:17-29), in the text or in the start: the
-  //      text does not conform to the grammar of <definition>, or the start to that of <pattern>
-  //      (t492 (1), (4)), and a text is checked against the conditions below only once it
-  //      conforms to the grammar (t492 (5), kore-syntax.md:301);
-  //   0b. kk:t807-string-literal-control-character: a string literal that holds, as itself, a C0
-  //      control (U+0000 to U+001F, TAB, LF and CR included) or DEL (U+007F), which no <char> is
-  //      either, in the text or in the start: a fault of the same production, and of the grammar
+  //   0. kk:t492-raw-non-ascii-literal: a string literal of the definition that holds, as itself,
+  //      a character at or above U+0080, which no <char> is (kore-syntax.md:17-29): the text does
+  //      not conform to the grammar of <definition> (t492 (1)), and a text is checked against the
+  //      conditions below only once it conforms to the grammar (t492 (5), kore-syntax.md:301);
+  //   0b. kk:t807-string-literal-control-character: a string literal of the definition that holds,
+  //      as itself, a C0 control (U+0000 to U+001F, TAB, LF and CR included) or DEL (U+007F), which
+  //      no <char> is either: a fault of the same production, and of the grammar
   //      as 0 is, so it too comes before 1. A text failing both 0 and 0b is refused naming 0,
   //      wherever its characters stand: the answer names an entry by this rank, never by the place
   //      of a fault in the text, and neither entry presupposes the other, since each is the same
@@ -266,6 +265,14 @@ module KORE-NATIVE
   // before those that would have a definite theory (in 2, condition 1a before 5), so that within
   // an entry a fault of form only never stands in place of one of meaning; the answer is the
   // entry's id either way.
+  // The start is no sentence of the definition, and validity is a condition on the definition
+  // (kk:t463-start-not-valid-pattern (4), kk:t108-kompile-options): an invalid text is refused
+  // naming the first of these it fails, and a valid text asked of under a name that names none of
+  // its modules is refused naming kk:t462-requested-module-absent, whatever the start
+  // (kk:t463-start-not-valid-pattern (6), kk:t462-requested-module-absent (6), SCHEMA.md 2.3 "The
+  // start"). So checks 0 and 0b search the definition alone, and the start's literals are searched
+  // only once the text is valid and the module found, before any other reading of the start
+  // (verdict(pass, ..), section 2; DEEPREVIEW K149).
 
   syntax KItem ::= rawChecked(Bool, KoreAttrs, KoreModules, KorePattern, KoreId) [symbol(rawChecked)]   // checks 0 and 0b together (rawChar)
                  | rawClassed(Bool)                           [symbol(rawClassed)]   // one of them fails: does 0 (nonAsciiChar)
@@ -276,16 +283,16 @@ module KORE-NATIVE
                  | modulesChecked(ModCheck, KoreModules, KoreId) [symbol(modulesChecked)]
 
   rule <k> start(A:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
-        => rawChecked(rawInText(rawChar, A, Ms, P), A, Ms, P, M) </k>
+        => rawChecked(rawInText(rawChar, A, Ms), A, Ms, P, M) </k>
        <start> _ => P </start> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
 
   // RAWONCE: checks 0 and 0b are decided by one walk of the text where neither fails, as in a valid
   // text: rawChar's search finds a literal failing either (section 0). Where it finds one, a second
   // walk, nonAsciiChar's, decides which entry is named: 0 where some literal holds a character at or
   // above U+0080, else 0b, since a literal that rawChar finds and nonAsciiChar does not holds a C0
-  // control or DEL.
-  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, P:KorePattern, _:KoreId)
-        => rawClassed(rawInText(nonAsciiChar, A, Ms, P)) </k>
+  // control or DEL. The start is not walked here (K149, above); verdict(pass, ..) walks it.
+  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, _:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms)) </k>
   rule <k> rawChecked(false, _:KoreAttrs, Ms:KoreModules, _:KorePattern, M:KoreId)
         => namesChecked(declaredTwice(Ms, .Set, .Set), Ms, M) </k>
 
@@ -383,13 +390,15 @@ module KORE-NATIVE
   // Every literal is searched, wherever it stands (t492 (3)): the definition's attributes, each
   // module's and each sentence's (an attribute is an application pattern, kore-syntax.md:232-233),
   // and every pattern of a sentence at any depth, a \dv's literal and a literal as a pattern alike.
-  // The start is searched too: a pattern text holding such a literal is no valid KORE pattern
-  // (t492 (4)). The token's own text is read, quotes and escapes included: every escape is written
+  // The start is searched too, by rawInPat, but only once the definition is valid and the module
+  // found (verdict(pass, ..), section 2; "the order of the checks"): a pattern text holding such a
+  // literal is no valid KORE pattern (t492 (4)), a fault of the request and not of the text
+  // (kk:t463-start-not-valid-pattern (4)). The token's own text is read, quotes and escapes included: every escape is written
   // in printable ASCII, so a character of that text at or above U+0080, below U+0020 or at U+007F
   // is one written as itself, and neither "caf\xe9" nor "a\tb" holds one.
   syntax RawKind ::= "nonAsciiChar" [symbol(nonAsciiChar)]   // at or above U+0080 (check 0)
                    | "rawChar"      [symbol(rawChar)]        // that, or U+0000 to U+001F, or U+007F (check 0 or 0b)
-  syntax Bool ::= rawInText(RawKind, KoreAttrs, KoreModules, KorePattern) [function, total, symbol(rawInText)]
+  syntax Bool ::= rawInText(RawKind, KoreAttrs, KoreModules) [function, total, symbol(rawInText)]   // the definition's literals, not the start's
                 | rawInModules(RawKind, KoreModules)     [function, total, symbol(rawInModules)]
                 | rawInSentences(RawKind, KoreSentences) [function, total, symbol(rawInSentences)]
                 | rawInSentence(RawKind, KoreSentence)   [function, total, symbol(rawInSentence)]
@@ -402,7 +411,7 @@ module KORE-NATIVE
                 | printableFrom(String, Int)    [function, total, symbol(printableFrom)]
                 | rawFrom(String, Int)          [function, total, symbol(rawFrom)]
                 | controlFrom(String, Int)      [function, total, symbol(controlFrom)]
-  rule rawInText(K:RawKind, A:KoreAttrs, Ms:KoreModules, P:KorePattern) => rawInAttrs(K, A) orBool rawInModules(K, Ms) orBool rawInPat(K, P)
+  rule rawInText(K:RawKind, A:KoreAttrs, Ms:KoreModules) => rawInAttrs(K, A) orBool rawInModules(K, Ms)
   rule rawInModules(_:RawKind, .KoreModules) => false
   rule rawInModules(K:RawKind, `kore'Module`(_:KoreId, Ss:KoreSentences, A:KoreAttrs) Ms:KoreModules)
     => rawInSentences(K, Ss) orBool rawInAttrs(K, A) orBool rawInModules(K, Ms)
@@ -1771,11 +1780,22 @@ module KORE-NATIVE
   // and no claim (a claim sentence answers ticketClaim before this verdict, readSentence). The
   // census of MInt literals reads the same closure plus the input evaluated, here the start; kore.k
   // has no prove entry, and one would pass the claim under proof where P stands.
+  // The start's literals are searched here, first ("the order of the checks", K149): a start holding
+  // a literal that checks 0 or 0b would refuse in the text is no valid KORE pattern
+  // (kk:t492-raw-non-ascii-literal (4)), and is refused by the entry of the character's class, as a
+  // text's literal is (rawClassed). Only a valid text at a module it has reaches this, so the
+  // refusal of an invalid text or of an absent module never depends on the start
+  // (kk:t463-start-not-valid-pattern (6)). No entry names this refusal in so many words: t492 (4)
+  // says such a start is no valid KORE pattern, and t492 (5) speaks of refusing the text.
+  rule [t463-start-literals-after-validity]: <k> verdict(pass, _) => rawClassed(rawInPat(nonAsciiChar, P)) </k>
+       <start> P:KorePattern </start>
+    requires rawInPat(rawChar, P)
   rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
        <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start (mintLitXs, section 16)
+    requires notBool rawInPat(rawChar, P)
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
@@ -2741,7 +2761,8 @@ module KORE-NATIVE
   // (every element of f(V) has a successor in g(V)), and every step is an instance of it at some V.
   // svPair reads that form where nothing else in the text can bear: r is the text's one rewrite
   // axiom; f and g are distinct unary symbols of one sort S, the argument's sort too, with no
-  // attribute and no hook; S is a declared sort with no parameter and no hook; every stated sentence
+  // attribute and no hook; S is a declared sort with no parameter and no hook, and no symbol carries
+  // constructor{}() at S (svNoCtorAt, below; DEEPREVIEW K126); every stated sentence
   // is the one-value axiom \exists(V, \equals(V, c)) of a constant; and the start is f(c) for a
   // constant c of S with such an axiom, no attribute and no hook. Then two models alike in every
   // symbol differ in the finals: a carrier of S holding c's element z, an element y apart from it,
@@ -2775,7 +2796,23 @@ module KORE-NATIVE
        andBool svSym(So, Sy, At, F, `kore'Sorts`(S, .KoreSorts), S) andBool svSym(So, Sy, At, G, `kore'Sorts`(S, .KoreSorts), S)
        andBool svSym(So, Sy, At, C, .KoreSorts, S)
        andBool svOneValues(St) andBool svOneValueOf(St, C)
+       andBool svNoCtorAt(At, Sy, S, symIds(At))
   rule svPair(_, _, _, _, _, _, _) => false [owise]
+  // No symbol of the text carries constructor{}() at S (DEEPREVIEW K126): a symbol of result sort S
+  // with it, or one whose declared result is a sort variable (a symbol of S at its instance, as
+  // varCtor reads it, an injection included), makes kk:t396-ctor-attribute-alone's decided default
+  // constructors-unless-equated state S's no junk ([default], (14)). S has no hook and no
+  // hasDomainValues{}() (svSortFree), so no \dv is among the generators (t396 (14)'s denotation
+  // clause; kk:t815-dv-outside-domain (1)(b), (5)), and S's carrier is the constructors' values.
+  // The two-model witness above then fails: the elements y, p1, p2, q1, q2 apart from c's are no
+  // constructor's value. At such a text the end may be decided (one constructor d of S with no
+  // sentence: S = {d}, every step d -> d, the finals []), and the free set variable keeps its ticket.
+  syntax Bool ::= svNoCtorAt(Map, Map, KoreSort, List) [function, total, symbol(svNoCtorAt)]   // attributes, symbols, S, symIds
+  rule svNoCtorAt(_, _, _, .List) => true
+  rule svNoCtorAt(At, Sy, S:KoreSort, ListItem(H:KoreSymbolId) L)
+    => notBool (symHas(At, H, #token("constructor", "KoreId")) andBool (cycResIs(Sy, H, S) orBool finVarResult(Sy:Map [ H ] orDefault H)))
+       andThenBool svNoCtorAt(At, Sy, S, L)
+  rule svNoCtorAt(At, Sy, S:KoreSort, ListItem(_) L) => svNoCtorAt(At, Sy, S, L) [owise]
   rule svSym(So, Sy, At, F:KoreSymbolId, Ss:KoreSorts, S:KoreSort)
     => svSortFree(So, S) andBool svDeclIs(Sy, F, sym(.KoreSortVars, Ss, S, false))
        andBool attrsAt(At, F) ==K .List
@@ -3507,20 +3544,25 @@ module KORE-NATIVE
   // related to an F-term has its root in R(F), the closure of {F} under "the other side's root, of
   // an equation one side of which has this root" (t818 (7)); a constructor C outside R(F) heads no
   // term related to any F-term, and C's terms are apart from F's in every model of the default,
-  // whatever functions below the roots compute. Every written equation joins the closure, an
-  // anywhere one or not, keyed or not, a simplification included (each holds in every model), so
-  // R(F) can only be larger than the reach of what relates terms, and a recorded pair is apart.
-  // The argument needs every root-changing step at an F-term to be such an equation at the root,
-  // so R(F) bounds nothing, and no pair is recorded for F, where another step may change it
-  // (anySidesBound, anyRootsFree, anyLawFree): an equation that may hold F's terms (at F's result
-  // sort or a sort variable) with a side of no head (a variable, a \dv, a connective), which may be
-  // any term of the sort (g(X) = X beside g(f(X)) = g(a) relates f(b) to a); an equation at
-  // another sort with a side of no head and the other rooted in R(F), or with neither side a head;
-  // an equation applying a member of R(F) below its roots or in its premise, where a one way or a
-  // law at the symbol above could carry it to F's terms (h(f(X)) = h(a) with h one way relates
-  // f(b) to a); a member of R(F) that is a function, hooked, macro or alias symbol, an injection,
+  // whatever functions below the roots compute. The closure is t818 (7)'s: R(F) is built through the
+  // side roots of the equations carrying the axiom attribute anywhere{}() (anySidesOf), the
+  // equations whose congruence the default speaks of; an anywhere equation with a requires joins it
+  // as if it had none, which can only enlarge R(F). The default states each pair the congruence does
+  // not relate apart, one sentence per pair (t818 (5)), so a pair recorded where another written
+  // sentence (a function's or a projection's equation, an equation applying F below a root or in a
+  // premise beside a one way or a law at the symbol above) would equate the two leaves the text
+  // with no model under the default, where every end holds (OBLIGATIONS.md, "Consequence"); such a
+  // sentence bounds nothing here, and no pair is withheld for it (DEEPREVIEW K131, K07-01).
+  // R(F) bounds nothing, and no pair is recorded for F, where t818 (7) makes R unbounded
+  // (anySidesBound, anyRootsFree, anyLawFree): an anywhere equation that may hold F's terms (at F's
+  // result sort or a sort variable) with a side of no head (a variable, a \dv, a connective), which
+  // may be any term of the sort (g(X) = X beside g(f(X)) = g(a) relates f(b) to a); an anywhere
+  // equation at another sort with a side of no head and the other rooted in R(F), or with neither
+  // side a head; a member of R(F) that is a function, hooked, macro or alias symbol, an injection,
   // an overloaded symbol, or one carrying unit or idem; and a symbol of F's result sort carrying
-  // unit or idem, whose law D(t, e) = t is such a side of no head. The partners: a symbol of F's result sort carrying constructor{}() and no anywhere{}(), with no unit
+  // unit or idem, whose law D(t, e) = t is such a side of no head. The partners: a symbol of F's
+  // result sort carrying constructor{}(), whatever its declaration's anywhere{}() (which states
+  // nothing, t818 (4), kk:t490-anywhere-symbol-attribute; K07-02), with no unit
   // or idem law, no law cell (equatedSym) and no overload. Two evaluated anywhere symbols are no
   // partners (the convention speaks of one such symbol and the constructors); an injection's image,
   // F's one way and a constructor inside R(F) are not read here and keep the unstated fact's ticket.
@@ -3564,8 +3606,10 @@ module KORE-NATIVE
   // \forall, a body \and(φ, \top)), then a premise \implies(P, C), then C's \equals, \in and \and
   // conjuncts: each \equals or \in of two patterns of sort S is a side pair (an \in(t, u) whose
   // operands are terms states them one element, as an \equals does).
-  rule anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
-    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)
+  // Only an equation carrying the axiom attribute anywhere{}() is read (t818 (7), K07-01, above).
+  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
+    => anySentence(closedSen(P), true, At) anySidesOf(L, At)
+    requires hasNamed(As, #token("anywhere", "KoreId"))
   rule anySidesOf(ListItem(_) L, At) => anySidesOf(L, At) [owise]
   rule anySentence(\implies { _:KoreSort } ( Pr:KorePattern , C:KorePattern ), K:Bool, At) => anyConcl(closedSen(C), K, symsIn(Pr), At)
   rule anySentence(P:KorePattern, K:Bool, At) => anyConcl(P, K, .Set, At) [owise]
@@ -3575,12 +3619,14 @@ module KORE-NATIVE
   rule anyConcl(_, _, _, _) => .List [owise]
   rule anyConcls(.KorePatterns, _, _, _) => .List
   rule anyConcls(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), K:Bool, Hs, At) => anyConcl(closedSen(P), K, Hs, At) anyConcls(Ps, K, Hs, At)
-  // Every equation's roots, sort and symbols below its roots or in its premise (aside), and
-  // akey(F) beside an anywhere equation whose left side F heads, F carrying anywhere{}() and no
-  // function{}() (the scope of t818's (1)).
-  rule anyConclAt(`kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, S:KoreSort, true, Hs, At)
+  // Every anywhere equation's roots, sort and symbols below its roots or in its premise (aside), and
+  // akey(F) beside one whose left side F heads, F carrying neither function{}() nor constructor{}():
+  // the keys of t818's convention ([default] reason, the congruence-apart statement), the axiom
+  // attribute and the head's attributes; the declaration's anywhere{}() states nothing (t818 (4),
+  // kk:t490-anywhere-symbol-attribute) and is not read (K07-02).
+  rule [t818-anywhere-key]: anyConclAt(`kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, S:KoreSort, true, Hs, At)
     => ListItem(aside(anyRoot(F), anyRootOf(B), S, Hs |Set symsInAll(patList(Ts)) |Set anyBelow(B))) ListItem(akey(F))
-    requires symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+    requires notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("constructor", "KoreId"))
   rule anyConclAt(A:KorePattern, B:KorePattern, S:KoreSort, _, Hs, _)
     => ListItem(aside(anyRootOf(A), anyRootOf(B), S, Hs |Set anyBelow(A) |Set anyBelow(B))) [owise]
   rule anyBelow(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => symsInAll(patList(Ps))
@@ -3591,19 +3637,20 @@ module KORE-NATIVE
   rule anyKeysOf(.List, _) => .List
   rule anyKeysOf(ListItem(akey(F:KoreSymbolId)) L, S) => ListItem(F) anyKeysOf(L, S |Set SetItem(F)) requires notBool F in S
   rule anyKeysOf(ListItem(_) L, S) => anyKeysOf(L, S) [owise]
-  // R(F) bounds the terms related to F's where no equation applies a member of R(F) below its
-  // roots or in its premise (an injective symbol's one way, or a law at a wrapper, could carry an
-  // equation of the arguments to F's terms), and no equation that may hold F's terms (its sort F's
-  // result sort, or a sort variable) has a side with no head (a variable or \dv side may be any
-  // term of the sort, F's included, so g(X) = X with g(f(X)) = g(a) relates f(b) to a); an equation
-  // at another sort with a side with no head bounds nothing where its other root is in R(F).
+  // R(F) bounds the terms related to F's where no anywhere equation that may hold F's terms (its
+  // sort F's result sort, or a sort variable) has a side with no head (a variable or \dv side may
+  // be any term of the sort, F's included, so g(X) = X with g(f(X)) = g(a) relates f(b) to a); an
+  // anywhere equation at another sort with a side with no head bounds nothing where its other root
+  // is in R(F). The symbols below the roots and in the premise (aside's Set) bound nothing: a
+  // step below the root keeps the head, and t818 (7) builds R from the side roots alone, "whatever
+  // the functions below the sides' roots compute" (K07-01, above).
   rule anySidesBound(.List, _, _) => true
   rule anySidesBound(ListItem(aside(A:AnyRoot, B:AnyRoot, S:KoreSort, Hs:Set)) L, R, SF:KoreSort) => anySideBound(A, B, S, Hs, R, SF) andBool anySidesBound(L, R, SF)
   rule anySidesBound(ListItem(_) L, R, SF:KoreSort) => anySidesBound(L, R, SF) [owise]
   rule anySideBound(anyNoRoot, anyNoRoot, _, _, _, _) => false
-  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
-  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
-  rule anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set
+  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, _, _, _) => true
   rule anySortAt(_:KoreId, _) => true
   rule anySortAt(S:KoreSort, SF:KoreSort) => S ==K SF [owise]
   // A unit or idem law at a symbol D of F's result sort relates D(t, ..) to t itself (as g(X) = X
@@ -3647,7 +3694,6 @@ module KORE-NATIVE
   rule t818PairsAt(F:KoreSymbolId, R, ListItem(_) Cs, Fu, At, Sy) => t818PairsAt(F, R, Cs, Fu, At, Sy) [owise]
   rule t818Partner(Fu, At, Sy, F:KoreSymbolId, C:KoreSymbolId)
     => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
-       andBool notBool symHas(At, C, #token("anywhere", "KoreId"))
        andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu
        andBool notBool symHasNamed(At, C, #token("unit", "KoreId")) andBool notBool symHasNamed(At, C, #token("idem", "KoreId"))
        andBool C in_keys(Sy) andBool resultAt(Sy, C) ==K resultAt(Sy, F)
@@ -5585,9 +5631,15 @@ module KORE-NATIVE
   // the first rule), and a
   // stated axiom gives sameHeadSym(F) at a same-head anywhere equation (sameHeadBy) and the pairs
   // of the stated-laws-only mutation (pairedBy). An overload axiom (symbol-overload{}()) gives no
-  // sameHeadSym item, as the boundary reading leaves it out.
+  // sameHeadSym item, as the boundary reading leaves it out. Only an axiom that carries the axiom
+  // attribute anywhere{}() is an anywhere equation (kk:t493-injective-attribute-alone's
+  // injectivity-unless-equated statement, "An anywhere equation is a no-claim axiom with the axiom
+  // attribute anywhere{}() ..."; DEEPREVIEW K128): a same-head \equals without it is a written
+  // sentence beside the attribute's fact, not pattern (b).
   rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At)
-    => #if hasNamed(As, #token("symbol-overload", "KoreId")) #then .Set #else sameHeadBy(At, P) #fi
+    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
+           orBool notBool hasBare(As, #token("anywhere", "KoreId"))
+       #then .Set #else sameHeadBy(At, P) #fi
        |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
@@ -5617,10 +5669,17 @@ module KORE-NATIVE
   rule equatedHead(_) => .Set [owise]
   // Rule 5's pattern (b), t493 at same-head anywhere equations (k-rust-a8, 2026-12-09, Q21(b);
   // the boundary reading's repair t493-same-head-anywhere). A stated axiom that is no claim and no
-  // overload axiom gives sameHeadSym(F) where an \equals on its spine, \equals(A, B), has A and B
-  // headed by one symbol F that carries anywhere{}() and not function{}(). The spine is the axiom's
-  // body, the operands of each \and on it and the right side of each \implies on it, read again,
-  // never under \forall, \exists, \or or \not. A side's head is an application's symbol, or that of
+  // overload axiom gives sameHeadSym(F) where its equation, \equals(A, B), has A and B headed by one
+  // symbol F that carries anywhere{}(), with function{}() or without (t493 (9) Key, widened by
+  // k-rust-a8, 2026-12-11, DEEPREVIEW Q13 (a): at a function+anywhere symbol pattern (b)'s shape
+  // contradicts injectivity as at an anywhere symbol; DEEPREVIEW K128). The equation is read as
+  // t493's injectivity-unless-equated statement defines an anywhere equation: the axiom carries the
+  // axiom attribute anywhere{}() (equatedOf, above), and its body is \equals(A, B) read through a
+  // top-level \forall prefix, one \implies premise (\implies(P, φ) read as φ) and an \and whose
+  // first operand is the \equals, as equatedBy reads an equation; a body \and(φ, \top) is read as φ
+  // (closedSen; UNREADEQ2, k-rust-a8's ruling (iii) of 2026-12-02), since it denotes what φ does.
+  // No other \and operand, no nested \implies and nothing under \exists, \or or \not is read: an
+  // \equals there is no anywhere equation. A side's head is an application's symbol, or that of
   // the one operand of an \and of two or more operands whose others are all \top (spineHead), since
   // such an \and denotes what that operand does. Why the attribute states nothing there: at
   // fun-untyped's [_|_] (equation #5143), injectivity with the written one-way of cons and the
@@ -5637,21 +5696,24 @@ module KORE-NATIVE
   syntax SpineHead ::= spineHead(KorePattern)       [function, total, symbol(spineHead)]
                      | spineHeadOne(List)           [function, total, symbol(spineHeadOne)]
   syntax List ::= spineNonTops(KorePatterns)        [function, total, symbol(spineNonTops)]
-  syntax Set ::= sameHeadBy(Map, KorePattern)       [function, total, symbol(sameHeadBy)]    // attributes, a stated axiom's body
-               | sameHeadAll(Map, KorePatterns)     [function, total, symbol(sameHeadAll)]
+  syntax Set ::= sameHeadBy(Map, KorePattern)       [function, total, symbol(sameHeadBy)]    // attributes, an anywhere axiom's body
+               | sameHeadEqn(Map, KorePattern)      [function, total, symbol(sameHeadEqn)]   // attributes, the body after the \forall prefix and the premise
                | sameHeadEq(Map, SpineHead, SpineHead) [function, total, symbol(sameHeadEq)]
-  rule [t493-same-head-anywhere]: sameHeadBy(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+  rule [t493-same-head-forall]: sameHeadBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => sameHeadBy(At, P)
+  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)
+  rule sameHeadBy(At, \and { S:KoreSort } ( Ps:KorePatterns )) => sameHeadBy(At, closedSen(\and { S } ( Ps )))
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule sameHeadBy(At, P:KorePattern) => sameHeadEqn(At, P) [owise]
+  rule [t493-same-head-anywhere]: sameHeadEqn(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
     => sameHeadEq(At, spineHead(A), spineHead(B))
-  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)
-  rule sameHeadBy(At, \and { _:KoreSort } ( Ps:KorePatterns )) => sameHeadAll(At, Ps)
-  rule sameHeadBy(_, _) => .Set [owise]
-  rule sameHeadAll(_, .KorePatterns) => .Set
-  rule sameHeadAll(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sameHeadBy(At, P) |Set sameHeadAll(At, Ps)
+  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+    => sameHeadEq(At, spineHead(A), spineHead(B))
+  rule sameHeadEqn(_, _) => .Set [owise]
   rule sameHeadEq(At, spineHeadIs(F:KoreSymbolId), spineHeadIs(G:KoreSymbolId))
-    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId"))
        #then SetItem(sameHeadSym(F)) #else .Set #fi
   rule [t493-variable-right-anywhere]: sameHeadEq(At, spineHeadIs(F:KoreSymbolId), spineHeadVar)
-    => #if symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+    => #if symHas(At, F, #token("anywhere", "KoreId"))
        #then SetItem(sameHeadSym(F)) #else .Set #fi
   rule sameHeadEq(_, _, _) => .Set [owise]
   rule spineHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => spineHeadIs(F)
@@ -6800,8 +6862,9 @@ module KORE-NATIVE
   // to d at every valuation), and neither does a verdict other than matched: apart and undecided
   // are kept. The symbols on a path are walked as oneWayIn walks them: an application's head at its
   // sorts, a conjunction's operands, and at a collection pattern its element patterns' arguments
-  // (each alternative of the split is a valuation of its own, matchedAll, so the element and the
-  // frame are bound at it). The facts are oneWayAt's, the decided defaults included (t396's
+  // and its frames, each with the Why of the path above the pattern (each alternative of the split
+  // is a valuation of its own, matchedAll, so the collection's own unit and concatenation bind the
+  // element and the frame at it; the symbols above it do not, [kdinjstep-frames-on-path]). The facts are oneWayAt's, the decided defaults included (t396's
   // constructors-unless-equated, t493's injectivity-unless-equated, t801's: section 3). At the step's
   // funnel a read by the requires alone is judged with the requires (stepBind, BINDREFINE, below).
   syntax Match ::= oneBind(Facts, KorePattern, KorePattern, Match)  [function, total, symbol(oneBind)]   // facts, the rule's left side and right side, the verdict
@@ -6810,6 +6873,8 @@ module KORE-NATIVE
                | bindAt(Facts, KorePattern, Set, Set, Why)          [function, total, symbol(bindAt)]    // .., the variables bound one way, the path's Why
                | bindAtAll(Facts, KorePatterns, Set, Set, Why)      [function, total, symbol(bindAtAll)]
                | bindAtEls(Facts, List, Set, Set, Why)              [function, total, symbol(bindAtEls)]
+               | bindAtParts(Facts, PatParts, Set, Set, Why)        [function, total, symbol(bindAtParts)]   // a collection pattern's parts
+               | bindAtFrames(Facts, List, Set, Set, Why)           [function, total, symbol(bindAtFrames)]
   syntax Set ::= owVars(Facts, KorePattern)                         [function, total, symbol(owVars)]    // the variables with an occurrence on a one-way path
                | owVarsAll(Facts, KorePatterns)                     [function, total, symbol(owVarsAll)]
                | owVarsEls(Facts, List)                             [function, total, symbol(owVarsEls)]
@@ -6895,8 +6960,20 @@ module KORE-NATIVE
   rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, worse(W, oneWayAt(Fa, F, Ss)))
     requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
   rule bindAt(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), Vs, Ow, W)
-    => bindAtEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))), Vs, Ow, W)
+    => bindAtParts(Fa, patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps)), Vs, Ow, W)
     requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  // A collection pattern's frames are walked with the path's Why as its element patterns' arguments
+  // are (DEEPREVIEW K127): each split of the collection is a valuation of its own (matchedAll), so
+  // the collection's own unit and concatenation bind a frame at it, but a symbol above the pattern
+  // that no fact makes one way (W) lets f(.., c1, ..) and f(.., c2, ..) share an element for
+  // another collection c2, at which the frame is bound to another value: R or the requires read
+  // there gives a successor the run at the matched valuations never builds, as at an element
+  // argument (the comment above, c5520's argument).
+  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, Fs:List, _), Vs, Ow, W) => worse(bindAtEls(Fa, Es, Vs, Ow, W), bindAtFrames(Fa, Fs, Vs, Ow, W))
+  rule bindAtParts(_, _, _, _, _) => noWhy [owise]
+  rule bindAtFrames(_, .List, _, _, _) => noWhy
+  rule bindAtFrames(Fa, ListItem(P:KorePattern) L, Vs, Ow, W) => worse(bindAt(Fa, P, Vs, Ow, W), bindAtFrames(Fa, L, Vs, Ow, W))
+  rule bindAtFrames(Fa, ListItem(_) L, Vs, Ow, W) => bindAtFrames(Fa, L, Vs, Ow, W) [owise]
   rule bindAt(Fa, \and { _:KoreSort } ( Ps:KorePatterns ), Vs, Ow, W) => bindAtAll(Fa, Ps, Vs, Ow, W)
   rule bindAt(_, _, _, _, _) => noWhy [owise]
   rule bindAtAll(_, .KorePatterns, _, _, _) => noWhy
@@ -7638,7 +7715,7 @@ module KORE-NATIVE
   // picks kk:t407-overload-uncovered#overload-equal, which states, for x covered by no overload more
   // specific than P and y by none more specific than Q: P(x) and Q(y) share no element unless P is
   // Q; P(x) shares none with a constructor d of S outside every family in kk:t228-ctor-distinct's
-  // scope, nor with inj{S',S}(v), S' below S; and (T407SELF, KCore 2026-12-04, at f8a0131377)
+  // scope, nor with inj{S',S}(v), S' below S, S not below or equal to S' and S not SortK; and (T407SELF, KCore 2026-12-04, at f8a0131377)
   // P(x) and P(y) share no element unless x is y. In a family closed under meets this makes every
   // member injective at every argument (a covered x gives the term of its most specific covering
   // member, one by the meet closure, at arguments that member leaves uncovered), and every member's
@@ -7663,7 +7740,12 @@ module KORE-NATIVE
   // injected into K, so where K has a sort below it the member is not free (native/controls/c5433:
   // a closed family of result K beside the injection inj{A,K} on a cycle's path). This also leaves
   // a member of result K out of cycFam's one way and keeps cycMemberOpen open at K there, weaker and
-  // sound: the reader then decides nothing and section 4b splits.
+  // sound: the reader then decides nothing and section 4b splits. The clause's other condition, S not
+  // below or equal to S' (t407 overload-equal's statement), is read as notBool subBelow(S, S) in the
+  // closed relation (DEEPREVIEW K129): some S' below S with S at or below S' exists exactly where S
+  // is on a cycle (S' < S <= S' gives S < S; S < S has a first step S < S2 with S2 <= S). On a cycle
+  // the member is parted from no injection into S, so it is not free; where S also has a sort below
+  // it off the cycle the test is coarser than the statement, and sound in the same way.
   // It decides only under the overload-equal pick, the decided default of kk:t407 (DEFAULTS.toml row
   // overload-uncovered-arguments), with t396's constructors-unless-equated and t710's generated;
   // under overload-equal-covered-only, distinct or as-written, and under t396's stated-laws-only or
@@ -7680,7 +7762,8 @@ module KORE-NATIVE
     => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
        andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
        andBool (notBool sortHasBelow(S) in Fu
-                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool injSymIn(At, symIds(At)) =/=K severalSyms))
+                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))
        andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))
   rule cycOvlOthers(_, _, _, _, _, _, .List) => true
   rule cycOvlOthers(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, Fam:List, ListItem(H:KoreSymbolId) L)
@@ -12292,6 +12375,12 @@ module KORE-NATIVE
   // T's, as at a function's equation in this form, and jdgEq judges it as there (writtenVal). The
   // sentence holds in every model as written: reading it applies it where its premise holds and
   // lets the term stand where it does not (rule [t12-ctor-equation-undecided]'s grounds).
+  // A limit of this slice, not a reading (DEEPREVIEW K131, K07-02): the form is recognised at a head
+  // whose declaration carries anywhere{}(), as kompile writes it beside the axiom attribute; t818's
+  // convention keys on the axiom attribute, and the declaration's states nothing (t818 (4)), but
+  // ctorEqForm and the gate's readers (readAxiom, ctorEqShape) are not given the axiom's
+  // attributes. Where the declaration lacks it the equation stays unread and the gate keeps the
+  // unstated fact's ticket, which is sound; reading it needs the axiom's attributes carried there.
   rule [t818-anywhere-equation-read]: anyPremise(Sy, At, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns))
     => anyConjuncts(Sy, At, P, varNames(Ts))
     requires symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)

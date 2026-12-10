@@ -2384,7 +2384,8 @@ misunderstanding = "A member of an overload family is read free in the cycle rea
     => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
        andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
        andBool (notBool sortHasBelow(S) in Fu
-                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool injSymIn(At, symIds(At)) =/=K severalSyms))
+                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))
        andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))'''
   replace = '''  rule [t407-overload-equal-cycle-member]: cycOvlFree(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
@@ -2395,8 +2396,8 @@ id = "cycsib3-member-k-inj-parted"
 misunderstanding = "kk:t407-overload-uncovered's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at every result sort S, SortK{} included, so that a member of a closed, clean family of result K, K with a sort below it, is read free in the cycle reader (cycOvlFree, and through it cycCtorsSelected at an injection's target K, cycInjFree, and at a mid or sibling sort K, cycMidAt) (kore.k before CYCSIB3). Against t407's overload-equal as narrowed (the owner's a8 of 2026-12-05, e5-t407k, as kk:t401-inj-ctor-distinct [ruling.kore] (4)): its inj{S',S} clause is stated at S not SortK, so nothing parts L(x) from inj{A,K}(w), and the least-term argument of kk:t710-ctor-terms-finite's reason (1) does not go through. The edit drops the S not SortK{} conjunct, the injection clause as before CYCSIB3. Killer by value: native/controls/c5433-cycsib3-member-k-inj-target-conditioned (A < K, K = SortK{}; z and c(K) of A, c carrying constructor{}() alone; the closed family {Qk, L} of result K by symbol-overload{}() alone, Qk(K) with anywhere{}(), L(A) with constructor{}(); the start check(Y, c(inj{A,K}(Y)))): under the edit cycInjFree reads K free through cycOvlFree at L, the cycle reader refutes y = c(inj{A,K}(y)) and the run ends {other}, against the end's conditioned list (a model with inj{A,K}(e) = L(z()), e = c(L(z())) a finite term, keeps every written sentence, t407's narrowed statements, the no junk and generated). Not yet measured."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
-  replace = '''                orBool injSymIn(At, symIds(At)) =/=K severalSyms)'''
+  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu'''
+  replace = '''                orBool (notBool subBelow(S, S) in Fu'''
 
 [[mutation]]
 id = "t801-injective-word-taken"
@@ -9970,3 +9971,131 @@ misunderstanding = '''FEED3 (kore.k section 11, rule [t526-int-to-mint-residue])
 file = "kore.k"
 find = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))'''
 replace = '''  rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I)'''
+
+[[mutation]]
+id = "t463-start-literal-before-validity"
+misunderstanding = '''KRULES (kore.k "the order of the checks", rule [t463-start-literals-after-validity]; DEEPREVIEW K149): the start's string literals are searched by checks 0 and 0b together with the definition's, before the validity conditions and the module lookup, as if a raw literal in the start were a fault of the text, so an invalid text or a valid one asked at a module it lacks is refused naming kk:t492-raw-non-ascii-literal or kk:t807-string-literal-control-character whenever its start holds such a literal. Against kk:t463-start-not-valid-pattern (4) and (6), kk:t462-requested-module-absent (6) and SCHEMA.md 2.3 "The start": validity is a condition on the definition, the start is no sentence of it, and an invalid text is refused naming the first validity entry it fails, a valid text at an absent module naming t462, whatever the start. The edit puts the start back into the first walk and into the classifying walk. Killer: none inside the boundary. A killing program pairs an invalid definition (say a symbol declared twice), or a valid one asked at a module it lacks, with a start holding a raw literal; the boundary checker answers no inside verdict at an invalid text or an absent module, so no owed control holds one (KRULES; listed as missing). [premise: request]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''        => rawChecked(rawInText(rawChar, A, Ms), A, Ms, P, M) </k>'''
+  replace = '''        => rawChecked(rawInText(rawChar, A, Ms) orBool rawInPat(rawChar, P), A, Ms, P, M) </k>'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, _:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms)) </k>'''
+  replace = '''  rule <k> rawChecked(true, A:KoreAttrs, Ms:KoreModules, P:KorePattern, _:KoreId)
+        => rawClassed(rawInText(nonAsciiChar, A, Ms) orBool rawInPat(nonAsciiChar, P)) </k>'''
+
+[[mutation]]
+id = "t411-pair-beside-constructor-sort"
+misunderstanding = '''KRULES (kore.k section 2a, svPair's svNoCtorAt conjunct; DEEPREVIEW K126): t411's two-model pair is shown, and the end answered undetermined, at a sort S where some symbol of result S (or of a sort-variable result) carries constructor{}(), as if that attribute stated nothing of S's carrier. Against kk:t396-ctor-attribute-alone's decided default constructors-unless-equated ([default]; (14)): at a sort with such a symbol it states S's no junk, and at a sort with no hook and no hasDomainValues{}() no \dv is among the generators (kk:t815-dv-outside-domain (1)(b), (5)), so S's carrier is the constructors' values and the comment's witness model, with elements apart from them, is no model; c402's text with a constructor d of S and no sentence has the end finals [] (S = {d}, every step d -> d). The edit drops the conjunct. Killer: none; with it, kore.k keeps the free set variable's ticket at such a text, which is not the argued end, so no witness control is written (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool svOneValues(St) andBool svOneValueOf(St, C)
+       andBool svNoCtorAt(At, Sy, S, symIds(At))'''
+  replace = '''       andBool svOneValues(St) andBool svOneValueOf(St, C)'''
+
+[[mutation]]
+id = "kdinjstep-frames-off-path"
+misunderstanding = '''KRULES (kore.k section 4, rule [kdinjstep-frames-on-path]; DEEPREVIEW K127): a collection pattern's frames are not walked by bindAt, so a frame variable the right side or the requires reads is read freely even below a symbol no fact makes one way, as if the collection's own split bound it at every valuation. Against kk:t02-step-successors [ruling.kore] (1), (2) ("\exists x_r ranges over every substitution") and kk:t423-unstated-fact-conditional-end (5): below such a symbol a(c1) and a(c2) may share an element for another collection c2, at which the frame is bound to another value, so a run from the matched valuations alone misses a successor; the end is the missing fact's conditioned one, whose interim answer is the unstated fact's ticket (as at native/controls/c5520-kdinjstep-noninjective-lhs-step). The edit walks the element patterns' arguments alone, as before KRULES. Killer: none; the fixed kore.k answers the ticket there, which is not a value, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, Fs:List, _), Vs, Ow, W) => worse(bindAtEls(Fa, Es, Vs, Ow, W), bindAtFrames(Fa, Fs, Vs, Ow, W))'''
+  replace = '''  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, _:List, _), Vs, Ow, W) => bindAtEls(Fa, Es, Vs, Ow, W)'''
+
+[[mutation]]
+id = "t493-same-head-function-left-out"
+misunderstanding = '''KRULES (kore.k section 3, sameHeadEq; DEEPREVIEW K128, K11-01): rule 5's pattern (b) is withheld from an anywhere symbol that carries function{}(), so an injective function+anywhere symbol heading both sides of its anywhere equation (or its left side, the right a bare variable) keeps the one-way fact. Against kk:t493-injective-attribute-alone reason (9) Key, widened by k-rust-a8 (2026-12-11, DEEPREVIEW Q13 (a)): its readings apply at every anywhere symbol, function{}() or not, and pattern (b) has no function carve-out, so the attribute states nothing of such a symbol beyond the sentences. The edit restores the notBool fnAttr conjunct in both sameHeadEq rules. Killer: none written; no control declares an injective function+anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId"))
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  replace = '''    => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if symHas(At, F, #token("anywhere", "KoreId"))
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+  replace = '''    => #if symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)
+       #then SetItem(sameHeadSym(F)) #else .Set #fi'''
+
+[[mutation]]
+id = "t493-same-head-axiom-attribute-unread"
+misunderstanding = '''KRULES (kore.k section 3, equatedOf; DEEPREVIEW K128, K11-02 (1)): a same-head \equals is read as an anywhere equation, rule 5's pattern (b), whether or not the axiom carries the axiom attribute anywhere{}(), so a written \equals(k(a), k(b)) [] at an injective anywhere symbol k withholds k's one-way fact. Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement ("An anywhere equation is a no-claim axiom with the axiom attribute anywhere{}() ..."): such an \equals is a written sentence beside the attribute's fact, and where the two contradict the text has no model. The edit drops the axiom-attribute test. Killer: none written; no control holds a same-head \equals without the axiom attribute at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
+           orBool notBool hasBare(As, #token("anywhere", "KoreId"))
+       #then .Set #else sameHeadBy(At, P) #fi'''
+  replace = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
+       #then .Set #else sameHeadBy(At, P) #fi'''
+
+[[mutation]]
+id = "t493-same-head-forall-unread"
+misunderstanding = '''KRULES (kore.k section 3, rule [t493-same-head-forall]; DEEPREVIEW K128, K11-02 (2)): an anywhere equation behind a top-level \forall prefix is not read for pattern (b), so the one-way fact is kept at a symbol heading both its sides. Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads the equation "through a top-level \forall prefix" as equatedBy does. The edit gives the prefix no pattern. Killer: none written; no control writes a \forall-prefixed same-head anywhere equation (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t493-same-head-forall]: sameHeadBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => sameHeadBy(At, P)'''
+  replace = '''  rule [t493-same-head-forall]: sameHeadBy(_, \forall { _:KoreSort } ( _:KoreElemVar , _:KorePattern )) => .Set'''
+
+[[mutation]]
+id = "t493-same-head-spine-read"
+misunderstanding = '''KRULES (kore.k section 3, sameHeadBy and rule [t493-same-head-first-operand]; DEEPREVIEW K128, K11-02 (3)): every operand of every \and and the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \and(E, \equals(k(a), k(b))) or \implies(P, \implies(Q, \equals(..))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise and an \and whose first operand is the \equals, nothing else. The edit reads a nested \implies again and every \and operand. Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)'''
+  replace = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+    => sameHeadEq(At, spineHead(A), spineHead(B))'''
+  replace = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, Ps:KorePatterns) ))
+    => sameHeadBy(At, P) |Set sameHeadBy(At, \and { S } ( Ps ))'''
+
+[[mutation]]
+id = "t407-cycle-member-on-cycle-parted"
+misunderstanding = '''KRULES (kore.k section 4b, rule [t407-overload-equal-cycle-member]; DEEPREVIEW K129): t407's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at a result sort S on a subsort cycle, so a member of a closed, clean family there is read free in the cycle reader. Against kk:t407-overload-uncovered's overload-equal statement ("nor with inj{S',S}(v) for S' below S, S not below or equal to S', and S not SortK"): some S' below S with S at or below S' exists exactly where S is on a cycle, and there the statement parts the member from no injection, so y = Q(a, y) may hold at an injection's element. The edit drops notBool subBelow(S, S). Killer: none written; no control writes a subsort cycle beside a closed family (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''.KoreSorts) andBool notBool subBelow(S, S) in Fu
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
+  replace = '''.KoreSorts)
+                        andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
+
+[[mutation]]
+id = "t818-every-equation-in-class"
+misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-sides-only]; DEEPREVIEW K131, K07-01): every written equation, anywhere or not, joins R(F) and the unbounded-side test, so kompile's projection equation project:S(X0) = K at an anywhere symbol's result sort leaves R(F) unbounded and no pair is recorded. Against kk:t818-kore-anywhere-apart (7): R is built through the anywhere equations' side roots, and only an anywhere equation's unbounded side leaves the classes unbounded; the default (congruence-apart, one sentence per pair, (5)) states the pairs the anywhere congruence does not relate apart, and a pair another sentence would equate leaves the text no model. The edit reads every stated sentence again. Killer: none written; no control holds an anywhere symbol beside a projection equation at its sort (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
+    => anySentence(closedSen(P), true, At) anySidesOf(L, At)
+    requires hasNamed(As, #token("anywhere", "KoreId"))'''
+  replace = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
+    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)'''
+
+[[mutation]]
+id = "t818-premise-symbols-bound"
+misunderstanding = '''KRULES (kore.k section 3, anySideBound, rule [t818-two-roots-bound]; DEEPREVIEW K131, K07-01): an anywhere equation applying a member of R(F) below its roots or in its premise bounds nothing, so at t818's own text (seq in the premise \in(X0, seq(S1, S2)) and below the right side's root) no pair is recorded for seq. Against kk:t818-kore-anywhere-apart (7) ("Two terms whose R are disjoint are apart under congruence-apart, whatever the functions below the sides' roots compute") and its congruence-apart answer: seq(skip, brk) shares no element with brk, with skip or with seq(brk, skip). The edit restores the test of the symbols below the roots and in the premise. Killer: none written; t818's text has no rewrite axiom, and no control asks the pair at a step (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, _, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF)
+  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, _, _, _) => true'''
+  replace = '''  rule anySideBound(anyNoRoot, anyRoot(H:KoreSymbolId), S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule anySideBound(anyRoot(H:KoreSymbolId), anyNoRoot, S:KoreSort, Hs, R, SF:KoreSort) => notBool H in R andBool notBool anySortAt(S, SF) andBool intersectSet(Hs, R) ==K .Set
+  rule [t818-two-roots-bound]: anySideBound(anyRoot(_), anyRoot(_), _, Hs, R, _) => intersectSet(Hs, R) ==K .Set'''
+
+[[mutation]]
+id = "t818-declaration-key-read"
+misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-key] and t818Partner; DEEPREVIEW K131, K07-02): t818's pairs are keyed on the declaration's anywhere{}(): F is keyed only where its declaration carries it, and a constructor C whose declaration carries it is no partner. Against kk:t818-kore-anywhere-apart's [default] reason and congruence-apart statement (the convention is keyed on the axiom attribute anywhere{}() and on a left-side head with neither function{}() nor constructor{}(); "The declaration's anywhere{}() still states nothing") and (4) (the text means the same with the declaration attribute removed). The edit restores the declaration tests. Killer: none; at c5787's text without the declaration attribute the equation stays unread (anyPremise's slice limit), so the fixed kore.k still answers the gate's ticket there (KRULES; listed as missing). [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires notBool fnAttr(At, F) andBool notBool symHas(At, F, #token("constructor", "KoreId"))'''
+  replace = '''    requires symHas(At, F, #token("anywhere", "KoreId")) andBool notBool fnAttr(At, F)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+       andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu'''
+  replace = '''    => C =/=K F andBool symHas(At, C, #token("constructor", "KoreId")) andBool notBool fnAttr(At, C)
+       andBool notBool symHas(At, C, #token("anywhere", "KoreId"))
+       andBool notBool equatedSym(C) in Fu andBool notBool overloadNamed(C) in Fu'''
