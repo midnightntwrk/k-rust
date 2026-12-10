@@ -516,6 +516,23 @@ pub(crate) enum HitCell {
 pub(crate) struct AskingSession<'s, 't> {
     then: &'s mut QueryThen<'t>,
     walk: bool,
+    floor: QueryFloor<'s>,
+}
+
+/// Over what a query that asks cells for a command ([`query_cells`]) takes the floor `P_max` of
+/// its chain runs' bound of polls ([`ChainWork::derived`]), which the document it passes to
+/// `then` states (`poll_floor`, `poll_floor_over`).
+#[derive(Clone, Copy)]
+pub(crate) enum QueryFloor<'a> {
+    /// Its own programs', named as `run`'s document names it (`corpus` or `selection`).
+    Own(&'static str),
+    /// The corpus's (`run --poll-floor corpus` on a selection): its own programs' and those of
+    /// the corpus it leaves out, the latter read from their stored result records alone
+    /// ([`crate::results::stored_rows`]) before any baseline runs; the query is refused, naming
+    /// them, where a record is absent.
+    Corpus(&'a FlowManifest),
+    /// `run --poll-floor N`.
+    Given(u64),
 }
 
 /// What [`query_session`] calls once the query's document is built: the document, whether the
@@ -655,7 +672,11 @@ pub(crate) fn query_session(
         recorded,
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
-        Some(AskingSession { then, walk: true }),
+        Some(AskingSession {
+            then,
+            walk: true,
+            floor: QueryFloor::Own("corpus"),
+        }),
     );
     (named(named_manifest, document), ok)
 }
@@ -671,6 +692,7 @@ pub(crate) fn query_cells(
     manifest: &FlowManifest,
     list: &PatternList,
     cache: Option<&Path>,
+    floor: QueryFloor<'_>,
     then: &mut QueryThen<'_>,
 ) -> (Value, bool) {
     let options = QueryOptions {
@@ -685,7 +707,11 @@ pub(crate) fn query_cells(
         &BTreeMap::new(),
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
-        Some(AskingSession { then, walk: false }),
+        Some(AskingSession {
+            then,
+            walk: false,
+            floor,
+        }),
     )
 }
 
@@ -701,6 +727,9 @@ fn query_unnamed(
     // Whether the claims and the obligations' walk are asked: always, but for a session that asks
     // pairs of its own (`query_cells`).
     let walk = session.as_ref().is_none_or(|session| session.walk);
+    let floor = session
+        .as_ref()
+        .map_or(QueryFloor::Own("corpus"), |session| session.floor);
     let then = session.map(|session| session.then);
     if let Err(error) = list.check_programs(manifest) {
         return (pattern_list_refused(&error), false);
@@ -724,6 +753,30 @@ fn query_unnamed(
             record.refusal = Some(runner_refusal(e));
             return (refused_document(&record), false);
         }
+    };
+    // `QueryFloor::Corpus`: the left-out programs' polls, from their stored records alone, before
+    // any baseline of this query runs (the corpus's verification programs, as its floor is).
+    let left_out_floor = match floor {
+        QueryFloor::Corpus(corpus) => {
+            let left_out = corpus
+                .programs
+                .iter()
+                .filter(|program| {
+                    program.scope.includes_verification()
+                        && !manifest.programs.iter().any(|own| own.id == program.id)
+                })
+                .collect::<Vec<_>>();
+            match crate::results::stored_rows(&spec, corpus, &mut inputs, &runner, &cache, &left_out)
+            {
+                Ok(rows) => rows.iter().filter_map(baseline_polls).max(),
+                Err(absent) => {
+                    let mut document = refused_document(&record);
+                    document["poll_floor"] = crate::search::floor_refusal(&absent);
+                    return (document, false);
+                }
+            }
+        }
+        QueryFloor::Own(_) | QueryFloor::Given(_) => None,
     };
     let update = update_results(
         &spec,
@@ -802,6 +855,12 @@ fn query_unnamed(
             poll_floor(&update.rows),
             update.rows.iter().any(|row| row.clock_stopped),
         )
+    };
+    // The floor `QueryFloor` states, and over what it was taken.
+    let (query_poll_floor, poll_floor_over) = match floor {
+        QueryFloor::Own(over) => (query_poll_floor, over),
+        QueryFloor::Corpus(_) => (query_poll_floor.max(left_out_floor), "corpus"),
+        QueryFloor::Given(polls) => (Some(polls), "given"),
     };
     let context = Context {
         manifest,
@@ -1004,6 +1063,9 @@ fn query_unnamed(
     document["data"] = spec.data.value();
     document["obligations"] = json!(obligations);
     document["full"] = json!(options.full);
+    // The floor of every chain run's bound of polls, and over what it was taken.
+    document["poll_floor"] = json!(context.poll_floor);
+    document["poll_floor_over"] = json!(poll_floor_over);
     document["explanations"] = json!({
         "enabled": !options.no_explain,
         "asked": explain_accounting["asked"],

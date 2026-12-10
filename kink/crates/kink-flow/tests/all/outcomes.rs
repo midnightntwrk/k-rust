@@ -133,6 +133,7 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),

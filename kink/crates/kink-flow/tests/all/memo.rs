@@ -168,6 +168,7 @@ fn search_jobs(
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
