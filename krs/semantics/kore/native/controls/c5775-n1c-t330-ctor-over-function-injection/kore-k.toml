@@ -18,30 +18,33 @@
 #   capN(X0) = inj{N, Gas}(z) (the K rule cap(z) => z). A harness: top at (Gas) : Top and fin, written one
 #   value, top one way and apart from fin. One rewrite axiom top(inj{N, Gas}(z())) => fin. The start is
 #   top(capGas(inj{N, Gas}(z()))).
-#   The point is kk:t330-ovl-fun-ctor's: whether capGas, a constructor production overloading the
-#   function capN, takes capN's value at the arguments capN covers. inj{N, Gas}(z) is covered.
-#   - Under t330's overload-equal the restriction holds: capGas(inj(z)) is capN(z), which capN's equation
-#     makes inj(z) (kk:t11-eq-applies). capGas's written sentences hold beside it: capGas one-to-one, and
-#     apart from inf (inj(z) is no inf: inf is a constructor of Gas and N is below Gas,
-#     kk:t401-inj-ctor-distinct). The rule's left side top(inj(z)) is then the state, top one way, and
-#     the state steps to fin, which no left side holds, final (kk:t06-final-configuration): {fin}.
-#   - Under t330's distinct capGas builds terms of its own at every argument: capGas(inj(z)) is not
-#     inj(z) (t330's distinct, after kk:t197-overload-ctor#distinct: distinct from the injections into
-#     its sort). The written overload axiom and capN's equation make capGas(inj(z)) the set inj(z), which
-#     has an element (z's one-value sentence, inj one-to-one, kk:t399-inj-coherence-convention): no model,
-#     which is no list of finals.
-#   The strict end. The readings part the end, so it is open on kk:t330-ovl-fun-ctor. kk:t197-overload-ctor
-#   and kk:t407-overload-uncovered speak of a family of constructor productions; a family whose more
-#   specific production is a function is t330's point (t330 [ruling] (3)). The default end, under row
-#   constructor-overloading-function's decided overload-equal, is {fin}.
-#   What this control tells. A reading under which capGas(inj(z)) is a term of its own leaves the rule
-#   unapplied (or the text without a model); the default steps.
+#   The shape is kk:t331-ovl-fun-lhs's (settled): capN's value at the covered argument z is an
+#   injected element of Gas, no term of a constructor production of Gas, so the overload restriction
+#   opposes no constructor sentence, and both hold (t331 [ruling] (2)). It is not
+#   kk:t330-ovl-fun-ctor's point, which t330 (3) places where the restriction and the constructor's
+#   sentences cannot both hold (DEEPREVIEW K133, C027a-02; N1WIT, 2026-12-11).
+#   - The overload axiom and capN's equation are written, and a written axiom holds at every valuation
+#     whatever reading the K source's overload convention takes (t330 [ruling.kore]; k-rust-a8,
+#     2026-12-03): capGas(inj(z)) is capN(z), which capN's equation makes inj(z) (kk:t11-eq-applies).
+#     capGas's written sentences hold beside it: capGas one-to-one, and apart from inf (inj(z) is no inf:
+#     inf is a constructor of Gas and N is below Gas, kk:t401-inj-ctor-distinct). The model of t331's
+#     statement, with top and fin added, satisfies every sentence of the text.
+#   - The rule's left side top(inj(z)) is then the state, top one way, and the state steps to fin, which
+#     no left side holds, final (kk:t06-final-configuration): {fin}.
+#   No reading of t330 moves this end: overload-equal holds the written overload axiom, and distinct
+#   removes no written sentence (t330's distinct speaks of the K source's convention, and nothing in it
+#   states capGas apart from the injections into Gas: kk:t197-overload-ctor#distinct states only that
+#   two members of a family build different terms). Until N1WIT this argument read distinct as such an
+#   apartness and named t330 in the strict open set and its parameter in the default end's defaults.
+#   What this control tells. kore.k reads the written overload equality (rule t330-overload-equal-read)
+#   and steps; mutation t330-distinct-taken, which reads the written overload axiom as no sentence,
+#   leaves the rule unapplied.
 #   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 #   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects fin.
 #   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
 #   A rewrite axiom's right side writes the fin term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
 #   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
-#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the id named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]

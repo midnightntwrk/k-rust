@@ -1,0 +1,24 @@
+[]
+module C5803-N1WIT-T427-OUT-OF-RANGE-LITERAL
+  sort SortS{} []
+  // MInt at a sort parameter, by its sort hook, as kompile 7.1.337 writes it
+  // (cases/c1341-mint-result-width, definition.kompile-7.1.337-haskell.kore:5554)
+  hooked-sort SortMInt{SortS0} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the width sort of MInt{8}, whose name and nat both write 8, as kompile writes a width sort
+  // (c1341's text, 7446, at 64)
+  sort Sort8{} [nat{}("8")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortMInt{Sort8{}}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortMInt{Sort8{}}), Lblc{}(Y0:SortMInt{Sort8{}})), Lblc{}(\and{SortMInt{Sort8{}}} (X0:SortMInt{Sort8{}}, Y0:SortMInt{Sort8{}}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(Y0:SortMInt{Sort8{}}))) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortMInt{Sort8{}}, Lblc{}(X0:SortMInt{Sort8{}})), \bottom{SortS{}}()) [constructor{}()]
+  // rule go => c(#token("300p8", "MInt{8}")), in kompile's form of a rewrite axiom (c1341's
+  // kore.txt:243-248, without the cells); kompile writes the token's string as the \dv's
+  // (DEEPREVIEW Q5, at "5p8" and MInt{64})
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(), \top{SortS{}}()),
+      \and{SortS{}} (Lblc{}(\dv{SortMInt{Sort8{}}}("300p8")), \top{SortS{}}()))
+  []
+endmodule []

@@ -8,14 +8,16 @@
 //! of a text it loads out of the theory, recording it. All call [`matching`], so there is one
 //! form and one implementation.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::OnceLock;
 
 use super::alias_expansion::{Aliases, Expansion, Stop};
 use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
 use super::query::{
-    attribute, attribute_string, cell_collection_instance_sort, cell_collection_sort,
-    library_set_sort,
+    CellCollectionHook, attribute, attribute_string, cell_collection_instance_sort,
+    cell_collection_parts, cell_collection_sort, library_set_sort,
 };
+use super::unit_law::{UnitShape, unit_shape};
 
 /// An erratum a sentence can match.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -30,7 +32,8 @@ pub enum Erratum {
     /// declaration carries `unit{}(e())`. K's text states the unit law of `c` with `e`
     /// ([ruling]), and the law makes each such axiom false in every model of the K text
     /// ([ruling.kore] (3)): `c(e(), e())` is `e()`, so `c` shares an element with `e`, and
-    /// `c(x, e())` and `c(e(), x)` are both `x`, so `c` is not one way.
+    /// `c(x, e())` and `c(e(), x)` are both `x`, so `c` is not one way. Not at a declaration of
+    /// a (2) (i) shape, where the attribute states no law (k-rust-a8, 2026-12-11).
     T100,
     /// kk:t446-cell-collection-nojunk-erratum, [ruling.kore] (1): the one-step no-junk sentence
     /// `\or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)), \bottom{Y}())` at the sort `Y` of a `Set`, `Map`
@@ -72,7 +75,8 @@ impl Erratum {
 /// unconditional (nothing around the `\not` or the `\implies`), its variables pairwise different
 /// element variables, matched up to their renaming. `c` is a symbol whose one declaration, a
 /// symbol or hooked-symbol sentence without sort parameters, carries `unit{}(e())` with `e` a
-/// symbol applied to no argument. Every symbol of the form is applied with no sort arguments, as
+/// symbol applied to no argument, and is of no shape (2) (i) places, where the attribute states
+/// no law and the errata's ground is gone (`carries_unit`). Every symbol of the form is applied with no sort arguments, as
 /// the ruling writes it. In (a) the conjunct headed by `c` may be either one; when both carry a
 /// unit, the sentence matches all the same. In (b) the inner conjunctions pair the arguments in
 /// the order the outer one pairs the applications: exchanging the outer conjuncts and every inner
@@ -202,6 +206,46 @@ fn idempotent_set_concatenation(declarations: &Declarations<'_>, sentence: &Sent
     set_concatenation_idempotency(declarations, sentence).is_some_and(|result_name| {
         library_set_sort(definition, result_name) && !cell_collection_sort(definition, result_name)
     })
+}
+
+/// A held-open sentence: a written sentence whose truth rests on an open point, so that a text that
+/// writes it is read with it held out of its theory, under the id of the entry that holds it open,
+/// each reading adding back what it states (NORTH-STAR, Held-open sentences). It is no erratum: K's
+/// text is not settled as not stating it. It is matched by its exact form, as an erratum is.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum HeldOpen {
+    /// kk:t207-hook-result-sort [ruling.kore] (3), its first form: [`Erratum::T35`]'s form at a
+    /// `SET.Set` cell collection's sort, `axiom{R} \equals{S, R}(f(K:S, K:S), K:S)`, `f` declared
+    /// with `hook{}("SET.concat")` at `(S, S) : S`, `S` declared with `hook{}("SET.Set")` and
+    /// passing kk:t405-hook-attribute [ruling.kore] (5)'s reader's test of a cell collection's
+    /// sort. Whether K's text states it is t207 (5)'s open point: under dedup it holds, under
+    /// hook-carries it is false, under rest unstated. (3)'s second form, the same sentence at a
+    /// signature of t207's (7) (S passing neither t405 (2)'s test for `SET.concat` nor the first
+    /// form's), is held open by t207 too and is not read here yet.
+    T207CellSetIdempotence,
+}
+
+impl HeldOpen {
+    /// The id of the entry that holds the sentence open.
+    #[must_use]
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::T207CellSetIdempotence => "kk:t207-hook-result-sort",
+        }
+    }
+}
+
+/// The held-open sentence `sentence` of `declarations`' definition is, if it is one, read as its
+/// aliases expand it as the errata are (t207 (3): "as kk:t100-ctor-unit [ruling.kore] (4) reads
+/// its own form"). A sentence of this form matches no erratum ([`Erratum::T35`]'s form leaves the
+/// cell collection's sort out), so a reader that holds out the errata and this holds out each
+/// sentence once. kore.k reads it at its rule `t207-held-open-cell-set-idem`.
+#[must_use]
+pub fn held_open(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<HeldOpen> {
+    let name = set_concatenation_idempotency(declarations, sentence)?;
+    cell_collection_parts(declarations.definition, name)
+        .is_some_and(|parts| parts.hook == CellCollectionHook::Set && parts.passes())
+        .then_some(HeldOpen::T207CellSetIdempotence)
 }
 
 /// The name of the result sort `S` of `f` when `sentence` is [`Erratum::T35`]'s form in everything
@@ -376,13 +420,20 @@ pub type Declaration<'a> = (&'a Symbol, &'a Sort, &'a Attributes);
 /// from it.
 pub struct Declarations<'a> {
     definition: &'a Definition,
-    /// Each declared name with its one declaration, or `None` when it is declared more than
-    /// once; absent when the definition is scanned at each question instead.
-    index: Option<HashMap<&'a str, Option<Declaration<'a>>>>,
+    /// Each declared name with its one declaration and its argument sorts, or `None` when it is
+    /// declared more than once; absent when the definition is scanned at each question instead.
+    index: Option<HashMap<&'a str, Option<(Declaration<'a>, &'a [Sort])>>>,
     /// The aliases the definition declares, through which each sentence is matched. An alias's
     /// name is unique in a valid definition (kore-syntax.md, definition condition 3), so those of
     /// the whole definition are those of any module's scope.
     aliases: Aliases<'a>,
+    /// The written subsort relation of the definition, closed under transitivity, computed at
+    /// its first question ([`Declarations::below`]).
+    subsorts: OnceLock<BTreeMap<&'a Sort, BTreeSet<&'a Sort>>>,
+    /// The modules whose subsort axioms the relation is read from: a reader of one module's
+    /// theory reads the axioms of its scope (kore.k reads them over $MODULE's), set by
+    /// [`Declarations::with_subsort_scope`]; `None` reads every module's.
+    subsort_scope: Option<BTreeSet<String>>,
 }
 
 impl<'a> Declarations<'a> {
@@ -391,17 +442,33 @@ impl<'a> Declarations<'a> {
     #[must_use]
     pub fn indexed(definition: &'a Definition) -> Self {
         let mut index = HashMap::new();
-        for (symbol, result_sort, attributes) in declarations_of(definition) {
+        for (declaration, arguments) in declarations_with_arguments(definition) {
             index
-                .entry(symbol.name.as_str())
-                .and_modify(|declaration| *declaration = None)
-                .or_insert(Some((symbol, result_sort, attributes)));
+                .entry(declaration.0.name.as_str())
+                .and_modify(|declared| *declared = None)
+                .or_insert(Some((declaration, arguments)));
         }
         Self {
             definition,
             index: Some(index),
             aliases: Aliases::declared_in(&definition.modules),
+            subsorts: OnceLock::new(),
+            subsort_scope: None,
         }
+    }
+
+    /// The same declarations, with the subsort relation read from the subsort axioms of the
+    /// modules `scope` names alone: those of the module whose theory is read and of every module
+    /// it imports, transitively. A sentence's errata and t100 (2)'s shapes are then read as that
+    /// module's theory reads them.
+    #[must_use]
+    pub fn with_subsort_scope<S: Into<String>>(
+        mut self,
+        scope: impl IntoIterator<Item = S>,
+    ) -> Self {
+        self.subsort_scope = Some(scope.into_iter().map(Into::into).collect());
+        self.subsorts = OnceLock::new();
+        self
     }
 
     /// The declarations of `definition`, scanned at each question: for one sentence.
@@ -411,6 +478,8 @@ impl<'a> Declarations<'a> {
             definition,
             index: None,
             aliases: Aliases::declared_in(&definition.modules),
+            subsorts: OnceLock::new(),
+            subsort_scope: None,
         }
     }
 
@@ -423,16 +492,83 @@ impl<'a> Declarations<'a> {
     /// The one declaration of the symbol `name`, if it is declared exactly once.
     #[must_use]
     pub fn sole(&self, name: &str) -> Option<Declaration<'a>> {
+        self.sole_with_arguments(name)
+            .map(|(declaration, _)| declaration)
+    }
+
+    /// [`Declarations::sole`], with the declaration's argument sorts.
+    #[must_use]
+    pub fn sole_with_arguments(&self, name: &str) -> Option<(Declaration<'a>, &'a [Sort])> {
         if let Some(index) = &self.index {
             return index.get(name).copied().flatten();
         }
-        let mut found = declarations_of(self.definition).filter(|(symbol, ..)| symbol.name == name);
+        let mut found = declarations_with_arguments(self.definition)
+            .filter(|((symbol, ..), _)| symbol.name == name);
         let first = found.next()?;
         found.next().is_none().then_some(first)
     }
+
+    /// Whether `sub` is below `sup` in the definition's written subsort relation: the pairs
+    /// `(A, B)` for which an axiom of the definition carries `subsort{A, B}()`, closed under
+    /// transitivity (kk:t399-inj-coherence-convention [ruling] (3), [ruling.kore] (4)). The
+    /// relation is the whole definition's, as the declarations are (each symbol's one
+    /// declaration in any module): a reader of one module's theory reads that module's scope,
+    /// and a text that writes a subsort axiom in a module its main module does not import is no
+    /// text a reader here tells apart.
+    #[must_use]
+    pub fn below(&self, sub: &Sort, sup: &Sort) -> bool {
+        self.subsorts
+            .get_or_init(|| subsort_closure(self.definition, self.subsort_scope.as_ref()))
+            .get(sup)
+            .is_some_and(|below| below.contains(sub))
+    }
 }
 
-fn declarations_of(definition: &Definition) -> impl Iterator<Item = Declaration<'_>> {
+/// The written subsort relation of `definition`, closed under transitivity: for each sort, the
+/// sorts below it.
+fn subsort_closure<'d>(
+    definition: &'d Definition,
+    scope: Option<&BTreeSet<String>>,
+) -> BTreeMap<&'d Sort, BTreeSet<&'d Sort>> {
+    let mut written: BTreeMap<&Sort, BTreeSet<&Sort>> = BTreeMap::new();
+    for sentence in definition
+        .modules
+        .iter()
+        .filter(|module| scope.is_none_or(|scope| scope.contains(&module.name)))
+        .flat_map(|module| &module.sentences)
+    {
+        let Sentence::Axiom { attributes, .. } = sentence else {
+            continue;
+        };
+        for pair in &attributes.0 {
+            if let Pattern::Application { symbol, .. } = pair
+                && symbol.name == "subsort"
+                && let [sub, sup] = symbol.sort_parameters.as_slice()
+            {
+                written.entry(sup).or_default().insert(sub);
+            }
+        }
+    }
+    written
+        .keys()
+        .map(|&sup| {
+            let mut seen: BTreeSet<&Sort> = BTreeSet::new();
+            let mut work: Vec<&Sort> = written[sup].iter().copied().collect();
+            while let Some(sub) = work.pop() {
+                if seen.insert(sub)
+                    && let Some(next) = written.get(sub)
+                {
+                    work.extend(next.iter().copied());
+                }
+            }
+            (sup, seen)
+        })
+        .collect()
+}
+
+fn declarations_with_arguments(
+    definition: &Definition,
+) -> impl Iterator<Item = (Declaration<'_>, &[Sort])> {
     definition
         .modules
         .iter()
@@ -440,10 +576,11 @@ fn declarations_of(definition: &Definition) -> impl Iterator<Item = Declaration<
         .filter_map(|sentence| match sentence {
             Sentence::SymbolDeclaration {
                 symbol,
+                argument_sorts,
                 result_sort,
                 attributes,
                 ..
-            } => Some((symbol, result_sort, attributes)),
+            } => Some(((symbol, result_sort, attributes), argument_sorts.as_slice())),
             _ => None,
         })
 }
@@ -456,7 +593,8 @@ fn unit_no_confusion(declarations: &Declarations<'_>, sentence: &Sentence) -> bo
 
 /// Whether `sentence` is [`Erratum::T100`]'s form in everything but the axiom's sort
 /// parameters, of which it has at least one. The erratum's form writes `axiom{}`, so such a
-/// sentence is not the erratum; what it states beside the unit law is the named silence
+/// sentence is not the erratum; kk:t833-erratum-parametric-variant rules what it states, its
+/// pattern ((2), (3); [`super::stated_facts::variant_fact`]), and the backend's load passes it at
 /// [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`](super::silence::Silence).
 #[must_use]
 pub fn unit_no_confusion_under_sort_parameters(
@@ -580,15 +718,26 @@ fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool
 }
 
 /// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
-/// a symbol applied to no argument, declared in the text or not: kk:t100-ctor-unit [ruling.kore]
-/// (4)'s condition is the attribute's form, "for any e", and no entry excepts an `e` declared
-/// nowhere (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, K005). Whether the attribute states the
-/// unit law is (2)'s question, not this one.
+/// a symbol applied to no argument, at a declaration of no shape kk:t100-ctor-unit
+/// [ruling.kore] (2) (i) places ([`UnitShape::Void`]).
+///
+/// (4)'s condition is the attribute's form, "for any e". The errata's stated ground is the
+/// unit law, though ((4): "It states the unit law ([ruling]), with which each is false in every
+/// model of the K text"): at a (2) (i) shape no form of the law is a well-sorted sentence, the
+/// attribute states nothing, and the no-confusion axioms kompile writes contradict nothing, so
+/// they stand as the facts they state (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS2: t100 (4)'s
+/// errata apply only at (2)'s form and (2) (ii) shapes). The shape is told by (i)'s sufficient
+/// condition, as kore.k's `t100-unit-shape-no-form` tells it ([`unit_shape`]). An `e` declared
+/// nowhere is a (2) (i) shape too (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing
+/// K005 of BOUNDALIAS): no sentence applies an undeclared symbol, so no form of the law can be
+/// written, and such a unit marks nothing at (4).
 fn carries_unit(declarations: &Declarations<'_>, symbol: &Symbol) -> bool {
     let Some((declared, _, attributes)) = declarations.sole(&symbol.name) else {
         return false;
     };
-    declared.sort_parameters.is_empty() && attributes.0.iter().any(|attribute| match attribute {
+    declared.sort_parameters.is_empty()
+        && unit_shape(declarations, &symbol.name) != Some(UnitShape::Void)
+        && attributes.0.iter().any(|attribute| match attribute {
         Pattern::Application {
             symbol: key,
             arguments,

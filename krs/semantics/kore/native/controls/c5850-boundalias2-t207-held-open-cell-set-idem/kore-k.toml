@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5850-boundalias2-t207-held-open-cell-set-idem.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c230-collslice-t207-cell-set-shared's, with the idempotency axiom of the
+#   cell collection's concatenation written beside it, as kompile writes one for a concatenation that
+#   carries idem{}() (t261-cell-nojunk-finite/kore.txt:146): axiom{R} \equals{XS, R}(xconcat(K:XS, K:XS),
+#   K:XS), carrying idem{}(). The start is c230's, xs(xconcat(xitem(x(1)), xitem(x(01)))).
+#   The signatures, as at c230. XS fails kk:t405-hook-attribute [ruling.kore] (2)'s test (xitem is
+#   declared at (XCell), not (SortKItem{})) and passes its (5)'s reader's test of a cell collection's
+#   sort, through xs and x, each declared with cell{}(). So xunit, xitem and xconcat are the collection's
+#   unit, element and concatenation, and the values of XS are the finite collections of instances.
+#   The axiom is the held-open sentence. kk:t207-hook-result-sort [ruling.kore] (3), its first form: an
+#   axiom axiom{R} \equals{S, R}(f(K:S, K:S), K:S), unconditional, up to renaming R and K, f declared with
+#   hook{}("SET.concat") at (S, S) : S, S declared with hook{}("SET.Set") and passing (5)'s reader's test
+#   of a cell collection's sort; the axiom's own attributes, idem{}() included, are not part of the
+#   match. Here f is xconcat and S is XS. It is no erratum: kk:t35-set-concat-overlap [ruling.kore] (4)'s
+#   form requires S to pass (2)'s test, which XS fails, and leaves out a cell collection's sort by name.
+#   Whether K's text states the sentence is t207 (5)'s open point, so it is held out of the text's
+#   theory under t207's name, and each reading adds back what it states: dedup adds it (it holds of
+#   dedup's union at every K), hook-carries and rest do not (t207 [ruling.kore] (3), "No reading removes
+#   it"). The theory read is c230's under each reading.
+#   The value, as at c230. x(1) and x(01) are one element (one integer, two literals; functional{}() on
+#   x). The two operands of xconcat are collections with an instance in common, t207 (5)'s point, which
+#   the registry decides by hook-at-declared-sort, default hook-carries (native/DEFAULTS.toml). Under
+#   hook-carries the concatenation of two collections sharing an instance has no value
+#   (t207 [ruling.kore] (2)), the held-open sentence is not added back, and xs at an argument with no
+#   value has none (kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the
+#   empty set (kk:t07-undefined-initial-term).
+#   What it tells apart. A reader that keeps the held-open sentence in the theory under hook-carries
+#   holds it beside the hook's nilpotence: at K = xitem(x(1)), which has a value, xconcat(K, K) has
+#   none while K has one, so the sentence is false there and the text has no model; and a run that
+#   reads the sentence as an equation of xconcat evaluates the start's concatenation to xitem(x(1)), and
+#   the start to xs(xitem(x(1))), dedup's end at c230. kore.k's rule t207-held-open-cell-set-idem holds it
+#   out, as the Rust errata matcher's held_open does (BOUNDALIAS2); before this control no control text
+#   wrote the sentence, so the errata differential compared neither side's reading of it.
+#   The strict end. dedup and rest move the end as at c230, so the strict end is open on
+#   kk:t207-hook-result-sort, and the default end {} follows from the registry's decided reading.
+
+[inputs]
+DEF = { "$file" = "c5850-boundalias2-t207-held-open-cell-set-idem.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5850-BOUNDALIAS2-T207-HELD-OPEN-CELL-SET-IDEM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

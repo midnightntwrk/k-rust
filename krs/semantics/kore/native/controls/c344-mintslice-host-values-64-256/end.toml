@@ -6,8 +6,7 @@ module = "C344-MINTSLICE-HOST-VALUES-64-256"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
-The added one-value axioms are of the total MINT operations at elements; a literal that denotes
-nothing under t427's no-value still gives them none, so the readings part as below (KSHAPE2).
+The added one-value axioms are of the total MINT operations at elements (KSHAPE2).
 The text: a sort M{W} declared with hook{}("MINT.MInt"), sorts SixtyFour and TwoFiftySix with no
 attribute, a sort N declared with hook{}("INT.Int") and a sort B with hook{}("BOOL.Bool"); at the
 instance M{TwoFiftySix}, and (MINT.and) at (M{TwoFiftySix}, M{TwoFiftySix}) : M{TwoFiftySix}, bw
@@ -29,10 +28,11 @@ literal's, literals of two suffixes at one sort).
 The literals (kk:t427-mint-literal-width (2), (3)): an Int literal, p or P, the width's digits.
 12p256, 10p256, 0p64, 200p64, 7p64 and +300p64 have 0 <= v < 2^(N-1): the machine integer of that
 value under both readings (t427 (2)); 007P256 is 7 at width 256. -1p64, 18446744073709551615p64 (2^64
-- 1) and the p256 literal of 2^256 - 1 are each out of range under one account of "value": t427's
-point, decided by the registry (parameter mint-literal-out-of-range, default residue), the machine
-integer whose unsigned value is v modulo 2^N: the 64 one-bits for the first two, the 256 one-bits
-for the third.
+- 1) and the p256 literal of 2^256 - 1 each have -2^(N-1) <= v < 2^N, half-range literals, which
+t427 (9) leaves to another entry and which are not t427's out-of-range point (its (5), v < -2^(N-1)
+or v >= 2^N). kk:t810-mint-carrier (settled, d2fe22cba4) names each, under every reading of t427:
+the machine integer whose signed or unsigned reading is v, the 64 one-bits for the first two, the
+256 one-bits for the third (DEEPREVIEW K105, C013a-03; N1WIT, 2026-12-11).
 The values, each from its operation's sentence (domains.md:2903-2915, 2975-2997, 3024-3041):
 - 12p256 &MInt 10p256: the bitwise and, 8 at width 256;
 - MInt2Unsigned(-1p64): the unsigned reading of the 64 one-bits, 18446744073709551615;
@@ -46,8 +46,8 @@ Each value is written in its one spelling: an MInt as "<unsigned>p<width>", an I
 a Bool as true or false.
 The step. go is go's left side, and the result c(..) denotes one element by c's one-value axiom, so
 go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
-element by the apart axiom, so it is final (kk:t06-final-configuration). The end rests on t427's
-decided default; under t427's no-value -1p64 and the two all-ones literals would denote nothing.
+element by the apart axiom, so it is final (kk:t06-final-configuration). No literal of the text is
+at t427's point, so the end rests on no reading of it.
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
@@ -55,12 +55,12 @@ A rewrite axiom's right side writes the c term of the end above, at the top or t
 Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
 So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
-The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: mint-literal-out-of-range's entry kk:t427-mint-literal-width, whose readings part the end (the argument above: the out-of-range literals are each out of range under one account of "value"), joins the open set, as ENDCHECK converted c118 and c187.
+The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moved them to [default_end], with t427 in the open set. N1WIT (2026-12-11, DEEPREVIEW K105) takes t427 and mint-literal-out-of-range out again: the literals the strict block's defaults rested on are half-range, which kk:t810-mint-carrier names under every reading of t427 (above); the old defaults rested on the registry row's reason ("That also settles the half-range literals"), which predates t810.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t427-mint-literal-width", "kk:t493-injective-attribute-alone"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-finals = ['''Lblc{}(\dv{SortM{SortTwoFiftySix{}}}("8p256"), \dv{SortN{}}("18446744073709551615"), \dv{SortN{}}("-1"), \dv{SortN{}}("256"), \dv{SortN{}}("-1"), \dv{SortB{}}("true"), \dv{SortM{SortSixtyFour{}}}("28p64"), \dv{SortM{SortSixtyFour{}}}("300p64"))''']
-defaults = { mint-literal-out-of-range = "residue", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals =['''Lblc{}(\dv{SortM{SortTwoFiftySix{}}}("8p256"), \dv{SortN{}}("18446744073709551615"), \dv{SortN{}}("-1"), \dv{SortN{}}("256"), \dv{SortN{}}("-1"), \dv{SortB{}}("true"), \dv{SortM{SortSixtyFour{}}}("28p64"), \dv{SortM{SortSixtyFour{}}}("300p64"))''']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

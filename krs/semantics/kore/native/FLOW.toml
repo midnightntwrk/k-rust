@@ -1068,7 +1068,9 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # nonzero divisor and none at 0 (rules t31-hook-eq-int-division, t31-hook-eq-int-div-zero-fails), and
 # a polynomial sentence on a grid of d + 1 integers per variable (rule t340-hook-eq-int-degree-bound):
 # c3950 reaches nomodel(kk:t31-int-division, kk:t340-hook-eq-values) and c3951
-# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect).
+# nomodel(kk:t340-hook-eq-values) (krust 48414cea98 krun on mac-worker, answer.ts --expect). Since Q39
+# (k-rust-a8, 2026-12-11) c3950's end is nomodel(kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation):
+# the zero divisor's no model is t836 (c)'s hook form, t31 its premise.
 
 # c3950's shape with quot at INT.tdiv replaced by len at STRING.length (HOOKSUP3): len(S) = plus(len(S), 1)
 # under STRING.length and INT.add is false at every string, so the text has no model
@@ -1340,8 +1342,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # Under the krust pin 48414cea98 (FLOATSUP2) c1565, c4094 and c1002 halt at the host's FLOAT.pow, which
 # that krust does not evaluate (unsupported hook): no answer, not comparable, never does-not-hold; c1565
 # and c4094 hold, and c1002 answers its waiver's -RAT2FLOAT ticket, at a krust pin of 7c1849b94d or later
-# (FLOATPOW, ab32be57b4). c1567 and c1569 answer -RAT2FLOAT, c3937 and c3938 -FLOAT-POINT-UNREAD, as
-# their waivers state. Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
+# (FLOATPOW, ab32be57b4). c1567 and c1569 answered -RAT2FLOAT, and c3937 and c3938 -FLOAT-POINT-UNREAD,
+# as their waivers stated; all four waivers are gone, c3937's and c3938's since FLOATSUP (above: both
+# equal their default ends), c1569's and c1567's since FLOATSUP5 (above and here).
+# Since FLOATSUP5 c1567 and c1310-c1313 have no waiver: kore.k applies
 # FLOAT.rat2float inside the range on its host and writes the rational 0's positive zero in K.
 
 # REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
@@ -2703,7 +2707,7 @@ check = "mutation"
 mutation = "c10reads2-nojunk-onepoint-depth1"
 cites = "kk:t745-propositional-connectives-quantifiers"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and a ticket is never a kill."
+reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes an acceptance (the one-point \\in conjunct looked for at the body's own \\and operands alone), so wherever it changes the answer it turns the head's value into the ticket: a lost value, never a wrong one, and before Q30 a ticket was never a kill. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4872, which tells the mutant apart by its ticket (MUTATIONS.toml), is owed (OWED.toml): where its baseline gives {b} it kills the mutant and this waiver lapses (not run since Q30; DEEPREVIEW K079)."
 
 # FEED1 (2026-12-10, k-rust-a8's ruling: the stops of the deep stall map of the legacy cases at
 # 833ee8f2bc feed minimal controls, each an N3 debt under a waiver, kore.k not changed here).

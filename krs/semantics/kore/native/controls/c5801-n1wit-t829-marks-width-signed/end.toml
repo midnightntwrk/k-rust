@@ -1,0 +1,76 @@
+# The end the native kore.k must give the control c5801-n1wit-t829-marks-width-signed (README.md,
+# "Controls"; N1WIT): written by hand; native/tools/expect.ts writes kore-k.toml beside it.
+module = "C5801-N1WIT-T829-MARKS-WIDTH-SIGNED"
+argument = '''
+N1WIT (2026-12-11): the inside witness of kk:t829-mint-literal-suffix-against-marks.
+The text: Int hooked INT.Int and MInt{S0} hooked MINT.MInt with one sort parameter, as kompile 7.1.337
+writes them (cases/c1341-mint-result-width's text, 5554); Sort64 declared with nat{}("64") (7446);
+Int2MInt hooked MINT.integer and MInt2Signed hooked MINT.svalue, each at {SortWidth}, function,
+functional and total, with its one-value schema (c1341's text, 6667-6680 and 6757-6769; domains.md:2923,
+2926); constructors go, h, c at (Int) and box at (MInt{Sort64}), all of S, with their one-value,
+one-to-one, apart and no-junk axioms; and two rewrite axioms in kompile's form: go =>
+c(MInt2Signed{Sort64}(Int2MInt{Sort64}(255))) and h => box(\dv{SortMInt{Sort64{}}}("5p8")). The second
+is the rule K 7.1.337's kompile writes for rule <k> h => box(#token("5p8", "MInt{64}")) </k>: its
+right side holds that \dv at that sort (DEEPREVIEW Q5; n1/README.md, NO-CONSTRUCT). The start is go.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The instances. A declaration with sort parameters is one symbol per instance
+(kk:t454-sort-parametric-hook-signature (1)); Int2MInt{Sort64} is (Int) : MInt{Sort64} and
+MInt2Signed{Sort64} is (MInt{Sort64}) : Int, each passing t405 [ruling.kore] (2)'s test at its sorts
+(t454 (4), [ruling.kore] (2)), so K's text states MINT.integer and MINT.svalue there.
+The sort's own marks. Sort64's name and its nat{}() each write 64 (kk:t800-mint-kore-width (2)), so
+under every reading of t800's point the marks write 64 (its (4)), and t800 does not bear.
+The literal. 5p8 is MInt's token with value 5 and suffix 8 (kk:t427-mint-literal-width (2), (3)), and
+0 <= 5 < 2^7, so no reading of t427's point bears. It is the one MInt literal of the text, so t427 (4)'s
+case of two suffixes at one sort does not arise. Its suffix differs from the width the sort's marks
+write: that is t829's point, and its readings part the sort's width.
+- marks-width (the registry's decided default, row mint-literal-suffix-against-marks): SortMInt{Sort64}
+  is MInt{64}, and 5p8, a literal of MInt{8}, is no literal of it (t829 (5)). Its string lies outside
+  the sort's literal language, kk:t815-dv-outside-domain's case (a). Under t815's not-valid the text is
+  no valid definition and is refused naming t815. Under t815's no-sentence (the registry's decided
+  default, row dv-outside-domain) the text is valid and the \dv is a pattern of MInt{64} that only the
+  text's own sentences constrain. Every MINT hook at SortMInt{Sort64} is at width 64.
+- literal-width: the literal gives its sort's width wherever it is written, so SortMInt{Sort64} is
+  MInt{8} in this text, and every MINT hook at it is at width 8, the sort's name and nat notwithstanding
+  (t829 (6)).
+The value, by width. kk:t526-int-to-mint (settled): Int2MInt(I) at MInt{N} is the machine integer of N
+bits congruent to I modulo 2^N, the residue. kk:t521-mint-to-int (settled): MInt2Signed of a machine
+integer is its value under the signed, 2's complement reading (kk:t497-mint-bitwise (1)). The hook
+gives each operation's value, one element (kk:t405-hook-attribute (A)).
+- At N = 64: 0 <= 255 < 2^63, so Int2MInt(255) is the machine integer whose signed and unsigned value
+  is 255, and MInt2Signed of it is 255.
+- At N = 8: 2^7 <= 255 < 2^8, so Int2MInt(255) is the machine integer of eight 1 bits (t526 (3): one
+  machine integer has the value 255 under the unsigned reading), and MInt2Signed of it is -1.
+The step. go's one successor is c(MInt2Signed(Int2MInt(255))) at the width: the rule's left side is go
+with no requires (kk:t01-rule-applies), and its right side has one value (kk:t10-fn-innermost), so
+kk:t03-applied-rule-blocks does not bear (kk:t02-step-successors). No left side meets a c-term (the
+apart axioms: go and h are apart from every c-term), so the c-term is final
+(kk:t06-final-configuration). h's rule does not apply at go (go and h are apart), and the \dv appears
+only in its right side, so under no-sentence the text has models (the \dv denoting one element of
+MInt{64}, say), in each of which go's end is the same: the \dv enters no state of go's run.
+The ends. marks-width with no-sentence: {c(255)}. marks-width with not-valid: refused. literal-width:
+{c(-1)}. Each fixes a list, and no one spelling denotes the reached element under every assignment, so
+by DEEPREVIEW Q10 and Q23 (a8, 2026-12-11) the strict end is open, on t829 and t815. The final's count
+is open on {t397, t400, t493} as in c5724-feed3-t526-int2mint-width-instance and
+c5720-feed1-t503-union-rule-rhs (T400-END; ENDS493D): c carries injective{}() without function{}(), and
+c(255) stands under kk:t397-functional-attribute-alone's functional-axiom and kk:t400-ctor-functional's
+one-value, their decided defaults. No other unsettled entry bears.
+The default end. Under the registry's defaults, marks-width and no-sentence (with t397's and t400's),
+the end is {c(255)}. It differs by meaning from the strict end, open, because of t829: literal-width
+alone gives {c(-1)}, so the default end rests on marks-width, and this program is t829's witness under
+the N1 witness clause as Q23 amends it (DECISIONS.md, 2026-12-11).
+What this control tells. kore.k's MINTWIDTH reads the width of SortMInt{Sort64} from the sort's name
+(rule t800-result-width-by-name) and holds the \dv at a suffix other than that width (rule
+t829-marks-width-no-literal). The five earlier controls of t829 (c1582, c1583, c1584, c1588, c1589)
+read the \dv itself, so their default end is undetermined under no-sentence, and each is outside the
+boundary for a one-value or no-junk fact its text leaves unwritten. Here the end reads no value of the
+\dv, only the sort's width, which marks-width and literal-width set apart, and the text writes every
+fact kompile writes. The mutant t829-literal-width-taken reads the \dv alone at its suffix's width, not
+the sort, so this control does not kill it; c1582, c1583 and c1584 do.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence" }
+finals = ['''Lblc{}(\dv{SortInt{}}("255"))''']
