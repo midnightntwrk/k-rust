@@ -1390,7 +1390,10 @@ pub(crate) fn run_session(
     // the verdicts rendering and so the lock name, and the floor of its bound of polls, the
     // corpus's largest baseline polls.
     document["work_factor"] = json!(manifest.budget.work_factor);
-    if search.alone_unbounded && search.candidates.is_empty() {
+    // A run alone goes unbounded only where the floor is 0 (no comparable baseline), so a
+    // recorded floor of 0 would name a bound no run had, whether or not the selection also holds
+    // candidates (a waived program beside stated parse-rejected cases).
+    if search.alone_unbounded {
         document["poll_floor"] = Value::Null;
         document["poll_floor_over"] = json!("unbounded");
     } else {
