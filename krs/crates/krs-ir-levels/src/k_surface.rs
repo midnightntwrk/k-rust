@@ -639,6 +639,9 @@ pub fn configuration_symbols(configuration: &crate::ConfigurationSentence) -> BT
     requirements.fixed_cells(configuration.cells());
     for variable in configuration.variables() {
         requirements.sort(variable.sort());
+        if let Some(default) = variable.default() {
+            requirements.term(default);
+        }
     }
     requirements.initializer(configuration.initializer());
     requirements.declared
@@ -695,6 +698,9 @@ fn module_requirements(module: &DefinitionModule, policy: ImportPolicy) -> Built
                 requirements.fixed_cells(configuration.cells());
                 for variable in configuration.variables() {
                     requirements.sort(variable.sort());
+                    if let Some(default) = variable.default() {
+                        requirements.term(default);
+                    }
                 }
                 requirements.initializer(configuration.initializer());
             }
@@ -783,6 +789,9 @@ impl BuiltinRequirements {
             })
             .collect::<BTreeSet<_>>();
         imports.extend(self.modules);
+        if imports.contains("ID") {
+            imports.remove("ID-SYNTAX");
+        }
         if self.ml {
             imports.insert(ML_SYNTAX_MODULE);
         }
@@ -861,6 +870,10 @@ impl BuiltinRequirements {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Exhaustive single-pass walk over DefinitionTermKind to collect every prelude module requirement."
+    )]
     fn term(&mut self, term: &DefinitionTerm) {
         self.sort(term.sort());
         match term.kind() {
@@ -887,9 +900,31 @@ impl BuiltinRequirements {
                     );
                 }
                 // K generates `isS` and `project:S` with the sort itself, so
-                // only the sort's declaration must be visible.
+                // only the sort's declaration must be visible. `Id2String` and
+                // `String2Id` live in K's prelude `ID` module.
                 if let ApplicationRef::Generated(operation) = application {
                     self.sort(operation.sort());
+                    match operation {
+                        krs_ir::GeneratedOperation::TokenToString(
+                            DefinitionSortRef::Builtin(BuiltinSort::Id),
+                        ) => {
+                            self.modules
+                                .insert(krs_ir::TokenOperation::ToString.spec().id_k_module);
+                            self.operations.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::String);
+                        }
+                        krs_ir::GeneratedOperation::TokenFromString(
+                            DefinitionSortRef::Builtin(BuiltinSort::Id),
+                        ) => {
+                            self.modules
+                                .insert(krs_ir::TokenOperation::FromString.spec().id_k_module);
+                            self.operations.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::String);
+                        }
+                        _ => {}
+                    }
                 }
                 for argument in arguments {
                     self.term(argument);

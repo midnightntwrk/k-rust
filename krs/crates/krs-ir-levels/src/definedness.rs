@@ -221,6 +221,7 @@ pub fn builds_values(production: &crate::SemanticProduction) -> bool {
             attribute,
             ProductionAttribute::Function { .. }
                 | ProductionAttribute::Hook { .. }
+                | ProductionAttribute::TokenHook { .. }
                 | ProductionAttribute::RawHook { .. }
                 | ProductionAttribute::ProjectHook { .. }
                 | ProductionAttribute::Alias { .. }
@@ -2059,7 +2060,9 @@ pub fn is_generated(term: &SemanticTerm) -> bool {
     matches!(
         term.kind(),
         IrTermKind::Application {
-            application: ApplicationRef::Generated(_),
+            application: ApplicationRef::Generated(
+                GeneratedOperation::SortPredicate(_) | GeneratedOperation::SortProjection(_)
+            ),
             ..
         }
     )

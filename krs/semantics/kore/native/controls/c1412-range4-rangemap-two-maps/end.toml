@@ -25,20 +25,35 @@ is read from the sentence, not a point) is M less the keys 1 and 2: 1 unbound (9
 two contiguous pairs of one value, built by an update, not a concatenation. Whether it is one pair is
 kk:t736-rangemap-keys-size (4)'s point, which states the update's case with the concatenation's
 (a8, 2026-12-11, Q16): merged gives size 1, as-written, which stores R as its own pair, 2. The
-registry's row rangemap-adjacent-keys-and-size, whose entry is t736, decides it.
+registry's row rangemap-adjacent-keys-and-size, whose entry is t736, decides it. t736 (4) names it
+kk:t469-rangemap-element-choice-writings (5)'s point, which since Q16 (a8, 2026-12-11) is the same
+point at an update's result as at a concatenation's: whether contiguous ranges of one value are one
+range, however the map holding them is built; merged makes the result [0, 2) r|-> 1, as-written keeps
+[1, 2) as its own pair (row rangemap-contiguous-split-writing).
 (11) t736 (3), under every reading: ([0, 1) r|-> 1) ([1, 2) r|-> 2), contiguous pairs of different
 values, has size 2.
-The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading: open on
-kk:t736-rangemap-keys-size. No concatenation here writes contiguous pairs of one value, so
-kk:t469-rangemap-element-choice-writings (5)'s point is not met, and every range is proper.
-The end under the registry's decided default merged (parameter rangemap-adjacent-keys-and-size,
-kcore/open-points.toml): the one final t(1, 9, 1, 2, 1, true, false, 9, 1, 1, 2), no rewrite axiom
+The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading of t469 (5)
+and t736 (4): open on kk:t469-rangemap-element-choice-writings and kk:t736-rangemap-keys-size. No
+concatenation here writes contiguous pairs of one value, but the update at (10) leaves two, so t469
+(5)'s point is met there (T469R5, its widening to updates); every range is proper.
+The end under the registry's decided defaults merged (parameters rangemap-contiguous-split-writing and
+rangemap-adjacent-keys-and-size, kcore/open-points.toml): the one final t(1, 9, 1, 2, 1, true, false, 9, 1, 1, 2), no rewrite axiom
 being written. Under t736-as-written-taken (10) is 2.
+The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; lane STRICTSWEEP2; ../SCHEMA.md 2.3, "Which list
+an assignment gives"), superseding the open set above. No rule applies, so in every model the finals are
+exactly the states the start denotes, and a final that holds an application carries its definedness
+pointwise (k-rust-a8's EXISTLOSS correction; native/controls/c1414-range5-t469-choice-empty). So the
+start with argument 10 (the value t469 (5) and t736 (4) part) and argument 7 held as written denotes the end in every model under every reading of kk:t469-rangemap-element-choice-writings and kk:t736-rangemap-keys-size, its
+other arguments being values every reading states. The readings name values (or no value) that list
+leaves unnamed, and no two of them name one element by different spellings (Q10's case), so naming
+alone parts nothing: kk:t469-rangemap-element-choice-writings and kk:t736-rangemap-keys-size move the end under no assignment and leaves the open set. Argument 7 is held for the count as well: a counted RangeMap:Range term occurs twice in it below a RANGEMAP hook, so its value holds only where the two occurrences are one element (native/tools/countopen.ts, rule 2), which Th_∅ does not state. The strict end
+is that list, exact, and the [default_end] below, under the decided reading, stands beside it and differs
+from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = "kk:t736-rangemap-keys-size"
+finals = ['''Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), \dv{SortB{}}("true"), Lblincl{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), Lblsz{}(Lblupd{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))), \dv{SortN{}}("2"))''']
 
 [default_end]
 finals =['''Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), \dv{SortB{}}("true"), \dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), \dv{SortN{}}("1"), \dv{SortN{}}("2"))''']
-defaults = { rangemap-adjacent-keys-and-size = "merged" }
+defaults = { rangemap-contiguous-split-writing = "merged", rangemap-adjacent-keys-and-size = "merged", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

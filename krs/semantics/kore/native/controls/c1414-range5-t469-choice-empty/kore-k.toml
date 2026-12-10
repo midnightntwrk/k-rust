@@ -19,6 +19,13 @@
 #   kcore/open-points.toml): choice(.RangeMap) has no value, so the start t(choice(.RangeMap)) denotes
 #   nothing (kk:t07-undefined-initial-term), and the end is done of the empty set; no rewrite axiom is
 #   written. It kills t469-choice-empty-empty-some-value-taken, whose end is {t(ch(runit()))}.
+#   The strict end under DEEPREVIEW Q23 (a) (a8, 2026-12-11; ../SCHEMA.md 2.3, "Which list an assignment
+#   gives"), superseding the open set above: a final holding an application carries its definedness pointwise, so the
+#   one list [t(ch(runit()))] denotes the end in every model under every reading of choice-empty, nothing
+#   where choice(.RangeMap) has no value and the one final where it has one;
+#   naming a value alone parts nothing, so the strict end is that list, and the
+#   [default_end] below, where the decided readings name what it leaves unnamed, stands beside it and
+#   differs from it by meaning (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c1414-range5-t469-choice-empty.kore" }

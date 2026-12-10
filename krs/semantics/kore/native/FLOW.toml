@@ -904,12 +904,17 @@ reason = "no rewrite axiom is written, so the start a() is final and the end is 
 # N3S5 (2026-12-10): kore.k reaches c5795's end, so c5795 kills that mutant as an unwaived program
 # (its value against the mutant's), and t423-condnf-unread-split-taken agrees with kore.k there; the
 # waiver below keeps its argument, with the gate now supplying only the one-way facts a hook states.
+# T469R5 (2026-12-11, k-rust-a8's ruling on DEEPREVIEW Q11): under rule 5 injective{}() states r|->'s
+# one way at every argument, kore.k reads it (rule t801-unless-equated-one-way), and N3S5's
+# elemNoOneWay is removed; t469-injective-attribute-injective-word-taken, now the default's rule, is
+# retired, and t469-injective-attribute-injective-gloss-taken (the hook operand as before) is killed at
+# c5795, owed, by its ticket against the end {g(E, m1)}.
 [[waiver]]
 check = "mutation"
 mutation = "t423-condnf-unread-split-taken"
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "no unwaived killer by construction: the mutant splits exactly where kore.k keeps a ticket, so wherever the two part kore.k's answer is a ticket, which no control's end states. Until T469APART c1784's waived expectation carried this waiver (while_waived): taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; since T469APART kore.k reads the fact (r|->'s one way at two ground elements at proper Int ranges, rule t469-element-proper-range-one-way), the verdict at c1784 is apart under both, c1784's expectation waiver is gone, and the mutant's other unread sources (a hooked symbol whose fact kore.k still does not read, such as r|->'s apart fact against .RangeMap at g(X, X) against g([0, 1) r|-> 1, .RangeMap), or a sentence no reader takes) likewise leave kore.k a ticket wherever the two part. Since N3S5 the rule supplies r|->'s one way only where the hook states it (not at a pair with an element at a range written with a constructor of the text's own, rule t423-condnf-read's elemNoOneWay), and native/controls/c5795-n3s4-t469-nonpair-range-element, where the two parted while kore.k's expectation was waived, now reaches its end under both (kink-flow run --full --only on c5795 and c1784, N3S5: agree at both): where the rule still keeps the ticket the verdict rests on a fact a hook states and kore.k does not read, or on a sentence no reader takes, so a killer is a control whose end that fact decides, at which kore.k answers a ticket"
+reason = "no unwaived killer by construction: the mutant splits exactly where kore.k keeps a ticket, so wherever the two part kore.k's answer is a ticket, which no control's end states. Until T469APART c1784's waived expectation carried this waiver (while_waived): taken, the split is made where the verdict rests on r|->'s one-way fact, which the hook convention states and kore.k does not read, and c1784 answers a conditioned list against kore.k's KK-WAVE0-L3-UNSTATED (krust krun of the mutant's own kcompile and answer.ts, SPLITGATE); wherever the rule t423-condnf-read keeps the ticket kore.k ends in a ticket, which no control's end states, so no unwaived program tells the two apart; since T469APART kore.k reads the fact (r|->'s one way at two ground elements at proper Int ranges, rule t469-element-proper-range-one-way), the verdict at c1784 is apart under both, c1784's expectation waiver is gone, and the mutant's other unread sources (a hooked symbol whose fact kore.k still does not read, such as r|->'s apart fact against .RangeMap at g(X, X) against g([0, 1) r|-> 1, .RangeMap), or a sentence no reader takes) likewise leave kore.k a ticket wherever the two part. N3S5 left r|->'s one way out of the supply at a pair with an element at a range written with a constructor of the text's own (elemNoOneWay); since T469R5 the attribute states it there under rule 5 and kore.k reads it (rule t801-unless-equated-one-way), elemNoOneWay is removed, and at native/controls/c5795-n3s4-t469-nonpair-range-element the matcher takes the two range maps apart, so no split is asked under either: where the rule still keeps the ticket the verdict rests on a fact a hook states and kore.k does not read, or on a sentence no reader takes, so a killer is a control whose end that fact decides, at which kore.k answers a ticket"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops (c1275, c1277, c1279, c1281,
@@ -1442,7 +1447,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # c1339-worseev-t493-equated-and-form had an expectation waiver here at KK-EQ-OFF-FORM (AUDIT4): kore.k
 # read neither p's nor r's form \and(\equals(..), \top). Since READAND (eqBody, at classify) a stated
 # body \and(\equals(A, B), \top) is the equality it denotes, and c1339 reaches its [default_end]
-# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone.
+# {d(j(b), b)} (krust 48414cea98 krun on mac-worker, answer.ts --expect), so the waiver is gone. Since rule 5
+# (DEEPREVIEW K024 R006a-02) c1339's and c4140's [default_end] is nomodel [kk:t493-injective-attribute-alone],
+# their ends P3's (RULED.toml p3); c4140 no longer kills readand-sentence-equality-unread or
+# readand-and-top-left-unread (MUTATIONS.toml).
 
 # N3S3 (2026-12-10; k-rust-a8's ruling on c4141: the HOOK-EQ guard is P3):
 # native/controls/c4141-readand-hook-eq-right-and-top had an expectation waiver here (ticket
@@ -2729,7 +2737,8 @@ reason = "SET.choice's member inspected by a rule's left side: t(inj 9) => u at 
 # text's own, where no hook sentence and, under t469's default, no attribute states it; it now leaves
 # that fact out where every r|-> application of the match is ground and such an element or at a
 # proper range (elemNoOneWay), and c5795 reaches its conditioned pair (kink-flow run --baselines-only);
-# the waiver is gone.
+# the waiver is gone. T469R5 (2026-12-11): under rule 5 the attribute states that fact, kore.k reads
+# it (rule t801-unless-equated-one-way), elemNoOneWay is removed, and c5795 reaches its end {g(E, m1)}.
 
 # P3CUT5 (2026-12-10): native/controls/c5775-n1c-t330-ctor-over-function-injection/kore-k.toml's expectation
 # waiver (ticket KK-OVL-FN-NOCONF) lapsed: the guard that answered the ticket at a constructor

@@ -25,6 +25,9 @@
 # MAP.in_keys, t790 (8)) and t207 again at c2422ac4a3 (13b68cb569: its (2) at a List cell
 # collection, not the held-open form). Every row's hash is the revised recipe's at that tree:
 # t207's and t790's include their reasons, as an unsettled entry's narrow hash does.
+# BOUNDALIAS then fixed the dependents of nine of RULEHASH's open findings and of Q9 (a)'s at the t35 and t446
+# errata.rs rows (errata.rs's alias expansion, unit_law.rs's variant heads, the List cell collection in query.rs
+# and tests/errata.rs, kore.k's undeclared-unit rules) and re-reviewed those rows; merged by a8 at main 847bde61d4.
 
 # ---- kk:t100-ctor-unit ---------------------------------------------------------------------------
 
@@ -34,8 +37,7 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn unit_no_confusion_form("
-encodes = "[ruling.kore] (4)(a) and (b): the two no-confusion forms at a symbol carrying unit{}(e()), (a) in either order of its conjuncts, (b)'s inner pairs strictly in the order written, variables pairwise different, no sort arguments; Erratum::T100 through matching_in"
-open = "(4) reads each alias application as what it denotes (00dc47dfde, 2026-12-01); the matcher reads the sentence as written and expands no alias, so a sentence that spells the form through an alias stays in the theory (every matching_in consumer: backend, kcompile, napi, boundary, stated_facts, unit_law). Owner: BOUNDALIAS (errata.rs)."
+encodes = "[ruling.kore] (4)(a) and (b): the two no-confusion forms at a symbol carrying unit{}(e()), (a) in either order of its conjuncts, (b)'s inner pairs strictly in the order written, variables pairwise different, no sort arguments, compared with the sentence as its aliases expand it (matching_with_stop; 00dc47dfde); Erratum::T100 through matching_in"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -90,17 +92,15 @@ encodes = "[ruling.kore] (2): the unit law holds of a rewrite axiom's left side,
 entry = "kk:t100-ctor-unit"
 narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "label"
-dependent = "KORE-NATIVE.a8-unit-undeclared-no-mark"
-encodes = "[ruling.kore] (4)'s condition on c: unit{}(e()) with e declared nowhere adds no mark, so (a)'s and (b)'s sentences there are facts"
-open = "follows k-rust-a8's statement of 2026-11-30 (retiring KK-UNIT-UNDECLARED), which yields to t100 (4) as written ('for any e'; k-rust-a8 under DEEPREVIEW K005) unless such a text is invalid at P1. So this rule is what changes, not the entry: an undeclared e marks c. Owner: BOUNDALIAS, with control c2793-kdsmall2-unit-undeclared-facts and mutation unit-undeclared-marks-erratum."
+dependent = "KORE-NATIVE.t100-unit-any-e-marks"
+encodes = "[ruling.kore] (4)'s condition on c, 'carries unit{}(e()), for any e': an e declared nowhere marks c too, so (a)'s and (b)'s sentences there are errata"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
 narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "label"
-dependent = "KORE-NATIVE.a8-unit-undeclared-absent"
-encodes = "[ruling.kore] (2)'s law and (4)'s condition on c: a unit{}(e()) whose e is declared nowhere is read as absent, the symbol's other unit attributes read alone"
-open = "follows k-rust-a8's statement of 2026-11-30, which yields to t100 as written (k-rust-a8 under DEEPREVIEW K005) unless such a text is invalid at P1: by (2)'s 'more than one unit{}()' a symbol carrying unit{}(e()) beside an undeclared unit{}(u()) heads no law, as unit_law.rs's laws_of reads it, while this rule reads e's law there. So this rule is what changes, not the entry. Owner: BOUNDALIAS, with control c2793-kdsmall2-unit-undeclared-facts."
+dependent = "KORE-NATIVE.t100-unit-undeclared-no-law"
+encodes = "[ruling.kore] (2): where every unit{}(e()) names an e declared nowhere, no form of the law is well sorted ((2)(i)) and c heads no law; where one names a declared symbol, every unit{}() of the declaration is read, more than one being no shape of (2)'s form"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -141,9 +141,8 @@ encodes = "the opposite of (4)'s alias reading (2026-12-01): the errata are foun
 entry = "kk:t100-ctor-unit"
 narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "mutation"
-dependent = "unit-undeclared-marks-erratum"
-encodes = "an undeclared e still marks c at (4)'s condition (rule a8-unit-undeclared-no-mark gives markNamed), the reading t100 (4) as written states ('for any e')"
-open = "its premise is k-rust-a8's statement of 2026-11-30, which yields to t100 (4) as written (k-rust-a8 under DEEPREVIEW K005): the mutant's reading is the entry's, so the mutation is to be retired or inverted with the a8 rules. Owner: BOUNDALIAS."
+dependent = "unit-undeclared-no-mark"
+encodes = "the regression from (4) as written: an undeclared e adds no mark (rule t100-unit-any-e-marks gives markNone), so (a)'s and (b)'s sentences there are read as facts; c2793 kills it"
 
 # ---- kk:t833-erratum-parametric-variant ----------------------------------------------------------
 
@@ -153,8 +152,7 @@ narrow = "083606eba460ffec6fa0ee4f8e2f931ef4e21a4a11c8f98a3358a37ccd65d77f"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/unit_law.rs"
 item = "pub fn variant_no_model<'a>("
-encodes = "(3) and (5): a parametric variant stays as the fact it states, and beside the unit law leaves no model only where (5)'s steps have an element to start from ((a): an element of some application of d; (b): an element of c's sort outside e); a pattern that uses its sort variable is not read"
-open = "(6) reads the variant's aliases as expanded; variant_no_model takes the form's heads as written and leaves an alias-headed variant unread (stated in its doc: conservative, no no model found). Owner: BOUNDALIAS, with errata.rs's alias expansion."
+encodes = "(3), (5) and (6): a parametric variant stays as the fact it states, read as its aliases expand it, and beside the unit law leaves no model only where (5)'s steps have an element to start from ((a): an element of some application of d; (b): an element of c's sort outside e); a pattern that uses its sort variable is not read"
 
 [[stamp]]
 entry = "kk:t833-erratum-parametric-variant"
@@ -180,8 +178,7 @@ narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn idempotent_set_concatenation("
-encodes = "(4): axiom{R} \\equals{S, R}(f(K:S, K:S), K:S), unconditional, up to renaming R and K, f hooked SET.concat at (S, S) : S, S a library Set sort and no cell collection's sort; Erratum::T35"
-open = "(4) reads each alias application as what it denotes (cd2a9b52a4, DEEPREVIEW Q9, 2026-12-11); the matcher reads the sentence as written, as at t100's form. Owner: BOUNDALIAS (errata.rs)."
+encodes = "(4): axiom{R} \\equals{S, R}(f(K:S, K:S), K:S), unconditional, up to renaming R and K, f hooked SET.concat at (S, S) : S, S a library Set sort and no cell collection's sort, compared with the sentence as its aliases expand it (matching_with_stop); Erratum::T35"
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
@@ -208,7 +205,6 @@ kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn cell_collection_injection_no_junk("
 encodes = "(1): axiom{} \\or{Y}(\\exists{Y}(V:C, inj{C, Y}(V:C)), \\bottom{Y}()), up to renaming V, Y a cell collection's sort by t405 (5)'s test and C its instance sort; Erratum::T446"
-open = "(1) reads each alias application as what it denotes (cd2a9b52a4, DEEPREVIEW Q9, 2026-12-11), and the matcher reads the sentence as written, as at t100's form. And Y is tested through query.rs's cell_collection_instance_sort, which excludes LIST.List, while (1) names LIST.List among Y's hooks (f6a79f93bb, 7ebff12b4a, 2026-11-30): a List cell collection's no-junk sentence stays in the theory. Owner: BOUNDALIAS (errata.rs), with query.rs and tests/errata.rs."
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
@@ -216,17 +212,15 @@ narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
-encodes = "(1)'s conditions on Y and C: t405 (5)'s reader's test and its instance sort"
-open = "returns None at a LIST.List sort (parts.hook == CellCollectionHook::List), against (1)'s LIST.List. See the errata.rs row."
+encodes = "(1)'s conditions on Y and C: t405 (5)'s reader's test, at SET.Set, MAP.Map and LIST.List, and its instance sort"
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
 narrow = "db185c7058e19bce49397e47eb7b905da19689076e5871d7ccd5c39ced6cc340"
 kind = "rust"
 dependent = "crates/k-rust-kore/tests/errata.rs"
-item = "fn a_list_cell_collections_no_junk_is_not_the_erratum("
-encodes = "(1) at a LIST.List cell collection"
-open = "asserts the pre-2026-11-30 reading (a List collection's no-junk sentence is no erratum); mutation t446-list-collection-taken-back encodes the same reading as kore.k's opposite. See the errata.rs row."
+item = "fn a_list_cell_collections_no_junk_is_the_erratum("
+encodes = "(1) at a LIST.List cell collection: its no-junk sentence is the erratum"
 
 [[stamp]]
 entry = "kk:t446-cell-collection-nojunk-erratum"
@@ -251,7 +245,6 @@ kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/query.rs"
 item = "pub fn cell_collection_instance_sort<'a>("
 encodes = "[ruling.kore] (5)'s reader's test of a cell collection's sort, hooked MAP.Map, SET.Set or LIST.List, (a) a collection cell's argument sort and (b) its element declared at (C) or (K, C), and its instance sort C"
-open = "returns None at a sort hooked LIST.List, which (5)'s test admits (a List cell collection's sort, kk:t813-list-cell-collection). The convention's own reader, cell_collection_sort, rightly stops at SET and MAP. Owner: BOUNDALIAS, with the t446 rows."
 
 [[stamp]]
 entry = "kk:t405-hook-attribute"

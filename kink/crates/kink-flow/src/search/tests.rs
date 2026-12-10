@@ -2310,6 +2310,121 @@ fn try_killer_cli_parsing_and_conflict_rules() {
 }
 
 #[test]
+fn candidates_cli_parsing_and_conflict_rules() {
+    let directory =
+        std::env::temp_dir().join(format!("kink-flow-candidates-cli-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let write = |name: &str, text: &str| {
+        let path = directory.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.display().to_string()
+    };
+    let good = write(
+        "good.toml",
+        "[[mutation]]\nid = \"m1\"\ncandidates = [\"p1\", \"p2\"]\nwhy = \"fires the rule\"\n\n\
+         [[mutation]]\nid = \"m2\"\ncandidates = []\nequivalent = \"no program reaches it\"\n\
+         missing = { start = \"s\", rule = \"r\", end = \"e\" }\n",
+    );
+    let files = || crate::cli::CommandFiles {
+        mutations: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")),
+        ..crate::cli::CommandFiles::default()
+    };
+    let parse = |args: &[&str]| {
+        let owned = args.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        crate::cli::FlowCommand::parse("run", files(), &owned)
+    };
+    let options = |args: &[&str]| match parse(args) {
+        Ok(crate::cli::FlowCommand::Run { options, .. }) => options,
+        other => panic!("{args:?}: {other:?}"),
+    };
+    // The list's ids are the run's mutations, the union of its lists the selection.
+    let parsed = options(&["--full", "--candidates", &good, "--no-sweep"]);
+    assert_eq!(parsed.only, ["m1", "m2"]);
+    assert!(parsed.selects_programs());
+    let listed = parsed.candidates.as_ref().unwrap();
+    assert_eq!(listed.rows["m1"], ["p1", "p2"]);
+    assert!(listed.rows["m2"].is_empty());
+    assert_eq!(listed.programs(), ["p1", "p2"]);
+    // `--poll-floor` takes a candidate list as it takes a selection.
+    assert!(
+        parse(&[
+            "--full",
+            "--candidates",
+            &good,
+            "--no-sweep",
+            "--poll-floor",
+            "corpus"
+        ])
+        .is_ok()
+    );
+    // Each of --full and --no-sweep is required, and --no-sweep alone is refused.
+    assert!(
+        parse(&["--candidates", &good, "--no-sweep"])
+            .unwrap_err()
+            .contains("--full")
+    );
+    assert!(
+        parse(&["--full", "--candidates", &good])
+            .unwrap_err()
+            .contains("--no-sweep")
+    );
+    assert!(
+        parse(&["--full", "--no-sweep"])
+            .unwrap_err()
+            .contains("--candidates")
+    );
+    // Refused beside every other choice of mutations, programs or killers.
+    for extra in [
+        &["--only", "m1"][..],
+        &["--program", "p1"],
+        &["--programs-from", "summary.json"],
+        &["--try", "m1=p1"],
+        &["--lock", "k.lock", "--locked"],
+        &["--verify"],
+    ] {
+        let mut args = vec!["--full", "--candidates", good.as_str(), "--no-sweep"];
+        args.extend_from_slice(extra);
+        assert!(
+            parse(&args).unwrap_err().contains("--candidates"),
+            "{extra:?}"
+        );
+    }
+    // A malformed list refuses the run, naming the file.
+    for (name, text, says) in [
+        ("none.toml", "", "lists no mutation"),
+        (
+            "key.toml",
+            "[[mutation]]\nid = \"m1\"\ncandidates = []\nkiller = \"p\"\n",
+            "`killer`",
+        ),
+        (
+            "twice.toml",
+            "[[mutation]]\nid = \"m1\"\ncandidates = []\n[[mutation]]\nid = \"m1\"\ncandidates = []\n",
+            "twice",
+        ),
+        (
+            "program.toml",
+            "[[mutation]]\nid = \"m1\"\ncandidates = [\"p\", \"p\"]\n",
+            "twice",
+        ),
+        ("bare.toml", "[[mutation]]\nid = \"m1\"\n", "`candidates`"),
+        (
+            "missing.toml",
+            "[[mutation]]\nid = \"m1\"\ncandidates = []\nmissing = { killer = \"p\" }\n",
+            "`killer`",
+        ),
+    ] {
+        let path = write(name, text);
+        let error = parse(&["--full", "--candidates", &path, "--no-sweep"]).unwrap_err();
+        assert!(
+            error.contains(&path) && error.contains(says),
+            "{name}: {error}"
+        );
+    }
+    std::fs::remove_dir_all(&directory).ok();
+}
+
+#[test]
 fn infrastructure_detail_surfaces_on_executed_entries_and_mutant_scope_failures() {
     use kink_campaign::{
         CallRecording, ExecutionFailureKind, MutantId, MutantPlan, MutantReport, MutantRun,

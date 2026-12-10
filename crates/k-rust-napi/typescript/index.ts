@@ -1910,7 +1910,7 @@ export interface SearchResult {
   picks?: KrustPick[]
 }
 
-/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope), the conditions the pattern rests on. */
+/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope, or in the request's `readingMode`), the conditions the pattern rests on. */
 export interface SimplifyResult {
   state: Kore
   /** Every reading of an open parameter the simplification took; absent when none. */
@@ -2027,6 +2027,20 @@ export interface PatternOptions {
   state: Kore
   moduleName?: string
   schemaVersion?: number
+}
+
+/**
+ * The options of `simplify`: a pattern's, and the reading mode the simplification answers in.
+ * Absent, the simplification is a plain one, which opens no reading scope: a decision resting on
+ * a reading of an open parameter is withheld (left unevaluated), except where work in no scope is
+ * answered as a default-mode run (hook-at-declared-sort), whose readings `readings` lists. Named,
+ * it is a request in that mode, as `krust kore simplify` answers one: `default` takes a decided
+ * parameter's default where a step depends on one and lists every reading taken, the definition's
+ * load readings included; where it takes no reading of a parameter a step depends on (`strict`,
+ * or an undecided parameter), `simplify` throws naming that open point.
+ */
+export interface SimplifyOptions extends PatternOptions {
+  readingMode?: ReadingMode
 }
 
 export interface ImplicationOptions {
@@ -3193,7 +3207,7 @@ export class Backend {
     ) as PathPatternSearchResult
   }
 
-  simplify(options: PatternOptions): SimplifyResult {
+  simplify(options: SimplifyOptions): SimplifyResult {
     return JSON.parse(this.#native.simplify(JSON.stringify(options))) as SimplifyResult
   }
 
@@ -4637,9 +4651,12 @@ export interface KoreBoundaryReason {
   /**
    * Outside clauses: `unstated-fact` (a fact a ground step relies on is neither written nor
    * stated by an attribute under its decided default), `equated-constructor` (an equation
-   * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`.
+   * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`,
+   * `recursive-alias-applied` (an axiom applies an alias reached again from its own right side,
+   * kk:t481-recursive-alias; symbols: the alias).
    * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
-   * `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
+   * `alias-expansion-unread` (an axiom's alias expansion stops at a construct it does not read;
+   * symbols: the alias, then the construct), `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
    * `no-junk-unstated` (symbols: the sort, then its symbols without `constructor{}()`),
    * `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
    * `injection-off-relation` (symbols: the injection and its two sorts), `subsort-cycle`,
@@ -4672,8 +4689,8 @@ export interface KoreBoundary {
   /** Listed whatever the verdict, also when it is outside. */
   unjudged: KoreBoundaryReason[]
   /**
-   * Each sentence set aside as a repair: a registered erratum (t35, t100, t446) by its catalogue
-   * id, or `t493-same-head-anywhere`, an anywhere equation whose sides one anywhere symbol heads.
+   * Each sentence set aside as a repair: a registered erratum (t35, t100, t446), matched as the
+   * sentence's aliases expand it, by its catalogue id, or `t493-same-head-anywhere`, an anywhere equation whose sides one anywhere symbol heads.
    */
   repairs: { module: string; sentence: number; entry: string }[]
   /** The modules reached from the main module, in the order the text writes them. */

@@ -138,6 +138,11 @@ pub(crate) trait Validation: IrLevel {
     ) -> Result<(), Self::Error>;
     /// Extracts an authored item or generated symbol from a sort reference.
     fn declared_sort(sort: &Self::Sort) -> Option<&Self::Declaration>;
+    /// Whether `sort` is admissible as the target of a `GeneratedOperation::TokenToString`
+    /// or `GeneratedOperation::TokenFromString` at this IR level: `Id` or a declared sort at
+    /// Semantic IR, and `Id` alone at Definition IR (where user token sorts have lowered to
+    /// synthesized `TokenHook` productions).
+    fn valid_generated_token_sort(sort: &Self::Sort) -> bool;
     /// The generated sort of a nested cell: `Cell(declaration)` in Semantic
     /// IR (absent when the cell records no declaration), `Cell(symbol)` in
     /// Definition IR.
@@ -1315,6 +1320,14 @@ pub(crate) fn validate_rule<L: Validation>(
                         application: ApplicationRef::Builtin(operation),
                         ..
                     } if operation.is_functional() => {}
+                    IrTermKind::Application {
+                        application:
+                            ApplicationRef::Generated(
+                                GeneratedOperation::TokenToString(_)
+                                | GeneratedOperation::TokenFromString(_),
+                            ),
+                        ..
+                    } => {}
                     // A collection's function (a lookup, an update, a size, a union) stands
                     // unevaluated as a declared function's application does; its unit, element
                     // and concatenation build the collection, a value, which no simplification
@@ -2176,6 +2189,17 @@ fn validate_term_node<L: Validation>(
                                 *term.sort() == L::builtin_sort(BuiltinSort::Bool)
                             }
                             GeneratedOperation::SortProjection(sort) => term.sort() == sort,
+                            GeneratedOperation::TokenToString(sort) => {
+                                L::valid_generated_token_sort(sort)
+                                    && *term.sort() == L::builtin_sort(BuiltinSort::String)
+                                    && arguments[0].sort() == sort
+                                    && !has_strict_subsort(sort, sort_parents)
+                            }
+                            GeneratedOperation::TokenFromString(sort) => {
+                                L::valid_generated_token_sort(sort)
+                                    && term.sort() == sort
+                                    && *arguments[0].sort() == L::builtin_sort(BuiltinSort::String)
+                            }
                         }
                 }
             };
@@ -3302,6 +3326,7 @@ pub(crate) fn validate_production_shape<L: Validation>(
     let mut smt = false;
     let mut list = false;
     let mut raw_hook = false;
+    let mut token_hook = None;
     let mut project_hook = None;
     let mut underspecified = false;
     let mut skipped_operand = false;
@@ -3313,10 +3338,22 @@ pub(crate) fn validate_production_shape<L: Validation>(
             ProductionAttribute::Function { .. } => std::mem::replace(&mut function, true),
             ProductionAttribute::Total { .. } => std::mem::replace(&mut total, true),
             ProductionAttribute::Hook { operation, .. } => {
-                hook.replace(*operation).is_some() || raw_hook || project_hook.is_some()
+                hook.replace(*operation).is_some()
+                    || token_hook.is_some()
+                    || raw_hook
+                    || project_hook.is_some()
+            }
+            ProductionAttribute::TokenHook { operation, .. } => {
+                token_hook.replace(*operation).is_some()
+                    || hook.is_some()
+                    || raw_hook
+                    || project_hook.is_some()
             }
             ProductionAttribute::RawHook { .. } => {
-                std::mem::replace(&mut raw_hook, true) || hook.is_some() || project_hook.is_some()
+                std::mem::replace(&mut raw_hook, true)
+                    || hook.is_some()
+                    || token_hook.is_some()
+                    || project_hook.is_some()
             }
             ProductionAttribute::ProjectHook {
                 namespace,
@@ -3328,6 +3365,7 @@ pub(crate) fn validate_production_shape<L: Validation>(
                     .replace((namespace.as_str(), name.as_str(), signature))
                     .is_some()
                     || hook.is_some()
+                    || token_hook.is_some()
                     || raw_hook
             }
             ProductionAttribute::Alias { .. } => std::mem::replace(&mut alias, true),
@@ -3400,6 +3438,7 @@ pub(crate) fn validate_production_shape<L: Validation>(
             | ProductionAttribute::Function { .. }
             | ProductionAttribute::Total { .. }
             | ProductionAttribute::Hook { .. }
+            | ProductionAttribute::TokenHook { .. }
             | ProductionAttribute::Alias { .. }
             | ProductionAttribute::Token { .. }
             | ProductionAttribute::Group { .. }
@@ -3524,17 +3563,41 @@ pub(crate) fn validate_production_shape<L: Validation>(
     if let Some(role) = end
         && (!function
             || hook.is_some()
+            || token_hook.is_some()
             || raw_hook
             || project_hook.is_some()
             || (role == krs_ir::EndRole::Holds) != total)
     {
         return Err(L::error(ValidationError::InvalidFunctionProduction));
     }
-    // A catalog or quoted hook names a total operation of the backend. A project hook's function
+    // A catalog, token, or quoted hook names a total operation of the backend. A project hook's function
     // may be partial (`-> Option<T>`), so it requires a function only; its totality is checked
     // against the function's below.
-    if (hook.is_some() || raw_hook) && !(function && total) {
+    if (hook.is_some() || token_hook.is_some() || raw_hook) && !(function && total) {
         return Err(L::error(ValidationError::InvalidFunctionProduction));
+    }
+    if let Some(operation) = token_hook {
+        let argument_sorts = items
+            .iter()
+            .filter_map(|item| match item.kind() {
+                GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
+                GrammarProductionItemKind::Terminal { .. }
+                | GrammarProductionItemKind::RegexTerminal { .. } => None,
+            })
+            .collect::<Vec<_>>();
+        let valid_signature = match operation {
+            krs_ir::TokenOperation::ToString => {
+                result_sort == &L::builtin_sort(BuiltinSort::String)
+                    && matches!(argument_sorts.as_slice(), [arg] if L::declared_sort(arg).is_some())
+            }
+            krs_ir::TokenOperation::FromString => {
+                L::declared_sort(result_sort).is_some()
+                    && matches!(argument_sorts.as_slice(), [arg] if *arg == &L::builtin_sort(BuiltinSort::String))
+            }
+        };
+        if !valid_signature {
+            return Err(L::error(ValidationError::InvalidFunctionProduction));
+        }
     }
     if project_hook.is_some() && !function {
         return Err(L::error(ValidationError::InvalidFunctionProduction));
@@ -4165,4 +4228,191 @@ fn constructor_requirement_failure<'a, L: Validation>(
         .count();
     (sort_name != requirement.sort || matching_constructors != 1)
         .then(|| (sort_name.to_owned(), matching_constructors))
+}
+
+/// Whether `sort` has any strict subsort in `sort_parents`.
+fn has_strict_subsort<S: PartialEq>(sort: &S, sort_parents: &BTreeMap<S, Vec<S>>) -> bool {
+    sort_parents
+        .iter()
+        .any(|(sub, parents)| sub != sort && parents.contains(sort))
+}
+
+/// Validates that every `ProductionAttribute::TokenHook` production in `DefinitionIr`
+/// targets a declared sort with at least one non-spec `ProductionAttribute::Token`
+/// production, and that `TokenOperation::ToString` does not target a sort with strict
+/// subsorts (where injected subsort values are not direct domain values).
+pub(crate) fn validate_token_hook_sorts<'a, L: Validation>(
+    productions: impl Iterator<Item = (bool, ProductionView<'a, L>)>,
+    sort_parents: &BTreeMap<L::Sort, Vec<L::Sort>>,
+) -> Result<(), L::Error>
+where
+    L::Sort: 'a,
+    L::Declaration: 'a,
+{
+    let productions = productions.collect::<Vec<_>>();
+    let token_sorts = productions
+        .iter()
+        .filter(|(is_spec, production)| {
+            !*is_spec
+                && production
+                    .attributes
+                    .iter()
+                    .any(|attribute| matches!(attribute, ProductionAttribute::Token { .. }))
+        })
+        .filter_map(|(_, production)| L::declared_sort(production.result_sort))
+        .collect::<BTreeSet<_>>();
+    for (_, production) in &productions {
+        let Some(operation) = production
+            .attributes
+            .iter()
+            .find_map(|attribute| match attribute {
+                ProductionAttribute::TokenHook { operation, .. } => Some(*operation),
+                _ => None,
+            })
+        else {
+            continue;
+        };
+        let target_sort = match operation {
+            krs_ir::TokenOperation::ToString => production.items.iter().find_map(|item| match item.kind() {
+                GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
+                _ => None,
+            }),
+            krs_ir::TokenOperation::FromString => Some(production.result_sort),
+        };
+        let valid = target_sort.is_some_and(|sort| {
+            L::declared_sort(sort).is_some_and(|id| token_sorts.contains(id))
+                && (operation != krs_ir::TokenOperation::ToString
+                    || !has_strict_subsort(sort, sort_parents))
+        });
+        if !valid {
+            return Err(L::error(ValidationError::InvalidFunctionProduction));
+        }
+    }
+    Ok(())
+}
+
+/// Validates that every `GeneratedOperation::TokenToString` / `TokenFromString`
+/// application over a declared sort in `SemanticTheory` targets a declared sort
+/// with at least one non-spec `ProductionAttribute::Token` production.
+pub(crate) fn validate_semantic_token_operations(
+    modules: &[crate::SemanticModule],
+) -> Result<(), crate::SemanticValidationError> {
+    let token_sorts = modules
+        .iter()
+        .filter(|module| !module.is_spec())
+        .flat_map(|module| module.productions())
+        .filter(|production| {
+            production
+                .attributes()
+                .iter()
+                .any(|attribute| matches!(attribute, ProductionAttribute::Token { .. }))
+        })
+        .filter_map(|production| crate::SemanticLevel::declared_sort(production.result_sort()))
+        .collect::<BTreeSet<_>>();
+    for module in modules {
+        for alias in module.context_aliases() {
+            for cell in alias.body().cells() {
+                check_term_token_sorts(cell.pattern(), &token_sorts)?;
+            }
+        }
+        if let Some(configuration) = module.configuration() {
+            for variable in configuration.variables() {
+                if let Some(default) = variable.default() {
+                    check_term_token_sorts(default, &token_sorts)?;
+                }
+            }
+            check_initializer_token_sorts(configuration.initializer(), &token_sorts)?;
+        }
+        for rule in module.sentences() {
+            check_rule_token_sorts(rule, &token_sorts)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_term_token_sorts(
+    term: &crate::SemanticTerm,
+    token_sorts: &BTreeSet<&krs_ir::StableItemId>,
+) -> Result<(), crate::SemanticValidationError> {
+    if let IrTermKind::Application {
+        application:
+            ApplicationRef::Generated(
+                GeneratedOperation::TokenToString(sort) | GeneratedOperation::TokenFromString(sort),
+            ),
+        ..
+    } = term.kind()
+        && let Some(declared) = crate::SemanticLevel::declared_sort(sort)
+        && !token_sorts.contains(declared)
+    {
+        return Err(crate::SemanticValidationError::GeneratedApplicationSignature);
+    }
+    for child in term.children() {
+        check_term_token_sorts(child, token_sorts)?;
+    }
+    Ok(())
+}
+
+fn check_initializer_token_sorts(
+    cells: &[krs_ir::FixedInitializerCell<krs_ir::SemanticId, crate::SemanticTerm>],
+    token_sorts: &BTreeSet<&krs_ir::StableItemId>,
+) -> Result<(), crate::SemanticValidationError> {
+    for cell in cells {
+        match cell.content() {
+            krs_ir::FixedInitializerContent::Term { term } => {
+                check_term_token_sorts(term, token_sorts)?;
+            }
+            krs_ir::FixedInitializerContent::Children { children } => {
+                check_initializer_token_sorts(children, token_sorts)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn check_rule_token_sorts(
+    rule: &crate::SemanticRule,
+    token_sorts: &BTreeSet<&krs_ir::StableItemId>,
+) -> Result<(), crate::SemanticValidationError> {
+    match rule.relational_body() {
+        RuleBodyRef::Term(body) => {
+            check_term_token_sorts(body.from(), token_sorts)?;
+            check_term_token_sorts(body.to(), token_sorts)?;
+        }
+        RuleBodyRef::Predicate(body) => {
+            for term in body.lhs().terms().into_iter().chain(body.rhs().terms()) {
+                check_term_token_sorts(term, token_sorts)?;
+            }
+        }
+        RuleBodyRef::Configuration { body, .. } => {
+            for part in body.parts() {
+                match part {
+                    ClausePart::Matched {
+                        before,
+                        after: PartPost::Replace(term),
+                        ..
+                    } => {
+                        check_term_token_sorts(before, token_sorts)?;
+                        check_term_token_sorts(term, token_sorts)?;
+                    }
+                    ClausePart::Matched { before, .. } => {
+                        check_term_token_sorts(before, token_sorts)?;
+                    }
+                    ClausePart::Written { term, .. } => {
+                        check_term_token_sorts(term, token_sorts)?;
+                    }
+                }
+            }
+        }
+    }
+    if let Some(context) = rule.function_context() {
+        for cell in context.cells().cells() {
+            check_term_token_sorts(cell.pattern(), token_sorts)?;
+        }
+    }
+    for condition in rule.requires().into_iter().chain(rule.ensures()) {
+        for term in condition.terms() {
+            check_term_token_sorts(term, token_sorts)?;
+        }
+    }
+    Ok(())
 }

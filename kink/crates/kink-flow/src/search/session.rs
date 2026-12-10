@@ -35,6 +35,19 @@ pub fn run_front(
     mode: RunMode,
     front: &FrontEnd<'_>,
 ) -> (Value, bool) {
+    // A `--candidates` list's ids are the run's mutations (`--only`, which the command line
+    // refuses beside it, so an empty `only` here is the list's to fill).
+    let filled;
+    let options = match &options.candidates {
+        Some(listed) if options.only.is_empty() => {
+            filled = RunOptions {
+                only: listed.rows.keys().cloned().collect(),
+                ..options.clone()
+            };
+            &filled
+        }
+        _ => options,
+    };
     // A behavioral domain the command line's dispatch did not resolve (a caller of this
     // function) is resolved here, with the front end's pattern list (`crate::domain`):
     // - `--baselines-only` never evaluates projections, so skip domain resolution;
@@ -203,10 +216,14 @@ pub(crate) fn run_session(
     };
     // The selection the document's head names (absent without one).
     let selected = selection.as_ref().map(|ids| {
-        json!({
+        let mut value = json!({
             "programs": ids,
             "from": options.programs_from.as_ref().map(|path| path.display().to_string()),
-        })
+        });
+        if let Some(listed) = &options.candidates {
+            value["candidates"] = json!(listed.path.display().to_string());
+        }
+        value
     });
     // A document of a run on a selection names it, counts its rows not killed or undecided on it,
     // and its
@@ -214,7 +231,14 @@ pub(crate) fn run_session(
     let annotated = |mut document: Value| {
         if let Some(selected) = &selected {
             document[PROGRAMS_SELECTED] = selected.clone();
-            for status in [NOT_KILLED_ON_SELECTION, UNDECIDED_ON_SELECTION] {
+            let by_candidates = options
+                .candidates
+                .is_some()
+                .then_some(NOT_KILLED_BY_CANDIDATES);
+            for status in [NOT_KILLED_ON_SELECTION, UNDECIDED_ON_SELECTION]
+                .into_iter()
+                .chain(by_candidates)
+            {
                 let count = document["mutations"]
                     .as_array()
                     .into_iter()
@@ -637,6 +661,23 @@ pub(crate) fn run_session(
     // The selected programs' candidates: O holds the counting ones alone, and the waived phase
     // the waived ones ([`Search::waived_order`]); every candidate stays a candidate, so the floor
     // of polls, the stop sets and the tests are the full run's.
+    // Under `--candidates` each mutation's O and waived phase hold its own list alone
+    // ([`Selection::per_row`]); a program of a list is a selected one, so it is a candidate here.
+    let per_row = options.candidates.as_ref().map(|listed| {
+        listed
+            .rows
+            .iter()
+            .map(|(mutation, programs)| {
+                let indices = candidates
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, candidate)| programs.iter().any(|id| id == candidate.id))
+                    .map(|(c, _)| c)
+                    .collect::<BTreeSet<_>>();
+                (mutation.clone(), indices)
+            })
+            .collect::<BTreeMap<_, _>>()
+    });
     let chosen = selection.as_ref().map(|ids| Selection {
         outside: outside.clone().unwrap_or_default(),
         candidates: candidates
@@ -645,6 +686,7 @@ pub(crate) fn run_session(
             .filter(|(_, candidate)| ids.iter().any(|id| id == candidate.id))
             .map(|(c, _)| c)
             .collect(),
+        per_row,
         ids: ids.clone(),
     });
     let lock_recorded = recorded.as_ref().map_or_else(
@@ -698,6 +740,7 @@ pub(crate) fn run_session(
         floor_given: matches!(options.poll_floor, Some(PollFloor::Given(_))),
         alone_unbounded: false,
         row_alone_unbounded: false,
+        row: std::cell::RefCell::new(None),
         candidates,
         waived_from,
         mode,
@@ -775,6 +818,23 @@ pub(crate) fn run_session(
         && let Err(detail) = expand_try_killers(&mut search.try_killers, list, &expansions)
     {
         return (annotated(try_refused(&detail, options.schedule)), false);
+    }
+    // A `--candidates` list that names a generated grammar set gives each of its rows the set's
+    // candidates (a row the list names itself keeps its own).
+    if let Some(per_row) = search
+        .selection
+        .as_mut()
+        .and_then(|selection| selection.per_row.as_mut())
+    {
+        for expansion in &expansions {
+            if let Some(listed) = per_row.get(&expansion.id).cloned() {
+                for row in &expansion.rows {
+                    per_row
+                        .entry(row.mutation.id.clone())
+                        .or_insert_with(|| listed.clone());
+                }
+            }
+        }
     }
     let generated = expansions
         .iter()
@@ -1120,6 +1180,8 @@ pub(crate) fn run_session(
                 .progress
                 .start_mutation(position, selected.len(), &mutation.id);
             search.row_alone_unbounded = false;
+            // The row's own candidates under `--candidates` ([`Selection::per_row`]).
+            search.row.replace(Some(mutation.id.clone()));
             let (mut row, corpus_error) = match resolution {
                 Resolution::Live(resolution) => search.search_one(mutation, resolution),
                 Resolution::Memo(facts) => {
@@ -1155,6 +1217,9 @@ pub(crate) fn run_session(
                     PollFloor::over(options.poll_floor, true)
                 };
                 on_selection(&mut row, floor_over);
+                if let Some(listed) = &options.candidates {
+                    on_candidates(&mut row, listed);
+                }
             }
             row["action"] = json!(
                 front
@@ -1268,6 +1333,8 @@ pub(crate) fn run_session(
             }
         }
     });
+    // Past the rows, the selection is its union again.
+    search.row.replace(None);
     #[cfg(test)]
     if let Some(admission) = &search.jobs {
         crate::results::HELD_LEAD_RUNS.with(|held| held.set(admission.lead_runs_most()));
@@ -1734,6 +1801,7 @@ pub(crate) fn search_derived(
         floor_given: false,
         alone_unbounded: false,
         row_alone_unbounded: false,
+        row: std::cell::RefCell::new(None),
         waived_from: candidates.len(),
         candidates,
         mode,
@@ -2175,6 +2243,20 @@ pub(crate) fn program_selection(
             selected.insert(id);
         }
     }
+    if let Some(listed) = &options.candidates {
+        for (mutation, programs) in &listed.rows {
+            for id in programs {
+                if !named(id) {
+                    return Err(format!(
+                        "--candidates {}: mutation {mutation} lists the program {id}, which no \
+                         program of the corpus has as its id",
+                        listed.path.display()
+                    ));
+                }
+                selected.insert(id.clone());
+            }
+        }
+    }
     Ok(Some(
         manifest
             .programs
@@ -2457,4 +2539,32 @@ pub(super) fn on_selection(row: &mut Value, floor_over: &str) {
         }
         undecided(entry);
     }
+}
+
+/// A row of a run on its own candidates (`--candidates FILE --no-sweep`), restated after
+/// [`on_selection`]: a mutation none of its candidates kills is [`NOT_KILLED_BY_CANDIDATES`] (its
+/// selection is its list, so not killed on it), in its own status and under each listed projection,
+/// and the row names its `candidates`. An undecided row stays [`UNDECIDED_ON_SELECTION`].
+pub(super) fn on_candidates(row: &mut Value, listed: &Candidates) {
+    let id = row["id"].as_str().unwrap_or_default().to_owned();
+    let programs = listed
+        .rows
+        .get(&id)
+        .or_else(|| {
+            // A row of a generated grammar set the list names by the set's id.
+            row["generated"]["set"]
+                .as_str()
+                .and_then(|set| listed.rows.get(set))
+        })
+        .cloned()
+        .unwrap_or_default();
+    if row["status"] == NOT_KILLED_ON_SELECTION {
+        row["status"] = json!(NOT_KILLED_BY_CANDIDATES);
+    }
+    for entry in row["projections"].as_array_mut().into_iter().flatten() {
+        if entry["status"] == NOT_KILLED_ON_SELECTION {
+            entry["status"] = json!(NOT_KILLED_BY_CANDIDATES);
+        }
+    }
+    row["candidates"] = json!(programs);
 }

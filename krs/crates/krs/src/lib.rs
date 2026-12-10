@@ -45,7 +45,7 @@ pub use krs_ir::{
     HostIdentityError, HostItemId, HostPackageKey, HostProvenance, HostProvenanceError,
     HostProvenanceShapeError, HostSortDescriptor, HostSourceAnchor, HostSourcePosition,
     HostTypeKey, HostTypeReference, ItemKind, ListOperation, MapOperation, ProvenanceKey,
-    ProvenanceRole, SchemaVersion, SentenceKind, SetOperation, TermMapOperation,
+    ProvenanceRole, SchemaVersion, SentenceKind, SetOperation, TermMapOperation, TokenOperation,
 };
 pub use krs_ir::{
     DescriptorApplicationHeadClass, DescriptorAssociativitySentence, DescriptorFieldReference,
@@ -295,6 +295,26 @@ fn list_notation_registry() -> [HostTypeKey; krs_ir::ListNotation::ALL.len()] {
     ]
 }
 
+macro_rules! token_operation_registry {
+    (
+        rust_module: $module:ident;
+        $(
+            $(#[$meta:meta])*
+            $variant:ident {
+                rust_name: $name:ident,
+                $($fact:tt)*
+            }
+        )*
+    ) => {
+        builtin_rule_applications!($($module::$name),*);
+        fn token_operation_registry() -> [HostTypeKey; TokenOperation::ALL.len()] {
+            [$(HostTypeKey(TypeId::of::<builtin::$module::$name>)),*]
+        }
+    };
+}
+
+krs_ir::__krs_token_operation_catalog!(token_operation_registry);
+
 /// Constructs the complete process-local registry of builtin Rust markers.
 ///
 /// The registry joins rustc-resolved [`TypeId`] values to closed semantic
@@ -305,9 +325,9 @@ fn list_notation_registry() -> [HostTypeKey; krs_ir::ListNotation::ALL.len()] {
 /// The returned registry has one entry for every [`BuiltinSort::ALL`],
 /// [`BuiltinOperation::ALL`], [`TermMapOperation::ALL`], [`ListOperation::ALL`],
 /// [`SetOperation::ALL`], [`krs_ir::MlConnective::ALL`],
-/// [`krs_ir::BuiltinOperator::ALL`], [`krs_ir::ListNotation::ALL`], and
-/// [`krs_ir::CollectionMethod::ALL`] member and passes
-/// [`HostBuiltinRegistry::validate`].
+/// [`krs_ir::BuiltinOperator::ALL`], [`krs_ir::ListNotation::ALL`],
+/// [`krs_ir::CollectionMethod::ALL`], and [`krs_ir::TokenOperation::ALL`] member
+/// and passes [`HostBuiltinRegistry::validate`].
 #[must_use]
 pub fn builtin_registry() -> HostBuiltinRegistry {
     HostBuiltinRegistry {
@@ -320,6 +340,7 @@ pub fn builtin_registry() -> HostBuiltinRegistry {
         operators: operator_registry(),
         list_notation: list_notation_registry(),
         collection_methods: collection_method_registry(),
+        token_operations: token_operation_registry(),
     }
 }
 

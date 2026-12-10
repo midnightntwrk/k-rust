@@ -257,7 +257,7 @@ module KORE-NATIVE
   // comes after the definition-wide 1. 2b reads neither either: it is a property of one pattern's
   // form alone, so it presupposes no other condition and could stand anywhere before 5, which reads
   // the applications whose declarations 2b does not need; it stands beside 2, the other condition
-  // decided of a sentence's patterns without a scope (k-rust-a8 has not ruled this position). A module's scope is computed through its imports, and it is
+  // decided of a sentence's patterns without a scope, where kk:t414-duplicate-declaration (5) names it (Q30). A module's scope is computed through its imports, and it is
   // determined only when each import names an earlier module of the text (3). 4 and 5 read the
   // declarations in scope; 5 reads the declarations of the symbols a pattern applies, whose sorts
   // 4 checks. A pattern's conditions 1, 2 and 4 read "its declaration" (6 needs 5). An alias's
@@ -1388,8 +1388,10 @@ module KORE-NATIVE
   syntax List   ::= keptAxioms(ErrCx, List)        [function, total, symbol(keptAxioms)]   // a List of axiom sentences
                   | cellDecls(List)                [function, total, symbol(cellDecls)]    // a List of KoreSentence
   rule keptAxioms(_, .List) => .List
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
-  rule keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
+  // The labels errata-kept, errata-left-out and errata-ticket name, for tools/errata-differential.ts,
+  // the one evaluation each axiom gets of keptAxioms (kept or left out) and of errataCheck (a ticket).
+  rule [errata-kept]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => ListItem(S) keptAxioms(Ec, L) requires erratumOf(Ec, S) ==String ""
+  rule [errata-left-out]: keptAxioms(Ec, ListItem(S:KoreSentence) L) => keptAxioms(Ec, L) requires erratumOf(Ec, S) =/=String ""
   rule keptAxioms(Ec, ListItem(_) L) => keptAxioms(Ec, L) [owise]   // no axiom sentence: none reaches it
 
   // kk:t100-ctor-unit [ruling.kore] (4)(a): axiom{} \not{S}(\and{S}(c{}(X1, .., Xn), d{}(Y1, .., Ym))),
@@ -1468,13 +1470,13 @@ module KORE-NATIVE
   // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, for any e. A symbol's
   // attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's unit{}() is no
   // symbol's (a sort and a symbol never share a name, section 1). unitMark gives markNamed where
-  // some such attribute names a symbol declared in scope, markUnnamed where every such attribute
-  // names none, markNone where there is no such attribute. An e declared nowhere names nothing, so
-  // whether c carries unit{}(e()) is not read (a8's ruling on KERR Q3, 2026-11-27): a sentence of
-  // (a)'s or (b)'s form at such symbols alone gives ticketUnitUndeclared, not t100's id (t100Of),
-  // and the theory read answers unsupported with it (errataCheck, at judge). In (a) the mark of
-  // the two applications is joined (|M), so a declared unit at either symbol, in either order of
-  // the conjuncts, makes the sentence t100's erratum.
+  // there is some such attribute, e declared in scope or not, markNone where there is none. The
+  // condition is keyed on the attribute's form, "for any e" (t100 [ruling.kore] (4) as written;
+  // k-rust-a8's ruling of 2026-12-11, BOUNDALIAS: the entries as written govern, so a8's statement
+  // of 2026-11-30 that an undeclared e makes the attribute state nothing here yields): an e declared
+  // nowhere is an e. Whether the attribute states the law is (2)'s question, read apart (unitOf).
+  // In (a) the mark of the two applications is joined (|M), so a unit at either symbol, in either
+  // order of the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
                     | "markNamed"   [symbol(markNamed)]
                     | "markUnnamed" [symbol(markUnnamed)]
@@ -1489,12 +1491,12 @@ module KORE-NATIVE
     => markIn(Sy, L, M |M markOf(E in_keys(Sy))) requires U ==K #token("unit", "KoreId")
   rule markIn(Sy, ListItem(_) L, M) => markIn(Sy, L, M) [owise]
   rule markOf(true)  => markNamed
-  // An attribute unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and
-  // the text means exactly the text without it (k-rust-a8's ruling of 2026-11-30, retiring
-  // KK-UNIT-UNDECLARED): it adds no mark, so a sentence of (a)'s or (b)'s form at symbols whose unit
-  // attributes all name nothing is no erratum and is read as the fact it states. markUnnamed is
-  // built by no rule since; its rules keep the join total.
-  rule [a8-unit-undeclared-no-mark]: markOf(false) => markNone
+  // An attribute unit{}(e{}()) whose e is declared nowhere is still of (4)'s form, "for any e", so it
+  // marks its symbol (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS, above), and a sentence of (a)'s
+  // or (b)'s form at it is t100's erratum. From 2026-11-30 until then it added no mark
+  // (a8-unit-undeclared-no-mark; mutation unit-undeclared-no-mark). markUnnamed is built by no
+  // rule; its rules keep the join total.
+  rule [t100-unit-any-e-marks]: markOf(false) => markNamed
   rule markNone    |M M           => M
   rule markNamed   |M _           => markNamed
   rule markUnnamed |M markNamed   => markNamed
@@ -1513,7 +1515,7 @@ module KORE-NATIVE
   syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
   rule errataTicket(T) => T ==String ticketUnitUndeclared()
   rule errataCheck(_, .List) => pass
-  rule errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
+  rule [errata-ticket]: errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
     requires errataTicket(erratumOf(Ec, S))
   rule errataCheck(Ec, ListItem(_) L) => errataCheck(Ec, L) [owise]
 
@@ -1622,10 +1624,12 @@ module KORE-NATIVE
   // match would miss valuations. A ground one whose c-application has e() as an argument is matched
   // as the law's other side (section 4, rule [t100-unit-law-pattern]; lane N4C5182), so a left side
   // the step does not evaluate reads the law as the terms it builds do.
-  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope names nothing (c(K, e()) is
-  // no pattern of the text), so it states nothing and is read as absent (k-rust-a8's ruling of
-  // 2026-11-30; unitBy, below), before the shape test. Before, it answered ticketUnitUndeclared
-  // (unitUndeclared; a8's ruling on KERR Q3, 2026-11-27), which no rule builds now.
+  // A unit attribute unit{}(e{}()) whose e is declared nowhere in scope states no law: c(K, e()) is no
+  // pattern of the text, so no form of the law is a well-sorted sentence, t100 [ruling.kore] (2)(i),
+  // where the attribute states nothing and c heads no unit law. unitBy reads it so, before the shape
+  // test. (It is still t100 (4)'s erratum condition, which is keyed on the form for any e: unitMark,
+  // section 3.) Before, it answered ticketUnitUndeclared (unitUndeclared; a8's ruling on KERR Q3,
+  // 2026-11-27), which no rule builds now.
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
                    | "unitOther"            [symbol(unitOther)]
@@ -1644,13 +1648,17 @@ module KORE-NATIVE
                  namedUnits(Sy, unitAttrs(attrsAt(At, F))), At:Map [ unitSubKey ] orDefault unitSubKey)
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
-  // An undeclared unit (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED): an attribute
-  // unit{}(e{}()) whose e is declared nowhere names nothing, so it states nothing, and the symbol is
-  // read as if it were absent: unitAt reads the other unit attributes, and with none left the symbol
-  // carries no unit (noUnit), neither the law nor t100 (4)'s condition. unitUndeclared is built by
-  // no rule since.
-  rule [a8-unit-undeclared-absent]: unitBy(Sy, D:SymDecl, Us)
-    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, namedUnits(Sy, Us)) #fi
+  // An undeclared unit (t100 [ruling.kore] (2)(i); KK-UNIT-UNDECLARED retired 2026-11-30): where
+  // every unit attribute unit{}(e{}()) names an e declared nowhere, no form of the law is a
+  // well-sorted sentence (c(K, e()) is no pattern), the attributes state nothing, and the symbol heads
+  // no unit law (noUnit). Where one names a declared symbol, unitAt reads all of them: an undeclared
+  // one is still a unit{}() of the declaration, whose shape with more than one is not (2)'s form
+  // (unitOther, KK-UNIT-SHAPE), as it is not with two declared units. (From KDSMALL2 until BOUNDALIAS
+  // unitAt read the declared ones alone, k-rust-a8's statement of 2026-11-30, which K005's ruling of
+  // 2026-12-11 retires: the entry as written governs.) t100 (4)'s erratum condition is read apart,
+  // on the form (unitMark). unitUndeclared is built by no rule since.
+  rule [t100-unit-undeclared-no-law]: unitBy(Sy, D:SymDecl, Us)
+    => #if namedUnits(Sy, Us) ==K .List #then noUnit #else unitAt(Sy, D, Us) #fi
   // An entry that is no SymDecl answers noUnit, unitOf's answer at an absent key (CASTS3, k-rust-a8's
   // ruling 1 of 2026-12-04; a UnitLaw carries no ticket). No text reaches it: the symbol map's
   // writer invariant beside readSentence.
@@ -3648,7 +3656,7 @@ module KORE-NATIVE
   // named patterns, a unit cell, a law cell or an anywhere symbol of pattern (b), under that
   // entry's default injectivity-unless-equated; false outside the scope, where kore.k reads no
   // one-way fact from the attribute), injFunctionOneWay (below: the symbol carries injective{}()
-  // and function{}(), no anywhere{}() and no hook, and is no unit cell or law cell, under
+  // and function{}(), no anywhere{}() and no hook but r|-> (T469R5), and is no unit cell or law cell, under
   // kk:t801-injective-function-symbol's default injectivity-unless-equated), or ctorOneWay (below:
   // the symbol carries constructor{}() and is no unit cell or law cell, under
   // kk:t396-ctor-attribute-alone's default constructors-unless-equated, and is no overload family
@@ -5461,17 +5469,18 @@ module KORE-NATIVE
   // and not anywhere{}() the row does not reach: at RangeMap's r|-> (hook{}("RANGEMAP.elementRng"))
   // kk:t469-rangemap-element-choice-writings's row rangemap-element-injective; at every other such
   // symbol kk:t801-injective-function-symbol's row injective-function-symbol-meaning (injFunctionOneWay,
-  // below). Both rows' defaults are injectivity-unless-equated too (KCore rel53), with this
-  // criterion, and neither states a value count.
+  // below). Both rows' defaults are injectivity-unless-equated too (KCore rel53), withheld only at
+  // rule 5's named patterns (below), and neither states a value count.
   rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false
   // The one-way fact, within the scope, where the facts' first Set holds no equatedSym(F). Outside
-  // the scope this function reads no one-way fact from the attribute: t801's symbols have their own
-  // rule (injFunctionOneWay, below), and at r|-> t469's default
-  // states nothing beyond r|->'s equations, which the hook convention adds at every proper range
-  // (kk:t405-hook-attribute [ruling.kore] (2)), so kore.k reads no one-way fact from the attribute
-  // there; what those equations give, r|-> one way at proper Int ranges by what an element is, the
-  // matcher reads (section 4, rule [t469-element-proper-range-one-way]). Every operand is total
-  // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
+  // the scope this function reads no one-way fact from the attribute: t801's symbols, and r|->
+  // (t469's), have their own rule (injFunctionOneWay, below). Under rule 5 (k-rust-a8, 2026-12-11,
+  // Q11) injective{}() on r|-> states r|->'s one way at every argument: r|-> is at none of rule 5's
+  // patterns, and the hook convention's equations (kk:t405-hook-attribute [ruling.kore] (2)) agree
+  // with it, r|-> one way at proper Int ranges by what an element is, which the matcher also reads
+  // with or without the attribute (section 4, rule [t469-element-proper-range-one-way]). Every
+  // operand is total (symHas, `in`), so the value does not hang on whether andBool reads its second
+  // operand.
   // Rule 5 (fixed attribute meanings; k-rust-a8's decision of 2026-12-09, revised after Q21 and
   // Q23): the attribute states its one-way fact wherever it stands, except at three named
   // patterns, sites where the text's own sentences equate the symbol's terms. (a) A unit cell
@@ -5763,17 +5772,12 @@ module KORE-NATIVE
   // the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated (equatedOf, above, read through
   // the facts' first Set), and "it states no value at any argument" (so oneValueWhy reads no one
   // value from it). Its symbols: injective{}() and function{}(), no anywhere{}() (t493's row's), and
-  // no hook. r|-> is t469's (its one way at proper Int ranges, by what an element is, is the
-  // matcher's rule [t469-element-proper-range-one-way], section 4); at every hooked symbol, _|->_ and SetItem among them, the hook
-  // convention (kk:t405-hook-attribute [ruling.kore] (2)) adds the equations that give its values,
-  // so the symbol heads an equation and the attribute states nothing. So a hooked symbol is excluded
-  // because the hook convention's equations head it (t405 [ruling.kore] (2)), and a convention's
-  // equations count (the reading's statement); the rule tests the hook itself. At _|->_ and SetItem K's text makes them
-  // injective under every reading (t801 reason (6)), which kore.k does not read from the hook, and
-  // they keep the unstated fact's answer. The one-way fact holds exactly at such a symbol that heads
-  // no no-claim equation (rule t801-unless-equated-one-way). The alternatives: injective-word
+  // no hook but RANGEMAP.elementRng. r|-> (hook{}("RANGEMAP.elementRng")) is
+  // kk:t469-rangemap-element-choice-writings's row rangemap-element-injective, whose default
+  // injectivity-unless-equated is read by this rule too (below). The alternatives: injective-word
   // (mutation t801-injective-word-taken, the default until rel53: the edit drops the criterion's
-  // operand), injective-gloss and unique-output.
+  // operand), injective-gloss and unique-output; at r|->, injective-gloss
+  // (t469-injective-attribute-injective-gloss-taken).
   // Rule 5 (k-rust-a8, 2026-12-09; Q23): the general criterion above is no longer read. A function's
   // equations give its values and never withhold injectivity (t801's statement since DEEPREVIEW
   // K024): where they contradict it the text has no model, as t801's own text f(a) = f(b) = a has
@@ -5786,10 +5790,26 @@ module KORE-NATIVE
   // label is kept; equatedSym(F) now marks only a unit cell or a law cell (rule 5's patterns (a)
   // and (c); equatedOf), where the convention's law equates F's terms at different arguments, so
   // injectivity is withheld there at a function too.
+  // r|-> under rule 5 (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q11, lane T469R5): the
+  // attribute states its fact, withheld only where the text's own sentences contradict it. The hook
+  // convention's equations give r|->'s values at proper ranges (kk:t405-hook-attribute [ruling.kore]
+  // (2)), and there r|-> is one way by what an element is (t469 (1): two proper ranges with
+  // different bounds hold different keys, and different values make different maps); at an empty
+  // or reversed range r|-> has no value under t469's default empty-range-no-value; elsewhere, at a
+  // Range element that is no RangeMap:Range pair (kk:t761-library-constructor-sorts (5)), no
+  // sentence gives its value. No sentence equates r|-> at different arguments, and r|-> is at none
+  // of rule 5's patterns, so injective{}() states r|-> one way at every argument, a foreign element
+  // included (native/controls/c5795-n3s4-t469-nonpair-range-element). The criterion before rule 5,
+  // under which the hook's equations heading r|-> withheld the attribute there, is withdrawn. At
+  // every other hooked symbol (_|->_ and SetItem, which K's text makes injective under every
+  // reading, t801 reason (6)) the attribute states its fact as well, and the hook operand leaves it
+  // unread: a fact left unread keeps a ticket or a split whose finals denote the end, never another
+  // value, and whether reading it there moves an end is not measured.
   syntax Bool ::= injFunctionOneWay(Set, Map, KoreSymbolId) [function, total, symbol(injFunctionOneWay)]   // the facts' first Set, attributes
   rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
     => symHas(At, F, #token("injective", "KoreId")) andBool fnAttr(At, F)
-       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "" orBool hookOf(At, F) ==String "RANGEMAP.elementRng")
        andBool notBool equatedSym(F) in Fu
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
@@ -5897,7 +5917,7 @@ module KORE-NATIVE
   //     makes the two agree.
   //   - no-confusion states what the default states but no junk. Without no junk there is no
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
-  //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
+  //     false, t710-generated-acyclic and t710-generated-no-base (the latter deleted by P3CUT2): exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
   //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
   //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
@@ -6474,11 +6494,10 @@ module KORE-NATIVE
   // and a range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). A proper range
   // holds a key, so its key set fixes both bounds: two such elements are one range map exactly where
   // their bounds are one and their values one element. So r|-> is one way at proper Int ranges, by
-  // what an element is and not by its attribute: the registry's default injectivity-unless-equated
-  // (row rangemap-element-injective) says injective{}() states nothing at r|-> beyond the hook
-  // convention's equations, and this fact is one of theirs, under every reading of the point
-  // (injective-word adds it at every argument; t469's default reason, "r|-> is injective at proper
-  // ranges all the same"). The rule reads it where both terms are ground applications of one symbol
+  // what an element is and not by its attribute: this fact is one of the hook convention's
+  // equations, under every reading of t469's point injective-attribute (the registry's default
+  // injectivity-unless-equated, under rule 5, and injective-word add it at every argument, read by
+  // [t801-unless-equated-one-way], section 3; injective-gloss adds nothing). The rule reads it where both terms are ground applications of one symbol
   // hooked RANGEMAP.elementRng at t405 [ruling.kore] (2)'s signature (c1Sym), each read by RMGUARD's
   // reader (rmShown, section 12) as exactly one proper-range item: an argument pair apart makes the
   // two apart ([t469-element-apart-argument]); otherwise the verdict is the same-head rule's
@@ -6528,9 +6547,9 @@ module KORE-NATIVE
     requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
-  // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent), and nor
-  // does one of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law
-  // holds there, so a syntactic match misses no valuation.
+  // symbol states no law (t100 [ruling.kore] (2)(i); t100-unit-undeclared-no-law), and nor does one
+  // of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law holds
+  // there, so a syntactic match misses no valuation.
   rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
     => unitStates(unitOf(Sy, At, G)) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
@@ -7496,7 +7515,7 @@ module KORE-NATIVE
   // identity interpretation (s(d) = d at each domain value d) is a model at such a sort too: in
   // native/controls/c5360 (c2094's text at a sort with hasDomainValues{}() and no hook) y = d is
   // s(y). Counting the \dv's is sound under every t440 reading; leaving them out assumes the sort
-  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base),
+  // has none. This is finPlainSort's key (the no-base reader's, rule t710-generated-no-base, which P3CUT2 deleted),
   // which already counts them. Alternative (MUTATIONS.toml cycinj-token-dv-uncounted): the hook alone. A sort variable as a result or target sort is outside both rules.
   // Before FINFOLLOW2 both rules read a hooked sort as any other (kore.k at ea56b28f88, where c2094
   // and c2184 answered {other}). At a finite hooked carrier (Bool, MInt) the same holds: the sort is
@@ -9588,7 +9607,8 @@ module KORE-NATIVE
   // not that ground, and keeps its ticket. The source this test gates is the hook: at a hooked
   // symbol the hook convention adds the equations that give
   // its values (kk:t405-hook-attribute [ruling.kore] (2)), from which neither its one-way fact (rule
-  // [t801-unless-equated-one-way] excludes every hooked symbol; at r|-> t469 (1) makes it one way at
+  // [t801-unless-equated-one-way] excludes every hooked symbol but r|->, whose one way it reads from
+  // injective{}() under rule 5; without the attribute, t469 (1) makes r|-> one way at
   // proper ranges, which the matcher reads at two ground elements there, rule
   // [t469-element-proper-range-one-way], and nowhere else) nor its apart facts are read (section 3). A missing fact there answers the
   // ticket an unstated fact answers, so the answer cannot tell them apart; the match can: with the
@@ -9606,77 +9626,18 @@ module KORE-NATIVE
   // one-way fact, where h's hook made h(a) and h(b) one element) is the same term under both and
   // is split on. The other source kore.k does not read, a stated sentence no reader takes, is gated
   // by its own rule below ([t423-condnf-unread]).
-  // The one-way facts supplied are those the hook states. r|-> (RANGEMAP.elementRng) is one way where
-  // K's text gives its values, at ranges [a, b) (t469 (1); kk:t565-rangemap-lookup-update), and the
-  // hook gives its operation there and nowhere else (kk:t405-hook-attribute A). At a range written
-  // with a constructor of the text's own (rangeMark rmNotRange, ctorSelected: rule
-  // [t761-range-foreign-element]'s element, which no production of K's text builds,
-  // kk:t761-library-constructor-sorts (5)) no sentence of the hook gives r|-> a value, whether it has
-  // one is kk:t468-rand-uuid-results's point, decided rest, and injective{}() on r|-> states nothing
-  // beyond the hook's equations under t469's decided default injectivity-unless-equated (row
-  // rangemap-element-injective; under injective-word the attribute itself makes r|-> one way, read by
-  // [t801-unless-equated-one-way] apart from this gate). So no sentence and no attribute under its
-  // decided reading states r|-> one way at a pair with such an element: whether
-  // elem(j(1), 1) and [0, 1) r|-> 1 share an element is a fact the theory does not decide, the split's
-  // ground (native/controls/c5795-n3s4-t469-nonpair-range-element). The one-way fact is supplied per
-  // symbol, so it is left out only where it is supplied at no pair a match reads without it: every
-  // application of r|-> in L and T is ground and is either at such a range or at a proper range whose
-  // map the hooks show (rmElemProper). Two of the second kind are read one way by
-  // [t469-element-proper-range-one-way] whatever the facts hold, so the supply changes nothing there;
-  // every other pair holds an element of the first kind. An application with a variable, or at an
-  // empty, reversed or unread range, keeps the supply, and so does every apart fact of r|-> against
-  // another symbol (the unit's, at a proper range, is the hook's and unread).
   syntax Bool ::= splitRead(Ctx, KorePattern, KorePattern) [function, total, symbol(splitRead)]
-                | splitReadBy(Ctx, List, List, KorePattern, KorePattern) [function, total, symbol(splitReadBy)]   // .., the unread symbols, the symbols of L and T, L, T
-  syntax Facts ::= readSupplied(Facts, List, Set, List) [function, total, symbol(readSupplied)]   // the unread symbols, those of them whose one way is supplied at no pair (elemNoOneWay), the symbols of L and T
+  syntax Facts ::= readSupplied(Facts, List, List) [function, total, symbol(readSupplied)]   // the unread symbols, the symbols of L and T
   syntax List ::= symsList(KorePattern)         [function, total, symbol(symsList)]   // the symbols a pattern applies, as symsIn's Set, listed (repeats kept)
                 | symsListAll(List)             [function, total, symbol(symsListAll)]
                 | unreadOf(Ctx, List)           [function, total, symbol(unreadOf)]
                 | apartWith(List, List)         [function, total, symbol(apartWith)]
                 | apartOne(KoreSymbolId, List)  [function, total, symbol(apartOne)]
-  rule splitRead(Cx, L:KorePattern, T:KorePattern) => splitReadBy(Cx, unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T), L, T)
-  rule [t423-condnf-read]: splitReadBy(Cx, H, Ls, L:KorePattern, T:KorePattern)
-    => match(readSupplied(cxFa(Cx), H, elemNoOneWay(Cx, H, L, T, .Set), Ls), L, T)
+  rule [t423-condnf-read]: splitRead(Cx, L:KorePattern, T:KorePattern)
+    => match(readSupplied(cxFa(Cx), unreadOf(Cx, symsList(L) symsList(T)), symsList(L) symsList(T)), L, T)
        ==K match(cxFa(Cx), L, T)
-  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ow, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set (listSet(H) -Set Ow), At, Sy)
-  rule readSupplied(Fa, _, _, _) => Fa [owise]
-  // The r|-> symbols among the unread ones whose one way is supplied at no pair (above), each tested
-  // once (the List repeats a symbol at each application); the walk is reached by one rule per value
-  // of the cheap test (elemSymAt), so no operand is skipped.
-  syntax Set  ::= elemNoOneWay(Ctx, List, KorePattern, KorePattern, Set) [function, total, symbol(elemNoOneWay)]   // .., the unread symbols, L, T, the symbols tested
-                | elemNoOneWayAt(Bool, Ctx, KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(elemNoOneWayAt)]
-                | elemNoOneWayIf(Bool, KoreSymbolId) [function, total, symbol(elemNoOneWayIf)]
-  syntax Bool ::= elemSymAt(Ctx, KoreSymbolId)          [function, total, symbol(elemSymAt)]
-                | elemAppsOk(Ctx, KoreSymbolId, List)   [function, total, symbol(elemAppsOk)]   // .., the patterns left to walk
-                | elemAppsAt(Bool, Ctx, KoreSymbolId, List) [function, total, symbol(elemAppsAt)]
-                | elemAppOk(Ctx, KorePattern)           [function, total, symbol(elemAppOk)]
-                | elemAppGround(Bool, Ctx, KorePattern) [function, total, symbol(elemAppGround)]
-                | elemForeign(Ctx, KorePattern)         [function, total, symbol(elemForeign)]
-  rule elemNoOneWay(_, .List, _, _, _) => .Set
-  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen)
-    requires F in Seen
-  rule elemNoOneWay(Cx, ListItem(F:KoreSymbolId) H, L:KorePattern, T:KorePattern, Seen)
-    => elemNoOneWayAt(elemSymAt(Cx, F), Cx, F, L, T) |Set elemNoOneWay(Cx, H, L, T, Seen SetItem(F))
-    requires notBool F in Seen
-  rule elemNoOneWay(Cx, ListItem(_) H, L:KorePattern, T:KorePattern, Seen) => elemNoOneWay(Cx, H, L, T, Seen) [owise]
-  rule elemNoOneWayAt(false, _, _, _, _) => .Set
-  rule elemNoOneWayAt(true, Cx, F:KoreSymbolId, L:KorePattern, T:KorePattern) => elemNoOneWayIf(elemAppsOk(Cx, F, ListItem(L) ListItem(T)), F)
-  rule elemNoOneWayIf(true, F:KoreSymbolId) => SetItem(F)
-  rule elemNoOneWayIf(false, _) => .Set
-  rule elemSymAt(Cx, F:KoreSymbolId) => hookOf(cxAt(Cx), F) ==String "RANGEMAP.elementRng" andBool c1Sym(cxSy(Cx), cxAt(Cx), F)
-  rule elemAppsOk(_, _, .List) => true
-  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(`kore'App`(F, Ss:KoreSorts, Ps:KorePatterns)) Rest)
-    => elemAppsAt(elemAppOk(Cx, `kore'App`(F, Ss, Ps)), Cx, F, patList(Ps) Rest)
-  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(P:KorePattern) Rest) => elemAppsOk(Cx, F, subPatterns(P) Rest) [priority(60)]
-  rule elemAppsOk(Cx, F:KoreSymbolId, ListItem(_) Rest) => elemAppsOk(Cx, F, Rest) [owise]
-  rule elemAppsAt(false, _, _, _) => false
-  rule elemAppsAt(true, Cx, F:KoreSymbolId, Rest) => elemAppsOk(Cx, F, Rest)
-  rule elemAppOk(Cx, A:KorePattern) => elemAppGround(freeVars(A, .Set) ==K .Set, Cx, A)
-  rule elemAppGround(false, _, _) => false
-  rule elemAppGround(true, Cx, A:KorePattern) => elemForeign(Cx, A) orBool rmElemProper(cxFa(Cx), A)
-  rule elemForeign(Cx, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), _:KorePatterns)))
-    => rangeMark(Cx, G) ==K rmNotRange andBool ctorSelected(cxSy(Cx), cxAt(Cx), G)
-  rule elemForeign(_, _) => false [owise]
+  rule readSupplied(facts(Fu, Di, In, At, Sy), H, Ls) => facts(Fu, Di |Set listSet(apartWith(H, Ls)), In |Set listSet(H), At, Sy)
+  rule readSupplied(Fa, _, _) => Fa [owise]
   rule symsList(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => ListItem(F) symsListAll(patList(Ps))
   rule symsList(P:KorePattern) => symsListAll(subPatterns(P)) [owise]
   rule symsListAll(.List) => .List
@@ -24875,7 +24836,7 @@ module KORE-NATIVE
   rule rmValSort(Fu, sym(_, `kore'Sorts`(_:KoreSort, `kore'Sorts`(V:KoreSort, .KoreSorts)), _, _)) => V ==K kitemSort() orBool subBelow(V, kitemSort()) in Fu
   rule rmValSort(_, _) => true [owise]   // c1Sym admits r|-> at two places only: none reaches it
   rule rmDecHead(roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rmExist(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
+    => rmExistCat(rmExists(cxFa(Cx), G), rmCat(rmDec(Cx, Sg, Stk, Th, A), rmDec(Cx, Sg, Stk, Th, B)))
   rule rmDecHead(_, _, _, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // the numbers agree: the patterns are valid
   // A value that is itself a range map term is read as written (as decVal reads one); any other value
   // is ticketCollArg's. Which of the two is stated by one rule each (rmDecTerm by the test), so the
@@ -24909,8 +24870,12 @@ module KORE-NATIVE
   // their operations "at every argument at which K's text states its value, and nothing else"
   // (kk:t405-hook-attribute A), and K's text states RANGEMAP's values only at ranges [ a , b )
   // (kk:t565-rangemap-lookup-update), so no sentence states a value of the hook that reads it, and
-  // whether it has one is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided
-  // rest: no value or one, each interpretation's. Existence holds only on a basis that reaches the text
+  // whether it has one is kk:t468-rand-uuid-results's point, which kk:t850-rangemap-foreign-range-results
+  // takes at r|->, updateRng and removeRng (k-rust-a8's ruling of 2026-12-11 on DEEPREVIEW Q26, option
+  // (b): their sentences speak of a range's keys, and K's text states none of such an element), decided
+  // rest by its row rangemap-foreign-range-results: no value or one, each interpretation's. At the
+  // concatenation above such an element and at any other RANGEMAP hook that reads such a map the point
+  // is t468's own (kk:t405-hook-attribute (14)), decided rest as well; the rules below carry each label. Existence holds only on a basis that reaches the text
   // (rmExists): a written one-value fact of the symbol (oneValueWhy, bases (a) and (d)) or the
   // declaration's function{}() and total{}() together (basis (e), kk:t465-total-with-function, read on
   // the attribute strings whether or not a hook is present). The marker evRangeForeign carries "every
@@ -24926,13 +24891,25 @@ module KORE-NATIVE
   syntax Bool ::= rmExists(Facts, KoreSymbolId) [function, total, symbol(rmExists)]
   rule rmExists(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool (fnAttr(At, F) andBool symHas(At, F, #token("total", "KoreId")))
-  syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]
-  rule [t468-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
+  // Which entry's point a firing is (k-rust-a8, 2026-12-11, on T469R5's report): at r|->, updateRng
+  // and removeRng it is kk:t850-rangemap-foreign-range-results's (its (6)); at any other RANGEMAP hook
+  // that reads such a map (the concatenation above the element, a lookup, removeAll, size and so on),
+  // no sentence describes the hook there, so it is kk:t468-rand-uuid-results's point through
+  // kk:t405-hook-attribute (14), decided rest by row random-and-uuid-results. The answer is the same
+  // (rest); the rules are split so that each carries its point's label.
+  syntax Dec ::= rmExist(Bool, Dec) [function, total, symbol(rmExist)]          // at r|->, the element
+               | rmExistCat(Bool, Dec) [function, total, symbol(rmExistCat)]    // at the concatenation
+  rule [t850-range-foreign-rest]: rmExist(false, decStop(evRangeForeign)) => decStop(evRangeRest)
   rule rmExist(_, D) => D [owise]
-  syntax EvRes ::= rmForeignAt(Bool, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis, the answer
-  rule [t465-range-foreign-unnamed]: rmForeignAt(true, evRangeForeign) => evRangeUnnamed
-  rule [t468-range-foreign-rest-at]: rmForeignAt(false, evRangeForeign) => evRangeRest
-  rule rmForeignAt(_, E) => E [owise]
+  rule [t468-range-foreign-rest-concat]: rmExistCat(false, decStop(evRangeForeign)) => decStop(evRangeRest)
+  rule rmExistCat(_, D) => D [owise]
+  syntax EvRes ::= rmForeignAt(Bool, String, EvRes) [function, total, symbol(rmForeignAt)]   // the reading application's existence basis and hook, the answer
+  syntax Bool ::= t850Hook(String) [function, total, symbol(t850Hook)]   // t850 (6)'s three hooks
+  rule t850Hook(H) => H ==String "RANGEMAP.elementRng" orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
+  rule [t465-range-foreign-unnamed]: rmForeignAt(true, _, evRangeForeign) => evRangeUnnamed
+  rule [t850-range-foreign-rest-at]: rmForeignAt(false, H, evRangeForeign) => evRangeRest requires t850Hook(H)
+  rule [t468-range-foreign-rest-at]: rmForeignAt(false, H, evRangeForeign) => evRangeRest requires notBool t850Hook(H)
+  rule rmForeignAt(_, _, E) => E [owise]
   // Two stops met: a rest marker beside one whose hooks all have a basis is rest (the whole has no
   // stated existence); any other pair as worseEv ranks it.
   syntax EvRes ::= rmWorse(EvRes, EvRes) [function, total, symbol(rmWorse)]
@@ -25015,7 +24992,7 @@ module KORE-NATIVE
                  | rmResidBy(Bool, KoreSymbolId, KorePatterns)                                     [function, total, symbol(rmResidBy)]
   syntax KorePatterns ::= rmRestPs(String, KorePattern, KorePatterns) [function, total, symbol(rmRestPs)]
   rule rmByAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, M:KorePattern, A:EvArgs)
-    => rmRestBy(rmForeignAt(rmExists(cxFa(Cx), F), rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A)), Cx, Sg, Stk, Th, H, F, M, A)
+    => rmRestBy(rmForeignAt(rmExists(cxFa(Cx), F), H, rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), A)), Cx, Sg, Stk, Th, H, F, M, A)
   rule rmRestBy(E, _, _, _, _, _, _, _, _) => E requires E =/=K evRangeRest andBool E =/=K evRangeUnnamed
   rule rmRestBy(evRangeRest, Cx, Sg, Stk, Th, H, F:KoreSymbolId, M:KorePattern, argVals(Vs:KorePatterns))
     => rmResidOf(Sg, `kore'App`(F, .KoreSorts, rmRestPs(H, standTerm(collRMap, Cx, Sg, Stk, Th, M), Vs)))
@@ -25232,7 +25209,7 @@ module KORE-NATIVE
   rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
     requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
-    => rmRestOf(F, Vs, rmForeignAt(rmExists(cxFa(Cx), F), keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs))))
+    => rmRestOf(F, Vs, rmForeignAt(rmExists(cxFa(Cx), F), H, keptIn(Sg, unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs))))
     requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
   rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
   rule rmOn(_, _, _, _, _, _, argStop(E)) => E
@@ -26574,11 +26551,11 @@ module KORE-NATIVE
        <sorts> So </sorts>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
-  rule <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
+  rule [start-read-expanded]: <k> startRead(expd(P:KorePattern), C, Ax, Z, Lc) => aliasVerdict(C &&C lazyRead(sortOf(names(So, Sy), P), Z), Ax, Lc) </k>
        <start> _ => P </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
+  rule [start-read-stopped]: <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
 
   // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
   // right side is a string literal alone leaves the module no theory whichever way 4c goes
@@ -27130,7 +27107,7 @@ module KORE-NATIVE
     => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
-  // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
+  // below, every other; rest: some value of the format), t144 (6) governing the token's value (Q25), and the
   // registry decides ends (parameter float-infinity-token-order). A match of a token against a
   // literal of other text is decided where the literal is a token (t90-infinity-token-spellings-one,
   // below), a number (t144-infinity-token-number-apart) or a past-range literal
@@ -27180,12 +27157,15 @@ module KORE-NATIVE
   rule fInfMet(fVal(_)) => true
   rule fInfMet(fOvf(_, _, _, _, _)) => true
   rule fInfMet(_) => false [owise]
-  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30): kk:t90-float-literal-forms
-  // (3) reads the second production (domains.md:1496-1497) as naming, by its optional sign and its
-  // suffix, the infinite value of that sign in the suffix's format, and domains.md:1541 gives a format
-  // its infinite values, one of each sign. The reader holds a token by its sign and its suffix's
+  // Two tokens Infinity of other text (SMALL3, a8's ruling of 2026-11-30; reworded by Q25, a8
+  // 2026-12-11): which value a token of the second production (domains.md:1496-1497) names is
+  // kk:t144-float-comparisons's point float-infinity-token-order (t144 (6); Q25 struck
+  // kk:t90-float-literal-forms (3)'s pairing of the token with the infinite value by its name). Under
+  // the decided ends a token names, by its optional sign and its suffix, the value above (below, with
+  // a minus sign) every other in the suffix's format: one value per sign and format. Under rest no
+  // sentence makes two spellings one datum. The reader holds a token by its sign and its suffix's
   // format alone (fInf(Neg, N, M): no sign and + are one sign; no suffix, d, D and p53x11 one format,
-  // 1484-1490), so its spelling is never read. So two tokens of one sign and one format are one
+  // 1484-1490), so its spelling is never read. So under ends two tokens of one sign and one format are one
   // datum, whatever their spelling (Infinity, +Infinity and Infinityd at binary64; Infinityf and
   // +InfinityP24X8 at binary32), and apart where the signs or the formats differ (signFloat, a
   // function, tells the two infinities of a format apart, 1532-1536; precisionFloat or
@@ -27929,8 +27909,9 @@ module KORE-NATIVE
   // is set. kore.k reads that bit from the token's written sign (fInf's Bool, fBody: "-" alone sets
   // it), computing nothing of IEEE 754. t90 (3) alone does not carry it. A catalogue point, not
   // decided here: t144 (6) finds that no sentence states that the token names an infinite value or
-  // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
-  // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
+  // that its sign puts -Infinity below and Infinity above, and t144 (6) governs (a8's ruling Q25,
+  // 2026-12-11, which struck t90 (3)'s reading of Infinity with its sign as naming that value of the
+  // suffix's format); the rule rests on the row, which decides ends, and
   // on the representation. Alternative: t144's rest, under which the token names some value of its
   // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken). At a past-range
   // literal (fOvf, held as fInf by fArg) t144 does not bear, since no token is written: t90's

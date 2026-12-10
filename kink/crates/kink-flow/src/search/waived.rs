@@ -214,11 +214,7 @@ impl Search<'_, '_> {
     /// selected counting programs alone.
     pub(super) fn waived_order(&self) -> Vec<usize> {
         (self.waived_from..self.candidates.len())
-            .filter(|c| {
-                self.selection
-                    .as_ref()
-                    .is_none_or(|selection| selection.candidates.contains(c))
-            })
+            .filter(|&c| self.selected_candidate(c))
             .collect()
     }
 
