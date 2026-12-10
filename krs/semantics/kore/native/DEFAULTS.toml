@@ -514,9 +514,9 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # t792-any-member-taken (c1282) and t793-any-member-taken (c1260), {d} in place of KK-EQ-SILENT.
 # KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value; the
 # application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). One rule,
-# t468-world-rest, answers INT.rand, INT.srand, STRING.uuid and IO.remove declared without its
-# one-value fact (kk:t771-io-world-hooks (13)), decided by random-and-uuid-results, and the hooks of
-# kk:t787-io-world-results (wIo), kk:t775-kreflection-world (wKrefl), kk:t781-timer-world (wTimer) and
+# t468-world-rest, answers INT.rand, INT.srand and STRING.uuid, decided by random-and-uuid-results, and
+# the hooks of kk:t787-io-world-results (wIo; since DEEPREVIEW Q32 (b), k-rust-a8, 2026-12-11, also
+# IO.remove declared without its one-value fact, sent to wIo's answer by t787-remove-not-total), kk:t775-kreflection-world (wKrefl), kk:t781-timer-world (wTimer) and
 # kk:t788-ffi-world-results (wFfi), each decided by its entry's own row (io-world-results,
 # kreflection-world-results, timer-results, ffi-world-results); so each of those rows cites that
 # label. Alternatives at t468's hooks: closure-none, t468-closure-none-taken-world (c1126), {} in
@@ -524,7 +524,7 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # in place of it (by meaning any-member's end is the residual's pattern there; kore.k stops at the
 # unnamed value's missing one-value fact; a ticket, so a survivor: c4430, where the two readings' ends
 # part, answers the same stop, and is its value killer once kore.k gives {d} there). Those two edit the shared rule at t468's classes alone
-# (wRand, wRemove), so the family controls keep their ends under them. The family entries' own readings
+# (wRand; wRemove until Q32), so the family controls keep their ends under them. The family entries' own readings
 # at each class (KDMUTWAD): closure-none, t787-/t775-/t781-/t788-closure-none-taken (c995, c1276,
 # c1278, c1280); any-member, t787-/t775-/t781-/t788-any-member-taken (the dropped controls c1275,
 # c1277, c1279, c1281: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
@@ -532,17 +532,24 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 # t789-unification-rest, read at sort-parametric instances too; alternatives t789-closure-none-taken
 # and t789-any-member-taken (c1200; c1123, UNIFICATION's world control, is at this rule, not at
 # t468-world-rest).
+# The row's other choice rules (DEEPREVIEW K159: C032a-01, C033a-03; T207FREE, 2026-12-11), each a
+# rule kore.k computes this row's rest by and which LIBHOOK, LOGSTRING, PARAM5 and the declared-silent
+# readers added without a label here: t468-foreign-rest (a hook string that names no library hook,
+# declared a function and not total: c2308, c5643), t468-log-string-rest (IO.logString with no
+# one-value fact: c4000), t468-no-width-rest (a MInt hook at a sort parameter with no width: c3652,
+# c4081, c4082), and t468-declared-none-rest with its head reader t468-declared-none-rest-head (a
+# hook whose value at a point is t468's, with no one-value fact written).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t468-range-foreign-rest-concat", "KORE-NATIVE.t468-range-foreign-rest-at"]
+labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t468-range-foreign-rest-concat", "KORE-NATIVE.t468-range-foreign-rest-at", "KORE-NATIVE.t468-foreign-rest", "KORE-NATIVE.t468-log-string-rest", "KORE-NATIVE.t468-no-width-rest", "KORE-NATIVE.t468-declared-none-rest", "KORE-NATIVE.t468-declared-none-rest-head"]
 
 [[default]]
 entry = "kk:t787-io-world-results"
 parameter = "io-world-results"
 reading = "kk:t787-io-world-results#rest"
-labels = ["KORE-NATIVE.t468-world-rest"]
+labels = ["KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t787-remove-not-total"]
 
 [[default]]
 entry = "kk:t775-kreflection-world"

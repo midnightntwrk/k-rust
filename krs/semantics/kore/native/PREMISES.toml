@@ -757,7 +757,7 @@ t468-any-member-taken-foreign = ["defaults"]
 t468-any-member-taken-mint2bytes = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
-# readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
+# readings, at t468's own class wRand (wRemove without its one-value fact is t787's since Q32 (b)); the family hooks of t775, t781, t787 and t788 are
 # decided by their entries' own rows, rel32, and their mutants are those entries'). A written
 # one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook

@@ -19711,17 +19711,24 @@ module KORE-NATIVE
   //     take at their hooks with t468's readings, under the registry row random-and-uuid-results
   //     (kcore/open-points.toml), decided rest: the application stays a residual of unknown definedness
   //     (hRest, as [t468-undescribed-rest]; rule [t468-world-rest]). That is INT.rand, INT.srand and
-  //     STRING.uuid (t468 itself), the IO hooks but remove (kk:t787-io-world-results (4)), KREFLECTION's
+  //     STRING.uuid (t468 itself), the IO hooks (kk:t787-io-world-results (4)), KREFLECTION's
   //     argv, configuration, fresh, getenv and kompiledDir (kk:t775-kreflection-world (8)), FFI's
   //     address, alloc, bytes_address, call, call_variadic, read and write (kk:t788-ffi-world-results
-  //     (4)), TIMER's two (kk:t781-timer-world (5)), and IO.remove declared without its one-value fact
-  //     (t771 (13)); UNIFICATION's seven (kk:t789-unification-world-results (5)) the same, by a rule of
+  //     (4)) and TIMER's two (kk:t781-timer-world (5)). IO.remove declared without its one-value fact
+  //     is kk:t787-io-world-results's as well (its (1), (4); t771 (11), (13); k-rust-a8, 2026-12-11,
+  //     DEEPREVIEW Q32 (b)): rule [t787-remove-not-total] gives it wIo's answer, under t787's row
+  //     io-world-results. UNIFICATION's seven (kk:t789-unification-world-results (5)) the same, by a rule of
   //     their own (rule [t789-unification-rest]).
   // Signatures. Except FFI.free, no signature is tested: K's text states no value of these hooks at
   // any argument, so at the sorts where it states them the symbol convention adds nothing
   // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other
   // sort; only the declaration's own attributes and sentences constrain the application, the same
-  // answer either way. A declaration with sort parameters (the library's own {Sort} declarations of
+  // answer either way. A known gap (DEEPREVIEW Q31 (a), K41-01): K's text does state the values some
+  // of these hooks may have (IO.remove's .K or an IOError, IO.getc's Int, #EOF or IOError, ...), and
+  // at a declared result sort that holds none of them kk:t207-hook-result-sort [ruling.kore] (2) gives
+  // the application no value under hook-carries, where [t771-remove-unnamed], [t296-world-unnamed]
+  // and [t468-world-rest] answer as if the sort held them. c996 meets it under a no-model text, where
+  // the value stands beside the P3 record; no control reaches the not-total case. A declaration with sort parameters (the library's own {Sort} declarations of
   // UNIFICATION.rename and UNIFICATION.freezeVariables) is read at each instance by section 16's
   // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
   // t468's point is of a function. FFI.free at a declaration with no sort parameters and with
@@ -19732,8 +19739,9 @@ module KORE-NATIVE
   //   "FFI.free declared at one argument of a sort N with the result SortK{}, which K's text does
   //   not state, is the library operation's graph at those sorts. That operation takes a KItem to .K
   //   (kk:t778-ffi-hooks-ffitype (2)), so where the text declares N below SortKItem, an element of N
-  //   is a KItem and the application is .K. Where it does not, an element of N is no argument of the
-  //   operation, the graph holds no pair, and the application has no value for the reason above. At
+  //   is a KItem and the application is .K. Where it does not, the application is .K as well:
+  //   kk:t207-hook-result-sort's hook-carries reading carries the description's value to the
+  //   declared argument sort's elements, ... (DEEPREVIEW Q21 (c); ...). At
   //   another arity hook-carries carries nothing: FFI.free is described as an operation of one
   //   argument, and a declaration of two names no operation of K's text. kk:t405-hook-attribute's
   //   signature test (2) fails there, ..., so the symbol is of kk:t405-hook-attribute B's third kind,
@@ -19755,7 +19763,7 @@ module KORE-NATIVE
                       | "wTimer"  [symbol(wTimer)]   // kk:t781-timer-world's hooks
                       | "wUnif"   [symbol(wUnif)]    // kk:t789-unification-world-results's hooks
                       | "wFree"   [symbol(wFree)]    // FFI.free, kk:t778-ffi-hooks-ffitype (2)
-                      | "wRemove" [symbol(wRemove)]  // IO.remove, kk:t771-io-world-hooks (11)
+                      | "wRemove" [symbol(wRemove)]  // IO.remove, kk:t771-io-world-hooks (11); not total, t787's (Q32)
                       | "wNone"   [symbol(wNone)]    // no hook of the set
   syntax WorldClass ::= worldClass(String) [function, total, symbol(worldClass)]
   rule worldClass("INT.rand")                    => wRand
@@ -19949,7 +19957,11 @@ module KORE-NATIVE
   rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
   rule worldOne(wNone) => hNone
   rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK
-  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone andBool W =/=K wUnif
+  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone andBool W =/=K wUnif andBool W =/=K wRemove
+  // IO.remove declared function{}() without its one-value fact: kk:t787-io-world-results's point
+  // (its (1), (4); kk:t771-io-world-hooks (11), (13); k-rust-a8, 2026-12-11, DEEPREVIEW Q32 (b)), so
+  // wIo's answer, decided by t787's row io-world-results, and t787's mutants' edits reach it.
+  rule [t787-remove-not-total]: worldRest(wRemove) => worldRest(wIo)
   // UNIFICATION's seven, at a declaration with or without sort parameters (KDPARAM, section 16):
   // kk:t789-unification-world-results (5) takes t468's point with t468's readings, decided rest by
   // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
