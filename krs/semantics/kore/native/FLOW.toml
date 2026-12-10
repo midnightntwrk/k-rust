@@ -1335,6 +1335,10 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # c35-h0b-int-add-sort had an expectation waiver here (e5-ends3, ticket KK-WAVE0-S2-ADD-SIG). Since
 # SINGLESB3 kore.k's whole-text check reads t465's clash with hook-carries' no value at INT.add over
 # a non-integer sort (rule t465-hook-no-value-no-model) and the control reaches its default end.
+# ENTRIES5 (2026-12-12, DEEPREVIEW C040a-02): that no model rested on the registry sentence Q21 (c)
+# struck (bccb1b0632); c35's end is now open on t815, undetermined by t423 (7) in default mode, and
+# its [[p3]] record is gone, as is c4462's (default end {done}). kore.k's rule was retired at P3CUT2;
+# c35, outside the boundary, answers the gate's ticket beside its recorded end.
 
 # c1565 (t826, ^Float at a negative base) equals its end c(-8.0) since FLOATHOSTK (fGapDom reads t826,
 # fPowAt applies FLOAT.pow): measured by FLOATSUP (krust 77629ddb59 on mac-worker, answer.ts --expect),
