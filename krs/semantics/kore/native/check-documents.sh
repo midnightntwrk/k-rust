@@ -23,6 +23,12 @@
 #      reported, not failed (n1-refresh.sh regenerates it on main as a forward step);
 #   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
 #      cases and refuses each of its reject cases (decided by its exit status alone).
+#   6. tools/rulinghash.ts, under bun: --self-test (the ruling hashes' recipe on its test vectors);
+#      --stamps, under each runtime: every STAMPS.toml row names an entry whose narrow ruling hash
+#      is still the one its dependent was reviewed at, a Rust file holding the item named, a kore.k
+#      label the kcompiled definition carries (through the binding) or a mutation MUTATIONS.toml
+#      holds; and --trailers: every commit of HEAD that main does not hold and that moves an
+#      entry's narrow ruling hash says so with a `Ruling hash OLD -> NEW` line in its message.
 # It prints one line per check and exits 1 when any check fails, 2 when a build fails.
 #
 # n3 and n1 read the reference kompiles of the catalogue, of native kore.k and of N1's universe
@@ -181,6 +187,12 @@ check "undescribed.ts --check (bun)" bun native/tools/undescribed.ts \
 check "n3.ts --check (bun)" bun native/n3/n3.ts --check
 check "n1.ts --check (bun)" bun n1/n1.ts --check
 check "parse-cases.sh (krust)" env KRUST="$krust" native/parse-cases.sh
+check "rulinghash.ts --self-test (bun)" bun native/tools/rulinghash.ts --self-test
+for runtime in "${runtimes[@]}"; do
+  check "rulinghash.ts --stamps ($runtime)" "$runtime" native/tools/rulinghash.ts --stamps \
+    --binding "$binding/dist/index.js" --definition "$definition"
+done
+check "rulinghash.ts --trailers (bun)" bun native/tools/rulinghash.ts --trailers
 
 say "${#results[@]} checks, $failed failed"
 for result in "${results[@]}"; do

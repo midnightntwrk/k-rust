@@ -17,12 +17,19 @@ e, a, every c-term, every check-term and found (:12-:16); found written apart fr
 The written law. a has an element u and e an element z (:12, :13); :20 at K := u makes c(u, z) the set
 {u} (introduction-to-matching-logic.tex:880-885), so c(a(), e()) and a() denote one set.
 Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
-constructor-attribute-meaning). Its statement: the attribute states c's no confusion "except where a
-sentence of the theory heads an equation with the symbol", which it defines as "c heads the left side of
-a no-claim equation of the theory ... (the side is the text's convention, its equations putting the term
-they give a value to on the left)". :20's left side is the variable K, which heads nothing, and no other
-equation is written; so no sentence heads an equation with c, e or a, and the reading states c, e and a
-pairwise apart and each one way. c apart from a: c(u, z) and u share no element. :20 makes them one set
+constructor-attribute-meaning), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23; the entry's reading
+statement). The attribute states its facts wherever it stands, except at rule 5's named patterns: a unit
+cell (a symbol with unit{}() under kk:t100-ctor-unit's repair) and a law cell (a symbol whose assoc{}(),
+comm{}() or idem{}() gives it a law by kk:t406-ctor-algebraic-attribute (5), or whose unit{}() is of
+another shape); "everywhere else, at a symbol that heads a written equation as much as at one that heads
+none", a written sentence holds beside the facts, "and where the two contradict the text has no model".
+c, e and a carry constructor{}() and functional{}() and none of the attributes those patterns name (:5,
+:6, :8; c's unit{}() is the one dropped), so none is a unit cell or a law cell, whichever side of :20 c
+stands on, and the reading states c, e and a pairwise apart and each one way, beside :20, which holds as
+written. (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-09: before, this paragraph quoted the withdrawn
+criterion, "except where a sentence of the theory heads an equation with the symbol", c heading the left
+side of a no-claim equation, and found it unmet because :20's left side is the variable K; the facts
+and the end are the same.) c apart from a: c(u, z) and u share no element. :20 makes them one set
 {u}: the theory has no model under the default, whatever the start.
 Under stated-laws-only (t396 (4)'s pairwise criterion). :20 equates a c-term with a variable, so the
 attribute states c apart from no constructor of S (the pair equatedVar(c)) and no one-way fact of c; e and
@@ -46,9 +53,10 @@ c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel, t396's reading recorded amo
 2026-12-04, LAWFIX2).
 What this probes. kore.k's matcher at r's left side meets the pattern c(a(), e()) against the start's
 a(), two heads, and asks apartWhy, whose rule [t396-apart] decides them apart where neither symbol is
-equatedSym: the criterion equatedOf marks only a left side's head (rule
-[t493-unless-equated-equation]: equatedHead(A)), the reading's own criterion, so c, which the written law
-equates only from the right side, passes. The apart verdict is the default's own fact; the default then
+equatedSym: since Q23 equatedOf marks only the unit and law cells, not a written equation's head, and c
+is neither, so c passes (when LAWPROBE4 measured, the criterion marked a left side's head, rule
+[t493-unless-equated-equation]: equatedHead(A), and c, which the written law equates only from the right
+side, passed then too). The apart verdict is the default's own fact; the default then
 leaves the text no model, which the whole-text check (kore.k section 5b, rule
 [lawfix2-written-var-eq-default-apart], LAWFIX2) decides before any step: :20's variable side makes every
 element of S a c-term's, a's element among them (a's written one-value sentence), and the default puts c

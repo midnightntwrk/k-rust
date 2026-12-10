@@ -1,8 +1,8 @@
 # The end the native kore.k must give the control c5795-n3s4-t469-nonpair-range-element (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand (lane N3S4); it has no catalogue entry. native/tools/expect.ts writes
-# kore-k.toml beside it from this file. kore.k answers a ticket here (FLOW.toml waives the
-# expectation, the work ticket KK-RANGE-NONPAIR-ELEMENT, TICKETS.toml).
+# kore-k.toml beside it from this file. kore.k reaches the end since N3S5 (TICKETS.toml's
+# KK-RANGE-NONPAIR-ELEMENT, built there).
 module = "C5795-N3S4-T469-NONPAIR-RANGE-ELEMENT"
 argument = '''
 The text: c1784-kdfollowc-t469-rangemap-nonlinear's (Int N and RangeMap R by their sort hooks, Range by
@@ -50,19 +50,17 @@ exists only where E has one. t468's readings part the end too: closure-none give
 start denotes nothing and there is no final; any-member gives E one value, and whether it is m1 stays
 open (the two finals, E defined); rest gives one value or none per interpretation (the two finals
 above). Open on kk:t469-rangemap-element-choice-writings and kk:t468-rand-uuid-results.
-What kore.k reaches. kore.k answers unsupported("KK-WAVE0-L3-UNSTATED") here (kink-flow run
---baselines-only, N3S4, on the merge of main f8cf5e3224). Which rule keeps the ticket is not traced; the
-reading of j(1) at the Range place is rule t761-range-foreign-element's (a constructor of the text's
-own), and the ticket is the unstated fact's, met at the question whether E and m1 share an element.
-The split gate keeps it: the mutation t423-condnf-unread-split-taken, which splits where that gate
-keeps the ticket, reaches the two finals above (kink-flow run --full, N3S4). The work that would reach
-the end, reading such an element with the reading's one-way and apart facts so that the split rests on
-the reading, is TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT (NOT BUILT); until it is built FLOW.toml waives
-the expectation.
+What kore.k reaches. The two finals above (kink-flow run --baselines-only, N3S5). From N3S4 to N3S5
+it answered unsupported("KK-WAVE0-L3-UNSTATED"): the split gate (rule t423-condnf-read) supplied r|->'s
+one-way fact to test whether the verdict rests on a hook's fact, and with it E and m1 were apart, so
+the ticket stood (the mutation t423-condnf-unread-split-taken, which splits where that gate keeps the
+ticket, reached the two finals, kink-flow run --full, N3S4). That fact is stated by no hook sentence at
+j(1), and under the default by no attribute (above), so since N3S5 the gate leaves it out at a pair
+with such an element (elemNoOneWay; TICKETS.toml's KK-RANGE-NONPAIR-ELEMENT) and the split is taken.
 What this control tells. Under t469-injective-attribute-injective-word-taken (injective-word: r|-> one
 way at every argument) the run ends {g(E, m1)}, injective-word's end above, against the two finals of
-the default, while kore.k reaches its waived ticket: a waived program's kill (kink-flow run --full,
-N3S4), so that mutation's waiver went.
+the default that kore.k reaches: a kill by value (from N3S4 to N3S5 a waived program's kill, kore.k at
+its waived ticket, kink-flow run --full, N3S4). t423-condnf-unread-split-taken agrees with kore.k here.
 '''
 
 [[end]]

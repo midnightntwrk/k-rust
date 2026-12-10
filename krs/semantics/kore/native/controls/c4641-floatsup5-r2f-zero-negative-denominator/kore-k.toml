@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4641-floatsup5-r2f-zero-negative-denominator.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text, as c1313-float-rat2float-zero's, the denominators negative: sorts F and N declared with
@@ -22,6 +23,12 @@
 #   denominator itself (rule t537-rat2float-zero-positive), asking the host nothing, so this control
 #   tells the zero's sign from the denominator's: it kills t827-zero-sign-from-denominator
 #   (c(-0.0p53x11, -0.0p24x8)) and t537-zero-sign-unnamed (a zero of each format whose sign is unnamed).
+#   The spelling of the end (a8, 2026-12-11, DEEPREVIEW Q10 (a), K090 C003-01). Ends compare by
+#   meaning: T3's done clause asks that the finals denote the final elements in every model. The end
+#   writes the zero it reaches with a zero literal, whose datum is kk:t290-float-literal-neg-zero's point:
+#   under t290's rest that literal may denote the other zero of its format, so t290 parts the strict end,
+#   and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+#   native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated.
 
 [inputs]
 DEF = { "$file" = "c4641-floatsup5-r2f-zero-negative-denominator.kore" }

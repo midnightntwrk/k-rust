@@ -6222,6 +6222,38 @@ fn derive_flips(
                 reached_by.extend(ids(&occurrence["reached_by"]));
             }
         }
+        if let Some(seeded) = item.get("sentences").and_then(Value::as_array) {
+            for entry in seeded {
+                if let Some(id) = entry["rule"].as_str() {
+                    if !sentences.iter().any(|sentence| sentence["rule"] == id) {
+                        sentences.push(entry.clone());
+                    }
+                    continue;
+                }
+                let (Some(module), Some(index)) =
+                    (entry["module"].as_str(), entry["index"].as_u64())
+                else {
+                    continue;
+                };
+                let key = (module.to_owned(), index);
+                let Some(rule) = rules.get(&key) else {
+                    continue;
+                };
+                if rule["obligation"] == false {
+                    continue;
+                }
+                let Some(id) = rule["id"].as_str() else {
+                    continue;
+                };
+                if !sentences.iter().any(|sentence| sentence["rule"] == id) {
+                    let (file, line) = position(rule);
+                    sentences.push(json!({
+                        "rule": id, "name": rule_name(rule), "label": rule["label"],
+                        "file": file, "line": line,
+                    }));
+                }
+            }
+        }
         let names = sentences
             .iter()
             .filter_map(|sentence| sentence["name"].as_str().map(str::to_owned))

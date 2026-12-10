@@ -27,11 +27,18 @@ decided reading (row float-abs-zero, abs-positive-zero, kcore/open-points.toml),
 gives the positive zero at either zero, so the literal's sign (t290's point) does not bear on it.
 What this control tells. A reader that answers every magnitude below the least datum as past the
 range gives KK-WAVE0-S2-FLOAT-RANGE (mutation float-literal-underflow-range-taken).
+The spelling of the end (a8, 2026-12-11, DEEPREVIEW Q10 (a), K090 C003-01). Ends compare by
+meaning: T3's done clause asks that the finals denote the final elements in every model. The end
+writes the zero it reaches with a zero literal, whose datum is kk:t290-float-literal-neg-zero's point:
+under t290's rest that literal may denote the other zero of its format, so t290 parts the strict end,
+and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated. A sentence above that
+says t290 does not bear speaks of the operands' literals, not of the end's spelling.
 '''
 
 [[end]]
-open = "kk:t143-float-special-operands"
+open = ["kk:t143-float-special-operands", "kk:t290-float-literal-neg-zero"]
 
 [default_end]
-defaults = { float-abs-zero = "abs-positive-zero" }
+defaults = { float-abs-zero = "abs-positive-zero", float-zero-literal-sign = "written-sign" }
 finals =['Lblc{}(\dv{SortF{}}("0.0p24x8"))']

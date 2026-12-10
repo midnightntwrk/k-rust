@@ -153,8 +153,10 @@ no-value = ["c119-kdefaults-t208-no-value"]
 # before, t396-constructors-for-sort-taken (c125, c170-nomodel-t396-unit-ctor,
 # c172-nomodel-t409-pair: no model under it, by the no-model check under the unit law, kore.k
 # section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only,
-# t396-stated-laws-only-taken (KDT396READ, c1753); no-confusion, t396-no-confusion-taken (UNITCTOR,
-# c2155). c125, c170 and c172 are strict open on t396 with a [default_end] under
+# t396-stated-laws-only-taken (KDT396READ; its control c1753 no longer parts the two since rule 5,
+# both stating k one way there; they part at a written constructor-term equation at a symbol that is
+# no cell and at a law cell, where its killer is not measured); no-confusion, which parts only on no
+# junk, no rule reading it (t396-no-confusion-taken, UNITCTOR, c2155, retired by P3CUT2). c125, c170 and c172 are strict open on t396 with a [default_end] under
 # constructors-unless-equated. CONVLAW (k-rust-a8's ruling of 2026-12-04): the criterion counts the
 # laws kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions add at assoc{}(), comm{}() and
 # idem{}() (rule [t406-conv-law-equated], mutation t406-conv-law-equated-dropped; controls
@@ -206,7 +208,9 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 # kore.k section 3, injectiveOneValue, injectiveOneWay and the criterion equatedOf (KCore's rel44b,
 # k-rust-a8's ruling of 2026-11-29). Since rule 5 (k-rust-a8, 2026-12-09; Q23) the one-way fact is
 # withheld only at the named patterns: (a) the unit cells, (b) the same-head anywhere symbols (rule
-# [t493-same-head-anywhere], sameHeadOf) and (c) the law cells (t406 (5)'s laws and units of another
+# [t493-same-head-anywhere], sameHeadOf), widened to an anywhere symbol heading the left side of an
+# anywhere equation whose right side is a bare variable (rule [t493-variable-right-anywhere]; k-rust-a8,
+# 2026-12-11, DEEPREVIEW Q8 (a); c1615-kdt493ctl-t491-idx-anywhere) and (c) the law cells (t406 (5)'s laws and units of another
 # shape, which equate the symbol's terms as the unit law does; equatedOf). Pattern (b) has no
 # control: the 7 real sites exercise it once real output runs (Q27). Alternatives: unique-output, t493-unique-output-taken
 # (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
@@ -225,7 +229,7 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.t493-same-head-anywhere", "KORE-NATIVE.t406-conv-law-equated"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.t493-same-head-anywhere", "KORE-NATIVE.t493-variable-right-anywhere", "KORE-NATIVE.t406-conv-law-equated"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Since rule 5 (k-rust-a8,
@@ -233,8 +237,10 @@ labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-e
 # whose laws equate the symbol's terms at different arguments): a function's
 # own equations no longer withhold the fact (at the real sites, KEVM's bool2Word and WASM's
 # unwrapInt, the equations' model is injective; kore.k section 3). Alternatives:
-# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
-# and unique-output have no mutation yet (READINGS-BASELINE.toml).
+# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit);
+# injective-gloss, t801-injective-gloss-taken, and unique-output, t801-unique-output-taken (NOMUT-STRUCT),
+# each killed by c2011-kdnomutstruct-t801-function-one-way (MUTATIONS.toml) and told apart by
+# c5752-n1c-t801-function-one-way-inside's argument too.
 [[default]]
 entry = "kk:t801-injective-function-symbol"
 parameter = "injective-function-symbol-meaning"
@@ -283,7 +289,7 @@ labels = ["KORE-NATIVE.t448-replaceat-empty-description"]
 # (rmMarks, [t790-range-by-id]; t790-by-kywd-taken-range and t790-rest-taken-range, killed by
 # c1780-rangebuf-t790-kywd-renamed) and JSON.json2string's JSON-SYNTAX constructors (jsonCtorBy,
 # [t790-json-by-id]; t790-by-kywd-taken-json and t790-rest-taken-json, killed by
-# c1781-jsonk-t790-kywd-renamed).
+# c4319-jsonk-t790-rest-dropped, not by c1781-jsonk-t790-kywd-renamed, EXISTLOSS).
 [[default]]
 entry = "kk:t790-hook-constant-recognition"
 parameter = "hook-constant-recognition"
@@ -1438,9 +1444,9 @@ labels = ["KORE-NATIVE.t440-distinct-elements"]
 
 # STR2TOK (kore.k section 17, TOKENSLICE, tokOff): STRING.string2token into a sort hooked INT.Int,
 # BOOL.Bool or KVAR.KVar, at a string that is no literal of the sort's token syntax, with the
-# symbol's one value stated, is the unnamed application. Alternatives: no-model,
-# t529-no-model-taken, and rest, t529-rest-taken (each killed by c1261-str2tok-t529-hooked-values,
-# krust krun of the mutant's own kcompile and answer.ts).
+# symbol's one value stated, is the unnamed application. Alternative: no-model,
+# t529-no-model-taken (killed by c1261-str2tok-t529-hooked-values, krust krun of the mutant's own
+# kcompile and answer.ts). rest has no mutation: t529-rest-taken is retired (MUTATIONS.toml, KTIDY).
 [[default]]
 entry = "kk:t529-string2token-hooked-sort"
 parameter = "string-to-token-no-element"
@@ -1911,12 +1917,13 @@ labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
 # T770's row (io-result-sort-membership, inclusive) is removed (N1B2). Its one label,
 # t770-io-result-inclusive (kore.k section 18, read by wholeNoModel), was deleted by P3CUT2 (d187d7ef06)
-# with the whole-text no-model code. kk:t770-io-result-error-sorts's readings part only on whether the
-# text has a model: exhaustive closes IOInt and IOString, so a constructor added at them leaves none
-# under kk:t401-inj-ctor-distinct. That question is P3's, and no rule of kore.k reads the point now.
-# kore.k adds no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals.
-# The point is decided and untaken until a labelled rule or an exemption class for P3-only points
-# takes it.
+# with the whole-text no-model code. exhaustive closes IOInt and IOString, so a constructor added at
+# them leaves no model under kk:t401-inj-ctor-distinct; that question is P3's. The readings also part a
+# value where both have models: a ground IOInt term whose value no sentence names, at an IOInt left
+# unclosed, may denote an element beyond the injections under inclusive and not under exhaustive (n1
+# README, "t770 is not p3-only", DEEPREVIEW K027). No rule of kore.k reads the point now; kore.k adds
+# no closure, so c1065-sort-io-result-sorts still ends at the inclusive default's finals. The point is
+# decided and untaken (an unmet N1 point) until a labelled rule or an exemption takes it.
 
 # JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
