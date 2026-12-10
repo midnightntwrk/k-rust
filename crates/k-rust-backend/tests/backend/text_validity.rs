@@ -102,8 +102,11 @@ endmodule []"
         )
     };
     load(&text(""), "M").expect("the text without the sentence loads");
-    load(&text(r"axiom{} \or{SortS{}}(g{}(), \bottom{SortS{}}()) []"), "M")
-        .expect("a no-junk-shaped axiom is set aside, whatever its attributes");
+    load(
+        &text(r"axiom{} \or{SortS{}}(g{}(), \bottom{SortS{}}()) []"),
+        "M",
+    )
+    .expect("a no-junk-shaped axiom is set aside, whatever its attributes");
     for (sentence, form) in [
         (
             r"axiom{R} \exists{R}(Y:SortS{}, \in{SortS{}, R}(a{}(), f{}(Y:SortS{}))) []",
