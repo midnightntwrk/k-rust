@@ -1392,3 +1392,5 @@ t477-bytes2hex-digits-reversed = ["hooks"]
 t839-right-only-first-generator = ["ml-meaning"]
 # N3S2 (kore.k section 2b, rule [t839-rhs-exists-unconfined]): a right side's unconfined \exists left unread (against ML's semantics of \exists over a non-empty carrier).
 t839-rhs-exists-unconfined-unread = ["ml-meaning"]
+# N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in conjunct at a collection pattern left unmatched (against t38's splits and t11).
+t38-eq-premise-collpat-unread = ["collections"]

@@ -14234,6 +14234,43 @@ module KORE-NATIVE
   rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
+  // Several splits (pjs, N3S2): the equation applies at each split where its premise holds, each a
+  // sentence about the same application (kk:t11-eq-applies), so the members are those splits'
+  // valuations, as two equations of one level are two members (memberVals meets their values). A
+  // split where it fails adds nothing; one with no verdict leaves the whole without one (eqStop,
+  // the worse of the stops), since the equation may apply there too.
+  syntax EqJd ::= eqAll(List) [symbol(eqAll)]   // the valuations of two or more splits where the premise holds
+                | eqJoin(List, List)        [function, total, symbol(eqJoin)]   // the splits' judgments, the valuations held so far
+                | eqJoinStop(List, EvRes)   [function, total, symbol(eqJoinStop)]
+  syntax List ::= eqOfEach(List)            [function, total, symbol(eqOfEach)]
+                | unmarkEach(List, List)    [function, total, symbol(unmarkEach)]
+                | memsOf(List, KorePattern) [function, total, symbol(memsOf)]
+  rule eqOf(pjs(L)) => eqJoin(eqOfEach(L), .List)
+  rule eqOfEach(.List) => .List
+  rule eqOfEach(ListItem(P:PJ) L) => ListItem(eqOf(P)) eqOfEach(L)
+  rule eqOfEach(_) => ListItem(eqStop(evStop(unsupported(ticketHookLhs())))) [owise]   // an item that is no PJ: none reaches it
+  rule eqJoin(.List, .List) => eqFails
+  rule eqJoin(.List, ListItem(Th:Map)) => eqHolds(Th)
+  rule eqJoin(.List, Hs) => eqAll(Hs) requires size(Hs) >Int 1
+  rule eqJoin(ListItem(eqFails) L, Hs) => eqJoin(L, Hs)
+  rule eqJoin(ListItem(eqHolds(Th)) L, Hs) => eqJoin(L, Hs ListItem(Th))
+  rule eqJoin(ListItem(eqAll(Ts)) L, Hs) => eqJoin(L, Hs Ts)
+  rule eqJoin(ListItem(eqStop(X)) L, _) => eqJoinStop(L, X)
+  rule eqJoin(_, _) => eqStop(evStop(unsupported(ticketHookLhs()))) [owise]   // an EqJd conj does not build: none reaches it
+  rule eqJoinStop(.List, X) => eqStop(X)
+  rule eqJoinStop(ListItem(eqStop(Y)) L, X) => eqJoinStop(L, worseEv(X, Y))
+  rule eqJoinStop(ListItem(_) L, X) => eqJoinStop(L, X) [owise]
+  rule unmarkEach(.List, _) => .List
+  rule unmarkEach(ListItem(Th:Map) L, Vs) => ListItem(unmarkLoose(Th, Vs)) unmarkEach(L, Vs)
+  rule unmarkEach(ListItem(_) L, Vs) => unmarkEach(L, Vs) [owise]
+  rule memsOf(.List, _) => .List
+  rule memsOf(ListItem(Th:Map) L, Q:KorePattern) => ListItem(mem(Th, Q)) memsOf(L, Q)
+  rule memsOf(ListItem(_) L, Q:KorePattern) => memsOf(L, Q) [owise]
+  rule eqUnmark(Vs:List, eqAll(L)) => eqAll(unmarkEach(L, Vs))
+  rule addLv(lv(Ms, J), eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => lv(Ms memsOf(L, Q), J)
+  rule eqValue(Cx, Sg, Stk, eqn(_, _, _, _, Q:KorePattern, _), eqAll(L)) => memberVals(Cx, Sg, Stk, memsOf(L, Q))
+  rule writtenBy(eqAll(L), Cx, Sg, Stk, F:KoreSymbolId, _, E:EqAx, _)
+    => ctorConfVal(ctorEqNoConf() andBool ctorConfWritten(cxFa(Cx), F), oneOf(Cx, eqValue(Cx, Sg, Stk, E, eqAll(L))))
 
   // The value at Vs: the members' right-side values at their valuations, taken together (meetEv).
   // Each member is an axiom of its own, f(Vs) = Qi under its premise, and the axioms of a theory
@@ -14448,7 +14485,7 @@ module KORE-NATIVE
   rule conj(Cx, Sg, Stk, Th, Cs) => bindIns(Cx, Sg, Stk, Th, Cs, .List, jHolds)
   rule bindIns(Cx, Sg, Stk, Th, .List, Rest, J) => judgeRest(Cx, Sg, Stk, Rest, pj(Th, J))
   rule bindIns(Cx, Sg, Stk, Th, ListItem(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) Cs, Rest, J)
-    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,
+    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,
               \in { S1 , S2 } ( `kore'ElemVar`(X, S) , T ), Cs, Rest, J)
   // kk:t750-element-variable (2), (3): an \exists-bound variable Y (exWit) that no \in conjunct
   // bound, equated with an element variable X the valuation binds. X denotes the one element
@@ -14481,7 +14518,33 @@ module KORE-NATIVE
   rule boundBy(Fa, Th, matched(Th2), J, T:KorePattern, W0) => mergedBy(size(keysAmong(patVars(T, .List), Th2)) ==Int size(Th2:Map), Fa, Th, Th2, T, W0, keysAmong(patVars(T, .List), Th2), J)
   rule boundBy(_, Th, apart, J, _, W0) => pj(Th, jAnd(J, looseFails(W0)))
   rule boundBy(_, Th, undecided(A:Answer), J, _, _) => pj(Th, jAnd(J, jStop(evStop(A))))
-  rule boundBy(_, Th, matchedAll(_), J, _, _) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
+  // N3S2: a collection pattern T (collPat) in an \in(X0, T) conjunct, as kompile writes an equation's
+  // argument pattern K |-> V M (t(X0) = Q with X0 in concat(elem(G0, G2), G1)). T denotes X0's value
+  // exactly at the valuations of its variables that split that value into T's element patterns and
+  // frames (kk:t38-collection-patterns [ruling]), which collMatch lists, the same matcher a rule's
+  // left side uses (rule t38-collection-pattern-match): one split is matched(Th2), bound as a term's
+  // match is (above); several are matchedAll(Ths). The axiom holds at every valuation of its
+  // variables (kk:t11-eq-applies), so at each split the premise holds or fails at that split's
+  // valuation, and the conjunction is judged at each one apart (pjs, one pj per split, the conjuncts
+  // after it read at each). Before N3S2 the conjunct was judged as a predicate at a valuation that
+  // left T's variables unbound, and the run answered KK-WAVE0-S2-UNBOUND-VAR
+  // (native/controls/c5721-feed1-map-entry-eq-arg).
+  rule [t38-eq-premise-each-split]: boundBy(Fa, Th, matchedAll(Ths), J, T:KorePattern, W0) => pjs(boundEach(Fa, Th, Ths, J, T, W0))
+  syntax PJ ::= pjs(List) [symbol(pjs)]   // one PJ per split of a collection pattern's match
+  syntax List ::= boundEach(Facts, Map, List, Jd, KorePattern, Why)  [function, total, symbol(boundEach)]
+                | bindToEach(Ctx, Map, List, List, List, List)       [function, total, symbol(bindToEach)]
+                | judgeEach(Ctx, Map, List, List, List)              [function, total, symbol(judgeEach)]
+  rule boundEach(_, _, .List, _, _, _) => .List
+  rule boundEach(Fa, Th, ListItem(Th2:Map) Ths, J, T:KorePattern, W0) => ListItem(boundBy(Fa, Th, matched(Th2), J, T, W0)) boundEach(Fa, Th, Ths, J, T, W0)
+  rule boundEach(_, Th, _, J, _, _) => ListItem(pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))) [owise]   // a split that is no valuation: none reaches it
+  rule bindTo(Cx, Sg, Stk, Cs, Rest, pjs(L)) => pjs(bindToEach(Cx, Sg, Stk, Cs, Rest, L))
+  rule bindToEach(_, _, _, _, _, .List) => .List
+  rule bindToEach(Cx, Sg, Stk, Cs, Rest, ListItem(P:PJ) L) => ListItem(bindTo(Cx, Sg, Stk, Cs, Rest, P)) bindToEach(Cx, Sg, Stk, Cs, Rest, L)
+  rule bindToEach(_, _, _, _, _, _) => ListItem(pj(.Map, jStop(evStop(unsupported(ticketHookLhs()))))) [owise]   // an item that is no PJ: none reaches it
+  rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pjs(L)) => pjs(judgeEach(Cx, Sg, Stk, ListItem(C) Cs, L))
+  rule judgeEach(_, _, _, _, .List) => .List
+  rule judgeEach(Cx, Sg, Stk, Cs, ListItem(P:PJ) L) => ListItem(judgeRest(Cx, Sg, Stk, Cs, P)) judgeEach(Cx, Sg, Stk, Cs, L)
+  rule judgeEach(_, _, _, _, _) => ListItem(pj(.Map, jStop(evStop(unsupported(ticketHookLhs()))))) [owise]   // an item that is no PJ: none reaches it
   rule mergedBy(true, Fa, Th, Th2, T, W0, Vs, J) => merged(Fa, Th, Th2, T, W0, Vs, J)
   rule mergedBy(false, _, Th, _, _, _, _, J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketUnbuilt())))))   // a binding of no variable of T: none reaches it
   // The bindings added; a variable bound before at another value compared with it. The verdict
@@ -14659,6 +14722,13 @@ module KORE-NATIVE
               | jdgOr(Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(jdgOr)]
               | jdOf(PJ)                                    [function, total, symbol(jdOf)]
   rule jdOf(pj(_, J)) => J
+  // Several splits (pjs, N3S2): as at one valuation, the conjunction holds where it holds at some
+  // valuation, here some split's.
+  rule jdOf(pjs(L)) => jdAny(L)
+  syntax Jd ::= jdAny(List) [function, total, symbol(jdAny)]
+  rule jdAny(.List) => jFails
+  rule jdAny(ListItem(P:PJ) L) => jOr(jdOf(P), jdAny(L))
+  rule jdAny(_) => jStop(evStop(unsupported(ticketHookLhs()))) [owise]   // an item that is no PJ: none reaches it
   rule jdg(_, _, _, _, \top { _:KoreSort } ( )) => jHolds
   rule jdg(_, _, _, _, \bottom { _:KoreSort } ( )) => jFails
   rule jdg(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns )) => jdOf(conj(Cx, Sg, Stk, Th, conjOf(\and { S } ( Ps ))))

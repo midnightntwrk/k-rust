@@ -9699,3 +9699,11 @@ find = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } (
     requires notBool `kore'ElemVar`(X, S) in freeVars(B, .Set)'''
 replace = '''  rule [t839-rhs-exists-unconfined]: exUnconf(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern )) => exUnconf(B)
     requires false'''
+
+[[mutation]]
+id = "t38-eq-premise-collpat-unread"
+misunderstanding = '''N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in(X0, T) conjunct whose T is a collection pattern (collPat: a Map element or concatenation application holding variables, as kompile writes the argument pattern K |-> V M) not matched against X0's value, so T's variables are left unbound and the conjunct is judged as a predicate at a valuation that lacks them. Against kk:t38-collection-patterns [ruling] (the pattern denotes the value at each split of it into its element patterns and frames) and kk:t11-eq-applies (the axiom holds at every valuation, so the equation applies at each split where the premise holds). Killer: native/controls/c5721-feed1-map-entry-eq-arg (owed, inside the boundary), whose end is b(7) (t(X0) = 7 with X0 in concat(elem(G0, G2), G1), at elem(1, 10), one split); the mutant answers KK-WAVE0-S2-UNBOUND-VAR, a ticket where a value is owed (Q30). [premise: collections]'''
+[[mutation.edit]]
+file = "kore.k"
+find = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,'''
+replace = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,'''
