@@ -108,6 +108,7 @@ impl Package {
             message_format: krs_cli::MessageFormat::Human,
             corpus: None,
             locked: false,
+            no_reuse: false,
             verb: KinkVerb::Emit { check: false },
         };
         let mut measurement = krs_ir::measure::Measurement::default();

@@ -27,7 +27,7 @@
 //! kink-flow itself runs every command with [`FrontEnd::default`].
 
 use crate::{
-    admit::{FlowAdmission, admit_spec},
+    admit::FlowAdmission,
     check::{CorpusCoverage, Finding, MutationCheck, check_mutations, corpus_coverage},
     coverage::{CoverageOptions, Tier},
     flips::Derived,
@@ -4238,7 +4238,18 @@ pub fn check_corpus_mutations(
     // A list whose expectations name a projection the flow does not declare is refused, as `run`
     // refuses it.
     let list = list.and_then(|list| list.check_flow(manifest).map(|()| list));
-    let (record, admitted) = admit_spec(manifest);
+    let cache_dir = crate::results::cache_directory(manifest, cache);
+    let mut admission_mismatches = Vec::new();
+    let (record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache_dir,
+            read_only: true,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         return CorpusMutationCheck {
             admission: FlowAdmission {

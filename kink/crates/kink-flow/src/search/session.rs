@@ -392,40 +392,18 @@ pub(crate) fn run_session(
         (MemoUse::On, None, Ok(build)) => Some(build),
         _ => None,
     };
-    let mut census_mismatch = None;
+    let mut startup_mismatches = Vec::new();
     say(front.progress, Line::AdmittingSpecification);
-    let (mut record, admitted) = admit_spec_with(manifest, &mut |loaded, side| {
-        let Some(build) = memo_build else {
-            return declaration_census(side);
-        };
-        let spec = spec_digest(manifest, &loaded.files);
-        let (key, path) = (
-            memo::census_key(spec, build, manifest.budget),
-            memo::census_path(&cache, spec),
-        );
-        let stored = memo::read_census(&path, &key);
-        if !verify && let Some(census) = stored {
-            return Ok(census);
-        }
-        let live = declaration_census(side);
-        match (&live, stored) {
-            (Ok(census), None) if !verify => memo::write_census(&store, &path, &key, census),
-            (live, Some(stored)) if live.as_ref().ok() != Some(&stored) => {
-                census_mismatch = Some(json!({
-                    "mutation": null,
-                    "program": null,
-                    "cached": {"census": stored.value()},
-                    "live": {"census": live.as_ref().map_or_else(
-                        |e| json!({"error": e.to_string()}),
-                        DeclarationCensus::value,
-                    )},
-                }));
-            }
-            _ => {}
-        }
-        live
-    });
-    let mut startup_mismatches = census_mismatch.into_iter().collect::<Vec<_>>();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify,
+        }),
+        options.memo,
+        &mut startup_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         return refused(&record, &startup_mismatches);
     };

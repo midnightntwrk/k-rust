@@ -125,6 +125,7 @@ use kink_native::{
     },
 };
 use kink_patch::SemanticInput;
+use serde_json::{Value, json};
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
@@ -574,6 +575,94 @@ pub fn admit_spec(
     admit_spec_with(manifest, &mut |_, side| declaration_census(side))
 }
 
+/// Persistent memo context for baseline admission ([`admit_spec_cached`]): reuses and persists
+/// `.kink-flow/memo/baseline/<spec>.bin` (compiled baseline KORE + execution definition) and
+/// `.kink-flow/memo/census/<spec>.json` (declaration census).
+#[derive(Clone, Copy, Debug)]
+pub struct AdmissionCache<'a> {
+    pub cache: &'a Path,
+    /// When `true`, existing memos may be read, but nothing is written to `cache` (`check`,
+    /// `admit`).
+    pub read_only: bool,
+    /// When `true`, memos are never used for decisions and never written; live results are
+    /// compared against any stored memos and differences are pushed to `mismatches`.
+    pub verify: bool,
+}
+
+/// Admit `manifest`'s specification using persistent baseline compile and declaration census
+/// memos in `cache` (when enabled by `memo`, tier-1 eligibility, and a known evaluation identity).
+pub fn admit_spec_cached(
+    manifest: &FlowManifest,
+    cache: Option<AdmissionCache<'_>>,
+    memo_use: crate::memo::MemoUse,
+    mismatches: &mut Vec<Value>,
+) -> (AdmissionRecord, Option<(AdmittedSpec, ProgramInputs)>) {
+    let memo_build = match (
+        cache,
+        memo_use,
+        crate::search::tier1_refusal(
+            kink_native::execution::SolverProfile::BUILD,
+            manifest.budget.backend_options(),
+        ),
+        crate::evaluation::evaluation_identity(),
+    ) {
+        (Some(cache), crate::memo::MemoUse::On, None, Ok(build)) => Some((cache, build)),
+        _ => None,
+    };
+    let mut record = AdmissionRecord::new(SPEC_RECORD_NAME);
+    let mut census_mismatch = None;
+    let mut baseline_mismatch = None;
+    let admitted = admit_definition(
+        manifest,
+        &mut record,
+        memo_build,
+        &mut baseline_mismatch,
+        &mut |loaded, side| {
+            let Some((cache, build)) = memo_build else {
+                return declaration_census(side);
+            };
+            let spec = crate::digest::spec_digest(manifest, &loaded.files);
+            let (key, path) = (
+                crate::memo::census_key(spec, build, manifest.budget),
+                crate::memo::census_path(cache.cache, spec),
+            );
+            let stored = crate::memo::read_census(&path, &key);
+            if !cache.verify
+                && let Some(census) = stored
+            {
+                return Ok(census);
+            }
+            let live = declaration_census(side);
+            match (&live, stored) {
+                (Ok(census), None) if !cache.verify && !cache.read_only => {
+                    let store = kink_corpus::Store::new(cache.cache);
+                    crate::memo::write_census(&store, &path, &key, census);
+                }
+                (live, Some(stored)) if live.as_ref().ok() != Some(&stored) => {
+                    census_mismatch = Some(json!({
+                        "mutation": null,
+                        "program": null,
+                        "cached": {"census": stored.value()},
+                        "live": {"census": live.as_ref().map_or_else(
+                            |e| json!({"error": e.to_string()}),
+                            DeclarationCensus::value,
+                        )},
+                    }));
+                }
+                _ => {}
+            }
+            live
+        },
+    );
+    if let Some(mismatch) = baseline_mismatch {
+        mismatches.push(mismatch);
+    }
+    if let Some(mismatch) = census_mismatch {
+        mismatches.push(mismatch);
+    }
+    finish_admission(manifest, record, admitted)
+}
+
 /// [`admit_spec`] whose declaration census of the compiled baseline is `census` (given the
 /// admitted load and the compile): kink-native `declaration_census`, or `run`'s census memo of it
 /// (re-pin L1-4, `memo`), which gives the same census.
@@ -585,7 +674,16 @@ pub fn admit_spec_with(
     ) -> Result<DeclarationCensus, CensusError>,
 ) -> (AdmissionRecord, Option<(AdmittedSpec, ProgramInputs)>) {
     let mut record = AdmissionRecord::new(SPEC_RECORD_NAME);
-    let admitted = admit_definition(manifest, &mut record, census);
+    let mut ignored = None;
+    let admitted = admit_definition(manifest, &mut record, None, &mut ignored, census);
+    finish_admission(manifest, record, admitted)
+}
+
+fn finish_admission(
+    manifest: &FlowManifest,
+    mut record: AdmissionRecord,
+    admitted: Result<(AdmittedSpec, Backend), AdmissionRefusal>,
+) -> (AdmissionRecord, Option<(AdmittedSpec, ProgramInputs)>) {
     match admitted {
         Ok((spec, backend)) => {
             let inputs = ProgramInputs {
@@ -2077,6 +2175,8 @@ fn load_hook_modules(
 fn admit_definition(
     manifest: &FlowManifest,
     record: &mut AdmissionRecord,
+    memo_build: Option<(AdmissionCache<'_>, kink_patch::Sha256Digest)>,
+    baseline_mismatch: &mut Option<Value>,
     census: &mut dyn FnMut(
         &LoadedSource,
         &ValidatedDefinition,
@@ -2111,11 +2211,81 @@ fn admit_definition(
                 reason: "refused".into(),
                 detail: error,
             })?;
-    let compiled = compile_definition_with(&validator, record, |side| census(&loaded, side))?;
-    // The compiled KORE, parsed once here: the compared cells, the input backend and the
-    // definition exclusions all read it.
-    let kore = k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
-        .map_err(|e| input_gate_refusal(format!("could not parse KORE definition: {e}")))?;
+    let baseline_memo = memo_build.map(|(cache, build)| {
+        let spec = crate::digest::spec_digest(manifest, &loaded.files);
+        let key = crate::memo::baseline_key(spec, build, manifest.budget);
+        let path = crate::memo::baseline_path(cache.cache, spec);
+        let stored = crate::memo::read_baseline_checked(&path, &key);
+        (cache, key, path, stored)
+    });
+    let mut seeded = false;
+    let mut verify_stored = None;
+    if let Some((cache, _, _, stored)) = baseline_memo.as_ref() {
+        match (cache.verify, stored) {
+            (false, crate::memo::BaselineRead::Hit(artifacts)) => {
+                validator.seed_compiled_baseline((**artifacts).clone());
+                seeded = true;
+            }
+            (true, crate::memo::BaselineRead::Hit(artifacts)) => {
+                verify_stored = Some((**artifacts).clone());
+            }
+            (true, crate::memo::BaselineRead::Corrupt(detail)) => {
+                *baseline_mismatch = Some(json!({
+                    "mutation": null,
+                    "program": null,
+                    "cached": {"baseline": detail},
+                    "live": {"baseline": "live compiled baseline"},
+                }));
+            }
+            _ => {}
+        }
+    }
+    let compiled = match compile_definition_with(&validator, record, |side| census(&loaded, side)) {
+        Ok(compiled) => compiled,
+        Err(refusal) => {
+            if verify_stored.is_some() && baseline_mismatch.is_none() {
+                *baseline_mismatch = Some(json!({
+                    "mutation": null,
+                    "program": null,
+                    "cached": {"baseline": "stored compiled baseline exists"},
+                    "live": {
+                        "baseline": format!(
+                            "live admission refused ({}: {})",
+                            refusal.stage, refusal.reason
+                        )
+                    },
+                }));
+            }
+            return Err(refusal);
+        }
+    };
+    if !seeded && let Some((cache, key, path, _)) = baseline_memo {
+        if !cache.verify && !cache.read_only {
+            let store = kink_corpus::Store::new(cache.cache);
+            crate::memo::write_baseline(
+                &store,
+                &path,
+                &key,
+                compiled.artifacts(),
+                loaded.baseline.loaded().source_table(),
+            );
+        } else if let Some(stored) = verify_stored
+            && *compiled.artifacts() != stored
+        {
+            *baseline_mismatch = Some(json!({
+                "mutation": null,
+                "program": null,
+                "cached": {"baseline": "stored compiled baseline differs from live kompile"},
+                "live": {"baseline": "live compiled baseline"},
+            }));
+        }
+    }
+    // The compiled KORE, parsed once here via `compiled`'s `OnceLock` (reusing the parse from
+    // `validate_representation(&compiled)` rather than parsing `definition_kore` again).
+    let kore = (*compiled
+        .parsed_definition()
+        .map_err(|e| input_gate_refusal(format!("could not parse KORE definition: {e}")))?)
+    .clone();
     // Each projection's `compare` is checked where the record does not narrow to it, in a K
     // flow: a front end that binds the definition names cells in its own vocabulary and checks
     // them itself (krs `cells::bind`).

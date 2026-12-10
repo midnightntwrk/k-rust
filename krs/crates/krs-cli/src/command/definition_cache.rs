@@ -70,6 +70,18 @@ impl RunDefinition {
     ) -> (Self, Option<Lowered>) {
         let warnings = definition_warnings(&prepared);
         let (definition, source_map) = prepared.lowered.into_definition_and_source_map();
+        Self::from_parts(warnings, definition, source_map, read_set, counters)
+    }
+
+    /// Construct a cacheable [`RunDefinition`] from its already-lowered parts (e.g. a retained
+    /// emission that also wants to populate `krs-definition.bin` for subsequent commands).
+    pub(super) fn from_parts(
+        warnings: DiagnosticReports,
+        definition: DefinitionIr,
+        source_map: SourceMap,
+        read_set: CollectorReadSet,
+        counters: &Counters,
+    ) -> (Self, Option<Lowered>) {
         let lowered = definition
             .to_canonical_json()
             .ok()

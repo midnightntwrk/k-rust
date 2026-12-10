@@ -553,6 +553,24 @@ impl InputSentenceKind {
             Self::Bubble => "bubble",
         }
     }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "syntax-sort" => Some(Self::SyntaxSort),
+            "sort-synonym" => Some(Self::SortSynonym),
+            "syntax-lexical" => Some(Self::SyntaxLexical),
+            "production" => Some(Self::Production),
+            "syntax-associativity" => Some(Self::SyntaxAssociativity),
+            "syntax-priority" => Some(Self::SyntaxPriority),
+            "context-alias" => Some(Self::ContextAlias),
+            "context" => Some(Self::Context),
+            "rule" => Some(Self::Rule),
+            "claim" => Some(Self::Claim),
+            "configuration" => Some(Self::Configuration),
+            "bubble" => Some(Self::Bubble),
+            _ => None,
+        }
+    }
 }
 
 /// Snapshot the kinds at the same boundary that assigns input addresses.

@@ -219,6 +219,9 @@ pub struct KinkRequest {
     /// rewriting it, and under `run` and `coverage` with a lock leave `kink.lock` unwritten, a
     /// run that would change the command's section being a finding.
     pub locked: bool,
+    /// `--no-reuse`: bypass `DefinitionCache` (`krs-definition.bin`) and re-run the collector and
+    /// compiler even on unchanged Rust sources.
+    pub no_reuse: bool,
     /// The verb and its own options.
     pub verb: KinkVerb,
 }
@@ -415,9 +418,15 @@ pub fn condition_flips_reading(
     };
     // The flips are judged by the front end's checks, which read the lowering and run nothing:
     // no hook module is built.
-    let (emitted, kept) = match build(planned, &mut outcome, measurement, true, false) {
-        Ok((emitted, Some(kept), _)) => (emitted, kept),
-        Ok((_, None, _)) => unreachable!("a retained build keeps its lowering"),
+    let (emitted, kept) = match build(
+        &planned,
+        &mut outcome,
+        measurement,
+        crate::command::RetainMode::Always,
+        false,
+    ) {
+        Ok((emitted, Some(kept), _, _)) => (emitted, kept),
+        Ok((_, None, _, _)) => unreachable!("a retained build keeps its lowering"),
         Err(error) => {
             let detail = krs_refused_detail(&error);
             outcome.error = Some(error);
@@ -684,12 +693,23 @@ fn flow_command(
         };
         return finish(outcome, &document, status, output);
     }
-    let retain = needs_lowering_for_mutations(&command);
+    let retain_mode = if derives_flips(&command)
+        || matches!(&command, FlowCommand::Admit(options) if options.mutations.is_some())
+    {
+        crate::command::RetainMode::Always
+    } else if needs_lowering_for_mutations(&command) {
+        crate::command::RetainMode::OnMiss
+    } else {
+        crate::command::RetainMode::Never
+    };
     tell_progress(&command, "run: building the package and emitting its K");
     // Every verb that reaches here runs the definition, so it runs it with the package's hook
-    // modules, built as `krs run` builds them.
-    let (emitted, kept, hook_modules) =
-        match build(planned, &mut outcome, measurement, retain, true) {
+    // modules, built as `krs run` builds them. Verbs that only need `KeptLowering` on a
+    // `JudgeCache` miss (`run`, `check --mutations`, `fuzz --kill`) hit `DefinitionCache` up front
+    // and lazily retain the lowering only if a mutation misses the judge cache (or retain in one
+    // pass if `DefinitionCache` itself missed).
+    let (emitted, kept, hook_modules, lazy_collector) =
+        match build(&planned, &mut outcome, measurement, retain_mode, true) {
             Ok(built) => built,
             Err(error) => {
                 let document = refused(
@@ -702,6 +722,11 @@ fn flow_command(
                 return finish(outcome, &document, EXIT_UNASKED, output);
             }
         };
+    let lowering = match (kept, lazy_collector) {
+        (Some(kept), _) => LoweringSource::Ready(kept),
+        (None, Some(collector)) => LoweringSource::Lazy { planned, collector },
+        (None, None) => LoweringSource::None,
+    };
     let definition_path = corpus.join(DEFINITION_FILE);
     let status = measurement.timings.span("kink.definition", |_| {
         emit::freshen(&definition_path, &emitted.definition, !request.locked)
@@ -749,7 +774,7 @@ fn flow_command(
         declared,
         Built {
             emitted: &emitted,
-            kept,
+            lowering,
             hook_modules,
             observers,
             packages,
@@ -1043,13 +1068,60 @@ impl<'a> FlowFlips<'a> {
     }
 }
 
+/// Retained lowering for mutation checks / flip discovery: eager when flip discovery needs it,
+/// lazy (computed only on a [`checks::JudgeCache`] miss) for mutation-judging verbs, or absent.
+enum LoweringSource {
+    None,
+    Ready(KeptLowering),
+    Lazy {
+        planned: crate::command::PlannedCollection,
+        collector: crate::command::BuiltCollector,
+    },
+}
+
+impl LoweringSource {
+    fn ready(
+        &mut self,
+        counters: &mut krs_ir::measure::Counters,
+    ) -> Result<Option<&KeptLowering>, CommandError> {
+        if let Self::Lazy { planned, collector } = self {
+            let mut local = Measurement::new(false, counters.is_enabled());
+            let (
+                crate::RetainedEmission {
+                    retained, lowered, ..
+                },
+                _,
+            ) = planned.emit_k_retained_from_collector(
+                &collector.directory,
+                &collector.executable,
+                &mut local,
+                false,
+                false,
+            )?;
+            counters.set("definition.reused", 0u64);
+            *self = Self::Ready(KeptLowering { retained, lowered });
+        }
+        Ok(match self {
+            Self::Ready(kept) => Some(kept),
+            Self::None | Self::Lazy { .. } => None,
+        })
+    }
+
+    fn into_ready(self) -> Option<KeptLowering> {
+        match self {
+            Self::Ready(kept) => Some(kept),
+            Self::None | Self::Lazy { .. } => None,
+        }
+    }
+}
+
 /// A command's emission and, when it judges mutations, the lowering kept with it, which
 /// [`run_flow`] releases once the front end's checks are made; the observers the corpus's
 /// expectations name, prepared when one first names each; and the corpus's KRS patterns
 /// packages, each prepared when kink-flow first asks for its patterns ([`patterns`]).
 struct Built<'a> {
     emitted: &'a EmittedDefinition,
-    kept: Option<KeptLowering>,
+    lowering: LoweringSource,
     /// The package's hook modules ([`HookModules`]).
     hook_modules: HookModules,
     observers: render::Observers,
@@ -1064,6 +1136,10 @@ struct Built<'a> {
 
 /// Run the parsed `command` on the corpus `declared`, bound to the fresh `definition.k` of
 /// `emitted`; `definition` is the document's `definition` object.
+#[expect(
+    clippy::too_many_lines,
+    reason = "orchestrates front-end binding, mutation checks, flip discovery, and kink-flow dispatch"
+)]
 fn run_flow(
     mut command: FlowCommand,
     declared: ManifestFile,
@@ -1075,7 +1151,7 @@ fn run_flow(
 ) -> KinkOutcome {
     let Built {
         emitted,
-        kept,
+        mut lowering,
         hook_modules,
         observers,
         packages,
@@ -1114,11 +1190,12 @@ fn run_flow(
         &command,
         guard_names,
     );
-    let baseline = kept.as_ref().map(|kept| kept.baseline(emitted, &sources));
     // `check --mutations`: kink-flow's check, with the front end's findings added to each row.
     if let Some(checked) = checked_mutations(
         &command,
-        baseline.as_ref(),
+        emitted,
+        &sources,
+        &mut lowering,
         &manifest,
         spelling,
         &annotator,
@@ -1127,12 +1204,25 @@ fn run_flow(
         return checked_outcome(checked, definition, outcome, output);
     }
     // `run` and a `fuzz` kill job: the mutations the front end refuses run nothing.
-    let Some(refused_mutations) =
-        front_refusals(&command, baseline.as_ref(), &manifest, measurement)
-    else {
-        return flow_refused(outcome, "the mutation check thread panicked");
+    let refused_mutations = match front_refusals(
+        &command,
+        emitted,
+        &sources,
+        &mut lowering,
+        &manifest,
+        measurement,
+    ) {
+        Ok(refused) => refused,
+        Err(note) => return flow_refused(outcome, &note),
     };
-    let flips = match FlowFlips::new(&command, &manifest, kept, emitted, &sources, measurement) {
+    let flips = match FlowFlips::new(
+        &command,
+        &manifest,
+        lowering.into_ready(),
+        emitted,
+        &sources,
+        measurement,
+    ) {
         Ok(flips) => flips,
         Err(note) => return flow_refused(outcome, note),
     };
@@ -1177,7 +1267,7 @@ fn flow_refused(mut outcome: KinkOutcome, note: &str) -> KinkOutcome {
 /// The outcome of `check --mutations` (`checked_mutations`): its document, with `definition`, and
 /// its status, or the note of a check that could not be made.
 fn checked_outcome(
-    checked: Result<(Value, u8), &'static str>,
+    checked: Result<(Value, u8), String>,
     definition: Value,
     mut outcome: KinkOutcome,
     output: OutputFormat,
@@ -1188,7 +1278,7 @@ fn checked_outcome(
             finish(outcome, &document, status_code, output)
         }
         Err(note) => {
-            outcome.notes.push(note.into());
+            outcome.notes.push(note);
             outcome.status = EXIT_UNASKED;
             outcome
         }
@@ -1197,35 +1287,74 @@ fn checked_outcome(
 
 /// The document and exit status of `check --mutations` (kink-flow's check, with the front end's
 /// findings over `baseline` added to each row, annotated by `annotator`), or the note that the
-/// check thread panicked; `None` for another command.
+/// check thread panicked or lowering failed; `None` for another command.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "check --mutations passes build context and cache state"
+)]
 fn checked_mutations(
     command: &FlowCommand,
-    baseline: Option<&checks::Baseline<'_>>,
+    emitted: &EmittedDefinition,
+    sources: &DiagnosticSources,
+    lowering: &mut LoweringSource,
     manifest: &kink_flow::FlowManifest,
     spelling: &spelling::KrsSpelling,
     annotator: &annotate::Annotator,
     measurement: &mut Measurement,
-) -> Option<Result<(Value, u8), &'static str>> {
-    let (FlowCommand::Check(options), Some(baseline)) = (command, baseline) else {
+) -> Option<Result<(Value, u8), String>> {
+    let FlowCommand::Check(options) = command else {
         return None;
     };
     let path = options.mutations.as_ref()?;
-    Some(measurement.timings.span("kink.check", |_| {
-        kink_flow::on_stack(|| {
+    let Measurement { timings, counters } = measurement;
+    Some(timings.span("kink.check", |_| {
+        kink_flow::on_stack(|| -> Result<(Value, u8), String> {
             let mut checked = kink_flow::cli::check_corpus_mutations(
                 manifest,
                 MutationList::read(path),
                 options.cache.as_deref(),
             );
             if let Some(rows) = checked.mutations.as_mut() {
-                judged_checks(baseline, manifest, options.cache.as_deref()).annotate_check(rows);
+                let cache_dir =
+                    kink_flow::results::cache_directory(manifest, options.cache.as_deref());
+                let judge_cache = checks::JudgeCache::new(&cache_dir, emitted);
+                let mut missed = Vec::new();
+                for (index, row) in rows.rows.iter_mut().enumerate() {
+                    let cached = match &row.resolution {
+                        Ok(resolved) => judge_cache.read_cached(resolved),
+                        Err(_) => continue,
+                    };
+                    if let Some(judged) = cached {
+                        checks::apply_judged_to_row(row, &judged);
+                    } else {
+                        missed.push(index);
+                    }
+                }
+                if !missed.is_empty() {
+                    let kept = lowering
+                        .ready(counters)
+                        .map_err(|error| format!("krs kink: {}", krs_refused_detail(&error)))?
+                        .ok_or_else(|| {
+                            "krs kink: check --mutations requires a retained lowering".to_owned()
+                        })?;
+                    let baseline = kept.baseline(emitted, sources);
+                    let checks = judged_checks(&baseline, manifest, options.cache.as_deref());
+                    for index in missed {
+                        let row = &mut rows.rows[index];
+                        let judged = match &row.resolution {
+                            Ok(resolved) => checks.judge(resolved),
+                            Err(_) => continue,
+                        };
+                        checks::apply_judged_to_row(row, &judged);
+                    }
+                }
             }
             let (mut document, status) =
                 kink_flow::cli::check_mutations_document(&checked, spelling);
             annotator.annotate(&mut document);
-            (document, status)
+            Ok((document, status))
         })
-        .ok_or("krs kink: the check thread panicked")
+        .unwrap_or_else(|| Err("krs kink: the check thread panicked".to_owned()))
     }))
 }
 
@@ -1320,16 +1449,18 @@ fn shown_lists(document: &mut Value, lock: &(String, String)) {
 /// panicked.
 fn front_refusals(
     command: &FlowCommand,
-    baseline: Option<&checks::Baseline<'_>>,
+    emitted: &EmittedDefinition,
+    sources: &DiagnosticSources,
+    lowering: &mut LoweringSource,
     manifest: &kink_flow::FlowManifest,
     measurement: &mut Measurement,
-) -> Option<std::collections::BTreeMap<String, kink_flow::InvalidMutation>> {
-    let (Some(run), Some(baseline)) = (checks::run_list(command), baseline) else {
-        return Some(std::collections::BTreeMap::new());
+) -> Result<std::collections::BTreeMap<String, kink_flow::InvalidMutation>, String> {
+    let Some(run) = checks::run_list(command) else {
+        return Ok(std::collections::BTreeMap::new());
     };
     let Ok(list) = MutationList::read(run.path) else {
         // kink-flow refuses a list that does not decode.
-        return Some(std::collections::BTreeMap::new());
+        return Ok(std::collections::BTreeMap::new());
     };
     tell_progress(
         command,
@@ -1339,17 +1470,64 @@ fn front_refusals(
             if list.mutations.len() == 1 { "" } else { "s" }
         ),
     );
-    measurement.timings.span("kink.krs-checks", |_| {
-        kink_flow::on_stack(|| {
-            // `admit` writes nothing, so its checks keep no judge cache.
-            let checks = if matches!(command, FlowCommand::Admit(_)) {
-                checks::KrsChecks::new(baseline)
-            } else {
-                judged_checks(baseline, manifest, command_cache(command))
-            };
-            checks.refusals(manifest, &list, &run)
+    let Measurement { timings, counters } = measurement;
+    timings
+        .span("kink.krs-checks", |_| {
+            kink_flow::on_stack(|| {
+                let source = kink_flow::admit::corpus_source(manifest);
+                let Ok(loaded) = kink_corpus::resolver::load_source(&source) else {
+                    return Ok(std::collections::BTreeMap::new());
+                };
+                // `admit` writes nothing, so its checks keep no judge cache.
+                let use_cache = !matches!(command, FlowCommand::Admit(_));
+                let judge_cache = use_cache.then(|| {
+                    let cache_dir =
+                        kink_flow::results::cache_directory(manifest, command_cache(command));
+                    checks::JudgeCache::new(&cache_dir, emitted)
+                });
+                let mut refusals = std::collections::BTreeMap::new();
+                let mut missed = Vec::new();
+                for mutation in &list.mutations {
+                    if !run.runs(&mutation.id) {
+                        continue;
+                    }
+                    let Ok(resolved) = kink_flow::resolve(manifest, &loaded, mutation) else {
+                        continue;
+                    };
+                    if let Some(judged) = judge_cache
+                        .as_ref()
+                        .and_then(|cache| cache.read_cached(&resolved))
+                    {
+                        if let Some(refusal) = checks::first_refusal(&judged, &resolved) {
+                            refusals.insert(mutation.id.clone(), refusal);
+                        }
+                    } else {
+                        missed.push((mutation.id.clone(), resolved));
+                    }
+                }
+                if !missed.is_empty() {
+                    let kept = lowering
+                        .ready(counters)
+                        .map_err(|error| krs_refused_detail(&error))?
+                        .ok_or_else(|| {
+                            "mutation checks require a retained lowering".to_owned()
+                        })?;
+                    let baseline = kept.baseline(emitted, sources);
+                    let checks = if use_cache {
+                        judged_checks(&baseline, manifest, command_cache(command))
+                    } else {
+                        checks::KrsChecks::new(&baseline)
+                    };
+                    for (id, resolved) in missed {
+                        if let Some(refusal) = checks.refusal(&resolved) {
+                            refusals.insert(id, refusal);
+                        }
+                    }
+                }
+                Ok(refusals)
+            })
         })
-    })
+        .unwrap_or_else(|| Err("the mutation check thread panicked".to_owned()))
 }
 
 /// The front end's checks over `baseline`, reading and writing the judge cache of the corpus
@@ -1654,9 +1832,8 @@ fn claim_helpers(emitted: &EmittedDefinition) -> impl Iterator<Item = (String, S
         .map(|rule| (rule.module.clone(), rule.label.clone()))
 }
 
-/// The command request every stage before kink runs on: `request`'s selection, judged as
-/// `krs emit-k` judges it. `no_reuse` is moot: the front end collects through
-/// [`plan_collection`], which never reads krs's result cache.
+/// The command request every stage before kink runs on: `request`'s selection, reusing
+/// `DefinitionCache` (`krs-definition.bin`) unless `--no-reuse` or `KRS_NO_REUSE=1` is set.
 fn selection_request(request: &KinkRequest) -> CommandRequest {
     CommandRequest {
         command: Command::Check {
@@ -1668,42 +1845,41 @@ fn selection_request(request: &KinkRequest) -> CommandRequest {
         dependencies: request.dependencies.clone(),
         cfg: request.cfg.clone(),
         registration: request.registration,
-        no_reuse: true,
+        no_reuse: request.no_reuse,
         message_format: request.message_format,
         profile: request.profile,
     }
 }
 
-/// Collect, lower and emit the planned package; `outcome` takes the definition's warnings. With
-/// `retain`, the lowering the K is emitted from is kept beside the emission. With `modules`, the
-/// package's hook modules are built for the emitted definition, as `krs run` builds them
-/// ([`HookModules`]); without, none.
+/// Collect, lower and emit the planned package; `outcome` takes the definition's warnings.
+/// `mode` (`RetainMode`) controls whether `DefinitionCache` (`krs-definition.bin`) is reused or
+/// a retained lowering is kept beside the emission. With `modules`, the package's hook modules
+/// are built for the emitted definition, as `krs run` builds them ([`HookModules`]); without,
+/// none.
 fn build(
-    planned: crate::command::PlannedCollection,
+    planned: &crate::command::PlannedCollection,
     outcome: &mut KinkOutcome,
     measurement: &mut Measurement,
-    retain: bool,
+    mode: crate::command::RetainMode,
     modules: bool,
-) -> Result<(EmittedDefinition, Option<KeptLowering>, HookModules), CommandError> {
-    let collected = planned.collect(measurement)?;
-    let bundle = collected.bundle.clone();
-    let (emitted, kept) = if retain {
-        let crate::RetainedEmission {
-            emitted,
-            retained,
-            lowered,
-        } = collected.emit_k_retained_measured(bundle, measurement)?;
-        (emitted, Some(KeptLowering { retained, lowered }))
-    } else {
-        (collected.emit_k_measured(bundle, measurement)?, None)
-    };
+) -> Result<
+    (
+        EmittedDefinition,
+        Option<KeptLowering>,
+        HookModules,
+        Option<crate::command::BuiltCollector>,
+    ),
+    CommandError,
+> {
+    let (emitted, kept, built_hooks, lazy) = planned.emit_k_for_kink(measurement, modules, mode)?;
+    let kept = kept.map(|(retained, lowered)| KeptLowering { retained, lowered });
     outcome.warnings = emitted.warnings.clone();
     let hook_modules = if modules {
-        HookModules::of(&collected.hook_modules(&emitted.ir, measurement)?)?
+        HookModules::of(&built_hooks)?
     } else {
         HookModules::default()
     };
-    Ok((emitted, kept, hook_modules))
+    Ok((emitted, kept, hook_modules, lazy))
 }
 
 /// Why a stale `definition.k` at `shown` stops a command run with `flag` (`--locked`, `emit
@@ -1753,8 +1929,14 @@ fn emit_command(
         return outcome.json(&document, EXIT_UNASKED);
     }
     // `emit` writes the K, which no hook module changes: none is built.
-    let emitted = match build(planned, &mut outcome, measurement, false, false) {
-        Ok((emitted, _, _)) => emitted,
+    let emitted = match build(
+        &planned,
+        &mut outcome,
+        measurement,
+        crate::command::RetainMode::Never,
+        false,
+    ) {
+        Ok((emitted, _, _, _)) => emitted,
         Err(error) => {
             let document =
                 emit::emit_document(&shown, None, check, Some(&krs_refused_detail(&error)));
