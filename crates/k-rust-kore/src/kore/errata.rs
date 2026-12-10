@@ -153,7 +153,10 @@ pub fn matching_with_stop(
 
 /// `sentence` as its aliases expand it, where it is an axiom that applies an alias and the
 /// expansion ends; `None` where the sentence is read as written (see [`matching_with_stop`]).
-fn expanded_axiom(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<Sentence> {
+pub(crate) fn expanded_axiom(
+    declarations: &Declarations<'_>,
+    sentence: &Sentence,
+) -> Option<Sentence> {
     let Sentence::Axiom {
         parameters,
         pattern,
