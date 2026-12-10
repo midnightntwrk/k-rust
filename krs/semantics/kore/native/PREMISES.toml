@@ -1396,6 +1396,7 @@ t848-log-infinity-rest-taken = ["defaults"]
 t143-infinite-dividend-rest-taken = ["defaults"]
 t143-infinite-dividend-sign-dividend-taken = ["defaults"]
 t145-zero-divisor-infinity-ticket-taken = ["defaults"]
+t90-uncomputed-literal-ticketed = ["hooks"]
 # N3S2 (kore.k BYTESSLICE, rule [t449-memset-run-host]): memset inside its domain read as dest unchanged (against the description, domains.md:2158-2164).
 t449-memset-run-host-dest-kept = ["hooks"]
 # N3S2 (kore.k BYTESSLICE, rule [t477-bytes2hex-digits-host]): Bytes2Hex read with the bytes reversed (against kk:t477-bytes2hex-letter-case's order).
