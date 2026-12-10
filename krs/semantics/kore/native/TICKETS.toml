@@ -536,7 +536,7 @@ ticket = "KK-T207-CELL-SET-IDEM-KEPT"
 family = "KK-WAVE0-S2"
 construct = "a cell Set collection's idempotency axiom kept in the theory"
 function = "erratumOf"
-prose = "RETIRED by C131TRACE (1e03124d95); no run answers this name. It named kk:t35-set-concat-overlap [ruling.kore] (4)'s idempotency axiom axiom{R} \\equals{S, R}(f(K:S, K:S), K:S) kept in the theory at a cell Set collection's sort, where it is kk:t207-hook-result-sort's held-open dedup sentence, which t207 [ruling.kore] (3) holds out under its name. erratumOf now holds it out there under t207's id (rule t207-held-open-cell-set-idem, kore.k section "errata"), and c1Sym admits a cell collection's SET.concat through cellSym (kk:t405-hook-attribute [ruling.kore] (5)'s reader's test), so neither the kept sentence nor the gate's KK-WAVE0-S2-HOOK in front of it stands."
+prose = "RETIRED by C131TRACE (1e03124d95); no run answers this name. It named kk:t35-set-concat-overlap [ruling.kore] (4)'s idempotency axiom axiom{R} \\equals{S, R}(f(K:S, K:S), K:S) kept in the theory at a cell Set collection's sort, where it is kk:t207-hook-result-sort's held-open dedup sentence, which t207 [ruling.kore] (3) holds out under its name. erratumOf now holds it out there under t207's id (rule t207-held-open-cell-set-idem, kore.k's errata section), and c1Sym admits a cell collection's SET.concat through cellSym (kk:t405-hook-attribute [ruling.kore] (5)'s reader's test), so neither the kept sentence nor the gate's KK-WAVE0-S2-HOOK in front of it stands."
 
 [[ticket]]
 ticket = "KK-NOMODEL-UNIT-FACT"
