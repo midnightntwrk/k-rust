@@ -10416,9 +10416,9 @@ module KORE-NATIVE
   // value at a valuation into the restricted carriers what it was (c's values at those arguments
   // are unchanged: in S's generators' image where c's result is S, c being then a generator, and
   // in a carrier left as it was otherwise), and the valuations are fewer, so the inclusion still
-  // holds there, as an equation's does. Where some equation equates c's terms (c heads its left
-  // side) the sentence is not covered here, and READS holds as before (kk:t396-ctor-attribute-alone
-  // (4), (7): an equation of two c-terms beside c's no confusion is the point the readings part).
+  // holds there, as an equation's does. Where a convention's law equates c's terms (c a unit cell
+  // or a law cell, rule 5's patterns; njOneWayFree below) the sentence is not covered here, and
+  // READS holds as before; a written equation no longer withholds it (DEEPREVIEW K024).
   // Alternative (MUTATIONS.toml oneway-nojunk-reads-uncovered): the one-way form not covered, as
   // before ONEWAY.
   rule [t423-condnf-nojunk-oneway]: njOneWayOk(Fu, \implies { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns),
