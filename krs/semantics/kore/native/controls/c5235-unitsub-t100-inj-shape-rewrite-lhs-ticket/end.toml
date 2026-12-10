@@ -41,13 +41,16 @@ does; here the fact, whether c(inj{T,U}(a()), inj{T,U}(e())) and a() share an el
 the convention's law of t100 (2)(ii)'s open point would decide.
 The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
 (native/TICKETS.toml, family KK-UNIT), as at native/controls/c1343-t100-unit-shape-one-law-sorted: it
-names that undecided point. A value end, {found}, {check(a())} or the list conditioned on that fact,
-takes a side no entry takes.
+names that undecided point. A value end, {found} or {check(a())}, takes a side no entry takes.
 What this probes. The matcher at r's left side meets c(inj(a()), inj(e())) against the start's a(), two
 heads. A reader that takes the shape for (i) decides c a constructor heading no equation, fails r at the
-head and answers {check(a())}; one that marks c as equated (unitOther) and then splits on the apart fact
-as if no convention could decide it answers the conditioned list. Either is a value where the end is the
-point's ticket: a wrong value.
+head and answers {check(a())}: a wrong value, since where the law holds the finals are {found}. One that
+marks c as equated (unitOther) and then splits on the apart fact as if no convention could decide it
+answers the conditioned list: not the end argued here, but no wrong value. Its finals are guarded by
+whether r's left side and the start share an element, which is r's own applicability, so the list
+denotes the finals in every model of the text (OBLIGATIONS.md T3), and a convention the point may
+adopt only narrows those models; it is true on every side of the point (native/FLOW.toml waives it as
+precision).
 '''
 
 [[end]]
