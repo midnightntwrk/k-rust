@@ -4,8 +4,8 @@
   "row": "kore-k",
   "selected": "current",
   "pin": "k-7.1.337-4a46d1231473",
-  "key": "5f9be53d660b70324a8f902b37158ea8604ade41da2fbf60aef81aeb620325fb",
-  "definition_kore_sha256": "23f7c484f6ddd01014b081c5a5190a828fb757f2b10755978b0da5a7b50adeb9"
+  "key": "11e55fe0b7f80c84fa04463c01e9d3eabdfe719cadb7417184c5a099520b67b1",
+  "definition_kore_sha256": "676ad928e2156877b4ae57f4d918ed62b088e3e09f70a6c62d7a11816fd38a3f"
  },
  "modules": [
   "BASIC-K",
@@ -19,7 +19,7 @@
    "Sort": 257,
    "Import": 4,
    "Symbol": 4915,
-   "Axiom": 20876,
+   "Axiom": 20878,
    "Alias": 3
   },
   "byModule": {
@@ -43,7 +43,7 @@
     "Import": 1,
     "Sort": 255,
     "Symbol": 4911,
-    "Axiom": 20873
+    "Axiom": 20875
    }
   },
   "hooks": 225,
@@ -103,7 +103,7 @@
   {"group":1,"source":"one Source string","byKind":{"Sort":9,"Symbol":231,"Axiom":127},"byModule":{"KORE-NATIVE":367}},
   {"group":2,"source":"one Source string","byKind":{"Sort":1},"byModule":{"KORE-NATIVE":1}},
   {"group":3,"source":"one Source string","byKind":{"Symbol":49},"byModule":{"KORE-NATIVE":49}},
-  {"group":4,"source":"one Source string","byKind":{"Symbol":4083,"Axiom":9860},"byModule":{"KORE-NATIVE":13943}}
+  {"group":4,"source":"one Source string","byKind":{"Symbol":4083,"Axiom":9862},"byModule":{"KORE-NATIVE":13945}}
  ],
  "sorts": [
   {"name":"SortK","module":"BASIC-K","index":0,"group":0,"printed":"sort SortK{} []","hooked":false,"appliedBy":[0,1,4]},
@@ -5288,8 +5288,8 @@
  ],
  "attributeKeys": [
   {"key":"topCellInitializer","onKind":{},"onGroup":{},"onAxiomGroup":{},"onModule":0,"onDefinition":1},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","onKind":{"Sort":10,"Symbol":4363,"Axiom":9987},"onGroup":{"1":367,"2":1,"3":49,"4":13943},"onAxiomGroup":{"1":127,"4":9860},"onModule":1,"onDefinition":1},
-  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","onKind":{"Sort":10,"Symbol":4363,"Axiom":9987},"onGroup":{"1":367,"2":1,"3":49,"4":13943},"onAxiomGroup":{"1":127,"4":9860},"onModule":1,"onDefinition":0},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Source","onKind":{"Sort":10,"Symbol":4363,"Axiom":9989},"onGroup":{"1":367,"2":1,"3":49,"4":13945},"onAxiomGroup":{"1":127,"4":9862},"onModule":1,"onDefinition":1},
+  {"key":"org'Stop'kframework'Stop'attributes'Stop'Location","onKind":{"Sort":10,"Symbol":4363,"Axiom":9989},"onGroup":{"1":367,"2":1,"3":49,"4":13945},"onAxiomGroup":{"1":127,"4":9862},"onModule":1,"onDefinition":0},
   {"key":"constructor","onKind":{"Symbol":762,"Axiom":5282},"onGroup":{"0":5301,"1":4,"3":49,"4":690},"onAxiomGroup":{"0":5282},"onModule":0,"onDefinition":0},
   {"key":"functional","onKind":{"Symbol":4531,"Axiom":4528},"onGroup":{"0":4820,"1":132,"3":49,"4":4058},"onAxiomGroup":{"0":4528},"onModule":0,"onDefinition":0},
   {"key":"injective","onKind":{"Symbol":764},"onGroup":{"0":19,"1":6,"3":49,"4":690},"onAxiomGroup":{},"onModule":0,"onDefinition":0},
@@ -5314,8 +5314,8 @@
   {"key":"impure","onKind":{"Symbol":3},"onGroup":{"1":3},"onAxiomGroup":{},"onModule":0,"onDefinition":0},
   {"key":"subsort","onKind":{"Axiom":273},"onGroup":{"0":273},"onAxiomGroup":{"0":273},"onModule":0,"onDefinition":0},
   {"key":"assoc","onKind":{"Axiom":3},"onGroup":{"0":3},"onAxiomGroup":{"0":3},"onModule":0,"onDefinition":0},
-  {"key":"UNIQUE'Unds'ID","onKind":{"Axiom":10780},"onGroup":{"0":793,"1":127,"4":9860},"onAxiomGroup":{"0":793,"1":127,"4":9860},"onModule":0,"onDefinition":0},
-  {"key":"label","onKind":{"Axiom":909},"onGroup":{"1":9,"4":900},"onAxiomGroup":{"1":9,"4":900},"onModule":0,"onDefinition":0},
+  {"key":"UNIQUE'Unds'ID","onKind":{"Axiom":10782},"onGroup":{"0":793,"1":127,"4":9862},"onAxiomGroup":{"0":793,"1":127,"4":9862},"onModule":0,"onDefinition":0},
+  {"key":"label","onKind":{"Axiom":911},"onGroup":{"1":9,"4":902},"onAxiomGroup":{"1":9,"4":902},"onModule":0,"onDefinition":0},
   {"key":"owise","onKind":{"Axiom":1975},"onGroup":{"0":261,"1":1,"4":1713},"onAxiomGroup":{"0":261,"1":1,"4":1713},"onModule":0,"onDefinition":0},
   {"key":"preserves-definedness","onKind":{"Axiom":8},"onGroup":{"1":8},"onAxiomGroup":{"1":8},"onModule":0,"onDefinition":0},
   {"key":"concrete","onKind":{"Axiom":14},"onGroup":{"1":14},"onAxiomGroup":{"1":14},"onModule":0,"onDefinition":0},
