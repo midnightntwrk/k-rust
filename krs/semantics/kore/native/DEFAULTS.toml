@@ -585,7 +585,11 @@ labels = ["KORE-NATIVE.t793-string-category-rest"]
 # ruling of 2026-12-11 on DEEPREVIEW Q26, option (b); lane T469R5). Where the symbol that reads such a
 # range has no existence basis, the application is the residual of unknown definedness (rest). The two
 # rules carried t468's labels before (t468-range-foreign-rest, t468-range-foreign-rest-at); the existence
-# basis read beside them (rule t465-range-foreign-unnamed) is t465's, not this row's. Alternatives:
+# basis read beside them (rule t465-range-foreign-unnamed) is t465's, not this row's. The rules fire wider
+# than t850 (6)'s scope: rmExist also at a concatenation (RANGEMAP.concat) above the element, rmForeignAt
+# at whichever RANGEMAP hook reads the map last (rmBy, rmOnBy: a lookup, removeAll, and so on), each
+# where the symbol has no existence basis; those applications are not t850's three hooks at a foreign
+# Range argument, and which entry takes them is not ruled (reported with T469R5). Alternatives:
 # closure-none and any-member have no mutation yet (READINGS-BASELINE.toml); c5795, whose end holds
 # under every reading of the point, tells none of them apart.
 [[default]]

@@ -712,6 +712,11 @@ strict = false
 "kk:t837-float-arith-nan-operand#nan-no-value" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t837-float-arith-nan-operand#nan-propagates" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
 "kk:t837-float-arith-nan-operand#unit-power-one" = { status = "uncovered", waits_on = "KDEFAULTS", gap = "kill-unrecorded" }
+# T469R5 (DEEPREVIEW Q26 (b)): kore.k reads t850's point at rules t850-range-foreign-rest and
+# t850-range-foreign-rest-at (DEFAULTS.toml); no mutation yet takes closure-none or any-member.
+"kk:t850-rangemap-foreign-range-results#any-member" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
+"kk:t850-rangemap-foreign-range-results#closure-none" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
+"kk:t850-rangemap-foreign-range-results#rest" = { status = "uncovered", waits_on = "MUTCOV", gap = "no-mutant" }
 "kk:t90-float-literal-forms/literal-forms#productions" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/literal-forms#prose-form" = { status = "covered-by-default" }
 "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan" = { status = "uncovered", waits_on = "MUTCOV", gap = "kill-unrecorded" }
