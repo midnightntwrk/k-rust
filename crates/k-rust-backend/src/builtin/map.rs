@@ -51,7 +51,7 @@ pub(super) fn evaluate(
     // twice, with the same value or not, is `\bottom` (`Term::map`). A `ceil_free` map has
     // pairwise distinct keys, so only other maps are scanned.
     if let Some((argument, repeated)) = arguments.iter().find_map(|argument| {
-        (!argument.attributes().ceil_free())
+        (!argument.ceil_free())
             .then(|| argument.repeated_map_key())
             .flatten()
             .map(|key| (argument, key))
@@ -2229,9 +2229,9 @@ mod tests {
                 crate::term::FunctionType::Partial,
             ));
         let residual = Term::application(Arc::new(partial), Vec::new(), vec![value("a")]);
-        assert!(!residual.attributes().ceil_free());
+        assert!(!residual.ceil_free());
         let ground = Term::variable(Variable::new("V", value_sort));
-        assert!(ground.attributes().ceil_free());
+        assert!(ground.ceil_free());
         let choice = |bound: &Term, mode: EvaluationMode| {
             let map = Term::map(
                 definition("SortMap"),
@@ -2339,10 +2339,10 @@ mod tests {
         let other = map_at(crate::term::CollectionSortKind::Other {
             element_value_written: true,
         });
-        assert!(!other.attributes().ceil_free());
+        assert!(!other.ceil_free());
         assert!(other.ceil_free_under_hook_carries());
         let library = map_at(crate::term::CollectionSortKind::Library);
-        assert!(library.attributes().ceil_free());
+        assert!(library.ceil_free());
         for (map, carried) in [(&other, true), (&library, false)] {
             {
                 let scope = ReadingScope::enter(ReadingMode::Default);

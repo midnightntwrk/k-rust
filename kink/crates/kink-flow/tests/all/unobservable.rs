@@ -1531,21 +1531,21 @@ fn run_judges_the_listed_projections_within_their_domain() {
         ]),
         "{note:#}"
     );
-    // The row is the search's: `other` ran only for the projections, in a call of its own.
+    // `other` (`emit(3)`) never reaches `note`, so agreement pruning proves it agrees for every
+    // projection without needing a `projection_search` call (recording the pruned entry in
+    // `projection_search.executed` with its projection verdicts and zero live calls).
     assert_eq!(note["killer"], "both", "{note:#}");
     assert_eq!(note["executed"].as_array().unwrap().len(), 1, "{note:#}");
     assert_eq!(note["calls"].as_array().unwrap().len(), 1, "{note:#}");
-    let searched = &note["projection_search"];
+    assert_eq!(note["projection_search"]["calls"], json!([]), "{note:#}");
     assert_eq!(
-        searched["calls"],
-        json!([{"programs": ["other"], "status": "survived"}]),
-        "{note:#}"
-    );
-    assert_eq!(searched["executed"][0]["program"], "other", "{note:#}");
-    assert_eq!(searched["executed"][0]["cached"], false, "{note:#}");
-    assert_eq!(
-        searched["executed"][0]["projections"],
-        json!({"mine": "outside-domain", "acc": "unknown", "out": "agree", "whole": "agree"}),
+        note["projection_search"]["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| (entry["program"].as_str().unwrap(), entry["pruned"].as_bool()))
+            .collect::<Vec<_>>(),
+        vec![("other", Some(true))],
         "{note:#}"
     );
     let emit = &rows[1];
@@ -1581,16 +1581,27 @@ fn run_judges_the_listed_projections_within_their_domain() {
         .zip(document["mutations"].as_array().unwrap())
     {
         assert_eq!(row["projections"], first["projections"], "{row:#}");
-        assert_eq!(row["projection_search"]["calls"], json!([]), "{row:#}");
-        assert_eq!(
-            row["projection_search"]["executed"][0]["cached"], true,
-            "{row:#}"
-        );
-        assert_eq!(
-            row["projection_search"]["executed"][0]["projections"],
-            first["projection_search"]["executed"][0]["projections"],
-            "{row:#}"
-        );
+        if first["projection_search"].is_null() {
+            assert!(row["projection_search"].is_null(), "{row:#}");
+        } else {
+            assert_eq!(row["projection_search"]["calls"], json!([]), "{row:#}");
+            if first["projection_search"]["executed"][0]["pruned"] == true {
+                assert_eq!(
+                    row["projection_search"]["executed"][0]["pruned"], true,
+                    "{row:#}"
+                );
+            } else {
+                assert_eq!(
+                    row["projection_search"]["executed"][0]["cached"], true,
+                    "{row:#}"
+                );
+            }
+            assert_eq!(
+                row["projection_search"]["executed"][0]["projections"],
+                first["projection_search"]["executed"][0]["projections"],
+                "{row:#}"
+            );
+        }
     }
     // Under `--full` every program runs: `other` is outside `mine`'s domain.
     let (full, _) = run(
@@ -1623,6 +1634,106 @@ fn run_judges_the_listed_projections_within_their_domain() {
         emit["projections"][3],
         json!({"name": "whole", "status": "killed", "killer": "other", "reason": null}),
         "{emit:#}"
+    );
+}
+
+/// `[run] executed_cells_only` (DECISIONS, 2026-12-10, from PERFMAP): a first-kill row's search
+/// under the projections stops once a listed projection kills, and every other listed projection
+/// is judged on the cells run up to that kill, `killed` or `not-judged`, never a status that says
+/// no program kills it. The fixture of `run_judges_the_listed_projections_within_their_domain`:
+/// `emit-offset` is killed at `other` under `out` and `whole`, so `both` no longer runs for
+/// `mine` (domain `["both"]`), which is `not-judged`, and `acc`, `unknown` at `other`, is
+/// `not-judged` too. `note-offset`, which no projection kills (`both` kills the row on no cell a
+/// projection reads), still has `other` run for its projections and its statuses as without the
+/// key; agreement pruning (on by default) proves it agrees there with no call, since its
+/// baseline run never reaches the edit, and a pruned cell is a judged one. The verdicts are the
+/// same from the stores, from a lock's killers with no store, and under `--locked`.
+#[test]
+fn executed_cells_only_judges_the_other_projections_on_the_cells_run() {
+    let text = format!(
+        "{}\n[[program]]\nid = \"other\"\ntext = \"emit(3)\"\n",
+        plain_projected(
+            "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+             [[projection]]\nname = \"mine\"\ncompare = [\"out\"]\ndomain = [\"both\"]\n\n\
+             [[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n\
+             [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n\
+             [run]\nprojections = [\"mine\", \"acc\", \"out\", \"whole\"]\n\
+             executed_cells_only = true\n\n",
+        )
+    );
+    let dir = fixture("executed-only", &[("listed", &text)]);
+    let manifest = dir.join("FLOW-listed.toml");
+    let list = expecting("", "");
+    let first = locked_search(&manifest, &list, false);
+    assert_eq!(first["lock"]["status"], "created", "{:#}", first["lock"]);
+    let rows = first["mutations"].as_array().unwrap();
+    let note = &rows[0];
+    assert_eq!(note["id"], "note-offset");
+    assert_eq!(
+        note["projections"],
+        json!([
+            {"name": "mine", "status": "survived", "killer": null, "reason": null},
+            {"name": "acc", "status": "unknown", "killer": null, "reason": "no-finished-end"},
+            {"name": "out", "status": "survived", "killer": null, "reason": null},
+            {"name": "whole", "status": "survived", "killer": null, "reason": null},
+        ]),
+        "{note:#}"
+    );
+    assert_eq!(note["projection_search"]["calls"], json!([]), "{note:#}");
+    let other = &note["projection_search"]["executed"][0];
+    assert_eq!(other["program"], "other", "{note:#}");
+    assert_eq!(other["pruned"], true, "{note:#}");
+    assert_eq!(other["outcome"], "agree", "{note:#}");
+    let emit = &rows[1];
+    assert_eq!(emit["id"], "emit-offset");
+    let judged = json!([
+        {"name": "mine", "status": "not-judged", "killer": null, "reason": null},
+        {"name": "acc", "status": "not-judged", "killer": null, "reason": null},
+        {"name": "out", "status": "killed", "killer": "other", "reason": null},
+        {"name": "whole", "status": "killed", "killer": "other", "reason": null},
+    ]);
+    assert_eq!(emit["projections"], judged, "{emit:#}");
+    assert_eq!(emit["killer"], "other", "{emit:#}");
+    assert!(emit.get("projection_search").is_none(), "{emit:#}");
+    let counts = &first["projection_counts"];
+    let mine = counts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tally| tally["name"] == "mine")
+        .unwrap_or_else(|| panic!("{counts:#}"));
+    assert_eq!(mine["counts"]["not-judged"], 1, "{counts:#}");
+    let lock = fs::read_to_string(dir.join("kink.lock")).unwrap();
+    assert!(lock.contains("An entry `not-judged`"), "{lock}");
+    assert!(
+        lock.contains("{ name = \"mine\", status = \"not-judged\" }"),
+        "{lock}"
+    );
+    // From the stores: no call, the same verdicts, and the lock unchanged.
+    let warm = locked_search(&manifest, &list, true);
+    assert_eq!(warm["lock"]["status"], "unchanged", "{:#}", warm["lock"]);
+    assert_eq!(warm["mutations"][1]["projections"], judged);
+    assert_eq!(
+        warm["mutations"][0]["projections"], note["projections"],
+        "{:#}",
+        warm["mutations"][0]
+    );
+    // From the lock's killers alone, with no store: the same verdicts.
+    fs::remove_dir_all(dir.join(".kink-flow")).unwrap();
+    let seeded = locked_search(&manifest, &list, true);
+    assert_eq!(
+        seeded["lock"]["status"], "unchanged",
+        "{:#}",
+        seeded["lock"]
+    );
+    assert_eq!(seeded["mutations"][1]["projections"], judged);
+    // Without the key the fixture is the one of the test above: `mine` killed by `both`.
+    fs::write(&manifest, text.replace("executed_cells_only = true\n", "")).unwrap();
+    let without = search(&manifest);
+    assert_eq!(
+        without["mutations"][1]["projections"][0],
+        json!({"name": "mine", "status": "killed", "killer": "both", "reason": null}),
+        "{without:#}"
     );
 }
 
@@ -1677,14 +1788,14 @@ fn the_search_under_the_projections_runs_round_by_round() {
     let document = search(&manifest);
     let rows = document["mutations"].as_array().unwrap();
     let calls = |row: &Value| row["projection_search"]["calls"].clone();
-    // Shortest baseline polls picks `n2` for `note-offset` and `e3` for `emit-offset`; then
-    // `projection_search` runs progressive slices (1, then 2) over the remaining two programs.
+    // Shortest baseline polls picks `n2` for `note-offset` and `e3` for `emit-offset`;
+    // agreement pruning proves `e3` (for `note-offset`) and `n2` (for `emit-offset`) agree
+    // without running them, so `projection_search` runs only `both`.
     assert_eq!(rows[0]["killer"], "n2", "{document:#}");
     assert_eq!(
         calls(&rows[0]),
         json!([
             {"programs": ["both"], "status": "killed"},
-            {"programs": ["e3"], "status": "survived"},
         ]),
         "{document:#}"
     );
@@ -1693,28 +1804,28 @@ fn the_search_under_the_projections_runs_round_by_round() {
         calls(&rows[1]),
         json!([
             {"programs": ["both"], "status": "killed"},
-            {"programs": ["n2"], "status": "survived"},
         ]),
         "{document:#}"
     );
-    // Each program the projections ran is listed once, with its verdicts.
+    // Each program the projections judged is listed once: the pruned agreement (`pruned: true`,
+    // zero live calls) and the live killer (`both`).
     assert_eq!(
         rows[0]["projection_search"]["executed"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|entry| entry["program"].as_str().unwrap())
+            .map(|entry| (entry["program"].as_str().unwrap(), entry["pruned"].as_bool()))
             .collect::<Vec<_>>(),
-        vec!["both", "e3"]
+        vec![("e3", Some(true)), ("both", None)]
     );
     assert_eq!(
         rows[1]["projection_search"]["executed"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|entry| entry["program"].as_str().unwrap())
+            .map(|entry| (entry["program"].as_str().unwrap(), entry["pruned"].as_bool()))
             .collect::<Vec<_>>(),
-        vec!["both", "n2"]
+        vec![("n2", Some(true)), ("both", None)]
     );
     let expected = vec![
         quad("note-offset", "out", "survived", None),
@@ -4508,9 +4619,12 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn verify_re_derives_the_ends_records_a_projection_reads() {
+        // Pruning off: `other` runs on `note-offset`, so its ends record is the run's to re-derive
+        // (pruned, it would agree with no run and no ends record).
         let text = with_other(
             "[[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
-         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n",
+         [[projection]]\nname = \"whole\"\ndomain = [\"other\"]\n\n\
+         [run]\nprune = false\n\n",
         );
         let dir = fixture("verify-ends", &[("verified", &text)]);
         let manifest = dir.join("FLOW-verified.toml");
@@ -4783,9 +4897,19 @@ mod kink_tier {
         let row = &warm["mutations"][0];
         assert_eq!(row["executed"][0]["cached"], true, "{row:#}");
         assert_eq!(row["calls"], json!([]), "{row:#}");
+        // `other` never reaches the rule `note-offset` edits, so agreement pruning proves it
+        // agrees under `out` with no run, after the memo's row admitted the mutant.
         assert_eq!(
             warm["mutations"][0]["projection_search"]["calls"],
-            json!([{"programs": ["other"], "status": "survived"}]),
+            json!([]),
+            "{warm:#}"
+        );
+        assert!(
+            warm["mutations"][0]["projection_search"]["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["program"] == "other" && entry["pruned"] == true),
             "{warm:#}"
         );
     }

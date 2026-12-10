@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5785-p3cut5-t330-written-apart-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   P3CUT5 (2026-12-10): a written no-confusion sentence of a constructor that overloads a function
+#   decides a step.
+#   The text: c5775-n1c-t330-ctor-over-function-injection's, with its rewrite axiom replaced by
+#   top(inf()) => fin. capGas at (Gas) : Gas, anywhere{}(), functional{}() and injective{}(); capN at
+#   (N) : Gas, function{}(), functional{}() and total{}(); constructors inf of Gas and z of N; N below
+#   Gas (the subsort axiom); capGas's one-value and one-way sentences and its written no-confusion with
+#   inf, \not(\and(capGas(X0), inf())); the one-value sentences of capN, inf and z; the no-junk axioms of
+#   Gas (capGas, inf, the injected N) and N (z); the overload axiom capGas(inj{N, Gas}(K0)) = capN(K0)
+#   with symbol-overload{}(capGas, capN); capN's one equation, capN(z) = inj{N, Gas}(z). A harness: top
+#   at (Gas) : Top and fin, written one value, top one way and apart from fin. The start is
+#   top(capGas(inf())).
+#   The step. The rule's left side top(inf()) holds the state where capGas(inf()) is inf (top one way).
+#   The written no-confusion sentence holds at every valuation, X0 = inf() among them, so capGas(inf())
+#   and inf() share no element: the left side does not hold, no other rewrite axiom is written, and the
+#   start is final (kk:t06-final-configuration). This holds under either reading of
+#   kk:t330-ovl-fun-ctor: neither narrows a written sentence, and inf() is no argument capN covers (inf is
+#   a constructor of Gas, N below Gas, kk:t401-inj-ctor-distinct), so the overload equality says nothing
+#   of capGas(inf()).
+#   The models. Under t330's overload-equal a model: Gas the terms capGas^n(inf()) and inj(z) (n >= 0),
+#   capGas(inj(z)) = inj(z), N = {z}, capN(z) = inj(z); capGas is one-to-one and never inf, and the
+#   no-junk axioms hold. Under t330's distinct capGas(inj(z)) is a term of its own, which the overload
+#   axiom and capN's equation make inj(z): no model (as c5775). So the strict end is open on
+#   kk:t330-ovl-fun-ctor, and the default end, under row constructor-overloading-function's decided
+#   overload-equal, is {top(capGas(inf()))}.
+#   What this control tells. From T330FIX until P3CUT5 kore.k did not read a written apart pair naming a
+#   constructor whose overload equality it reads (apartStated's exclusion of ovlFnHead) and answered
+#   KK-OVL-FN-NOCONF here, because the pair and the overload equality together may leave the text no
+#   model, a P3 question. The mutation t330-written-apart-unread restores that exclusion.
+
+[inputs]
+DEF = { "$file" = "c5785-p3cut5-t330-written-apart-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5785-P3CUT5-T330-WRITTEN-APART-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbltop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblcapGas\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblinf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

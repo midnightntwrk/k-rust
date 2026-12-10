@@ -164,6 +164,21 @@ pub(super) fn validated(definition: &BackendDefinition, claim: &RewriteRule) -> 
             })
         })
     });
+    if crate::coverage::collecting_telemetry() {
+        let mut tie_ids: Vec<String> = coverage
+            .applied
+            .iter()
+            .chain(coverage.matched.iter())
+            .chain(coverage.tie_matched.iter())
+            .chain(proof.iter().flat_map(|(ids, _)| ids.iter()))
+            .cloned()
+            .collect();
+        tie_ids.sort();
+        tie_ids.dedup();
+        crate::coverage::note_tie_matched_many(&tie_ids);
+        let def_syms: Vec<String> = coverage.definedness_trusted.iter().cloned().collect();
+        crate::coverage::note_definedness_trusted_many(&def_syms);
+    }
     if stops.any()
         || answered.answered_otherwise_besides(claims.answered)
         || answered.rested()
@@ -336,7 +351,7 @@ fn below_at_integer_bound(
     if bound.len() != called.len()
         || !called
             .iter()
-            .all(|argument| argument.attributes().ceil_free())
+            .all(|argument| argument.ceil_free())
     {
         return false;
     }
@@ -410,7 +425,7 @@ fn subterm_at(instance: &Term, call: &Term, position: usize) -> bool {
     if bound.len() != called.len()
         || !called
             .iter()
-            .all(|argument| argument.attributes().ceil_free())
+            .all(|argument| argument.ceil_free())
     {
         return false;
     }
@@ -459,7 +474,7 @@ fn shorter_list_at(instance: &Term, call: &Term, position: usize) -> bool {
     if bound.len() != called.len()
         || !called
             .iter()
-            .all(|argument| argument.attributes().ceil_free())
+            .all(|argument| argument.ceil_free())
     {
         return false;
     }

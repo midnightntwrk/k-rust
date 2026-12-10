@@ -1583,6 +1583,46 @@ mod kink_tier {
                 .map(|ruled| ruled.programs.into_iter().collect::<Vec<_>>()),
             Some(vec!["cases/sum.toml".to_owned()])
         );
+        // An entry may carry the producer's reason for listing it (`why`), which kink does not
+        // read; it names a program as an id does, and states nothing else.
+        let manifest = listed(
+            "ruled-why",
+            "",
+            "source = \"t\"\nprograms = [{ program = \"cases/sum.toml\", why = \"p3\" }]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            manifest
+                .ruled
+                .map(|ruled| ruled.programs.into_iter().collect::<Vec<_>>()),
+            Some(vec!["cases/sum.toml".to_owned()])
+        );
+        for (name, ruled, says) in [
+            (
+                "ruled-why-key",
+                "source = \"t\"\nprograms = [{ program = \"cases/sum.toml\", how = \"p3\" }]\n",
+                "unknown key `how`",
+            ),
+            (
+                "ruled-why-blank",
+                "source = \"t\"\nprograms = [{ program = \"cases/sum.toml\", why = \" \" }]\n",
+                "`programs[0].why` must be a nonblank string",
+            ),
+            (
+                "ruled-why-no-program",
+                "source = \"t\"\nprograms = [{ why = \"p3\" }]\n",
+                "`programs[0].program` must be a program id",
+            ),
+            (
+                "ruled-why-twice",
+                "source = \"t\"\nprograms = [\"cases/sum.toml\", { program = \"cases/sum.toml\", why = \"p3\" }]\n",
+                "twice",
+            ),
+        ] {
+            let error = listed(name, "", ruled).unwrap_err();
+            assert_eq!(error.key, "ruled.programs", "{name}: {error:?}");
+            assert!(error.message.contains(says), "{name}: {error:?}");
+        }
     }
 
     /// `run` over the flow in `dir` with the mutation list `mutations`: the document and status.

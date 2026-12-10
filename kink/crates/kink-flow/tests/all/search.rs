@@ -82,12 +82,14 @@ fn search(manifest: &Path, mutations: &Path, only: &[&str]) -> (Value, bool) {
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: Some(lock),
             locked: false,
@@ -335,7 +337,7 @@ fn the_runner_runs_the_mutant_in_the_chosen_order() {
     );
     assert_eq!(
         calls(&document, "add-swaps-operands"),
-        vec![strings(&["add", "nested", "inline", "sub"])]
+        vec![strings(&["add", "nested", "inline"])]
     );
     // An `--only` run writes no lock.
     assert!(killers(&manifest, &document).is_empty());
@@ -422,9 +424,10 @@ mod kink_tier {
                     .collect::<Vec<_>>()
             )
         );
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&document, "add-swaps-operands"),
-            vec![strings(&["add", "nested", "inline", "sub"])]
+            vec![strings(&["add", "nested", "inline"])]
         );
         let row = |id: &str| {
             document["programs"]
@@ -548,14 +551,15 @@ mod kink_tier {
                 ("no-seq", "killed", Some("increment"), false),
             ])
         );
-        // get-offset reaches the get rule through increment and double only, so store runs last.
+        // get-offset reaches the get rule through increment and double only; store never matches
+        // it, so agreement pruning proves it agrees with no run.
         assert_eq!(
             mutation(&document, "get-offset")["witnesses"],
             json!(["increment", "double"])
         );
         assert_eq!(
             calls(&document, "get-offset"),
-            vec![strings(&["increment", "double", "store"])]
+            vec![strings(&["increment", "double"])]
         );
         assert_eq!(
             killer_of(&manifest, &document, "put-and-get-offset").as_deref(),
@@ -867,10 +871,8 @@ note = "right-hand side"
             verdicts(&document),
             expect(&[("add-becomes-sub", "killed", Some("add"), false)])
         );
-        assert_eq!(
-            calls(&document, "add-becomes-sub"),
-            vec![strings(&["add", "sub"])]
-        );
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
+        assert_eq!(calls(&document, "add-becomes-sub"), vec![strings(&["add"])]);
 
         let manifest = fixture("loop", "no-comparable").join("FLOW-timeout.toml");
         let text = fs::read_to_string(&manifest).unwrap().replace(
@@ -1301,9 +1303,10 @@ note = "right-hand side"
         );
         // Cold cache: one call over every comparable program, those reaching the edited rule
         // first; under FirstKill the mutant stops at its first kill.
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&first, "add-becomes-sub"),
-            vec![strings(&["add", "nested", "inline", "sub"])]
+            vec![strings(&["add", "nested", "inline"])]
         );
         assert_eq!(
             executed(&first, "add-becomes-sub"),
@@ -1367,9 +1370,10 @@ note = "right-hand side"
                 );
             }
         }
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&second, "add-swaps-operands"),
-            vec![strings(&["add", "nested", "inline", "sub"])]
+            vec![strings(&["add", "nested", "inline"])]
         );
         for (id, _, killer) in CALC_VERDICTS {
             if killer.is_some() {
@@ -1411,9 +1415,10 @@ note = "right-hand side"
             verdicts(&stale),
             expect(&[("countdown-escapes", "timeout", None, false)])
         );
+        // `twice` never reaches the edited rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             calls(&stale, "countdown-escapes"),
-            vec![strings(&["countdown"]), strings(&["countdown", "twice"])]
+            vec![strings(&["countdown"]), strings(&["countdown"])]
         );
         assert!(killers(&manifest, &stale).is_empty());
 
@@ -1473,7 +1478,7 @@ note = "right-hand side"
             calls(&fourth, "countdown-escapes"),
             vec![
                 strings(&["countdown"]),
-                strings(&["countdown", "countdown-one", "twice"])
+                strings(&["countdown", "countdown-one"])
             ]
         );
         assert_eq!(
@@ -1579,12 +1584,11 @@ note = "right-hand side"
                 ("add-swaps-operands", "survived", None, false),
             ])
         );
+        // The stale recorded killer `sub` never reaches the add rule: agreement pruning proves it
+        // agrees with no run, so only the canonical call runs.
         assert_eq!(
             calls(&second, "add-becomes-sub"),
-            vec![
-                strings(&["sub"]),
-                strings(&["add", "nested", "inline", "sub"])
-            ]
+            vec![strings(&["add", "nested", "inline"])]
         );
         assert_eq!(
             executed(&second, "add-becomes-sub"),
@@ -1592,10 +1596,7 @@ note = "right-hand side"
         );
         assert_eq!(
             calls(&second, "add-swaps-operands"),
-            vec![
-                strings(&["add"]),
-                strings(&["add", "nested", "inline", "sub"])
-            ]
+            vec![strings(&["add"]), strings(&["add", "nested", "inline"])]
         );
         for id in ["add-becomes-sub", "add-swaps-operands"] {
             assert_eq!(
@@ -1627,7 +1628,7 @@ note = "right-hand side"
         );
         assert_eq!(
             calls(&third, "add-becomes-sub"),
-            vec![strings(&["add", "nested", "inline", "sub"])]
+            vec![strings(&["add", "nested", "inline"])]
         );
 
         // A lock that does not decode refuses the run.
@@ -1900,4 +1901,646 @@ note = "right-hand side"
         }
         assert_eq!(document["counts"]["unkillable"], 1);
     }
+
+    /// AGREEPRUNE2, item 5: where coverage is sparse, agreement pruning pays off. The sparse fixture's
+    /// programs each run one operation's rule, so a mutation of one rule is reached by its three
+    /// programs alone, and the full matrix of 8 mutations on 24 programs (192 cells) is decided by
+    /// 87 live cells with pruning on: 3 for each of the five mutations the plan admits, which prune
+    /// the other 21 programs each (105 cells), and all 24 for three it refuses: `bump-by-two`
+    /// withdraws `total` (C2 fails closed), and the edit classification refuses `dbl-as-sum` (its
+    /// backend rules do not pair one to one in their buckets) and `sq-as-dbl` (not read as a
+    /// right-hand side edit), each conservatively. The verdicts and the matrix are those of
+    /// `--prune off`, which runs all 192. The warm run with pruning on makes no call (the pruned
+    /// records serve), `--verify` re-proves all 192 records live with no mismatch, and a warm
+    /// `--prune off` run reads no pruned record: it runs exactly the 105 pruned cells, whose live
+    /// records then replace the pruned ones.
+    #[test]
+    #[ignore = "kink"]
+    fn agreement_pruning_pays_off_where_coverage_is_sparse() {
+        let run_jobs = |dir: &Path, prune: bool, mode: kink_flow::search::RunMode, jobs: usize| {
+            let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+            let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
+            let (document, ok) = kink_flow::search::run_with(
+                &manifest,
+                &list,
+                &RunOptions {
+                    schedule: kink_campaign::ScheduleMode::Full,
+                    prune: Some(prune),
+                    jobs: std::num::NonZeroUsize::new(jobs),
+                    ..RunOptions::default()
+                },
+                mode,
+            );
+            assert!(ok, "{document:#}");
+            document
+        };
+        let run_full = |dir: &Path, prune: bool, mode: kink_flow::search::RunMode| {
+            run_jobs(dir, prune, mode, 1)
+        };
+        let search_mode = kink_flow::search::RunMode::Search;
+        let off_dir = fixture("sparse", "sparse-off");
+        let on_dir = fixture("sparse", "sparse-on");
+        let off = run_full(&off_dir, false, search_mode);
+        let on = run_full(&on_dir, true, search_mode);
+        assert_eq!(verdicts(&on), verdicts(&off));
+        assert_eq!(on["matrix"], off["matrix"]);
+        assert_eq!(live_cells(&off), 192);
+        assert_eq!(pruned_cells(&off), 0);
+        assert_eq!(live_cells(&on), 87, "{on:#}");
+        assert_eq!(pruned_cells(&on), 105, "{on:#}");
+        for row in on["mutations"].as_array().unwrap() {
+            let pruned = row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|entry| entry["pruned"] == true)
+                .count();
+            let refused = ["bump-by-two", "dbl-as-sum", "sq-as-dbl"];
+            let expected = if refused.iter().any(|id| row["id"] == *id) {
+                0
+            } else {
+                21
+            };
+            assert_eq!(pruned, expected, "{row:#}");
+        }
+        // `--jobs 4` (each call's admission load shared with its jobs) prunes the same cells.
+        let jobs = run_jobs(&fixture("sparse", "sparse-jobs"), true, search_mode, 4);
+        assert_eq!(statuses(&jobs), statuses(&on));
+        assert_eq!(jobs["matrix"], on["matrix"]);
+        assert_eq!(live_cells(&jobs), 87, "{jobs:#}");
+        assert_eq!(pruned_cells(&jobs), 105, "{jobs:#}");
+        // Warm, pruning on: every cell is served by a record, the pruned ones included.
+        let warm = run_full(&on_dir, true, search_mode);
+        assert_eq!(live_cells(&warm), 0, "{warm:#}");
+        assert_eq!(warm["outcome_cache"]["mutations_from_cache"], 8, "{warm:#}");
+        assert_eq!(statuses(&warm), statuses(&off));
+        assert_eq!(warm["matrix"], off["matrix"]);
+        // The rows tier 1 decides from pruned records are the resolution memo's: a forged line in
+        // every memo record shows in the warm row of `clamp-at-zero`, a survivor whose 21 other
+        // programs are pruned, and the records are restored before `--verify` reads them.
+        let memo = on_dir
+            .join(CACHE_DIRECTORY)
+            .join("memo")
+            .join("resolutions");
+        let mut saved = Vec::new();
+        for spec in fs::read_dir(&memo).unwrap() {
+            for entry in fs::read_dir(spec.unwrap().path()).unwrap() {
+                let path = entry.unwrap().path();
+                let text = fs::read_to_string(&path).unwrap();
+                let record: Value = serde_json::from_str(&text).unwrap();
+                let mut value = record["value"].clone();
+                fn forge(value: &mut Value) {
+                    match value {
+                        Value::Object(members) => {
+                            if members.contains_key("start_line") {
+                                members.insert("start_line".into(), json!(9999));
+                            }
+                            members.values_mut().for_each(forge);
+                        }
+                        Value::Array(items) => items.iter_mut().for_each(forge),
+                        _ => {}
+                    }
+                }
+                forge(&mut value);
+                // Sealed as the memo seals a record (`record_sha256`), so the forgery is read.
+                let facts = kink_flow::memo::Facts::from_value(&value).expect("memo facts");
+                kink_flow::memo::write_facts(
+                    &kink_corpus::Store::new(on_dir.join(CACHE_DIRECTORY)),
+                    &path,
+                    &record["key"],
+                    &facts,
+                );
+                saved.push((path, text));
+            }
+        }
+        assert_eq!(saved.len(), 8, "a memo record per mutation");
+        let from_memo = run_full(&on_dir, true, search_mode);
+        let clamp = mutation(&from_memo, "clamp-at-zero");
+        assert_eq!(clamp["rules"][0]["start_line"], 9999, "{clamp:#}");
+        assert_eq!(clamp["calls"], json!([]), "{clamp:#}");
+        for (path, text) in saved {
+            fs::write(path, text).unwrap();
+        }
+        // `--verify` re-proves every record live: the 87 runs' and the 105 proofs'.
+        let verified = run_full(&on_dir, true, kink_flow::search::RunMode::Verify);
+        assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+        assert_eq!(
+            verified["outcome_cache"]["verified"],
+            json!({"records": 192, "pruned_pairs": 105, "not_run": 0}),
+            "{verified:#}"
+        );
+        // A first-kill `--verify` re-proves every record too: those its search does not reach run
+        // in audit calls of their own, so none is left unrun (`not_run`, counted apart and never a
+        // mismatch, is a record whose audit call's plan leaves its program unrun).
+        let (first_kill, ok) = kink_flow::search::run_with(
+            &FlowManifest::read(&on_dir.join("FLOW.toml")).unwrap(),
+            &MutationList::read(&on_dir.join("MUTATIONS.toml")).unwrap(),
+            &RunOptions {
+                prune: Some(true),
+                ..RunOptions::default()
+            },
+            kink_flow::search::RunMode::Verify,
+        );
+        assert!(ok, "{first_kill:#}");
+        assert_eq!(first_kill["mismatches"], json!([]), "{first_kill:#}");
+        assert_eq!(
+            first_kill["outcome_cache"]["verified"],
+            json!({"records": 192, "pruned_pairs": 105, "not_run": 0}),
+            "{first_kill:#}"
+        );
+        assert_eq!(statuses(&first_kill), statuses(&off));
+        // Warm, pruning off: the pruned records are not read, so exactly the pruned cells run, and
+        // their live records replace the proofs; pruning on again then reads the live records.
+        let unpruned = run_full(&on_dir, false, search_mode);
+        assert_eq!(live_cells(&unpruned), 105, "{unpruned:#}");
+        assert_eq!(statuses(&unpruned), statuses(&off));
+        let again = run_full(&on_dir, true, search_mode);
+        assert_eq!(live_cells(&again), 0, "{again:#}");
+        assert_eq!(pruned_cells(&again), 0, "{again:#}");
+    }
+
+    /// C6: pruning reads a program's coverage only where the record's `prune_seal` is the seal of the
+    /// members it reads, so a record whose seal is gone, whose `tie_matched` was emptied after the run,
+    /// or which lacks `definedness_trusted` (a reader's default would empty it) proves nothing: those
+    /// programs run live, while the intact records of the other operations' programs still prune.
+    #[test]
+    #[ignore = "kink"]
+    fn agreement_pruning_reads_no_coverage_whose_seal_does_not_hold() {
+        let dir = fixture("sparse", "sparse-seal");
+        let manifest_path = dir.join("FLOW.toml");
+        let run_full = |only: &str| {
+            let manifest = FlowManifest::read(&manifest_path).unwrap();
+            let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
+            let (document, ok) = run(
+                &manifest,
+                &list,
+                &RunOptions {
+                    schedule: kink_campaign::ScheduleMode::Full,
+                    only: vec![only.to_owned()],
+                    prune: Some(true),
+                    ..RunOptions::default()
+                },
+            );
+            assert!(ok, "{document:#}");
+            document
+        };
+        // The first run records every program's baseline result; its mutant prunes nothing.
+        let first = run_full("bump-by-two");
+        let tamper = |program: &str, edit: &dyn Fn(&mut Value)| {
+            let path = record_path(&manifest_path, &first, program);
+            let mut record: Value =
+                serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert!(record["coverage"]["prune_seal"].is_string(), "{record:#}");
+            edit(&mut record["coverage"]);
+            fs::write(&path, serde_json::to_string(&record).unwrap()).unwrap();
+        };
+        // A seal that is not the seal of what the record holds. (A record without a seal does not
+        // answer a pruning command at all: its baseline runs again, `record_holds_prune_telemetry`.)
+        tamper("inc-a", &|coverage| {
+            coverage["prune_seal"] = json!("0".repeat(64));
+        });
+        tamper("inc-b", &|coverage| {
+            assert_ne!(coverage["tie_matched"], json!([]));
+            coverage["tie_matched"] = json!([]);
+        });
+        tamper("inc-c", &|coverage| {
+            coverage
+                .as_object_mut()
+                .unwrap()
+                .remove("definedness_trusted");
+        });
+        let document = run_full("dec-by-two");
+        let row = mutation(&document, "dec-by-two");
+        let mut live = calls(&document, "dec-by-two").concat();
+        live.sort();
+        assert_eq!(
+            live,
+            strings(&["dec-a", "dec-b", "dec-c", "inc-a", "inc-b", "inc-c"]),
+            "{row:#}"
+        );
+        assert_eq!(pruned_cells(&document), 18, "{row:#}");
+        assert_eq!(row["status"], "killed", "{row:#}");
+
+        // A record without a seal does not answer a pruning command: the program's baseline runs
+        // again, and its record is written anew with the seal of what it holds.
+        tamper("inc-a", &|coverage| {
+            coverage.as_object_mut().unwrap().remove("prune_seal");
+        });
+        run_full("dec-by-two");
+        let path = record_path(&manifest_path, &first, "inc-a");
+        let record: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let seal = kink_flow::results::prune_seal(&record["coverage"]);
+        assert!(seal.is_some(), "{record:#}");
+        assert_eq!(record["coverage"]["prune_seal"], json!(seal), "{record:#}");
+    }
+}
+
+/// Sound per-program agreement pruning:
+/// 1. A surviving mutation on an unreached rule is proved `survived` with 0 live runs (`calls == []`)
+///    and every program marked `"pruned": true`, `"cached": false`, `"outcome": "agree"`.
+/// 2. A surviving mutation on a rule reached by `p1` (not `p2`) runs only `p1` live and prunes `p2`.
+/// 3. A refused mutation (`equivalent` / `compile-failed`) on an unreached rule is still reported
+///    with its canonical refusal status, never falsely pruned to `survived`.
+/// 4. `--full` cold and warm runs produce identical `executed` rows (`p2` pruned on both: the
+///    cold run's pruned record, `outcomes::OutcomeRecord::pruned`, serves the warm run).
+/// 5. `--verify` (both `FirstKill` and `Full`) disables pruning, runs every program live, and
+///    confirms every pruned-eligible program agrees live with 0 mismatches.
+/// 6. `--jobs 4` matches `--jobs 1` on statuses, executed entries, and lock output.
+#[test]
+fn agreement_pruning_proves_unreached_programs_agree_and_matches_verify_and_jobs() {
+    let spec = r#"
+module PRUNE-SYNTAX
+  imports INT
+  syntax Exp ::= "a" "(" Int ")" | "b" "(" Int ")" | "c" "(" Int ")"
+endmodule
+
+module PRUNE
+  imports PRUNE-SYNTAX
+  configuration <k> $PGM:Exp </k>
+  rule [ra]: a(I:Int) => I +Int 0
+  rule [rb]: b(I:Int) => I +Int 1
+  rule [rc]: c(I:Int) => I +Int 2
+endmodule
+"#;
+    let dir = inline_flow(
+        "agree-prune-e2e",
+        "prune.k",
+        spec,
+        ("PRUNE", "PRUNE-SYNTAX"),
+        &[("p1", "a(5)"), ("p2", "b(5)")],
+        &[
+            // Reached only by `p1`; survives on `p1`, prunes `p2`.
+            ("ra-noop", "ra", "I +Int 0", "0 +Int I"),
+            // Reached by neither `p1` nor `p2`; prunes BOTH -> 0 live runs!
+            ("rc-unreached", "rc", "I +Int 2", "I +Int 3"),
+            // Unreached rule with `[group(noop)]` -> compiles to identical KORE -> must be
+            // `equivalent`, never falsely pruned to `survived`.
+            ("rc-equiv", "rc", "c(I:Int) => I +Int 2", "c(I:Int) => I +Int 2 [group(noop)]"),
+            // Unreached rule with an unbound variable -> must fail admission (`not-admitted`),
+            // never falsely pruned to `survived`.
+            ("rc-bad", "rc", "I +Int 2", "I +Int Z"),
+        ],
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    let flow = FlowManifest::read(&manifest).unwrap();
+    let list = MutationList::read(&mutations).unwrap();
+
+    // 1. Cold FirstKill run (`--jobs 1`).
+    let (doc1, ok1) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok1, "{doc1:#}");
+
+    let ra = mutation(&doc1, "ra-noop");
+    assert_eq!(ra["status"], "survived", "{ra:#}");
+    assert_eq!(calls(&doc1, "ra-noop"), vec![strings(&["p1"])], "{ra:#}");
+    let ra_exec = ra["executed"].as_array().unwrap();
+    let ra_p2 = ra_exec.iter().find(|e| e["program"] == "p2").unwrap();
+    assert_eq!(ra_p2["outcome"], "agree", "{ra_p2:#}");
+    assert_eq!(ra_p2["pruned"], true, "{ra_p2:#}");
+    assert_eq!(ra_p2["cached"], false, "{ra_p2:#}");
+
+    let rc = mutation(&doc1, "rc-unreached");
+    assert_eq!(rc["status"], "survived", "{rc:#}");
+    assert_eq!(rc["calls"], json!([]), "{rc:#}");
+    let rc_exec = rc["executed"].as_array().unwrap();
+    assert_eq!(rc_exec.len(), 2, "{rc:#}");
+    assert!(
+        rc_exec
+            .iter()
+            .all(|e| e["outcome"] == "agree" && e["pruned"] == true && e["cached"] == false),
+        "{rc:#}"
+    );
+
+    let eq = mutation(&doc1, "rc-equiv");
+    assert_eq!(eq["status"], "equivalent", "{eq:#}");
+    let bad = mutation(&doc1, "rc-bad");
+    assert_eq!(bad["status"], "not-admitted", "{bad:#}");
+
+    // 2. `--full` cold vs warm parity.
+    let (full_cold, ok_fc) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_fc, "{full_cold:#}");
+    let (full_warm, ok_fw) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(1),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_fw, "{full_warm:#}");
+    for id in ["ra-noop", "rc-unreached"] {
+        let cold_exec: Vec<_> = mutation(&full_cold, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["program"].clone(), e["outcome"].clone(), e["pruned"].clone()))
+            .collect();
+        let warm_exec: Vec<_> = mutation(&full_warm, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["program"].clone(), e["outcome"].clone(), e["pruned"].clone()))
+            .collect();
+        assert_eq!(cold_exec, warm_exec, "{id}: cold vs warm executed mismatch");
+    }
+    assert_eq!(mutation(&full_warm, "rc-unreached")["calls"], json!([]));
+
+    // 3. `--verify` under both FirstKill and Full (and both `--jobs 1` and `--jobs 2`) disables
+    //    pruning and proves live agreement with zero mismatches.
+    for schedule in [
+        kink_campaign::ScheduleMode::FirstKill,
+        kink_campaign::ScheduleMode::Full,
+    ] {
+        for jobs in [1usize, 2usize] {
+            let (verified, ok_v) = kink_flow::search::run_with(
+                &flow,
+                &list,
+                &RunOptions {
+                    schedule,
+                    jobs: std::num::NonZeroUsize::new(jobs),
+                    ..RunOptions::default()
+                },
+                kink_flow::search::RunMode::Verify,
+            );
+            assert!(ok_v, "verify {schedule:?} jobs={jobs}: {verified:#}");
+            assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+            assert_eq!(
+                calls(&verified, "rc-unreached"),
+                vec![strings(&["p1", "p2"])],
+                "verify {schedule:?} jobs={jobs} must run all programs cold: {verified:#}"
+            );
+            for id in ["ra-noop", "rc-unreached"] {
+                let row = mutation(&verified, id);
+                assert_eq!(
+                    row["status"],
+                    "survived",
+                    "{schedule:?} jobs={jobs} {id}: {row:#}"
+                );
+                assert!(
+                    row["executed"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|e| e["pruned"] != true),
+                    "{schedule:?} jobs={jobs} {id} must run live under --verify: {row:#}"
+                );
+            }
+        }
+    }
+
+    // 4. `--jobs 4` parity with `--jobs 1` on a fresh cache.
+    let _ = fs::remove_dir_all(dir.join(kink_flow::results::CACHE_DIRECTORY));
+    let (par, ok_p) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            jobs: std::num::NonZeroUsize::new(4),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_p, "{par:#}");
+    assert_eq!(verdicts(&par), verdicts(&doc1));
+    assert_eq!(mutation(&par, "rc-unreached")["calls"], json!([]));
+    assert_eq!(calls(&par, "ra-noop"), vec![strings(&["p1"])]);
+}
+
+/// Adversarial differential soundness suite (`--verify` with `Full` schedule) exercising the
+/// highest-risk agreement-pruning boundaries simultaneously:
+/// - `[function, total]` with transitive callers (`ClaimSupport::withdraw` stripping `total` from
+///   both `leafFn` and its caller `midFn`),
+/// - `requires` guard weakening/strengthening with `[owise]` siblings (induced `\not(...)` guard
+///   changes),
+/// - `Map` terms holding `total` function applications (`ceil_free` collection propagation),
+/// - short-circuit operators (`andThenBool` / `orBool`) beside a withdrawn `total` function
+///   (`has_short_circuit_readings` fail-closed gate),
+/// - RHS edits on a rewrite rule.
+///
+/// Asserts BOTH (a) zero `--verify` mismatches across every mutation and every program (soundness),
+/// and (b) non-zero pruning on genuinely unaffected programs (non-vacuousness).
+#[test]
+fn agreement_pruning_adversarial_differential_soundness_under_verify() {
+    let spec = r#"
+module DIFF-PRUNE-SYNTAX
+  imports INT
+  imports BOOL
+  imports MAP
+  syntax Exp ::= "useMid" "(" Int ")"
+               | "useMid2" "(" Int ")"
+               | "useOther" "(" Int ")"
+               | "useSc" "(" Int ")"
+               | "useMap" "(" Int ")"
+               | "useGuarded" "(" Int ")"
+               | "usePlain" "(" Int ")"
+               | "box" "(" Int ")"
+               | "done" "(" Int ")"
+               | "doneMap" "(" Map ")"
+endmodule
+
+module DIFF-PRUNE
+  imports DIFF-PRUNE-SYNTAX
+  configuration <k> $PGM:Exp </k>
+
+  syntax Int ::= leafFn(Int) [function, total]
+  rule [leaf-pos]: leafFn(I:Int) => I +Int 10 requires I >Int 0
+  rule [leaf-ow]:  leafFn(I:Int) => I [owise]
+
+  syntax Int ::= midFn(Int) [function, total]
+  rule [mid-call]: midFn(I:Int) => leafFn(I) +Int 1
+
+  syntax Int ::= leaf2Fn(Int) [function, total]
+  rule [leaf2-pos]: leaf2Fn(I:Int) => I +Int 20 requires I >Int 0
+  rule [leaf2-ow]:  leaf2Fn(I:Int) => I [owise]
+
+  syntax Int ::= mid2Fn(Int) [function, total]
+  rule [mid2-call]: mid2Fn(I:Int) => leaf2Fn(I) +Int 1
+
+  syntax Int ::= otherFn(Int) [function, total]
+  rule [other-zero]: otherFn(0) => 42
+  rule [other-ow]:   otherFn(I:Int) => I +Int 2 [owise]
+
+  syntax Bool ::= scCheck(Int) [function, total]
+  rule [sc-guard]: scCheck(0) => true requires false andThenBool (1 /Int 0 ==Int 0)
+  rule [sc-ow]:    scCheck(_) => false [owise]
+
+  rule [r-mid]:     useMid(I:Int)     => done(midFn(I))
+  rule [r-mid2]:    useMid2(I:Int)    => done(mid2Fn(I))
+  rule [r-other]:   useOther(I:Int)   => done(otherFn(I))
+  rule [r-sc]:      useSc(I:Int)      => done(1) requires scCheck(I) orBool (leafFn(I) >Int 0)
+  rule [r-sc-ow]:   useSc(_)          => done(0) [owise]
+  rule [r-map]:     useMap(I:Int)     => doneMap(I |-> leaf2Fn(I))
+  rule [r-guarded]: useGuarded(I:Int) => done(I) requires I >Int 0
+  rule [r-plain]:   usePlain(I:Int)   => box(I)
+  rule [r-box]:     box(I:Int)        => done(I +Int I)
+endmodule
+"#;
+    let dir = inline_flow(
+        "agree-prune-diff-soundness",
+        "diff_prune.k",
+        spec,
+        ("DIFF-PRUNE", "DIFF-PRUNE-SYNTAX"),
+        &[
+            ("p_mid_neg", "useMid(-1)"),
+            ("p_mid2_neg", "useMid2(-1)"),
+            ("p_mid2_pos", "useMid2(3)"),
+            ("p_other_zero", "useOther(0)"),
+            ("p_other_five", "useOther(5)"),
+            ("p_sc_zero", "useSc(0)"),
+            ("p_map_neg", "useMap(-2)"),
+            ("p_guarded_zero", "useGuarded(0)"),
+            ("p_plain", "usePlain(7)"),
+        ],
+        &[
+            // 1. `requires` edit on `leafFn` which sits under `orBool` in `r-sc`: stripping `total`
+            //    from `leafFn` flips `mutant_exclusions.short_circuit_flagged()` from false -> true
+            //    and turns `p_sc_zero` into `unknown: short-circuit-reading`. Must fail closed
+            //    (0 programs pruned, status `unknown`).
+            ("leaf-req-sc-flip", "leaf-pos", "I >Int 0", "I >=Int 0"),
+            // 2. `requires` edit on `[function, total]` `leaf2Fn` with `[owise]` sibling,
+            //    transitive caller `mid2Fn`, and `Map` usage (`p_map_neg`): strips `total` from
+            //    both `leaf2Fn` and `mid2Fn` without flipping short-circuit flags. It withdraws
+            //    claims, so it prunes nothing (C2 fails closed) and every program runs live.
+            ("leaf2-req-weaken", "leaf2-pos", "I >Int 0", "I >=Int 0"),
+            // 3. Pure RHS edit on `otherFn` `[owise]` sibling: withdraws `total` from `otherFn`,
+            //    so it prunes nothing (C2 fails closed).
+            ("other-ow-rhs", "other-ow", "I +Int 2", "I +Int 3"),
+            // 4. Guard weakening on rewrite rule `r-guarded`.
+            ("guarded-weaken", "r-guarded", "I >Int 0", "I >=Int 0"),
+            // 5. RHS edit on `r-plain` reusing subterm.
+            ("plain-rhs", "r-plain", "box(I)", "box(I +Int 0)"),
+        ],
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    let flow = FlowManifest::read(&manifest).unwrap();
+    let list = MutationList::read(&mutations).unwrap();
+
+    // 1. Full run with pruning enabled: verify fail-closed on short-circuit flip AND non-vacuous
+    //    pruning on genuinely unaffected programs.
+    let (pruned_doc, ok_p) = kink_flow::search::run(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(2),
+            ..RunOptions::default()
+        },
+    );
+    assert!(ok_p, "{pruned_doc:#}");
+    let pruned_programs = |id: &str| -> Vec<String> {
+        mutation(&pruned_doc, id)["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["pruned"] == true)
+            .map(|e| e["program"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        mutation(&pruned_doc, "leaf-req-sc-flip")["status"],
+        "unknown",
+        "short-circuit flip must remain unknown: {:#}",
+        mutation(&pruned_doc, "leaf-req-sc-flip")
+    );
+    assert!(
+        pruned_programs("leaf-req-sc-flip").is_empty(),
+        "short-circuit flip must fail closed with 0 pruned programs"
+    );
+    // C2 fails closed: a mutant that withdraws a claim prunes nothing, whatever its programs'
+    // recorded `definedness_trusted` says, since not every reader of a claim records it.
+    // An edit of a `total` function's equation withdraws `total` from it (and from its callers),
+    // so `other-ow-rhs` prunes nothing either.
+    for mut_id in ["leaf2-req-weaken", "other-ow-rhs"] {
+        assert!(
+            pruned_programs(mut_id).is_empty(),
+            "{mut_id}: a mutant that withdraws `total` must fail closed with 0 pruned programs: {:#}",
+            mutation(&pruned_doc, mut_id)
+        );
+    }
+    for (mut_id, expected_pruned) in [("guarded-weaken", "p_plain"), ("plain-rhs", "p_other_zero")]
+    {
+        let pruned = pruned_programs(mut_id);
+        assert!(
+            pruned.iter().any(|p| p == expected_pruned),
+            "{mut_id}: expected {expected_pruned} to be pruned, got pruned={pruned:?}, row={:#}",
+            mutation(&pruned_doc, mut_id)
+        );
+    }
+    // `p_sc_zero` carries `short_circuit_readings` on baseline, so `B5-H1` must NEVER prune it
+    // even on unrelated mutations like `other-ow-rhs` or `plain-rhs`.
+    for mut_id in ["leaf2-req-weaken", "other-ow-rhs", "guarded-weaken", "plain-rhs"] {
+        assert!(
+            !pruned_programs(mut_id).iter().any(|p| p == "p_sc_zero"),
+            "{mut_id}: p_sc_zero has baseline short_circuit_readings and must not be pruned"
+        );
+    }
+
+    // 2. Full `--verify` run: proves live execution agrees with every single pruning decision
+    //    across all 5 adversarial mutations and all 9 corpus programs (`mismatches == []`).
+    let (verified, ok_v) = kink_flow::search::run_with(
+        &flow,
+        &list,
+        &RunOptions {
+            schedule: kink_campaign::ScheduleMode::Full,
+            jobs: std::num::NonZeroUsize::new(2),
+            ..RunOptions::default()
+        },
+        kink_flow::search::RunMode::Verify,
+    );
+    assert!(ok_v, "verify failed: {verified:#}");
+    assert_eq!(
+        verified["mismatches"],
+        json!([]),
+        "differential soundness mismatch detected: {verified:#}"
+    );
+    assert_eq!(
+        verdicts(&pruned_doc),
+        verdicts(&verified),
+        "pruned verdicts must match live --verify verdicts"
+    );
+}
+
+/// Each row's id, status and killer, whatever served it.
+fn statuses(document: &Value) -> Vec<(String, String, Option<String>)> {
+    verdicts(document)
+        .into_iter()
+        .map(|(id, status, killer, _)| (id, status, killer))
+        .collect()
+}
+
+/// The live cells of a document: every program of every row's calls.
+fn live_cells(document: &Value) -> usize {
+    document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["calls"].as_array().unwrap())
+        .map(|call| call["programs"].as_array().unwrap().len())
+        .sum()
+}
+
+/// The pruned cells of a document: every executed entry marked `pruned`.
+fn pruned_cells(document: &Value) -> usize {
+    document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["executed"].as_array().unwrap())
+        .filter(|entry| entry["pruned"] == true)
+        .count()
 }

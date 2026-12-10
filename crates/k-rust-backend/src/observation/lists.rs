@@ -23,7 +23,7 @@ use super::reading::Reading;
 
 const PREFIX_LIMIT: usize = 128;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Operations {
     pub collection: Arc<ListDefinition>,
     symbols: Vec<Arc<Symbol>>,
@@ -188,11 +188,14 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.is_computed()
+        let ok = symbol.attributes.is_computed()
             && symbol
                 .attributes
-                .has_one_value(crate::term::OneValue::Exactly))
-        .then_some(term)
+                .has_one_value(crate::term::OneValue::Exactly);
+        if ok {
+            symbol.note_definedness_trusted();
+        }
+        ok.then_some(term)
     }
 
     fn scalar(
@@ -206,12 +209,15 @@ impl Operations {
         let TermKind::Application { symbol, .. } = term.kind() else {
             unreachable!();
         };
-        (symbol.attributes.is_computed()
+        let ok = symbol.attributes.is_computed()
             && matches!(&symbol.attributes.smt, Some(SmtType::Hook(SExpr::Atom(op))) if op == operator)
             && symbol
                 .attributes
-                .has_one_value(crate::term::OneValue::Exactly))
-        .then_some(term)
+                .has_one_value(crate::term::OneValue::Exactly);
+        if ok {
+            symbol.note_definedness_trusted();
+        }
+        ok.then_some(term)
     }
 
     fn length_at_least(&self, list: Term, count: usize) -> Option<Predicate> {
@@ -539,14 +545,45 @@ pub(crate) fn match_view(
 }
 
 impl BackendDefinition {
-    pub(crate) fn list_operations(&self, sort: &Sort) -> Option<&Operations> {
+    pub(crate) fn compute_list_observations_for_prune(&self) -> Option<BTreeMap<Sort, Operations>> {
+        self.value_claims().admit_at(
+            self,
+            &TermIndex::List,
+            crate::confluence::GateSite::Collection,
+        )?;
+        self.console_effect_symbols()?;
+        self.equation_selection_complete()?;
+        if self.domain_kind(&Sort::builtin(BuiltinSort::Int)) != Some(DomainKind::Int)
+            || self.domain_kind(&Sort::builtin(BuiltinSort::Bool)) != Some(DomainKind::Bool)
+        {
+            return None;
+        }
+        let collections = self
+            .symbols()
+            .values()
+            .filter_map(|s| match s.attributes.collection.as_ref()? {
+                CollectionMetadata::List(list) => {
+                    Some((Sort::simple(list.list_sort.clone()), list.clone()))
+                }
+                _ => None,
+            })
+            .collect::<BTreeMap<_, _>>();
+        Some(
+            collections
+                .into_iter()
+                .filter_map(|(sort, list)| Some((sort, Operations::of(self, list)?)))
+                .collect(),
+        )
+    }
+
+    pub(crate) fn all_list_observations(&self) -> Option<&BTreeMap<Sort, Operations>> {
         self.value_claims().admit_at(
             self,
             &TermIndex::List,
             crate::confluence::GateSite::Collection,
         )?;
         if let Some(operations) = self.list_observations.get() {
-            return operations.get(sort);
+            return Some(operations);
         }
         self.console_effect_symbols()?;
         self.equation_selection_complete()?;
@@ -555,24 +592,26 @@ impl BackendDefinition {
         {
             return None;
         }
-        self.list_observations
-            .get_or_init(|| {
-                let collections = self
-                    .symbols()
-                    .values()
-                    .filter_map(|s| match s.attributes.collection.as_ref()? {
-                        CollectionMetadata::List(list) => {
-                            Some((Sort::simple(list.list_sort.clone()), list.clone()))
-                        }
-                        _ => None,
-                    })
-                    .collect::<BTreeMap<_, _>>();
-                collections
-                    .into_iter()
-                    .filter_map(|(sort, list)| Some((sort, Operations::of(self, list)?)))
-                    .collect()
-            })
-            .get(sort)
+        Some(self.list_observations.get_or_init(|| {
+            let collections = self
+                .symbols()
+                .values()
+                .filter_map(|s| match s.attributes.collection.as_ref()? {
+                    CollectionMetadata::List(list) => {
+                        Some((Sort::simple(list.list_sort.clone()), list.clone()))
+                    }
+                    _ => None,
+                })
+                .collect::<BTreeMap<_, _>>();
+            collections
+                .into_iter()
+                .filter_map(|(sort, list)| Some((sort, Operations::of(self, list)?)))
+                .collect()
+        }))
+    }
+
+    pub(crate) fn list_operations(&self, sort: &Sort) -> Option<&Operations> {
+        self.all_list_observations()?.get(sort)
     }
 }
 

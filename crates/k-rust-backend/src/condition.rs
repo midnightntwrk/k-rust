@@ -242,7 +242,7 @@ impl InstantiatedCondition {
         let mut ground = true;
         for condition in &conditions {
             condition.visit_terms(&mut |term| {
-                ceil_free &= term.attributes().ceil_free();
+                ceil_free &= term.ceil_free();
                 ground &= term.attributes().variables.is_empty();
             });
         }
@@ -341,7 +341,7 @@ pub(crate) fn eliminate_bindings(
     )]
     let mut result = substitute_predicates(predicates, bindings);
     for (variable, value) in bindings {
-        if variable.kind != VariableKind::Element || value.attributes().ceil_free() {
+        if variable.kind != VariableKind::Element || value.ceil_free() {
             continue;
         }
         for predicate in ceil_term(definition, value)? {
@@ -630,7 +630,7 @@ impl ConsumedDefinedness {
         let positions = deferred_positions(definition, subject);
         let mut obligations = Vec::new();
         let mut consume = |position: Option<usize>, argument: &Term| {
-            if argument.attributes().ceil_free() {
+            if argument.ceil_free() {
                 return Ok(());
             }
             let stated = match position {
@@ -769,7 +769,7 @@ fn collect_deferred_variables<'a>(
     pending: &mut Vec<(&'a Term, &'a Term)>,
 ) {
     // A `ceil_free` part of the subject has no operand whose definedness is open.
-    if subject.attributes().ceil_free() {
+    if subject.ceil_free() {
         return;
     }
     match (pattern.kind(), subject.kind()) {
@@ -829,7 +829,7 @@ fn collect_variables(pattern: &Term, variables: &mut BTreeSet<Variable>) {
 fn holds_deferred_operand(definition: &BackendDefinition, term: &Term) -> bool {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if term.attributes().ceil_free() {
+        if term.ceil_free() {
             continue;
         }
         if !deferred_positions(definition, term).is_empty() {

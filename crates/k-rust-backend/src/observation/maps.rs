@@ -23,7 +23,7 @@ use crate::{
 
 type ChangedRanks = BTreeMap<crate::term::Name, Vec<Option<Vec<Sort>>>>;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Operations {
     pub collection: Arc<MapDefinition>,
     symbols: Vec<Arc<Symbol>>,
@@ -221,7 +221,8 @@ impl Operations {
                 else {
                     return false;
                 };
-                definition.domain_kind(&Sort::builtin(k_rust_kore::names::BuiltinSort::Bool))
+                let ok = definition
+                    .domain_kind(&Sort::builtin(k_rust_kore::names::BuiltinSort::Bool))
                     == Some(crate::term::DomainKind::Bool)
                     && self.admits(term, "MAP.in_keys")
                     && symbol.attributes.is_computed()
@@ -231,7 +232,11 @@ impl Operations {
                     && term
                         .sort()
                         .is_builtin(k_rust_kore::names::BuiltinSort::Bool)
-                    && arguments.as_slice() == [key.clone(), rest.clone()]
+                    && arguments.as_slice() == [key.clone(), rest.clone()];
+                if ok {
+                    symbol.note_definedness_trusted();
+                }
+                ok
             };
             let crate::rule::RuleRhs::Predicates(predicates) = &row.rhs else {
                 return false;
@@ -452,36 +457,64 @@ fn closed_sort(sort: &k_rust_kore::kore::ast::Sort, depth: usize) -> Option<Sort
 }
 
 impl BackendDefinition {
-    pub(crate) fn map_operations(&self, sort: &Sort) -> Option<&Operations> {
+    pub(crate) fn compute_map_observations_for_prune(&self) -> Option<BTreeMap<Sort, Operations>> {
+        self.value_claims().admit_at(
+            self,
+            &TermIndex::Map,
+            crate::confluence::GateSite::Collection,
+        )?;
+        self.console_effect_symbols()?;
+        self.equation_selection_complete()?;
+        Some(
+            self.symbols()
+                .values()
+                .filter_map(|symbol| {
+                    let CollectionMetadata::Map(map) = symbol.attributes.collection.as_ref()?
+                    else {
+                        return None;
+                    };
+                    let sort = Sort::simple(map.map_sort.clone());
+                    Some(sort)
+                })
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .filter_map(|sort| Some((sort, Operations::of(self, sort)?)))
+                .collect(),
+        )
+    }
+
+    pub(crate) fn all_map_observations(&self) -> Option<&BTreeMap<Sort, Operations>> {
         self.value_claims().admit_at(
             self,
             &TermIndex::Map,
             crate::confluence::GateSite::Collection,
         )?;
         if let Some(operations) = self.map_observations.get() {
-            return operations.get(sort);
+            return Some(operations);
         }
         // During load, effects and value claims are not ready. Do not cache that absence.
         self.console_effect_symbols()?;
         self.equation_selection_complete()?;
-        self.map_observations
-            .get_or_init(|| {
-                self.symbols()
-                    .values()
-                    .filter_map(|symbol| {
-                        let CollectionMetadata::Map(map) = symbol.attributes.collection.as_ref()?
-                        else {
-                            return None;
-                        };
-                        let sort = Sort::simple(map.map_sort.clone());
-                        Some(sort)
-                    })
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .filter_map(|sort| Some((sort, Operations::of(self, sort)?)))
-                    .collect()
-            })
-            .get(sort)
+        Some(self.map_observations.get_or_init(|| {
+            self.symbols()
+                .values()
+                .filter_map(|symbol| {
+                    let CollectionMetadata::Map(map) = symbol.attributes.collection.as_ref()?
+                    else {
+                        return None;
+                    };
+                    let sort = Sort::simple(map.map_sort.clone());
+                    Some(sort)
+                })
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .filter_map(|sort| Some((sort, Operations::of(self, sort)?)))
+                .collect()
+        }))
+    }
+
+    pub(crate) fn map_operations(&self, sort: &Sort) -> Option<&Operations> {
+        self.all_map_observations()?.get(sort)
     }
 }
 

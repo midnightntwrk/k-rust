@@ -647,9 +647,29 @@ mod kink_tier {
                 strings(&["add", "nested", "sub", "inline"]),
                 "{id}"
             );
+            // One call over every program agreement pruning does not prove agrees: those whose
+            // baseline run matched no sentence the mutation edits agree with no run.
+            let pruned = row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|entry| entry["pruned"] == true)
+                .map(|entry| entry["program"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            let expected_pruned = match id {
+                "add-becomes-sub" | "add-swaps-operands" => strings(&["sub"]),
+                "sub-off-by-one" => strings(&["add", "nested", "inline"]),
+                _ => strings(&["add", "sub"]),
+            };
+            assert_eq!(pruned, expected_pruned, "{id}");
             assert_eq!(
                 calls(&document, id),
-                vec![strings(&["add", "nested", "sub", "inline"])],
+                vec![
+                    strings(&["add", "nested", "sub", "inline"])
+                        .into_iter()
+                        .filter(|program| !pruned.contains(program))
+                        .collect::<Vec<_>>()
+                ],
                 "{id}"
             );
             // The killer is the first of `killed_by`, found by the call.
@@ -887,7 +907,19 @@ mod kink_tier {
                     again["killed_by"], row["killed_by"],
                     "{id} without {program}"
                 );
-                assert_eq!(calls(&partial, id), vec![strings(&[program])]);
+                // A cell agreement pruning proved runs no call: its record's loss is proved
+                // again, and written again.
+                let pruned = mutation(&cold, id)["executed"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|entry| entry["program"] == program && entry["pruned"] == true);
+                let expected = if pruned {
+                    Vec::new()
+                } else {
+                    vec![strings(&[program])]
+                };
+                assert_eq!(calls(&partial, id), expected, "{id} without {program}");
                 assert_eq!(executed(&partial, id), executed(&cold, id));
                 mixed += 1;
             }
@@ -905,7 +937,19 @@ mod kink_tier {
         assert_eq!(partial["matrix"], cold["matrix"]);
         for row in rows(&partial) {
             let id = row["id"].as_str().unwrap();
-            assert_eq!(calls(&partial, id), vec![strings(&["add"])], "{id}");
+            // `add` runs where agreement pruning cannot prove it agrees (it is pruned on
+            // `sub-off-by-one`, whose rule its run never matches).
+            let pruned = row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["program"] == "add" && entry["pruned"] == true);
+            let expected = if pruned {
+                Vec::new()
+            } else {
+                vec![strings(&["add"])]
+            };
+            assert_eq!(calls(&partial, id), expected, "{id}");
         }
     }
 
@@ -1441,12 +1485,13 @@ mod kink_tier {
                 row["id"].as_str().unwrap()
             );
             // One slice per call that ran programs live (a mutant refused as a whole runs
-            // none, and prints no slice line): calc's full calls are one slice each.
+            // none, and prints no slice line): calc's full calls are one slice each. A program
+            // agreement pruning proved agrees is not cached, and not run either.
             let programs = row["executed"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter(|entry| entry["cached"] == false)
+                .filter(|entry| entry["cached"] == false && entry["pruned"] != true)
                 .count();
             if programs > 0 {
                 expected.push(format!(

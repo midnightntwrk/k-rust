@@ -554,21 +554,39 @@ impl NonexecutableSiblings {
     /// Whether some sibling's left-hand side may match `term`: its matching is not refuted
     /// (an undecided matching may match).
     pub(crate) fn may_match(&self, definition: &BackendDefinition, term: &Term) -> bool {
-        self.unread
-            || self.rules.iter().any(|rule| {
-                rule.computed_attributes
-                    .left_side_key
-                    .refutes(definition, term)
-                    .is_none()
-                    && crate::matching::match_terms_in_definition(
-                        crate::matching::MatchMode::Evaluate,
-                        definition,
-                        &rule.lhs,
-                        term,
-                    )
-                    .refutation()
-                    .is_none()
-            })
+        if self.unread {
+            return true;
+        }
+        for rule in &self.rules {
+            if rule
+                .computed_attributes
+                .left_side_key
+                .refutes(definition, term)
+                .is_some()
+            {
+                continue;
+            }
+            let facts_before = crate::path_facts::marker();
+            let answered_before = crate::open_point::answered();
+            let matched = crate::matching::match_terms_in_definition(
+                crate::matching::MatchMode::Evaluate,
+                definition,
+                &rule.lhs,
+                term,
+            )
+            .refutation()
+            .is_none();
+            if matched
+                || crate::path_facts::noted_since(facts_before)
+                || crate::open_point::answered() != answered_before
+            {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            }
+            if matched {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -664,6 +682,497 @@ impl RewriteRule {
         } else {
             self.attributes.priority
         }
+    }
+
+    /// Exhaustive semantic comparison between two rules from different loaded definitions for
+    /// agreement pruning: ignores provenance (`unique_id`, `label`, `origins`, lazy `identity` /
+    /// `lhs_alias_variables`) and ignores `Symbol.attributes` inside terms/predicates (already
+    /// verified globally by `BackendDefinition::load_analysis_diff`). When `allow_discharge_diff`
+    /// is true (rewrite rules whose definedness discharge delta is tracked into `dirty_sentences`),
+    /// `preserves_definedness` and the 5 load-time discharge fields are allowed to differ.
+    #[must_use]
+    pub fn eq_for_prune(&self, other: &Self, allow_discharge_diff: bool) -> bool {
+        let Self {
+            lhs: lhs_a,
+            lhs_alternative: alt_a,
+            rhs: rhs_a,
+            requires: req_a,
+            ensures: ens_a,
+            attributes: attr_a,
+            computed_attributes: comp_a,
+            existentials: ex_a,
+        } = self;
+        let Self {
+            lhs: lhs_b,
+            lhs_alternative: alt_b,
+            rhs: rhs_b,
+            requires: req_b,
+            ensures: ens_b,
+            attributes: attr_b,
+            computed_attributes: comp_b,
+            existentials: ex_b,
+        } = other;
+        alt_a == alt_b
+            && ex_a == ex_b
+            && lhs_a.eq_ignoring_symbol_attrs(lhs_b)
+            && rhs_a.eq_ignoring_symbol_attrs(rhs_b)
+            && req_a.eq_ignoring_symbol_attrs(req_b)
+            && ens_a.eq_ignoring_symbol_attrs(ens_b)
+            && attr_a.eq_for_prune(attr_b, allow_discharge_diff)
+            && comp_a.eq_for_prune(comp_b, allow_discharge_diff)
+    }
+
+    /// Exhaustive monotonicity check for a paired edited rule (`self` = baseline, `other` = mutant)
+    /// verifying that no pre-`matched` refusal condition or dispatch/ranking attribute relaxed
+    /// between `self` and `other` (which could let `other` proceed, jump priority, or widen
+    /// `left_side_key` on a baseline run where `self` exited before `coverage::note_matched`).
+    ///
+    /// Note: callers verify `lhs` separately (`lhs.eq_ignoring_symbol_attrs` or `prune_unaliased`
+    /// fallback when compiler-synthesized `#as` aliases differ).
+    ///
+    /// Destructures `RewriteRule`, `RuleAttributes`, `ComputedRuleAttributes`, and `RequiresReads`
+    /// exhaustively so any newly added field fails to compile here until explicitly classified.
+    #[must_use]
+    pub fn pre_matched_monotone_for_prune(&self, other: &Self) -> bool {
+        fn predicate_variables(rule: &RewriteRule) -> BTreeSet<Variable> {
+            let mut vars = BTreeSet::new();
+            let mut visit = |predicate: &Predicate| {
+                predicate.visit_terms(&mut |term| {
+                    vars.extend(term.attributes().variables.iter().cloned());
+                });
+            };
+            rule.requires.iter().for_each(&mut visit);
+            rule.ensures.iter().for_each(&mut visit);
+            match &rule.rhs {
+                RuleRhs::Disjunction(alternatives) => alternatives
+                    .iter()
+                    .for_each(|alt| alt.ensures.iter().for_each(&mut visit)),
+                RuleRhs::Predicates(predicates) => predicates.iter().for_each(&mut visit),
+                RuleRhs::Term(_) | RuleRhs::Top | RuleRhs::Bottom => {}
+            }
+            vars
+        }
+        let Self {
+            lhs: _,
+            lhs_alternative: alt_a,
+            rhs: _,
+            requires: _,
+            ensures: _,
+            attributes: attr_a,
+            computed_attributes: comp_a,
+            existentials: ex_a,
+        } = self;
+        let Self {
+            lhs: _,
+            lhs_alternative: alt_b,
+            rhs: _,
+            requires: _,
+            ensures: _,
+            attributes: attr_b,
+            computed_attributes: comp_b,
+            existentials: ex_b,
+        } = other;
+        self.rank() == other.rank()
+            && alt_a == alt_b
+            && ex_a.is_empty() == ex_b.is_empty()
+            && predicate_variables(self) == predicate_variables(other)
+            && attr_a.pre_matched_monotone_for_prune(attr_b)
+            && comp_a.pre_matched_monotone_for_prune(comp_b)
+    }
+}
+
+impl RuleAttributes {
+    #[must_use]
+    fn pre_matched_monotone_for_prune(&self, other: &Self) -> bool {
+        let Self {
+            priority: p_a,
+            label: _l_a,
+            unique_id: _id_a,
+            simplification: simp_a,
+            preserves_definedness: _pd_a,
+            concreteness: conc_a,
+            smt_lemma: smt_a,
+            executable: exec_a,
+            origins: _o_a,
+            overload: ov_a,
+            numbers: num_a,
+            frontend_readings: fr_a,
+        } = self;
+        let Self {
+            priority: p_b,
+            label: _l_b,
+            unique_id: _id_b,
+            simplification: simp_b,
+            preserves_definedness: _pd_b,
+            concreteness: conc_b,
+            smt_lemma: smt_b,
+            executable: exec_b,
+            origins: _o_b,
+            overload: ov_b,
+            numbers: num_b,
+            frontend_readings: fr_b,
+        } = other;
+        p_a == p_b
+            && simp_a == simp_b
+            && conc_a == conc_b
+            && smt_a == smt_b
+            && exec_a == exec_b
+            && ov_a == ov_b
+            && num_a == num_b
+            && fr_a == fr_b
+    }
+
+    #[must_use]
+    fn eq_for_prune(&self, other: &Self, allow_discharge_diff: bool) -> bool {
+        let Self {
+            priority: p_a,
+            label: _l_a,
+            unique_id: _id_a,
+            simplification: simp_a,
+            preserves_definedness: pd_a,
+            concreteness: conc_a,
+            smt_lemma: smt_a,
+            executable: exec_a,
+            origins: _o_a,
+            overload: ov_a,
+            numbers: num_a,
+            frontend_readings: fr_a,
+        } = self;
+        let Self {
+            priority: p_b,
+            label: _l_b,
+            unique_id: _id_b,
+            simplification: simp_b,
+            preserves_definedness: pd_b,
+            concreteness: conc_b,
+            smt_lemma: smt_b,
+            executable: exec_b,
+            origins: _o_b,
+            overload: ov_b,
+            numbers: num_b,
+            frontend_readings: fr_b,
+        } = other;
+        p_a == p_b
+            && simp_a == simp_b
+            && (allow_discharge_diff || pd_a == pd_b)
+            && conc_a == conc_b
+            && smt_a == smt_b
+            && exec_a == exec_b
+            && ov_a == ov_b
+            && num_a == num_b
+            && fr_a == fr_b
+    }
+}
+
+impl ComputedRuleAttributes {
+    #[must_use]
+    fn pre_matched_monotone_for_prune(&self, other: &Self) -> bool {
+        let Self {
+            contains_ac_symbols: ac_a,
+            undefined_symbols: _,
+            variables: _,
+            unbound_variables: uv_a,
+            unbound_result_variables: urv_a,
+            unread_map_frames: umf_a,
+            unread_variables: uvar_a,
+            discharged_by: _,
+            definedness_discharged: _,
+            discharge_rests_on_production_value: _,
+            discharge_rests_on_functional_axiom: _,
+            identity: _,
+            association_open: ao_a,
+            requires_reads:
+                RequiresReads {
+                    predicate_at_bool: pab_a,
+                    several_values: sv_a,
+                    negative: neg_a,
+                },
+            open_literals: ol_a,
+            open_literal_in_lhs: olil_a,
+            hookless_repeated: hr_a,
+            written_hookless_literals: whl_a,
+            left_side_key: lsk_a,
+            lhs_alias_variables: _,
+            ranked_after_siblings: ras_a,
+            owise_premise: op_a,
+            nonexecutable_siblings: nes_a,
+            commutative_ac_fast_path: cafp_a,
+        } = self;
+        let Self {
+            contains_ac_symbols: ac_b,
+            undefined_symbols: _,
+            variables: _,
+            unbound_variables: uv_b,
+            unbound_result_variables: urv_b,
+            unread_map_frames: umf_b,
+            unread_variables: uvar_b,
+            discharged_by: _,
+            definedness_discharged: _,
+            discharge_rests_on_production_value: _,
+            discharge_rests_on_functional_axiom: _,
+            identity: _,
+            association_open: ao_b,
+            requires_reads:
+                RequiresReads {
+                    predicate_at_bool: pab_b,
+                    several_values: sv_b,
+                    negative: neg_b,
+                },
+            open_literals: ol_b,
+            open_literal_in_lhs: olil_b,
+            hookless_repeated: hr_b,
+            written_hookless_literals: whl_b,
+            left_side_key: lsk_b,
+            lhs_alias_variables: _,
+            ranked_after_siblings: ras_b,
+            owise_premise: op_b,
+            nonexecutable_siblings: nes_b,
+            commutative_ac_fast_path: cafp_b,
+        } = other;
+        let nes_ok = match (nes_a, nes_b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                a.unread == b.unread
+                    && a.rules.len() == b.rules.len()
+                    && a.rules
+                        .iter()
+                        .zip(&b.rules)
+                        .all(|(ra, rb)| ra.eq_for_prune(rb, false))
+            }
+            _ => false,
+        };
+        let requires_reads_monotone =
+            !*neg_a || (*neg_b && (!*pab_a || *pab_b) && (!*sv_a || *sv_b));
+        nes_ok
+            && requires_reads_monotone
+            && ac_a == ac_b
+            && uv_a == uv_b
+            && urv_a == urv_b
+            && umf_a == umf_b
+            && uvar_a == uvar_b
+            && ao_a == ao_b
+            && ol_a == ol_b
+            && olil_a == olil_b
+            && hr_a == hr_b
+            && whl_a.len() == whl_b.len()
+            && whl_a
+                .iter()
+                .all(|lit| whl_b.iter().any(|nlit| lit.eq_ignoring_symbol_attrs(nlit)))
+            && whl_b
+                .iter()
+                .all(|nlit| whl_a.iter().any(|lit| lit.eq_ignoring_symbol_attrs(nlit)))
+            && lsk_a == lsk_b
+            && ras_a == ras_b
+            && op_a == op_b
+            && cafp_a == cafp_b
+    }
+
+    #[must_use]
+    fn eq_for_prune(&self, other: &Self, allow_discharge_diff: bool) -> bool {
+        let Self {
+            contains_ac_symbols: ac_a,
+            undefined_symbols: undef_a,
+            variables: vars_a,
+            unbound_variables: uv_a,
+            unbound_result_variables: urv_a,
+            unread_map_frames: umf_a,
+            unread_variables: uvar_a,
+            discharged_by: db_a,
+            definedness_discharged: dd_a,
+            discharge_rests_on_production_value: drpv_a,
+            discharge_rests_on_functional_axiom: drfa_a,
+            identity: _id_a,
+            association_open: ao_a,
+            requires_reads: rr_a,
+            open_literals: ol_a,
+            open_literal_in_lhs: olil_a,
+            hookless_repeated: hr_a,
+            written_hookless_literals: whl_a,
+            left_side_key: lsk_a,
+            lhs_alias_variables: _lav_a,
+            ranked_after_siblings: ras_a,
+            owise_premise: op_a,
+            nonexecutable_siblings: nes_a,
+            commutative_ac_fast_path: cafp_a,
+        } = self;
+        let Self {
+            contains_ac_symbols: ac_b,
+            undefined_symbols: undef_b,
+            variables: vars_b,
+            unbound_variables: uv_b,
+            unbound_result_variables: urv_b,
+            unread_map_frames: umf_b,
+            unread_variables: uvar_b,
+            discharged_by: db_b,
+            definedness_discharged: dd_b,
+            discharge_rests_on_production_value: drpv_b,
+            discharge_rests_on_functional_axiom: drfa_b,
+            identity: _id_b,
+            association_open: ao_b,
+            requires_reads: rr_b,
+            open_literals: ol_b,
+            open_literal_in_lhs: olil_b,
+            hookless_repeated: hr_b,
+            written_hookless_literals: whl_b,
+            left_side_key: lsk_b,
+            lhs_alias_variables: _lav_b,
+            ranked_after_siblings: ras_b,
+            owise_premise: op_b,
+            nonexecutable_siblings: nes_b,
+            commutative_ac_fast_path: cafp_b,
+        } = other;
+        let discharge_ok = allow_discharge_diff
+            || (undef_a == undef_b
+                && db_a == db_b
+                && dd_a == dd_b
+                && drpv_a == drpv_b
+                && drfa_a == drfa_b);
+        let nes_ok = match (nes_a, nes_b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                a.unread == b.unread
+                    && a.rules.len() == b.rules.len()
+                    && a.rules
+                        .iter()
+                        .zip(&b.rules)
+                        .all(|(ra, rb)| ra.eq_for_prune(rb, false))
+            }
+            _ => false,
+        };
+        discharge_ok
+            && nes_ok
+            && ac_a == ac_b
+            && vars_a == vars_b
+            && uv_a == uv_b
+            && urv_a == urv_b
+            && umf_a == umf_b
+            && uvar_a == uvar_b
+            && ao_a == ao_b
+            && rr_a == rr_b
+            && ol_a == ol_b
+            && olil_a == olil_b
+            && hr_a == hr_b
+            && whl_a.len() == whl_b.len()
+            && whl_a
+                .iter()
+                .zip(whl_b.iter())
+                .all(|(ta, tb)| ta.eq_ignoring_symbol_attrs(tb))
+            && lsk_a == lsk_b
+            && ras_a == ras_b
+            && op_a == op_b
+            && cafp_a == cafp_b
+    }
+}
+
+impl PredicateRewriteRule {
+    #[must_use]
+    pub fn eq_for_prune(&self, other: &Self) -> bool {
+        let Self {
+            lhs: lhs_a,
+            rhs: rhs_a,
+            requires: req_a,
+            attributes: attr_a,
+            unbound_result_variables: urv_a,
+            variables: vars_a,
+            open_literals: ol_a,
+            requires_reads: rr_a,
+        } = self;
+        let Self {
+            lhs: lhs_b,
+            rhs: rhs_b,
+            requires: req_b,
+            attributes: attr_b,
+            unbound_result_variables: urv_b,
+            variables: vars_b,
+            open_literals: ol_b,
+            requires_reads: rr_b,
+        } = other;
+        lhs_a.eq_ignoring_symbol_attrs(lhs_b)
+            && rhs_a.len() == rhs_b.len()
+            && rhs_a
+                .iter()
+                .zip(rhs_b.iter())
+                .all(|(pa, pb)| pa.eq_ignoring_symbol_attrs(pb))
+            && req_a.eq_ignoring_symbol_attrs(req_b)
+            && attr_a.eq_for_prune(attr_b, false)
+            && urv_a == urv_b
+            && vars_a == vars_b
+            && ol_a == ol_b
+            && rr_a == rr_b
+    }
+}
+
+impl RuleRhs {
+    #[must_use]
+    pub fn eq_ignoring_symbol_attrs(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Term(a), Self::Term(b)) => a.eq_ignoring_symbol_attrs(b),
+            (Self::Disjunction(a), Self::Disjunction(b)) => {
+                a.len() == b.len()
+                    && a.iter().zip(b).all(|(x, y)| {
+                        x.term.eq_ignoring_symbol_attrs(&y.term)
+                            && x.ensures.eq_ignoring_symbol_attrs(&y.ensures)
+                    })
+            }
+            (Self::Top, Self::Top) | (Self::Bottom, Self::Bottom) => true,
+            (Self::Predicates(a), Self::Predicates(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b)
+                        .all(|(x, y)| x.eq_ignoring_symbol_attrs(y))
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Predicate {
+    #[must_use]
+    pub fn eq_ignoring_symbol_attrs(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::True, Self::True) | (Self::False, Self::False) => true,
+            (Self::Term(a), Self::Term(b))
+            | (Self::Ceil(a), Self::Ceil(b))
+            | (Self::Floor(a), Self::Floor(b))
+            | (Self::Defined(a), Self::Defined(b)) => a.eq_ignoring_symbol_attrs(b),
+            (Self::Equals(a1, a2), Self::Equals(b1, b2))
+            | (Self::In(a1, a2), Self::In(b1, b2)) => {
+                a1.eq_ignoring_symbol_attrs(b1) && a2.eq_ignoring_symbol_attrs(b2)
+            }
+            (Self::Not(a), Self::Not(b)) => a.eq_ignoring_symbol_attrs(b),
+            (Self::And(a), Self::And(b)) | (Self::Or(a), Self::Or(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .zip(b.iter())
+                        .all(|(x, y)| x.eq_ignoring_symbol_attrs(y))
+            }
+            (Self::Implies(a1, a2), Self::Implies(b1, b2))
+            | (Self::Iff(a1, a2), Self::Iff(b1, b2)) => {
+                a1.eq_ignoring_symbol_attrs(b1) && a2.eq_ignoring_symbol_attrs(b2)
+            }
+            (Self::Exists(va, a), Self::Exists(vb, b))
+            | (Self::Forall(va, a), Self::Forall(vb, b)) => {
+                va == vb && a.eq_ignoring_symbol_attrs(b)
+            }
+            (Self::Absent(a), Self::Absent(b)) => {
+                a.binder == b.binder
+                    && a.key.eq_ignoring_symbol_attrs(&b.key)
+                    && a.rest.eq_ignoring_symbol_attrs(&b.rest)
+                    && a.joined.eq_ignoring_symbol_attrs(&b.joined)
+            }
+            _ => false,
+        }
+    }
+}
+
+impl crate::condition::Condition {
+    #[must_use]
+    pub fn eq_ignoring_symbol_attrs(&self, other: &Self) -> bool {
+        self.len() == other.len()
+            && self
+                .iter()
+                .zip(other.iter())
+                .all(|(a, b)| a.eq_ignoring_symbol_attrs(b))
     }
 }
 

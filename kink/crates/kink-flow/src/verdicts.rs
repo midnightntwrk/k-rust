@@ -337,6 +337,16 @@ pub const PROJECTIONS_LEGEND: &[&str] = &[
     "does not judge that projection).",
 ];
 
+/// The comment after [`PROJECTIONS_LEGEND`] in a section some row of which has an entry
+/// `not-judged` (a flow whose `[run] executed_cells_only` is set): what it says. A section with no
+/// such entry has no such line, so it is the bytes it was.
+pub const NOT_JUDGED_LEGEND: &[&str] = &[
+    "An entry `not-judged` is a projection the run judged only on the programs it ran up to the",
+    "row's first kill under some projection (`[run] executed_cells_only`): none of them kills",
+    "there, and the programs after them were not run for it, so it says neither that the",
+    "projection kills the mutation nor that it does not, and is counted in no `[[run.projection]]`.",
+];
+
 /// The name of a run section's count rows per projection (`[[run.projection]]`).
 pub const PROJECTION_COUNTS_ROW: &str = "projection";
 
@@ -967,6 +977,15 @@ fn mutations(text: &mut String, document: &Value, lock: bool) {
         }
         if projected {
             comment(text, PROJECTIONS_LEGEND);
+        }
+        if rows.iter().any(|row| {
+            row["projections"].as_array().is_some_and(|entries| {
+                entries
+                    .iter()
+                    .any(|entry| entry["status"] == crate::projected::NOT_JUDGED)
+            })
+        }) {
+            comment(text, NOT_JUDGED_LEGEND);
         }
     }
     for (index, row) in rows.iter().enumerate() {

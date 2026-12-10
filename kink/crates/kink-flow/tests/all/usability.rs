@@ -77,12 +77,14 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
             programs: Vec::new(),
             programs_from: None,
             try_killers: Vec::new(),
+            poll_floor: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,
             memo: kink_flow::memo::MemoUse::On,
+            prune: None,
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
@@ -455,13 +457,14 @@ mod kink_tier {
         assert!(shared > 0, "the byte-equality check compared records");
         // The reversed manifest reorders programs that tie on tier and baseline polls: `add`
         // has the fewest polls so it stays first, while `nested` and `inline` tie and flip order.
+        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
         assert_eq!(
             mutation(&by_corpus, "add-swaps-operands")["calls"],
-            json!([{"programs": ["add", "nested", "inline", "sub"], "status": "survived"}])
+            json!([{"programs": ["add", "nested", "inline"], "status": "survived"}])
         );
         assert_eq!(
             mutation(&reversed, "add-swaps-operands")["calls"],
-            json!([{"programs": ["add", "inline", "nested", "sub"], "status": "survived"}])
+            json!([{"programs": ["add", "inline", "nested"], "status": "survived"}])
         );
     }
 
@@ -806,6 +809,12 @@ text = 'h(opaque(1), 2)'
                         .all(Value::is_u64)
                 );
                 for entry in row["executed"].as_array().unwrap() {
+                    // A program agreement pruning proved agrees ran nothing: no timings.
+                    if entry["pruned"] == true {
+                        assert!(entry["wall_ms"].is_null(), "{entry:#}");
+                        assert!(entry["baseline_ms"].is_null(), "{entry:#}");
+                        continue;
+                    }
                     assert!(entry["wall_ms"].is_u64(), "{entry:#}");
                     assert!(entry["baseline_ms"].is_u64(), "{entry:#}");
                     // The result update ran every baseline live; the kill search reused them.
@@ -913,12 +922,14 @@ text = 'h(opaque(1), 2)'
                 programs: Vec::new(),
                 programs_from: None,
                 try_killers: Vec::new(),
+                poll_floor: None,
                 jobs: None,
                 memory_reserve_kib: None,
                 only: vec!["countdown-escapes".into()],
                 cache: None,
                 compile_workers: None,
                 memo: kink_flow::memo::MemoUse::On,
+                prune: None,
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,
@@ -936,12 +947,14 @@ text = 'h(opaque(1), 2)'
                 programs: Vec::new(),
                 programs_from: None,
                 try_killers: Vec::new(),
+                poll_floor: None,
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),
                 cache: None,
                 compile_workers: None,
                 memo: kink_flow::memo::MemoUse::On,
+                prune: None,
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,
@@ -964,12 +977,14 @@ text = 'h(opaque(1), 2)'
                 programs: Vec::new(),
                 programs_from: None,
                 try_killers: Vec::new(),
+                poll_floor: None,
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),
                 cache: None,
                 compile_workers: None,
                 memo: kink_flow::memo::MemoUse::On,
+                prune: None,
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,

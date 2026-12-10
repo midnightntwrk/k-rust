@@ -984,6 +984,8 @@ pub(super) fn apply_rule_with_match(
     // under any of them. A failed match of that pattern refutes the rule under every reading, as
     // in any attempt, and takes no reading; a match that succeeds or is undecided (the attempt
     // would go on to read the literal) takes one or stops.
+    let facts_before = crate::path_facts::marker();
+    let answered_before = crate::open_point::answered();
     if !rule.computed_attributes.open_literals.is_empty() {
         // The rule is apart from the subject here: the renaming above re-entered otherwise. The
         // generalized pattern's own variables are checked apart by the matcher.
@@ -1002,10 +1004,16 @@ pub(super) fn apply_rule_with_match(
                 MatchResult::Failed(_)
             );
         if refuted {
+            if crate::path_facts::noted_since(facts_before)
+                || crate::open_point::answered() != answered_before
+            {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+            }
             measure::bump(Counter::RewriteMatchFailures);
             return Ok(RuleAttempt::NotApplicable);
         }
         if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
                 points: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE.into(),
@@ -1015,7 +1023,7 @@ pub(super) fn apply_rule_with_match(
     }
     // Every contradicted claim the attempt observes, in its match, its conditions or its
     // right-hand side, names this rule (`crate::path_facts`).
-    crate::path_facts::observed_by(
+    let result = crate::path_facts::observed_by(
         || Some(crate::path_facts::ObservingRule::of(rule)),
         || {
             attempt_rule(
@@ -1032,7 +1040,13 @@ pub(super) fn apply_rule_with_match(
                 site,
             )
         },
-    )
+    );
+    if crate::path_facts::noted_since(facts_before)
+        || crate::open_point::answered() != answered_before
+    {
+        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+    }
+    result
 }
 
 /// The attempt of [`apply_rule_with_match`], of a rule renamed apart from the subject where it
@@ -1076,12 +1090,19 @@ fn attempt_rule(
         diagnostic::retract_dropped_reporting(
             || match apply_rule_phases(context, fresh_counter, matched) {
                 Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => {
-                    Ok(match context.instance.take() {
+                    let final_attempt = match context.instance.take() {
                         Some(head) => by_instance(context, head, attempt),
                         None => by_overloaded(context, attempt),
-                    })
+                    };
+                    if !matches!(final_attempt, RuleAttempt::NotApplicable) {
+                        crate::coverage::note_tie_matched(&context.rule.attributes.unique_id);
+                    }
+                    Ok(final_attempt)
                 }
-                Err(PhaseExit::Stop(stop)) => Err(stop),
+                Err(PhaseExit::Stop(stop)) => {
+                    crate::coverage::note_tie_matched(&context.rule.attributes.unique_id);
+                    Err(stop)
+                }
             },
             |attempt| attempt.as_ref().ok().and_then(RuleAttempt::outcome),
         )
@@ -1144,14 +1165,17 @@ fn apply_rule_phases(
     let (path_knowledge, mut inherited_knowledge) = knowledge(context, &inherited_conditions);
     if let (MatchResult::Undecided(UndecidedReason::UnstatedFact(_)), Some(related)) =
         (&matching, &anywhere_related)
-        && let Some(readings) =
-            requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
     {
-        return Err(PhaseExit::Attempt(excluded_by_requires(
-            context,
-            readings,
-            &related.shared,
-        )));
+        crate::coverage::note_tie_matched(&context.rule.attributes.unique_id);
+        if let Some(readings) =
+            requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
+        {
+            return Err(PhaseExit::Attempt(excluded_by_requires(
+                context,
+                readings,
+                &related.shared,
+            )));
+        }
     }
     let (substitution, match_conditions) = dispatch_match(
         context,
@@ -2114,6 +2138,7 @@ fn recover_by_unification(
             ) {
                 return Ok(recovered);
             }
+            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
             let requires = match simplify_rule_condition(
                 definition,
                 rule.requires.instantiate(&substitution),
@@ -2359,7 +2384,7 @@ fn consumed_collections(
             consumed_collections(definition, right, subject, conditions)?;
         }
         (TermKind::Map { .. } | TermKind::Set { .. } | TermKind::List { .. }, _) => {
-            if !subject.attributes().ceil_free() {
+            if !subject.ceil_free() {
                 extend_unique(conditions, ceil_term(definition, subject)?);
             }
         }

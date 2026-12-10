@@ -254,7 +254,7 @@ pub(crate) fn is_impure_symbol(definition: &BackendDefinition, symbol: &Symbol) 
 /// The cost is one visit per node of those equations' right-hand sides, requires and ensures,
 /// and one edge per (mentioned symbol, head) pair, followed once each: linear in the size of
 /// the definition's equations.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct ConsoleReach {
     symbols: rustc_hash::FxHashSet<crate::term::Name>,
     unindexed: bool,
@@ -611,7 +611,7 @@ pub(crate) fn deferred_obligations(
     let mut atoms = Vec::new();
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if term.attributes().ceil_free() {
+        if term.ceil_free() {
             continue;
         }
         let mut children: Vec<&Term> = Vec::new();
@@ -652,6 +652,8 @@ pub(crate) fn deferred_obligations(
                         }
                         None => atoms.push(Predicate::Defined(term.clone())),
                     }
+                } else {
+                    symbol.note_definedness_trusted();
                 }
             }
             TermKind::Map { entries, rest, .. } => {
@@ -742,9 +744,13 @@ pub(crate) fn fold_hooks_for_definedness(
 /// function declared `total` (one whose one value rests on `functional{}()` alone where the
 /// scope takes kk:t397's reading, `term::SymbolAttributes::has_one_value`).
 fn preserves_definedness(symbol: &Symbol) -> bool {
-    symbol
+    let ok = symbol
         .attributes
-        .has_one_value(crate::term::OneValue::Exactly)
+        .has_one_value(crate::term::OneValue::Exactly);
+    if ok {
+        symbol.note_definedness_trusted();
+    }
+    ok
 }
 
 /// [`fold_hooks`], where a ground application of a function that no hook folds also takes the
@@ -788,7 +794,7 @@ fn fold(
             }
             _ => return Ok(Folded::Term(term.clone())),
         };
-        if term.attributes().ceil_free() && term.attributes().constructor_like {
+        if term.ceil_free() && term.attributes().constructor_like {
             return Ok(Folded::Term(term.clone()));
         }
         let mut changed = false;
@@ -949,22 +955,31 @@ fn evaluate_pure_hook(
             .as_ref()
             .filter(|values| std::ptr::eq(values.definition, definition))
             .and_then(|values| values.entry(mode, application))
-            .map(|entry| entry.result.clone())
+            .and_then(|entry| {
+                let cached = entry.result.as_ref()?;
+                if !cached.coverage_open && crate::coverage::collecting_telemetry() {
+                    return None;
+                }
+                Some(cached.clone())
+            })
     });
-    if let Some(Some((result, facts, hooks))) = seen {
+    if let Some(cached) = seen {
         // The served read took the value the evaluation took: its path read it too, and it read
-        // the provided hooks the evaluation read, which the work it serves may not have recorded
-        // (an entry filled before a capture opened, `crate::provided_hooks`).
-        crate::path_facts::replay(&facts);
-        crate::provided_hooks::replay(&hooks);
-        return Ok(result);
+        // the provided hooks and definedness/tie claims the evaluation read.
+        crate::path_facts::replay(&cached.facts);
+        crate::provided_hooks::replay(&cached.hooks);
+        crate::coverage::note_tie_matched_many(&cached.tie_matched);
+        crate::coverage::note_definedness_trusted_many(&cached.definedness_trusted);
+        return Ok(cached.result);
     }
     #[cfg(test)]
     tests::HOOK_EVALUATIONS.with(|count| count.set(count.get() + 1));
     let marker = crate::path_facts::marker();
     let answered = crate::open_point::answered();
+    let telemetry = crate::coverage::TelemetryCapture::start();
     let (result, hooks) =
         crate::provided_hooks::capture(|| evaluate_in_definition(application, definition));
+    let (coverage_open, tie_matched, definedness_trusted) = telemetry.finish();
     let result = result?;
     // An evaluation that answered an open point is not kept: its answer is the reading scope's,
     // which a read it served in another scope would not take or stop at (`crate::open_point`).
@@ -991,7 +1006,14 @@ fn evaluate_pure_hook(
             .iter_mut()
             .find(|entry| entry.names(mode, application))
         {
-            entry.result = Some((result.clone(), facts, hooks));
+            entry.result = Some(CachedHookValue {
+                result: result.clone(),
+                facts,
+                hooks,
+                tie_matched,
+                definedness_trusted,
+                coverage_open,
+            });
             return;
         }
         if values.entries.len() >= HOOK_VALUES_CAPACITY {
@@ -1002,6 +1024,18 @@ fn evaluate_pure_hook(
         }
     });
     Ok(result)
+}
+
+/// Cached outcome of a pure hook evaluation, including replayed path facts, provided hooks, and
+/// definedness-trusted symbols.
+#[derive(Clone)]
+struct CachedHookValue {
+    result: Result<BuiltinResult, BuiltinError>,
+    facts: FactSet,
+    hooks: crate::provided_hooks::ProvidedHooks,
+    tie_matched: Vec<String>,
+    definedness_trusted: Vec<String>,
+    coverage_open: bool,
 }
 
 /// How many applications a [`HookValueScope`] remembers; past it, the oldest is forgotten. Each
@@ -1018,13 +1052,9 @@ struct HookValue {
     sort_arguments: Sorts,
     arguments: Vec<NodeIdentity>,
     /// The evaluator's result, kept from the second read on, with the path facts its evaluation
-    /// noted (`crate::path_facts`) and the provided hooks it read (`crate::provided_hooks`),
-    /// which every read it serves notes and records again.
-    result: Option<(
-        Result<BuiltinResult, BuiltinError>,
-        FactSet,
-        crate::provided_hooks::ProvidedHooks,
-    )>,
+    /// noted (`crate::path_facts`), the provided hooks it read (`crate::provided_hooks`), and the
+    /// symbols whose definedness it trusted, which every read it serves notes and records again.
+    result: Option<CachedHookValue>,
 }
 
 impl HookValue {
@@ -1287,7 +1317,7 @@ fn fold_predicate(
             all
         }
         Predicate::Ceil(term) | Predicate::Defined(term)
-            if term.attributes().ceil_free() || siblings.contains(term) =>
+            if term.ceil_free() || siblings.contains(term) =>
         {
             Some(true)
         }
@@ -1336,7 +1366,7 @@ pub(crate) fn decide_defined(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Stoppable<Result<DeferredDecision, DeferredOutcome>> {
-    if term.attributes().ceil_free() {
+    if term.ceil_free() {
         return Ok(Ok(DeferredDecision::Established));
     }
     // An atom whose subject holds an impure application is never kept: it is the outcome.
@@ -1612,10 +1642,14 @@ fn at_most_one_element(term: &Term) -> bool {
             sort_arguments,
             arguments,
         } => {
-            arguments.iter().all(at_most_one_element)
+            let ok = arguments.iter().all(at_most_one_element)
                 && symbol
                     .attributes
-                    .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments)
+                    .has_one_value_at(crate::term::OneValue::AtMost, sort_arguments);
+            if ok {
+                symbol.note_definedness_trusted();
+            }
+            ok
         }
         TermKind::Variable(_)
         | TermKind::And(..)
@@ -1813,6 +1847,7 @@ fn hook_arithmetic(definition: &BackendDefinition, term: &Term) -> bool {
                     .attributes
                     .has_one_value_at(crate::term::OneValue::Exactly, sort_arguments) =>
             {
+                symbol.note_definedness_trusted();
                 pending.extend(arguments);
             }
             _ => return false,
@@ -1943,6 +1978,10 @@ fn select_single_step(
                 })
             {
                 // The selection gives up before trying this equation.
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                if let Some((prev, _)) = &candidate {
+                    crate::coverage::note_tie_matched(&prev.attributes.unique_id);
+                }
                 selection.give_back();
                 return Ok(None);
             }
@@ -1950,23 +1989,44 @@ fn select_single_step(
             // reading `residue` in a default-mode run, which records it; otherwise this single
             // step of a deferred atom gives up, as for an undecided matching, and the atom stays a
             // condition every reading states (`crate::literal`).
+            let facts_before = crate::path_facts::marker();
+            let answered_before = crate::open_point::answered();
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                if let Some((prev, _)) = &candidate {
+                    crate::coverage::note_tie_matched(&prev.attributes.unique_id);
+                }
                 return Ok(None);
             }
             let (renamed, instances) = equation_instances(definition, rule, term, &[]);
             match instances {
-                EquationInstances::NotMatched(_) => {}
+                EquationInstances::NotMatched(_) => {
+                    if crate::path_facts::noted_since(facts_before)
+                        || crate::open_point::answered() != answered_before
+                    {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    }
+                }
                 EquationInstances::Undecided | EquationInstances::LiteralCandidate(_) => {
                     // An undecided matching counts as a match of its left-hand side.
                     crate::coverage::note_offered(&rule.attributes.unique_id);
+                    crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                    if let Some((prev, _)) = &candidate {
+                        crate::coverage::note_tie_matched(&prev.attributes.unique_id);
+                    }
                     return Ok(None);
                 }
                 EquationInstances::Matched(mut instances) => {
                     crate::coverage::note_offered(&rule.attributes.unique_id);
                     if candidate.is_some() || instances.len() != 1 {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                        if let Some((prev, _)) = &candidate {
+                            crate::coverage::note_tie_matched(&prev.attributes.unique_id);
+                        }
                         return Ok(None);
                     }
                     let Some(Instance::Usable(substitution)) = instances.pop() else {
+                        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
                         return Ok(None);
                     };
                     candidate = Some((renamed.into_owned(), substitution));
@@ -1987,12 +2047,13 @@ fn select_single_step(
     // An `owise` equation where a non-executable sibling its premise does not exclude may match:
     // whether it states its value here rests on equation-nonexecutable-beside-owise
     // (kk:t214-eq-nonexec-owise), so the selection decides nothing.
-    if rule
-        .computed_attributes
-        .nonexecutable_siblings
-        .as_ref()
-        .is_some_and(|siblings| siblings.may_match(definition, term))
+    if let Some(siblings) = rule.computed_attributes.nonexecutable_siblings.as_ref()
+        && siblings.may_match(definition, term)
     {
+        crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+        for sibling in &siblings.rules {
+            crate::coverage::note_tie_matched(&sibling.attributes.unique_id);
+        }
         return Ok(None);
     }
     // The instance applies, and gives what the equation states of the K text only under the
@@ -2224,12 +2285,12 @@ impl EvaluatedOperands {
             let Folded::Term(folded) = fold_hooks_or_keep(definition, operand, false) else {
                 continue;
             };
-            if folded != *value && !folded.attributes().ceil_free() {
+            if folded != *value && !folded.ceil_free() {
                 facts.values.push((folded.clone(), value.clone()));
             }
             let mut pending = vec![folded];
             while let Some(term) = pending.pop() {
-                if term.attributes().ceil_free() || !facts.subterms.insert(term.clone()) {
+                if term.ceil_free() || !facts.subterms.insert(term.clone()) {
                     continue;
                 }
                 pending.extend(children(&term).into_iter().cloned());

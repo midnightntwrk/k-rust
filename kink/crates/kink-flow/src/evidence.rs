@@ -1907,6 +1907,7 @@ mod tests {
             extent: kink_campaign::Extent::Complete,
             request: None,
             stops: None,
+            pruned: false,
         };
         outcomes
             .write(

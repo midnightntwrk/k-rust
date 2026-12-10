@@ -123,7 +123,7 @@ use crate::{
 };
 
 /// A cell no step of the definition reads ([module documentation](self)).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct UnreadCell {
     /// The cell symbols from the configuration's top cell down to the cell.
     symbols: Box<[Arc<Symbol>]>,
@@ -179,7 +179,7 @@ impl UnreadCell {
 
 /// The unread cells of a definition ([module documentation](self)), in path order, and what the
 /// analysis decided of every candidate.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct UnreadCells {
     cells: Vec<UnreadCell>,
     candidates: Vec<CandidateCell>,

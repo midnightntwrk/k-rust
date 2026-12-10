@@ -211,6 +211,9 @@ impl TranslationState {
                     SExpr::application("=", vec![ordinary, value]),
                 ],
             ))?;
+            if !symbol.attributes.is_partial_function() {
+                symbol.note_definedness_trusted();
+            }
             if symbol.attributes.is_partial_function() {
                 let arguments_domain = if arguments.is_empty() {
                     SExpr::atom("true")
@@ -252,7 +255,7 @@ impl TranslationState {
     }
 
     fn translate_domain_node(&mut self, term: &Term) -> Result<SExpr, TranslationError> {
-        if self.congruence.is_some() && term.attributes().ceil_free() {
+        if self.congruence.is_some() && term.ceil_free() {
             // Eliminating a domain must not turn an uninterpreted input carrier into
             // an exact model query merely because its variable no longer needs a value.
             if term.attributes().variables.iter().any(|variable| {
@@ -401,33 +404,35 @@ impl TranslationState {
             && let TermKind::Application {
                 symbol, arguments, ..
             } = term.kind()
-            && symbol.attributes.is_partial_function()
             && self.functional_head(term).is_some()
-            && self.domain_link_seen.insert((
+        {
+            if !symbol.attributes.is_partial_function() {
+                symbol.note_definedness_trusted();
+            } else if self.domain_link_seen.insert((
                 term.clone(),
                 self.source_scope(&term.attributes().variables.to_btree_set()),
-            ))
-        {
-            let mut argument_domains = Vec::new();
-            for argument in arguments {
-                argument_domains.push(self.translate_domain(argument)?);
-            }
-            let head = self.translate_domain_head(term)?;
-            let fact = SExpr::application(
-                "=>",
-                vec![
-                    if argument_domains.is_empty() {
-                        SExpr::atom("true")
-                    } else {
-                        SExpr::application("and", argument_domains)
-                    },
-                    SExpr::application("=", vec![head.clone(), reference.clone()]),
-                ],
-            );
-            let fact = self.close_source_fact(fact)?;
-            match domain_function_name(&head) {
-                Some(name) => self.pending_domain_links.push((name, fact)),
-                None => self.domain_facts.push(fact),
+            )) {
+                let mut argument_domains = Vec::new();
+                for argument in arguments {
+                    argument_domains.push(self.translate_domain(argument)?);
+                }
+                let head = self.translate_domain_head(term)?;
+                let fact = SExpr::application(
+                    "=>",
+                    vec![
+                        if argument_domains.is_empty() {
+                            SExpr::atom("true")
+                        } else {
+                            SExpr::application("and", argument_domains)
+                        },
+                        SExpr::application("=", vec![head.clone(), reference.clone()]),
+                    ],
+                );
+                let fact = self.close_source_fact(fact)?;
+                match domain_function_name(&head) {
+                    Some(name) => self.pending_domain_links.push((name, fact)),
+                    None => self.domain_facts.push(fact),
+                }
             }
         }
         // The conditional ceil equations at the application, facts beside its domain function
@@ -567,10 +572,10 @@ pub(super) fn prepare(
             match predicate {
                 Predicate::Ceil(term) | Predicate::Defined(term) => candidates.push(term),
                 // An atom's operands: the translation states their domains beside it.
-                Predicate::Term(term) if !term.attributes().ceil_free() => candidates.push(term),
+                Predicate::Term(term) if !term.ceil_free() => candidates.push(term),
                 Predicate::Equals(left, right) => {
                     for side in [left, right] {
-                        if !side.attributes().ceil_free() {
+                        if !side.ceil_free() {
                             candidates.push(side);
                         }
                     }
@@ -676,6 +681,7 @@ pub(super) fn domain_plan(
                             },
                         }
                     } else {
+                        symbol.note_definedness_trusted();
                         Vec::new()
                     })
                 }
@@ -722,7 +728,7 @@ pub(super) fn domain_plan(
     // operands have already passed purity admission, so applications/injections keep
     // exactly their strict child domains, without evaluating deferred effects.
     for child in crate::deferred::children(term) {
-        if !child.attributes().ceil_free() {
+        if !child.ceil_free() {
             plan.push(Predicate::Ceil(child.clone()));
         }
     }
@@ -770,7 +776,7 @@ fn domain_lemmas(
         premise.extend(
             crate::deferred::children(term)
                 .into_iter()
-                .filter(|child| !child.attributes().ceil_free())
+                .filter(|child| !child.ceil_free())
                 .map(|child| Predicate::Ceil(child.clone())),
         );
         if admit_conditions(state, &premise, remaining) {

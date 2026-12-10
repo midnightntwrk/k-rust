@@ -782,9 +782,11 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
         }
         crate::search::UNDECIDED_ON_SELECTION => {
             "nothing to do for the selection's verdict: no selected program killed it and some \
-             selected program's run of the mutant did not decide (selected_status, reason, the \
-             cause of each executed program), and the run asked nothing of the corpus (a program \
-             left out may kill it); run without --program and --programs-from for its verdict"
+             selected program's run of the mutant did not decide at the run's floor of polls \
+             (undecided_at: the selection's floor unless --poll-floor gave the corpus's or a \
+             number; selected_status, reason, the cause of each executed program), and the run \
+             asked nothing of the corpus (a program left out may kill it); run without --program \
+             and --programs-from for its verdict"
         }
         "equivalent" if reason == Some(crate::search::VALID_CONDITION_REASON) => {
             "nothing can kill it: the edit only adds to a requires conditions that hold of every \
@@ -2532,8 +2534,9 @@ pub fn survivors(mutations: &[Value]) -> Vec<Value> {
 /// The run document's `projection_counts`, for a run whose rows carry `projections` (a flow that
 /// declares `[[projection]]`; `None` otherwise): one `{name, counts, survivors}` per projection
 /// the rows name, in the order they first name them, `counts` the rows per status under it (each
-/// of [`crate::search::STATUSES`], then `undecided`) and `survivors` the ids of the rows whose
-/// status under it is a survivor's ([`SURVIVOR_STATUSES`]), in row order. They count the run's
+/// of [`crate::search::STATUSES`], then `undecided`, then `not-judged` where some row has it) and
+/// `survivors` the ids of the rows whose status under it is a survivor's ([`SURVIVOR_STATUSES`]),
+/// in row order. They count the run's
 /// rows, as `counts` and `survivors` do; a lock's counts per projection count the rows its
 /// section holds ([`crate::verdicts`]).
 #[must_use]
@@ -2560,9 +2563,15 @@ pub fn projection_counts(mutations: &[Value]) -> Option<Value> {
             .iter()
             .map(|tally| {
                 let name = &tally["name"];
+                // `not-judged` is counted only where some row has it (`[run]
+                // executed_cells_only`), so a document without one is the bytes it was.
+                let not_judged = entries(name)
+                    .iter()
+                    .any(|(_, at)| *at == crate::projected::NOT_JUDGED);
                 let counts = crate::search::STATUSES
                     .iter()
                     .chain([&crate::projected::UNDECIDED])
+                    .chain(not_judged.then_some(&crate::projected::NOT_JUDGED))
                     .map(|status| {
                         let count = entries(name).iter().filter(|(_, at)| at == status).count();
                         ((*status).to_owned(), json!(count))
@@ -2914,7 +2923,10 @@ pub fn projection_kill_cells(
     if status == Some("killed") && survive {
         return Reading::Refuted(dischargers);
     }
-    let undecided = status == Some(crate::projected::UNDECIDED);
+    // A projection not judged past the row's first kill (`[run] executed_cells_only`) is read as
+    // an undecided one: its cells with no verdict are unknown.
+    let undecided =
+        status == Some(crate::projected::UNDECIDED) || status == Some(crate::projected::NOT_JUDGED);
     if status != Some("killed")
         && !undecided
         && !status.is_some_and(|status| SURVIVOR_STATUSES.contains(&status))
@@ -3109,7 +3121,10 @@ pub fn grammar_projection_kill_cells(
     if status == Some("killed") && survive {
         return Reading::Refuted(dischargers);
     }
-    let undecided = status == Some(crate::projected::UNDECIDED);
+    // A projection not judged past the row's first kill (`[run] executed_cells_only`) is read as
+    // an undecided one: its cells with no verdict are unknown.
+    let undecided =
+        status == Some(crate::projected::UNDECIDED) || status == Some(crate::projected::NOT_JUDGED);
     if status != Some("killed")
         && !undecided
         && !status.is_some_and(|status| SURVIVOR_STATUSES.contains(&status))

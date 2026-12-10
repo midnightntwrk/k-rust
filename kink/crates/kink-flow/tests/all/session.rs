@@ -292,8 +292,9 @@ mod kink_tier {
         assert_eq!(first["reason"], "baseline-mismatch:add");
         assert_eq!(drifted["stopped"]["mutation"], "add-becomes-sub");
         assert_eq!(drifted["mutations"].as_array().unwrap().len(), 1);
-        // No lock: the first call is the canonical one over every program, each baseline live
-        // once before the drift check stops the run.
-        assert_eq!(baseline_runs(&drifted), (4, 0));
+        // No lock: the first call is the canonical one over every program but `sub`, which
+        // agreement pruning proves agrees without a run, each baseline live once before the
+        // drift check stops the run.
+        assert_eq!(baseline_runs(&drifted), (3, 0));
     }
 }

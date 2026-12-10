@@ -456,6 +456,11 @@ impl DataFacts {
         self.heads.witnesses()
     }
 
+    /// The symbol names that are data heads in this definition (sorted).
+    pub fn head_names(&self) -> impl Iterator<Item = &str> {
+        self.heads.names().map(AsRef::as_ref)
+    }
+
     /// Whether the full check adopted its pass with witness equations (k-rust-backend
     /// `CheckCounts::witness_pass`): `false` when it proposed none or kept its first pass.
     #[must_use]
