@@ -2211,10 +2211,12 @@ impl Sample for GrammarDescriptor {
                 Self::Precedence {
                     key: sample::<ProvenanceKey>(),
                     chains: sample::<Vec<DescriptorPrecedenceChain>>(),
+                    prune_empty_groups: true,
                 },
                 Self::Associativity {
                     key: sample::<ProvenanceKey>(),
                     sentences: sample::<Vec<DescriptorAssociativitySentence>>(),
+                    prune_empty_groups: true,
                 },
                 Self::Tokens {
                     productions: vec![sample::<DescriptorProduction>()],
@@ -3114,10 +3116,12 @@ impl Sample for WireGrammarDescriptor {
                 Self::Precedence {
                     key: sample::<ProvenanceKey>(),
                     chains: sample::<Vec<DescriptorPrecedenceChain>>(),
+                    prune_empty_groups: true,
                 },
                 Self::Associativity {
                     key: sample::<ProvenanceKey>(),
                     sentences: sample::<Vec<DescriptorAssociativitySentence>>(),
+                    prune_empty_groups: true,
                 },
                 Self::Tokens {
                     productions: vec![sample::<WireProduction>()],

@@ -655,6 +655,13 @@ fn validate(
                     "syntactic-list variants take no `#[k::syntax]` or other KRS helper except `strict`: K generates the list syntax and its symbols from the enum",
                     helper.span(),
                 ));
+            } else if crate::enum_constructor::is_cfg_attribute(&helper)
+                || crate::enum_constructor::cfg_attr_contains_cfg(&helper)
+            {
+                return Err(invalid(
+                    "syntactic-list variants cannot carry `#[cfg(...)]`: a syntactic list requires both its cons and terminator constructors unconditionally; put `#[cfg(...)]` on the enum instead",
+                    helper.span(),
+                ));
             } else {
                 retained.push(helper);
             }

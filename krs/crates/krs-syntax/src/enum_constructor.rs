@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use krs_ir::AtLeastTwo;
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::{Span, TokenStream, TokenTree};
+use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{Attribute, Fields, Ident, ItemEnum, LitStr, Meta, Path, Token, Variant, parenthesized};
@@ -499,7 +500,14 @@ impl EnumConstructorDeclaration {
         }
         let constructor_sort = attribute.sort().clone();
         let mut variants = Vec::with_capacity(item.variants.len());
+        let mut seen_variants = BTreeSet::new();
         for variant in &mut item.variants {
+            if !seen_variants.insert(variant.ident.unraw().to_string()) {
+                return Err(unsupported_enum(
+                    "duplicate enum constructor variant name; variants in a `#[k::constructors]` enum must have distinct names",
+                    variant.ident.span(),
+                ));
+            }
             if let Some((_, expression)) = &variant.discriminant {
                 return Err(unsupported_enum(
                     "enum constructor variants cannot declare discriminants",
@@ -784,7 +792,7 @@ impl EnumConstructorDeclaration {
                     .attrs
                     .iter()
                     .chain(&self.item.attrs)
-                    .filter(|attribute| attribute.path().is_ident("cfg"))
+                    .filter(|attribute| is_cfg_attribute(attribute))
                     .cloned()
                     .collect::<Vec<_>>();
                 crate::EndDeclaration::lower_constructor(
@@ -1074,6 +1082,22 @@ fn cons_list_shape(
     range: TokenRange,
 ) -> Result<(usize, usize), SyntaxError> {
     const SHAPE: &str = "a cons list has one constructor with no field, the empty list, and one with two, the head and the tail";
+    if let Some((variant, cfg)) = variants.iter().find_map(|variant| {
+        variant
+            .variant
+            .attrs
+            .iter()
+            .find(|attribute| is_cfg_attribute(attribute) || cfg_attr_contains_cfg(attribute))
+            .map(|cfg| (variant, cfg))
+    }) {
+        return Err(invalid_cons_list(
+            format!(
+                "`{}` carries `#[cfg(...)]`: a cons list requires both its empty and cons constructors unconditionally; put `#[cfg(...)]` on `{name}` instead",
+                variant.name()
+            ),
+            cfg.span(),
+        ));
+    }
     if let Some(variant) = variants
         .iter()
         .find(|variant| !matches!(variant.fields.len(), 0 | 2))
@@ -1433,11 +1457,76 @@ fn take_variant_helpers(
                 attribute.span(),
             ));
         } else {
+            reject_conditional_variant_cfg(&attribute)?;
             retained.push(attribute);
         }
     }
     *attributes = retained;
     Ok(helpers)
+}
+
+/// A variant's condition is written as `#[cfg(...)]` itself: a `cfg` that a `cfg_attr` may
+/// apply is refused.
+fn reject_conditional_variant_cfg(attribute: &Attribute) -> Result<(), SyntaxError> {
+    if cfg_attr_contains_cfg(attribute) {
+        return Err(unsupported_enum(
+            "use `#[cfg(...)]` directly on an enum constructor variant rather than `#[cfg_attr(..., cfg(...))]`",
+            attribute.span(),
+        ));
+    }
+    Ok(())
+}
+
+/// Returns whether `attribute` is `#[cfg...]` (including raw-identifier `#[r#cfg...]`).
+pub(crate) fn is_cfg_attribute(attribute: &Attribute) -> bool {
+    attribute
+        .path()
+        .get_ident()
+        .is_some_and(|ident| ident.unraw() == "cfg")
+}
+
+/// Returns whether `attribute` is a `#[cfg_attr(..., ...)]` (including `#[r#cfg_attr(...)]`)
+/// whose conditional payload contains a `cfg` attribute (directly or nested inside `cfg_attr`).
+pub(crate) fn cfg_attr_contains_cfg(attribute: &Attribute) -> bool {
+    fn cfg_attr_tokens_contain_cfg(tokens: TokenStream) -> bool {
+        let trees: Vec<TokenTree> = tokens.into_iter().collect();
+        // Split at top-level commas; slice 0 is the condition predicate, remaining slices are attributes.
+        for slice in trees
+            .split(|tree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ','))
+            .skip(1)
+        {
+            let Some(TokenTree::Ident(head)) = slice.first() else {
+                continue;
+            };
+            // Only single-segment `cfg` / `cfg_attr` attributes (not `foo::cfg`).
+            if matches!(
+                slice.get(1),
+                Some(TokenTree::Punct(punct)) if punct.as_char() == ':'
+            ) {
+                continue;
+            }
+            let name = head.unraw();
+            if name == "cfg" {
+                return true;
+            }
+            if name == "cfg_attr"
+                && let Some(TokenTree::Group(group)) = slice.get(1)
+                && cfg_attr_tokens_contain_cfg(group.stream())
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    attribute
+        .path()
+        .get_ident()
+        .is_some_and(|ident| ident.unraw() == "cfg_attr")
+        && matches!(
+            &attribute.meta,
+            Meta::List(list) if cfg_attr_tokens_contain_cfg(list.tokens.clone())
+        )
 }
 
 /// A variant's `#[k::end(..)]` helper; `duplicate` when the variant already carries one.

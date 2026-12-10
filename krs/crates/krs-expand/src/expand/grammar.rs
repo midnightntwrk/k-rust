@@ -11,7 +11,7 @@ use krs_syntax::KrsSyntax;
 use krs_syntax::{GroupAssociativity as SyntaxGroupAssociativity, ProvenanceAnchor};
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
-use syn::{Ident, Path};
+use syn::{Attribute, Ident, Path};
 
 use super::factory::{DescriptorFactory, FactoryPayload};
 use super::ledger::KeyLedger;
@@ -72,6 +72,7 @@ pub(crate) fn precedence(
     let grammar = WireGrammarDescriptor::Precedence {
         key: ledger.define(declaration.key())?,
         chains,
+        prune_empty_groups: false,
     };
     ledger.finish()?;
     Ok(grammar_macro_descriptor(
@@ -82,6 +83,7 @@ pub(crate) fn precedence(
         &grammar,
         &provenance,
         declaration.owner(),
+        &[],
     ))
 }
 
@@ -150,6 +152,7 @@ pub(crate) fn associativity(
     let grammar = WireGrammarDescriptor::Associativity {
         key: ledger.define(declaration.key())?,
         sentences,
+        prune_empty_groups: false,
     };
     ledger.finish()?;
     Ok(grammar_macro_descriptor(
@@ -160,6 +163,7 @@ pub(crate) fn associativity(
         &grammar,
         &provenance,
         declaration.owner(),
+        &[],
     ))
 }
 
@@ -244,6 +248,7 @@ fn lexing_descriptor(
         grammar,
         &provenance,
         None,
+        &[],
     ))
 }
 
@@ -286,9 +291,14 @@ pub(crate) fn raw_k(env: &dyn MacroEnvironment, input: TokenStream) -> crate::Re
         &grammar,
         &provenance,
         None,
+        &[],
     ))
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Grammar descriptor factories share one wire-and-registration layout."
+)]
 pub(super) fn grammar_macro_descriptor(
     facade: &Path,
     factory: &Ident,
@@ -297,6 +307,7 @@ pub(super) fn grammar_macro_descriptor(
     grammar: &WireGrammarDescriptor,
     provenance: &TokenStream,
     owner: Option<&Ident>,
+    cfg: &[Attribute],
 ) -> TokenStream {
     let wire = serde_json::to_string(&WirePayload::Grammar(Box::new(grammar.clone())))
         .expect("KRS wire values serialize");
@@ -315,7 +326,7 @@ pub(super) fn grammar_macro_descriptor(
         declared_type: quote!(::core::option::Option::None),
         payload: FactoryPayload::wire(wire, quote!(#facade::__KrsSlots::default())),
         cfg: quote!(::core::default::Default::default()),
-        attributes: TokenStream::new(),
+        attributes: quote!(#(#cfg)*),
         provenance: quote!(#provenance),
         prelude: quote!(#owner_check),
     }

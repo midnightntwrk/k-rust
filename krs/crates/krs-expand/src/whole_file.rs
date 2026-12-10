@@ -434,7 +434,7 @@ pub fn registration_table(facade: &str, registrations: &[Registration]) -> Strin
          #[doc(hidden)]\n\
          fn __krs_register_descriptors(registrar: &mut {facade}::__private::Registrar) {{\n"
     );
-    if entries.is_empty() {
+    if entries.is_empty() || entries.iter().all(|(_, cfg)| !cfg.is_empty()) {
         table.push_str("    let _ = registrar;\n");
     }
     for (path, cfg) in entries {
@@ -891,8 +891,10 @@ fn preceding_cfg(trees: &[TokenTree], start: usize) -> Vec<String> {
         .filter(|attribute| attribute.len == 2)
     {
         let stream = attribute.group.stream();
-        if matches!(stream.clone().into_iter().next(), Some(TokenTree::Ident(ident)) if ident == "cfg")
-        {
+        if matches!(
+            stream.clone().into_iter().next(),
+            Some(TokenTree::Ident(ident)) if syn::ext::IdentExt::unraw(&ident) == "cfg"
+        ) {
             cfg.push(format!("#[{stream}]"));
         }
         at -= 2;
