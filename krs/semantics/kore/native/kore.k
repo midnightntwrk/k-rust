@@ -14665,6 +14665,20 @@ module KORE-NATIVE
   // oneWayAt's injLink), a conjunction, a variable, \top and a \dv (no variable below them).
   rule occIn(_, `kore'ElemVar`(X:KoreId, S:KoreSort), V:KItem, W) => occAt(W) requires `kore'ElemVar`(X, S) ==K V
   rule occIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), V:KItem, W) => occInAll(Fa, Ps, V, worse(W, oneWayAt(Fa, F, Ss)))
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  // A collection pattern T (collPat; N3S2, rule [t38-eq-premise-each-split]): the matcher lists every
+  // split of X0's value into T's element patterns and frames (collMatch), and t38 [ruling] makes
+  // those splits all the valuations at which X0 is in T, so the collection's own symbols (unit,
+  // element, concatenation) fix the variables they hold, as at a rule's left side (bindAt's and
+  // owVars's collection rules, section 4): only the symbols inside an element pattern's operands are
+  // walked. A frame is not walked (occNone: fixed).
+  rule occIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), V:KItem, W)
+    => occInEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))), V, W)
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
+  syntax VOcc ::= occInEls(Facts, List, KItem, Why) [function, total, symbol(occInEls)]
+  rule occInEls(_, .List, _, _) => occNone
+  rule occInEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L, V:KItem, W) => occJoin(occInAll(Fa, Ps, V, W), occInEls(Fa, L, V, W))
+  rule occInEls(Fa, ListItem(_) L, V:KItem, W) => occInEls(Fa, L, V, W) [owise]
   rule occIn(Fa, \and { _:KoreSort } ( Ps:KorePatterns ), V:KItem, W) => occInAll(Fa, Ps, V, W)
   rule occIn(_, _, _, _) => occNone [owise]
   rule occInAll(_, .KorePatterns, _, _) => occNone
