@@ -12,6 +12,10 @@
 # targets it, or not at all: the erratumOf rules of t100 (4)(a), (4)(b), t35 (4) and t446 (1) carry
 # none today (labelling them moves kore.k's kompiled key, native/kompiled.toml).
 #
+# Out of scope on purpose: mutations that cite these entries for another point than a form stamped
+# here (t100 (5)'s readings, t35's and t207's values and readings), and silence.rs's
+# UNSTATED_SYMBOL_FACT (kk:t423), which names a ticket and matches no exact form.
+#
 # `open` records a finding of the review: the dependent does not follow the entry as written, and
 # who owns the fix. The check prints it and fails on none.
 #
@@ -231,3 +235,28 @@ narrow = "3aa9303b533c461ce748408f058bb7dedafe176021ca2916ae52fe95a68a582d"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (1)'s LIST.List: rule t405-cell-test-list's instance sort taken back to noSort, so the List collection's no-junk sentence stays"
+
+# ---- kk:t405-hook-attribute ----------------------------------------------------------------------
+
+[[stamp]]
+entry = "kk:t405-hook-attribute"
+narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+kind = "rust"
+dependent = "crates/k-rust-kore/src/kore/query.rs"
+item = "pub fn cell_collection_instance_sort<'a>("
+encodes = "[ruling.kore] (5)'s reader's test of a cell collection's sort, hooked MAP.Map, SET.Set or LIST.List, (a) a collection cell's argument sort and (b) its element declared at (C) or (K, C), and its instance sort C"
+open = "returns None at a sort hooked LIST.List, which (5)'s test admits (a List cell collection's sort, kk:t813-list-cell-collection). The convention's own reader, cell_collection_sort, rightly stops at SET and MAP. Owner: BOUNDALIAS, with the t446 rows."
+
+[[stamp]]
+entry = "kk:t405-hook-attribute"
+narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+kind = "label"
+dependent = "KORE-NATIVE.t405-cell-test-list"
+encodes = "[ruling.kore] (5)'s reader's test at a sort hooked LIST.List: its instance sort is its element's argument sort"
+
+[[stamp]]
+entry = "kk:t405-hook-attribute"
+narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
+kind = "mutation"
+dependent = "t446-list-collection-taken-back"
+encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
