@@ -50,11 +50,17 @@ rule t827-rat2float-nonzero-denominator): both rationals are nonzero and below t
 control reaches its end (FLOATSUP5's head kdfloatsup5 4bda4c573e, desktop kcompile and krun with
 krust at main f9e2574b24, answer.ts --expect: equal), so it has no waiver. It tells the zero's sign
 and the tie at the least subnormal from a flush to the least subnormal.
+The spelling of the end (a8, 2026-12-11, DEEPREVIEW Q10 (a), K090 C003-01). Ends compare by
+meaning: T3's done clause asks that the finals denote the final elements in every model. The end
+writes the zero it reaches with a zero literal, whose datum is kk:t290-float-literal-neg-zero's point:
+under t290's rest that literal may denote the other zero of its format, so t290 parts the strict end,
+and its decided written-sign (float-zero-literal-sign) is in the defaults below, as at
+native/controls/c1562-float-max-min-zero and c509-floatslice-zero-difference-stated.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t290-float-literal-neg-zero", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", float-zero-literal-sign = "written-sign" }
 finals = ['Lblc{}(\dv{SortF{}}("-0.0p24x8"), \dv{SortF{}}("0.0p24x8"))']
