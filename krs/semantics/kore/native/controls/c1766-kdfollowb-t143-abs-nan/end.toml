@@ -26,7 +26,19 @@ What this control tells. Under the reading rest (mutation t143-abs-nan-rest-take
 Float no sentence names, not stated to be a NaN; eq of it with itself is then unstated (true at a
 number), and kore.k answers the ticket of a hook at an unnamed argument (KK-WAVE0-S2-HOOK-ARG). A
 host absFloat would give a datum of its own choosing.
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). Under rest
+abs(NaN) is one Float no sentence names, a NaN in some models and a number in others: eq of it with
+itself is false where it is a NaN and true where it is a number, so the end is the unnamed
+application c(eq(abs(NaN), abs(NaN))), not {c(false)}. That reading moves the end, so the strict end
+is open on kk:t143-float-special-operands, and the [default_end] {c(false)} is the end under the
+registry's decided reading (row float-abs-nan, abs-nan). The literal's sign
+(kk:t90-float-literal-forms's point nan-literal-sign) moves nothing here: ==Float is false at a NaN
+of either sign.
 '''
 
 [[end]]
+open = ["kk:t143-float-special-operands"]
+
+[default_end]
 finals = ['Lblc{}(\dv{SortB{}}("false"))']
+defaults = { float-abs-nan = "abs-nan" }

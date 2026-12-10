@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1766-kdfollowb-t143-abs-nan.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); abs at (F) : F
@@ -25,6 +26,14 @@
 #   Float no sentence names, not stated to be a NaN; eq of it with itself is then unstated (true at a
 #   number), and kore.k answers the ticket of a hook at an unnamed argument (KK-WAVE0-S2-HOOK-ARG). A
 #   host absFloat would give a datum of its own choosing.
+#   The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). Under rest
+#   abs(NaN) is one Float no sentence names, a NaN in some models and a number in others: eq of it with
+#   itself is false where it is a NaN and true where it is a number, so the end is the unnamed
+#   application c(eq(abs(NaN), abs(NaN))), not {c(false)}. That reading moves the end, so the strict end
+#   is open on kk:t143-float-special-operands, and the [default_end] {c(false)} is the end under the
+#   registry's decided reading (row float-abs-nan, abs-nan). The literal's sign
+#   (kk:t90-float-literal-forms's point nan-literal-sign) moves nothing here: ==Float is false at a NaN
+#   of either sign.
 
 [inputs]
 DEF = { "$file" = "c1766-kdfollowb-t143-abs-nan.kore" }

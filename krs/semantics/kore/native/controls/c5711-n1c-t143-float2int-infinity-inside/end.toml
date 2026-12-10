@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5711-n1c-t143-float2int-infinity-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5711-N1C-T143-FLOAT2INT-INFINITY-INSIDE"
+argument = '''
+N1C (2026-12-10): Float2Int at an infinity that --Float gives, so that a program inside the boundary
+witnesses the decision of kk:t143-float-special-operands's point float2int-non-finite.
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+the functional axioms of the total functions neg and f2i); the derivation below uses the hand-written
+sentences and those functional axioms.
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); neg at (F) : F
+declared with hook{}("FLOAT.neg") and f2i at (F) : N with hook{}("FLOAT.float2int"), each function{}()
+and total{}(), as K's text declares --Float and Float2Int (domains.md:1562, 1662); constructors go and
+c of one argument; and the one rewrite axiom go => c(f2i(neg(Infinity))), Infinity a \dv of F. No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The token. Infinity is a token of binary64 (domains.md:1496, 1484-1490), one element under both of
+kk:t144-float-comparisons's readings; which value it names is not what this end turns on.
+neg(Infinity). t143's point neg-infinity, decided neg-infinity (row float-neg-infinity): --Float of the
+token is the datum the token of the other sign of its format writes, -Infinity of binary64, written
+-Infinityp53x11.
+f2i(-Infinity). t143's point float2int-non-finite: no sentence states Float2Int's value at an infinity,
+which no integer is nearest to, and the symbol is declared total. Its one reading in the entry is rest,
+and the registry row float-to-int-non-finite decides rest, a departure from LLVM's abort (the row's
+departing column, the mutant no-value): by kk:t296-total-silent-hook, settled, and f2i's functional
+axiom, f2i(-Infinity) is exactly one integer and none is named, the unnamed application. go's rule has
+no requires and no competitor, and c-terms are no left side, so the end is {c(f2i(-Infinityp53x11))}
+(kk:t06-final-configuration).
+The strict end. Under neg-infinity's rest (mutation t143-neg-infinity-rest-taken) neg(Infinity) is
+one Float no sentence names, a finite number in some models, where Float2Int of it is the integer the
+text names; the end is then {c(f2i(neg(Infinity)))}, which is not {c(f2i(-Infinityp53x11))} in every
+model. So the strict end is open on kk:t143-float-special-operands. The end also rests on the row
+float-to-int-non-finite's decision: under its departing column no-value (mutation
+t143-float2int-non-finite-no-value-taken) f2i(-Infinity) has no value while its functional axiom
+states one, so the text has no model. The [default_end] is {c(f2i(-Infinityp53x11))}, under the
+registry's decided readings (rows float-neg-infinity, neg-infinity; float-to-int-non-finite, rest).
+'''
+
+[[end]]
+open = ["kk:t143-float-special-operands"]
+
+[default_end]
+defaults = { float-neg-infinity = "neg-infinity", float-to-int-non-finite = "rest" }
+finals = ['Lblc{}(Lblf2i{}(\dv{SortF{}}("-Infinityp53x11")))']
