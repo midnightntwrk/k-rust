@@ -1756,6 +1756,7 @@ pub(crate) struct DerivedContext<'a, 's> {
     pub cache: &'a Path,
     pub mode: RunMode,
     pub recorded: BTreeMap<String, String>,
+    pub try_killers: BTreeMap<String, String>,
     pub spelling: &'a dyn CommandSpelling,
     /// The front end's vocabulary, which says whether the definition declares a `finished` end
     /// (`crate::cli::FrontEnd::implementations`).
@@ -1796,6 +1797,7 @@ pub(crate) fn search_derived(
         cache,
         mode,
         recorded,
+        try_killers,
         spelling,
         vocabulary,
         jobs,
@@ -1852,7 +1854,7 @@ pub(crate) fn search_derived(
         ends,
         compare_ends: BTreeMap::new(),
         recorded,
-        try_killers: BTreeMap::new(),
+        try_killers,
         store: Store::new(cache),
         stats: Stats::default(),
         pending_pruned: Vec::new(),

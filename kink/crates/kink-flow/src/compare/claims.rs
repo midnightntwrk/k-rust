@@ -1622,6 +1622,7 @@ pub fn check_rows(document: &Value) -> Vec<Value> {
             json!({
                 "check": row["check"],
                 "program": row["program"],
+                "required": row["required"] == true,
                 "verdict": if row["verdict"] == WaiverOutcome::Waived.as_str() {
                     json!("does-not-hold")
                 } else {
@@ -1730,7 +1731,9 @@ pub(super) fn kept_checks(
                 .map(Value::Array)
                 .collect::<Vec<_>>();
             if restricted == live["classes"].as_array().cloned().unwrap_or_default() {
-                kept.clone()
+                let mut kept = kept.clone();
+                kept["required"] = live["required"].clone();
+                kept
             } else {
                 live
             }
@@ -1740,8 +1743,8 @@ pub(super) fn kept_checks(
 
 /// Each check row a run gives (`document`, after [`super::keep`]) that differs from the one
 /// `recorded` holds, or that it does not hold: `{check, program, recorded, now}`, each side
-/// `{verdict, classes, incomplete, reason}` (`recorded` null for a row the section does not
-/// hold), in the document's order. The lock's `check_changes`, which `--locked --only`
+/// `{required, verdict, classes, incomplete, reason}` (`recorded` null for a row the section does
+/// not hold), in the document's order. The lock's `check_changes`, which `--locked --only`
 /// (comparing the rows it selected, not the whole section) decides by: a check is evaluated only
 /// where all its implementation subjects are selected, so every live row is one it selected.
 #[must_use]
@@ -1749,6 +1752,7 @@ pub fn check_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Va
     let recorded = recorded_checks(recorded);
     let compared = |row: &Value| {
         json!({
+            "required": row["required"],
             "verdict": row["verdict"],
             "classes": row["classes"],
             "incomplete": row["incomplete"],
@@ -1829,12 +1833,27 @@ pub fn check_change_lines(path: &str, lock: &Value) -> Vec<String> {
             .into_iter()
             .flatten()
             .map(|change| {
+                let show_required = change["recorded"].is_object()
+                    && change["recorded"]["required"] != change["now"]["required"];
+                let suffix = |side: &Value| {
+                    if !show_required || !side.is_object() {
+                        ""
+                    } else {
+                        match side["required"].as_bool() {
+                            Some(true) => " (required)",
+                            Some(false) => " (report-only)",
+                            None => " (required unset)",
+                        }
+                    }
+                };
                 format!(
-                    "{path}: {} {}: check recorded {}, now {}",
+                    "{path}: {} {}: check recorded {}{}, now {}{}",
                     change["check"].as_str().unwrap_or("?"),
                     change["program"].as_str().unwrap_or("?"),
                     determination_text(&change["recorded"]),
-                    determination_text(&change["now"])
+                    suffix(&change["recorded"]),
+                    determination_text(&change["now"]),
+                    suffix(&change["now"]),
                 )
             }),
     );

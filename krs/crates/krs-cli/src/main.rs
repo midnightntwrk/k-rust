@@ -481,8 +481,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "coverage",
         "krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N] \
-         [--verify] [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--progress] [--cache DIR] [--output json|text|verdicts] [--locked]",
+         [--parser-productions] [--only ID]... [--try SPEC]... [--verify] [--lock FILE] \
+         [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
+         [--output json|summary-json|text|verdicts] [--locked]",
     ),
     (
         "run",

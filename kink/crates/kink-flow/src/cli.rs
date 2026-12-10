@@ -37,7 +37,7 @@ use crate::{
     mutation::{InvalidMutation, MutationList},
     pattern::PatternList,
     query::{QueryOptions, pattern_list_refused},
-    report::{ReportOptions, render},
+    report::{ReportOptions, render_owned},
     results::cache_directory,
     search::{Candidates, RunMode, RunOptions, TryKiller, mutation_list_refused},
 };
@@ -227,7 +227,7 @@ pub fn execute(args: Vec<OsString>) -> u8 {
         Err(message) => return usage(&message, Some(verb)),
     };
     let output = command.output();
-    let (document, status) = if flows.is_empty() {
+    let (mut document, status) = if flows.is_empty() {
         let progress = |line: &str| eprintln!("kink-flow: {line}");
         let front = FrontEnd {
             progress: command
@@ -284,7 +284,11 @@ pub fn execute(args: Vec<OsString>) -> u8 {
         eprintln!("kink-flow: {line}");
     }
     let text = match output {
-        OutputFormat::Json => format!("{}\n", render(&document)),
+        OutputFormat::Json => format!("{}\n", render_owned(document)),
+        OutputFormat::SummaryJson => {
+            crate::coverage::compact(&mut document);
+            format!("{}\n", render_owned(document))
+        }
         OutputFormat::Text => match text(&document) {
             Ok(text) => text,
             Err(message) => {
@@ -696,6 +700,18 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
         "also compute the tier-1 parser_productions coverage family (overrides [coverage] \
          parser_productions; the lock is left unwritten)",
     ),
+    option(
+        "--only ID",
+        "run only this condition flip id (repeatable; leaves the lock unwritten; refused with \
+         --tier 1 or --locked)",
+    ),
+    option(
+        "--try SPEC",
+        "try a program first on a condition flip without hand-editing kink.lock (repeatable): \
+         `PROG` (with a single `--only ID`) or `FLIP=PROG`; if it kills, that program is the \
+         killer (with `killer_source` `\"try\"`), otherwise the normal search runs (falling back \
+         to any recorded killer in kink.lock); refused with `--tier 1`, `--locked`, and `--verify`",
+    ),
     VERIFY,
     option(
         "--lock FILE",
@@ -730,9 +746,9 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
     ),
     CACHE,
     option(
-        "--output json|text|verdicts",
-        "print the JSON document (default), a summary with one line per open target, or the \
-         deterministic verdicts rendering",
+        "--output json|summary-json|text|verdicts",
+        "print the JSON document (default), compact JSON omitting per-item program-ID arrays, a \
+         summary with one line per open target, or the deterministic verdicts rendering",
     ),
 ];
 
@@ -1548,6 +1564,9 @@ pub enum OutputFormat {
     /// The JSON document.
     #[default]
     Json,
+    /// Compact machine-readable JSON of a `coverage` document omitting per-item program-ID arrays
+    /// ([`crate::coverage::compact`]).
+    SummaryJson,
     /// The deterministic rendering of a `coverage` or `run` document ([`crate::verdicts`]).
     Verdicts,
     /// The summary of a `coverage` document for a reader ([`crate::coverage::text`]).
@@ -2987,17 +3006,30 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
         listed(Verb::Coverage, arg)?;
         match arg.as_str() {
             "--output" if output.is_none() => {
-                let value = args.next().ok_or("--output needs json, text or verdicts")?;
+                let value = args
+                    .next()
+                    .ok_or("--output needs json, summary-json, text or verdicts")?;
                 output = Some(match value.as_str() {
                     "json" => OutputFormat::Json,
+                    "summary-json" => OutputFormat::SummaryJson,
                     "text" => OutputFormat::Text,
                     "verdicts" => OutputFormat::Verdicts,
                     _ => {
                         return Err(format!(
-                            "--output {value:?}: expected json, text or verdicts"
+                            "--output {value:?}: expected json, summary-json, text or verdicts"
                         ));
                     }
                 });
+            }
+            "--only" => {
+                let id = args.next().ok_or("--only needs a flip id")?;
+                if !options.only.contains(id) {
+                    options.only.push(id.clone());
+                }
+            }
+            "--try" => {
+                let spec = args.next().ok_or("--try needs PROG or FLIP=PROG")?;
+                options.try_killers.push(parse_try_killer(spec)?);
             }
             "--tier" if tier.is_none() => {
                 let value = args.next().ok_or("--tier needs 1 or 2")?;
@@ -3082,6 +3114,9 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
                     .to_owned(),
             );
         }
+    }
+    if let Some(conflict) = crate::coverage::coverage_options_conflict(&options) {
+        return Err(conflict);
     }
     Ok((options, output.unwrap_or_default(), progress))
 }
@@ -4716,7 +4751,10 @@ mod tests {
     fn value(name: &str) -> &'static str {
         match name {
             "cost|corpus" => "cost",
-            "json|verdicts" | "json|text|verdicts" | "json|text" => "json",
+            "json|verdicts"
+            | "json|text|verdicts"
+            | "json|summary-json|text|verdicts"
+            | "json|text" => "json",
             "1|2" => "1",
             "N" | "W" | "S" | "T" => "1",
             _ => "value",

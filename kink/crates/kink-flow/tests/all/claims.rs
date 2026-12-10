@@ -834,7 +834,7 @@ fn an_incomplete_end_gives_no_value() {
     let section = fs::read_to_string(&lock).unwrap();
     assert!(
         section.contains(
-            "[[compare.check]]\ncheck = \"acc\"\nprogram = \"fail\"\nverdict = \
+            "[[compare.check]]\ncheck = \"acc\"\nprogram = \"fail\"\nrequired = true\nverdict = \
              \"inconclusive\"\nclasses = []\nincomplete = [\"specification\", \"a\", \"c\"]\n\
              reason = \"too-few-answers\"\n"
         ),
@@ -1246,6 +1246,92 @@ fn row<'d>(document: &'d Value, implementation: &str, program: &str) -> &'d Valu
         .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"))
 }
 
+/// `[[compare.check]]` persists `required = true|false` in `kink.lock`, and flipping `required`
+/// makes `--locked` (and `--locked --only`) report `stale` with a clear stderr line naming the
+/// `required` change.
+#[test]
+fn check_lock_persists_required_and_detects_required_flip() {
+    let dir = scratch("check-lock-required");
+    let lock = dir.join("kink.lock");
+    let lock_arg = lock.display().to_string();
+    let flow = |advisory: bool| {
+        let extra = if advisory {
+            "required = false\nreason = \"advisory check\"\n"
+        } else {
+            ""
+        };
+        format!(
+            "{}{}{}{}",
+            subject(&dir, "a", RIGHT, ""),
+            subject(&dir, "b", RIGHT, ""),
+            check("blocking", "out", "[\"a\", \"b\"]", ""),
+            check("toggle", "out", "[\"a\", \"b\"]", extra),
+        )
+    };
+
+    let (written, status) = checked(&dir, &flow(true), &["--lock", &lock_arg]);
+    assert_eq!(status, EXIT_YES, "{written:#}");
+    assert_eq!(written["lock"]["status"], "created", "{written:#}");
+    let section = fs::read_to_string(&lock).unwrap();
+    assert!(
+        section.contains(
+            "[[compare.check]]\ncheck = \"blocking\"\nprogram = \"print\"\nrequired = true\n\
+             verdict = \"holds\"\nclasses = [[\"a\", \"b\"]]\n"
+        ),
+        "{section}"
+    );
+    assert!(
+        section.contains(
+            "[[compare.check]]\ncheck = \"toggle\"\nprogram = \"print\"\nrequired = false\n\
+             verdict = \"holds\"\nclasses = [[\"a\", \"b\"]]\n"
+        ),
+        "{section}"
+    );
+
+    let (locked, status) = checked(&dir, &flow(true), &["--lock", &lock_arg, "--locked"]);
+    assert_eq!(status, EXIT_YES, "{locked:#}");
+    assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+
+    // Flip `toggle` from `required = false` to `required = true`: both `--locked` and
+    // `--locked --only` report `stale` and name the `required` change.
+    for args in [
+        vec!["--lock", &lock_arg, "--locked"],
+        vec![
+            "--lock", &lock_arg, "--locked", "--only", "a", "--only", "b",
+        ],
+    ] {
+        let (stale, status) = checked(&dir, &flow(false), &args);
+        assert_eq!(status, EXIT_NO, "{args:?}: {stale:#}");
+        assert_eq!(stale["lock"]["status"], "stale", "{args:?}: {stale:#}");
+        let change = stale["lock"]["check_changes"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{stale:#}"))
+            .iter()
+            .find(|change| change["check"] == "toggle" && change["program"] == "print")
+            .cloned()
+            .unwrap_or_else(|| panic!("{stale:#}"));
+        assert_eq!(
+            change,
+            json!({
+                "check": "toggle",
+                "program": "print",
+                "recorded": {"required": false, "verdict": "holds", "classes": [["a", "b"]],
+                             "incomplete": null, "reason": null},
+                "now": {"required": true, "verdict": "holds", "classes": [["a", "b"]],
+                        "incomplete": null, "reason": null},
+            }),
+            "{args:?}"
+        );
+        let lines = kink_flow::lock::stale_lines(&stale);
+        assert!(
+            lines.iter().any(|line| line.ends_with(
+                "toggle print: check recorded holds {a, b} (report-only), now holds {a, b} (required)"
+            )),
+            "{args:?}: {lines:#?}"
+        );
+    }
+}
+
 /// The slower runs of checks: the lock.
 mod kink_tier {
     use super::*;
@@ -1290,8 +1376,8 @@ mod kink_tier {
         let section = fs::read_to_string(&lock).unwrap();
         assert!(
             section.contains(
-                "[[compare.check]]\ncheck = \"legs\"\nprogram = \"print\"\nverdict = \
-                 \"holds\"\nclasses = [[\"a\", \"b\"]]\n"
+                "[[compare.check]]\ncheck = \"legs\"\nprogram = \"print\"\nrequired = true\n\
+                 verdict = \"holds\"\nclasses = [[\"a\", \"b\"]]\n"
             ),
             "{section}"
         );
@@ -1318,9 +1404,9 @@ mod kink_tier {
             assert_eq!(
                 change,
                 json!({"check": "legs", "program": "print",
-                       "recorded": {"verdict": "holds", "classes": [["a", "b"]],
+                       "recorded": {"required": true, "verdict": "holds", "classes": [["a", "b"]],
                                     "incomplete": null, "reason": null},
-                       "now": {"verdict": "does-not-hold", "classes": [["a"], ["b"]],
+                       "now": {"required": true, "verdict": "does-not-hold", "classes": [["a"], ["b"]],
                                "incomplete": null, "reason": null}}),
                 "{args:?}"
             );

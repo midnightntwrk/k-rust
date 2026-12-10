@@ -272,12 +272,13 @@ pub const COMPARE_LEGEND: &[&str] = &[
 
 /// The comment before a compare section's first `[[compare.check]]`: what a check row is.
 pub const CHECK_LEGEND: &[&str] = &[
-    "Each [[compare.check]] is one [[check]] on one program: whether its subjects (the",
-    "specification and implementations) give one value of its projection, before any waiver:",
-    "holds, does-not-hold or inconclusive (`reason` says why). `classes` are the subjects that",
-    "gave a value, grouped by the value they gave; `incomplete` the subjects at an end the flow",
-    "declares incomplete. A subject that gave no answer is in neither; a row one of whose",
-    "subjects gave no answer keeps its recorded row where nothing this run decided contradicts it.",
+    "Each [[compare.check]] is one [[check]] on one program: whether it is `required` (true for",
+    "a blocking check, false for a report-only check) and whether its subjects (the specification",
+    "and implementations) give one value of its projection, before any waiver: holds,",
+    "does-not-hold or inconclusive (`reason` says why). `classes` are the subjects that gave a",
+    "value, grouped by the value they gave; `incomplete` the subjects at an end the flow declares",
+    "incomplete. A subject that gave no answer is in neither; a row one of whose subjects gave no",
+    "answer keeps its recorded row where nothing this run decided contradicts it.",
 ];
 
 /// The comment before a compare section's first `[[compare.view]]`: what its counts are.
@@ -1278,9 +1279,15 @@ fn compare(text: &mut String, document: &Value) {
         } else {
             "\n[[compare.check]]\n"
         });
-        for key in ["check", "program", "verdict"] {
+        for key in ["check", "program"] {
             line(text, key, &string(row[key].as_str().unwrap_or_default()));
         }
+        line(text, "required", &(row["required"] == true).to_string());
+        line(
+            text,
+            "verdict",
+            &string(row["verdict"].as_str().unwrap_or_default()),
+        );
         let classes = row["classes"]
             .as_array()
             .into_iter()
