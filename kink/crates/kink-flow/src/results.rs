@@ -2908,6 +2908,20 @@ impl ProgramRow {
         self.test = None;
     }
 
+    /// Drops from the row's record and live record the coverage members no reader of `run`'s
+    /// kill search reads ([`SEARCH_UNREAD_COVERAGE`]), once the row is judged
+    /// ([`StoredRuns::Searched`]). Everything else of the record stays, so every reader the
+    /// search has reads the value it read before.
+    fn keep_searched_only(&mut self) {
+        for record in [&mut self.record, &mut self.live].into_iter().flatten() {
+            if let Some(coverage) = record.get_mut("coverage").and_then(Value::as_object_mut) {
+                for member in SEARCH_UNREAD_COVERAGE {
+                    coverage.remove(member);
+                }
+            }
+        }
+    }
+
     /// The record's class, when the program has a record.
     pub fn class(&self) -> Option<&str> {
         self.record
@@ -3454,7 +3468,9 @@ pub(crate) fn update_results_with<'r, 's>(
                                     // as the job ends, where no later call reads that run: its
                                     // counts alone are kept.
                                     let runner = match stored_runs {
-                                        StoredRuns::Kept => WorkerRuns::Runner(Box::new(worker)),
+                                        StoredRuns::Kept | StoredRuns::Searched => {
+                                            WorkerRuns::Runner(Box::new(worker))
+                                        }
                                         StoredRuns::Dropped => WorkerRuns::Counts(worker.counts()),
                                     };
                                     WorkerOutcome::Ran {
@@ -3554,6 +3570,11 @@ pub(crate) fn update_results_with<'r, 's>(
             if stored_runs == StoredRuns::Dropped {
                 row.keep_judged_only();
             }
+            // `run`'s kill search reads of a row's record none of the members
+            // [`SEARCH_UNREAD_COVERAGE`] names: they go now (the record on disk keeps them).
+            if stored_runs == StoredRuns::Searched {
+                row.keep_searched_only();
+            }
             row
         })
         .collect::<Vec<_>>();
@@ -3637,13 +3658,29 @@ impl ProgramContext<'_> {
     }
 }
 
+/// The members of a record's coverage that no reader of `run`'s kill search reads, which a row
+/// of that search drops once judged ([`ProgramRow::keep_searched_only`]): the guard outcomes
+/// and bindings (read by `coverage`, `fuzz` and `query` from the record), the rule windows, the
+/// equation edges and the strictness positions (read by `coverage`'s families). The search
+/// reads a record's class, digest, polls, parsed productions, observations and its coverage's
+/// `complete`, `depth` and sentence lists (`search::comparable`, `check::rows_coverage`,
+/// `metric::definition_value`), which stay.
+pub(crate) const SEARCH_UNREAD_COVERAGE: [&str; 5] =
+    ["guards", "bindings", "windows", "equation_edges", "strictness"];
+
 /// Whether the command's runner keeps the live baseline runs its rows made or adopted past those
 /// rows ([`update_results_with`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum StoredRuns {
     /// Kept for the command's later calls, which take a stored run of the same key in place of
-    /// running it again (`run`'s kill search, `compare`'s calls).
+    /// running it again (`compare`'s calls, `coverage`'s searches), each row keeping its whole
+    /// record.
     Kept,
+    /// Kept as under [`Self::Kept`], for `run`'s kill search, whose readers of a row's record
+    /// read none of the coverage members [`SEARCH_UNREAD_COVERAGE`] names: each row drops them
+    /// once judged ([`ProgramRow::keep_searched_only`]). They are most of a record as a row
+    /// holds it, and the search holds every program's row for the command's life.
+    Searched,
     /// Dropped as each row is judged: no later call of the command asks for a baseline run
     /// (`run --baselines-only`, whose document follows the rows). A row's run is the only request
     /// of its program's key, since a key holds its program's id and no two programs share one, so
