@@ -13,7 +13,9 @@
   "grammar": 27,
   "attribute": 49,
   "hook": 255,
-  "repair": 4
+  "repair": 4,
+  "declaration": 36,
+  "symbol": 251
  },
  "constructs": {
   "a:UNIQUE'Unds'ID": {
@@ -549,6 +551,361 @@
     "test.k",
     "no-dup-rules.k",
     "test.k"
+   ]
+  },
+  "d:SortArray": {
+   "kind": "declaration",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "d:SortBool": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortBytes": {
+   "kind": "declaration",
+   "definitions": 40,
+   "insideDefinitions": 33,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "d:SortEndianness": {
+   "kind": "declaration",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "d:SortFFIType": {
+   "kind": "declaration",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "d:SortFloat": {
+   "kind": "declaration",
+   "definitions": 141,
+   "insideDefinitions": 130,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortGeneratedCounterCell": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortGeneratedCounterCellOpt": {
+   "kind": "declaration",
+   "definitions": 337,
+   "insideDefinitions": 322,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortGeneratedTopCell": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortGeneratedTopCellFragment": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortIOError": {
+   "kind": "declaration",
+   "definitions": 101,
+   "insideDefinitions": 93,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortIOFile": {
+   "kind": "declaration",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "d:SortIOInt": {
+   "kind": "declaration",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "d:SortIOString": {
+   "kind": "declaration",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "d:SortId": {
+   "kind": "declaration",
+   "definitions": 114,
+   "insideDefinitions": 105,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "d:SortInt": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortJSON": {
+   "kind": "declaration",
+   "definitions": 4,
+   "insideDefinitions": 3,
+   "examples": [
+    "test-ext.k",
+    "optimizations.md",
+    "rangemap-simple.k"
+   ]
+  },
+  "d:SortJSONKey": {
+   "kind": "declaration",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "d:SortJSONs": {
+   "kind": "declaration",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "d:SortK": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortKCell": {
+   "kind": "declaration",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortKCellOpt": {
+   "kind": "declaration",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortKConfigVar": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortKItem": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortKVar": {
+   "kind": "declaration",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "lambda.k",
+    "test.k"
+   ]
+  },
+  "d:SortList": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortMInt": {
+   "kind": "declaration",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortMap": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortRange": {
+   "kind": "declaration",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "d:SortRangeMap": {
+   "kind": "declaration",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "d:SortRat": {
+   "kind": "declaration",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "d:SortSet": {
+   "kind": "declaration",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortSignedness": {
+   "kind": "declaration",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "d:SortStream": {
+   "kind": "declaration",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "d:SortString": {
+   "kind": "declaration",
+   "definitions": 158,
+   "insideDefinitions": 142,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "d:SortStringBuffer": {
+   "kind": "declaration",
+   "definitions": 7,
+   "insideDefinitions": 6,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
    ]
   },
   "g-attributes": {
@@ -3291,6 +3648,2472 @@
     "simple-typed-dynamic.md",
     "fun-untyped.md",
     "simple-untyped.md"
+   ]
+  },
+  "s:Lbl'-LT-'generatedCounter'-GT-'": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'-LT-'generatedTop'-GT-'": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'-LT-'generatedTop'-GT-'-fragment": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'-LT-'k'-GT-'": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'-LT-UndsCommUnds-GT-'Rat'Unds'RAT-COMMON'Unds'Rat'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'Hash'E2BIG": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EACCES": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EADDRINUSE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EADDRNOTAVAIL": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EAFNOSUPPORT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EAGAIN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EALREADY": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EBADF": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EBUSY": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ECHILD": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ECONNABORTED": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ECONNREFUSED": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ECONNRESET": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EDEADLK": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EDESTADDRREQ": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EDOM": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EEXIST": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EFAULT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EFBIG": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EHOSTDOWN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EHOSTUNREACH": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EINPROGRESS": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EINTR": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EINVAL": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EIO": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EISCONN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EISDIR": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ELOOP": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EMFILE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EMLINK": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EMSGSIZE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENAMETOOLONG": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENETDOWN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENETRESET": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENETUNREACH": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENFILE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOBUFS": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENODEV": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOENT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOEXEC": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOLCK": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOMEM": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOPROTOOPT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOSPC": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOSYS": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOTCONN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOTDIR": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOTEMPTY": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOTSOCK": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENOTTY": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ENXIO": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EOF": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EOPNOTSUPP": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EOVERFLOW": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EPERM": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EPFNOSUPPORT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EPIPE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EPROTONOSUPPORT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EPROTOTYPE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ERANGE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EROFS": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ESHUTDOWN": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ESOCKTNOSUPPORT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ESPIPE": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ESRCH": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ETIMEDOUT": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ETOOMANYREFS": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EWOULDBLOCK": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'EXDEV": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'buffer'LParUndsRParUnds'K-IO'Unds'Stream'Unds'K": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'complexdouble": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'complexfloat": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'complexlongdouble": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'double": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'float": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'longdouble": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'pointer": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'schar": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sint": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sint16": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sint32": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sint64": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sint8": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'slong": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'sshort": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'struct": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uchar": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uint": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uint16": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uint32": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uint64": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'uint8": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'ulong": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'ushort": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffi'Unds'void": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'ffiCall'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'FFI'Unds'Bytes'Unds'Bool'Unds'Int'Unds'List'Unds'List'Unds'Int'Unds'FFIType": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'istream'LParUndsRParUnds'K-IO'Unds'Stream'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'noParse": {
+   "kind": "symbol",
+   "definitions": 22,
+   "insideDefinitions": 17,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Hash'open'LParUndsRParUnds'K-IO'Unds'IOInt'Unds'String": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'ostream'LParUndsRParUnds'K-IO'Unds'Stream'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'parseInput'LParUndsCommUndsRParUnds'K-IO'Unds'Stream'Unds'String'Unds'String": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'stderr'Unds'K-IO'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'stdin'Unds'K-IO'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'stdout'Unds'K-IO'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'systemResult": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'tempFile": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Hash'unknownIOError": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Stop'StringBuffer'Unds'STRING-BUFFER-IN-K'Unds'StringBuffer": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "s:Lbl'Unds'-Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'Unds'dividesInt'UndsUnds'INT-COMMON'Unds'Bool'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Unds'in'Unds'keys'LParUndsRParUnds'ARRAY-SYNTAX'Unds'Bool'Unds'Int'Unds'Array": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'Unds-GT-'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'Unds-GT-Eqls'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'Unds-LT-'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'Unds-LT-Eqls'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsEqlsEqls'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsEqlsSlshEqls'Float'UndsUnds'FLOAT'Unds'Bool'Unds'Float'Unds'Float": {
+   "kind": "symbol",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "s:Lbl'UndsEqlsSlshEqls'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsLSqBUnds-LT-'-'UndsRSqB'": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'UndsLSqBUnds-LT-'-undef'RSqBUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'UndsLSqBUndsRSqBUnds'ARRAY-SYNTAX'Unds'KItem'Unds'Array'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lbl'UndsPlus'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsPlus'String'UndsUnds'STRING-BUFFER-IN-K'Unds'StringBuffer'Unds'StringBuffer'Unds'String": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "s:Lbl'UndsSlsh'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsStar'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lbl'UndsXor-'Rat'Unds'": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool": {
+   "kind": "symbol",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblInt2BytesNoLen": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblJSONEntry": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblJSONList": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblJSONObject": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblJSONnull": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblJSONs": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblRangeMap'Coln'Range": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "s:LblRat2Float'LParUndsCommUndsCommUndsRParUnds'RAT-SYNTAX'Unds'Float'Unds'Rat'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblString2Bool'LParUndsRParUnds'STRING-COMMON'Unds'Bool'Unds'String": {
+   "kind": "symbol",
+   "definitions": 135,
+   "insideDefinitions": 124,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblStringBuffer2String'LParUndsRParUnds'STRING-BUFFER-IN-K'Unds'String'Unds'StringBuffer": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "optimizations.md"
+   ]
+  },
+  "s:Lblarr'LParUndsCommUndsCommUndsRParUnds'ARRAY-IN-K'Unds'Array'Unds'List'Unds'Int'Unds'KItem": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblbigEndianBytes": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblensureOffsetList'LParUndsCommUndsCommUndsRParUnds'ARRAY-IN-K'Unds'List'Unds'List'Unds'Int'Unds'KItem": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblfillArray'LParUndsCommUndsCommUndsCommUndsRParUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int'Unds'Int'Unds'KItem": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblfreshId'LParUndsRParUnds'ID-COMMON'Unds'Id'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 95,
+   "insideDefinitions": 87,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "s:LblfreshInt'LParUndsRParUnds'INT'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 349,
+   "insideDefinitions": 334,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblfreshKVar'LParUndsRParUnds'KVAR-COMMON'Unds'KVar'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "lambda.k",
+    "test.k"
+   ]
+  },
+  "s:LblgcdInt'LParUndsCommUndsRParUnds'RAT'Unds'Int'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblgetGeneratedCounterCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblinitGeneratedCounterCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblinitGeneratedTopCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblinitKCell": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisArray": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblisBool": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisBytes": {
+   "kind": "symbol",
+   "definitions": 40,
+   "insideDefinitions": 33,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblisEndianness": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblisFFIType": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblisFloat": {
+   "kind": "symbol",
+   "definitions": 141,
+   "insideDefinitions": 130,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisGeneratedCounterCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisGeneratedCounterCellOpt": {
+   "kind": "symbol",
+   "definitions": 337,
+   "insideDefinitions": 322,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisGeneratedTopCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisGeneratedTopCellFragment": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisIOError": {
+   "kind": "symbol",
+   "definitions": 101,
+   "insideDefinitions": 93,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisIOFile": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:LblisIOInt": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:LblisIOString": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:LblisId": {
+   "kind": "symbol",
+   "definitions": 114,
+   "insideDefinitions": 105,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "s:LblisInfinite'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float": {
+   "kind": "symbol",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "s:LblisInt": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisJSON": {
+   "kind": "symbol",
+   "definitions": 4,
+   "insideDefinitions": 3,
+   "examples": [
+    "test-ext.k",
+    "optimizations.md",
+    "rangemap-simple.k"
+   ]
+  },
+  "s:LblisJSONKey": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblisJSONs": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:LblisK": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisKCell": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisKCellOpt": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisKConfigVar": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisKItem": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisKVar": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "lambda.k",
+    "test.k"
+   ]
+  },
+  "s:LblisList": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisMap": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisRange": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "s:LblisRangeMap": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "s:LblisRat": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblisSet": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisSignedness": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblisStream": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:LblisString": {
+   "kind": "symbol",
+   "definitions": 158,
+   "insideDefinitions": 142,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblisStringBuffer": {
+   "kind": "symbol",
+   "definitions": 7,
+   "insideDefinitions": 6,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "s:LbllittleEndianBytes": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblmakeArray'LParUndsCommUndsRParUnds'ARRAY-IN-K'Unds'Array'Unds'Int'Unds'KItem": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblmakeRat'LParUndsCommUndsCommUndsRParUnds'RAT'Unds'Rat'Unds'Int'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblmakeRat'LParUndsCommUndsRParUnds'RAT'Unds'Rat'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblmaxRat": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblminRat": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:LblnoGeneratedCounterCell": {
+   "kind": "symbol",
+   "definitions": 337,
+   "insideDefinitions": 322,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblnoKCell": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:LblpowRat'LParUndsCommUndsRParUnds'RAT'Unds'Rat'Unds'Rat'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lblproject'Coln'Array": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Bool": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Bytes": {
+   "kind": "symbol",
+   "definitions": 40,
+   "insideDefinitions": 33,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:Lblproject'Coln'Endianness": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:Lblproject'Coln'FFIType": {
+   "kind": "symbol",
+   "definitions": 2,
+   "insideDefinitions": 1,
+   "examples": [
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Float": {
+   "kind": "symbol",
+   "definitions": 141,
+   "insideDefinitions": 130,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'GeneratedCounterCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'GeneratedCounterCellOpt": {
+   "kind": "symbol",
+   "definitions": 337,
+   "insideDefinitions": 322,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'GeneratedTopCell": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'GeneratedTopCellFragment": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'IOError": {
+   "kind": "symbol",
+   "definitions": 101,
+   "insideDefinitions": 93,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'IOFile": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'Coln'IOInt": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'Coln'IOString": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'Coln'Id": {
+   "kind": "symbol",
+   "definitions": 114,
+   "insideDefinitions": 105,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Int": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'JSON": {
+   "kind": "symbol",
+   "definitions": 4,
+   "insideDefinitions": 3,
+   "examples": [
+    "test-ext.k",
+    "optimizations.md",
+    "rangemap-simple.k"
+   ]
+  },
+  "s:Lblproject'Coln'JSONKey": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'JSONs": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "optimizations.md",
+    "rangemap-simple.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'K": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'KCell": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'KCellOpt": {
+   "kind": "symbol",
+   "definitions": 439,
+   "insideDefinitions": 423,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'KItem": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'KVar": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "lambda.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'List": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Map": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Range": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "s:Lblproject'Coln'RangeMap": {
+   "kind": "symbol",
+   "definitions": 1,
+   "insideDefinitions": 1,
+   "examples": [
+    "rangemap-simple.k"
+   ]
+  },
+  "s:Lblproject'Coln'Rat": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 4,
+   "examples": [
+    "test.k",
+    "a.k",
+    "a.k"
+   ]
+  },
+  "s:Lblproject'Coln'Set": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'Signedness": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:Lblproject'Coln'Stream": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'Coln'String": {
+   "kind": "symbol",
+   "definitions": 158,
+   "insideDefinitions": 142,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:Lblproject'Coln'StringBuffer": {
+   "kind": "symbol",
+   "definitions": 7,
+   "insideDefinitions": 6,
+   "examples": [
+    "no-dup-rules.k",
+    "test.k",
+    "a.k"
+   ]
+  },
+  "s:Lblproject'ColnHash'tempFile'Coln'fd": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'ColnHash'tempFile'Coln'path": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:Lblproject'ColnHash'unknownIOError'Coln'errno": {
+   "kind": "symbol",
+   "definitions": 99,
+   "insideDefinitions": 91,
+   "examples": [
+    "test.k",
+    "test.k",
+    "hook-boundaries.k"
+   ]
+  },
+  "s:LblsignedBytes": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LblsmaxMInt'LParUndsRParUnds'MINT'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblsminMInt'LParUndsRParUnds'MINT'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblsoverflowMInt'LParUndsCommUndsRParUnds'MINT'Unds'Bool'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblsqrtFloat'LParUndsRParUnds'FLOAT'Unds'Float'Unds'Float": {
+   "kind": "symbol",
+   "definitions": 10,
+   "insideDefinitions": 7,
+   "examples": [
+    "c18-translation.k",
+    "test.k",
+    "kmir.md"
+   ]
+  },
+  "s:LblumaxMInt'LParUndsRParUnds'MINT'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LbluminMInt'LParUndsRParUnds'MINT'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblunsignedBytes": {
+   "kind": "symbol",
+   "definitions": 38,
+   "insideDefinitions": 31,
+   "examples": [
+    "test.k",
+    "hook-boundaries.k",
+    "verif.k"
+   ]
+  },
+  "s:LbluoverflowMInt'LParUndsCommUndsRParUnds'MINT'Unds'Bool'Unds'Int'Unds'Int": {
+   "kind": "symbol",
+   "definitions": 5,
+   "insideDefinitions": 0,
+   "examples": [
+    "test.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:LblupdateArray'LParUndsCommUndsCommUndsRParUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int'Unds'List": {
+   "kind": "symbol",
+   "definitions": 3,
+   "insideDefinitions": 2,
+   "examples": [
+    "arr.k",
+    "test.k",
+    "test.k"
+   ]
+  },
+  "s:append": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:dotk": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:inj": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
+   ]
+  },
+  "s:kseq": {
+   "kind": "symbol",
+   "definitions": 440,
+   "insideDefinitions": 424,
+   "examples": [
+    "test.k",
+    "no-dup-rules.k",
+    "test.k"
    ]
   }
  },
