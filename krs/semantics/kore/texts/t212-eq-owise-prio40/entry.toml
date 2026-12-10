@@ -65,3 +65,6 @@ quote = '''[UNIQUE'Unds'ID{}("0041c33f0e0d09a861ff144c1998ab96e273a972a3802195f9
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
 quote = "The meaning of particular attributes is implementation-defined."
+
+[rules]
+attribute = ["owise", "priority"]

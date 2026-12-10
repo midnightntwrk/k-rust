@@ -55,3 +55,6 @@ parameter = "recursive-alias-application"
 reading = "undefined"
 decided_by = "KCore"
 reason = '''The definition by := names a pattern only where the replacement ends, and the text says nothing of an alias reached again in its own expansion (kk:t481-recursive-alias (2)). LLVM [source] expands every axiom's aliases by replacing an application with its right side and expanding the result again (lib/ast/AST.cpp:398-402, from kore_definition::preprocess, lib/ast/definition.cpp:216-219): at a recursive alias an axiom applies, the expansion never ends and the definition is not read, while an alias no axiom applies is never expanded. That is undefined's answer and consequence. Haskell [source] refuses the definition at the alias sentence, "Circular alias dependency." (Kore/Validate/AliasVerifier.hs:48-49, 104-106). No sentence and no implementation reads the least fixpoint, which is a mutant. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+grammar = ['alias']

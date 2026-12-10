@@ -100,8 +100,19 @@ export type Native = {
   decodeKoreLabelNative(symbol: string): string
   hookPartsNative(hook: string): { namespace: string; name: string; dispatched: boolean } | null | undefined
   parseKoreNative(source: string, width?: number | null): { text: string; json: string }
+  appliedSymbolsNative(patternJson: string): string[]
 }
-const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative', 'hookPartsNative', 'parseKoreNative']
+const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative', 'hookPartsNative', 'parseKoreNative', 'appliedSymbolsNative']
+
+/**
+ * The symbols and aliases a binding JSON pattern applies, by the binding's applied_symbols
+ * (`kore::query::applied_symbols`), the fact a symbol row (`s:`) is held by. A sentence's member is
+ * a term, given to the binding as the term of a KORE JSON v1 document; a document (parseKoreNative's
+ * answer) is given whole. Absent members are none.
+ */
+export const appliedBy = (b: Pick<Native, 'appliedSymbolsNative'>) => (pattern: Json | undefined): string[] =>
+  pattern === undefined || pattern === null ? []
+    : b.appliedSymbolsNative(JSON.stringify(isObj(pattern) && pattern.format === 'KORE' ? pattern : { format: 'KORE', version: 1, term: pattern }))
 
 type Row = {
   id: string; dir?: string; key: string; command: string; files: string[]; file_sha256: string[]
@@ -193,13 +204,20 @@ export type Facts = {
   attributeKeys: Set<string>
   hooksDeclared: Set<string>
   hooksApplied: Set<string>
+  /** Every symbol or alias a sentence applies, by the binding's applied_symbols (`appliedBy`). */
+  symbolsApplied: Set<string>
+  /** The sorts the sentences declare, by KORE name. */
+  sortsDeclared: Set<string>
   structure: Set<string>
   validity: string | null
 }
 
-/** What a list of sentences exercises. `hookOf` maps a declared name to its hook, over the whole text. */
-export function factsOf(sentences: Located[], hookOf: Map<string, string>): Facts {
-  const f: Facts = { sentences: sentences.length, kinds: new Set(), tags: new Set(), attributeTags: new Set(), attributeKeys: new Set(), hooksDeclared: new Set(), hooksApplied: new Set(), structure: new Set(), validity: null }
+/**
+ * What a list of sentences exercises. `hookOf` maps a declared name to its hook, over the whole text;
+ * `applied` gives the symbols a pattern applies (`appliedBy`).
+ */
+export function factsOf(sentences: Located[], hookOf: Map<string, string>, appliedIn: (pattern: Json | undefined) => string[]): Facts {
+  const f: Facts = { sentences: sentences.length, kinds: new Set(), tags: new Set(), attributeTags: new Set(), attributeKeys: new Set(), hooksDeclared: new Set(), hooksApplied: new Set(), symbolsApplied: new Set(), sortsDeclared: new Set(), structure: new Set(), validity: null }
   for (const s of sentences) {
     f.kinds.add(kindOf(s.sentence))
     // A row of a pattern or sort form is tied by the sentence's body; the tags inside its
@@ -215,6 +233,8 @@ export function factsOf(sentences: Located[], hookOf: Map<string, string>): Fact
       const h = hookOf.get(n)
       if (h !== undefined) f.hooksApplied.add(h)
     }
+    for (const member of ['pattern', 'left', 'right']) for (const n of appliedIn(s.sentence[member])) f.symbolsApplied.add(n)
+    if (s.sentence.tag === 'Sort' && typeof s.sentence.name === 'string') f.sortsDeclared.add(s.sentence.name)
   }
   if (f.attributeKeys.size > 0) f.structure.add('attributes')
   return f
@@ -245,8 +265,8 @@ export type HandRows = {
   world: { locator: string; hooks: string[] }
 }
 
-/** What an entry claims to rule: [rules]'s five lists, with [ruling].hook joined to `hook`. */
-const CLAIM_FIELDS = ['hook', 'grammar', 'validity', 'attribute', 'sort'] as const
+/** What an entry claims to rule: [rules]'s six lists, with [ruling].hook joined to `hook`. */
+const CLAIM_FIELDS = ['hook', 'grammar', 'validity', 'attribute', 'sort', 'symbol'] as const
 type ClaimField = typeof CLAIM_FIELDS[number]
 type Claims = Record<ClaimField, Set<string>>
 
@@ -350,6 +370,39 @@ function libraryHooks(universe: Parsed, concrete: Parsed): Set<string> {
 }
 
 /**
+ * The library's hookless symbols: every symbol sentence either universe compile declares with no hook,
+ * by KORE name, with the module and compile of its first declaration (the haskell compile's first). A
+ * name either compile declares with a hook is a hook row's declaration, not one of these.
+ */
+function librarySymbols(universe: Parsed, concrete: Parsed): Map<string, { module: string; compile: string }> {
+  const hooked = new Set([universe, concrete].flatMap(p => p.located.filter(s => s.hook !== undefined && typeof s.sentence.name === 'string').map(s => s.sentence.name as string)))
+  const out = new Map<string, { module: string; compile: string }>()
+  for (const [compile, p] of [['universe', universe], ['universe-concrete', concrete]] as const) {
+    for (const s of p.located) {
+      if (s.sentence.tag !== 'Symbol' || s.hook !== undefined || typeof s.sentence.name !== 'string') continue
+      if (hooked.has(s.sentence.name) || out.has(s.sentence.name)) continue
+      out.set(s.sentence.name, { module: s.module, compile })
+    }
+  }
+  return out
+}
+
+/** The library's sorts: every sort either universe compile declares, by KORE name (N1.json's declaration rows). */
+function librarySorts(universe: Parsed, concrete: Parsed): Set<string> {
+  return new Set([universe, concrete].flatMap(p => p.located.filter(s => s.sentence.tag === 'Sort').map(s => String(s.sentence.name))))
+}
+
+/**
+ * The library's sorts and hookless symbols (N1.json's `d:` and `s:` rows), from the universe compiles
+ * (N1's cache root): the constructs of those groups corpusn.ts's census counts, so that a claim on
+ * either maps a point (README.md, "N1: open points met"). It needs only parseKoreDefinitionNative.
+ */
+export function treeLibrary(b: Pick<Native, 'parseKoreDefinitionNative'>): { sorts: Set<string>; symbols: Set<string> } {
+  const { universe, concrete } = universeBuilds(b)
+  return { sorts: librarySorts(universe, concrete), symbols: new Set(librarySymbols(universe, concrete).keys()) }
+}
+
+/**
  * The three hook sets N1.json records, computed from this tree alone and never read from a committed
  * N1.json, so a check against them is right at every commit (a8, 2026-11-30): the library's hook
  * names (N1.json's hook rows), the world-dependent ones (its rows of class W) and the undescribed ones
@@ -374,6 +427,7 @@ type Entry = { id: string; kind: 'case' | 'text'; dir: string; cls: string; fact
 const sorted = (s: Iterable<string>) => [...s].sort()
 
 function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | null } {
+  const applied = appliedBy(b)
   const manifest = readToml<Manifest>(join(PACKAGE, 'kompiled.toml'))
   const loc = { pin: manifest.pin, rows: new Map() }
   // By id alone, an id's haskell row where it has two (kompiled.toml's header): later rows win a Map.
@@ -451,7 +505,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
           continue
         }
         e.cls = 'kore-text'
-        const f = factsOf(p.located, hookTable(p.located))
+        const f = factsOf(p.located, hookTable(p.located), applied)
         for (const k of outerKeys(p.json)) f.attributeKeys.add(k)
         if (f.attributeKeys.size > 0) f.structure.add('attributes')
         f.structure.add('definition')
@@ -489,8 +543,12 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
         // map lookup and its simplification apply MAP hooks. Those apply what the text imports, not
         // what it writes. They still count for every other fact (their attributes and patterns).
         const hookOf = hookTable(p.located)
-        e.facts = factsOf(residue, hookOf)
-        e.facts.hooksApplied = factsOf(residue.filter(s => source(s.sentence) !== null), hookOf).hooksApplied
+        e.facts = factsOf(residue, hookOf, applied)
+        // Likewise a symbol (a library symbol's row, `s:`): kompile's sentences with no source apply
+        // what the text imports.
+        const written = factsOf(residue.filter(s => source(s.sentence) !== null), hookOf, applied)
+        e.facts.hooksApplied = written.hooksApplied
+        e.facts.symbolsApplied = written.symbolsApplied
         // The definition's own attributes (topCellInitializer and the like), which kompile writes for the
         // text, are keys of its text, as a kore-text entry's outer keys are.
         for (const k of outerKeys(p.json)) e.facts.attributeKeys.add(k)
@@ -642,6 +700,20 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       detail: { hook: hook ?? null },
     }, undefined))
   }
+  // Symbol rows: one per hookless symbol either universe compile declares (`librarySymbols`), by KORE
+  // name. An entry rules it by naming it ([rules].symbol) and exercises it where its own sentences
+  // apply it (the binding's applied_symbols; for a kompiled entry, the sentences the text wrote, as for
+  // a hook). The census of the reference outputs counts the same fact (corpusn.ts).
+  const symbolDeclarations = librarySymbols(universe, concrete)
+  for (const name of sorted(symbolDeclarations.keys())) {
+    const d = symbolDeclarations.get(name)!
+    const { ids, byTie } = ruledTies(e => (e.claims.symbol.has(name) ? 'claim' : null))
+    ledger.push(finish({
+      id: `s:${name}`, group: 'symbol', family: 'symbol', construct: name, locator: `${compileLocator(d.compile)}, module ${d.module}`, entries: ids, byTie,
+      exercisedBy: entries.filter(e => e.facts?.symbolsApplied.has(name) ?? false).map(e => e.id),
+      detail: { decoded: decode(name) },
+    }, undefined))
+  }
   const rowIds = new Set<string>()
   for (const r of ledger) {
     if (rowIds.has(r.id)) throw new Error(`two ledger rows ${r.id}`)
@@ -661,6 +733,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       rec.attributeKeys = sorted(e.facts.attributeKeys)
       rec.hooksDeclared = sorted(e.facts.hooksDeclared)
       rec.hooksApplied = sorted(e.facts.hooksApplied)
+      rec.librarySymbolsApplied = sorted([...e.facts.symbolsApplied].filter(n => symbolDeclarations.has(n)))
       if (e.cls === 'kore-text') { rec.structure = sorted(e.facts.structure); rec.validity = e.facts.validity }
     }
     const claims = Object.fromEntries(CLAIM_FIELDS.filter(f => e.claims[f].size > 0).map(f => [f, sorted(e.claims[f])]))
@@ -677,6 +750,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     if (f === 'hook') return declarationsOf.has(n) ? `h:${n}` : null
     if (f === 'grammar' || f === 'validity') return rowNames[f].get(n) ?? null
     if (f === 'attribute') return seen.has(n) ? `a:${n}` : null
+    if (f === 'symbol') return symbolDeclarations.has(n) ? `s:${n}` : null
     return sortNames.has(n) ? `d:${n}` : null
   }
   const ledgerRow = new Map(ledger.map(r => [r.id, r]))
@@ -771,11 +845,13 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       let p: Parsed
       try { p = parse(b, readFileSync(file, 'utf8')) } catch { return null }
       const hookOf = hookTable(p.located)
-      const f = factsOf(p.located, hookOf)
+      const f = factsOf(p.located, hookOf, applied)
       if (start !== undefined && existsSync(start)) {
-        const applied = new Set<string>()
-        try { heads(JSON.parse(b.parseKoreNative(readFileSync(start, 'utf8')).json), applied) } catch { return null }
-        for (const n of applied) { const h = hookOf.get(n); if (h !== undefined) f.hooksApplied.add(h) }
+        const startHeads = new Set<string>()
+        let startJson: Json
+        try { startJson = JSON.parse(b.parseKoreNative(readFileSync(start, 'utf8')).json) as Json; heads(startJson, startHeads) } catch { return null }
+        for (const n of startHeads) { const h = hookOf.get(n); if (h !== undefined) f.hooksApplied.add(h) }
+        for (const n of applied(startJson)) f.symbolsApplied.add(n)
       }
       for (const k of outerKeys(p.json)) f.attributeKeys.add(k)
       if (f.attributeKeys.size > 0) f.structure.add('attributes')
@@ -1122,6 +1198,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       if (uncomputed.has(r.id)) return null
       if (r.group === 'grammar' || r.group === 'validity') { const h = handById.get(r.id)!; return f => exercisedOf(h, { facts: f } as Entry) }
       if (r.group === 'attribute-key') return f => f.attributeKeys.has(r.id.slice(2))
+      if (r.group === 'symbol') return f => f.symbolsApplied.has(r.construct)
       // A sort's hook is held where a sort declares it; a symbol's only where a sentence applies it.
       const hook = r.group === 'hook' ? r.construct : (r.detail as Obj).hook as string
       const sortHook = (declarationsOf.get(hook) ?? []).some(d => d.kind === 'Sort')
@@ -1340,7 +1417,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     return m
   }
   const n1: Obj = {
-    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook and declaration rows, hook families and dispatch from the binding\'s hookParts, ruled ties from the entries\' claims and exercised ties from the census, and the uncovered list (the corpus columns are n1/COLUMNS.json\'s); the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
+    n1: 'the universe ledger, slice 2 (partial): grammar, validity, attribute-key, hook, declaration and library-symbol rows, hook families and dispatch from the binding\'s hookParts, ruled ties from the entries\' claims and exercised ties from the census, and the uncovered list (the corpus columns are n1/COLUMNS.json\'s); the comparison with HOOK-PLAN section 2 pending (n1/README.md)',
     source: {
       pin: manifest.pin,
       universe: { pin: n1Table.pin, key: universeRow.key, definition_kore_sha256: universeRow.definition_kore_sha256 },
@@ -1391,6 +1468,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
         unknownFamily: hookNames.filter(h => parts.get(h)!.family === 'unknown'),
       },
       sortDeclarations: { sorts: sortDeclarations.length, hooked: sortDeclarations.filter(s => s.hook !== undefined).length },
+      symbols: { names: symbolDeclarations.size, onlyConcrete: [...symbolDeclarations.values()].filter(d => d.compile === 'universe-concrete').length },
       censusHooksWithNoRow: censusHooksWithNoRow.length,
       hooksUndescribed: hooksUndescribed.length,
     },

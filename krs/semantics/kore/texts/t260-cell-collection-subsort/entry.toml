@@ -135,3 +135,6 @@ contains = "inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \\bottom{SortXC
 [[observe]]
 file = "kore.txt"
 contains = "LblXCellSetItem{}(Lbl'-LT-'x'-GT-'{}(VarI:SortInt{}))"
+
+[rules]
+attribute = ["subsort"]
