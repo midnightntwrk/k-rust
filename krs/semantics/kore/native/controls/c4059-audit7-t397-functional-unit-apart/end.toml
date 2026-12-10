@@ -8,48 +8,39 @@ The text: c4058-audit7-judge-alias-ground-arg's, with a constant d of Exp declar
 functional{}() and anywhere{}() and no sentence of its value, and the alias al{}(Y:Exp) := d() in
 place of x(). Its one axiom on plus is axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), al(x()))). The start
 is go. The text is valid (kk:t419-alias-sentence (3)).
-No erratum. As at c4058, the axiom's second application al{}(x()) is at a ground argument, so the
-sentence as written is of no form of kk:t100-ctor-unit [ruling.kore] (4) and stays in the theory
-(k-rust-a8's ruling of 2026-11-27: the filter comes first, alias reading is meaning). Read through al
-it states that no plus-term shares an element with d.
-d's value count. d carries functional{}() and anywhere{}(), so kk:t400-ctor-functional's reader's test
-does not select it ([ruling.kore] (3): anywhere{}() excludes), and its count is
-kk:t397-functional-attribute-alone's point alone. Under the registry's decided default functional-axiom
-(parameter functional-attribute-meaning) the attribute states \exists y. d() = y, as though written:
-d is exactly one element.
-No model under the default. t100 [ruling.kore] (2)'s unit law at plus at K = d: plus(d, .E) = d, one
-element. plus(d, .E) is within the union of plus(a, b) over the elements a of d and b of .E, each
-apart from d by the axiom, so plus(d, .E) shares no element with d, while it is d's element (if .E
-denotes nothing, plus(d, .E) denotes nothing and the law makes d empty, against its one value). By
-t100 (3)'s principle, ruled in its (4) for a written sentence of another form than its errata that
-states the law's negation, the theory has no model under the default.
-Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
-(f), as at c4058-audit7-judge-alias-ground-arg: plus(d, .E) and d made one set beside the written
-sentence that makes them share no element. (f)'s "written sentences" cover a sentence added by a
-convention the naming line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. d's
-element rests on functional{}() alone, t397's point, a value count, recorded among the defaults and
-not named, with the strict end open on it (t836 (6f), "Narrowed"). So the [default_end] is nomodel
-{t100, t836}. kore.k decides it by section 3's no-model check (unitClash's apartValued: dpair(plus,
-d), d valued by rule t397-functional-attribute-meaning) and names t100 alone, short of this end's ids
-(a precision waiver in native/FLOW.toml, ticket KK-NOMODEL-CONVENTION-T836-UNNAMED).
-Why the strict end is open. Under t397's reading stated-laws-only the attribute adds nothing, d's
-value count is unstated, and the theory has a model where d denotes nothing (plus(t, .E) = plus(.E, t)
-= t, the apart axiom then empty of content): go steps to done, final by the apart axiom of go and
-done, and that reading's end is the finals done. So the end rests on t397's point, and this control
-tells functional-axiom from stated-laws-only by a value: a no model against a final.
+The erratum. As at c4058-audit7-judge-alias-ground-arg, under kk:t100-ctor-unit [ruling.kore] (4) as
+the owner's ruling of 2026-12-01 states it (commit 00dc47dfde, via k-rust-a8: an alias application is
+read as what it denotes, and a sentence that expands to an erratum's form is of it): al's right side
+is d() with no variable, so the axiom expands to axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), d())),
+plus's application at the different element variables X0, X1 first and d's at no arguments second,
+(4)(a)'s form. It is an erratum, left out of the theory by t100's id. No other axiom applies a symbol
+with unit{}().
+The theory. The one-value axioms of go, done and x, the apart axiom of go and done, the rewrite axiom
+go => done, t100 [ruling.kore] (2)'s unit law at plus, and whatever d's attributes state. d carries
+functional{}() and anywhere{}(), so kk:t400-ctor-functional's reader's test does not select it
+([ruling.kore] (3): anywhere{}() excludes), and its count is kk:t397-functional-attribute-alone's point
+alone: one element under the registry's default functional-axiom, nothing stated under
+stated-laws-only. One model serves both readings: S's carrier is g and e, go = {g}, done = {e}; Exp's
+carrier is one element a, x = d = .E = {a}, plus(a, a) = a. Every axiom holds (go, done, x and d are
+one element each; g is not e; at every K, plus(K, .E) = plus(.E, K) = K, as at c4058), and d being one
+element meets functional-axiom's \exists y. d() = y and is allowed by stated-laws-only.
+The end. In every model go steps to done's one element and to no other (kk:t02-step-successors
+[ruling.kore] (2) and (3)), and done's element is final, apart from go's (kk:t06-final-configuration).
+No sentence left in the theory reads d, so the end does not rest on t397's point: it is the finals
+done under every reading, the strict end, with no default end beside it.
+A change of ruling. Until 00dc47dfde, k-rust-a8's ruling of 2026-11-27 had the errata found by the
+written form, so the axiom, al at the ground argument x(), stayed and stated every plus-term apart
+from d. Under functional-axiom d was one element and the unit law at K = d (plus(d, .E) = d) met that
+apart fact: the default end was nomodel {kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} with
+its P3 record, and the strict end open on t397 (under stated-laws-only d could denote nothing and the
+end was {done}). The end moves to {done} because the ruling now puts the axiom out of the theory and
+the theory left has the model above; kore.k has not ceased to compute anything (T100ALIAS). So this
+control no longer tells functional-axiom from stated-laws-only (mutation t397-stated-laws-only-taken);
+under the old order (mutation judge-filter-before-expand) the axiom stays in kore.k's theory as a
+stated sentence, and kore.k's ground run answers the finals done all the same (kink-flow run --full,
+T100ALIAS, measured), so the control tells the two errata orders apart in kore.k's <stated> cell
+only, not by its answer.
 '''
 
 [[end]]
-open = "kk:t397-functional-attribute-alone"
-
-[default_end]
-defaults = { functional-attribute-meaning = "functional-axiom" }
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-
-# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
-# this file's argument (CONTROLS_ARGUE_THEIR_END).
-[[p3]]
-nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]
-under = "default"
-evidence = "argued"
+finals = ['''Lbldone{}()''']
