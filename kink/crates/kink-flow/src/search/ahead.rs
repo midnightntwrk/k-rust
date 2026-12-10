@@ -987,6 +987,20 @@ impl<'a> Search<'a, '_> {
         mutation: &Mutation,
         resolved: &'r ResolvedMutation,
     ) -> Option<LeadJob<'a, 'r>> {
+        // The guess is for `mutation`'s row, so its O is that row's (`--candidates`).
+        let previous = self.row.replace(Some(mutation.id.clone()));
+        let job = self.lead_job_at_row(turn, mutation, resolved);
+        self.row.replace(previous);
+        job
+    }
+
+    /// [`Search::lead_job`], with [`Search::row`] naming `mutation`.
+    fn lead_job_at_row<'r>(
+        &mut self,
+        turn: usize,
+        mutation: &Mutation,
+        resolved: &'r ResolvedMutation,
+    ) -> Option<LeadJob<'a, 'r>> {
         if self.tier1.is_none() || self.mode != RunMode::Search || resolved.reparses() {
             return None;
         }
