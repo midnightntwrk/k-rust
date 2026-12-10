@@ -269,4 +269,69 @@ mod kink_tier {
             .remove("registry");
         assert_eq!(summary_of_picked, summarized);
     }
+
+    /// A cell agreement pruning decided keeps no ends record, since no mutant run was made: the
+    /// mutant runs the baseline's own trace on the program. `compare --explain` names it as
+    /// pruned rather than as a missing ends record, and the difference stays open; once a
+    /// `--prune off` run records the mutant's ends, they are read, and the mutant, which agrees
+    /// with the specification, does not explain the leg's answer.
+    #[test]
+    #[ignore = "kink"]
+    fn a_pruned_cell_is_named_as_pruned_by_explain() {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+            "kink-flow-compare-explain-pruned-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        copy_dir(&flow("compare-explain-pruned"), &dir);
+        let mutations = dir.join("MUTATIONS.toml");
+        let list = mutations.to_str().unwrap();
+        let files = || CommandFiles {
+            mutations: Some(mutations.clone()),
+            ..CommandFiles::default()
+        };
+        let (run, _) = command(&dir, "run", files(), &["--full"]);
+        assert!(run["refusal"].is_null(), "{run:#}");
+        let executed = &run["mutations"][0]["executed"];
+        assert_eq!(executed[0]["pruned"], true, "{run:#}");
+        let (document, _) = command(
+            &dir,
+            "compare",
+            CommandFiles::default(),
+            &["--explain", "--mutations", list],
+        );
+        let explain = &entry(&document, "three")["explain"];
+        assert_eq!(explain["outcome"], "open", "{document:#}");
+        assert_eq!(
+            explain["unread"][0]["mutation"], "clear-to-one",
+            "{document:#}"
+        );
+        assert!(
+            explain["unread"][0]["reason"]
+                .as_str()
+                .unwrap()
+                .starts_with("pruned (agrees by coverage)"),
+            "{document:#}"
+        );
+        reconciled(&document);
+
+        let (live, _) = command(&dir, "run", files(), &["--full", "--prune", "off"]);
+        assert!(live["refusal"].is_null(), "{live:#}");
+        assert_ne!(
+            live["mutations"][0]["executed"][0]["pruned"], true,
+            "{live:#}"
+        );
+        let (document, _) = command(
+            &dir,
+            "compare",
+            CommandFiles::default(),
+            &["--explain", "--mutations", list],
+        );
+        assert_eq!(
+            entry(&document, "three")["explain"],
+            json!({"outcome": "unexplained", "matching": [], "unread": [], "readings": []}),
+            "{document:#}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

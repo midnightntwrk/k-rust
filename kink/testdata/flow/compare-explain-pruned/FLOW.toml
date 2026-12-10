@@ -1,0 +1,18 @@
+# kink-flow corpus of the compare --explain fixture of a pruned cell (AGREEPRUNE2). The leg
+# `seven` answers <out> 7 on every program, so it differs from the specification on `three`;
+# the one mutant edits `clear`, which `three` never runs, so its cell is pruned and
+# `compare --explain` says so rather than "no ends record".
+[spec]
+entry = "explain.k"
+main_module = "COMPARE-EXPLAIN"
+syntax_module = "COMPARE-EXPLAIN-SYNTAX"
+
+[[program]]
+id = "three"
+text = "print 3 ;"
+
+[[implementation]]
+name = "seven"
+command = ["sh", "leg.sh"]
+given = "inputs"
+views = [{ name = "out", compare = ["out"], required = true }]

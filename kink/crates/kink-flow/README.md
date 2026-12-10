@@ -4807,6 +4807,7 @@ The entry's `explain` is `{outcome, matching, unread: [{mutation, reason}], read
 | `not-recorded` | A trace view: the store keeps no channel values. |
 | `no-answer` | The difference rests on no answer (a crash). |
 
+A mutant whose cell agreement pruning decided ("Agreement pruning") kept no ends record, since no mutant run was made; it is unread with the reason `pruned (agrees by coverage)`, never `no ends record`, and `run --full --prune off` records its ends. Its ends are the baseline's (it runs the baseline's trace), so it would not explain the difference either.
 A check row's `explain` holds one such object per class without the specification, with its `subjects`, judged on the class's first subject (equality is transitive on the row's common part).
 A waived difference keeps its waiver and is explained beside it: the ruling is the decision, and the matching mutant the reading it accepts.
 A `different` row whose answer states `picks` ("The protocol") carries them as `registry: [{row, pick}, ...]`, an annotation only: the answer rests in part on values the definition names none of, which may or may not be why it differs, so the verdict, the status and the `explain` outcome are what they are without it.
