@@ -24768,7 +24768,7 @@ module KORE-NATIVE
   rule rmApartInt(Fa, F:KoreSymbolId, S:KoreSort, T:KoreSort, ListItem(I:KoreSort) L) => injInjApart(Fa, F, I, S, T) andBool rmApartInt(Fa, F, S, T, L)
   rule rmApartInt(_, _, _, _, _) => false [owise]
   // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
-  // N whether the id does. kk:t790-hook-constant-recognition (9) (ruling hash c66383c1d1...) names
+  // N whether the id does. kk:t790-hook-constant-recognition (9) names
   // RANGEMAP's hooks that read Range's [ _ , _ ) (elementRng, updateRng, removeRng, removeAll: rmRange
   // and rmRng, rmSetRng through rmRng), and its three readings speak of that production. Under the
   // decided default by-id (registry row hook-constant-recognition) the symbol is the constructor exactly

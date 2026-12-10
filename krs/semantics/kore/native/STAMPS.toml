@@ -38,8 +38,7 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "rust"
 dependent = "crates/k-rust-kore/src/kore/errata.rs"
 item = "fn carries_unit("
-encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e"
-open = "carries_unit accepts an e declared nowhere, which follows (4)'s literal 'for any e' but is the reading k-rust-a8's ruling of 2026-11-30 (retiring KK-UNIT-UNDECLARED; TICKETS.toml, README) rejects, and mutation unit-undeclared-marks-erratum encodes: an attribute that names nothing states nothing. The entry does not carry that ruling, so its narrow hash will not move when it is written in. Owners: the t100 entry (write a8's 11-30 ruling into (4)), then BOUNDALIAS (errata.rs)."
+encodes = "[ruling.kore] (4)'s condition on c: a declaration carrying unit{}(e()), for any e, declared or not (t100 (4) as written governs: k-rust-a8 under DEEPREVIEW K005)"
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -88,7 +87,7 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "label"
 dependent = "KORE-NATIVE.a8-unit-undeclared-no-mark"
 encodes = "[ruling.kore] (4)'s condition on c: unit{}(e()) with e declared nowhere adds no mark, so (a)'s and (b)'s sentences there are facts"
-open = "follows k-rust-a8's ruling of 2026-11-30 (TICKETS.toml, README), which t100 (4) as written ('for any e') does not state. Owner: the t100 entry."
+open = "follows k-rust-a8's statement of 2026-11-30 (retiring KK-UNIT-UNDECLARED), which yields to t100 (4) as written ('for any e'; k-rust-a8 under DEEPREVIEW K005) unless such a text is invalid at P1. So this rule is what changes, not the entry: an undeclared e marks c. Owner: BOUNDALIAS, with control c2793-kdsmall2-unit-undeclared-facts and mutation unit-undeclared-marks-erratum."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -96,7 +95,7 @@ narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "label"
 dependent = "KORE-NATIVE.a8-unit-undeclared-absent"
 encodes = "[ruling.kore] (2)'s law and (4)'s condition on c: a unit{}(e()) whose e is declared nowhere is read as absent, the symbol's other unit attributes read alone"
-open = "follows k-rust-a8's ruling of 2026-11-30, which t100 as written does not state: by (2)'s 'more than one unit{}()' a symbol carrying unit{}(e()) beside an undeclared unit{}(u()) heads no law, as unit_law.rs's laws_of reads it, while this rule reads e's law there. Owner: the t100 entry."
+open = "follows k-rust-a8's statement of 2026-11-30, which yields to t100 as written (k-rust-a8 under DEEPREVIEW K005) unless such a text is invalid at P1: by (2)'s 'more than one unit{}()' a symbol carrying unit{}(e()) beside an undeclared unit{}(u()) heads no law, as unit_law.rs's laws_of reads it, while this rule reads e's law there. So this rule is what changes, not the entry. Owner: BOUNDALIAS, with control c2793-kdsmall2-unit-undeclared-facts."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"
@@ -138,7 +137,8 @@ entry = "kk:t100-ctor-unit"
 narrow = "a86083f82f94f572d1f1f4d2dd8394e7c1f381cbf7b1b9e69d84608165feb4cb"
 kind = "mutation"
 dependent = "unit-undeclared-marks-erratum"
-encodes = "an undeclared e still marks c at (4)'s condition (rule a8-unit-undeclared-no-mark gives markNamed): the opposite of k-rust-a8's ruling of 2026-11-30, which t100 (4) does not yet carry"
+encodes = "an undeclared e still marks c at (4)'s condition (rule a8-unit-undeclared-no-mark gives markNamed), the reading t100 (4) as written states ('for any e')"
+open = "its premise is k-rust-a8's statement of 2026-11-30, which yields to t100 (4) as written (k-rust-a8 under DEEPREVIEW K005): the mutant's reading is the entry's, so the mutation is to be retired or inverted with the a8 rules. Owner: BOUNDALIAS."
 
 # ---- kk:t833-erratum-parametric-variant ----------------------------------------------------------
 
@@ -260,3 +260,24 @@ narrow = "a0b4e280a3db76431c1c11907cfa0b96376dd998539a457f755b7c02377f6ff2"
 kind = "mutation"
 dependent = "t446-list-collection-taken-back"
 encodes = "the opposite of (5)'s LIST.List: the test read at SET.Set and MAP.Map alone"
+
+# ---- kk:t790-hook-constant-recognition -----------------------------------------------------------
+# t790 is unsettled: its (9), naming RANGEMAP's hooks that read Range's [ _ , _ ), stands in its
+# reason, which the narrow hash leaves out. These rows rest on its readings, which name "the
+# constructors reason (9) names", and move only with them. They replace the hand-written stamp
+# "ruling hash c66383c1d1..." (MUTATIONS.toml, TICKETS.toml, kore.k), which 60a589ce01 had made
+# stale (DEEPREVIEW K060).
+
+[[stamp]]
+entry = "kk:t790-hook-constant-recognition"
+narrow = "4a7a88b08731bd360dff3b73c407f1747170e2e1fece1dffad158c34af4bd65c"
+kind = "label"
+dependent = "KORE-NATIVE.t790-range-by-id"
+encodes = "reading by-id (the decided default, registry row hook-constant-recognition) at RANGEMAP: the range constructor is the symbol whose id names RangeMap:Range, whatever symbol'Kywd' holds"
+
+[[stamp]]
+entry = "kk:t790-hook-constant-recognition"
+narrow = "4a7a88b08731bd360dff3b73c407f1747170e2e1fece1dffad158c34af4bd65c"
+kind = "mutation"
+dependent = "t790-rest-taken-range"
+encodes = "reading rest taken at RANGEMAP: the range constructor only where both marks name RangeMap:Range, and where they part the hooks' applications have no stated value"
