@@ -21,14 +21,15 @@
 #   The strict end is open on t844 and t03, which bears under nan-no-value; t400 joins the open set for the
 #   count of d. Under the registry's decided defaults, nan-propagates and one-value: {d}, the
 #   [default_end] below.
-#   kore.k today. It reads the point by the declaration (rule t522-root-nan-declared into section 9's
-#   declSilentEv, no one-value fact written: rule t468-declared-none-rest), so it answers the conditioned
-#   final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblrt{}(\dv{SortF{}}("NaNp53x11"), \dv{SortI{}}("2"))))
-#   (its NaN in its one spelling since N3EQ3, a printing change of the same element): true under the row, but it withholds what the row decides. Imprecise, never a wrong value, held by a
-#   FLOW.toml expectation waiver (precision) until kore.k reads t844's row (FLOATRELABEL, 2026-12-04; until
-#   then this end was that conditioned final, read at t468's rest).
+#   kore.k reads the row since N1B (2026-12-10; rule t844-nan-propagates, a NaN of binary64 whose datum no
+#   sentence names) and reaches {d}. Before, it read the point by the declaration (rule
+#   t522-root-nan-declared, then t468-declared-none-rest) and answered the conditioned final d where the
+#   application is defined, true under the row but withholding its value, under a FLOW.toml expectation
+#   waiver (ticket KK-FLOAT-SPECIAL-ROW-UNREAD, retired by N1B); until FLOATRELABEL (2026-12-04) this end
+#   was that conditioned final, read at t468's rest.
 #   What this control tells. Before lane FLOATNAN3 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
-#   t468-any-member-taken-root the run gives {d}, this end's finals (a precision-only survivor here).
+#   t844-nan-no-value-taken go has no successor, {}, apart from this end. t522-root-nan-declared keeps a
+#   NaN at N <= 0, killed at c5667-n1b-declaration-silences-consumed.
 
 [inputs]
 DEF = { "$file" = "c3932-floatnan3-root-nan-rest.kore" }

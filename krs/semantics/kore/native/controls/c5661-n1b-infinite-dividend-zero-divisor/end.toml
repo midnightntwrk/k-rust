@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c5661-n1b-infinite-dividend-zero-divisor (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5661-N1B-INFINITE-DIVIDEND-ZERO-DIVISOR"
+argument = '''
+The text: constructors go and c (of two F arguments), K-shaped as c5660-n1b-root-infinite-operand
+writes them; dv hooked FLOAT.div, function{}() and no total{}(), as K's text declares /Float
+(domains.md:1569), with no one-value axiom; F hooked FLOAT.Float. One rewrite axiom:
+go => c(dv(-Infinity, 0.0), dv(Infinity, -0.0)), every literal of binary64 (domains.md:1484-1490). No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The operands. Which value each token Infinity names is kk:t144-float-comparisons's point: under its
+reading ends (registry parameter float-infinity-token-order, decided) -Infinity names the value below
+every other of binary64 and Infinity the one above, each a nonzero end of the order. Which zero -0.0
+names is kk:t290-float-literal-neg-zero's point, decided written-sign (float-zero-literal-sign): the
+negative zero; 0.0 is the positive zero under every reading.
+The two applications. Each is an infinite dividend by a zero divisor: kk:t143-float-special-operands's
+point zero-divisor, which kk:t849-float-arith-infinite-operand (3) leaves to t143 ("a zero divisor
+whatever the dividend"). The registry decides the point per case (parameter float-zero-divisor, policy
+per-case): signed-limits at a nonzero dividend, finite or infinite in the row's own words, x /Float 0.0
+and x /Float -0.0 the infinity of the quotient's sign, since x over a number tending to 0 from the
+zero's side grows without bound with that sign. The quotient's sign is the product of the operands'
+signs, a zero's sign read as the side of 0 it stands on: -Infinity /Float 0.0 is -Infinity and
+Infinity /Float -0.0 is -Infinity, both of binary64. Under t143's reading rest each is per
+interpretation a Float or none; under t144's rest the dividend need not be an end of the order; under
+t290's other reading -0.0 may name the positive zero, and Infinity /Float -0.0 is then Infinity.
+The steps and the strict end. Under the decided readings both arguments are elements, go's one
+successor is c(-Infinity, -Infinity), one element (c's one-value axiom), apart from go and matched by
+no left side, so final (kk:t06-final-configuration): {c(-Infinityp53x11, -Infinityp53x11)} in the
+token's one spelling (a8's ruling of 2026-12-10). Where an application has no value go's right side
+denotes nothing and kk:t03-applied-rule-blocks decides. The strict end is open on t143, t144, t290
+and t03.
+The default end. Under the defaults recorded below both applications are values, so t03's point does
+not arise: {c(-Infinityp53x11, -Infinityp53x11)}.
+What kore.k answers: rule t143-zero-divisor-infinite-dividend (N1B) at both applications, that end.
+What this control tells. t143-infinite-dividend-rest-taken (the residual) gives c of the two
+applications under their \ceil; t143-infinite-dividend-sign-dividend-taken (the dividend's sign kept,
+the divisor's zero read as no side) gives c(-Infinity, Infinity). Each is another end.
+'''
+
+[[end]]
+open = ["kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t290-float-literal-neg-zero", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
+defaults = { float-zero-divisor = "per-case", float-infinity-token-order = "ends", float-zero-literal-sign = "written-sign" }

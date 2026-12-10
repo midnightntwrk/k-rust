@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5666-n1b-uncomputed-format-literal-held.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constructors go and c (of one F argument), K-shaped as c4431-floatsup-t819-root-negative-zero
+#   writes them, with their one-value, no-confusion, injectivity and no-junk axioms; F hooked FLOAT.Float.
+#   One rewrite axiom: go => c(1.0p1x8), a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)), and no hook is applied.
+#   The literal. The suffix p1x8 names 1 bit of precision and 8 of exponent (domains.md:1474-1476,
+#   1486-1488): a format like any other (kk:t141-float-thin-formats, settled), at which a literal has a
+#   value (1478-1483). 1 is 1 x 2^0, a datum of every format whose exponent range holds 0, and an exponent
+#   width of 8 holds it, so the literal names that datum exactly: no rounding and no out-of-range point of
+#   kk:t90-float-literal-forms arises. The literal occurs once, in one spelling, so no point of t90 that
+#   needs two occurrences or two spellings bears.
+#   The step and the end. go's one successor is c(1.0p1x8), one element (c's one-value axiom), apart from
+#   go and matched by no left side, so final (kk:t06-final-configuration): {c(1.0p1x8)}. No point is open.
+#   How the end is written. An end is compared as a set of elements, its printed form a function of the
+#   element each \dv denotes (a8's ruling of 2026-12-10, one spelling per element). kore.k computes no datum
+#   of a format with a field of 1 (ticket KK-WAVE0-S2-FLOAT-FORMAT, a limit of its host), so it holds the
+#   literal as the text wrote it (fSome; dvValue's owise, "any other \dv is held as written"); with one
+#   spelling of the element in the text that spelling is its one spelling here, and the end is the text's
+#   \dv: {c(\dv{SortF{}}("1.0p1x8"))}.
+#   What kore.k answers: c's argument is one element by the literal's one-value fact, which needs no datum
+#   (rule t141-thin-format-literal-one-value, N1B; before it kore.k answered the format's ticket here),
+#   and the \dv is held as written: {c(1.0p1x8)}.
+#   What this control tells. It pins that a literal of a format kore.k does not compute stays as written
+#   where it is only held: no hook asks its value, so the format's ticket does not bear. A reader that
+#   asks the datum for the one-value fact (kore.k before N1B) gives no end; one that
+#   respells it in a computed format's spelling names another \dv.
+
+[inputs]
+DEF = { "$file" = "c5666-n1b-uncomputed-format-literal-held.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5666-N1B-UNCOMPUTED-FORMAT-LITERAL-HELD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p1x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

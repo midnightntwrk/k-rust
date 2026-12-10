@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c5668-n1b-special-operand-rows-consumed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5668-N1B-SPECIAL-OPERAND-ROWS-CONSUMED"
+argument = '''
+The text: constructors go, c (of four F arguments) and d, K-shaped as c5667-n1b-declaration-silences-consumed
+writes them, with their one-value, no-confusion (each pair of the three), injectivity and no-junk
+axioms, so kk:t400-ctor-functional's test leaves them out; rt hooked FLOAT.root at (F, I) : F, rnd
+FLOAT.round at (F, I, I) : F and lg FLOAT.log at (F) : F, each function{}() and no total{}(), as K's
+text declares rootFloat, roundFloat and logFloat (domains.md:1607, 1609, 1614), with no one-value
+axiom; F hooked FLOAT.Float and I INT.Int. go => c(rt(NaN, 2), rnd(NaN, 24, 8), lg(NaN), lg(Infinity))
+and c(W, X, Y, Z) => d. NaN and Infinity are binary64's literals (domains.md:1484-1490, 1496-1497). No
+name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The step c(W, X, Y, Z) => d is a step of every c-term (c(v1, v2, v3, v4) is one element by its
+one-value axiom). This is the inside witness of the four rows c3932, c3931, c3683 and c4751 read one
+at a time, which the boundary checker places outside (their constructors carry no constructor{}()).
+The four applications, each a point of an entry with a decided row:
+- rt(NaN, 2): kk:t844-float-root-special-operands's point nan-operand (a NaN and N >= 1). Readings
+  nan-propagates (a NaN of the operand's format whose datum no sentence names: there is no number to
+  take the root of, and a value that is no number is carried on) and nan-no-value; decided
+  nan-propagates (parameter float-root-nan-operand): one element of binary64.
+- rnd(NaN, 24, 8): kk:t847-float-round-special-operands's point nan-operand (a NaN and a format of
+  positive fields). Readings nan-propagates (a NaN of the target format) and nan-no-value; decided
+  nan-propagates (float-round-nan-operand): one element of binary32.
+- lg(NaN): kk:t848-float-log-tan-asin-acos-special-operands's point nan-operand (the NaN of binary64).
+  Readings nan-propagates and nan-no-value; decided nan-propagates (float-transcendental-nan-operand):
+  one element of binary64.
+- lg(Infinity): t848's point log-infinity. Readings infinity-limit (the logarithm is strictly
+  increasing and unbounded, so its limit toward the top end of the order is that end, Infinity) and
+  unnamed-or-none; decided infinity-limit (float-log-infinity), under kk:t144-float-comparisons's
+  ends (float-infinity-token-order): Infinity of binary64.
+The steps and the strict end. Where the four are elements, go's one successor is c of them, one
+element, and c(W, X, Y, Z) => d gives it d, which no left side holds: {d}, whichever elements they
+are. Under a nan-no-value reading an application is none, go's right side denotes nothing
+(kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides (applied-blocks: {};
+undefined-rhs-does-not-block: {go}); under t848's unnamed-or-none at log-infinity, or under t144's rest,
+lg(Infinity) is per interpretation an element or none, and the end is d where it is one. The count of
+d is the written one-value axiom's. The strict end is open on t844, t847, t848, t144 and t03.
+The default end. Under the defaults recorded below the four are elements, so t03's point does not
+arise: {d}.
+What kore.k answers: rules t844-nan-propagates, t847-nan-propagates, t848-nan-propagates and
+t848-log-infinity-limit (N1B), and the run reaches d.
+What this control tells. t844-nan-no-value-taken, t847-nan-no-value-taken and
+t848-nan-no-value-taken each give go no successor, {}; t848-log-infinity-rest-taken gives d under
+\ceil(lg(Infinity)). Each is another end. The end holds no application, so a residual of unknown
+definedness is told from the default (the c5655 pattern).
+'''
+
+[[end]]
+open = ["kk:t844-float-root-special-operands", "kk:t847-float-round-special-operands", "kk:t848-float-log-tan-asin-acos-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-root-nan-operand = "nan-propagates", float-round-nan-operand = "nan-propagates", float-transcendental-nan-operand = "nan-propagates", float-log-infinity = "infinity-limit", float-infinity-token-order = "ends" }
