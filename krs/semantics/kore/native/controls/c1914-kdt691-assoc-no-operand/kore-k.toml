@@ -9,9 +9,11 @@
 #   list that may be empty, kore-syntax.md:168-169), so the text parses.
 #   Validity. \left-assoc{}(p()) folds p over no operand, and a fold of no operand is not a valid pattern:
 #   the syntax gives the construct no unit, and with no operand there is no sort for it to take
-#   (kk:t691-assoc-chain (1)(f)). The rewrite axiom holds it, so the text is not a valid KORE text, and it
-#   fails no condition that kore.k decides before this one (no name is declared twice, the axiom uses no
-#   sort variable and binds none, there is no import). A text that is not valid is refused, naming the
+#   (kk:t691-assoc-chain (1)(f)), at p, a symbol declared binary in the module's scope, as (f) reads it.
+#   The rewrite axiom holds it, so the text is not a valid KORE text, and it fails no condition that comes
+#   before this one in kk:t414-duplicate-declaration reason (5)'s order (no name is declared twice, the
+#   axiom uses no sort variable and binds none, there is no import, every sort of a symbol sentence is
+#   declared, and every symbol and sort named is declared; a8's ruling Q36 places t691 after t417). A text that is not valid is refused, naming the
 #   entry that rules the condition, whatever its run would be. The end is refused("kk:t691-assoc-chain").
 #   What this control tells. Reading the operandless construct as valid, whether as some unit of p, as
 #   \bottom, or as a construct the reader leaves unread, gives another answer than the refusal: a final
