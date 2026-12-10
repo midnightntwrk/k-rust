@@ -72,3 +72,7 @@ reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part
 [[exempt]]
 commit = "d9939ba8e0eb13aa7002c11dc46877b6b70d38cb"
 reason = "before an unsettled entry's narrow hash kept its reason (RULEHASH part 2)"
+
+[[exempt]]
+commit = "e6e8f2329b89e862727b5faf3513a2476b422ba4"
+reason = "DRINTAKE's pre-rewrite copy of 13b68cb5696d2af5586dd4e9a6331f85b79d14f2 (identical tree, which carries the trailers), carried in by STRICTSWEEP's earlier merge of drintake"
