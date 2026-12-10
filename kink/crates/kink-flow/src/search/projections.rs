@@ -588,6 +588,17 @@ pub(super) fn projection_domains_undecided(manifest: &FlowManifest) -> Option<Va
 /// of kind `time-limit`, or a compared one with a `timeout` slot: what `crate::clock` reads as a
 /// stopped run from its executed entry), a later run of a program replacing an earlier; a test
 /// skipped after a kill is no run. A cached record never holds a timeout.
+/// Whether `judge` reads cells of an end the ruling's patterns are checked against under
+/// `projection` (a run-level view over a domain, a flow view), so that a waived program can kill
+/// under it; an acceptance, a count and a front end's view read none.
+fn reads_cells(projection: &ProjectionSection, judge: &Judge) -> bool {
+    match judge {
+        Judge::Run => projection.domain.is_some(),
+        Judge::Flow(_) => true,
+        Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
+    }
+}
+
 fn note_stopped(stopped: &mut BTreeSet<usize>, sources: &[&(usize, Executed<'_>)]) {
     for (c, source) in sources.iter().copied() {
         let clock = match source {
@@ -1300,7 +1311,9 @@ impl Search<'_, '_> {
     /// reads no cell of the end the ruling's patterns are checked against (a `trace` projection,
     /// an acceptance, a count, a front end's views) leaves the ruling undecided, so no waived
     /// program kills under it: there the edit may be the specification's correction for all it
-    /// sees. The waived phase is the row's (`input.waived`), else, for a row it did not run on (a
+    /// sees. A program judged by its ruling is still read there: it counts, and its cell whose
+    /// answer differs is undecided, which keeps the projection `unknown` (`ruled-undecided`)
+    /// where nothing kills under it. The waived phase is the row's (`input.waived`), else, for a row it did not run on (a
     /// counting program killed it), one run here, its records written and its cells listed in
     /// `entries` and `calls` (the row's `projection_search`). Returns the corpus error its call
     /// met.
@@ -1323,23 +1336,23 @@ impl Search<'_, '_> {
             "error" => status.reason.as_deref() == Some("no-comparable-program"),
             _ => false,
         };
+        // A projection that reads no cell of the end (an acceptance, a count, a front end's view)
+        // gives no waived program a kill, but a program judged by its ruling counts, and its cell
+        // there is undecided wherever the mutant's answer differs (DEEPREVIEW K016): so such a
+        // projection reads the ruled programs of its domain alone, which keep it `unknown`
+        // (`ruled-undecided`) where nothing kills under it.
         let wanted = listed
             .iter()
             .enumerate()
-            .filter(|(index, (projection, judge))| {
-                let reads = match judge {
-                    Judge::Run => projection.domain.is_some(),
-                    Judge::Flow(_) => true,
-                    Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
-                };
-                reads && open(&statuses[*index])
-            })
-            .filter_map(|(index, (projection, _))| {
+            .filter(|(index, _)| open(&statuses[*index]))
+            .filter_map(|(index, (projection, judge))| {
+                let reads = reads_cells(projection, judge);
                 let domain = self
                     .waived_order()
                     .into_iter()
                     .filter(|c| {
-                        projection.holds(&self.manifest.programs[self.candidates[*c].index])
+                        (reads || self.ruled(*c))
+                            && projection.holds(&self.manifest.programs[self.candidates[*c].index])
                     })
                     .collect::<Vec<_>>();
                 (!domain.is_empty()).then_some((index, domain))
@@ -2047,10 +2060,12 @@ impl Search<'_, '_> {
         // ([`Self::waived_under`]), which run live where the stores do not decide them.
         let waived = self.grammar.is_none()
             && self.waived_phase()
-            && listed.iter().any(|(projection, judge)| match judge {
-                Judge::Run => projection.domain.is_some(),
-                Judge::Flow(_) => true,
-                Judge::Accepts | Judge::Count(_) | Judge::Unobservable(_) => false,
+            && listed.iter().any(|(projection, judge)| {
+                reads_cells(projection, judge)
+                    || self.waived_order().into_iter().any(|c| {
+                        self.ruled(c)
+                            && projection.holds(&self.manifest.programs[self.candidates[c].index])
+                    })
             })
             && !self.waived_cells(identity).1.is_empty();
         let cut = self.executed_cut(

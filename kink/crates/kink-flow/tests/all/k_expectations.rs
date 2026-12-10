@@ -873,7 +873,7 @@ fn cells_flow(name: &str, cases: &[(&str, &str)]) -> PathBuf {
 /// with a variable, met by both ends of a run with two; strings and tables in one list. Unmet: a
 /// content no end has, whose difference prints the table as written. Refused at admission
 /// (`inputs`/`expectation-value`): a cell the configuration does not declare, naming its cells;
-/// an empty `cells`; a key beside `cells`; and a capitalised name in a content where the name is
+/// an empty `cells`; a key beside `cells` other than `requires`; and a capitalised name in a content where the name is
 /// also a token (R23), since a content is lowered as every pattern is. `check` reads the same
 /// verdicts from the records.
 #[test]
@@ -928,7 +928,7 @@ fn an_expectation_may_state_cells_by_name_and_content() {
             "other-key.toml",
             case(
                 "say Ann",
-                &format!("ends = [{{ cells = {{ answer = \"{ann}\" }}, requires = \"true\" }}]"),
+                &format!("ends = [{{ cells = {{ answer = \"{ann}\" }}, ensures = \"true\" }}]"),
             ),
         ),
         (
@@ -999,7 +999,7 @@ fn an_expectation_may_state_cells_by_name_and_content() {
         );
         let other = refusal(document, "cases/other-key.toml");
         assert!(
-            other.starts_with("inputs/expectation-value: expect.ends[0].requires:")
+            other.starts_with("inputs/expectation-value: expect.ends[0].ensures:")
                 && other.contains("string form"),
             "{other}"
         );
@@ -1021,6 +1021,103 @@ fn an_expectation_may_state_cells_by_name_and_content() {
         }
     }
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
+}
+
+/// A specification whose answers carry a set and a string, as an answer cell of a definition that
+/// names catalogue ids and tickets does ([`a_cells_table_may_state_a_requires`]).
+const GUARDED_K: &str = r#"
+module GUARDED-SYNTAX
+  syntax Pgm ::= "good" | "bad" | "empty" | "tick" | "tock"
+endmodule
+
+module GUARDED
+  imports GUARDED-SYNTAX
+  imports STRING
+  imports SET
+  imports BOOL
+  imports K-EQUAL
+  syntax Answer ::= open(Set) | unsupported(String) | "none"
+  configuration <k> $PGM:Pgm </k> <answer> none </answer>
+  rule <k> good => .K </k> <answer> _ => open(SetItem("a") SetItem("b")) </answer>
+  rule <k> bad => .K </k> <answer> _ => open(SetItem("a") SetItem("z")) </answer>
+  rule <k> empty => .K </k> <answer> _ => open(.Set) </answer>
+  rule <k> tick => .K </k> <answer> _ => unsupported("T1") </answer>
+  rule <k> tock => .K </k> <answer> _ => unsupported("T9") </answer>
+endmodule
+"#;
+
+/// RULEDFIX: a table element of `ends` may state `requires`, a condition on its contents'
+/// variables, written as a printer of terms writes it (labels in backquotes, tokens as
+/// `#token`). Met where the end's cells match and the condition holds: an open set whose ids are
+/// all among those allowed, and a ticket among those named. Unmet, a decided `no` and never
+/// inconclusive, where the cells match but the condition is refuted: an id outside the allowed
+/// set, the empty set, and a ticket not named. A document prints the element as written, with its
+/// `requires`. `check` reads the same verdicts from the records. A `requires` that is no nonempty
+/// string is refused at admission.
+#[test]
+fn a_cells_table_may_state_a_requires() {
+    let string = |s: &str| format!(r#"#token(\"\\\"{s}\\\"\", \"String\")"#);
+    let set = |ids: &[&str]| {
+        ids.iter().rev().fold(String::new(), |rest, id| {
+            let item = format!("`SetItem`({})", string(id));
+            if rest.is_empty() { item } else { format!("`_Set_`({item}, {rest})") }
+        })
+    };
+    let allowed = set(&["a", "b", "c"]);
+    let open = format!(
+        "{{ cells = {{ answer = \"open(S)\" }}, requires = \"`_andBool_`(`_==K_`(`Set:difference`(S, {allowed}), `.Set`(.KList)), `_=/=K_`(S, `.Set`(.KList)))\" }}"
+    );
+    let tickets = set(&["T1", "T2"]);
+    let ticket = format!(
+        "{{ cells = {{ answer = \"unsupported(T)\" }}, requires = \"`Set:in`(T, {tickets})\" }}"
+    );
+    let ends = format!("ends = [{open}, {ticket}]");
+    let cases = [
+        ("good.toml", case("good", &ends)),
+        ("bad.toml", case("bad", &ends)),
+        ("empty.toml", case("empty", &ends)),
+        ("tick.toml", case("tick", &ends)),
+        ("tock.toml", case("tock", &ends)),
+        (
+            "blank.toml",
+            case("tick", "ends = [{ cells = { answer = \"unsupported(T)\" }, requires = \" \" }]"),
+        ),
+    ];
+    let cases: Vec<(&str, &str)> = cases
+        .iter()
+        .map(|(file, text)| (*file, text.as_str()))
+        .collect();
+    let dir = scratch("guarded");
+    write(&dir.join("guarded.k"), GUARDED_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"guarded.k\"\nmain_module = \"GUARDED\"\nsyntax_module = \
+         \"GUARDED-SYNTAX\"\n\n[[program]]\ncases = \"cases/*.toml\"\n",
+    );
+    for (file, text) in &cases {
+        write(&dir.join("cases").join(file), text);
+    }
+    let (document, _) = coverage(&dir);
+    let (checked, _) = check(&dir);
+    for document in [&document, &checked] {
+        for id in ["cases/good.toml", "cases/tick.toml"] {
+            assert_eq!(verdict(document, id), "holds", "{id}: {document:#}");
+        }
+        for id in ["cases/bad.toml", "cases/empty.toml", "cases/tock.toml"] {
+            assert_eq!(verdict(document, id), "does-not-hold", "{id}: {document:#}");
+        }
+        let blank = refusal(document, "cases/blank.toml");
+        assert!(
+            blank.starts_with("inputs/expectation-value: expect.ends[0].requires: an empty text"),
+            "{blank}"
+        );
+    }
+    let bad = &row(&document, "cases/bad.toml")["expectation"]["difference"]["ends"][0];
+    assert_eq!(bad["cells"]["answer"], "open(S)", "{bad:#}");
+    assert!(
+        bad["requires"].as_str().is_some_and(|r| r.contains("Set:difference")),
+        "{bad:#}"
+    );
 }
 
 /// The flow's expectation waiver of `program`: the specification reaches `ends` today.

@@ -20174,7 +20174,7 @@ module KORE-NATIVE
   // jNon). Where t795 (4)(a) is reversed nothing contests json.md:35-37 there, which states the same
   // value. The constructor's arguments do not matter: the term is an element of Foo injected whatever
   // they are. syntax at this site, the mutant t795-syntax-taken-injected, gives no value there (jNoVal).
-  // A text whose JSON sort has constructors of its own (t475 (7), json.md:35-36's assumption set aside:
+  // A text with a constructor of its own at JSON, JSONs or JSONKey (t475 (7), k-rust-a8's Q33; json.md:35-36's assumption set aside:
   // jsonExtSyms) states no value at any term: t468's rest unless the one-value fact is written (jExt,
   // [t475-json2string-extended-declared], lane COLLRESID3). Not ruled, so the ticket
   // KK-WAVE0-S2-JSON-ARG (jOut): a text extended by a subsort t803 does not rule (jsonExtSubs);
@@ -20189,7 +20189,7 @@ module KORE-NATIVE
   // sentence names, the unnamed application (jObjNon, rule [t834-json2string-object-non-entry-converted]).
   // Its existence basis is that decided reading (basis (c), k-rust-a8's ruling of 2026-12-01 23:50), so
   // a strict end there is open on t834. t834 (5) puts every object holding an item that is no entry in
-  // the class ({ 1, "k" : 2 }, { [ ] }); the item itself is read as a value is (jsonVal), so an item
+  // the class ({ 1, "k" : 2 }, { [ ] }), and a whole holding such an object as a part ([ { 1 } ], { "k" : { 1 } }; t834 (5), k-rust-a8's Q34), which jsonJoin carries jObjNon to; the item itself is read as a value is (jsonVal), so an item
   // kore.k does not read keeps the ticket. Its alternative syntax, the mutation
   // t834-syntax-taken, gives no value there (hNoValueDecided). An array holding an entry, which t834 (5)
   // names and does not rule, keeps the ticket (jsonValAt's owise).
@@ -20405,7 +20405,7 @@ module KORE-NATIVE
   syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
                 | "jNoVal" [symbol(jNoVal)]
                 | "jExt" [symbol(jExt)]   // an argument in a text that declares a constructor of its own at JSON's sorts (jsonExtCls); jsonJoin never meets it
-                | "jObjNon" [symbol(jObjNon)]   // t834's class: an object holding an item that is no entry
+                | "jObjNon" [symbol(jObjNon)]   // t834's class: an object holding an item that is no entry, and a whole holding such an object (t834 (5), Q34)
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -20483,7 +20483,7 @@ module KORE-NATIVE
   // of 2026-12-02 on COLLRESID2). The hook gives the operation "at every argument at which K's text
   // states its value, and nothing else" (kk:t405-hook-attribute A); K's text states JSON2String's value,
   // one string no sentence names, only at terms of the unextended sort (kk:t475-json-string-conversions
-  // (2), (3); its (7): of a text that declares a constructor production of result sort JSON it states
+  // (2), (3); its (7) and statement: of a text that declares a constructor production of result sort JSON, JSONs or JSONKey (k-rust-a8's Q33) it states
   // nothing), and an element no production builds is unstated (kk:t761-library-constructor-sorts (5)).
   // So no sentence states a value there, and whether the application has one is
   // kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14); kk:t790-hook-constant-recognition
