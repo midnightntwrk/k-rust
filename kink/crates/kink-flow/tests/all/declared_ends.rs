@@ -320,6 +320,18 @@ fn an_end_reports_its_facts_by_name() {
         json!({"end": "failed", "ticket": "KK-\"4\"\\end"}),
         "{document:#}"
     );
+    // The end summary says which refusal is a ticket: `failed` is declared incomplete, so its
+    // end is no rejection of the program; `trapped` is not, so its end is one.
+    assert_eq!(
+        json!([row("fail")["ends"][0]["declared"], row("fail")["ends"][0]["incomplete"]]),
+        json!(["refused", true]),
+        "{document:#}"
+    );
+    assert_eq!(
+        json!([row("trap")["ends"][0]["declared"], row("trap")["ends"][0]["incomplete"]]),
+        json!(["refused", false]),
+        "{document:#}"
+    );
     assert_eq!(
         row("trap")["ends"][0]["facts"],
         json!({"count": -7, "failing": false, "seven": 1}),
@@ -2106,16 +2118,16 @@ fn several_refused_ends_that_hold_at_one_end_are_several_ends() {
     assert_eq!(
         several(program_row(&document, "both")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": "both 1", "reason_text": "\"both 1\""},
-                {"declared_by": "lost", "reason": "lost 1", "reason_text": "\"lost 1\""}],
+               [{"declared_by": "failed", "reason": "both 1", "reason_text": "\"both 1\"", "incomplete": false},
+                {"declared_by": "lost", "reason": "lost 1", "reason_text": "\"lost 1\"", "incomplete": false}],
                null]),
         "{document:#}"
     );
     assert_eq!(
         several(program_row(&document, "twin")),
         json!(["several-ends", null,
-               [{"declared_by": "failed", "reason": "twin 2", "reason_text": "\"twin 2\""},
-                {"declared_by": "gone", "reason": "twin 2", "reason_text": "\"twin 2\""}],
+               [{"declared_by": "failed", "reason": "twin 2", "reason_text": "\"twin 2\"", "incomplete": false},
+                {"declared_by": "gone", "reason": "twin 2", "reason_text": "\"twin 2\"", "incomplete": false}],
                null]),
         "{document:#}"
     );
@@ -2359,8 +2371,8 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
             row["declared_end"]["finding"]
         ]),
         json!([
-            [{"declared_by": "unsupported", "reason": null, "reason_text": null},
-             {"declared_by": "pending", "reason": "PP-0", "reason_text": "\"PP-0\""}],
+            [{"declared_by": "unsupported", "reason": null, "reason_text": null, "incomplete": true},
+             {"declared_by": "pending", "reason": "PP-0", "reason_text": "\"PP-0\"", "incomplete": true}],
             {"end": "unsupported", "ticket": null},
             "unticketed-end"
         ]),
