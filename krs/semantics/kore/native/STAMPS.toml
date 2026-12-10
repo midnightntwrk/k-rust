@@ -169,6 +169,7 @@ narrow = "16e539e589a1cc0e6e92311353226fc2e8b0ee44819238dd410791a6f8bdd1b5"
 kind = "label"
 dependent = "KORE-NATIVE.t100-erratum-unit-void"
 encodes = "[ruling.kore] (4)'s condition on c, its sentence of 2026-12-11: a symbol whose unit{}() is of a shape of (2) (i) (unitOf's unitVoid, over the scope's written subsort relation put into the errata context at judge) gives no mark, so a sentence of (a)'s or (b)'s form there is the fact it states"
+open = "(4) speaks of every shape of (2) (i); unitSplit places only the shapes its sufficient test reads (no common-subsort route), so at a (2) (i) shape the test leaves unitOther the sentences are still left out: a fact withheld, the sound side. Owner: whoever widens t100 (2) (i)'s test in kore.k (RULEDESK Q29's side note)."
 
 [[stamp]]
 entry = "kk:t100-ctor-unit"

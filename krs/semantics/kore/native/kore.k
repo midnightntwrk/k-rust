@@ -1521,7 +1521,11 @@ module KORE-NATIVE
   // unitSubKey before any sentence is left out (theoryHeld writes the step's own, over the axioms
   // kept). The two relations are one but where a sentence left out (an erratum, or a rewrite axiom
   // whose alias expansion stops) carries an attribute subsort{A, B}(), which no sentence of an
-  // erratum's form kompile writes carries. Alternative (MUTATIONS.toml t100-erratum-any-shape): the
+  // erratum's form kompile writes carries. The shape test is t100 (2) (i)'s sufficient condition only
+  // (unitSplit): a shape of (i) it does not place there (a common subsort route, "the unit law" below)
+  // stays unitOther, and its sentences are still left out, a fact withheld where (4) keeps it, so a
+  // run reads less than the theory states and answers no value the theory denies (the sound side).
+  // Alternative (MUTATIONS.toml t100-erratum-any-shape): the
   // errata at a symbol carrying unit{}(e()) of any shape, t100 (4) before this ruling.
   syntax UnitMark ::= erratumMark(Map, Map, KoreSymbolId) [function, total, symbol(erratumMark)]   // symbols, attributes
                     | voidMark(UnitMark, UnitLaw)          [function, total, symbol(voidMark)]
