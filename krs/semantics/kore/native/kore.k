@@ -1590,10 +1590,27 @@ module KORE-NATIVE
   // A convention keyed on unit{}(): at a symbol c : S, S -> S, declared by a symbol or hooked-symbol
   // sentence with no sort parameters, whose attributes hold exactly one unit attribute, unit{}(e{}()),
   // e a symbol of no argument and result sort S, the theory holds c(K, e()) = K and c(e(), K) = K.
-  // unitOf gives unitLaw(e) there; noUnit where the declaration carries no unit attribute; and
-  // unitOther at a declaration of another shape (other arities or sorts, an argument that is no such
-  // application, more than one unit attribute), where t100 states no form of the law and no entry
-  // holds the point (ticketUnitShape, native/TICKETS.toml).
+  // unitOf gives unitLaw(e) there; noUnit where the declaration carries no unit attribute; and at a
+  // declaration of another shape (other arities or sorts, an argument that is no such application,
+  // more than one unit attribute), where t100 states no form of the law, one of the two kinds t100
+  // (2) parts (KCore's ruling of 2026-12-04, with HARTSRES; k-rust-a8's ruling of 2026-12-11, Q4):
+  //   - unitVoid, (2) (i): no form of the unit law is a well-sorted sentence, so the attribute
+  //     states nothing and c heads no unit law. The step reads c as a symbol with no unit attribute
+  //     (evUnit, evFnUnit, unitOpen), and c is no law cell: unitEquates is false, so c keeps
+  //     constructor{}()'s facts (kk:t396-ctor-attribute-alone's pattern (c), narrowed to (ii)).
+  //   - unitOther, (ii) and every shape kore.k does not place in (i): the point is open and no
+  //     entry holds it (ticketUnitShape, native/TICKETS.toml); c is a law cell.
+  // The test (unitSplit, rule [t100-unit-shape-no-form]) is t100 (2) (i)'s own sufficient condition:
+  // c declared with no sort parameters and exactly one unit attribute unit{}(e{}()), and no
+  // argument sort of c is, or is above, c's result sort (for the operand), or none is, or is above,
+  // e's result sort (for the unit), e declared with no sort parameters and no argument. An argument
+  // of sort A takes a pattern of A or, through inj, of a sort below A, read in the closed subsort
+  // relation (subBelow, section 18) of the theory's axioms, rules among them, as convCtx reads it
+  // (unitSubKey, written at theoryHeld). Where that relation is not in the attribute map the shape
+  // stays unitOther. A shape where each of operand and unit fits some argument but no form is well
+  // sorted (c : S, W -> S with e : S, W unrelated to S, the two at one argument only) is of (i) too,
+  // but this test does not place it: it stays unitOther, a ticket where t100 holds the point (the
+  // sound side).
   // Where the step reads it. A constructor application's value (evUnit, section 7): c(V, e()) is V
   // and c(e(), V) is V, the arguments evaluated first, so every term the step reaches holds no
   // application of c with an argument e(). At a function symbol the equations do not read the law
@@ -1611,6 +1628,7 @@ module KORE-NATIVE
   syntax UnitLaw ::= "noUnit"               [symbol(noUnit)]
                    | unitLaw(KoreSymbolId)  [symbol(unitLaw)]
                    | "unitOther"            [symbol(unitOther)]
+                   | "unitVoid"             [symbol(unitVoid)]
                    | "unitUndeclared"       [symbol(unitUndeclared)]
   syntax UnitLaw ::= unitOf(Map, Map, KoreSymbolId)       [function, total, symbol(unitOf)]   // symbols, attributes
                    | unitAt(Map, SymDecl, List)            [function, total, symbol(unitAt)]
@@ -1620,7 +1638,9 @@ module KORE-NATIVE
   // F in_keys(At)), and unitBy tells an undeclared unit from a declared one. So no condition reads
   // At[F] where F has no attributes, and its value does not hang on whether andBool skips it.
   syntax UnitLaw ::= unitBy(Map, KItem, List) [function, total, symbol(unitBy)]   // symbols, F's entry (its declaration), its unit attributes
-  rule unitOf(Sy, At, F:KoreSymbolId) => unitBy(Sy, Sy:Map [ F ] orDefault F, unitAttrs(attrsAt(At, F)))
+  rule unitOf(Sy, At, F:KoreSymbolId)
+    => unitSplit(unitBy(Sy, Sy:Map [ F ] orDefault F, unitAttrs(attrsAt(At, F))), Sy, Sy:Map [ F ] orDefault F,
+                 namedUnits(Sy, unitAttrs(attrsAt(At, F))), At:Map [ unitSubKey ] orDefault unitSubKey)
     requires F in_keys(Sy) andBool symHasNamed(At, F, #token("unit", "KoreId"))
   rule unitOf(_, _, _) => noUnit [owise]
   // An undeclared unit (k-rust-a8's ruling of 2026-11-30, retiring KK-UNIT-UNDECLARED): an attribute
@@ -1646,6 +1666,31 @@ module KORE-NATIVE
               ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))))
     => unitLaw(E) requires E in_keys(Sy) andBool {Sy:Map [ E ]}:>SymDecl ==K sym(.KoreSortVars, .KoreSorts, S, true)
   rule unitAt(_, _, _) => unitOther [owise]
+  // t100 (2) (i) against (ii) (k-rust-a8's ruling of 2026-12-11, Q4; the test is described above).
+  // Only unitBy's unitOther is parted; every other answer is kept. Alternative (MUTATIONS.toml
+  // t100-unit-shape-no-form-law-cell): unitEquates reads unitVoid as a law cell.
+  syntax UnitLaw ::= unitSplit(UnitLaw, Map, KItem, List, KItem) [function, total, symbol(unitSplit)]   // unitBy's answer, symbols, F's entry, its named unit attributes, unitSubKey's entry
+  syntax Bool ::= unitArgFits(KoreSorts, MaybeSort, Set) [function, total, symbol(unitArgFits)]   // c's argument sorts, a sort, the closed subsort relation
+  syntax MaybeSort ::= unitSortOf(KItem) [function, total, symbol(unitSortOf)]   // e's entry
+  syntax Set ::= unitSubOf(List) [function, total, symbol(unitSubOf)]   // the axioms of the scope, Held items
+  syntax KItem ::= "unitSubKey" [symbol(unitSubKey)]
+  rule [t100-unit-shape-no-form]: unitSplit(unitOther, Sy, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _),
+              ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))), Rel:Set)
+    => unitVoid
+    requires notBool (unitArgFits(As, someSort(R), Rel) andBool unitArgFits(As, unitSortOf(Sy:Map [ E ] orDefault E), Rel))
+  rule unitSplit(U, _, _, _, _) => U [owise]
+  // Some argument sort is S or above S. A unit whose sort is not read (noSort: e declared with
+  // sort parameters or arguments, or by no symbol sentence) fits, so it decides nothing.
+  rule unitArgFits(`kore'Sorts`(A:KoreSort, As:KoreSorts), someSort(S:KoreSort), Rel)
+    => A ==K S orBool subBelow(S, A) in Rel orBool unitArgFits(As, someSort(S), Rel)
+  rule unitArgFits(.KoreSorts, someSort(_), _) => false
+  rule unitArgFits(_, noSort, _) => true
+  rule unitSortOf(sym(.KoreSortVars, .KoreSorts, S:KoreSort, _)) => someSort(S)
+  rule unitSortOf(_) => noSort [owise]
+  // The closed subsort relation of the scope's axioms, as convWith reads it (section 18), written
+  // into the attribute map at theoryHeld so that every reader of unitOf, those that run before
+  // convCtx (equatedOf, attrMentionedOf) among them, reads one relation.
+  rule unitSubOf(Hs) => subClosure(supersOf(subPairs(Hs), .Map), subPairs(Hs))
   rule unitAttrs(.List) => .List
   rule unitAttrs(ListItem(A:KoreApp) L) => ListItem(A) unitAttrs(L) requires attrNamed(A, #token("unit", "KoreId"))
   rule unitAttrs(ListItem(_) L) => unitAttrs(L) [owise]
@@ -1726,7 +1771,8 @@ module KORE-NATIVE
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] [ gr2Key <- gr2Cands(statedOf(Ax), rulesOf(Ax), At, Sy) ] </attrs>   // GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6
+       <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] [ gr2Key <- gr2Cands(statedOf(Ax), rulesOf(Ax), At, Sy) ]
+                            [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ] </attrs>   // GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6; the closed subsort relation t100 (2)'s split reads (unitSubOf, "the unit law")
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
   // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
@@ -1951,7 +1997,8 @@ module KORE-NATIVE
   //   attrIdx(ovlInvIdx) |-> a Map of names to InvHits: ovlInvPut, through ovlInvPutIn (section 3b);
   //   symOrderKey, attrOrderKey |-> a List: withSymOrder (symIdsOf, attrIdsOf);
   //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
-  //     theoryHeld (gr2Cands, dvNamedOf); mintLitsKey |-> a Set: verdict (mintLitXs);
+  //     theoryHeld (gr2Cands, dvNamedOf); unitSubKey |-> a Set: theoryHeld (unitSubOf);
+  //     mintLitsKey |-> a Set: verdict (mintLitXs);
   //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt;
   //   ovlNjKey |-> a List of ovlNj items: ovlEqRecord, through ovlNjPut (section 3b, OVLFIX8).
   // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
@@ -5455,9 +5502,11 @@ module KORE-NATIVE
   // that heads both sides of one of its anywhere equations states nothing. (c) A law cell: a
   // symbol whose assoc{}(), comm{}() or idem{}() gives it a law by
   // kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions (convEquated, rule
-  // [t406-conv-law-equated]), or whose unit{}() is of another shape (unitOther, which unitEquated
-  // marks too); the law, or the sentence the unread convention may add, equates c's terms at
-  // different arguments just as the unit law does (k-rust-a8, 2026-12-09, Q23). (a) and (c)
+  // [t406-conv-law-equated]), or whose unit{}() is of another shape where some form of the unit
+  // law is well sorted (t100 (2) (ii): unitOther, which unitEquated marks too); the law, or the
+  // sentence the unread convention may add, equates c's terms at different arguments just as the
+  // unit law does (k-rust-a8, 2026-12-09, Q23). A unit{}() of t100 (2) (i)'s shape (unitVoid)
+  // states nothing and c heads no unit law, so c is no law cell (k-rust-a8, 2026-12-11, Q4). (a) and (c)
   // withhold t396's and t801's facts too (equatedSym). The general
   // "unless equated" test is no longer read here: a symbol heading another equation (an overload
   // axiom's left side, an anywhere equation with another head on its right) keeps the fact.
@@ -5507,7 +5556,8 @@ module KORE-NATIVE
   //     (unitOther) the convention's sentence is not read, so it may equate c's terms too, and c is
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
-  //     names nothing, and no sentence is added.
+  //     names nothing, and no sentence is added; nor is one at t100 (2) (i)'s shape (unitVoid),
+  //     where no form of the law is well sorted, so c is not marked there.
   //   - the laws kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions add at a symbol c
   //     whose declaration (a symbol or hooked-symbol sentence) carries assoc{}(), comm{}() or idem{}()
   //     (convEquated, rule [t406-conv-law-equated]): at c : S, S -> S, c(c(K1, K2), K3) =
@@ -5622,6 +5672,10 @@ module KORE-NATIVE
   rule unitEquated(Sy, At, ListItem(_) L) => unitEquated(Sy, At, L) [owise]
   rule unitEquates(unitLaw(_)) => true
   rule unitEquates(unitOther) => true
+  // t100 (2) (i): the attribute states nothing and c heads no unit law, so no sentence equates c's
+  // terms and c is no law cell (k-rust-a8's ruling of 2026-12-11, Q4). Stated apart from the
+  // [owise] as the anchor of mutation t100-unit-shape-no-form-law-cell.
+  rule [t100-unit-shape-no-form-unequated]: unitEquates(unitVoid) => false
   rule unitEquates(_) => false [owise]
   // The conventions' laws of t406 (5) (the criterion's last item above): equatedSym(F) at each
   // symbol F declared by a symbol or hooked-symbol sentence (convDecl; an alias sentence is neither)
@@ -5660,7 +5714,7 @@ module KORE-NATIVE
   // function symbol among them), a \dv or a connective pairs nothing. The unit law
   // kk:t100-ctor-unit's convention adds, c(K, e()) = K, has a variable side, and so does a
   // declaration of another shape whose sentence is not read (unitEquates, as unitEquated reads it):
-  // equatedVar(c) (unitPaired).
+  // equatedVar(c) (unitPaired). t100 (2) (i)'s shape (unitVoid) adds no sentence and pairs nothing.
   syntax EqItem ::= equatedPair(KoreSymbolId, KoreSymbolId)  [symbol(equatedPair)]
                   | equatedVar(KoreSymbolId)                 [symbol(equatedVar)]
   syntax Set ::= pairedBy(Map, KorePattern)                  [function, total, symbol(pairedBy)]      // attributes, a stated axiom's body
@@ -6503,10 +6557,16 @@ module KORE-NATIVE
     requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
-  // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent).
+  // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent), and nor
+  // does one of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law
+  // holds there, so a syntactic match misses no valuation.
   rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
-    => unitOf(Sy, At, G) =/=K noUnit andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
+    => unitStates(unitOf(Sy, At, G)) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
+  syntax Bool ::= unitStates(UnitLaw) [function, total, symbol(unitStates)]
+  rule unitStates(noUnit) => false
+  rule unitStates(unitVoid) => false
+  rule unitStates(_) => true [owise]
   // t764's pair, recognised by its terms as the start's evaluation writes them: arr(L, 2, 0), L the
   // empty list (.List) in one and the list of the one item 0 (ListItem(0)) in the other, either way
   // round. L, a term of a LIST hook, is read by its items, as the matcher reads a collection
@@ -13612,6 +13672,8 @@ module KORE-NATIVE
                  | evFnUnit(UnitLaw, Ctx, Map, List, KoreSymbolId, EvArgs)    [function, total, symbol(evFnUnit)]
   rule evUnit(noUnit, _, _, F:KoreSymbolId, A) => evCtor(F, A)
   rule evUnit(unitOther, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  // t100 (2) (i): the attribute states nothing, so c's application is valued as at no unit attribute.
+  rule evUnit(unitVoid, _, _, F:KoreSymbolId, A) => evCtor(F, A)
   rule evUnit(unitUndeclared, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
   rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
   rule evUnit(unitLaw(_), _, _, _, argNone) => vals(.List)
@@ -13631,6 +13693,7 @@ module KORE-NATIVE
   rule evFnUnit(noUnit, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
   rule evFnUnit(unitLaw(_), _, _, _, _, _) => evStop(unsupported(ticketUnitFn()))
   rule evFnUnit(unitOther, _, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  rule evFnUnit(unitVoid, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
   rule evFnUnit(unitUndeclared, _, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
   // A symbol ev does not read (no constructor, no function, no hook h1Sym passes: a hook kore.k
   // reads nowhere, or one at a signature its table does not pass, kk:t207-hook-result-sort's
@@ -19128,8 +19191,9 @@ module KORE-NATIVE
   // c(K, e()) = K and c(e(), K) = K, which apply c and e, and may name e's value: at c hooked INT.add
   // K + e() = K at every integer K makes e() the integer 0. At a declaration of another shape
   // (unitOther) the convention's sentence is not read, so c and every symbol the attribute's argument
-  // applies are mentioned, as unitEquated marks c (section 3); an undeclared unit (unitUndeclared)
-  // adds no sentence and mentions nothing. Rule [t405-int-ctor-unit-mentioned].
+  // applies are mentioned, as unitEquated marks c (section 3); an undeclared unit (unitUndeclared),
+  // and one of t100 (2) (i)'s shape (unitVoid), adds no sentence and mentions nothing. Rule
+  // [t405-int-ctor-unit-mentioned].
   //   - assoc{}(), comm{}() and idem{}() at c (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)):
   // a convention keyed on the attribute alone adds the law at c : S, S -> S, whatever axioms the
   // text writes (c(c(K1, K2), K3) = c(K1, c(K2, K3)), c(K1, K2) = c(K2, K1), \ceil(c(K, K)) ->
