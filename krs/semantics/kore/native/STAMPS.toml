@@ -244,7 +244,7 @@ encodes = "the opposite of (4): the idempotency axiom read as a fact"
 
 [[stamp]]
 entry = "kk:t35-set-concat-overlap"
-narrow = "3d2b9a7314744b6f7706735496abafd7cdbba02325eb6f09ac5c903f3d1f396d"
+narrow = "23a8abdd7f73caee30234a8aacf403f7a19e0cddf0a59989f71888b19a1c7fa0"
 kind = "label"
 dependent = "KORE-NATIVE.t35-erratum-set-concat-idem"
 encodes = "(4): axiom{R} \\equals{S, R}(f(K:S, K:S), K:S), unconditional, up to renaming R and K, read after the aliases expand, f hooked SET.concat at (S, S) : S, S passing t405 (2)'s test (c1Sym) and no cell collection's sort by t405 (5)'s reader's test (instanceSort)"
