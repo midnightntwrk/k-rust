@@ -31,7 +31,7 @@
 #   The ids by KCore's RANK rule. No route reaches the no model with written sentences alone (S = {u},
 #   a = h{A}(x) = h{B}(y) = {u} meets them). Every route needs t396, the supplier of the apart facts and of
 #   h{B}(y)'s element; that count's at-least part is stated by every reading and no at-most part is read,
-#   so kk:t400-ctor-functional is neither named nor recorded, as at c5374. t836 names the construct. The end
+#   so kk:t400-ctor-functional is neither named nor recorded, as at c5374. t836 names the construct: its clause (i), the element a count every reading of t396 states, which t836's narrowing admits (k-rust-a8's Q43, 2026-12-11). The end
 #   is nomodel{t396, t836}, strict and default alike.
 #   What this probes (PARPROBE (S), NJDIAG's open half, no sentence at h{B} to stop a reader). A no-junk
 #   disjunct lists the symbol instance it applies, its head with its sort arguments (NJINST): h{A}(X) lists
