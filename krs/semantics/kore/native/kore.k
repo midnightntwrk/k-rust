@@ -1376,7 +1376,7 @@ module KORE-NATIVE
   // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
   // read here: it stays, and a step that applies its f answers f's ticket), and t100's form with
   // the axiom's sort parameters, axiom{R} (kk:t833-erratum-parametric-variant (3): no erratum, a
-  // fact; "t833's parametric variant", below).
+  // fact; below).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1412,8 +1412,9 @@ module KORE-NATIVE
   // fact it states, t100 (4) fixing its form with no sort parameters and never extending it by
   // analogy. So no rule here gives it an id: the two rules above require Vs ==K .KoreSortVars, it
   // falls to the [owise] rule below and stays in the theory, where section 3 reads its fact (an
-  // apart pair or one way, factOf, which reads no sort variable list). Who names the no model that
-  // fact leaves beside the unit law is section 3's "t833's parametric variant".
+  // apart pair or one way, factOf, which reads no sort variable list). Whether that fact leaves the
+  // text no model beside the unit law (kk:t833-erratum-parametric-variant (5)) is P3's: kore.k does
+  // not decide it (P3CUT2 deleted the check that did).
   // kk:t35-set-concat-overlap [ruling.kore] (4): axiom{R} \equals{S, R}(f{}(K:S, K:S), K:S), up to
   // renaming R and K, f declared with hook{}("SET.concat") (the one hook K's text makes nilpotent
   // today) at (S, S) : S, S passing kk:t405-hook-attribute [ruling.kore] (2)'s test (c1Sym, section
@@ -8118,8 +8119,9 @@ module KORE-NATIVE
                 | t260OneCell()                              [function, total, symbol(t260OneCell)]
   // The registry's decided reading of kk:t260-cell-collection-subsort (3), one-cell-collection
   // (native/DEFAULTS.toml, row cell-below-its-collection): inj{C, Y}(c) is the collection of the one
-  // instance c. kore.k takes it at every run (KDEFAULTS, section 14). The mutation t260-apart-taken
-  // makes it false beside rule t260-cell-below-its-collection's chains.
+  // instance c. kore.k takes it at every run (KDEFAULTS, section 14), and reads it here, at
+  // njCellPair (rule kdc2051-cell-below-kept). No mutation takes the reading apart: its only effect
+  // was a no model, P3's (t260-apart-taken is retired with the check that read it, P3CUT2).
   rule [t260-one-cell-collection-value]: t260OneCell() => true
   rule [kdc2051-cell-below-kept]: njCellPair(Sy, At, S:KoreSort, L:KoreSort)
     => t260OneCell() andBool subPair(S, L) in writtenPairs(At) andBool instanceSort(Sy, At, cellsIn(At), L) ==K someSort(S)
