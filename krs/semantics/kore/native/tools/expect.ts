@@ -161,6 +161,22 @@
 // that flow judges no mutant, so they are counted on stdout and listed nowhere. kink checks the
 // premise again on each run's baseline (its README, "Owed values"); this list states only what the
 // corpus records. `--check` compares OWED_FILE as it compares the documents.
+// RULED (tracker Q37c; DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel`
+// claims anything about model existence"): native/RULED.toml (RULED_FILE), FLOW.toml's `[ruled]` list,
+// names each P3_BESIDE document of FLOW.toml (a strict or default `nomodel` end beside its [[p3]]
+// record, `p3Ids`), the programs kink judges by their ruling and not by a difference from the
+// baseline's value (kink-flow's README, "Programs judged by their ruling"). Argument: the record
+// claims Mod_R = ∅. Each P2 answer such a document accepts (done, undetermined, unwritable) states its
+// claim about every model, so it holds vacuously (T3), and unsupported and open claim nothing; the
+// document owes no value (the argued value end is finals only), so T4 claims nothing there either. Two
+// accepted answers are therefore equally sound, and a mutant whose answer differs from the baseline's
+// but is still accepted detects nothing T3 or T4 requires: it must not kill. An answer the document
+// refutes (`refused`, a T1 defect; a `nomodel` naming an id outside the record, NOMODEL_BY_KIND's) is
+// a defect whatever the baseline answers, so it must still kill: kink kills there exactly where the
+// mutant's ends do not meet the document. The baseline's own answer is no reference beyond meeting
+// the document, so nothing else is lost. The program keeps counting for coverage. A document is
+// listed only where FLOW.toml runs it (OWED_DIRS, and for texts and malformed programs their strict
+// document), and never beside OWED (a finals end is no nomodel end; `--check` refuses an overlap).
 // P3_RECORD (DECISIONS.md, 2026-12-09, "No-model answers are kept"; OBLIGATIONS.md, "P3 expectations";
 // tracker 2.1, 3.11 Q13): a control's end.toml may hold `[[p3]]` records, each the claim that the text's
 // theory has no model under one run, apart from the end kore.k must answer: `nomodel`, the entries it
@@ -1494,6 +1510,35 @@ function owedFile(progs: Program[]): string {
   ].join("\n") + "\n";
 }
 
+// RULED: whether the document of `p` is P3_BESIDE's and one FLOW.toml runs, and native/RULED.toml.
+const RULED_FILE = "native/RULED.toml";
+function inFlow(p: Program): boolean {
+  if (p.id.startsWith(`${CONTROLS_DIR}/`)) return /^kore-k(\..+)?\.toml$/.test(p.document);
+  return OWED_DIRS.some((d) => p.id.startsWith(`${d}/`)) && p.document === STRICT_DOCUMENT;
+}
+function ruledByRuling(p: Program): boolean {
+  return p.p3Ids !== undefined && inFlow(p);
+}
+function ruledFile(progs: Program[]): string {
+  const toml = (s: string): string => JSON.stringify(s);
+  const ids = progs.filter(ruledByRuling).map(owedId).sort();
+  if (new Set(ids).size !== ids.length) throw new Refusal(`${RULED_FILE}: a program listed twice`);
+  const owed = new Set(progs.filter((p) => owesValue(p) && OWED_DIRS.some((d) => p.id.startsWith(`${d}/`))).map(owedId));
+  const both = ids.filter((id) => owed.has(id));
+  if (both.length > 0) throw new Refusal(`${RULED_FILE}: ${both[0]} is listed in ${OWED_FILE} too (a finals end is no nomodel end)`);
+  return [
+    `# The programs of FLOW.toml judged by their ruling (RULED; tracker Q37c): each P3_BESIDE document, a nomodel`,
+    `# end beside its [[p3]] record, whose accepted answers are equally sound. kink kills a mutant on one only where`,
+    `# the mutant's ends do not meet the document (kink-flow's README, "Programs judged by their ruling").`,
+    `# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: ${ids.length}.`,
+    ``,
+    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record)")}`,
+    `programs = [`,
+    ...ids.map((id) => `  ${toml(id)},`),
+    `]`,
+  ].join("\n") + "\n";
+}
+
 function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, p: Program): string {
   const token = binding.kastToken(p.module, "KoreId");
   let read: Kast;
@@ -1902,6 +1947,20 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   for (const [name, p3Beside, outside, isRefused, want] of headCases) {
     const got = JSON.stringify(wildcardHeads(p3Beside, outside, isRefused));
     report(got === JSON.stringify(want), `P3_BESIDE: ${name}`, got, JSON.stringify(want));
+  }
+  // RULED: a P3_BESIDE document FLOW.toml runs is listed; a legacy case's, an unrecorded one's and a
+  // texts/ document other than the strict one are not.
+  const ruledCases: [string, Partial<Program>, boolean][] = [
+    ["a control's strict document beside its record", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, true],
+    ["a control's document under readings beside a record", { id: `${CONTROLS_DIR}/c1`, document: "kore-k.kk:a.r.toml", p3Ids: ["kk:a"] }, true],
+    ["a control's strict document with no record", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT }, false],
+    ["an entry's strict document beside its record", { id: "texts/t1", document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, true],
+    ["a legacy case's document beside its record", { id: `${CASES_DIR}/k1`, document: STRICT_DOCUMENT, p3Ids: ["kk:a"] }, false],
+    ["an entry's llvm document beside its record", { id: "texts/t1", document: CASE_DOCUMENT.llvm, p3Ids: ["kk:a"] }, false],
+  ];
+  for (const [name, p, want] of ruledCases) {
+    const got = ruledByRuling(p as Program);
+    report(got === want, `RULED: ${name}`, String(got), String(want));
   }
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
@@ -2347,6 +2406,7 @@ function main(): number {
     }
     docs.set(BOUNDARY_FILE, boundaryFile(progs));
     docs.set(OWED_FILE, owedFile(progs));
+    docs.set(RULED_FILE, ruledFile(progs));
     for (const p of progs) {
       const file = `${p.id}/${p.document}`;
       if (docs.has(file)) throw new Refusal(`${file}: written twice`);
@@ -2367,6 +2427,7 @@ function main(): number {
   const owing = progs.filter(owesValue);
   const legacyOwing = owing.filter((p) => p.id.startsWith(`${CASES_DIR}/`)).length;
   process.stdout.write(`owed: ${owing.length - legacyOwing} programs of FLOW.toml (${OWED_FILE}); ${legacyOwing} legacy cases meet the same test, listed nowhere (LEGACY-FLOW.toml judges no mutant)\n`);
+  process.stdout.write(`ruled: ${progs.filter(ruledByRuling).length} programs of FLOW.toml (${RULED_FILE}), judged by their ruling\n`);
   // P3_BESIDE: a nomodel end with no [[p3]] record is compared exactly; it needs a record first.
   const unrecorded = progs.filter((p) => p.end.nomodel !== undefined && p.p3Ids === undefined);
   for (const p of unrecorded) {

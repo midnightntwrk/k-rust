@@ -1206,6 +1206,10 @@ pub(super) struct Accounting<'m> {
     /// (`crate::results::owed_value`; a8's ruling Q30), which the document names (`owed`, with
     /// the rows whose kill rests on an owed ticket); `None` where the flow declares no `[owed]`.
     pub(super) owed: Option<Value>,
+    /// The flow's `[ruled]` list and which of its programs are judged by their ruling in this
+    /// run (`crate::results::ruled_value`), which the document names (`ruled`, with every
+    /// difference that met the ruling, `beside`); `None` where the flow declares no `[ruled]`.
+    pub(super) ruled: Option<Value>,
 }
 
 impl Accounting<'_> {
@@ -1231,5 +1235,6 @@ impl Accounting<'_> {
         programs: &[],
         whole_text: None,
         owed: None,
+        ruled: None,
     };
 }

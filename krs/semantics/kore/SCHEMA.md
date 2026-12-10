@@ -352,6 +352,7 @@ grammar = ['\iff', '\t', '<string-literal>']
 validity = ['definition 3 unique', 'pattern 1b']
 attribute = ["priority"]
 sort = ["SortK"]
+symbol = ["kseq", "dotk"]
 ```
 
 Each value is spelled exactly as the ledger row's key is, so the ledger joins it by whole-value equality and translates nothing. The spelling is KORE's throughout:
@@ -360,6 +361,7 @@ Each value is spelled exactly as the ledger row's key is, so the ledger joins it
 - `validity`: a condition of a valid definition or pattern (`kore-syntax.md:303-331`), by the validity row's `name` in `n1/ROWS.toml`: `definition` or `pattern` (the list the condition is in, `kore-syntax.md:303-318` or `:325-331`), a space, and the condition's list number with its letter where it has one, `'definition 1a'`, `'definition 5'`, `'pattern 4'`. Definition condition 3 has no letters and the ledger splits it in two, so its parts add a word after a space: `'definition 3 unique'` (no sort, symbol or alias declared twice) and `'definition 3 categories'` (no name shared between categories).
 - `attribute`: the attribute key as the compiled KORE writes it, `"priority"`, `"freshGenerator"`.
 - `sort`: the sort's KORE name, `"SortInt"`, `"SortKItem"`.
+- `symbol`: a library symbol with no hook (one the universe compiles declare without a hook attribute, `n1/README.md`'s symbol rows) by its KORE name, `"kseq"`. A hooked symbol is claimed by its hook.
 
 A hook-value entry's `[ruling].hook` (section 3) names the hooks it rules already, and the ledger reads it as it reads `[rules].hook`: such an entry does not repeat them in `[rules]`. An entry that rules a sort's hook rules the sort's declaration with it, so `sort` is needed only where the sort has no sort hook or the entry rules the declaration apart from its hook.
 

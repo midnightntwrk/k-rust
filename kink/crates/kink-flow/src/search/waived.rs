@@ -39,6 +39,18 @@
 //! tests, so a waived program's kill is the row's only where no counting program killed, and its
 //! killer is the first in `FLOW.toml`'s order.
 //!
+//! **Programs judged by their ruling** (`[ruled]`, `crate::manifest::RuledSection`). A program the
+//! flow's `[ruled]` list names, whose baseline meets its ruling (`crate::results::rules`), is a
+//! candidate of this phase too, beside the waived ones and in `FLOW.toml`'s order, and is judged by
+//! the same decision with one difference of naming and one of tickets: a difference whose mutant
+//! ends meet the ruling is no candidate fix (the baseline meets the ruling too, so there is
+//! nothing to fix) but two acceptable answers, reported as `ruled_beside` and never a kill; and a
+//! mutant at a ticket is judged by the ruling first, since the ruling of such a program states
+//! which tickets it accepts: one it accepts is beside, one it does not is undecided (a ticket
+//! answer is never a kill), never a kill. A difference the ruling's check cannot judge is
+//! `ruled_undecided`. Such a program counts (`crate::results::counts`), so its baseline polls are
+//! in the floor of polls, and `coverage` keeps it in its own O.
+//!
 //! **Caching.** A waived program's outcome is a function of tier 1's key (the mutant, the
 //! program, the build), not of its expectation, so it is read from and written to the outcome
 //! store and the mutant ends store as any program's is; the judgement of conditions (1) and (3)
@@ -68,8 +80,11 @@ pub(super) enum WaivedVerdict {
     /// A difference whose mutant ends meet the ruling: a candidate fix, never a kill.
     Fix,
     /// A difference the ruling's check cannot judge, or one whose mutant ends in a ticket (an
-    /// end the flow declares incomplete): no kill.
+    /// end the flow declares incomplete) the ruling does not accept: no kill.
     Undecided,
+    /// A difference on a program judged by its ruling (`[ruled]`) whose mutant ends meet the
+    /// ruling: two answers the ruling accepts alike, never a kill.
+    Beside,
 }
 
 /// What the waived phase of a row gave ([`Search::waived_kill`]).
@@ -87,6 +102,11 @@ pub(super) struct WaivedPhase {
     pub(super) fixes: Vec<String>,
     /// The programs whose mutant ends differ and the ruling's check cannot judge.
     pub(super) undecided: Vec<String>,
+    /// The programs judged by their ruling (`[ruled]`) whose mutant ends differ and meet it.
+    pub(super) beside: Vec<String>,
+    /// The programs judged by their ruling whose mutant ends differ and the ruling's check cannot
+    /// judge (or a ticket it does not accept).
+    pub(super) ruled_undecided: Vec<String>,
     /// The tier-1 and mutant ends records of the live call, for [`Search::write_records`].
     pub(super) records: Vec<(String, OutcomeRecord)>,
     pub(super) ends: Vec<(String, MutantEnds)>,
@@ -204,6 +224,21 @@ impl Search<'_, '_> {
         debug_assert!(c >= self.waived_from, "a waived program's candidate");
         if !differs {
             return WaivedVerdict::NoDifference;
+        }
+        // A program judged by its ruling (module documentation): the ruling, which states which
+        // answers it accepts, tickets included, decides first; a ticket it refutes is still no
+        // kill.
+        if self.ruled(c) {
+            let ruling = view.map_or(ExpectationVerdict::Inconclusive, |view| {
+                self.mutant_ruling(c, ends, view)
+            });
+            return match ruling {
+                ExpectationVerdict::Met => WaivedVerdict::Beside,
+                ExpectationVerdict::Unmet if !self.mutant_at_ticket(ends) => WaivedVerdict::Kills,
+                ExpectationVerdict::Unmet | ExpectationVerdict::Inconclusive => {
+                    WaivedVerdict::Undecided
+                }
+            };
         }
         // A ticket answer is never a kill (module documentation): a mutant whose run ends where
         // the flow declares the definition gives no value yet is incomplete there, not wrong,
@@ -343,6 +378,7 @@ impl Search<'_, '_> {
         }
         judged.sort_by_key(|(c, ..)| *c);
         let (mut fixes, mut undecided, mut kept) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut beside, mut ruled_undecided) = (Vec::new(), Vec::new());
         for (c, test, verdict) in judged {
             match verdict {
                 WaivedVerdict::Kills => {
@@ -350,7 +386,9 @@ impl Search<'_, '_> {
                     plan.tests.push(test);
                 }
                 WaivedVerdict::Fix => fixes.push(test.test_id),
+                WaivedVerdict::Undecided if self.ruled(c) => ruled_undecided.push(test.test_id),
                 WaivedVerdict::Undecided => undecided.push(test.test_id),
+                WaivedVerdict::Beside => beside.push(test.test_id),
                 WaivedVerdict::NoDifference => {}
             }
         }
@@ -361,6 +399,8 @@ impl Search<'_, '_> {
             plan,
             fixes,
             undecided,
+            beside,
+            ruled_undecided,
             records,
             ends,
         })
@@ -486,5 +526,20 @@ impl Search<'_, '_> {
         if !phase.undecided.is_empty() {
             row.insert("waiver_undecided".into(), json!(phase.undecided));
         }
+        // Absent where no program judged by its ruling differs, so a flow without `[ruled]` has
+        // the rows it had.
+        if !phase.beside.is_empty() {
+            row.insert("ruled_beside".into(), json!(phase.beside));
+        }
+        if !phase.ruled_undecided.is_empty() {
+            row.insert("ruled_undecided".into(), json!(phase.ruled_undecided));
+        }
+    }
+
+    /// Whether candidate `c` is a program judged by its ruling (`[ruled]`): a candidate of the
+    /// waived phase whose program counts, which a waived one never does
+    /// (`crate::results::counts`).
+    pub(super) fn ruled(&self, c: usize) -> bool {
+        c >= self.waived_from && crate::results::counts(&self.rows[self.candidates[c].index].row)
     }
 }

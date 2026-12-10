@@ -115,3 +115,6 @@ parameter = "int-to-bytes-unsigned-negative"
 reading = "length-bound"
 decided_by = "KCore"
 reason = '''Int2Bytes's two variants differ in who picks the length: the first takes it from the caller and, where it is less than the highest bit set in the integer's magnitude, truncates the integer's most significant bits (domains.md:2065-2072), while the second picks it so that its result converts back, at least N+1 bits rounded up to a byte where N is the highest bit set in the magnitude (2074-2079), so that nothing is truncated. A negative integer has a magnitude whatever the signedness, so that floor stands with Unsigned too, where no Bytes converts back: Int2Bytes(-1, BE, Unsigned) is at least one byte and Int2Bytes(-256, BE, Unsigned) at least two, never a result that by the first variant's own measure has cut off the magnitude's top bits (kk:t444-int2bytes-nolen-unsigned-negative (5)). That also keeps .Bytes for the one integer it stands for, 0, which module BYTES converts to it (2250-2251) and row bytes-to-int-empty reads back from it. Which bytes the conversion writes there the text does not say, and the row names none.'''
+
+[rules]
+symbol = ["LblInt2BytesNoLen"]

@@ -191,6 +191,17 @@ determinacy = true
 [owed]
 programs = "OWED.toml"
 
+# Programs judged by their ruling (kink-flow's README, "Programs judged by their ruling"; tracker Q37c;
+# DECISIONS.md, 2026-12-10, "P3 carve-out moved to now" and "Only `nomodel` claims anything about model
+# existence"): RULED.toml lists each P3_BESIDE document, a nomodel end beside its [[p3]] record. On
+# such a text every answer the document accepts is vacuously sound (T3) and nothing is owed (T4), so a
+# mutant whose answer differs from the baseline's and is still accepted detects nothing: kink kills
+# there only where the mutant's ends do not meet the document (refused, or nomodel naming an id outside
+# the record). The programs still count for coverage. tools/expect.ts (rule RULED) writes the list;
+# `--check` compares it. kink judges a listed program by its ruling only where its baseline meets it.
+[ruled]
+programs = "RULED.toml"
+
 # Coverage depth (KINK-COVERAGE-REQUEST step 1, a8 2026-12-04): depth 2 sets syntax paths, rule
 # windows and equation windows (capped at 2) to 2. No family is refused since COVFAM; counts over the
 # old caps are warnings. Cached records hold no windows, so depth 2 is collected with base10's

@@ -79,3 +79,7 @@ parameter = "mint-literal-suffix-against-marks"
 reading = "marks-width"
 decided_by = "KCore"
 reason = '''A KORE text declares its sorts and writes its patterns at them, and \dv{S}(#String) states its own sort S (kore-implicits.md:59-62): the string is read in S's literal language, it does not choose S. Under row mint-kore-width's by-name, SortMInt{Sort64{}} is MInt{64} by its name, a mark that every occurrence of the sort shares, and kk:t800-mint-kore-width (3a) lets a literal give the width only where the sort's own marks write none; Sort64's name writes one. K's literal sentence, "the sort of `0p8` is `MInt{8}`" (domains.md:2878-2882), says which sort a literal belongs to, and that is what makes 5p8 a literal of MInt{8} and so no literal of MInt{64} (kk:t829-mint-literal-suffix-against-marks (2), (5)). literal-width would let one pattern's string change the width of every symbol, variable and \dv the text writes at SortMInt{Sort64{}}, its name notwithstanding, and a second \dv with suffix p16 at the same sort would give it two widths, which no reading resolves (kk:t427-mint-literal-width (4)): the meaning of a declared sort would rest on where a value happens to be written. So the sort keeps its marks' width, and the \dv's string lies outside MInt{64}'s literals, which is row dv-outside-domain's point: under its no-sentence the \dv is a pattern of MInt{64} that only the text's own sentences constrain.'''
+
+[rules]
+hook = ["MINT.MInt"]
+attribute = ["nat"]

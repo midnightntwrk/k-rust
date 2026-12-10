@@ -88,3 +88,6 @@ value = "some-or-none"
 [[note]]
 implementation = "llvm"
 text = "Unmeasured: no probe of crates/k-rust/tests/fixtures/reference/hooks/README.md applies rootFloat or sqrtFloat, so no backend's value at an argument of this entry is recorded."
+
+[rules]
+hook = ["FLOAT.root"]

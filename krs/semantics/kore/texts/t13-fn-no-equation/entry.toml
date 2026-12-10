@@ -134,3 +134,6 @@ parameter = "function-application-without-equation"
 reading = "rest"
 decided_by = "KCore"
 reason = '''A function declared without total is partial: its equations say where it has a value and what that value is, and at an argument none of them covers K's text says nothing (kk:t13-fn-no-equation (2)-(3)). K's own library uses "undefined" for exactly that: replace at Count < 0 and the prelude's functions off their inputs are left to each implementation, without contradicting the semantics (domains.md:1908-1910, 14-17), and the manual's _/Word_, not defined when the denominator is 0, is consistent with that use (user_manual.md:554-558; kk:t13-fn-no-equation (5)). closure-none would turn "undefined" into a stated absence, and any-member would promise a value that only total gives (user_manual.md:546-548). So the default fixes neither (rest): in each interpretation the application has its own value or none, here as where its applying equations only equate it with itself or the next application of a cycle (kk:t13-fn-no-equation (6)).'''
+
+[rules]
+attribute = ["function"]

@@ -124,3 +124,7 @@ text = '''Not measured. On PROBE28's dvlit-int-7.0.kore, llvm-kompile-matching w
 [[note]]
 implementation = "kore.k"
 text = '''native/TICKETS.toml: kore.k answers KK-WAVE0-S2-ADD-LIT (INT.add at a \dv whose decoded text is no literal of Int) and KK-WAVE0-S2-HOOK-LIT (another H1 hook there; a FLOAT hook at a string that is a literal under none of kk:t90-float-literal-forms's readings; KEQUAL.ite at a condition \dv with no Bool literal). Its gate answers unsupported("KK-WAVE0-S2-DV") at a \dv of a sort not hooked INT.Int or BOOL.Bool, native/controls/c80-h1-unhooked-sortint among them. At Int, Bool and Bytes, kk:t405-hook-attribute (11)-(13) already settle what those tickets wait on (no-sentence). At FLOAT and at c80's sort, this entry's open point does, once a reading is decided.'''
+
+[rules]
+hook = ["FLOAT.Float"]
+grammar = ['\dv']
