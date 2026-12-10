@@ -164,7 +164,7 @@ pub(super) fn validated(definition: &BackendDefinition, claim: &RewriteRule) -> 
             })
         })
     });
-    if crate::coverage::collecting_any() {
+    if crate::coverage::collecting_telemetry() {
         let mut tie_ids: Vec<String> = coverage
             .applied
             .iter()

@@ -470,7 +470,7 @@ impl<T: Item<Summary = ItemSummary> + ItemTerms> Items<T> {
     /// at its root.
     pub(crate) fn lacking(&self, flag: Flag) -> impl Iterator<Item = &T> {
         if flag == Flag::CeilFree
-            && crate::coverage::collecting_any()
+            && crate::coverage::collecting_telemetry()
             && self
                 .0
                 .summary()

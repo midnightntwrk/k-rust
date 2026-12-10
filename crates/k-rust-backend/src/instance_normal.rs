@@ -143,7 +143,7 @@ impl BackendDefinition {
     }
 
     fn instance_normal_memoized(&self, term: &Term) -> Option<InstanceNormal> {
-        let collecting = crate::coverage::collecting_any();
+        let collecting = crate::coverage::collecting_telemetry();
         if let Some((known, coverage_open, tie_matched, definedness_trusted)) =
             ScanScope::known(term)
             && (coverage_open || !collecting)

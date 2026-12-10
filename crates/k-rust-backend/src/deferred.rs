@@ -950,7 +950,7 @@ fn evaluate_pure_hook(
             .and_then(|values| values.entry(mode, application))
             .and_then(|entry| {
                 let cached = entry.result.as_ref()?;
-                if !cached.coverage_open && crate::coverage::collecting_any() {
+                if !cached.coverage_open && crate::coverage::collecting_telemetry() {
                     return None;
                 }
                 Some(cached.clone())

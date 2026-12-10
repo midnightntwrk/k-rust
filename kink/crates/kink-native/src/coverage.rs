@@ -443,6 +443,12 @@ pub struct TestCoverage {
     /// `ShortCircuitAnalysis::of(mutant_def).direct(&initial_state)` whenever readings are absent
     /// or non-empty). Not in [`Self::value`].
     pub has_short_circuit_readings: bool,
+    /// Whether the run collected agreement pruning's telemetry and it is complete
+    /// ([`crate::execution::RunCoverage::prune_telemetry`]): only then do `tie_matched_ids`,
+    /// `tie_matched_sentences`, `tie_matched_unmapped` and `definedness_trusted` say what the run
+    /// relied on; otherwise they are empty and no prune may rest on them. Not in
+    /// [`Self::value`].
+    pub prune_telemetry: bool,
 }
 
 /// The equation edges of `edges` by the baseline sentences behind their ids
@@ -885,6 +891,7 @@ impl TestCoverage {
             tie_matched_unmapped,
             definedness_trusted: coverage.definedness_trusted.clone(),
             has_short_circuit_readings,
+            prune_telemetry: coverage.prune_telemetry,
         }
     }
 
@@ -912,6 +919,7 @@ impl TestCoverage {
             tie_matched_unmapped: BTreeSet::new(),
             definedness_trusted: BTreeSet::new(),
             has_short_circuit_readings: true,
+            prune_telemetry: false,
         }
     }
 

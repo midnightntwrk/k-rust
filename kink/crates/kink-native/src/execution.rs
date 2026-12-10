@@ -525,6 +525,10 @@ struct Requested<'a> {
     /// The pattern the request matches every reached state against (k-rust `match_states`),
     /// when the caller asks for state matches ([`ExecutionAdapter::execute_result_probed`]).
     matching: Option<&'a StateMatchRequest>,
+    /// Whether the request collects agreement pruning's telemetry (k-rust
+    /// `collect_prune_telemetry`), when `run.bindings` asks for the fired instances' records and
+    /// the tables ask for it ([`DefinitionTables::with_prune_telemetry`]).
+    prune_telemetry: bool,
 }
 
 impl Requested<'static> {
@@ -540,6 +544,7 @@ impl Requested<'static> {
             bindings: None,
             depth: None,
             matching: None,
+            prune_telemetry: false,
         }
     }
 }
@@ -644,6 +649,10 @@ pub struct RunCoverage {
     /// Non-constructor symbols whose `total`/`functional` definedness/one-value claim the run
     /// relied on (or that appeared irreducible in final leaves).
     pub definedness_trusted: BTreeSet<String>,
+    /// Whether the run collected agreement pruning's telemetry and it is complete (k-rust
+    /// `coverage.pruneTelemetry`): only then do `tie_matched` and `definedness_trusted` say what
+    /// the run relied on.
+    pub prune_telemetry: bool,
 }
 
 impl RunCoverage {
@@ -671,6 +680,7 @@ impl RunCoverage {
                 .collect(),
             tie_matched: output.tie_matched.into_iter().collect(),
             definedness_trusted: output.definedness_trusted.into_iter().collect(),
+            prune_telemetry: output.prune_telemetry,
         }
     }
 }
@@ -2406,6 +2416,7 @@ fn request(
         bindings,
         depth,
         matching,
+        prune_telemetry,
         ..
     } = requested;
     ExecuteRequest {
@@ -2438,6 +2449,10 @@ fn request(
         cancelled_result: CancelledResultOutput::Error,
         match_states: matching.cloned(),
         collect_committed: true,
+        // Agreement pruning's telemetry, on a baseline's run that records coverage for a flow
+        // that prunes ([`DefinitionTables::with_prune_telemetry`]); off, the run is the run
+        // without it.
+        collect_prune_telemetry: prune_telemetry,
         collect_windows: depth,
         // The adapter's mode, [`READING_MODE`] for every run kink judges or stores: a step on a
         // decided parameter takes its default or policy pick and records it on the path, and one
@@ -2588,6 +2603,7 @@ pub struct DefinitionTables {
     built: Option<BuiltTables>,
     bindings: Option<BindingCollection>,
     depth: Option<NonZeroUsize>,
+    prune_telemetry: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -2606,6 +2622,7 @@ impl DefinitionTables {
             built: None,
             bindings: None,
             depth: None,
+            prune_telemetry: false,
         }
     }
 
@@ -2628,6 +2645,15 @@ impl DefinitionTables {
         self
     }
 
+    /// These tables with a result run that asks for bindings also collecting agreement pruning's
+    /// telemetry when `on` (k-rust `collect_prune_telemetry`, [`RunCoverage::prune_telemetry`]).
+    /// A run that does not collect it is the run that existed before it did.
+    #[must_use]
+    pub const fn with_prune_telemetry(mut self, on: bool) -> Self {
+        self.prune_telemetry = on;
+        self
+    }
+
     /// The tables of `backend`'s definition, built on the first call, with the binding
     /// collection and the depth these tables hold.
     fn of(
@@ -2638,6 +2664,7 @@ impl DefinitionTables {
             &BuiltTables,
             Option<&BindingCollection>,
             Option<NonZeroUsize>,
+            bool,
         ),
         ExecutionAdapterFailure,
     > {
@@ -2655,6 +2682,7 @@ impl DefinitionTables {
             self.built.as_ref().expect("built above"),
             self.bindings.as_ref(),
             self.depth,
+            self.prune_telemetry,
         ))
     }
 }
@@ -2954,7 +2982,7 @@ impl ExecutionAdapter {
             return unmarked(Err(failure));
         }
         let condition = condition.filter(|_| !stop.is_none());
-        let (built, bindings, depth) = match tables.of(backend) {
+        let (built, bindings, depth, prune_telemetry) = match tables.of(backend) {
             Ok(tables) => tables,
             Err(failure) => return unmarked(Err(failure)),
         };
@@ -2970,6 +2998,7 @@ impl ExecutionAdapter {
             bindings: bindings.filter(|_| run.bindings),
             depth: depth.filter(|_| run.bindings),
             matching,
+            prune_telemetry: prune_telemetry && run.bindings,
         };
         let checked = stops_listed(requested, backend.capabilities())
             .and_then(|()| guards_order_free(requested, backend.capabilities()))
@@ -5659,6 +5688,7 @@ mod tests {
                         bindings: None,
                         depth: None,
                         matching: None,
+                        prune_telemetry: false,
                     },
                     READING_MODE,
                     Vec::new(),
@@ -5728,6 +5758,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            prune_telemetry: false,
         };
         assert_eq!(stops_listed(requested(&NO_STOP_RULES, 1), listing), Ok(()));
         assert_eq!(stops_listed(requested(&stop, 1), listing), Ok(()));
@@ -5815,6 +5846,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            prune_telemetry: false,
         };
         assert_eq!(guards_order_free(requested(Some(&axioms)), listing), Ok(()));
         for capabilities in [listing, tried_only, guardless] {
@@ -5913,6 +5945,7 @@ mod tests {
                     bindings: None,
                     depth: None,
                     matching: None,
+                    prune_telemetry: false,
                 },
                 vec![LeafFeasibility::Syntactic],
                 &BTreeSet::new(),
@@ -6245,6 +6278,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            prune_telemetry: false,
         };
         for halt in [HaltClass::CutPoint, HaltClass::Stuck] {
             for request in [requested(&NO_STOP_RULES, 3), requested(&stop, 1)] {
@@ -6806,6 +6840,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            prune_telemetry: false,
         };
         for halt in [HaltClass::ProbeDifference, HaltClass::ProbeDone] {
             assert!(halt.is_probe());
@@ -7022,6 +7057,7 @@ mod tests {
                             bindings: None,
                             depth: None,
                             matching: None,
+                            prune_telemetry: false,
                         };
                         assert_eq!(
                             format!(

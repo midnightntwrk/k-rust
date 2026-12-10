@@ -73,6 +73,20 @@ pub fn run_front(
         }
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
+    // `--prune` decides, for this command, what `[run] prune` does: also whether its baseline
+    // runs collect agreement pruning's telemetry and which stored records answer it
+    // (`results::record_holds_prune_telemetry`).
+    let overridden;
+    let manifest = match options.prune {
+        Some(prune) if prune != manifest.run_prune => {
+            overridden = FlowManifest {
+                run_prune: prune,
+                ..manifest.clone()
+            };
+            &overridden
+        }
+        _ => manifest,
+    };
     run_stored(manifest, list, options, mode, front, true)
 }
 

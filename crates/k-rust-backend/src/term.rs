@@ -2312,7 +2312,7 @@ impl Symbol {
     /// one-value claim (`total` / `functional`). No-op for constructors or outside coverage.
     #[inline]
     pub(crate) fn note_definedness_trusted(&self) {
-        if !self.attributes.is_constructed() && crate::coverage::collecting_any() {
+        if !self.attributes.is_constructed() && crate::coverage::collecting_telemetry() {
             crate::coverage::note_definedness_trusted(self.name.as_ref());
         }
     }
@@ -4591,7 +4591,7 @@ impl Term {
         let attributes = self.attributes();
         if attributes.ceil_free
             && attributes.ceil_free_uses_computed
-            && crate::coverage::collecting_any()
+            && crate::coverage::collecting_telemetry()
         {
             self.note_ceil_free_trusted();
         }
@@ -4843,7 +4843,7 @@ impl Term {
                         && rest.as_ref().is_none_or(|(middle, tails)| {
                             defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
                         });
-                    if ok && crate::coverage::collecting_any() {
+                    if ok && crate::coverage::collecting_telemetry() {
                         if heads.summary().extra.has_ceil_free_uses_computed() {
                             for item in heads.iter() {
                                 item.note_ceil_free_trusted();
@@ -4871,7 +4871,7 @@ impl Term {
                             .lacking(Flag::CeilFree)
                             .all(|(key, value)| defined(key) && defined(value));
                     if ok
-                        && crate::coverage::collecting_any()
+                        && crate::coverage::collecting_telemetry()
                         && summary.extra.has_ceil_free_uses_computed()
                     {
                         for (key, value) in entries.iter() {
@@ -4891,7 +4891,7 @@ impl Term {
                                 && !summary.extra.holds_hookless_key()))
                         && elements.lacking(Flag::CeilFree).all(defined);
                     if ok
-                        && crate::coverage::collecting_any()
+                        && crate::coverage::collecting_telemetry()
                         && summary.extra.has_ceil_free_uses_computed()
                     {
                         for item in elements.iter() {
@@ -4949,7 +4949,7 @@ impl Term {
                             && rest.as_ref().is_none_or(|(middle, tails)| {
                                 defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
                             });
-                        if ok && crate::coverage::collecting_any() {
+                        if ok && crate::coverage::collecting_telemetry() {
                             if heads.summary().extra.has_ceil_free_uses_computed() {
                                 for item in heads.iter() {
                                     item.note_ceil_free_trusted();
@@ -4976,7 +4976,7 @@ impl Term {
                                 .lacking(Flag::CeilFree)
                                 .all(|(key, value)| defined(key) && defined(value));
                         if ok
-                            && crate::coverage::collecting_any()
+                            && crate::coverage::collecting_telemetry()
                             && summary.extra.has_ceil_free_uses_computed()
                         {
                             for (key, value) in entries.iter() {
@@ -4995,7 +4995,7 @@ impl Term {
                                     && !summary.extra.holds_reading_pair_key()))
                             && elements.lacking(Flag::CeilFree).all(defined);
                         if ok
-                            && crate::coverage::collecting_any()
+                            && crate::coverage::collecting_telemetry()
                             && summary.extra.has_ceil_free_uses_computed()
                         {
                             for item in elements.iter() {
@@ -5361,7 +5361,7 @@ pub(crate) fn children_lacking(kind: &TermKind, flag: Flag) -> Vec<&Term> {
         if flag.holds_of(term) {
             if flag == Flag::CeilFree
                 && term.attributes().ceil_free_uses_computed
-                && crate::coverage::collecting_any()
+                && crate::coverage::collecting_telemetry()
             {
                 term.note_ceil_free_trusted();
             }

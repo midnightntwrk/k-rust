@@ -776,7 +776,7 @@ impl SiblingKey {
             stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
             suspended: crate::path_facts::suspended(),
             answers: crate::open_point::answer_scope(),
-            collecting_coverage: crate::coverage::collecting_any(),
+            collecting_coverage: crate::coverage::collecting_telemetry(),
         })
     }
 }

@@ -213,6 +213,7 @@ fn complete_coverage() -> TestCoverage {
         tie_matched_unmapped: BTreeSet::new(),
         definedness_trusted: BTreeSet::new(),
         has_short_circuit_readings: false,
+        prune_telemetry: false,
     }
 }
 fn assert_global(validator: &NativeValidator, patch: &Patch, row: &str) {

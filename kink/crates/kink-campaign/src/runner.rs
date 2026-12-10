@@ -1815,6 +1815,10 @@ pub struct BaselineSession<'v> {
     /// The load exclusions every stored run of this session's loads shares
     /// ([`Self::shared_load`]): the facts of one definition, stored once, not once per run.
     load: Option<Arc<DefinitionExclusions>>,
+    /// Whether every baseline result run of the session's calls that collects bindings also
+    /// collects agreement pruning's telemetry ([`Self::with_prune_telemetry`]); false: none
+    /// does, and each is the run without it.
+    prune_telemetry: bool,
 }
 
 /// Mutant runs made on another session (kink-flow `run --jobs`: a worker thread's fork of the
@@ -2073,6 +2077,7 @@ impl<'v> BaselineSession<'v> {
             mutants: MutantRuns::default(),
             slim: false,
             load: None,
+            prune_telemetry: false,
         }
     }
 
@@ -2148,6 +2153,7 @@ impl<'v> BaselineSession<'v> {
             },
             slim: self.slim,
             load: self.load.clone(),
+            prune_telemetry: self.prune_telemetry,
         }
     }
 
@@ -2322,6 +2328,16 @@ impl<'v> BaselineSession<'v> {
     #[must_use]
     pub const fn with_depth(mut self, depth: std::num::NonZeroUsize) -> Self {
         self.depth = depth;
+        self
+    }
+
+    /// The session, every baseline result run of its calls that collects bindings
+    /// ([`Self::with_bindings`]) also collecting agreement pruning's telemetry when `on`
+    /// (kink-native `DefinitionTables::with_prune_telemetry`): kink-flow's runs under `[run]
+    /// prune`, whose records pruning reads. Off, each run is the run without it.
+    #[must_use]
+    pub const fn with_prune_telemetry(mut self, on: bool) -> Self {
+        self.prune_telemetry = on;
         self
     }
 
@@ -3257,7 +3273,8 @@ fn prepare_call_inner(
     if let Some(bindings) = &session.bindings {
         runtime.tables = DefinitionTables::new()
             .with_bindings(bindings.clone())
-            .with_depth(session.depth);
+            .with_depth(session.depth)
+            .with_prune_telemetry(session.prune_telemetry);
     }
     runtime.modality = options.run.result_modality;
     runtime.baseline_max_work = options.run.baseline_max_work;

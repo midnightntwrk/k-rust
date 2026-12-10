@@ -181,6 +181,9 @@ kind = "accepts"
 # host's overflow value too, so its host read is no free choice.
 [run]
 determinacy = true
+# Agreement pruning (kink-flow's README, "Agreement pruning") is off here: the layer-5 campaign runs
+# exactly the semantics it was measured under, and on this corpus pruning skips almost no run.
+prune = false
 
 # Owed values (kink-flow's README, "Owed values"; DECISIONS.md, "Mutation kills on owed values" (Q30)
 # and "Argued value end"): inside the boundary, a program whose default run's argued end is a value

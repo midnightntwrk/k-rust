@@ -448,6 +448,11 @@ fn collecting() -> ExecutionOptions {
     }
 }
 
+/// [`collect`] under agreement pruning's telemetry (`coverage::with_prune_telemetry`).
+fn collect_telemetry<T>(action: impl FnOnce() -> T) -> (T, RunCoverage) {
+    crate::coverage::with_prune_telemetry(true, || collect(action))
+}
+
 fn ids(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -2618,7 +2623,7 @@ fn collect_tie_captures_speculative_axioms_and_definedness_without_polluting_app
         collect_tie, note_applied, note_definedness_trusted, note_matched, note_tie_matched,
     };
 
-    let ((), cov) = collect(|| {
+    let ((), cov) = collect_telemetry(|| {
         note_applied("main_eq");
         let ((), tie_ids, def_syms) = collect_tie(|| {
             note_matched("cond_sibling");
@@ -2640,7 +2645,7 @@ fn collect_tie_captures_speculative_axioms_and_definedness_without_polluting_app
     assert_eq!(cov.definedness_trusted, ids(&["LbltotalFn"]));
 
     // Calling `collect_tie` inside an outer `suspend` collects nothing.
-    let ((), outer) = collect(|| {
+    let ((), outer) = collect_telemetry(|| {
         suspend(|| {
             let ((), tie_ids, def_syms) = collect_tie(|| {
                 note_applied("hidden");
@@ -2652,6 +2657,57 @@ fn collect_tie_captures_speculative_axioms_and_definedness_without_polluting_app
     });
     assert!(outer.tie_matched.is_empty());
     assert!(outer.definedness_trusted.is_empty());
+    // Without the telemetry the speculative check is suspended, as before the telemetry existed:
+    // nothing it reports reaches the collection, and it captures nothing.
+    let ((), plain) = collect(|| {
+        let ((), tie_ids, def_syms) = collect_tie(|| {
+            note_matched("cond_sibling");
+            note_applied("uncond_sibling");
+            note_definedness_trusted("LbltotalFn");
+        });
+        assert!(tie_ids.is_empty());
+        assert!(def_syms.is_empty());
+        note_tie_matched("direct_tie");
+        note_definedness_trusted("LbldirectSym");
+    });
+    assert!(plain.applied.is_empty(), "{plain:?}");
+    assert!(plain.matched.is_empty(), "{plain:?}");
+    assert!(plain.tie_matched.is_empty(), "{plain:?}");
+    assert!(plain.definedness_trusted.is_empty(), "{plain:?}");
+}
+
+/// A solver keeps its prelude's telemetry only when built under it; one built without it,
+/// answering a collection under the telemetry, marks that telemetry incomplete, so no prune rests
+/// on it.
+#[cfg(feature = "z3")]
+#[test]
+fn a_solver_built_without_prelude_telemetry_marks_a_telemetry_run_incomplete() {
+    use crate::coverage::{telemetry_complete, with_prune_telemetry};
+    let source = r#"
+        []
+        module TEST
+            sort S{} []
+            symbol a{}() : S{} [constructor{}(), functional{}()]
+        endmodule []
+    "#;
+    let parsed = parse_definition(source).unwrap();
+    let def = BackendDefinition::internalize(&parsed, "TEST").unwrap();
+    let plain = crate::smt::Z3Solver::new(&def).expect("Z3 should initialize");
+    assert!(!plain.has_prelude_telemetry());
+    let built = with_prune_telemetry(true, || crate::smt::Z3Solver::new(&def))
+        .expect("Z3 should initialize");
+    assert!(built.has_prelude_telemetry());
+    let complete = |solver: &crate::smt::Z3Solver| {
+        with_prune_telemetry(true, || {
+            let ((), _) = collect(|| solver.note_prelude_telemetry());
+            telemetry_complete()
+        })
+    };
+    assert!(!complete(&plain));
+    assert!(complete(&built));
+    // Outside the telemetry, the solver's answers note nothing either way.
+    let ((), untold) = collect(|| plain.note_prelude_telemetry());
+    assert!(untold.tie_matched.is_empty());
 }
 
 /// `Term::ceil_free()` records non-constructor `total`/`functional` symbols into
@@ -2681,19 +2737,27 @@ fn definedness_trusted_captures_total_functions_and_final_leaf_non_constructors(
     let total_a = def
         .internalize_pattern(&parse_pattern("totalFn{}(a{}())").unwrap(), &[])
         .unwrap();
-    let ((), cov_ctor) = collect(|| {
+    let ((), cov_ctor) = collect_telemetry(|| {
         assert!(a.term.ceil_free());
     });
     assert!(cov_ctor.definedness_trusted.is_empty());
-    let ((), cov_total) = collect(|| {
+    let ((), cov_total) = collect_telemetry(|| {
         assert!(total_a.term.ceil_free());
     });
     assert_eq!(cov_total.definedness_trusted, ids(&["totalFn"]));
 
     // Executing `a()` -> `partialFn(a())` leaves irreducible non-constructor `partialFn` in the
     // final leaf, which must be recorded in `definedness_trusted`.
-    let result = execute(&def, a, collecting());
+    let result = execute(
+        &def,
+        a.clone(),
+        ExecutionOptions {
+            collect_prune_telemetry: true,
+            ..collecting()
+        },
+    );
     let cov = result.coverage.expect("coverage collected");
+    assert!(cov.prune_telemetry, "the run asked for the telemetry");
     assert!(
         cov.definedness_trusted.contains("partialFn"),
         "expected partialFn in definedness_trusted, got {:?}",
@@ -2704,6 +2768,13 @@ fn definedness_trusted_captures_total_functions_and_final_leaf_non_constructors(
         "pure constructor `a` should not be in definedness_trusted: {:?}",
         cov.definedness_trusted
     );
+
+    // A run that does not ask records none of it, and says so.
+    let plain = execute(&def, a, collecting());
+    let plain = plain.coverage.expect("coverage collected");
+    assert!(!plain.prune_telemetry);
+    assert!(plain.definedness_trusted.is_empty(), "{plain:?}");
+    assert!(plain.tie_matched.is_empty(), "{plain:?}");
 }
 
 #[test]
@@ -2714,7 +2785,7 @@ fn telemetry_capture_isolates_suspend_and_lacking_ceil_free_records_definedness(
 
     // 1. TelemetryCapture mirrors tie_matched and definedness_trusted alongside the outer sink
     //    and isolates across `suspend`.
-    let (captured, outer) = collect(|| {
+    let (captured, outer) = collect_telemetry(|| {
         let cap = TelemetryCapture::start();
         note_tie_matched("ax-outer");
         note_definedness_trusted("fnA");
@@ -2755,7 +2826,7 @@ fn telemetry_capture_isolates_suspend_and_lacking_ceil_free_records_definedness(
         .internalize_pattern(&parse_pattern("pair{}(a{}(), totalFn{}(a{}()))").unwrap(), &[])
         .unwrap()
         .term;
-    let (lacking_empty, cov_lacking) = collect(|| {
+    let (lacking_empty, cov_lacking) = collect_telemetry(|| {
         crate::term::children_lacking(pair_term.kind(), crate::term::items::Flag::CeilFree)
             .is_empty()
     });
@@ -2775,7 +2846,7 @@ fn telemetry_log_marker_fails_closed_preserves_boundary_and_receives_batch_repla
         telemetry_since,
     };
 
-    let ((), cov) = collect(|| {
+    let ((), cov) = collect_telemetry(|| {
         // 1. P3-C1: Before `telemetry_log_enter`, `telemetry_marker` must fail closed (`open = false`)
         //    so an `UnspecifiedValues` record begun outside the log scope is never served under
         //    active coverage.

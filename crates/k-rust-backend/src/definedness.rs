@@ -13413,7 +13413,7 @@ pub(crate) mod pair_cache {
         let scope = crate::open_point::answer_scope();
         let outside = crate::open_point::outside_scopes_collected();
         let memo = term.pair_memo();
-        let collecting = crate::coverage::collecting_any();
+        let collecting = crate::coverage::collecting_telemetry();
         let found = memo.0.lock().ok().and_then(|entries| {
             entries
                 .iter()

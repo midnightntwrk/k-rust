@@ -451,6 +451,11 @@ pub struct Z3Solver {
     /// drops axioms or `total`/`functional` symbols that Z3 answers depend on.
     prelude_tie_matched: Arc<[String]>,
     prelude_definedness_trusted: Arc<[String]>,
+    /// Whether the prelude was built under agreement pruning's telemetry
+    /// (`coverage::with_prune_telemetry`), so that the two sets above are what building it
+    /// consulted. A solver built without it holds them empty, and an answer it gives to a run
+    /// that collects the telemetry marks that telemetry incomplete.
+    prelude_telemetry: bool,
     options: Z3Options,
     /// The kinds the definition gives `SortInt` and `SortBool`, with which a model's values of
     /// those sorts are built; a sort the definition gives no kind has no values to build.
@@ -593,13 +598,20 @@ impl Z3Solver {
         options: Z3Options,
         prelude: Option<&str>,
     ) -> Result<Self, SmtError> {
+        let build = || match prelude {
+            Some(prelude) => SmtPrelude::scoped_with_prelude(definition, prelude),
+            None => SmtPrelude::scoped(definition),
+        };
+        // Built under agreement pruning's telemetry, the prelude is built in a collection of its
+        // own, which records what it consulted; otherwise it is built as it is used, in whatever
+        // collection is open.
+        let prelude_telemetry = crate::coverage::prune_telemetry_asked();
         let ((prelude, prelude_cov), prelude_hooks) = crate::provided_hooks::capture(|| {
-            crate::coverage::suspend(|| {
-                crate::coverage::collect(|| match prelude {
-                    Some(prelude) => SmtPrelude::scoped_with_prelude(definition, prelude),
-                    None => SmtPrelude::scoped(definition),
-                })
-            })
+            if prelude_telemetry {
+                crate::coverage::suspend(|| crate::coverage::collect(build))
+            } else {
+                (build(), crate::coverage::RunCoverage::default())
+            }
         });
         let prelude = prelude?;
         let prelude_tie_for = |p: &SmtPrelude| -> Arc<[String]> {
@@ -631,6 +643,7 @@ impl Z3Solver {
             prelude_hooks: Arc::new(prelude_hooks),
             prelude_tie_matched: default_tie,
             prelude_definedness_trusted: prelude_def,
+            prelude_telemetry,
             options,
             model_kinds: ModelKinds {
                 int: definition.domain_kind(&Sort::builtin(BuiltinSort::Int)),
@@ -672,6 +685,28 @@ impl Z3Solver {
             }));
         }
         Ok(solver)
+    }
+
+    /// Whether the prelude was built under agreement pruning's telemetry, which a run that
+    /// collects it needs (`coverage::with_prune_telemetry`).
+    #[must_use]
+    pub fn has_prelude_telemetry(&self) -> bool {
+        self.prelude_telemetry
+    }
+
+    /// Note, to a run that collects agreement pruning's telemetry, what building the prelude
+    /// consulted, which every answer reads; or, for a prelude built without it, that the run's
+    /// telemetry is incomplete.
+    pub(crate) fn note_prelude_telemetry(&self) {
+        if !crate::coverage::collecting_telemetry() {
+            return;
+        }
+        if self.prelude_telemetry {
+            crate::coverage::note_tie_matched_many(&self.prelude_tie_matched);
+            crate::coverage::note_definedness_trusted_many(&self.prelude_definedness_trusted);
+        } else {
+            crate::coverage::note_telemetry_incomplete();
+        }
     }
 
     /// The solver of this handle whose prelude the innermost reading scope uses
@@ -1333,7 +1368,7 @@ impl Z3Solver {
             return Ok(Ok(Validity::Valid));
         }
         let inputs = typed_cache::Query::new(true, known, substitution, checked);
-        if !crate::coverage::collecting_any()
+        if !crate::coverage::collecting_telemetry()
             && let Some(typed_cache::Answer::Validity(answer)) = self.typed_answer(&inputs)?
         {
             return Ok(Ok(answer));
@@ -1518,8 +1553,7 @@ impl SmtSolver for Z3Solver {
     ) -> Stoppable<Result<Satisfiability, SmtError>> {
         let solver = self.in_scope();
         crate::provided_hooks::replay(&solver.prelude_hooks);
-        crate::coverage::note_tie_matched_many(&solver.prelude_tie_matched);
-        crate::coverage::note_definedness_trusted_many(&solver.prelude_definedness_trusted);
+        solver.note_prelude_telemetry();
         stop::as_one_poll(|| solver.is_sat_uncounted(predicates, substitution))
     }
 
@@ -1531,16 +1565,14 @@ impl SmtSolver for Z3Solver {
     ) -> Stoppable<Result<Validity, SmtError>> {
         let solver = self.in_scope();
         crate::provided_hooks::replay(&solver.prelude_hooks);
-        crate::coverage::note_tie_matched_many(&solver.prelude_tie_matched);
-        crate::coverage::note_definedness_trusted_many(&solver.prelude_definedness_trusted);
+        solver.note_prelude_telemetry();
         stop::as_one_poll(|| solver.check_predicates_inner(known, substitution, checked, true))
     }
 
     fn get_model(&self, query: &ModelQuery<'_>) -> Stoppable<Result<ModelResult, SmtError>> {
         let solver = self.in_scope();
         crate::provided_hooks::replay(&solver.prelude_hooks);
-        crate::coverage::note_tie_matched_many(&solver.prelude_tie_matched);
-        crate::coverage::note_definedness_trusted_many(&solver.prelude_definedness_trusted);
+        solver.note_prelude_telemetry();
         stop::as_one_poll(|| solver.get_model_uncounted(query))
     }
 
@@ -1565,7 +1597,7 @@ impl Z3Solver {
             return Err(self.prelude_stop(failure));
         }
         let inputs = typed_cache::Query::new(false, predicates, substitution, &[]);
-        if !crate::coverage::collecting_any()
+        if !crate::coverage::collecting_telemetry()
             && let Some(typed_cache::Answer::Sat(answer)) = self.typed_answer(&inputs)?
         {
             return Ok(Ok(answer));

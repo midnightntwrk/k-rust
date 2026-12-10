@@ -3404,7 +3404,7 @@ impl MemoVerdict {
     fn replays_in_full(&self) -> bool {
         (self.collected || !diagnostic::collecting())
             && (self.facts_open || !crate::path_facts::is_open())
-            && (self.coverage_open || !crate::coverage::collecting_any())
+            && (self.coverage_open || !crate::coverage::collecting_telemetry())
     }
 }
 
@@ -5708,18 +5708,26 @@ fn uncomputed_reason(
 /// Whether the definition has function or simplification equations for `term`'s head.
 fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
     let index = term_index(term);
-    for theory in [
-        definition.function_theory(),
-        definition.simplification_theory(),
-    ] {
-        if let Some(groups) = theory.get(&index)
-            && let Some(rule) = groups.values().flatten().next()
-        {
-            crate::coverage::note_tie_matched(&rule.attributes.unique_id);
-            return true;
+    let found = definition.function_theory().contains_key(&index)
+        || definition.simplification_theory().contains_key(&index);
+    // The answer rests on the head's equations being there: a run that collects agreement
+    // pruning's telemetry notes one of them as consulted, so that an edit that removes them
+    // all is seen (`coverage::RunCoverage::tie_matched`).
+    if found && crate::coverage::collecting_telemetry() {
+        for theory in [
+            definition.function_theory(),
+            definition.simplification_theory(),
+        ] {
+            if let Some(rule) = theory
+                .get(&index)
+                .and_then(|groups| groups.values().flatten().next())
+            {
+                crate::coverage::note_tie_matched(&rule.attributes.unique_id);
+                break;
+            }
         }
     }
-    false
+    found
 }
 
 /// Whether a hook reads `argument` as a value: a constructor-like term, or a ground range map's
@@ -12326,7 +12334,7 @@ impl Record {
             crate::evaluation::current(),
             "a record of an Unspecified evaluation is looked up in another mode than its own"
         );
-        if (!self.coverage_open && crate::coverage::collecting_any())
+        if (!self.coverage_open && crate::coverage::collecting_telemetry())
             || self.options != given.options
             || self.solver != solver_address(given.solver)
             || (self.reads.console && self.console != given.console)
@@ -18423,11 +18431,8 @@ mod condition_memo_tests {
 
     /// The guard outcomes a run collects (`coverage::guards`) count an equation's entry whose
     /// verdict the memo serves: the entry is folded before the memo is probed. `g`'s condition,
-    /// decided with no coverage collection open, holds none of the telemetry a collection reads
-    /// (`tie_matched`, `definedness_trusted`), so inside one it is decided again rather than
-    /// served (`MemoVerdict::replays_in_full`), and its guard is collected from that decision;
-    /// decided there, it is served inside the next collection and reported there with the served
-    /// verdict (undecided) and its atom's outcome.
+    /// decided with no coverage collection open and served inside one, is reported there with
+    /// the served verdict (undecided) and its atom's outcome.
     #[test]
     fn a_served_verdict_still_enters_the_collected_guard() {
         use crate::coverage::{GuardCollection, GuardOutcome, NodeOutcome};
@@ -18439,49 +18444,36 @@ mod condition_memo_tests {
         let scope = condition_memo_scope(&solver);
         let first = simplified(&definition, G, &solver, &scope, true);
         assert_eq!(first.served, 0, "{first:?}");
-        let collected = || {
-            crate::coverage::collect_recording(
-                false,
-                false,
-                false,
-                None,
-                Some(GuardCollection::new(["g-guarded"])),
-                || simplified(&definition, G, &solver, &scope, true),
-            )
-        };
-        let undecided_guard = |coverage: crate::coverage::RunCoverage| {
-            let guards = coverage.guards.expect("the collection named guards");
-            let guard = guards
+        let (again, coverage) = crate::coverage::collect_recording(
+            false,
+            false,
+            false,
+            None,
+            Some(GuardCollection::new(["g-guarded"])),
+            || simplified(&definition, G, &solver, &scope, true),
+        );
+        assert!(again.served > 0, "{again:?}");
+        let guards = coverage.guards.expect("the collection named guards");
+        let guard = guards
+            .iter()
+            .find(|guard| guard.axiom == "g-guarded")
+            .unwrap_or_else(|| panic!("the served entry is collected: {guards:?}"));
+        assert!(
+            guard
+                .outcomes
                 .iter()
-                .find(|guard| guard.axiom == "g-guarded")
-                .unwrap_or_else(|| panic!("the entry is collected: {guards:?}"))
-                .clone();
-            assert!(
-                guard
-                    .outcomes
+                .all(|outcome| matches!(outcome, GuardOutcome::Undecided(_)))
+                && !guard.outcomes.is_empty(),
+            "{guard:?}"
+        );
+        assert!(
+            guard.nodes.iter().any(|node| node.shape.is_atom()
+                && node
+                    .reached
                     .iter()
-                    .all(|outcome| matches!(outcome, GuardOutcome::Undecided(_)))
-                    && !guard.outcomes.is_empty(),
-                "{guard:?}"
-            );
-            assert!(
-                guard.nodes.iter().any(|node| node.shape.is_atom()
-                    && node
-                        .reached
-                        .iter()
-                        .any(|outcome| matches!(outcome, NodeOutcome::Undecided(_)))),
-                "{guard:?}"
-            );
-        };
-        // Decided with no collection open: decided again inside one.
-        let (again, coverage) = collected();
-        assert_eq!(again.served, 0, "{again:?}");
-        undecided_guard(coverage);
-        // Decided inside a collection: served inside the next.
-        let (served, coverage) = collected();
-        assert!(served.served > 0, "{served:?}");
-        assert_eq!(served.term, first.term);
-        undecided_guard(coverage);
+                    .any(|outcome| matches!(outcome, NodeOutcome::Undecided(_)))),
+            "{guard:?}"
+        );
     }
 
     /// The equations a served condition verdict's decision applied record their bindings as

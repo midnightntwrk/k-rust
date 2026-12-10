@@ -256,6 +256,7 @@ fn execute_counted(
     let collect_guards = options.collect_guards.clone();
     let collect_bindings = options.collect_bindings.clone();
     let collect_committed = options.collect_committed;
+    let collect_prune_telemetry = options.collect_prune_telemetry;
     let spread = SpreadFacts::of(&options);
     // The condition's refusal, which fails the run: its leaves are no result.
     let refused = std::cell::RefCell::new(None);
@@ -329,22 +330,30 @@ fn execute_counted(
     }
     // The definition is selected and internalized before this call, so the collection holds
     // what the run applied and nothing a module's construction did (`crate::coverage`).
-    let ((mut result, status), mut coverage) = crate::coverage::collect_all(
-        collect_offered,
-        collect_counts,
-        collect_committed,
-        collect_conditions,
-        collect_guards,
-        collect_bindings,
-        run,
-    );
+    // Agreement pruning's telemetry is collected only by a run that asks for it, and is
+    // complete only where nothing the run relied on lacked it (`coverage::telemetry_complete`).
+    let (((mut result, status), mut coverage), telemetry_complete) =
+        crate::coverage::with_prune_telemetry(collect_prune_telemetry, || {
+            let collected = crate::coverage::collect_all(
+                collect_offered,
+                collect_counts,
+                collect_committed,
+                collect_conditions,
+                collect_guards,
+                collect_bindings,
+                run,
+            );
+            (collected, crate::coverage::telemetry_complete())
+        });
+    coverage.prune_telemetry = collect_prune_telemetry && telemetry_complete;
     if let Some(refusal) = refused.into_inner() {
         return Err(refusal);
     }
     coverage.windows = windows.into_inner();
     // Walk every final leaf's term and path constraints (deduplicated by DAG node address) to
-    // record all irreducible non-constructor symbols into `definedness_trusted`.
-    {
+    // record all irreducible non-constructor symbols into `definedness_trusted`, for a run that
+    // asked for that telemetry.
+    if collect_prune_telemetry {
         let mut visited = rustc_hash::FxHashSet::default();
         let mut record_term = |root: &crate::term::Term| {
             let mut stack = vec![root];
