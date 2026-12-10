@@ -25,8 +25,17 @@ b is final (kk:t06-final-configuration): r's left side holds no element of b's s
 valuation, a and b being stated apart.
 The end: {Lblb{}()}. Before SETVARSLICE kore.k answered the construct ticket KK-SETVAR here (it read
 element variables only); the mutation t411-outside-step-taken, r no rule of the step, ends {a}.
+The strict end (N1C, 2026-12-10; the strict block takes no pick, ENDCHECK, 2026-12-05). Under t411's
+reading outside-step r is no rule of K's step, so the step gives a no successor, while r still holds
+as an axiom and requires a's element, met with {a's element}, to have a successor in b: no step
+relation meets both, and the text has no model (row rewrite-free-set-variable's reason). That end is
+not {b}, so the strict end is open on kk:t411-rewrite-free-set-variable, and {b} is the
+[default_end] under the registry's decided reading model-condition (row rewrite-free-set-variable).
 '''
 
 [[end]]
-defaults = {rewrite-free-set-variable = "model-condition"}
+open = "kk:t411-rewrite-free-set-variable"
+
+[default_end]
+defaults = { rewrite-free-set-variable = "model-condition" }
 finals = ["Lblb{}()"]

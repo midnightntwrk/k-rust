@@ -1,0 +1,62 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5731-n1c-t529-string2token-inside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N1C (2026-12-10): c1261-str2tok-t529-hooked-values's conversion into Int, K-shaped, so that a program
+#   inside the boundary witnesses kk:t529-string2token-hooked-sort's decision (c1261's text is unmarked).
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms, and
+#   the functional axiom of the total function s2n); the derivation below uses the hand-written
+#   sentences and those axioms.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N declared with
+#   hasDomainValues{}() and hook{}("INT.Int"), a token sort with a hook (kk:t529-string2token-hooked-sort
+#   (1)); s2n declared with hook{}("STRING.string2token") at (T) : N, function{}() and total{}(), with
+#   the functional axiom kompile writes for a symbol declared total; constructors go and c of two
+#   arguments at N; and the rewrite axiom go => c(s2n("07"), s2n("abc")), each argument a \dv of T. The
+#   run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The hook. kk:t405-hook-attribute (A) gives STRING.string2token at any token sort, a sort with a hook
+#   among them (t529 (2)): the token of the sort whose text is the string, with no parsing or validation
+#   (user_manual.md:634-635; kk:t528-string2token (2), (3)). s2n's functional axiom states exactly one
+#   value at every string (user_manual.md:546-551; kk:t296-total-silent-hook (1)).
+#   At a literal. 07 is a string of Int's token syntax r"[\+\-]?[0-9]+" (domains.md:1215): the token of
+#   that text is a literal, which denotes the element it writes (kk:t405-hook-attribute D), under every
+#   reading of t529 ((3)). So s2n("07") is 7, written \dv{N}("7"), the one spelling of the integer.
+#   Off the literals. abc is no string of Int's token syntax: t529 (4)'s point, its readings
+#   unnamed-element (one element of the sort that no sentence names), no-model (the token of that text
+#   is no element of the sort, while the production is total: no model) and rest (per interpretation,
+#   either). The registry decides it, row string-to-token-no-element, default unnamed-element: s2n("abc")
+#   is one integer no sentence names, the application itself an unnamed value
+#   (kk:t14-total-no-equation's shape).
+#   The end. go's rule has no requires and no competitor; go steps to c(7, s2n("abc")), a c-term no rule
+#   rewrites, final (kk:t06-final-configuration): a final holding an application whose value the text
+#   names none of is a complete answer (../SCHEMA.md 2.3).
+#   The strict end. Under no-model the text has no model, an end other than the finals above; under
+#   rest the text holds only what holds under both, so neither that finals list nor no model is the
+#   end in every model of the text. t529's readings move the end, so it is open on
+#   kk:t529-string2token-hooked-sort. Mutations t529-no-model-taken and t529-rest-taken take those
+#   readings.
+#   The count of the c-term (T400-END). kk:t400-ctor-functional's reader's test ([ruling.kore] (3))
+#   selects c, a symbol sentence at a sort other than SortK{} with none of the attributes it excludes,
+#   and c carries functional{}() and injective{}() (K-shaped). Under t400's one-value (row
+#   constructor-term-value-count) c's written one-value axiom is stated; under
+#   kk:t397-functional-attribute-alone's functional-axiom (row functional-attribute-meaning) the
+#   attribute states one value at every argument; under kk:t493-injective-attribute-alone's
+#   unique-output the functional pattern is stated for c. Under at-least-one, stated-laws-only and a
+#   reading of t493 that states no value count, together, c's one-value axiom keeps its at-least part
+#   alone and the c-term may denote two elements, which go's step reaches alone in one model and both
+#   in another, so no pattern list gives the finals in every model (as at
+#   c1334-float-host-min-round-exact). The three part the end only together: t397, t400 and t493 join
+#   the open set.
+#   Under the registry's decided readings (rows string-to-token-no-element, unnamed-element;
+#   constructor-term-value-count, one-value; functional-attribute-meaning, functional-axiom) the
+#   [default_end] is {c(7, s2n("abc"))}.
+
+[inputs]
+DEF = { "$file" = "c5731-n1c-t529-string2token-inside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5731-N1C-T529-STRING2TOKEN-INSIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lbls2n\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

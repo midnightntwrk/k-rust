@@ -1,0 +1,58 @@
+# The end the native kore.k must give the control c5752-n1c-t801-function-one-way-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5752-N1C-T801-FUNCTION-ONE-WAY-INSIDE"
+argument = '''
+N1C (2026-12-10): c2011-kdnomutstruct-t801-function-one-way's step, K-shaped, so that a program
+inside the boundary witnesses kk:t801-injective-function-symbol's decision (c2011 states no no-junk
+axiom of S and is unjudged).
+Text K-shaped by native/tools/kshape.ts: kompileShape marks a, b, g and c and writes their
+one-value, no-confusion, injectivity and no-junk axioms; it adds nothing to k, which carries
+function{}(). The derivation below uses the hand-written sentences and those axioms.
+The text: two sorts S and T; constructors a and b of S, and g of (S, S) to T and c of T, with their
+one-value axioms, a and b apart, c apart from g's terms, g one to one, and the no-junk axioms (every
+element of S is a or b; every element of T is c or a g-term); k of S to S carrying function{}(),
+functional{}() and injective{}(), with no anywhere{}(), no total{}(), no hook and no sentence of its
+value or its injectivity; and the one rewrite axiom g(X, X) => c, X an element variable of S met
+twice. The start is g(k(a), k(b)).
+The values. Under kk:t397-functional-attribute-alone's functional-axiom (its default, parameter
+functional-attribute-meaning) functional{}() states k's one value at every argument, so k(a) and
+k(b) each denote exactly one element of S, a or b by the no-junk axiom, which one no sentence
+names; under its stated-laws-only k, which carries function{}(), has at most one value at every
+argument (kk:t244-eq-many-valued-no-functional's convention), so k(a) and k(b) each denote one
+element or none. That count changes no end (below, as at c2011).
+The point. g(X, X) holds an element of T only where both arguments are one element X denotes
+(kk:t17-nonlinear), so the rule applies to g(k(a), k(b)) exactly where k(a) and k(b) are one element.
+a and b are two elements, so that is what injective{}() states at k: kk:t801-injective-function-symbol's
+point (its reason (2): k carries function{}() and not anywhere{}(), and is not RangeMap's r|->). Under
+injective-word the attribute states k's no confusion with itself, so k(a) and k(b), applications at
+arguments that share no element, share none, and the rule does not apply. Under injective-gloss the
+attribute adds nothing to function{}(), and under unique-output it states k's one value and no
+injectivity: under each, no sentence says whether k(a) and k(b) are one element, and a model may have
+either (k(a) = k(b) = a is a model, and so is k(a) = a, k(b) = b). Under rest each interpretation
+takes one of these. So the strict end is open on t801.
+It is not open on t397 (as at c2011, k-rust-a8's ruling, 2026-11-30): at each of t801's readings one
+list of finals fits under both of t397's readings. In a model where k(a) or k(b) is empty, the start
+is empty, an application at an empty argument being empty, and so is every list's denotation; where
+both are one element, the list is t801's reading's. Nor on kk:t400-ctor-functional: the finals are
+the start itself or c, each a pattern whose denotation the list states under either count.
+The end under the decision. Under injectivity-unless-equated (t801's registry default, parameter
+injective-function-symbol-meaning) the attribute states k's no confusion except where a sentence of
+the theory heads an equation with k. None does: no written axiom is an equation with k on its left
+side (the one-value axioms give no value of k), and no convention adds one (k carries no hook and no
+unit). So k is one way, k(a) and k(b) are apart, the rule does not apply, and no other rule exists:
+the start is final (kk:t06-final-configuration), the finals {g(k(a), k(b))}, the [default_end]
+below. Its `defaults` name t801's parameter alone, the strict end's one id.
+What this control tells. t801-injective-gloss-taken and t801-unique-output-taken (MUTATIONS.toml)
+give k no one-way fact, and the matcher's comparison of k(a) and k(b), the two values of X, is
+undecided: the end is kk:t423-unstated-fact-conditional-end's conditioned list, c where k(a) and k(b)
+are one element and g(k(a), k(b)) where they are two, which is not the default end.
+'''
+
+[[end]]
+open = "kk:t801-injective-function-symbol"
+
+[default_end]
+finals = ["Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}()))"]
+defaults = { injective-function-symbol-meaning = "injectivity-unless-equated" }

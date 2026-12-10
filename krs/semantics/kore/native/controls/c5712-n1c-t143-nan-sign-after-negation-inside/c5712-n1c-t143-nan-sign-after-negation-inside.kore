@@ -1,0 +1,23 @@
+[]
+module C5712-N1C-T143-NAN-SIGN-AFTER-NEGATION-INSIDE
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // isNaN, signFloat and --Float, by their hook attributes, total, as K's text declares them (domains.md:1544, 1536, 1562)
+  hooked-symbol LblisNaN{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN"), functional{}()]
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign"), functional{}()]
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg"), functional{}()]
+  // go steps to c of whether --Float NaN is a NaN, and of its sign
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(LblisNaN{}(Lblneg{}(\dv{SortF{}}("NaN"))), Lblsign{}(Lblneg{}(\dv{SortF{}}("NaN"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}, Y1:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}, X1:SortB{}), Lblc{}(Y0:SortB{}, Y1:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, LblisNaN{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblsign{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblneg{}(K0:SortF{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortB{}, Lblc{}(X0:SortB{}, X1:SortB{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

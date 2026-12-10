@@ -1225,8 +1225,9 @@ text = "4 * 5"
         // The full matrix is 4 mutations of 6 comparable cases. The lazy report held the 9 cells of
         // the first-kill search and asked 6 more, all live: the second killer of each of the three
         // killers (a2, s2, m2), and, once the walk removed a2, the 3 kept cases' cells of
-        // add-becomes-sub that show a1 is its only killer left. Of the 12 pattern cells it held 4
-        // and asked 5.
+        // add-becomes-sub that show a1 is its only killer left. Of the 12 pattern cells it held 2
+        // (each pattern's search meets its first hitter on the first case it tries, the search
+        // ranking the cases by their baseline's polls) and asked 7.
         let cells = &lazy["accounting"]["cells"];
         assert_eq!(
             cells["mutations"],
@@ -1235,7 +1236,7 @@ text = "4 * 5"
         );
         assert_eq!(
             cells["patterns"],
-            json!({"matrix": 12, "searched": 4, "asked": 5, "from_cache": 0}),
+            json!({"matrix": 12, "searched": 2, "asked": 7, "from_cache": 0}),
             "{cells:#}"
         );
         assert_eq!(family(&lazy, "mutations")["complete"], false);
@@ -1360,7 +1361,7 @@ text = "4 * 5"
         assert!(
             text.contains(
                 "cells (lazy, as each decision needs them; --full asks every one): mutations 9 held \
-                 by the search and 6 asked after it, of 24; patterns 4 held by the search and 5 \
+                 by the search and 6 asked after it, of 24; patterns 2 held by the search and 7 \
                  asked after it, of 12\n"
             ),
             "{text}"

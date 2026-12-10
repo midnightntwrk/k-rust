@@ -323,6 +323,19 @@ function main(): void {
       witnessesBy: Object.fromEntries([...new Set(ws.map(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}`))].sort().map(k => [k, ws.filter(w => `${w.boundary}:${w.verdict}:${w.argued ?? 'none'}` === k).length])),
       witnessedNonFinalsOnly: good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds'),
       witnessExamples: good.slice(0, 3).map(w => w.program),
+      // Where a witness is owed and none counts: every program whose strict open set names the point or
+      // whose default end rests on its decision, with the clauses it fails (none: it is a witness that
+      // does not count, by its boundary, its run or its argued kind).
+      ...(needsWitness && good.length === 0 ? { near: strictOpen.flatMap(s => {
+        const names = entriesOf(p).some(e => s.strict.includes(e))
+        const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || p.readingIds.some(r => s.readings.includes(r))
+        if (!names && !rests) return []
+        const w = { boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document) }
+        const fails = [...(names ? [] : ['strict set lacks the entry']), ...(rests ? [] : ['default end does not rest on the decision']),
+          ...(w.boundary === 'inside' ? [] : [`boundary ${w.boundary}`]), ...(w.argued === 'finals' ? [] : [`argued ${w.argued ?? 'none'}`]),
+          ...(w.run === 'finals' ? [] : [`run ${w.run}`]), ...(w.verdict === 'holds' ? [] : [`verdict ${w.verdict}`])]
+        return [{ program: s.program, fails }]
+      }) } : {}),
       firedChecked: fired.filter(f => f !== null).length, firedYes: fired.filter(f => f === true).length,
       runReadingDocuments: p.readingIds.reduce((a, i) => a + (recorded.get(i) ?? 0), 0),
       met: unmet.length === 0, unmet,

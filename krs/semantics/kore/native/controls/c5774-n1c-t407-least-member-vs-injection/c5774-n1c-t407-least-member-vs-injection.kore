@@ -1,0 +1,36 @@
+[]
+module C5774-N1C-T407-LEAST-MEMBER-VS-INJECTION
+  // the shape of texts/t197-overload-ctor/kore.txt for a two-member family g(Exp) over p(Int), Int
+  // below Exp, without the no-confusion of g with p that kompile writes (kore.txt:78)
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortTop{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblone{}() : SortInt{} [constructor{}(), functional{}(), injective{}()]
+  // g: anywhere, functional and injective, no constructor{}() (kore.txt:8); p a constructor (kore.txt:10)
+  symbol Lblg{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  symbol Lblp{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  // the harness: top wraps the subject, fin is the rule's right side
+  symbol Lbltop{}(SortExp{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblfin{}() : SortTop{} [constructor{}(), functional{}(), injective{}()]
+  // the one subsort pair Int < Exp (kore.txt:14)
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortInt{}, SortExp{}} (From:SortInt{}))) [subsort{SortInt{}, SortExp{}}()]
+  // one value and one way for each symbol (kore.txt:74, 76, 80, 82)
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblone{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblg{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (Lblg{}(X0:SortExp{}), Lblg{}(Y0:SortExp{})), Lblg{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblp{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortExp{}} (\and{SortExp{}} (Lblp{}(X0:SortInt{}), Lblp{}(Y0:SortInt{})), Lblp{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortTop{}, \equals{SortTop{}, R} (Val:SortTop{}, Lbltop{}(K0:SortExp{}))) [functional{}()]
+  axiom{} \implies{SortTop{}} (\and{SortTop{}} (Lbltop{}(X0:SortExp{}), Lbltop{}(Y0:SortExp{})), Lbltop{}(\and{SortExp{}} (X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{} \not{SortTop{}} (\and{SortTop{}} (Lbltop{}(X0:SortExp{}), Lblfin{}())) [constructor{}()]
+  axiom{R} \exists{R} (Val:SortTop{}, \equals{SortTop{}, R} (Val:SortTop{}, Lblfin{}())) [functional{}()]
+  // the no-junk axioms (kore.txt:86)
+  axiom{} \or{SortInt{}} (Lblone{}(), \bottom{SortInt{}}()) [constructor{}()]
+  axiom{} \or{SortExp{}} (\exists{SortExp{}} (X0:SortExp{}, Lblg{}(X0:SortExp{})), \exists{SortExp{}} (X0:SortInt{}, Lblp{}(X0:SortInt{})), \exists{SortExp{}} (Val:SortInt{}, inj{SortInt{}, SortExp{}} (Val:SortInt{})), \bottom{SortExp{}}()) [constructor{}()]
+  axiom{} \or{SortTop{}} (\exists{SortTop{}} (X0:SortExp{}, Lbltop{}(X0:SortExp{})), Lblfin{}(), \bottom{SortTop{}}()) [constructor{}()]
+  // the overload axiom (kore.txt:90)
+  axiom{R} \equals{SortExp{}, R} (Lblg{}(inj{SortInt{}, SortExp{}} (K0:SortInt{})), Lblp{}(K0:SortInt{})) [symbol-overload{}(Lblg{}(),Lblp{}())]
+  // top of a p-term steps to fin
+  axiom{} \rewrites{SortTop{}} (Lbltop{}(Lblp{}(X:SortInt{})), Lblfin{}()) []
+endmodule []
