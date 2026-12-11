@@ -1371,6 +1371,15 @@ module KORE-NATIVE
   rule [readand-and-top-right]: andTop(\and { S:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { S } ( ), .KorePatterns)) )) => andTop(T)
   rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => andTop(T)
     requires T =/=K \top { S } ( )   // \and(\top, \top) is the first rule's alone
+  // ACREAD2 (V-K231 finding 6 (b); K-DET): an \and of any arity or nesting with exactly one conjunct
+  // other than \top (oneConjOk, section 1 below) denotes that conjunct, as the two rules above read
+  // the two-operand forms: \and(T, \top, \top), \and(\top, \and(T, \top)) and \and(T, \and(\top,
+  // \top)) are T. An \and of two or more conjuncts other than \top stays as written (andTop's readers
+  // read a side, a left operand or a conclusion as one pattern), and so does an \and of \top alone
+  // other than the first rule's \and(\top, \top). Below the two rules (priority 60), so the forms
+  // they read are theirs (mutation readand-and-top-two-operands-only).
+  rule [readand-and-top-conjunct]: andTop(\and { S:KoreSort } ( Ps:KorePatterns )) => andTop(oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps )) [priority(60)]
   rule andTop(P:KorePattern) => P [owise]
   rule [readand-sentence-equality]: eqBody(\and { S:KoreSort } ( Ps:KorePatterns )) => andTop(\and { S } ( Ps ))
     requires isEquality(andTop(\and { S } ( Ps )))
@@ -1419,6 +1428,22 @@ module KORE-NATIVE
   rule toplessOf(S:KoreSort, .List) => \top { S } ( )
   rule toplessOf(_, ListItem(P:KorePattern)) => topless(P)
   rule toplessOf(S:KoreSort, L:List) => \and { S } ( toPats(L) ) [owise]
+  // The dual for a disjunction (ACREAD2, V-K231 finding 3): \or is associative and commutative and
+  // \bottom{S} is its unit (the union of sets), so disjNoBot(P) is P's disjuncts (an \or's operands,
+  // flattened, in the order written; any other pattern its own one disjunct) with every \bottom
+  // dropped. As with conjNoTop, its readers ask how many there are and test each, never its order.
+  syntax List ::= disjOf(KorePattern)      [function, total, symbol(disjOf)]
+                | disjAll(KorePatterns)    [function, total, symbol(disjAll)]
+                | dropBottoms(List)        [function, total, symbol(dropBottoms)]
+                | disjNoBot(KorePattern)   [function, total, symbol(disjNoBot)]
+  rule disjOf(\or { _:KoreSort } ( Ps:KorePatterns )) => disjAll(Ps)
+  rule disjOf(P:KorePattern) => ListItem(P) [owise]
+  rule disjAll(.KorePatterns) => .List
+  rule disjAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => disjOf(P) disjAll(Ps)
+  rule dropBottoms(.List) => .List
+  rule dropBottoms(ListItem(\bottom { _:KoreSort } ( )) L) => dropBottoms(L)
+  rule dropBottoms(ListItem(P) L) => ListItem(P) dropBottoms(L) [owise]
+  rule disjNoBot(P:KorePattern) => dropBottoms(disjOf(P))
 
   syntax List ::= attrList(KoreAppList) [function, total, symbol(attrList)]
                 | rulesOf(List)         [function, symbol(rulesOf)]   // a List of axiom sentences
@@ -4285,6 +4310,10 @@ module KORE-NATIVE
   // forms, which carry no \equals.
   rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
     => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlNjOccurs(P)) |Set ovlVarTag(ovlPosSorts(Sy, ovlVarsOf(P))), Di, In, ovlNjPut(At, P), Sy)
+  // equatedBy gives two or more items only at an \and of two or more \equals conjuncts (T493PROBE's
+  // reading of every \equals conjunct), a sentence of no ovlStatesNoEq and no no-junk form, so
+  // ovlOccTag already marks every symbol it applies, the equations' heads among them: the one-item
+  // rule loses no mark, and no Set is folded (keysorder.ts).
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -5384,10 +5413,19 @@ module KORE-NATIVE
   rule ovlGenIn(ListItem(stated(_, P:KorePattern, _)) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
     => ovlGenOne(P, Q, I, S1, S2) orBool ovlGenIn(L, Q, I, S1, S2)
   rule ovlGenIn(ListItem(_) L, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => ovlGenIn(L, Q, I, S1, S2) [owise]
-  rule ovlGenOne(\or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ),
-                 Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
-    => Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2)))
+  // ACREAD2 (V-K231 finding 3; K-DET): the no-junk \or is read by its disjuncts (disjNoBot, section
+  // 1), never by an operand's place: \or is associative and commutative with unit \bottom (the union
+  // of sets), so \or(\bottom, D1, D2), \or(D1, \or(D2, \bottom)) and \or(D1, D2) state what kompile's
+  // \or(D1, D2, \bottom) states and are read alike: exactly two disjuncts other than \bottom, tested
+  // both ways as before. Before, the rule read the flat three-operand form with \bottom third only
+  // (mutation t407-ovl-gen-or-flat-only).
+  syntax Bool ::= ovlGenTwo(KoreSort, List, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlGenTwo)]
+  rule [t407-ovl-gen-or]: ovlGenOne(\or { Y:KoreSort } ( Ps:KorePatterns ), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlGenTwo(Y, disjNoBot(\or { Y } ( Ps )), Q, I, S1, S2)
   rule ovlGenOne(_, _, _, _, _) => false [owise]
+  rule ovlGenTwo(Y:KoreSort, ListItem(D1:KorePattern) ListItem(D2:KorePattern), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Y ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2)))
+  rule ovlGenTwo(_, _, _, _, _, _) => false [owise]
   rule genQ(\exists { Y:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X2:KoreId, S5:KoreSort), .KorePatterns)) ), Q2:KoreSymbolId, S2:KoreSort)
     => Y ==K S2 andBool S ==K S2 andBool S5 ==K S2 andBool X ==K X2 andBool Q ==K Q2
   rule genQ(_, _, _) => false [owise]
@@ -5431,10 +5469,14 @@ module KORE-NATIVE
     requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
              andBool ovlFnAxiom(Sy, At, \equals { S , R } ( `kore'App`(Q, .KoreSorts, Ts) , B ), L)
              andBool ovlInvDecides(facts(Fu, Di, In, At, Sy), ovlInvAt(At, Q))
-  rule ovlInvRead(Fa, _, _, _, \or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), _)
-    => ovlGenRead(Fa, D1, \or { Y } ( `kore'Patterns`(D1, `kore'Patterns`(D2, `kore'Patterns`(\bottom { Y2 } ( ), .KorePatterns))) ))
-       orBool ovlGenRead(Fa, D2, \or { Y } ( `kore'Patterns`(D1, `kore'Patterns`(D2, `kore'Patterns`(\bottom { Y2 } ( ), .KorePatterns))) ))
+  // ACREAD2: the \or by its disjuncts other than \bottom, as ovlGenOne reads it (above).
+  rule [t407-ovl-inv-read-or]: ovlInvRead(Fa, _, _, _, \or { Y:KoreSort } ( Ps:KorePatterns ), _)
+    => ovlInvReadOr(Fa, disjNoBot(\or { Y } ( Ps )), \or { Y } ( Ps ))
   rule ovlInvRead(_, _, _, _, _, _) => false [owise]
+  syntax Bool ::= ovlInvReadOr(Facts, List, KorePattern) [function, total, symbol(ovlInvReadOr)]
+  rule ovlInvReadOr(Fa, ListItem(D1:KorePattern) ListItem(D2:KorePattern), P:KorePattern)
+    => ovlGenRead(Fa, D1, P) orBool ovlGenRead(Fa, D2, P)
+  rule ovlInvReadOr(_, _, _) => false [owise]
   rule ovlGenRead(facts(Fu, Di, In, At, Sy), \exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, _:KoreSort) , `kore'App`(Q:KoreSymbolId, .KoreSorts, _:KorePatterns) ), P:KorePattern)
     => ovlGenBy(facts(Fu, Di, In, At, Sy), ovlInvAt(At, Q), P)
   rule ovlGenRead(_, _, _) => false [owise]
@@ -5808,12 +5850,13 @@ module KORE-NATIVE
   //     "errata") that carries no simplification attribute (a claim, kk:t217-simp-ens), of the form
   //     \equals{S, R}(A, B), or \implies{R}(P, \equals{S, R}(A, B)) (an equation under a premise,
   //     the form kompile writes for an anywhere rule, t491's kore.txt:462-479, and for a function's
-  //     equations, section 6), or either with the \equals as the first operand of an
-  //     \and{R}(\equals{S, R}(A, B), E, ..) (rules [t493-unless-equated-and] and
-  //     [t493-unless-equated-premise-and]). This is the reading's "\and whose first operand is the
-  //     \equals (\and(\equals(A, B), E), the form in which an equation's ensures clause E is
-  //     written, read as \equals(A, B))", "the body's, around the \equals" (t493's statement at
-  //     ruling hash 73d462b0; k-rust-a8's ruling of 2026-12-01). An axiom states its body, and a conjunction
+  //     equations, section 6), or either with the \equals a conjunct of an \and{R}(.., \equals{S,
+  //     R}(A, B), E, ..) (rules [t493-unless-equated-and] and [t493-unless-equated-premise-and]),
+  //     in any place: the \and is read by its conjuncts (eqConjs, below), so \and(\equals(A, B), E),
+  //     the form in which an equation's ensures clause E is written, and \and(E, \equals(A, B)) are
+  //     read alike, and each \equals conjunct is an equation (kk:t493's statement as amended by
+  //     k-rust-a8, 2026-12-12, T493PROBE: "an \and of which some conjunct is the \equals"; before, at
+  //     ruling hash 73d462b0, the first operand only). An axiom states its body, and a conjunction
   //     holds only where each operand does, so the sentence states \equals(A, B) whatever E is: it
   //     equates A with B as the bare form does. Where E is \top the body is held bare already
   //     (eqBody, section "axiom kinds"); the two rules read the other ensures, and the form under a
@@ -5859,8 +5902,9 @@ module KORE-NATIVE
   // \equals{S, R}(A, B) it denotes (eqBody, section "axiom kinds", READAND), so it is of the first
   // form: c1339's p, \and(\equals(j(a), j(b)), \top), marks j.
   // Not read (a gap, on the unsound side): an \equals under another connective (a \forall below
-  // the top-level prefix, an \and whose first operand is no \equals and whose other is no \top
-  // (\and(φ, \top) is φ, rule [t493-unless-equated-and-top-body], UNREADEQ2), \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
+  // the top-level prefix, an \and of two or more conjuncts other than \top none of which is an
+  // \equals (an \and of one such conjunct φ is φ, rule [t493-unless-equated-and-top-body],
+  // UNREADEQ2, read through oneConj in any order and nesting), \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
@@ -5899,20 +5943,40 @@ module KORE-NATIVE
     => equatedHead(A)
   rule [t493-unless-equated-forall]: equatedBy(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern ))
     => equatedBy(P)
-  rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ))
-    => equatedHead(A)
-  rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
-    => equatedHead(A)
+  // The \and around the \equals (T493PROBE; kk:t493's statement as amended by k-rust-a8,
+  // 2026-12-12: "an \and of which some conjunct is the \equals"). \and is associative and
+  // commutative with unit \top (section 1, conjNoTop), so the body \and denotes the meet of its
+  // conjuncts whatever their order and nesting, and it states each of them: every \equals conjunct
+  // (eqConjs) is an equation of the sentence, the other conjuncts (an ensures, a \ceil, ..) any
+  // patterns. \and(\equals(A, B), E) and \and(E, \equals(A, B)) state one theory and are read alike;
+  // the reading before the amendment, the first operand only, read the second as no equation
+  // (native/controls/c6900-t493probe-anywhere-equation-second against c6901's first).
+  rule [t493-unless-equated-and]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))
+    requires notBool oneConjOk(\and { S } ( Ps ))
+  rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))
   // UNREADEQ2 (k-rust-a8's ruling (iii) of 2026-12-02): a body \and{S}(φ, \top{S}()) (\top first, or
   // nested) states what φ states (closedSen, section 6, rule [unreadeq2-and-top-body]), so it is
   // read wherever φ is: \and(\implies(P, \equals(A, B)), \top) marks A's head as the \implies form
-  // does. The \and whose first operand is the \equals stays [t493-unless-equated-and]'s.
-  syntax Bool ::= firstIsEquality(KorePatterns) [function, total, symbol(firstIsEquality)]
-  rule firstIsEquality(`kore'Patterns`(P:KorePattern, _:KorePatterns)) => isEquality(P)
-  rule firstIsEquality(_) => false [owise]
-  rule [t493-unless-equated-and-top-body]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedBy(closedSen(\and { S } ( Ps )))
-    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  // does. Since T493PROBE an \and of exactly one conjunct other than \top (oneConjOk, any order and
+  // nesting) is read as that conjunct; an \and of two or more is [t493-unless-equated-and]'s.
+  rule [t493-unless-equated-and-top-body]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedBy(oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule equatedBy(_) => .Set [owise]
+  // eqConjs(P): the conjuncts of P (conjNoTop) that are an \equals, in the order written; no reader
+  // of it decides by that order (each gives the union of what every item gives).
+  syntax List ::= eqConjs(KorePattern)   [function, total, symbol(eqConjs)]
+                | eqsOnly(List)          [function, total, symbol(eqsOnly)]
+  rule eqConjs(P:KorePattern) => eqsOnly(conjNoTop(P))
+  rule eqsOnly(.List) => .List
+  rule eqsOnly(ListItem(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )) L)
+    => ListItem(\equals { S1 , S2 } ( A , B )) eqsOnly(L)
+  rule eqsOnly(ListItem(_) L) => eqsOnly(L) [owise]
+  syntax Set ::= equatedEqs(List) [function, total, symbol(equatedEqs)]
+  rule equatedEqs(ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern )) L)
+    => equatedHead(A) |Set equatedEqs(L)
+  rule equatedEqs(_) => .Set [owise]
   rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
   rule [t493-unless-equated-and-top]: equatedHead(\and { S:KoreSort } ( Ps:KorePatterns )) => equatedHead(andTop(\and { S } ( Ps )))
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
@@ -5925,11 +5989,12 @@ module KORE-NATIVE
   // contradicts injectivity as at an anywhere symbol; DEEPREVIEW K128). The equation is read as
   // t493's injectivity-unless-equated statement defines an anywhere equation: the axiom carries the
   // axiom attribute anywhere{}() (equatedOf, above), and its body is \equals(A, B) read through a
-  // top-level \forall prefix, one \implies premise (\implies(P, φ) read as φ) and an \and whose
-  // first operand is the \equals, as equatedBy reads an equation; a body \and(φ, \top) is read as φ
-  // (closedSen; UNREADEQ2, k-rust-a8's ruling (iii) of 2026-12-02), since it denotes what φ does.
-  // No other \and operand, no nested \implies and nothing under \exists, \or or \not is read: an
-  // \equals there is no anywhere equation. A side's head is an application's symbol, or that of
+  // top-level \forall prefix, one \implies premise (\implies(P, φ) read as φ) and an \and of which
+  // some conjunct is the \equals (each \equals conjunct, in any place: eqConjs; T493PROBE's
+  // amendment), as equatedBy reads an equation; a body \and of one conjunct φ other than \top is read
+  // as φ (oneConj; UNREADEQ2, k-rust-a8's ruling (iii) of 2026-12-02), since it denotes what φ does.
+  // No nested \implies, no \implies or \forall conjunct of an \and of two or more, and nothing under
+  // \exists, \or or \not is read: an \equals there is no anywhere equation. A side's head is an application's symbol, or that of
   // the one operand of an \and of two or more operands whose others are all \top (spineHead), since
   // such an \and denotes what that operand does. Why the attribute states nothing there: at
   // fun-untyped's [_|_] (equation #5143), injectivity with the written one-way of cons and the
@@ -5951,14 +6016,18 @@ module KORE-NATIVE
                | sameHeadEq(Map, SpineHead, SpineHead) [function, total, symbol(sameHeadEq)]
   rule [t493-same-head-forall]: sameHeadBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => sameHeadBy(At, P)
   rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)
-  rule sameHeadBy(At, \and { S:KoreSort } ( Ps:KorePatterns )) => sameHeadBy(At, closedSen(\and { S } ( Ps )))
-    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  rule sameHeadBy(At, \and { S:KoreSort } ( Ps:KorePatterns )) => sameHeadBy(At, oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule sameHeadBy(At, P:KorePattern) => sameHeadEqn(At, P) [owise]
   rule [t493-same-head-anywhere]: sameHeadEqn(At, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
     => sameHeadEq(At, spineHead(A), spineHead(B))
-  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
-    => sameHeadEq(At, spineHead(A), spineHead(B))
+  rule [t493-same-head-conjunct]: sameHeadEqn(At, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => sameHeadEqs(At, eqConjs(\and { S } ( Ps )))
   rule sameHeadEqn(_, _) => .Set [owise]
+  syntax Set ::= sameHeadEqs(Map, List) [function, total, symbol(sameHeadEqs)]
+  rule sameHeadEqs(At, ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) L)
+    => sameHeadEq(At, spineHead(A), spineHead(B)) |Set sameHeadEqs(At, L)
+  rule sameHeadEqs(_, _) => .Set [owise]
   rule sameHeadEq(At, spineHeadIs(F:KoreSymbolId), spineHeadIs(G:KoreSymbolId))
     => #if F ==K G andBool symHas(At, F, #token("anywhere", "KoreId"))
        #then SetItem(sameHeadSym(F)) #else .Set #fi
@@ -6067,7 +6136,8 @@ module KORE-NATIVE
   // with a G-term speaks of F and G apart (of F's injectivity where G is F); one equated with a
   // variable speaks of F against every constructor of the sort, F itself included. So for the
   // sentences equatedBy reads (the same forms: an \equals at the axiom's top or under an \implies
-  // premise, bare or as the first operand of the body's \and around it, through a top-level \forall
+  // premise, bare or as any \equals conjunct of the body's \and around it (eqConjs; an \and of one
+  // conjunct other than \top read as that conjunct, oneConj), through a top-level \forall
   // prefix, and a side read up to \and(_, \top), as equatedHead reads it) pairedBy gives, for each side
   // headed by F (\equals is symmetric, so both sides are read), equatedPair(F, G) where the other
   // side is headed by a G that carries constructor{}() (symHas over the attribute table), and
@@ -6087,11 +6157,18 @@ module KORE-NATIVE
   rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
     => pairedHead(At, A, B) |Set pairedHead(At, B, A)
   rule pairedBy(At, \forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => pairedBy(At, P)
-  rule pairedBy(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
-    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
-  rule pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ) ))
-    => pairedHead(At, A, B) |Set pairedHead(At, B, A)
+  rule [t493-paired-and]: pairedBy(At, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => pairedEqs(At, eqConjs(\and { S } ( Ps )))
+    requires notBool oneConjOk(\and { S } ( Ps ))
+  rule pairedBy(At, \and { S:KoreSort } ( Ps:KorePatterns )) => pairedBy(At, oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
+  rule [t493-paired-premise-and]: pairedBy(At, \implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
+    => pairedEqs(At, eqConjs(\and { S } ( Ps )))
   rule pairedBy(_, _) => .Set [owise]
+  syntax Set ::= pairedEqs(Map, List) [function, total, symbol(pairedEqs)]
+  rule pairedEqs(At, ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) L)
+    => pairedHead(At, A, B) |Set pairedHead(At, B, A) |Set pairedEqs(At, L)
+  rule pairedEqs(_, _) => .Set [owise]
   rule pairedHead(At, `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), B:KorePattern) => pairedSide(At, F, B)
   rule [t493-paired-and-top]: pairedHead(At, \and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => pairedHead(At, andTop(\and { S } ( Ps )), B)
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
@@ -18142,12 +18219,28 @@ module KORE-NATIVE
   // pattern so where a literal and a variable are both given (domains.md:1143, false andBool _:
   // \in(X0, \and(\dv false, _Gen0))). \and(T, \top) is T (hbTerm), as before.
   // Alternative (MUTATIONS.toml hookkept-in-and-unread): such a conjunct not read, as before.
+  // ACREAD2 (V-K231 finding 2): the set \and is read by its conjuncts (conjNoTop, section 1), never by
+  // an operand's place. \and is associative and commutative with unit \top, and hbAnd is associative
+  // and commutative over hBool and hNone (false absorbs, true is the unit), so folding hbAnd over the
+  // conjuncts other than \top gives one value for every order and nesting: \in(X, \and(\top, T)) is
+  // read as \in(X, \and(T, \top)), and \and(A, B, \top) as \and(A, \and(B, \top)). Before, the rule
+  // read two operands only, with the second no \top, so \and(\top, T) gave hNone where \and(T, \top)
+  // was decided (mutation hookkept-in-and-binary-only). One conjunct is read as itself (oneConj); an
+  // \and of \top alone is left to hbTerm, as before.
   syntax HVal ::= hbInAt(Map, Map, Map, HVal, KorePattern) [function, total, symbol(hbInAt)]   // attributes, symbols, the valuation, X's value, the set
+                | hbInAll(Map, Map, Map, HVal, List)      [function, total, symbol(hbInAll)]  // .., the set's conjuncts other than \top, two or more
   syntax Bool ::= hbTopP(KorePattern) [function, total, symbol(hbTopP)]
-  rule [hookkept-in-and]: hbInAt(At, Sy, Rho, V, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
-    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires notBool hbTopP(B)
+  rule [hookkept-in-and]: hbInAt(At, Sy, Rho, V, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2
+  rule hbInAt(At, Sy, Rho, V, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => hbInAt(At, Sy, Rho, V, oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule hbInAt(At, Sy, Rho, V, T) => hbEqv(V, hbTerm(At, Sy, Rho, T)) [owise]
+  rule hbInAll(At, Sy, Rho, V, ListItem(A:KorePattern) .List) => hbInAt(At, Sy, Rho, V, A)
+  rule hbInAll(At, Sy, Rho, V, ListItem(A:KorePattern) L:List) => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAll(At, Sy, Rho, V, L))
+    requires L =/=K .List
+  rule hbInAll(_, _, _, _, _) => hNone [owise]
   rule hbTopP(\top { _:KoreSort } ( )) => true
   rule hbTopP(_) => false [owise]
   rule hbPred(At, Sy, Rho, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => hbEqv(hbTerm(At, Sy, Rho, A), hbTerm(At, Sy, Rho, B))

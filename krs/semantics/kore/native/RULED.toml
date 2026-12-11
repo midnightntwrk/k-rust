@@ -594,7 +594,6 @@ programs = [
   { program = "native/controls/c6801-acread-t340-keq-ground-false-ac/kore-k.toml", why = "p3" },
   { program = "native/controls/c6802-acread-t836-c-functional-attribute-ac/kore-k.toml", why = "p3" },
   { program = "native/controls/c69-d1-set-and-map/kore-k.toml", why = "ticket-value" },
-  { program = "native/controls/c6900-t493probe-anywhere-equation-second/kore-k.toml", why = "p3" },
   { program = "native/controls/c701-inj-inj-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c702-inj-inj-common-lower/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c71-nomodel-one-id/kore-k.toml", why = "p3" },

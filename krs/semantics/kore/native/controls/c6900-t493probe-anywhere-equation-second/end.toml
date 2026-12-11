@@ -3,7 +3,8 @@
 # rulings. Written by hand (lane T493PROBE, V-K231 finding 6: kore.k's t493 readers read an equation's
 # \equals only bare or as the first operand of an \and); it has no catalogue entry. Its twin is
 # native/controls/c6901-t493probe-anywhere-equation-first. native/tools/expect.ts writes kore-k.toml
-# beside it from this file.
+# beside it from this file. Rewritten by lane ACREAD2 under t493's statement as amended (k-rust-a8,
+# 2026-12-12): the end is c6901's.
 module = "C6900-T493PROBE-ANYWHERE-EQUATION-SECOND"
 argument = '''
 The text: native/controls/c6901-t493probe-anywhere-equation-first's, with the operands of k's one
@@ -14,41 +15,29 @@ written apart; g(X, X) => done. The start is g(k(a), k(b)).
 What the sentence states. As at c6901: at X0 := a the conclusion holds, and a conjunction holds only
 where each operand does, so every model of the written sentences makes k(a) and k(b) one element
 (\and is commutative in every model: the order of its operands states nothing).
-k's injectivity under the default. kk:t493-injective-attribute-alone's statement defines an anywhere
-equation by its form: an \equals read through a top-level \forall prefix, one \implies premise and "an
-\and whose first operand is the \equals". Here the first operand is \ceil(a), so the sentence is no
-anywhere equation of that definition, k heads none, and k is none of rule 5's named patterns. So under
-the default injectivity-unless-equated injective{}() states k's no confusion with itself: k(a) and
-k(b), at arguments a and b that share no element, share none. "Where the two contradict, the text has
-no model" (the statement): the written sentence makes them one element.
-The default end: no model, by kk:t836-written-facts-no-denotation clause (g), injectivity against a
-shared value, as at native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel.
-The strict end. Under t493's attribute-only and unique-output the attribute states no injectivity, and
-the text has the model of c6901's argument (the term algebra with k(a) and k(b) identified), where the
-start steps to done and the finals are {done}; under injectivity-unless-equated and injectivity-axiom
-it has none. So the strict end is open on t493.
-What this control tells, beside c6901. The two texts have the same models of their written sentences;
-the decided reading's form test gives c6901's k no one way and this k one, so the default ends differ
-({done} against no model). A run that answers {g(k(a), k(b))} here answers a list false in the model
-above, which is no model of the default readings: T3 holds vacuously under them (OBLIGATIONS.md T3,
-Consequence), and the gap is the ruling's form test, not a fact kore.k adds beside it.
-What kore.k answers (measured, kink-flow run --baselines-only at b39e9207c2): unsupported(KK-EQ-OFF-FORM)
-here and at c6901 alike. No equation reader takes either sentence, so the application of k, which
-the sentence applies, answers the unread-sentence ticket (cxUnread) before k's one way is asked. The
-ticket is accepted beside the P3 record (RULED.toml, p3).
+k's injectivity. kk:t493-injective-attribute-alone's statement, as amended by k-rust-a8 on
+2026-12-12 after this control (T493PROBE), defines an anywhere equation's \and as one "of which some
+conjunct is the \equals, the other conjuncts being any patterns", read as the set of its conjuncts.
+Here the conjuncts are \ceil(a) and the \equals k(X0) = k(b), so the sentence is an anywhere
+equation, k heads both sides (the right side read up to \and(_, \top)) and carries anywhere{}():
+rule 5's pattern (b), as at c6901. Under the default injectivity-unless-equated the attribute states
+nothing of k, and kk:t818-kore-anywhere-apart's congruence-apart relates k(a) to k(b) through this
+equation's instance. The text has c6901's model: the term algebra over a, b, g, done with k(a) and
+k(b) identified.
+The run. In every model k(a) and k(b) are one element v, so g(k(a), k(b)) is g(v, v), which g(X, X)
+meets (kk:t17-nonlinear), and the start steps to done, final (kk:t06-final-configuration): {done}.
+The strict end. {done} holds in every model of the written sentences alone, so every reading of every
+point keeps it (under t493's injectivity-axiom the text has none, where any list holds vacuously):
+{done}, strict and default, c6901's end.
+Before the amendment the statement read only an \and whose first operand is the \equals, so this
+text's k was no pattern (b) symbol and the default end was no model (kk:t836-written-facts-no-denotation
+(g)), against c6901's {done} for a text with the same models (DECISIONS.md, K-DET).
+What kore.k answers (measured at T493PROBE, kink-flow run --baselines-only at b39e9207c2):
+unsupported(KK-EQ-OFF-FORM), here and at c6901 alike: no equation reader takes a conclusion
+\and(\equals(..), \ceil(..)) in either order, so the application of k, which the sentence applies,
+answers the unread-sentence ticket (cxUnread) before k's one way is asked; waived in FLOW.toml as at
+c6901.
 '''
 
 [[end]]
-open = ["kk:t493-injective-attribute-alone"]
-
-[default_end]
-nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { injective-attribute-meaning = "injectivity-unless-equated" }
-
-# P3 record (native/tools/expect.ts's rule P3_RECORD): the claim that the text's theory has no model
-# under the default readings, kept apart from the end kore.k must answer. Its evidence is this file's
-# argument (CONTROLS_ARGUE_THEIR_END).
-[[p3]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
-under = "default"
-evidence = "argued"
+finals = ['Lbldone{}()']

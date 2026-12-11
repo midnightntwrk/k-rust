@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6903-acread2-t493-premise-equation-second.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6902-acread2-t493-premise-equation-first's, with the operands of the
+#   conclusion's \and exchanged: k's one anywhere sentence is \implies(premise X0 in a, \and(\top,
+#   \equals(k(X0), k(b)))), with the axiom attribute anywhere{}() and no simplification attribute.
+#   What the sentence states. As at c6902: \and is commutative in every model, so the order of its
+#   operands states nothing, and \and(\top, φ) holds exactly where φ does. Every model of the written
+#   sentences makes k(a) and k(b) one element.
+#   k's injectivity. kk:t493-injective-attribute-alone's statement, as amended (k-rust-a8, 2026-12-12,
+#   T493PROBE), reads the \and as the set of its conjuncts, flattened and with \top dropped, and an
+#   anywhere equation's \and is one of which some conjunct is the \equals. Here the one conjunct other
+#   than \top is the \equals k(X0) = k(b), k heads both sides and carries anywhere{}(): rule 5's pattern
+#   (b), as at c6902. So under the default injectivity-unless-equated injective{}() states nothing of
+#   k, t818's congruence-apart states no apartness of k(a) and k(b) (the equation's instance relates
+#   them), and the text has c6902's model.
+#   The run and the ends: c6902's. g(k(a), k(b)) is g(v, v) in every model, it steps to done, and done
+#   is final: {done}, strict and default (the strict end as at c6902: {done} holds in every model of
+#   the written sentences alone).
+#   What this control tells, beside c6902. The two texts state one theory (K-DET). A reader that takes
+#   the \equals only as the \and's first operand (kore.k's sameHeadEqn before ACREAD2, rule
+#   [t493-same-head-first-operand]; the mutation t493-same-head-conjunct-first-only) leaves k out of
+#   pattern (b) here and only here, so that k's injectivity contradicts the written k(a) = k(b) and the
+#   two texts have different default ends (this one no model). kore.k does not tell them apart by its
+#   answer: under that reader it still evaluates k(a) to k(b) by the equation and answers {done}, which
+#   holds vacuously where the theory has no model (measured, ACREAD2: the mutation is not killed here).
+#   So the pair witnesses determinacy of the answer, not of the reader.
+
+[inputs]
+DEF = { "$file" = "c6903-acread2-t493-premise-equation-second.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6903-ACREAD2-T493-PREMISE-EQUATION-SECOND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

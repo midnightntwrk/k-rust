@@ -14,7 +14,8 @@
 #   latter true in every model already (a has one value). So in every model of the written sentences k(a)
 #   and k(b) are one element.
 #   k's injectivity. The sentence is an anywhere equation as kk:t493-injective-attribute-alone's statement
-#   defines one (an \and whose first operand is the \equals, under one \implies premise), k heads both
+#   defines one (an \and of which some conjunct is the \equals, under one \implies premise; here the
+#   first, which the statement before its amendment of 2026-12-12 also read), k heads both
 #   sides (the right side read up to \and(_, \top)), and k carries anywhere{}(): rule 5's pattern (b). So
 #   under the default injectivity-unless-equated the attribute states nothing of k, and the sentences
 #   alone say which k-terms share an element. kk:t818-kore-anywhere-apart's congruence-apart relates
@@ -27,7 +28,9 @@
 #   of every point keeps it (a reading only narrows the models; under t493's injectivity-axiom the text
 #   has none, where any list holds vacuously). So the strict end is {done} too.
 #   What this control tells, beside c6900. The two texts differ only in the order of the \and's operands,
-#   which no model tells apart; this one marks k (pattern (b)), c6900's does not.
+#   which no model tells apart. Under the statement before its amendment this one marked k (pattern (b))
+#   and c6900's did not; as amended (k-rust-a8, 2026-12-12, from this pair) both mark k and both end
+#   {done}.
 
 [inputs]
 DEF = { "$file" = "c6901-t493probe-anywhere-equation-first.kore" }
