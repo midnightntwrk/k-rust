@@ -2806,6 +2806,21 @@ reaches = { ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",
 cites = "kk:t06-final-configuration"
 reason = "Q62 (a): no rewrite axiom is written, so the start's state is the one final, and the start r(mk(0, k(0))) denotes it in every model (end.toml's argument). kore.k evaluates mk(0, k(0)) to the empty list, finds no symbol hooked LIST.unit or LIST.concat to write it, and answers unwritable(SortL{}, t356 (1)) (rule t356-list-make-in-range-unwritable), where the run takes zero steps and the end is the start as written. The waiver closes when kore.k answers the held start."
 
+# ENDFIX2 (2026-12-12, a8's ruling on \exists-bound finals): c6301's end is the one final
+# \exists F X. \and(e(F), \ceil(\and(k(h(concat(elem(X), F))), s))), exact (end.toml's argument), where it
+# was recorded open on t400 with the interim ticket. kompileBoundary judges the text inside, so the
+# program is owed, and kore.k answers the missing one-way fact's ticket there (oneBind, kore.k section 4).
+# `reaches` by kink-flow run --baselines-only --program (ENDFIX2). N3 debt until kore.k writes the
+# \exists-bound final. c5520 and c5521 take the same form and are outside (RULED ticket-value), so no
+# waiver stands there.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDFIX2: h carries functional{}() alone and no sentence makes it one to one, so the start k(h(concat(elem(1), elem(2)))) steps to e(F) at every list F some X makes h(concat(elem(X), F)) equal to h(concat(elem(1), elem(2))); the end is the one final bound by \\exists over F and X (../SCHEMA.md 2.3, a8 2026-12-12, ENDFIX), exact (end.toml's argument). kore.k answers the missing one-way fact's ticket (measured, kink-flow run --baselines-only, ENDFIX2): sound, it claims no finals, and less than the end. The waiver closes when kore.k writes the \\exists-bound final."
+
 # c5786-n1e-t444-unsigned-negative-length-bound (st(\dv{B}("")) => bad at the start
 # st(Int2BytesNoLen(-1, BE, Unsigned)), Int2BytesNoLen hookless, total, with no equation; DEEPREVIEW
 # K145) had an expectation waiver here (ticket KK-WAVE0-S2-DV-MATCH). Since RESID kore.k reads an

@@ -16,27 +16,29 @@ kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of it,
 axiom is written.
 The step. By kk:t02-step-successors (1) and (2) the rewrite holds at every valuation of X and F, so the
 start s steps to e(F) at every list F for which some X gives h(concat(elem(X), F)) = h(concat(elem(1),
-elem(2))) (k is one to one). The finals are therefore \exists X F. \and(e(F), \ceil(\and(k(h(concat(elem(X),
-F))), s))), the conditioned end of kk:t423-unstated-fact-conditional-end (5). Two models part it: M1,
-h one to one (Int and List as their hooks fix them, h any injection of lists into Int), gives
-{e(elem(2))}; M2, h constant, meets every sentence and gives e(F) for every list F. So no list of terms
-is the end in every model.
-The end. SCHEMA 2.3 has no end shape for a final bound by \exists, so the default-mode end is the
-missing one-way fact's interim ticket, KK-WAVE0-L3-UNSTATED, as at
-native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521. The strict end is open on
-kk:t400-ctor-functional as at c5521: under its other readings the finals vary while no finals-form list
-tells the models apart. Any definite list of finals, {e(elem(2))} in particular, is false in M2.
+elem(2))) (k is one to one), and only there; at X = 1, F = elem(2) the left side is s itself, so s is
+final in no model. Every e-term is final (the one rule's left side is a k-term, and k-terms and e-terms
+are apart). Two models part the finals: M1, h one to one (Int and List as their hooks fix them, h any
+injection of lists into Int), gives {e(elem(2))}; M2, h constant, meets every sentence and gives e(F)
+for every list F. So no list of terms is the end in every model.
+The end (ENDFIX2). The one-value axioms of k, e and h are written (h's as its functional axiom), so no
+reading of kk:t400-ctor-functional opens a count (T400-END reversed, a8 2026-12-12), and
+kk:t397-functional-attribute-alone moves no end here; every term of the run has its value, so
+kk:t03-applied-rule-blocks's point is not met: no point bears. In every model the finals are the
+elements of \exists F X. \and(e(F), \ceil(\and(k(h(concat(elem(X), F))), s))), the conditioned end of
+kk:t423-unstated-fact-conditional-end (5), W2's predicate under the rule's variables: a final bound by
+\exists (../SCHEMA.md 2.3, the shape, a8 2026-12-12, ENDFIX), the union over the valuations of F and X,
+in M1 {e(elem(2))} and in M2 every e-term. X occurs only in the condition, not in the state, so its
+binder is written outermost beside F's, the one spelling the shape admits; \exists F. \and(e(F),
+\ceil(\exists X. ..)), which denotes the same, is refused (innerBinder), and so is the binder around the
+\ceil operand (notCondition). The strict end is that one final, exact, in its normal form's binder
+order (read through the binding: shape, normal form, fixed point), and no [default_end] stands beside
+it. The earlier record was open on t400 with the interim ticket KK-WAVE0-L3-UNSTATED as its default end,
+for want of an end shape bound by \exists; a ticket is no end. Any definite list of finals,
+{e(elem(2))} in particular, is false in M2.
 What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
 as if h were one way, answers M1's finals alone (a T3 defect).
-The default end's defaults (Q23FIN, a8 2026-12-12). h's functional axiom is written, so h(L) is one
-element of N under every reading of kk:t397-functional-attribute-alone, which moves no end here; the
-[default_end] does not rest on functional-attribute-meaning, and its defaults no longer name it, as at
-c5521.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
-unsupported = "KK-WAVE0-L3-UNSTATED"
-defaults = { constructor-term-value-count = "one-value" }
+finals = ['\exists{SortS{}}(F:SortT{}, \exists{SortS{}}(X:SortKItem{}, \and{SortS{}}(Lble{}(F:SortT{}), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortKItem{}), F:SortT{}))), Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("2"))))))))))']
