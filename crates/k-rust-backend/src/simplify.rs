@@ -5850,10 +5850,29 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
     // The subjects whose values are still to be shown defined: `term`, then the ground subjects of
     // the definedness conditions each value conjoins. The value of `term` rests on all of them,
     // and on every point each evaluation met, which are asked together or not at all.
+    //
+    // A subject is shown defined once its evaluation and those of all the subjects it conjoins,
+    // in turn, are (`Shown`): a repeated subject shown so is not evaluated again (`shown`), and
+    // spends no budget. A subject still being shown (one of its own conditions' ancestors) is
+    // not in `shown`: a recursion that does not descend evaluates it again, as before, and so
+    // never rests on itself.
+    enum Subject {
+        Evaluate(Term),
+        Shown(Term),
+    }
     let mut pending = crate::open_point::PendingReads::none();
-    let mut subjects = vec![term.clone()];
+    let mut subjects = vec![Subject::Evaluate(term.clone())];
+    let mut shown = FxHashSet::default();
     let mut first = true;
     while let Some(subject) = subjects.pop() {
+        let subject = match subject {
+            Subject::Shown(subject) => {
+                shown.insert(subject);
+                continue;
+            }
+            Subject::Evaluate(subject) if shown.contains(&subject) => continue,
+            Subject::Evaluate(subject) => subject,
+        };
         if !std::mem::take(&mut first)
             && (!ground_evaluable(definition, &subject) || !GroundValueBudget::spend())
         {
@@ -5863,7 +5882,8 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
             return Ok(false);
         };
         pending.absorb(reads);
-        subjects.extend(conditions);
+        subjects.push(Subject::Shown(subject));
+        subjects.extend(conditions.into_iter().map(Subject::Evaluate));
     }
     let decided = pending.is_empty() || pending.record();
     if decided {
@@ -11438,7 +11458,10 @@ fn operand_of<T>(operand: &Term, link: bool, simplify: impl FnOnce() -> T) -> T 
 /// nothing else rests on those atoms (`ShortCircuitReading::rests_on`): the predicate simplifier
 /// decides them later, where the result's conditions reach it, and a decision of `\top` with no
 /// assumption withdraws the reading there (`crate::path_facts::establish_defined`). Nothing is
-/// decided here.
+/// decided here. The result's conditions are not all the ways the operand can be undefined: its
+/// term may still hold a partial application (`p(false)`, where `false andThenBool g(c)` became
+/// `false` under `Defined(g(c))`). So the reading rests on atoms only where the term's own
+/// definedness is atoms too ([`conditioned_rests_on`]); it is pinned otherwise.
 fn note_strict_connective_reading(
     definition: &BackendDefinition,
     hook: &str,
@@ -11458,7 +11481,11 @@ fn note_strict_connective_reading(
     }
     let (outcome, open_atom, rests_on) = match right_definedness {
         ChildDefinedness::Bottom => (ReadingOutcome::Undefined, None, None),
-        ChildDefinedness::Conditioned => (ReadingOutcome::Undecided, open_atom, deferred_atoms),
+        ChildDefinedness::Conditioned => (
+            ReadingOutcome::Undecided,
+            open_atom,
+            deferred_atoms.and_then(|atoms| conditioned_rests_on(definition, right, atoms)),
+        ),
         ChildDefinedness::Plain => {
             if right.ceil_free() {
                 return;
@@ -11483,6 +11510,36 @@ fn note_strict_connective_reading(
             rests_on,
         },
     );
+}
+
+/// The atoms an `undecided` reading of `right`, a strict connective's operand whose result
+/// conjoined the deferred `Defined` atoms of subjects `conditions` and nothing else, rests on
+/// (`ShortCircuitReading::rests_on`): `conditions`, then the subjects of `right`'s own
+/// [`deferred_obligations`], each a `Defined` atom. The operand is defined where its conditions
+/// hold and its term is defined, and the term is defined where each application it leaves as
+/// written is ([`deferred_obligations`]), so once every listed atom is decided `\top` with no
+/// assumption the operand is defined. `None`, so the reading is pinned, where the walk fails or
+/// gives anything other than a `Defined` atom: some way the operand may be undefined would then
+/// not be listed. An atom `known` states is still listed, since `known` is an assumption.
+fn conditioned_rests_on(
+    definition: &BackendDefinition,
+    right: &Term,
+    mut conditions: Vec<Term>,
+) -> Option<Vec<Term>> {
+    if right.ceil_free() {
+        return Some(conditions);
+    }
+    for obligation in deferred_obligations(definition, right).ok()? {
+        match obligation {
+            Predicate::Defined(subject) => {
+                if !conditions.contains(&subject) {
+                    conditions.push(subject);
+                }
+            }
+            _ => return None,
+        }
+    }
+    Some(conditions)
 }
 
 /// The subject of the first of `atoms` that `known` does not state ([`atoms_known`]); `None`
@@ -20137,6 +20194,132 @@ mod short_circuit_reading_tests {
         assert_eq!(
             under(&both, &[]).0,
             [and_reading, atom_reading(ReadingOutcome::Undecided)]
+        );
+    }
+
+    /// `g` as in [`deferred_atom_definition`] (`g(c) = true`, no equation at `d`); `p` a
+    /// function without equations, not declared total; `m` a total function without equations.
+    fn run_order_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortNat{} []
+                symbol c{}() : SortNat{} [constructor{}(), functional{}()]
+                symbol d{}() : SortNat{} [constructor{}(), functional{}()]
+                symbol g{}(SortNat{}) : SortBool{} [function{}()]
+                symbol p{}(SortBool{}) : SortBool{} [function{}()]
+                symbol m{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}()]
+                hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.andThen")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortBool{}, R}(g{}(X0:SortNat{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("g-c")]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// The readings noted, and each condition's decision, where the state term
+    /// `notBool(B andBool operand)` is simplified once and each condition of its result is then
+    /// decided by the predicate simplifier under `known`, the term not simplified again: the
+    /// order a run takes.
+    fn in_run_order(
+        definition: &BackendDefinition,
+        operand: &str,
+        known: &[Predicate],
+    ) -> (Vec<Reading>, Vec<Predicate>) {
+        let state = term(
+            definition,
+            &format!("notBool{{}}(andBool{{}}(B:SortBool{{}}, {operand}))"),
+        );
+        let mut decided = Vec::new();
+        let noted = readings(|| {
+            let simplified = simplify_with_solver(
+                definition,
+                &state,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .map_err(stop::Stop::into_cause)
+            .expect("no stop is armed")
+            .expect("the simplification succeeds");
+            for condition in simplified.into_parts().conditions.as_slice() {
+                decided.push(
+                    simplify_predicate_with_solver(
+                        definition,
+                        condition,
+                        known,
+                        SimplificationOptions::default(),
+                        &NoSolver,
+                    )
+                    .map_err(stop::Stop::into_cause)
+                    .expect("no stop is armed")
+                    .expect("the simplification succeeds"),
+                );
+            }
+        });
+        (noted, decided)
+    }
+
+    /// In run order, the right operand's result conjoins `Defined(g(c))`, which its condition's
+    /// decision establishes, while its term still holds a partial application the condition does
+    /// not cover: `p(false)` (`p(false andThenBool g(c))`), or `g(d)` beside it
+    /// (`m(g(d), false andThenBool g(c))`). The operand may still be undefined, so the
+    /// `andBool` reading stays.
+    #[test]
+    fn a_conditioned_operand_whose_term_stays_partial_keeps_its_reading_in_run_order() {
+        let definition = run_order_definition();
+        let deferred = format!("andThenBool{{}}({}, g{{}}(c{{}}()))", boolean(false));
+        let mut withdrawn = Vec::new();
+        for (operand, head) in [
+            (format!("p{{}}({deferred})"), "p"),
+            (format!("m{{}}(g{{}}(d{{}}()), {deferred})"), "m"),
+        ] {
+            let (noted, decided) = in_run_order(&definition, &operand, &[]);
+            assert_eq!(decided, [Predicate::True], "{operand}: Defined(g(c)) is decided");
+            if !noted.contains(&reading(Some("BOOL.and"), ReadingOutcome::Undecided, head)) {
+                withdrawn.push((operand, noted));
+            }
+        }
+        assert_eq!(withdrawn, [], "the andBool reading was withdrawn");
+    }
+
+    /// In run order, where the operand's only partiality is the atom its condition's decision
+    /// establishes (`false andThenBool g(c)`, and the same under the total `m`), the operand is
+    /// defined and the `andBool` reading is withdrawn.
+    #[test]
+    fn a_conditioned_operand_defined_once_its_atom_is_established_loses_its_reading_in_run_order()
+    {
+        let definition = run_order_definition();
+        let deferred = format!("andThenBool{{}}({}, g{{}}(c{{}}()))", boolean(false));
+        for operand in [deferred.clone(), format!("m{{}}({}, {deferred})", boolean(true))] {
+            let (noted, decided) = in_run_order(&definition, &operand, &[]);
+            assert_eq!(decided, [Predicate::True], "{operand}: Defined(g(c)) is decided");
+            assert!(
+                noted
+                    .iter()
+                    .all(|(operator, _, _)| operator.as_deref() != Some("BOOL.and")),
+                "{operand}: the andBool reading stayed: {noted:?}"
+            );
+        }
+    }
+
+    /// In run order, `Defined(g(d))` is decided `\top` through the known fact `Defined(g(d))`
+    /// alone, an assumption: nothing establishes it, so the reading of
+    /// `false andThenBool g(d)` stays.
+    #[test]
+    fn a_condition_decided_true_through_a_known_fact_keeps_the_reading() {
+        let definition = run_order_definition();
+        let known = [Predicate::Defined(term(&definition, "g{}(d{}())"))];
+        let operand = format!("andThenBool{{}}({}, g{{}}(d{{}}()))", boolean(false));
+        let (noted, decided) = in_run_order(&definition, &operand, &known);
+        assert_eq!(decided, [Predicate::True]);
+        assert!(
+            noted.contains(&(Some("BOOL.and".to_owned()), ReadingOutcome::Undecided, None)),
+            "the andBool reading was withdrawn: {noted:?}"
         );
     }
 }
