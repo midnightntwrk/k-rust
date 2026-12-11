@@ -191,6 +191,13 @@ impl TextSeparation {
         }
     }
 
+    /// Whether the terms whose separations combine to this hold domain values and injections
+    /// only: no application (whose result sort's bit, never zero, [`Self::of_kind`] sets) and
+    /// no node of another kind ([`Self::OPAQUE`] sets every bit).
+    pub(crate) fn holds_values_and_injections_only(self) -> bool {
+        self.applied == 0
+    }
+
     /// Whether any two different terms of one sort whose separations combine to this are apart
     /// by their texts in every reading: no sort holds both a domain value and a built node, nor
     /// both an injection and an application.
@@ -439,6 +446,14 @@ impl<T: Item<Summary = ItemSummary> + Keyed<Key = Term>> Items<T> {
         self.0
             .summary()
             .map_or(0, |summary| summary.extra.symbolic_keys())
+    }
+
+    /// Whether every key is a reading-free literal: the root summary's
+    /// ([`ItemSummary::keys_are_reading_free_literals`]), true for no item.
+    pub(crate) fn keys_are_reading_free_literals(&self) -> bool {
+        self.0
+            .summary()
+            .is_none_or(|summary| summary.extra.keys_are_reading_free_literals())
     }
 
     /// The items whose key is not constructor-like, in order. The tree is descended only into
@@ -1025,6 +1040,21 @@ impl ItemSummary {
         self.constructor_like_text
             .with(other.constructor_like_text)
             .separates()
+    }
+
+    /// Whether every key is a reading-free literal (`super::reading_free_literal`): a domain
+    /// value under zero or more injections, holding no value whose separation from another
+    /// rests on a reading. Every key is then constructor-like (no symbolic key), holds no
+    /// reading-pair value (`reading_pair_key`), and its text holds no application and no node of
+    /// another kind ([`TextSeparation::holds_values_and_injections_only`]): a term built of
+    /// domain values and injections alone is a chain of injections over one domain value, an
+    /// injection having one child and a domain value none. True for no key.
+    pub(crate) fn keys_are_reading_free_literals(&self) -> bool {
+        self.symbolic_keys.0 == 0
+            && !self.reading_pair_key.0
+            && self
+                .constructor_like_text
+                .holds_values_and_injections_only()
     }
 }
 

@@ -6278,10 +6278,17 @@ fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGroun
 /// finds a position that separates them in every reading. A member holding a collection is not
 /// compared here, so that the walk does not recurse into itself: such members leave the answer
 /// `false`.
+///
+/// Two different reading-free literals ([`reading_free_literal`]) are apart reading nothing, so
+/// only the pairs with another member are compared: `O(n + k n)` comparisons for `k` other
+/// members of `n`, where every pair was compared before. Each pair is compared as before, first
+/// member first in the order given, and [`constructor_like_difference`] reads nothing but the two
+/// terms, so skipping a pair whose answer is known leaves the answer as it was.
 pub(crate) fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
+    let mut seen: rustc_hash::FxHashSet<&Term> = rustc_hash::FxHashSet::default();
     let mut distinct: Vec<&Term> = Vec::new();
     for member in members {
-        if !distinct.contains(&member) {
+        if seen.insert(member) {
             distinct.push(member);
         }
     }
@@ -6298,14 +6305,65 @@ pub(crate) fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'
         }
         false
     };
-    if distinct.iter().any(|member| holds_collection(member)) {
+    let literal: Vec<bool> = distinct
+        .iter()
+        .map(|member| reading_free_literal(member))
+        .collect();
+    // A reading-free literal holds no collection.
+    if distinct
+        .iter()
+        .zip(&literal)
+        .any(|(member, literal)| !literal && holds_collection(member))
+    {
         return false;
     }
+    let others: Vec<usize> = (0..distinct.len())
+        .filter(|&index| !literal[index])
+        .collect();
     distinct.iter().enumerate().all(|(index, first)| {
-        distinct[index + 1..]
-            .iter()
-            .all(|second| constructor_like_difference(first, second).is_none())
+        let apart = |second: &&Term| constructor_like_difference(first, second).is_none();
+        if literal[index] {
+            // Only the other members after it: two literals are apart.
+            others
+                .iter()
+                .filter(|&&other| other > index)
+                .all(|&other| apart(&distinct[other]))
+        } else {
+            distinct[index + 1..].iter().all(apart)
+        }
     })
+}
+
+/// Whether `term` is a reading-free literal: a domain value under zero or more injections, that
+/// holds no value whose separation from another of a different text rests on a reading
+/// ([`Term::holds_reading_pair_value`]: neither a hookless literal nor a reading-dependent Float).
+///
+/// Any two different such terms are apart reading nothing ([`constructor_like_difference`] is
+/// `None`). The walk from the pair of roots descends one pair at a time, as each side has at most
+/// one child, and starts with no ground on its path. At a pair that differs, neither array pair
+/// ([`array_pair`] needs applications) nor overload family
+/// ([`crate::open_point::ruled_overload_family`] needs an application at the root or under one
+/// injection) is met; two injections of one source and target are walked into, the path
+/// unchanged; any other pair (two injections of other sorts, an injection against a domain
+/// value, or two domain values) is a position: two domain values are passed over only where
+/// [`head::ReadingPair::of_domain_values`] names a route, which it does only where one of them
+/// holds a hookless literal or a reading-dependent Float, and the ground of the position,
+/// [`head::ConstructorGround::of_differing_roots`], is `None` for two roots neither of which is
+/// an application. So the position is none of unstated, silent or on the attribute, and the
+/// walk returns `None`. The two terms differ somewhere, so it meets such a position before it
+/// runs out of pairs.
+pub(crate) fn reading_free_literal(term: &Term) -> bool {
+    if term.holds_reading_pair_value() {
+        return false;
+    }
+    let mut node = term;
+    loop {
+        match node.kind() {
+            TermKind::DomainValue { .. } => return true,
+            TermKind::Injection { term, .. } => node = term,
+            _ => return false,
+        }
+    }
 }
 
 /// The value pairs of two maps of one collection sort and no rest with one key set, whose keys
@@ -8365,7 +8423,7 @@ impl Term {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
@@ -9403,6 +9461,141 @@ mod tests {
             );
             assert_eq!(scope.opened(), None);
             assert_eq!(scope.readings(), Vec::new());
+        }
+    }
+
+    /// A member set of reading-free literals, other constructor-like terms, reading-pair values
+    /// and repeats, for [`members_apart_reading_nothing`]'s check against the comparison of
+    /// every pair it replaced.
+    pub(crate) fn apartness_members() -> Vec<Term> {
+        let int_sort = Sort::builtin(BuiltinSort::Int);
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let kitem = Sort::simple("SortKItem");
+        let token_sort = Sort::simple("SortId");
+        let sort = Sort::simple("SortS");
+        let symbol =
+            |name: &str, arguments: Vec<Sort>| Arc::new(Symbol::constructor(name, arguments, sort));
+        let mut equated = Symbol::constructor("v", Vec::new(), sort);
+        equated.attributes.equated_with_variable = true;
+        let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+        let token = |text: &str| Term::domain_value_of(DomainKind::Token, token_sort, text);
+        let int_item = |value: i64| Term::injection(int_sort, kitem, Term::int(value));
+        vec![
+            Term::int(1),
+            Term::int(2),
+            int_item(1),
+            int_item(3),
+            Term::injection(Sort::builtin(BuiltinSort::String), kitem, Term::string("s")),
+            float("1.0"),
+            float("0.0"),
+            float("-0.0"),
+            token("x"),
+            token("y"),
+            Term::application(symbol("a", Vec::new()), Vec::new(), Vec::new()),
+            Term::application(symbol("b", Vec::new()), Vec::new(), Vec::new()),
+            Term::application(Arc::new(equated), Vec::new(), Vec::new()),
+            Term::application(symbol("c", vec![int_sort]), Vec::new(), vec![Term::int(1)]),
+            Term::injection(
+                sort,
+                kitem,
+                Term::application(symbol("a", Vec::new()), Vec::new(), Vec::new()),
+            ),
+            Term::raw_domain_value(sort, "1"),
+        ]
+    }
+
+    /// [`members_apart_reading_nothing`] as it was: every pair of different members compared.
+    fn members_apart_by_every_pair(members: &[&Term]) -> bool {
+        let mut distinct: Vec<&Term> = Vec::new();
+        for member in members {
+            if !distinct.contains(member) {
+                distinct.push(member);
+            }
+        }
+        let holds_collection = |term: &Term| {
+            let mut pending = vec![term];
+            while let Some(term) = pending.pop() {
+                if matches!(
+                    term.kind(),
+                    TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
+                ) {
+                    return true;
+                }
+                pending.extend(immediate_children(term.kind()));
+            }
+            false
+        };
+        if distinct.iter().any(|member| holds_collection(member)) {
+            return false;
+        }
+        distinct.iter().enumerate().all(|(index, first)| {
+            distinct[index + 1..]
+                .iter()
+                .all(|second| constructor_like_difference(first, second).is_none())
+        })
+    }
+
+    /// Skipping the pairs of two reading-free literals answers as comparing every pair did, on
+    /// every selection of up to four members (and on all of them, each order), repeats included;
+    /// and two different reading-free literals are apart reading nothing, in every pair.
+    #[test]
+    fn members_apart_reading_nothing_answers_as_every_pair_did() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let members = apartness_members();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            for first in &members {
+                for second in &members {
+                    if reading_free_literal(first)
+                        && reading_free_literal(second)
+                        && first != second
+                    {
+                        assert!(
+                            constructor_like_difference(first, second).is_none(),
+                            "{first:?} {second:?}"
+                        );
+                    }
+                }
+            }
+            let count = members.len();
+            let mut checked = 0;
+            let mut answers = [0_usize; 2];
+            for mask in 1_u32..(1 << count) {
+                if mask.count_ones() > 4 {
+                    continue;
+                }
+                let mut selection: Vec<&Term> = (0..count)
+                    .filter(|index| mask & (1 << index) != 0)
+                    .map(|index| &members[index])
+                    .collect();
+                // A repeat of the first member, as a side with a syntactic repeat gives it.
+                if mask.count_ones() == 3 {
+                    selection.push(selection[0]);
+                }
+                let apart = members_apart_by_every_pair(&selection);
+                assert_eq!(
+                    members_apart_reading_nothing(selection.iter().copied()),
+                    apart,
+                    "{selection:?}"
+                );
+                answers[usize::from(apart)] += 1;
+                selection.reverse();
+                assert_eq!(
+                    members_apart_reading_nothing(selection.iter().copied()),
+                    members_apart_by_every_pair(&selection),
+                    "{selection:?}"
+                );
+                checked += 1;
+            }
+            assert!(checked > 2000);
+            assert!(answers[0] > 100 && answers[1] > 100, "{answers:?}");
+            let all: Vec<&Term> = members.iter().collect();
+            assert_eq!(
+                members_apart_reading_nothing(all.iter().copied()),
+                members_apart_by_every_pair(&all)
+            );
+            assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
         }
     }
 
