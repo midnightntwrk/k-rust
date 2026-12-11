@@ -11524,8 +11524,8 @@ module KORE-NATIVE
   syntax CcScan ::= ccScan(Bool, List) [symbol(ccScan)]   // every sentence meeting the set of the three kinds, the equations
   syntax CcSen ::= ccSenOf(Facts, KorePattern)            [function, total, symbol(ccSenOf)]
                  | ccEqnOf(KorePattern, KorePattern)      [function, total, symbol(ccEqnOf)]
-  syntax CcScan ::= ccScanRel(Facts, List, Map, Rel)      [function, total, symbol(ccScanRel)]
-                  | ccScanOf(Facts, List, Map, Set, Set)  [function, total, symbol(ccScanOf)]
+  syntax CcScan ::= ccScanRel(Facts, Map, List, Map, Rel)      [function, total, symbol(ccScanRel)]   // the facts, the equation axioms Ex, ..
+                  | ccScanOf(Facts, Map, List, Map, Set, Set)  [function, total, symbol(ccScanOf)]
                   | ccScanAdd(CcSen, CcScan)              [function, total, symbol(ccScanAdd)]
   syntax CcVerdict ::= ccVerdict(Ctx, KorePattern, KorePattern)                 [function, total, symbol(ccVerdict)]
                      | ccVerdictBy(Facts, CcScan, KorePattern, KorePattern)     [function, total, symbol(ccVerdictBy)]
@@ -11596,15 +11596,43 @@ module KORE-NATIVE
   rule ccSensOf(ListItem(U) Us) => ListItem(U) ccSensOf(Us) [owise]
   rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us), L)
   rule ccCx(Cx) => Cx [owise]
-  rule ccScanRel(Fa, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Us, Sy, Fs, Ss)
-  rule ccScanRel(_, _, _, _) => ccScan(false, .List) [owise]
-  rule ccScanOf(_, .List, _, _, _) => ccScan(true, .List)
-  rule ccScanOf(Fa, ListItem(readSen(P:KorePattern, I:SenInfo)) Us, Sy, Fs, Ss)
-    => ccScanAdd(#if ccSymsOk(Fa, symsList(P)) #then ccSenOf(Fa, P) #else ccBad #fi, ccScanOf(Fa, Us, Sy, Fs, Ss))
+  rule ccScanRel(Fa, Ex, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Ex, Us, Sy, Fs, Ss)
+  rule ccScanRel(_, _, _, _, _) => ccScan(false, .List) [owise]
+  rule ccScanOf(_, _, .List, _, _, _) => ccScan(true, .List)
+  rule ccScanOf(Fa, Ex, ListItem(readSen(P:KorePattern, I:SenInfo)) Us, Sy, Fs, Ss)
+    => ccScanAdd(#if ccSymsOk(Fa, symsList(P)) #then ccSenRanked(Ex, P, ccSenOf(Fa, P)) #else ccBad #fi, ccScanOf(Fa, Ex, Us, Sy, Fs, Ss))
     requires elemMeets(I, Fs, Ss)
-  rule ccScanOf(_, ListItem(unreadSen(_, _:KorePattern, _, I:SenInfo)) _, _, Fs, Ss) => ccScan(false, .List)
+  rule ccScanOf(_, _, ListItem(unreadSen(_, _:KorePattern, _, I:SenInfo)) _, _, Fs, Ss) => ccScan(false, .List)
     requires elemMeets(I, Fs, Ss)
-  rule ccScanOf(Fa, ListItem(_) Us, Sy, Fs, Ss) => ccScanOf(Fa, Us, Sy, Fs, Ss) [owise]
+  rule ccScanOf(Fa, Ex, ListItem(_) Us, Sy, Fs, Ss) => ccScanOf(Fa, Ex, Us, Sy, Fs, Ss) [owise]
+  // An equation axiom read as an equation of the closure carries its whole meaning (EQPRIO,
+  // section 9's reader): \implies(\top, \equals(f(T1..Tn), Q)) at f's number p states f(T1..Tn) = Q
+  // only where A_p fails. The closure reads ground equations that hold at every valuation, so it
+  // reads the sentence as written where no sibling of a smaller number exists (restNone), as
+  // stating nothing where a smaller sibling applies wherever it does (restNothing: ccFact), and not
+  // at all otherwise (restOpen: ccBad, so the closure decides nothing and the gate's ticket
+  // stands). Before EQPRIO the written premise alone was read, and a withdrawn f = b merged b with
+  // the f = a of a smaller number (two priority-ranked equations of a nullary f). A sentence of
+  // another form (a bare \equals, the \and conclusion of rule [acread-cc-sentence], a left side
+  // \and(t, \top)) is no equation axiom (kk:t12-eq-priority-owise [ruling.kore], its 2nd and 3rd
+  // bullets) and is read as written.
+  syntax CcSen ::= ccSenRanked(Map, KorePattern, CcSen)                          [function, total, symbol(ccSenRanked)]   // Ex, the sentence, its written reading
+                 | ccRestr(EqRestr, CcSen)                                       [function, total, symbol(ccRestr)]
+  syntax EqRestr ::= ccRestrOf(List, List, KorePatterns, KorePattern, EqRestr)  [function, total, symbol(ccRestrOf)]   // to search, f's equation axioms, T1..Tn, Q, so far
+  rule ccSenRanked(Ex, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , Q:KorePattern ) ), C)
+    => ccRestr(ccRestrOf(eqsAt(Ex, F), eqsAt(Ex, F), Ts, Q, restAbsent), C)
+  rule ccSenRanked(_, _, C) => C [owise]
+  rule ccRestrOf(.List, _, _, _, R) => R
+  rule ccRestrOf(ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, Es, Ws:KorePatterns, W:KorePattern, R)
+    => ccRestrOf(L, Es, Ws, W, joinRestr(R, eqRestrStatic(hbRankBy(eqn(I, F, Ts, P, Q, As), Es))))
+    requires Ts ==K Ws andBool Q ==K W andBool ccTopPrem(P)
+  rule ccRestrOf(ListItem(_) L, Es, Ws:KorePatterns, W:KorePattern, R) => ccRestrOf(L, Es, Ws, W, R) [owise]
+  syntax Bool ::= ccTopPrem(KorePattern) [function, total, symbol(ccTopPrem)]
+  rule ccTopPrem(\top { _:KoreSort } ( )) => true
+  rule ccTopPrem(_) => false [owise]
+  rule ccRestr(restNothing, _) => ccFact
+  rule ccRestr(restOpen, _) => ccBad
+  rule ccRestr(R, C) => C requires R =/=K restNothing andBool R =/=K restOpen
   rule ccScanAdd(ccEqn(A:KorePattern, B:KorePattern), ccScan(Ok:Bool, Es)) => ccScan(Ok, ListItem(ccEqn(A, B)) Es)
   rule ccScanAdd(ccFact, S:CcScan) => S
   rule ccScanAdd(_, _) => ccScan(false, .List) [owise]
@@ -11659,7 +11687,7 @@ module KORE-NATIVE
     => F =/=K G andBool ccRep(M, `kore'App`(F, Ss, Ps)) ==K ccRep(M, `kore'App`(G, Gs, Qs)) andBool apartWhy(Fa, F, G) ==K noWhy
   rule ccClashPair(_, _, _, _) => false [owise]
   rule ccVerdict(Cx, L:KorePattern, T:KorePattern)
-    => ccVerdictBy(cxFa(Cx), ccScanRel(cxFa(Cx), cxSens(ccCx(Cx)), cxSy(Cx), factRel(ccCx(Cx), L, T)), L, T)
+    => ccVerdictBy(cxFa(Cx), ccScanRel(cxFa(Cx), cxEx(Cx), cxSens(ccCx(Cx)), cxSy(Cx), factRel(ccCx(Cx), L, T)), L, T)
     requires ccGround(L) andBool ccGround(T) andBool ccSymsOk(cxFa(Cx), symsList(L) symsList(T))
   rule ccVerdict(_, _, _) => ccOff [owise]
   rule ccVerdictBy(Fa, ccScan(true, Es), L:KorePattern, T:KorePattern)
@@ -14230,12 +14258,13 @@ module KORE-NATIVE
   // gate's unread sentences followed by its read ones.
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
+    => ctxCls(exFa(Fa, Ex), keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
   rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
   rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
+  syntax Map   ::= cxEx(Ctx)                       [function, total, symbol(cxEx)]   // the equation axioms as written (eqsOf; eqAxKey)
   syntax List  ::= cxEqs(Ctx, KoreSymbolId)        [function, total, symbol(cxEqs)]
                  | cxEqualities(Ctx, KoreSymbolId) [function, total, symbol(cxEqualities)]
   syntax Bool  ::= cxUnread(Ctx, KoreSymbolId)     [function, total, symbol(cxUnread)]
@@ -14243,6 +14272,17 @@ module KORE-NATIVE
   rule cxFa(ectx(Fa, _, _, _, _, _)) => Fa
   rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => At
   rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _, _)) => Sy
+  rule cxEx(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => mapOr(At:Map [ eqAxKey ] orDefault .Map, .Map)
+  rule cxEx(_) => .Map [owise]   // not reached: every ectx holds facts
+  // The equation axioms as written (eqsOf, section 6), kept in the context's attribute map under
+  // eqAxKey (EQPRIO). The evaluation's map E is the sifted one (hbKeep, hlKeep, keqKeep drop a
+  // hooked function's axioms true of the hook), but an axiom dropped there still restricts its
+  // siblings: A_p reads every smaller sibling's written premise (kk:t12-eq-priority-owise
+  // [ruling.kore]), so the priority restriction's reader (section 9) reads this map.
+  syntax KItem ::= "eqAxKey" [symbol(eqAxKey)]
+  syntax Facts ::= exFa(Facts, Map) [function, total, symbol(exFa)]   // the facts, the equation axioms
+  rule exFa(facts(Fu, Di, In, At, Sy), Ex) => facts(Fu, Di, In, At:Map [ eqAxKey <- Ex ], Sy)
+  rule exFa(Fa, _) => Fa [owise]   // not reached: ctxRead's facts are facts(..)
   rule cxEqs(ectx(_, E, _, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
   rule cxEqualities(ectx(_, _, Q, _, _, _), F:KoreSymbolId) => eqsAt(Q, F)
   rule cxUnread(ectx(_, _, _, U, _, _), F:KoreSymbolId) => F in U
@@ -14368,6 +14408,12 @@ module KORE-NATIVE
   // open (eqDecidedNum).
   syntax Bool ::= numOpen(EqAx) [function, total, symbol(numOpen)]
   rule numOpen(E:EqAx) => eqNum(E) ==K badNum
+  // An equation whose rank the priority restriction cannot read (EQPRIO): its number open
+  // (numOpen) or its marks unread (unreadNum, section 1), so that which of its siblings carry a
+  // smaller number is not known. The restriction's reader (hbRankBy, section 9) gives hbRankOpen
+  // there, and no reader of the equation as a fact uses it then.
+  syntax Bool ::= rankUnread(EqAx) [function, total, symbol(rankUnread)]
+  rule rankUnread(E:EqAx) => numOpen(E) orBool eqNum(E) ==K unreadNum
   syntax String ::= numEntryOf(List) [function, total, symbol(numEntryOf)]   // an equation's attributes
   rule numEntryOf(As) => #if numOf(As) ==K badNum #then priorityNotNumeral() #else eqOwiseBeside() #fi
   syntax Param ::= numParam(EqAx) [function, total, symbol(numParam)]
@@ -16132,7 +16178,7 @@ module KORE-NATIVE
   rule withEqualities(Cx, Sg, Stk, Vs:KorePatterns, Qs, R) => equalities(Cx, Sg, Stk, Vs, Qs, R, R =/=K evNoMember)
   rule equalities(_, _, _, _, .List, R, _) => R
   rule equalities(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R, B)
-    => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))), B), B)
+    => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, rankedJd(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs)))), B), B)
   rule against(_, R, evNoMember, _) => R
   rule against(_, evNoMember, U, _) => U requires U =/=K evNoMember
   rule against(Cx, vals(W), vals(U), Ruled) => agreed(sameSets(cxFa(Cx), vals(W), vals(U)), vals(W), Ruled)
@@ -18506,7 +18552,11 @@ module KORE-NATIVE
   // it is the one axiom. A sentence at no equation axiom's place (a bare or mirrored equality) is
   // in no order and restricted by nothing (t12 [ruling.kore], its third bullet): hbBelow with no
   // sibling. A number t12 leaves open (numOpen, kk:t409-priority-not-numeral's form), the axiom's
-  // or a sibling's, leaves open which siblings are smaller: hbRankOpen. The number is the one the
+  // or a sibling's, leaves open which siblings are smaller: hbRankOpen; so does a mark kore.k does
+  // not read (unreadNum, section 1: owise of another form, anywhere), whose number kore.k does not
+  // know, so that neither which siblings restrict the axiom nor which it restricts is known
+  // (rankUnread; EQPRIO: before, such a number counted as 50 here, while the evaluation stops on
+  // it, rule applyEqs's ticketAttr). The number is the one the
   // run gives without a reading (eqDecidedNum, section 6); a non-executable equation is numbered as
   // any (kk:t214-eq-nonexec-owise's decided default in-order, nonExecInOrder), and under
   // outside-order neither restricts nor is restricted.
@@ -18533,17 +18583,104 @@ module KORE-NATIVE
     requires J ==Int I
   rule hbRankIn(ListItem(_) L, I, Es, Ex, Ks) => hbRankIn(L, I, Es, Ex, Ks) [owise]
   rule hbRankBy(E:EqAx, Es)
-    => #if numOpen(E) #then hbRankOpen
+    => #if rankUnread(E) #then hbRankOpen
        #else #if isNonExec(E) andBool notBool nonExecInOrder() #then hbBelowOf(E, .List, .List)
        #else hbBelowOf(E, #if nonExecInOrder() #then Es #else execOnly(Es) #fi, .List) #fi #fi
   rule hbBelowOf(eqn(_, _, Ts:KorePatterns, _, _, _), .List, Acc) => hbBelow(Ts, Acc)
   rule hbBelowOf(E:EqAx, ListItem(S:EqAx) L, Acc)
-    => #if numOpen(S) #then hbRankOpen
+    => #if rankUnread(S) #then hbRankOpen
        #else hbBelowOf(E, L, #if eqDecidedNum(eqNum(S)) <Int eqDecidedNum(eqNum(E)) #then Acc ListItem(S) #else Acc #fi) #fi
   // Elsewhere open: an axiom that is not an eqn at the list's end, or an item of the list that is no
   // equation axiom (neither reached: hbRankIn passes an eqn and f's equation axioms; a8 2026-12-01,
   // an input no caller passes gets the undecided answer).
   rule hbBelowOf(_, _, _) => hbRankOpen [owise]
+
+  // EQPRIO: the restriction above is the one reader of an equation axiom's effective premise. An
+  // equation axiom of f at number p states \implies(\and(P, \not(A_p)), \equals(f(T1..Tn), Q))
+  // (kk:t12-eq-priority-owise [ruling.kore]), not its written \implies(P, ..): where A_p holds it
+  // states nothing. So every reader that takes such an axiom as a fact asks this reader first, and
+  // uses the written premise alone only where no sibling of a smaller number exists:
+  //   - the hook sentences (hbKeep, keqKeep, hlKeep: hbRankOf, A_p judged at the hook's values,
+  //     hbBelowAt);
+  //   - an equality held at the head of a hooked f's axiom's right side (equalitiesOf, section 6;
+  //     eqRankAt here, A_p judged by the evaluation at the application, section 7, rankedJd);
+  //   - the ground congruence closure (section 5b, ccSenRanked; A_p decided without evaluation,
+  //     eqRestrStatic).
+  // Where the reader cannot decide A_p, the sentence is not read as a fact: the reader that asked
+  // gives its ticket or leaves the point open, never a value or a no model the restriction may
+  // withdraw.
+  // eqRankAt(Ex, A, I): the restriction of the sentence at place I whose left side is A. A sentence
+  // held as an equality at another symbol keeps its axiom's place (equalitiesOf), and the axiom at
+  // place I, if it is one, is an eqn under A's head alone (eqsOf keys it there); a place no
+  // equation axiom holds is restricted by nothing (hbBelow with no sibling, as hbRankOf gives).
+  syntax HbRk ::= eqRankAt(Map, KorePattern, Int) [function, total, symbol(eqRankAt)]   // Ex, the left side, the place
+  rule eqRankAt(Ex, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), I) => hbRankIn(eqsAt(Ex, F), I, eqsAt(Ex, F), Ex, .List)
+  rule eqRankAt(_, _, _) => hbBelow(.KorePatterns, .List) [owise]
+  // The restriction decided from the text alone (no valuation, no evaluation): restNone where no
+  // sibling of a smaller number exists (A_p is the empty disjunction, \bottom); restNothing where a
+  // smaller sibling applies wherever the axiom does: f nullary, so A_p's disjunct for a sibling S is
+  // \exists x'. P_S, and P_S is \top (written \top{R}()); restOpen otherwise, the number unread
+  // included.
+  syntax EqRestr ::= "restNone" [symbol(restNone)] | "restNothing" [symbol(restNothing)] | "restOpen" [symbol(restOpen)]
+                   | "restAbsent" [symbol(restAbsent)]   // no equation axiom met (joinRestr's unit)
+                   | eqRestrStatic(HbRk)          [function, total, symbol(eqRestrStatic)]
+                   | joinRestr(EqRestr, EqRestr)  [function, total, symbol(joinRestr)]
+  syntax Bool ::= anyTopSib(List)                 [function, total, symbol(anyTopSib)]
+  rule eqRestrStatic(hbBelow(_, .List)) => restNone
+  rule eqRestrStatic(hbBelow(.KorePatterns, Ss:List)) => #if anyTopSib(Ss) #then restNothing #else restOpen #fi
+    requires Ss =/=K .List
+  rule eqRestrStatic(_) => restOpen [owise]
+  rule anyTopSib(.List) => false
+  rule anyTopSib(ListItem(eqn(_, _, .KorePatterns, \top { _:KoreSort } ( ), _, _)) _) => true
+  rule anyTopSib(ListItem(_) L) => anyTopSib(L) [owise]
+  // An equality held at g from a hooked f's equation axiom \implies(P, \equals(f(T1..Tn), g(..)))
+  // (equalitiesOf, section 6) is the axiom, so it states g(..) = f(T1..Tn) where P holds and A_p
+  // fails, A_p read at f's arguments (rankedJd, at the equalities' judgement, section 7). Where
+  // its written premise holds at Th, each sibling of a smaller number is judged at the values of
+  // f's arguments under Th, as the evaluation judges an equation (jdgEq): one that applies makes
+  // A_p hold, and the equality states nothing there (eqFails: no value beside the equations');
+  // where each fails, A_p fails and the written premise is the whole one (eqHolds(Th)); a sibling
+  // with no verdict leaves A_p open (its eqStop). A rank the reader cannot read (hbRankOpen) leaves
+  // A_p open too: the hook sentence's ticket. Either way the equality is used as a fact only where
+  // A_p is decided false (EQPRIO; before, the written premise alone was read here, and a withdrawn
+  // g() = d(-7, 0) met g's own value as a no model).
+  syntax EqJd ::= rankedJd(Ctx, Map, List, EqAx, EqJd)                   [function, total, symbol(rankedJd)]
+                | rankedBy(Ctx, Map, List, Map, KorePattern, HbRk)       [function, total, symbol(rankedBy)]   // .., Th, f(T1..Tn), its rank
+                | rankedArgs(Ctx, Map, List, Map, KorePatterns, List)    [function, total, symbol(rankedArgs)]   // .., f's arguments at Th, the siblings
+                | rankedSibs(Ctx, Map, List, Map, KorePatterns, List, EqJd) [function, total, symbol(rankedSibs)]   // .., the arguments' values, the siblings left, a stop met
+  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk, Th, Q, eqRankAt(cxEx(Cx), Q, I))
+  rule rankedJd(_, _, _, _, J) => J [owise]
+  rule rankedBy(_, _, _, Th, _, hbBelow(_, .List)) => eqHolds(Th)
+  rule rankedBy(Cx, Sg, Stk, Th, `kore'App`(_:KoreSymbolId, .KoreSorts, Ts:KorePatterns), hbBelow(_, Ss:List))
+    => rankedArgs(Cx, Sg, Stk, Th, substAll(Th, Ts), Ss)
+    requires Ss =/=K .List
+  rule rankedBy(_, _, _, _, _, _) => eqStop(evStop(unsupported(ticketHookEq()))) [owise]
+  // f's arguments at Th are read as the siblings' argument patterns are matched: ground terms of the
+  // forms an equation's argument patterns take (ctorTerms: constructor terms, domain values), each
+  // denoting what it is, with no evaluation. Any other argument (an application of a function, a
+  // variable Th does not bind) leaves A_p open here.
+  rule rankedArgs(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
+    => #if ctorTerms(cxSy(Cx), cxAt(Cx), Ws, true) andBool varsOfAll(Ws, .List) ==K .List
+       #then rankedSibs(Cx, Sg, Stk, Th, Ws, Ss, eqHolds(Th))
+       #else eqStop(evStop(unsupported(ticketHookEq()))) #fi
+  rule rankedSibs(_, _, _, _, _, .List, J) => J
+  rule rankedSibs(Cx, Sg, Stk, Th, Ws:KorePatterns, ListItem(S:EqAx) L, J)
+    => rankedSib(jdgEq(Cx, Sg, Stk, S, Ws), rankedSibs(Cx, Sg, Stk, Th, Ws, L, J))
+  rule rankedSibs(_, _, _, _, _, ListItem(_) _, _) => eqStop(evStop(unsupported(ticketHookEq()))) [owise]   // not reached: siblings are eqns
+  syntax EqJd ::= rankedSib(EqJd, EqJd) [function, total, symbol(rankedSib)]   // this sibling's verdict, the rest's
+  rule rankedSib(eqHolds(_), _) => eqFails
+  rule rankedSib(eqFails, R) => R
+  rule rankedSib(eqStop(_), eqFails) => eqFails
+  rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails
+  // Several axioms of one written form (one sentence written twice, with different marks): the
+  // sentence holds as written where one of them is unrestricted, states nothing where each is
+  // withdrawn, and is open otherwise.
+  rule joinRestr(A:EqRestr, B:EqRestr)
+    => #if A ==K restAbsent #then B
+       #else #if B ==K restAbsent #then A
+       #else #if A ==K restNone orBool B ==K restNone #then restNone
+       #else #if A ==K restNothing andBool B ==K restNothing #then restNothing
+       #else restOpen #fi #fi #fi #fi
   // Whether A_p holds at the valuation Rho: some sibling S of a smaller number applies to the
   // arguments' values there, at some valuation of its own variables (renamed apart: its own Map),
   // each of Bool's sort as hbVarsOk requires, under which its written premise holds and its argument

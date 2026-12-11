@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6904-eqprio-cc-priority-withdrawn.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: kk:t423-unstated-fact-conditional-end's (one sort S, constants a, b and c, a written
+#   one-value axiom for each, \not(\and(a, c)), the one rewrite axiom a => c, the start b), with a nullary
+#   function f : S added and two axioms of f: \implies(\top, \equals(f(), a())) with priority{}("40"),
+#   and \implies(\top, \equals(f(), b())) with priority{}("50"). f occurs in no rewrite axiom and not in
+#   the start.
+#   What f's axioms state. Each has the form of an equation axiom of f (kk:t12-eq-priority-owise
+#   [ruling.kore], the key: \implies(P, \equals(f(T1..Tn), Q)), f's application the first operand of
+#   \equals, P = \top here, no simplification attribute), so each enters the theory under the priority
+#   restriction: \implies(\and(P, \not(A_p)), \equals(f(), Q)). Their numbers are read from the marks:
+#   40 and 50 (t12 [ruling.kore], the number bullet). The rank-40 axiom has no sibling of a smaller
+#   number, so A_40 is \bottom and it states f = a. The rank-50 axiom's A_50 is the rank-40 axiom's
+#   premise under \exists over its variables, with no \in conjunct (f has no arguments): \top. Its
+#   restricted premise \and(\top, \not(\top)) holds nowhere, so it states nothing; in particular it does
+#   not state f = b.
+#   The models. The theory is t423's plus f = a: f is interpreted as a's one element, which fixes nothing
+#   about whether a and b are one element. So every model of t423's text extends to a model of this one
+#   (f := a), and every model of this one restricts to a model of t423's: t423's two cases stand, b and
+#   a one element or two (kk:t423-unstated-fact-conditional-end, reasons (3)-(5)). Where b is a's
+#   element, b steps to c, which is final (no left side meets c: a and c are apart); where it is not,
+#   b is final (kk:t02-step-successors [ruling.kore] (1)-(3), kk:t06-final-configuration).
+#   The end: t423's conditioned finals, b where b and a do not meet and c where they do
+#   (kk:t423-unstated-fact-conditional-end [ruling.kore], its normal form): the two blocks below.
+#   Taken without the restriction, the rank-50 axiom would state f = b beside f = a, so a and b would be
+#   one element in every model and the end {c}; the restriction withdraws exactly that sentence.
+#   What kore.k answers (measured, kink-flow run --baselines-only, EQPRIO): the two conditioned finals.
+#   Before EQPRIO it answered done({c}), a T3: the closure (section 5b) read the rank-50 axiom by its
+#   written premise and merged b with a through f.
+
+[inputs]
+DEF = { "$file" = "c6904-eqprio-cc-priority-withdrawn.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6904-EQPRIO-CC-PRIORITY-WITHDRAWN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }]

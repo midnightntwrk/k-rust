@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c6905-eqprio-hook-equality-priority-withdrawn
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO, Astra REV4-01: an equation axiom of a hooked
+# function, held also as an equality of its right side's head, was read there by its written premise
+# alone, without its priority restriction); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6905-EQPRIO-HOOK-EQUALITY-PRIORITY-WITHDRAWN"
+argument = '''
+The text: a sort I hooked INT.Int; d : I, I -> I carrying function{}() and hook{}("INT.tdiv"), with
+no totality or one-value sentence; g : -> I carrying function{}(), unhooked. Three axioms:
+\implies(\top, \equals(d(-7, 0), \bottom)) with priority{}("40"); \implies(\top, \equals(d(-7, 0),
+g())) with no mark; \implies(\top, \equals(g(), 9)) with no mark. No rewrite axiom; the start g().
+What the axioms state. Each has the form of an equation axiom of the symbol its \equals applies first
+(kk:t12-eq-priority-owise [ruling.kore], the key; no simplification attribute), so each enters the
+theory under the priority restriction. d's numbers are 40 and 50 (the number bullet: no mark is 50).
+The rank-40 axiom has no smaller sibling and states that d(-7, 0) has no value. The rank-50 axiom's
+A_50 is \exists x'. \and(\top, \in(-7, -7), \in(0, 0)) over the rank-40 axiom (no variables): each
+\dv of I denotes one integer (kk:t405-hook-attribute (B)), so each \in holds and A_50 is \top. The
+emptiness of d's own result does not enter: A_p reads the arguments alone
+(kk:t746-definedness-equality-membership (1)). So the rank-50 axiom states nothing, d(-7, 0) = g()
+included. g's one axiom has no sibling and states g() = 9.
+The models. d's values are INT.tdiv's (kk:t405-hook-attribute (A)), and at a zero divisor tdiv has
+none (kk:t31-int-division, reason (3)), which is what the rank-40 axiom states. The integers with the
+usual partial quotient and g := 9 satisfy every restricted axiom, so the text has a model, and in
+every model g() is 9.
+The end: the start g() steps nowhere (no rewrite axiom), and its value is 9 (kk:t11-eq-applies,
+kk:t06-final-configuration): {9}.
+Taken without the restriction, the rank-50 axiom would state g() = d(-7, 0), which has no value,
+against g() = 9: no model. The restriction withdraws exactly that sentence.
+What kore.k answers (measured, kink-flow run --baselines-only, EQPRIO): {9}. Before EQPRIO it
+answered nomodel(kk:t836-written-facts-no-denotation), a T3: the equality held at g (equalitiesOf,
+section 6) kept the written premise alone, and the evaluation judged it against g's equation.
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c6904-eqprio-cc-priority-withdrawn (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane EQPRIO, Astra REV3-01: the ground congruence closure read an equation
+# axiom by its written premise alone, without its priority restriction); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6904-EQPRIO-CC-PRIORITY-WITHDRAWN"
+argument = '''
+The text: kk:t423-unstated-fact-conditional-end's (one sort S, constants a, b and c, a written
+one-value axiom for each, \not(\and(a, c)), the one rewrite axiom a => c, the start b), with a nullary
+function f : S added and two axioms of f: \implies(\top, \equals(f(), a())) with priority{}("40"),
+and \implies(\top, \equals(f(), b())) with priority{}("50"). f occurs in no rewrite axiom and not in
+the start.
+What f's axioms state. Each has the form of an equation axiom of f (kk:t12-eq-priority-owise
+[ruling.kore], the key: \implies(P, \equals(f(T1..Tn), Q)), f's application the first operand of
+\equals, P = \top here, no simplification attribute), so each enters the theory under the priority
+restriction: \implies(\and(P, \not(A_p)), \equals(f(), Q)). Their numbers are read from the marks:
+40 and 50 (t12 [ruling.kore], the number bullet). The rank-40 axiom has no sibling of a smaller
+number, so A_40 is \bottom and it states f = a. The rank-50 axiom's A_50 is the rank-40 axiom's
+premise under \exists over its variables, with no \in conjunct (f has no arguments): \top. Its
+restricted premise \and(\top, \not(\top)) holds nowhere, so it states nothing; in particular it does
+not state f = b.
+The models. The theory is t423's plus f = a: f is interpreted as a's one element, which fixes nothing
+about whether a and b are one element. So every model of t423's text extends to a model of this one
+(f := a), and every model of this one restricts to a model of t423's: t423's two cases stand, b and
+a one element or two (kk:t423-unstated-fact-conditional-end, reasons (3)-(5)). Where b is a's
+element, b steps to c, which is final (no left side meets c: a and c are apart); where it is not,
+b is final (kk:t02-step-successors [ruling.kore] (1)-(3), kk:t06-final-configuration).
+The end: t423's conditioned finals, b where b and a do not meet and c where they do
+(kk:t423-unstated-fact-conditional-end [ruling.kore], its normal form): the two blocks below.
+Taken without the restriction, the rank-50 axiom would state f = b beside f = a, so a and b would be
+one element in every model and the end {c}; the restriction withdraws exactly that sentence.
+What kore.k answers (measured, kink-flow run --baselines-only, EQPRIO): the two conditioned finals.
+Before EQPRIO it answered done({c}), a T3: the closure (section 5b) read the rank-50 axiom by its
+written premise and merged b with a through f.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))',
+  '\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))',
+]
