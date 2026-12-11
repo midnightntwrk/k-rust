@@ -1411,11 +1411,11 @@ misunderstanding = "the no-junk set-asides (rules t423-condnf-nojunk-generated a
 
 [[mutation]]
 id = "latent5b-hook-equation-unread"
-misunderstanding = "a hook's equations (kk:t405-hook-attribute [ruling.kore] (2)) are taken to bear on no split's fact (rule latent5b-hook-equation-bears, kore.k section 5b), as if kore.k's computation of ground applications read all they state. A fact the split is asked of is one that computation left open, and the hook's equations are sentences of the theory: INT.add's make plus(u, 2) and plus(2, u) one element at every integer u. The edit makes the hook test false, kore.k before LATENT5B. native/controls/c5974-latent5b-hook-commuted-add-decides tells it apart: the start k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) meets k2(X, X) in every model, so the argued end is {done}; kore.k keeps the ticket, and the mutant splits on the meet and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes."
+misunderstanding = "a hook's equations (kk:t405-hook-attribute [ruling.kore] (2)) are taken to bear on no split's fact (rule latent5b-hook-equation-bears, kore.k section 5b), as if kore.k's computation of ground applications read all they state. A fact the split is asked of is one that computation left open, and the hook's equations are sentences of the theory: INT.add's make plus(u, 2) and plus(2, u) one element at every integer u. The edit makes the hook test false (since LATENT5C it asks for a hooked application at an argument that is no value, in L or T or in a read sentence of the closure, not for any hooked symbol of the closure), kore.k before LATENT5B. native/controls/c5974-latent5b-hook-commuted-add-decides tells it apart: the start k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) meets k2(X, X) in every model, so the argued end is {done}; kore.k keeps the ticket, and the mutant splits on the meet and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes."
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> intersectSet(Fs, keys(idxIn(At, hookIdx))) =/=K .Set"
-  replace = "=> false andBool intersectSet(Fs, keys(idxIn(At, hookIdx))) =/=K .Set"
+  find = "=> hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R)"
+  replace = "=> false andBool (hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R))"
 
 [[mutation]]
 id = "t423-condnf-nojunk-exists-inst-taken"

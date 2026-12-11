@@ -2753,6 +2753,26 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-S2-DV-MATCH"
 reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
 
+# LATENT5C (2026-12-11; a8's corrected ruling in LATENT5B's second report): expectation waivers at the
+# ticket for the two unjudged LATENT5B controls. Unjudged, they count in no N3. Each records the sound
+# ticket, and kink counts a mutant whose ends do not meet the waived expectation as a kill
+# (kink/crates/kink-flow/README.md, "A waived program's kill").
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5971-latent5b-nojunk-inj-unwritten-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "K178 (2): the start t(inj{X, S}(x0)) against t(a), with S's no-junk sentence \\or{S}(a, \\bottom) unread and bearing, because the start applies inj{X, S} off the written subsort relation (rule latent5b-nojunk-inj-off-relation, njStepInjFree). The end is {u}: S is a's one element, and inj{X, S}(x0) is one element of S (end.toml's argument). kore.k does not compute it and keeps the unstated fact's ticket. The waiver closes when kore.k reads the no-junk sentence at the injected element and answers {u}. Mutation latent5b-nojunk-inj-off-relation-dropped sets the sentence aside and answers the conditioned list of two finals, which does not meet the waived expectation."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5974-latent5b-hook-commuted-add-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "K186: k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) against k2(X, X), plus hooked INT.add at an unnamed argument. INT.add's equations make the two arguments one integer, so the end is {done} (end.toml's argument). kore.k does not read them at an unnamed argument, and the gate keeps the ticket where L or T holds a hooked application at an argument that is no value (rule latent5b-hook-equation-bears). The waiver closes when kore.k reads INT.add's equations at an unnamed argument and answers {done}. Mutation latent5b-hook-equation-unread splits on the meet and answers the conditioned list of two finals, which does not meet the waived expectation."
+
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
 # ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.

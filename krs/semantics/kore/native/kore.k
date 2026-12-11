@@ -5247,7 +5247,9 @@ module KORE-NATIVE
   // rule's, where both sentences could still bear. There section 5b may split on the general rule's
   // ticket, the sentences counted read. At an argument whose value the text leaves unnamed, as
   // inj(g()) of a total g no equation names (control c2136-t332fix-q-at-unnamed-int), the sentences
-  // bear without deciding the fact (they make it g()'s evenness) and the split is right. A term whose
+  // bear without deciding the fact (they make it g()'s evenness) and the split is right; since LATENT5C
+  // the hook gate keeps the ticket there all the same (rule [latent5b-hook-equation-bears] (b): dblInt's
+  // equation, a read sentence of the closure, applies INT.mul at a variable). A term whose
   // value they decide and that is no literal, as inj(2 *Int g()), was not seen to reach the match:
   // INT.mul at a non-literal operand answers KK-WAVE0-S2-HOOK-ARG first (T332FIX, 2026-11-30).
   syntax Set ::= ovlInvSens(List, List, Facts, Map, Map) [function, total, symbol(ovlInvSens)]   // to read, the stated sentences, the recorded facts, equations, equalities
@@ -11315,33 +11317,92 @@ module KORE-NATIVE
   // changes cxSens alone, so the facts and the symbols are Cx's at ccCx(Cx) too.
   syntax Bool ::= gatePass(Ctx, KorePattern, KorePattern)             [function, total, symbol(gatePass)]
                 | gatePassBy(Bool, Ctx, KorePattern, KorePattern)     [function, total, symbol(gatePassBy)]
-                | gateBears(Ctx, Rel)                                 [function, total, symbol(gateBears)]   // the context, the closure
+                | gateBears(Ctx, Rel, KorePattern, KorePattern)       [function, total, symbol(gateBears)]   // the context, the closure, L, T
   rule gatePass(Cx, L:KorePattern, T:KorePattern)
-    => gatePassBy(notBool gateBears(Cx, factRel(Cx, L, T)), Cx, L, T)
+    => gatePassBy(notBool gateBears(Cx, factRel(Cx, L, T), L, T), Cx, L, T)
   rule gatePassBy(true, _, _, _) => true
   rule [t423-condnf-cc-open]: gatePassBy(false, Cx, L:KorePattern, T:KorePattern)
     => ccVerdict(Cx, L, T) ==K ccOpen
-       andThenBool notBool gateBears(ccCx(Cx), factRel(ccCx(Cx), L, T))
-  rule gateBears(Cx, R:Rel) => unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), R), cxSy(Cx), R) orBool hookBears(cxAt(Cx), R)
-  // The third source kore.k does not read (LATENT5B, K186): a hook's equations. At a hooked symbol
-  // the hook convention adds the equations that give its values (kk:t405-hook-attribute [ruling.kore]
-  // (2)); kore.k reads them only by computing a ground application its hook names, and a fact the
-  // split is asked of is one that computation left open. Those equations are sentences of the
-  // theory like any other, so the split's argument (no sentence decides the fact) asks them too, and
-  // they bear on the fact exactly where a written sentence applying the symbol would: where the
-  // symbol lies in the fact's closure (rule [t423-condnf-closure]), applied in L or T or in a read
-  // sentence that meets them. INT.add's equations make plus(u, 2) and plus(2, u) one element at
+       andThenBool notBool gateBears(ccCx(Cx), factRel(ccCx(Cx), L, T), L, T)
+  rule gateBears(Cx, R:Rel, L:KorePattern, T:KorePattern)
+    => unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), R), cxSy(Cx), R) orElseBool hookBears(Cx, R, L, T)
+  // The third source kore.k does not read (LATENT5B, K186; made precise by LATENT5C): a hook's
+  // equations. At a hooked symbol h the hook convention adds the equations that give h's values
+  // (kk:t405-hook-attribute [ruling.kore] (2)): at each tuple of its domain's elements where the
+  // hook states a value, h's application is that element. They are sentences of the theory, so the
+  // split's argument (no sentence decides the fact) asks them too. They state h's value at
+  // elements, so they can equate or tell apart L and T only through an application of h whose
+  // value they give as a function of an element no sentence names: an argument that holds a
+  // variable or an unnamed value (a hooked or function symbol's application, a constructor at a
+  // hooked sort, a \dv that is no literal). Such an application is either held by L or T, or
+  // written in a sentence of the fact's closure (rule [t423-condnf-closure]) at its variables.
+  // (a) In L or T. At arguments that are values (literals, through constructors, injections and a
+  // collection's unit, element and concat) the hook's statement is computed before the match: its
+  // value, which replaces the application, or, where it states none or only a class (f2i(NaN),
+  // neg(NaN), floor(NaN), floor(0.5) a zero, ch(M) one of M's keys), the application stands for one
+  // element of that class, which the matcher reads (rule [t423-unnamed-inspected-which]); no
+  // equation of h relates it to another term, since at those arguments they give no value or that
+  // class (native/controls/c3482, c3484, c3486, c3488, c2131, c2132, c5770: the split is right
+  // there). At an unnamed argument u they give h(.., u, ..) as a function of u, and may relate it
+  // to u or to another application at u: INT.add's make plus(u, 2) and plus(2, u) one element at
   // every integer u, so k2(plus(u, 2), plus(2, u)) meets k2(X, X) in every model though no
-  // matcher's answer changes (native/controls/c5974-latent5b-hook-commuted-add-decides); INT.mul
-  // inside a read equation dblInt(I) = I *Int 2 bears on a fact no compared term's hooked head
-  // shows. splitRead's supplied facts (rule [t423-condnf-read]) test the one-way and apart facts a
-  // hook may hold, not its values, so neither test covers the other. Where the closure holds a
-  // hooked symbol the gate keeps the ticket. Alternative (MUTATIONS.toml):
+  // matcher's answer changes (native/controls/c5974-latent5b-hook-commuted-add-decides). A variable
+  // under a collection's unit, element or concat is the collection matcher's, no unnamed value.
+  // (b) In a read sentence of the closure (unreadBearsOn tests the unread ones). Its equations
+  // there hold at every instance, whether or not kore.k evaluates one: under the premise
+  // \not(c = k), d(X) = d(X) +Int 1 has no instance INT.add's equations allow, so it decides
+  // c = k, and kore.k reads it only where it evaluates d. So a read sentence of the closure that
+  // applies h at an argument that is no value bears, unless it is a one-value sentence
+  // \exists V. V = h(..), which states that h's application denotes one element, which the
+  // evaluation reads (unnTotal), and relates it to no other term. The closure's read sentences
+  // apply only symbols of the closure, so one that applies none is not in it. This takes c2136's
+  // dblInt(I) = 2 *Int I (native/controls/c2136-t332fix-q-at-unnamed-int), where INT.mul's
+  // equations bear on the fact without deciding it (it is g()'s evenness): the ticket is kept
+  // there, at an over-approximation of section 3b's overload preimage, which reads that equation at
+  // every injected literal.
+  // splitRead's supplied facts (rule [t423-condnf-read]) test the one-way and apart facts a hook may
+  // hold, not its values, so neither test covers the other. Alternative (MUTATIONS.toml):
   // latent5b-hook-equation-unread, the hook's equations counted as no sentence, as before LATENT5B.
-  // The hooked symbols are the hook index's names (hookIdx: exactly the names hookOf gives a string).
-  syntax Bool ::= hookBears(Map, Rel)   [function, total, symbol(hookBears)]   // attributes, the closure
-  rule [latent5b-hook-equation-bears]: hookBears(At, rel(Fs:Set, _)) => intersectSet(Fs, keys(idxIn(At, hookIdx))) =/=K .Set
-  rule hookBears(_, _) => false [owise]   // a Rel is rel(..): not reached
+  syntax Bool ::= hookBears(Ctx, Rel, KorePattern, KorePattern)   [function, total, symbol(hookBears)]   // the context, the closure, L, T
+                | hookReadOpen(Map, Map, List, Rel)          [function, total, symbol(hookReadOpen)]  // attributes, symbols, cxSens, the closure
+                | hookOneValue(KorePattern)                  [function, total, symbol(hookOneValue)]
+                | hookOpen(Map, Map, KorePattern)            [function, total, symbol(hookOpen)]    // attributes, symbols, a pattern
+                | hookOpenL(Map, Map, List)                  [function, total, symbol(hookOpenL)]
+                | hookValArgs(Map, Map, List, Bool)          [function, total, symbol(hookValArgs)]  // .., the arguments, a variable taken as a value
+                | hookVal(Map, Map, KorePattern, Bool)       [function, total, symbol(hookVal)]
+                | hookCollOwn(Map, Map, KoreSymbolId)        [function, total, symbol(hookCollOwn)]
+                | hookSortAt(Map, KoreSort)                  [function, total, symbol(hookSortAt)]
+  rule [latent5b-hook-equation-bears]: hookBears(Cx, R:Rel, L:KorePattern, T:KorePattern)
+    => hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R)
+  rule hookReadOpen(_, _, .List, _) => false
+  rule hookReadOpen(At, Sy, ListItem(readSen(P:KorePattern, senInfo(Gs:Set, _, _, _, _))) Ss, rel(Fs:Set, Ts:Set))
+    => (intersectSet(Gs, Fs) =/=K .Set andBool notBool hookOneValue(P) andBool hookOpen(At, Sy, P))
+       orBool hookReadOpen(At, Sy, Ss, rel(Fs, Ts))
+  rule hookReadOpen(At, Sy, ListItem(_) Ss, R:Rel) => hookReadOpen(At, Sy, Ss, R) [owise]
+  rule hookOneValue(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                      \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, S2:KoreSort) , `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns) ) ))
+    => V ==K V2 andBool S ==K S2
+  rule hookOneValue(_) => false [owise]
+  rule hookOpen(At, Sy, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
+    => (hookOf(At, F) =/=String "" andBool notBool hookValArgs(At, Sy, patList(Ps), hookCollOwn(At, Sy, F)))
+       orBool hookOpenL(At, Sy, patList(Ps))
+  rule hookOpen(At, Sy, P:KorePattern) => hookOpenL(At, Sy, subPatterns(P)) [owise]
+  rule hookOpenL(_, _, .List) => false
+  rule hookOpenL(At, Sy, ListItem(P:KorePattern) Ps) => hookOpen(At, Sy, P) orBool hookOpenL(At, Sy, Ps)
+  rule hookOpenL(At, Sy, ListItem(_) Ps) => hookOpenL(At, Sy, Ps) [owise]
+  rule hookValArgs(_, _, .List, _) => true
+  rule hookValArgs(At, Sy, ListItem(P:KorePattern) Ps, B) => hookVal(At, Sy, P, B) andBool hookValArgs(At, Sy, Ps, B)
+  rule hookValArgs(_, _, ListItem(_) _, _) => false [owise]
+  rule hookVal(At, _, \dv { S:KoreSort } ( Lit:KoreString ), _) => litOf(At, S, Lit) =/=K dvLitNone
+  rule hookVal(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
+  rule hookVal(At, Sy, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), B)
+    => (hookCollOwn(At, Sy, F)
+        orBool (hookOf(At, F) ==String "" andBool notBool fnAttr(At, F) andBool notBool hookSortAt(At, resultIn(Sy:Map [ F ] orDefault F))))
+       andBool hookValArgs(At, Sy, patList(Ps), B)
+  rule hookVal(_, _, _, _) => false [owise]
+  rule hookCollOwn(At, Sy, F:KoreSymbolId) => njCollOwn(At, F, resultIn(Sy:Map [ F ] orDefault F))
+  rule hookSortAt(At, `kore'Sort'App`(N:KoreId, _:KoreSorts)) => hookOf(At, N) =/=String ""
+  rule hookSortAt(_, _) => false [owise]
   // At the match: L and T in one class with one of them one value, T is L's element in every model
   // (the closure above), whatever the matcher left undecided for a missing fact.
   syntax Match ::= ccMatch(Ctx, KorePattern, KorePattern, Match)           [function, total, symbol(ccMatch)]
