@@ -584,6 +584,101 @@ fn an_anywhere_equation_with_a_bare_variable_right_side_is_a_repair() {
     );
 }
 
+// K225 (k-rust-a8, 2026-12-12): a function+anywhere symbol at kk:t493-injective-attribute-alone's
+// pattern (b). k heads both sides of its anywhere equation k(X0) = k(e) (premise X0 in e), so
+// injective{}() states no one way of k, and no other default does: t801 (2) leaves anywhere
+// symbols out, t818 (7) function symbols. A step asking it relies on a missing fact of an
+// evaluated symbol: Unjudged. The text is native/controls/c6310's, without g and c.
+
+/// a, b and e constructors; k carrying `k_attributes`, whose one equation's axiom carries
+/// `axiom_attributes`.
+fn fn_anywhere_body(k_attributes: &str, axiom_attributes: &str) -> String {
+    format!(
+        "\
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol e{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol k{{}}(SortS{{}}) : SortS{{}} [{k_attributes}]
+  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortS{{}}, R}}(X0:SortS{{}}, e{{}}()), \\top{{R}}())), \\equals{{SortS{{}}, R}}(k{{}}(X0:SortS{{}}), \\and{{SortS{{}}}}(k{{}}(e{{}}()), \\top{{SortS{{}}}}()))) [{axiom_attributes}]"
+    )
+}
+
+const FN_ANYWHERE_K: &str = "anywhere{}(), function{}(), functional{}(), injective{}(), total{}()";
+
+#[test]
+fn a_function_anywhere_symbol_at_pattern_b_leaves_its_one_way_unstated() {
+    let reading = reading(&fn_anywhere_body(FN_ANYWHERE_K, "anywhere{}()"));
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert_eq!(
+        clauses(&reading.unjudged)
+            .into_iter()
+            .filter(|(_, clause, _)| *clause != Clause::NoJunkUnstated)
+            .collect::<Vec<_>>(),
+        vec![(
+            Some(4),
+            Clause::EvaluatedFactUnstated(Fact::OneWay),
+            names(&["k"])
+        )]
+    );
+    // t818 credits nothing at a function symbol.
+    assert_eq!(reading.t818, Default::default());
+    assert!(matches!(
+        verdict(&fn_anywhere_body(FN_ANYWHERE_K, "anywhere{}()")),
+        Verdict::Unjudged(_)
+    ));
+    // A written F3 sentence states it.
+    let written = format!(
+        "{}\n  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(k{{}}(X:SortS{{}}), k{{}}(Y:SortS{{}})), k{{}}(\\and{{SortS{{}}}}(X:SortS{{}}, Y:SortS{{}}))) []",
+        fn_anywhere_body(FN_ANYWHERE_K, "anywhere{}()")
+    );
+    assert_eq!(verdict(&written), Verdict::Inside);
+}
+
+#[test]
+fn a_function_anywhere_symbol_off_pattern_b_keeps_its_injectivity() {
+    // c6302's shape: the same equation with no anywhere{}() on the axiom is no anywhere equation
+    // (t493's definition), so pattern (b) does not stand and injective{}() states k's one way.
+    assert_eq!(
+        verdict(&fn_anywhere_body(FN_ANYWHERE_K, "")),
+        Verdict::Inside
+    );
+    // Without injective{}(), nothing states it, pattern (b) or not.
+    let bare = "anywhere{}(), function{}(), functional{}(), total{}()";
+    assert_eq!(
+        clauses(&reading(&fn_anywhere_body(bare, "")).unjudged)
+            .into_iter()
+            .filter(|(_, clause, _)| *clause != Clause::NoJunkUnstated)
+            .collect::<Vec<_>>(),
+        vec![(
+            Some(4),
+            Clause::EvaluatedFactUnstated(Fact::OneWay),
+            names(&["k"])
+        )]
+    );
+}
+
+#[test]
+fn a_non_function_anywhere_symbol_at_pattern_b_keeps_t818s_one_way() {
+    // The same text with no function{}() on k: k is in t818's scope, and congruence-apart states
+    // its one way (and its apartness from a, b and e), which t493 (b) withholds from the attribute.
+    let k = "anywhere{}(), functional{}(), injective{}(), total{}()";
+    let reading = reading(&fn_anywhere_body(k, "anywhere{}()"));
+    assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert!(
+        reading
+            .unjudged
+            .iter()
+            .all(|reason| reason.clause == Clause::NoJunkUnstated),
+        "{:?}",
+        reading.unjudged
+    );
+    assert_eq!(reading.t818.one_way, 1);
+    assert_eq!(
+        verdict(&fn_anywhere_body(k, "anywhere{}()")),
+        Verdict::Inside
+    );
+}
+
 // kk:t818-kore-anywhere-apart, decided congruence-apart: an evaluated anywhere symbol heading an
 // equation that carries the axiom attribute anywhere{}() is apart from each constructor of its
 // sort, and each injected subsort, outside its root class; and where every anywhere equation is

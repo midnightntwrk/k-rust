@@ -1,0 +1,39 @@
+[]
+module C-T30-SIZE-OF-MAKE-RESID
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem.
+  // No symbol of the text is hooked LIST.unit or LIST.concat: the empty list has no writing in the text's symbols
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [element{}(Lblel{}()), hook{}("LIST.List")]
+  // go and r are constructors of S; a, b and c are constructors of KItem
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // f is a function with one equation, f(a) = b; none applies at c
+  symbol Lblf{}(SortKItem{}) : SortKItem{} [function{}()]
+  // el, mk and size are LIST.element, LIST.make and LIST.size by their hooks; their names say nothing
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  // mk is declared function and not total, as K's text declares makeList (domains.md:988)
+  hooked-symbol Lblmk{}(SortN{}, SortKItem{}) : SortL{} [function{}(), hook{}("LIST.make")]
+  hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), functional{}(), hook{}("LIST.size"), total{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortKItem{}, R} (X0:SortKItem{}, Lbla{}()), \top{R} ())), \equals{SortKItem{}, R} (Lblf{}(X0:SortKItem{}), \and{SortKItem{}} (Lblb{}(), \top{SortKItem{}} ()))) []
+  // go steps to r of the size of the list of no item that makeList(0, f(c)) is wherever f(c) has a value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblsize{}(Lblmk{}(\dv{SortN{}}("0"), Lblf{}(Lblc{}()))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortN{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblr{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortN{}), Lblr{}(Y0:SortN{})), Lblr{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblc{}())) [functional{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblsize{}(K0:SortL{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblr{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

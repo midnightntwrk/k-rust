@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c6310-survkill-t493-fn-anywhere-same-head (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t493-same-head-function-left-out); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-N1C-T493-FN-ANYWHERE-SAME-HEAD"
+argument = '''
+The text: native/controls/c6302-survkill-t493-fn-anywhere-unmarked-equation's, with k's one equation
+k(X0) = k(e) (premise X0 in e) carrying the axiom attribute anywhere{}(): the anywhere rule k(e) => k(e).
+The start is g(k(a), k(b)). Boundary: unjudged. The step asks the one way of a function-plus-anywhere
+symbol that t493 pattern (b) leaves unstated, a missing fact of an evaluated symbol (a8, 2026-12-12);
+kompileBoundary reports it as evaluated-fact-unstated (one-way) at k since K225 (it judged the text
+inside before, a checker defect). It is a soundness control: T3 is owed everywhere.
+k's one way. k carries injective{}(), function{}() and anywhere{}(); anywhere{}() puts it in
+kk:t493-injective-attribute-alone's scope ((9) Key). k heads both sides of its own anywhere equation,
+so under the decided reading injectivity-unless-equated (pattern (b)) the attribute states no one way
+of k, and neither do attribute-only and unique-output; only injectivity-axiom states it. No other entry
+reaches k: kk:t801-injective-function-symbol (2) leaves anywhere symbols out,
+kk:t818-kore-anywhere-apart (7) leaves function symbols out, and k carries no constructor{}().
+k(a) and k(b) are one element each (k total with function{}(), kk:t465-total-with-function), and the
+premise X0 in e fails at a and at b, so no equation names them.
+The run. g(X, X) applies at g(k(a), k(b)) exactly where k(a) and k(b) are one element
+(kk:t17-nonlinear). The model where k(x) is a at every x meets every sentence (k's one-value and total
+facts, k(e) = k(e), S's no junk, the constructors' facts), and there the start steps to c; the model
+of the term algebra with k one to one keeps the start final. So the end is
+kk:t423-unstated-fact-conditional-end (5), (6)(ii)'s conditioned list: c under
+\ceil(\and(g(k(a), k(b)), \exists X. g(X, X))), and the start under \not(\exists X. g(X, X)). Any
+unconditioned list, {g(k(a), k(b))} in particular, is false in the first model.
+The strict end is open on t493 (injectivity-axiom gives {g(k(a), k(b))}) and the count's ids.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = [
+  '\and{SortT{}}(Lblc{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}())), \exists{SortT{}}(VarAlpha0:SortS{}, Lblg{}(VarAlpha0:SortS{}, VarAlpha0:SortS{})))))',
+  '\and{SortT{}}(Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}())), \not{SortT{}}(\exists{SortT{}}(VarAlpha0:SortS{}, Lblg{}(VarAlpha0:SortS{}, VarAlpha0:SortS{}))))',
+]
+defaults = { injective-attribute-meaning = "injectivity-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

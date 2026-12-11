@@ -28,7 +28,7 @@
 // stale when a later commit rewrote the checker without renaming it). A change of what it reads
 // changes this string, so every BOUNDARY row and OWED's source say which checker gave them.
 export const BOUNDARY_CHECKER =
-  "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables";
+  "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables";
 
 // One reason against inside. `clause` is the boundary's clause it is a failure of, or null for a limit of
 // the checker; `kind` is the checker's own name for it.
