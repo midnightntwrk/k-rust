@@ -79,7 +79,7 @@ pub use k_rust::backend::{
 };
 pub use k_rust::backend::{CollectionRoleOutput, UnwritableOutput};
 use k_rust::kore::ast::Pattern;
-use k_rust_backend::stop::{CancellationToken, StopCause, with_poll_budget};
+use k_rust_backend::stop::{CancellationToken, StopCause, StopPhase, in_phase, with_poll_budget};
 use k_rust_backend::timeout::StepTimeoutMode;
 use kink_pattern::ExecutionBounds;
 
@@ -2028,6 +2028,9 @@ pub struct AdaptedExecution {
     pub(crate) leaves: Vec<AdaptedLeaf>,
     pub(crate) effects: Vec<EffectOutput>,
     pub(crate) timed_out: bool,
+    /// Coarse backend phase active when `timed_out` fired (diagnostic only; `None` when not timed
+    /// out or when no phase was active).
+    pub(crate) timeout_phase: Option<&'static str>,
     /// k-rust's count of the stops for lack of native stack the run met (`stackStops`), whether
     /// or not a site dismissed them (re-pin finding A-06).
     pub(crate) stack_stops: usize,
@@ -2131,6 +2134,7 @@ impl AdaptedExecution {
             leaves: Vec::new(),
             effects: Vec::new(),
             timed_out: true,
+            timeout_phase: None,
             stack_stops: 0,
             modality,
             work: 0,
@@ -2182,6 +2186,12 @@ impl AdaptedExecution {
     #[must_use]
     pub const fn timed_out(&self) -> bool {
         self.timed_out
+    }
+
+    /// Coarse backend phase active when the watchdog cancelled the run, if known.
+    #[must_use]
+    pub const fn timeout_phase(&self) -> Option<&'static str> {
+        self.timeout_phase
     }
 
     /// k-rust's count of the run's stops for lack of native stack (`stackStops`). A run with any
@@ -3122,14 +3132,15 @@ impl ExecutionAdapter {
         // Where k-rust returned the result (and the watchdog did not fire), how many marks it
         // lists.
         let listed = match &outcome {
-            Ok((result, false)) => Some(result.marks.len()),
+            Ok((result, false, _)) => Some(result.marks.len()),
             _ => None,
         };
-        let execution = outcome.and_then(|(result, timed_out)| {
+        let execution = outcome.and_then(|(result, timed_out, timeout_phase)| {
             Self::adapt_returned(
                 backend,
                 result,
                 timed_out,
+                timeout_phase,
                 &budget,
                 requested,
                 inhabitation,
@@ -3183,6 +3194,7 @@ impl ExecutionAdapter {
         backend: &mut Backend,
         result: KoreExecutionResult,
         timed_out: bool,
+        timeout_phase: Option<&'static str>,
         budget: &ExecutionBudget,
         requested: Requested<'_>,
         inhabitation: &Inhabitation,
@@ -3217,6 +3229,7 @@ impl ExecutionAdapter {
             rewrites,
             recorded,
         )?;
+        adapted.timeout_phase = timeout_phase;
         if let Some((answers, several)) = answers {
             if several {
                 attach_followed_probe_ends(&mut adapted, answers)?;
@@ -3256,7 +3269,7 @@ impl ExecutionAdapter {
             Err(failure) => return Ok(Err(failure)),
         };
         let recorded = RecordedRun::of(backend, start.state);
-        let (result, timed_out) = execute_with_watchdog(
+        let (result, timed_out, timeout_phase) = execute_with_watchdog(
             backend,
             start,
             budget,
@@ -3275,16 +3288,18 @@ impl ExecutionAdapter {
             for leaf in &mut result.leaves {
                 leaf.observations.clear();
             }
+            let mut adapted = Self::adapt(
+                result,
+                true,
+                &budget,
+                STEPPED,
+                feasibility,
+                &rewrites,
+                recorded,
+            )?;
+            adapted.timeout_phase = timeout_phase;
             return Ok(Ok(SteppedExecution {
-                adapted: Self::adapt(
-                    result,
-                    true,
-                    &budget,
-                    STEPPED,
-                    feasibility,
-                    &rewrites,
-                    recorded,
-                )?,
+                adapted,
                 states: Vec::new(),
                 unwritable: Vec::new(),
             }));
@@ -3341,7 +3356,7 @@ impl ExecutionAdapter {
         let rewrites = with_definition(backend, |definition| Ok(rewrite_unique_ids(definition)))?;
         let start = state.into();
         let recorded = RecordedRun::of(backend, start.state);
-        let (result, timed_out) = execute_with_watchdog(
+        let (result, timed_out, _timeout_phase) = execute_with_watchdog(
             backend,
             start,
             budget,
@@ -3466,6 +3481,7 @@ impl ExecutionAdapter {
             leaves,
             effects: result.effects,
             timed_out,
+            timeout_phase: None,
             stack_stops: result.stack_stops,
             modality,
             work: result.work,
@@ -3745,7 +3761,8 @@ fn adapt_marks(
     // Each mark's own count of undecided answers, as a run's leaves are counted together; and
     // for each mark, its listed leaves' feasibility, counted together as that request's would be.
     // Each mark's is the mark's own analysis ([`AnalysisScope::for_mark`]): bounded by the work
-    // bound alone, and a cut of it leaves that mark, and only it, undecided.
+    // bound per mark and one shared wall-clock deadline across the cell's marks, and a cut of it
+    // leaves that mark, and only it, undecided.
     let feasibility = backend.with_solver(None, |definition, solver| {
         marks
             .iter()
@@ -3832,6 +3849,7 @@ fn adapt_marks(
                     leaves,
                     effects: Vec::new(),
                     timed_out: false,
+                    timeout_phase: None,
                     stack_stops,
                     modality,
                     work: 0,
@@ -4102,9 +4120,19 @@ pub enum AnalysisCut {
 
 /// The analysis scope in force on this thread ([`AnalysisScope`]).
 struct AnalysisState {
-    /// `None` for a mark's scope ([`AnalysisScope::for_mark`]), bounded by its work bound alone.
+    /// Wall-clock deadline for analyses in this scope.
     deadline: Option<Instant>,
+    /// Original wall-clock budget of the enclosing cell, used to bound mark analyses
+    /// ([`AnalysisScope::for_mark`]) without inheriting an already-expired run deadline.
+    budget: Duration,
+    /// Shared wall-clock deadline across all marks judged in the enclosing cell, lazily armed on
+    /// the first [`AnalysisScope::for_mark`] call so mark analyses cannot overrun the cell's
+    /// `time_ms` budget unboundedly.
+    mark_deadline: Option<Instant>,
+    /// Whether this scope belongs to mark analysis ([`AnalysisScope::for_mark`]).
+    is_mark: bool,
     cut: Option<AnalysisCut>,
+    cut_phase: Option<&'static str>,
 }
 
 thread_local! {
@@ -4130,27 +4158,46 @@ pub struct AnalysisScope {
 impl AnalysisScope {
     /// Opens a scope of `deadline` on this thread, nested in the one in force, if any.
     pub fn begin(deadline: Instant) -> Self {
-        Self::open(Some(deadline))
+        let budget = deadline.saturating_duration_since(Instant::now());
+        Self::begin_with_budget(deadline, budget)
+    }
+
+    /// Opens a scope of `deadline` on this thread with explicit wall-clock `budget` (used to arm
+    /// the shared mark-analysis deadline in [`Self::for_mark`] without losing time between
+    /// computing `deadline` and calling `begin`).
+    pub fn begin_with_budget(deadline: Instant, budget: Duration) -> Self {
+        Self::open(Some(deadline), budget, false)
     }
 
     /// The scope of the analysis of one mark of a cell's run (its leaves' feasibility here, its
     /// judgement in kink-campaign), nested in the cell's, when one is in force: bounded by
-    /// [`ANALYSIS_POLLS`] alone, with no deadline. A mark is a point the run reached before
-    /// whatever ended its request, the clock included, and a difference decided there is a fact
-    /// of the run whatever ended it later; its judgement is the mark's own, so the clock that
-    /// stopped the request after the point does not take it away, while its work bound still
-    /// ends it. Its cut stays in it: it leaves that mark undecided, not the cell. `None` outside
-    /// a cell's scope, where nothing is bounded (a baseline's run).
+    /// [`ANALYSIS_POLLS`] per mark and by one shared wall-clock deadline across all marks of the
+    /// cell (lazily armed on the first mark as `now + cell_budget`, so marks recorded before the
+    /// run timed out can still be judged, while hundreds of marks cannot run unboundedly past
+    /// `time_ms`). Its cut stays in it: it leaves that mark undecided, not the cell. `None`
+    /// outside a cell's scope, where nothing is bounded (a baseline's run).
     #[must_use]
     pub fn for_mark() -> Option<Self> {
-        analysis_bounded().then(|| Self::open(None))
+        let mark = ANALYSIS.with(|current| {
+            let mut borrow = current.borrow_mut();
+            let state = borrow.as_mut()?;
+            let deadline = *state
+                .mark_deadline
+                .get_or_insert_with(|| Instant::now() + state.budget);
+            Some((deadline, state.budget))
+        });
+        mark.map(|(deadline, budget)| Self::open(Some(deadline), budget, true))
     }
 
-    fn open(deadline: Option<Instant>) -> Self {
+    fn open(deadline: Option<Instant>, budget: Duration, is_mark: bool) -> Self {
         let outer = ANALYSIS.with(|current| {
             current.borrow_mut().replace(AnalysisState {
                 deadline,
+                budget,
+                mark_deadline: if is_mark { deadline } else { None },
+                is_mark,
                 cut: None,
+                cut_phase: None,
             })
         });
         Self { outer }
@@ -4160,6 +4207,12 @@ impl AnalysisScope {
     #[must_use]
     pub fn cut(&self) -> Option<AnalysisCut> {
         ANALYSIS.with(|current| current.borrow().as_ref().and_then(|state| state.cut))
+    }
+
+    /// Coarse backend phase active when a clock cut fired inside this scope, if known.
+    #[must_use]
+    pub fn cut_phase(&self) -> Option<&'static str> {
+        ANALYSIS.with(|current| current.borrow().as_ref().and_then(|state| state.cut_phase))
     }
 
     /// Closes the scope, giving what cut an analysis of it ([`Self::cut`]).
@@ -4189,13 +4242,13 @@ pub fn analysis_bounded() -> bool {
 /// returned whatever it is, and a caller reads the cut, not the value ([`AnalysisScope`]).
 /// Outside a scope it is `work`.
 pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
-    let Some(deadline) = ANALYSIS.with(|current| current.borrow().as_ref().map(|s| s.deadline))
+    let Some((deadline, is_mark)) =
+        ANALYSIS.with(|current| current.borrow().as_ref().map(|s| (s.deadline, s.is_mark)))
     else {
         return work();
     };
     let token = CancellationToken::new();
     let fired = Arc::new(AtomicBool::new(false));
-    // A mark's scope has no deadline: its watchdog waits for the analysis to end.
     let remaining = deadline.map(|deadline| deadline.saturating_duration_since(Instant::now()));
     if remaining.is_some_and(|remaining| remaining.is_zero()) {
         fired.store(true, Ordering::Release);
@@ -4223,15 +4276,22 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
     }
     let finish = Finish(clock);
     let (value, record) = token.scope(|| {
-        with_poll_budget(
-            analysis_polls(),
-            StepTimeoutMode::Manual(Duration::ZERO),
-            || {
-                #[cfg(test)]
-                spin_analysis();
-                work()
-            },
-        )
+        let run = || {
+            with_poll_budget(
+                analysis_polls(),
+                StepTimeoutMode::Manual(Duration::ZERO),
+                || {
+                    #[cfg(test)]
+                    spin_analysis();
+                    work()
+                },
+            )
+        };
+        if is_mark {
+            in_phase(StopPhase::MarkAnalysis, run)
+        } else {
+            run()
+        }
     });
     drop(finish);
     if let Some(watchdog) = watchdog {
@@ -4246,9 +4306,18 @@ pub fn bounded_analysis<R>(work: impl FnOnce() -> R) -> R {
         None
     };
     if let Some(cut) = cut {
+        let phase = (cut == AnalysisCut::Clock).then(|| {
+            token
+                .stop_phase()
+                .map(StopPhase::as_str)
+                .or_else(|| is_mark.then_some(StopPhase::MarkAnalysis.as_str()))
+        });
         ANALYSIS.with(|current| {
             if let Some(state) = current.borrow_mut().as_mut() {
                 state.cut = state.cut.max(Some(cut));
+                if let Some(Some(phase)) = phase {
+                    state.cut_phase.get_or_insert(phase);
+                }
             }
         });
     }
@@ -4339,7 +4408,7 @@ fn execute_with_watchdog(
     requested: Requested<'_>,
     reading_mode: ReadingModeArg,
     execute: impl FnOnce(&mut Backend, ExecuteRequest) -> Result<KoreExecutionResult, BackendError>,
-) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
+) -> Result<(KoreExecutionResult, bool, Option<&'static str>), ExecutionAdapterFailure> {
     // The request starts at the start this side's definition admits, and passes the readings its
     // content rests on, which k-rust takes at the start and records on every leaf after it
     // ([`RunStart::admitted`], [`start_reading_args`]).
@@ -4406,7 +4475,10 @@ fn execute_with_watchdog(
     let modality = requested.run.modality;
     let (result, timed_out) = settle(outcome, fired.load(Ordering::Acquire), modality)?;
     assert_eq!(result.modality, modality.output());
-    Ok((result, timed_out))
+    let timeout_phase = timed_out
+        .then(|| token.stop_phase().map(StopPhase::as_str))
+        .flatten();
+    Ok((result, timed_out, timeout_phase))
 }
 
 /// The start a run of `state` on `definition` begins at in reading mode `mode`, where `state` is
@@ -5129,6 +5201,48 @@ mod tests {
         bounded_analysis(|| ());
         assert_eq!(inner.finish(), Some(AnalysisCut::Clock));
         assert_eq!(scope.finish(), Some(AnalysisCut::Work));
+        assert!(ANALYSIS.with(|current| current.borrow().is_none()));
+
+        // `for_mark` shares one wall-clock deadline derived from the enclosing cell's budget: a
+        // stalled mark analysis cuts cleanly by clock (recording `mark-analysis`) rather than
+        // running unboundedly, and subsequent marks in the same cell inherit the expired deadline.
+        struct LiftWorkBound;
+        impl Drop for LiftWorkBound {
+            fn drop(&mut self) {
+                lift_work_bound(false);
+            }
+        }
+        let mark_budget = Duration::from_millis(200);
+        let cell =
+            AnalysisScope::begin_with_budget(Instant::now() + mark_budget, mark_budget);
+        let spin = Spin;
+        spin_analyses(true);
+        let lift = LiftWorkBound;
+        lift_work_bound(true);
+        let started = Instant::now();
+        let mark_scope = AnalysisScope::for_mark().expect("inside cell scope");
+        bounded_analysis(|| ());
+        let elapsed = started.elapsed();
+        assert_eq!(mark_scope.cut_phase(), Some("mark-analysis"));
+        assert_eq!(mark_scope.finish(), Some(AnalysisCut::Clock));
+        assert!(
+            elapsed >= mark_budget && elapsed < mark_budget * 20,
+            "{elapsed:?}"
+        );
+        // A second mark in the same cell shares the already-expired mark deadline and cuts
+        // immediately without waiting another `mark_budget`.
+        let second_started = Instant::now();
+        let second_mark = AnalysisScope::for_mark().expect("inside cell scope");
+        bounded_analysis(|| ());
+        assert_eq!(second_mark.finish(), Some(AnalysisCut::Clock));
+        assert!(
+            second_started.elapsed() < mark_budget,
+            "{:?}",
+            second_started.elapsed()
+        );
+        drop(lift);
+        drop(spin);
+        assert_eq!(cell.finish(), None);
         assert!(ANALYSIS.with(|current| current.borrow().is_none()));
     }
 
@@ -6961,6 +7075,7 @@ mod tests {
                 .collect(),
             effects: Vec::new(),
             timed_out: false,
+            timeout_phase: None,
             stack_stops: 0,
             modality: ResultModality::StateSet,
             work: 0,

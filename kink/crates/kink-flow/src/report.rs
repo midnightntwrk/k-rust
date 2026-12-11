@@ -1494,6 +1494,16 @@ pub(crate) fn append_infrastructure_detail(base: String, detail: Option<&str>) -
     }
 }
 
+/// Appends the coarse backend phase active when `time_ms` expired to a timeout cause string,
+/// keeping any existing prefix (`the mutant's run did not end within time_ms = N; when the bound
+/// fired ...`) intact for backward compatibility.
+pub(crate) fn append_timeout_phase(base: String, phase: Option<&str>) -> String {
+    match phase.map(str::trim).filter(|phase| !phase.is_empty()) {
+        Some(phase) => format!("{base} (during {phase})"),
+        None => base,
+    }
+}
+
 pub(crate) fn failure_cause_with_detail(
     kind: ExecutionFailureKind,
     budget: Budget,
@@ -3618,6 +3628,28 @@ mod tests {
         assert_eq!(
             failure_cause_with_detail(ExecutionFailureKind::TimeLimit, budget, Some("ignored")),
             failure_cause(ExecutionFailureKind::TimeLimit, budget)
+        );
+        assert_eq!(
+            append_timeout_phase(
+                "the mutant's run did not end within time_ms = 200".into(),
+                Some("z3"),
+            ),
+            "the mutant's run did not end within time_ms = 200 (during z3)"
+        );
+        assert_eq!(
+            append_timeout_phase(
+                "the mutant's run did not end within time_ms = 200; when the bound fired 1 leaf"
+                    .into(),
+                Some("matching"),
+            ),
+            "the mutant's run did not end within time_ms = 200; when the bound fired 1 leaf (during matching)"
+        );
+        assert_eq!(
+            append_timeout_phase(
+                "the mutant's run did not end within time_ms = 200".into(),
+                None,
+            ),
+            "the mutant's run did not end within time_ms = 200"
         );
     }
 }

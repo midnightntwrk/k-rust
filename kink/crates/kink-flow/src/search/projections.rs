@@ -2363,6 +2363,11 @@ pub(super) fn failed_projection_reason(
             base,
             evidence.and_then(|evidence| evidence.notes.infrastructure_detail.as_deref()),
         )
+    } else if kind == kink_campaign::ExecutionFailureKind::TimeLimit {
+        crate::report::append_timeout_phase(
+            base,
+            evidence.and_then(|evidence| evidence.notes.timeout_phase.as_deref()),
+        )
     } else {
         base
     }

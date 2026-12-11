@@ -2049,3 +2049,34 @@ fn every_undecided_ceil_is_implied_only_along_application_arguments() {
     );
     assert_eq!(kept(&[&wrapped], &[]).len(), 2);
 }
+
+#[test]
+fn ceil_term_shared_dag_stays_linear_instead_of_exponential() {
+    let sort = Sort::simple("SortS");
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    let mut partial_sym = Symbol::constructor("pf", vec![sort], sort);
+    partial_sym
+        .attributes
+        .set_symbol_type(crate::term::SymbolType::Function(
+            crate::term::FunctionType::Partial,
+        ));
+    let partial = Term::application(
+        Arc::new(partial_sym),
+        Vec::new(),
+        vec![Term::raw_domain_value(sort, "1")],
+    );
+    let mut dag = partial.clone();
+    // 40-level binary DAG: 41 unique nodes, 2^40 tree paths, none `ceil_free`.
+    for _ in 0..40 {
+        dag = Term::application(Arc::clone(&pair), Vec::new(), vec![dag.clone(), dag]);
+    }
+    let def = definition();
+    let started = std::time::Instant::now();
+    let obligations = ceil_term(&def, &dag).unwrap();
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(1),
+        "DAG ceil_term took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(obligations, vec![Predicate::Ceil(partial)]);
+}

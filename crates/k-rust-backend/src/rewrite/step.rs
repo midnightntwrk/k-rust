@@ -156,6 +156,9 @@ fn apply_priority_group<'r>(
     // the defined sub-case of every applied candidate, so it derives from all of it.
     let mut undefined_work = Vec::new();
     for (position, rule) in rules.into_iter().enumerate() {
+        if crate::stop::check_cancelled() {
+            crate::stop::check()?;
+        }
         // A rule attempt attributes its own work (`RuleApplicationGroup::common`,
         // `RuleApplication::diagnostics`); the work of an attempt that does not apply is on no
         // candidate's path, since no successor is derived from it.
@@ -385,6 +388,9 @@ fn first_productive_group<'r, G: IntoIterator<Item = &'r Arc<RewriteRule>>>(
 ) -> Stoppable<PriorityGroupOutcome> {
     // An unproductive group's attempts did not apply: no successor depends on their work.
     for rules in groups {
+        if crate::stop::check_cancelled() {
+            crate::stop::check()?;
+        }
         match apply_priority_group(
             definition,
             pattern,

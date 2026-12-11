@@ -304,46 +304,48 @@ fn solve_collection_pairs(
     hint: CollectionMatchHint<'_>,
 ) -> Solved {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingCollections);
-    let initial = CollectionSolution {
-        matched: MatchSolution::new(initial),
-        fresh: BTreeSet::new(),
-        bindings: Bindings::Forced,
-        instance: None,
-        overloaded: None,
-    };
-    let mut solved = solve_collection_pairs_from_solution(
-        mode,
-        definition,
-        initial,
-        pairs,
-        &mut narrowing,
-        decided,
-        lists,
-        hint,
-        0,
-    );
-    let solutions = &mut solved.found;
-    for solution in solutions.iter_mut() {
-        solution.matched.sort_conditions();
-    }
-    solutions.sort();
-    // One solution reached both ways keeps the weaker reading of its bindings, and the instance
-    // and overloaded decomposition of either way that made one, with the open variables of both.
-    solutions.dedup_by(|later, earlier| {
-        let same = later.matched == earlier.matched && later.fresh == earlier.fresh;
-        if same {
-            earlier.take_reading(
-                later.bindings,
-                Unforced {
-                    instance: later.instance.take(),
-                    overloaded: later.overloaded.take(),
-                    anywhere_related: None,
-                },
-            );
+    crate::stop::in_phase(crate::stop::StopPhase::Matching, || {
+        let initial = CollectionSolution {
+            matched: MatchSolution::new(initial),
+            fresh: BTreeSet::new(),
+            bindings: Bindings::Forced,
+            instance: None,
+            overloaded: None,
+        };
+        let mut solved = solve_collection_pairs_from_solution(
+            mode,
+            definition,
+            initial,
+            pairs,
+            &mut narrowing,
+            decided,
+            lists,
+            hint,
+            0,
+        );
+        let solutions = &mut solved.found;
+        for solution in solutions.iter_mut() {
+            solution.matched.sort_conditions();
         }
-        same
-    });
-    solved
+        solutions.sort();
+        // One solution reached both ways keeps the weaker reading of its bindings, and the instance
+        // and overloaded decomposition of either way that made one, with the open variables of both.
+        solutions.dedup_by(|later, earlier| {
+            let same = later.matched == earlier.matched && later.fresh == earlier.fresh;
+            if same {
+                earlier.take_reading(
+                    later.bindings,
+                    Unforced {
+                        instance: later.instance.take(),
+                        overloaded: later.overloaded.take(),
+                        anywhere_related: None,
+                    },
+                );
+            }
+            same
+        });
+        solved
+    })
 }
 
 /// Solve whichever deferred collection pair is currently decidable, then restart the remaining
@@ -1358,6 +1360,10 @@ impl MapCollectionProblem<'_> {
         solutions: &mut Vec<CollectionSolution>,
         indeterminate: &mut bool,
     ) {
+        if crate::stop::check_cancelled() {
+            *indeterminate = true;
+            return;
+        }
         if index == self.entries.len() {
             self.finish(
                 remaining,
@@ -1376,6 +1382,10 @@ impl MapCollectionProblem<'_> {
         // Invariant: `solution` matches every assigned pair; `remaining` holds the unassigned ones.
         // A candidate's unassigned entries are `remaining` without it, one removal by path copy.
         for (subject_index, (subject_key, subject_value)) in remaining.iter().enumerate() {
+            if crate::stop::check_cancelled() {
+                *indeterminate = true;
+                return;
+            }
             let key_solutions = match solve_term_pair(
                 self.mode,
                 self.backend,
@@ -1839,6 +1849,10 @@ impl SetCollectionProblem<'_> {
         solutions: &mut Vec<CollectionSolution>,
         indeterminate: &mut bool,
     ) {
+        if crate::stop::check_cancelled() {
+            *indeterminate = true;
+            return;
+        }
         if index == self.elements.len() {
             self.finish(
                 remaining,
@@ -1857,6 +1871,10 @@ impl SetCollectionProblem<'_> {
         // Invariant: `solution` matches every assigned pair; `remaining` holds the unassigned ones.
         // A candidate's unassigned elements are `remaining` without it, one removal by path copy.
         for (subject_index, candidate) in remaining.iter().enumerate() {
+            if crate::stop::check_cancelled() {
+                *indeterminate = true;
+                return;
+            }
             match solve_term_pair(
                 self.mode,
                 self.backend,
@@ -3226,6 +3244,7 @@ fn scan_list_pair(
         fits: vec![None; blocks.len()],
         tried: 0,
         stopped: false,
+        cancelled: false,
         open: false,
         nested_bounded: false,
         found: Vec::new(),
@@ -3234,7 +3253,7 @@ fn scan_list_pair(
         return Solved::complete(Vec::new());
     }
     scan.place(0, &mut Vec::new(), Way::default());
-    let complete = !scan.open && !scan.stopped && !subject.has_part();
+    let complete = !scan.open && !scan.stopped && !scan.cancelled && !subject.has_part();
     let bounded = scan.stopped || (scan.nested_bounded && !complete);
     Solved {
         found: scan.found,
@@ -3490,6 +3509,9 @@ struct ListScan<'a> {
     tried: usize,
     /// Whether the scan stopped at [`MAX_LIST_PLACEMENTS`].
     stopped: bool,
+    /// Whether the active request token cancelled during the scan (kept distinct from `stopped`
+    /// so cancellation is never misreported as `MAX_LIST_PLACEMENTS`).
+    cancelled: bool,
     /// Whether some placement was left undecided.
     open: bool,
     /// Whether an item's own collection problem stopped at its placement bound.
@@ -3616,7 +3638,11 @@ impl ListScan<'_> {
             return;
         }
         for start in self.candidates(block, starts) {
-            if self.stopped {
+            if crate::stop::check_cancelled() {
+                self.cancelled = true;
+                return;
+            }
+            if self.stopped || self.cancelled {
                 return;
             }
             // An inner block's candidates are the starts where it fits; an end block's one start
@@ -3637,9 +3663,13 @@ impl ListScan<'_> {
     /// Merge the items of block `block` (the last of `starts`) from `offset` on into `way`, one
     /// decided match each, then place the next block.
     fn place_items(&mut self, block: usize, offset: usize, starts: &mut Vec<usize>, way: Way) {
+        if crate::stop::check_cancelled() {
+            self.cancelled = true;
+            return;
+        }
         // A placement that is undecided already can only leave the result undecided, which it
         // is once one such placement is complete.
-        if self.stopped || (way.open && self.open) {
+        if self.stopped || self.cancelled || (way.open && self.open) {
             return;
         }
         if offset == self.blocks[block].len() {
@@ -3661,7 +3691,11 @@ impl ListScan<'_> {
     /// Bind run of parts `run` and the later ones to the subject's cuts between the blocks
     /// placed at `starts`, extending `way`, and keep each complete placement.
     fn bind_parts(&mut self, run: usize, starts: &[usize], way: Way) {
-        if self.stopped || (way.open && self.open) {
+        if crate::stop::check_cancelled() {
+            self.cancelled = true;
+            return;
+        }
+        if self.stopped || self.cancelled || (way.open && self.open) {
             return;
         }
         let Some(parts) = self.parts.get(run) else {
@@ -4590,5 +4624,77 @@ mod tests {
             assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
             assert_eq!(scope.opened(), None, "{mode:?}");
         }
+    }
+
+    /// Exponential AC set backtracking aborts promptly when the active `CancellationToken` is
+    /// cancelled, returning `None` (indeterminate) and recording `StopPhase::Matching`.
+    #[test]
+    fn cancellation_preempts_exponential_set_backtracking_promptly() {
+        use crate::term::{CollectionSymbols, SetDefinition, SetSortKind};
+        use k_rust_kore::kore::parser::parse_definition;
+        use std::time::{Duration, Instant};
+
+        let source = r#"[]
+            module MAIN
+                sort SortS{} [hasDomainValues{}()]
+                sort SortSet{} []
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("definition should parse");
+        let backend =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let sort = Sort::simple("SortS");
+        let def = Arc::new(SetDefinition {
+            symbols: CollectionSymbols {
+                concat: Name::from("LblSetConcat"),
+                element: Name::from("LblSetItem"),
+                unit: Name::from("LblSetUnit"),
+            },
+            element_sort: sort,
+            list_sort: Name::from("SortSet"),
+            set_kind: SetSortKind::Library,
+        });
+        // 12 distinct pattern variables plus one failing `Injection` element (`TermKind::Variable`
+        // sorts before `TermKind::Injection` in `Term::set`'s canonical element order, so the
+        // variables occupy indices 0..12 and the failing element sits at index 12) against 13
+        // distinct subject elements forces 13! (> 6 billion) backtracking states without
+        // cancellation.
+        let subject_elements: Vec<Term> = (0..13)
+            .map(|i| Term::injection(sort, sort, Term::raw_domain_value(sort, format!("{i}"))))
+            .collect();
+        let mut pattern_elements: Vec<Term> = (0..12)
+            .map(|i| Term::variable(Variable::new(format!("V{i}"), sort)))
+            .collect();
+        pattern_elements.push(Term::injection(
+            sort,
+            sort,
+            Term::raw_domain_value(sort, "impossible"),
+        ));
+        let pattern = Term::set(Arc::clone(&def), pattern_elements, None);
+        let subject = Term::set(def, subject_elements, None);
+
+        let token = crate::stop::CancellationToken::new();
+        let cancel_token = token.clone();
+        let started = Instant::now();
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            cancel_token.cancel();
+        });
+        let result = token.scope(|| {
+            solve_collection_pairs_in_definition(
+                MatchMode::Rewrite,
+                &backend,
+                Substitution::new(),
+                &[(pattern, subject)],
+                None,
+            )
+        });
+        stopper.join().unwrap();
+        let elapsed = started.elapsed();
+        assert!(result.is_none(), "cancelled matching must return indeterminate");
+        assert_eq!(token.stop_phase(), Some(crate::stop::StopPhase::Matching));
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "expected prompt preemption of AC backtracking, took {elapsed:?}"
+        );
     }
 }

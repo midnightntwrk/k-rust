@@ -4823,6 +4823,7 @@ fn simplify_predicate_on_stack(
     } else {
         EnsuresPosition::suspend()
     };
+    let _phase = stop::enter_phase(stop::StopPhase::Simplification);
     stop::check()?;
     // `deferred_obligations` never states an atom over an impure application; one built
     // otherwise (a library caller's predicate) is the unsupported-hook outcome before any known
@@ -9302,6 +9303,7 @@ fn simplify_lineage(
     solver: &dyn SmtSolver,
     mut execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
+    let _phase = stop::enter_phase(stop::StopPhase::Simplification);
     let mut term = term.clone();
     let mut lineage = Lineage {
         parent: None,
