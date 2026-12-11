@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6297-k224f-twohook-lookup-oneway-collapse-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224F (k-rust-a8's ruling of 2026-12-12 after V-K224E, K224E-B: a symbol is hooked by the presence
+#   of a hook attribute): c6298 with lk declared with hook{}("MAP.lookup") and hook{}("NOSUCH.hook"), two
+#   hook attributes that differ. kk:t405-hook-attribute [ruling.kore] (2) applies the hook convention to a
+#   symbol declared with hook{}("H"), and lk is declared with hook{}("MAP.lookup") at MAP.lookup's library
+#   signature (M, KItem) : KItem; NOSUCH.hook, which no text states, adds nothing (t405 (2)). So c6298's
+#   argument holds here word for word.
+#   The value. Take any model and x, y, v in KItem. M is MAP.Map's carrier, the finite maps over KItem
+#   (t405 (2)), so it holds m1 = {x |-> v} and m2 = {y |-> v}, and lk is MAP.lookup's operation there
+#   (t405 (2)): lk(m1, x) = v = lk(m2, y). lk's one-way sentence at M1 := m1, X1 := x, M2 := m2, X2 := y
+#   has left side {v}, not empty, so lk(m1 /\ m2, x /\ y) is not empty; lk of the empty set is empty, so
+#   x /\ y is not empty: x = y, and KItem has one element. Then g(c(w)) and g(a) are that element, w the
+#   empty list mk(0, k(0)) (kk:t356-list-off-range [ruling.kore] (1)), and g's one-way sentence at
+#   X0 := c(w), Y0 := a gives c(w) /\ a not empty: c(w) = a. A model exists: KItem = {*}, T = {a} with c
+#   constant a and g constant *, M = {{}, {* |-> *}} with lk({* |-> *}, *) = * and lk({}, *) empty (lk is
+#   one to one where it is defined), L the finite sequences over {*}, mk(n, *) = *^n at n >= 0 and empty
+#   below, U = {go, d(a)}.
+#   The end. go's rule applies at go, the start, and d(c(mk(0, k(0)))) = d(a) is its one successor; no
+#   rule applies at d(a), since go is apart from every d-term (kk:t06-final-configuration). So the end is
+#   {d(a)}, which d(a) writes. unwritable(SortL{}, kk:t356-list-off-range (1)) claims a value of L in the
+#   end, which no model has (OBLIGATIONS.md T3).
+#   What this control tells. lk is hooked, so it is no keptFree symbol (kore.k section 7, rule
+#   [k224f-kept-free], the matrix's rows R5 and R6), and its one-way sentence bears where it meets c's
+#   component, though lk's result sort KItem is plain: the result-sort test alone does not refuse it.
+#   The mutation k224f-kept-free-hookof reads hookOf for presence (hookOf answers "" at lk), sets lk's
+#   one-way sentence aside, and answers unwritable here.
+
+[inputs]
+DEF = { "$file" = "c6297-k224f-twohook-lookup-oneway-collapse-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6297-K224F-TWOHOOK-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

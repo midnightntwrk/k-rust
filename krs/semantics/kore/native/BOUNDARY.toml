@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1696; inside 975, outside 444, unjudged 277.
+# Programs: 1701; inside 975, outside 449, unjudged 277.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8567,6 +8567,46 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C6293-K224E-HOOKED-TOTAL-FACTS-FREE-OVER-MAKE#5: Lblk" },
   { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6293-K224E-HOOKED-TOTAL-FACTS-FREE-OVER-MAKE#5: SortKItem{}, Lblk, Lblg" },
+]
+
+[[program]]
+id = "native/controls/c6294-k224f-bool-oneway-collapse-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (one-way) at C6294-K224F-BOOL-ONEWAY-COLLAPSE-OVER-MAKE#6: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6294-K224F-BOOL-ONEWAY-COLLAPSE-OVER-MAKE#6: SortKItem{}, Lblk" },
+]
+
+[[program]]
+id = "native/controls/c6295-k224f-twohook-make-oneway-collapse"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C6295-K224F-TWOHOOK-MAKE-ONEWAY-COLLAPSE#5: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6295-K224F-TWOHOOK-MAKE-ONEWAY-COLLAPSE#5: SortKItem{}, Lblk, Lblg" },
+]
+
+[[program]]
+id = "native/controls/c6296-k224f-bool-oneway-no-apart-free-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (one-way) at C6296-K224F-BOOL-ONEWAY-NO-APART-FREE-OVER-MAKE#6: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6296-K224F-BOOL-ONEWAY-NO-APART-FREE-OVER-MAKE#6: SortKItem{}, Lblk" },
+]
+
+[[program]]
+id = "native/controls/c6297-k224f-twohook-lookup-oneway-collapse-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C6297-K224F-TWOHOOK-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE#6: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6297-K224F-TWOHOOK-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE#6: SortKItem{}, Lblk, Lblg" },
+]
+
+[[program]]
+id = "native/controls/c6298-k224f-hooked-lookup-oneway-collapse-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C6298-K224F-HOOKED-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE#6: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6298-K224F-HOOKED-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE#6: SortKItem{}, Lblk, Lblg" },
 ]
 
 [[program]]

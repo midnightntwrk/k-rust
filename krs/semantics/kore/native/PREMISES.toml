@@ -1528,8 +1528,11 @@ k224c-kept-component-unread = ["ml-meaning"]
 k224c-unwritable-items-unread = ["hooks"]
 # K224D (a8's rulings of 2026-12-12): a no-junk sentence, at any sort, is set aside only where it lists every source of its sort's elements; killed by c6290.
 k224d-kept-nojunk-whole-unread = ["ml-meaning"]
-# K224E (a8's ruling of 2026-12-12 on V-K224D, K224D-A): a fact at a hooked symbol, by sentence or attribute, is no fact of the model of the free part and bears; killed by c6291.
+# K224E (a8's ruling of 2026-12-12 on V-K224D, K224D-A), restated at K224F: a hooked symbol is no keptFree symbol, so its facts bear; killed by c6298 (c6291 no longer: keptPlain refuses mk too).
 k224e-kept-hook-fact-unread = ["hooks", "ml-meaning"]
+# K224F (a8's ruling of 2026-12-12 after V-K224E): keptFree reads the result sort (killed by c6294) and the hook attribute by presence (killed by c6297).
+k224f-kept-free-result-unread = ["hooks", "ml-meaning"]
+k224f-kept-free-hookof = ["hooks", "ml-meaning"]
 t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
 t423-branch-fact-ticket-unread = ["silent", "ends"]
