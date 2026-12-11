@@ -10880,8 +10880,8 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
   replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts)'''
-  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts))'''
+  find = '''    => notBool keptBears(cxSy(Cx), Ws, cxSens(Cx), F, Ts)'''
+  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), Ws, cxSens(Cx), F, Ts))'''
 
 [[mutation]]
 id = "k224b-kept-siblings-unread"
@@ -10896,8 +10896,8 @@ id = "k224c-kept-equated-either-side"
 misunderstanding = '''K224C (kore.k section 7, keepsStop, rule [k224b-kept-head], keptBears; DEEPREVIEW V-K224B, K224B-D): a sentence applying a head bears on its application only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit drops keepsStop's scan (keptBears), leaving the head-keyed tables cxEqs and cxEqualities, as K224B did; a narrower edit is not killed: the swapped equation applies c (Gs) and sits at T (the sort test), so each of the scan's two tests refuses c alone (61495aff9c's message named a's one-value sentence as a refuser; that sentence is factOf's one-value form and is set aside). Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts)'''
-  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts))'''
+  find = '''    => notBool keptBears(cxSy(Cx), Ws, cxSens(Cx), F, Ts)'''
+  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), Ws, cxSens(Cx), F, Ts))'''
 
 [[mutation]]
 id = "k224c-kept-sorts-unread"
@@ -10958,6 +10958,14 @@ misunderstanding = '''K224F (kore.k section 7, keptFree, rule [k224f-kept-free];
   file = "kore.k"
   find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
   replace = '''    => keptFreeBy(hookOf(At, G) ==String "" andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+
+[[mutation]]
+id = "k224g-kept-ctor-whole-unread"
+misunderstanding = '''K224G (kore.k section 7, keptAttrStates, rule [k224g-kept-ctor-whole]; DEEPREVIEW V-K224F, K224F-A; k-rust-a8's ruling of 2026-12-12): constructor{}() at a keptFree symbol states one way and apartness only, which hold of M's trees, so it is set aside at every keptFree symbol. Against kk:t396-ctor-attribute-alone's decided default constructors-unless-equated: the attribute also states no junk, every element of the result sort T built by a generator of T (t396 [ruling.kore] (14)), and where c, a keptFree symbol of T, carries no constructor{}() beside a carrying it, T = {a} in every model of the default and c(mk(0, k(0))) = a. The edit sets the attribute aside at every keptFree symbol, whatever the other symbols of its sort carry. Killed by native/controls/c6299-k224g-ctor-nojunk-partial-collapse-over-make (default end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))). Its twin c6319 puts constructor{}() on c too and keeps unwritable either way.'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224g-kept-ctor-whole]: keptAttrStatesBy(true, _, _, C:Bool) => C'''
+  replace = '''  rule [k224g-kept-ctor-whole]: keptAttrStatesBy(true, _, _, _:Bool) => false'''
 
 [[mutation]]
 id = "k224c-unwritable-items-unread"

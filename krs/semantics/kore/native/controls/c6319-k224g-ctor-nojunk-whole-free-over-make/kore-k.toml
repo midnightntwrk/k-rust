@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6319-k224g-ctor-nojunk-whole-free-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224G (DEEPREVIEW V-K224F, its probe r1t, the twin of
+#   native/controls/c6299-k224g-ctor-nojunk-partial-collapse-over-make): c6299's text with constructor{}()
+#   on c as well as on a. The one rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+#   The value. mk(0, k(0)) is the empty list w, one element of L in every model (kk:t356-list-off-range
+#   [ruling.kore] (1), kk:t405-hook-attribute [ruling.kore] (2)).
+#   Every reading. Under kk:t396-ctor-attribute-alone's readings that state no junk at T, T's generators
+#   are c and a, the two symbols of result T, both carrying constructor{}(); its no confusion keeps c's
+#   terms apart from a and c one to one. A model of every reading: N the integers, L the finite sequences
+#   over KItem, el and mk their hooks' operations, KItem the free terms k(n), T the terms c(l) for l in L
+#   and a, U = {go} with the terms d(t), each symbol one-valued, one-to-one and apart from the others.
+#   There c(w) is no a, and no term of the text writes w (no symbol is hooked LIST.unit or LIST.concat;
+#   c5901's argument). Under stated-laws-only the same model stands.
+#   The end. go's rule applies at go, and d(c(mk(0, k(0)))) is its one successor; no rule applies there
+#   (go is apart from every d-term; kk:t06-final-configuration). The end holds the empty list, which no
+#   term writes: unwritable at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3), after one step.
+#   What this control tells. constructor{}() at keptFree symbols is set aside where every declared symbol
+#   of the sort carries it (kore.k section 7, rule [k224g-kept-ctor-whole]): its no junk then holds in M,
+#   whose T is the trees of exactly those symbols.
+
+[inputs]
+DEF = { "$file" = "c6319-k224g-ctor-nojunk-whole-free-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6319-K224G-CTOR-NOJUNK-WHOLE-FREE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

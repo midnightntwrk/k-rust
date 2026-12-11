@@ -321,6 +321,7 @@ mod tests {
     fn ends() -> Definition {
         Definition::Ends {
             ends: BTreeSet::new(),
+            observable_ends: BTreeSet::new(),
             words: BTreeSet::new(),
             refused: true,
         }
@@ -493,6 +494,7 @@ mod tests {
         let finished = [json!({"declared": "finished", "declared_by": "done"})];
         let accepted = Definition::Ends {
             ends: BTreeSet::new(),
+            observable_ends: BTreeSet::new(),
             words: BTreeSet::new(),
             refused: false,
         };
