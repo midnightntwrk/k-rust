@@ -14911,10 +14911,15 @@ module KORE-NATIVE
   // hook's value at every tuple there, and t405 (2) holds G(v1, .., vn) = w, one element, at each, so a
   // one-value sentence or functional{}() / total{}() at G states nothing the hook does not. LIST.element:
   // ListItem(v), one list at every v; LIST.size: the length of every list, one Int (domains.md:1039, as
-  // hbList reads it). Any other hook is not listed and its one-value fact bears (floor loss, accepted).
+  // hbList reads it); SET.element: SetItem(v), one set at every v; SET.difference: the items of the
+  // first set not in the second, one set at every two sets (kk:t503-set-difference-intersection, settled;
+  // cSigOf's KKCOLLQ rows, the total SET operations). Any other hook is not listed and its one-value fact
+  // bears (floor loss, accepted).
   rule keptHookOne(Sy, At, G:KoreSymbolId) => keptHookOneRow(hookOf(At, G)) andBool c1Sig(Sy, At, Sy:Map [ G ] orDefault G, cSigOf(hookOf(At, G)))
   rule keptHookOneRow("LIST.element") => true
   rule keptHookOneRow("LIST.size") => true
+  rule keptHookOneRow("SET.element") => true
+  rule keptHookOneRow("SET.difference") => true
   rule keptHookOneRow(_) => false [owise]
   rule keptOneValSen(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                        \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true
