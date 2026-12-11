@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c6210-kdjsonk-t475-ctor-text-subsort (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file, from [default_end].
+module = "C6210-KDJSONK-T475-CTOR-TEXT-SUBSORT"
+argument = '''
+The text: c1532-jsonk-object-value-ticket's declarations, with two additions to JSON-SYNTAX's sorts:
+a constructor of the text's own at JSONKey (syntax JSONKey ::= "key", the symbol key with its
+one-value axiom and JSONKey's no-junk axiom widened to it), and a subsort production into JSONs from
+a sort with a constructor of its own (syntax Bar ::= bar(), syntax JSONs ::= Bar, as at
+c6199-kdjsonk-t475-jsons-subsort-string2json). One rewrite axiom: go => c(j2s(null)).
+What j2s(null) is. The text declares a constructor production of result sort JSONKey, so it has
+"extended the syntax of the `JSON` sort with their own constructors" (json.md:35-36):
+kk:t475-json-string-conversions's statement, "Of a text that declares a constructor production of
+result sort JSON, JSONs or JSONKey, which the assumption of json.md:35-36 sets aside, this entry
+states nothing of either hook". Its scope is the constructor alone, with no condition on the text's
+subsorts. The subsort into JSONs is kk:t803-json-sort-subsort-only (6)'s unruled case, but that point
+cannot bear here: read as no extension, the text is still extended by key; read as one, it is
+extended twice. Either way 35-37's assumption fails, and 35-37 is the one sentence that states a
+value of JSON2String (t803 (5); t475 (2), (5)).
+So no sentence states a value at j2s(null). JSON2String is declared a function and not total
+(json.md:43), so the application has at most one value, and whether it has one is
+kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)):
+- closure-none: none; go's rule applies with a right side that has no value, {} under
+  applied-blocks (kk:t03-applied-rule-blocks).
+- any-member: one string: {c(j2s(null))}.
+- rest: one string or none in each interpretation, the application kept where nothing inspects it.
+The registry decides random-and-uuid-results at rest, and the end is go's one successor, the
+application kept, as at c1126-world-t468-rand-srand-uuid-rest: {c(j2s(null))}, the [default_end]
+below. The strict end is open on t468, and on t03.
+Before DEEPREVIEW K208 (R046b-01) kore.k answered the ticket KK-WAVE0-S2-JSON-ARG here: it tested
+the unruled subsort before the text's own constructor. A ticket is never an end.
+What this control tells. A reader that lets an unruled subsort ticket a text its own constructor
+already sets aside gives the ticket (the mutation t475-ctor-text-subsort-ticket-taken).
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t468-rand-uuid-results", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['Lblc{}(Lblj2s{}(LblJSONnull{}()))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

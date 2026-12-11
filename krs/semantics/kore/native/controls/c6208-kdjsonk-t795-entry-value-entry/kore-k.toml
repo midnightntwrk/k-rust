@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6208-kdjsonk-t795-entry-value-entry.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1532-jsonk-object-value-ticket's declarations, its go axiom replaced. One rewrite axiom:
+#   go => c(j2s("k" : ("j" : 1))), an entry standing alone (key "k" injected into JSONKey) whose value is
+#   itself an entry (key "j", value the Int 1 injected into JSON).
+#   The sorts and symbols read, as at c1532: SortJSON{} by its whole name
+#   (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), LblJSONEntry as JSON-SYNTAX's entry
+#   under every reading of kk:t790-hook-constant-recognition, the text's JSON the unextended sort.
+#   What j2s("k" : ("j" : 1)) is. The whole is an entry standing alone. JSON's syntax has no string for
+#   it: an entry alone is none of a JSON value's kinds (kk:t475-json-string-conversions (4);
+#   kk:t795-json2string-non-json-term (2), (4)(a): "an entry to a name and a value ... "k" : true to none
+#   either, an entry alone being none of a value's kinds"), and that ground holds of the outer entry
+#   whatever its value is. t795 (6): "The entry's question at an entry is at an entry standing alone",
+#   with no condition on the entry's value; its exclusion ("a term whose JSON counterpart turns on the
+#   grammar of JSON's objects and arrays") does not reach this term, which lacks a counterpart by (2)
+#   alone. So the application is in t795's class, and its readings part the end as at
+#   c1531-jsonk-t795-converted:
+#   - converted: json.md:35-37 holds at every term of the unextended sort, this one included, and the
+#     application is one string no sentence names: {c(j2s("k" : ("j" : 1)))}.
+#   - syntax: the application denotes nothing: {} under applied-blocks (kk:t03-applied-rule-blocks).
+#   - rest: a string or none in each interpretation.
+#   The inner entry, an entry where a value stands, is ruled by no entry at its own level (t475's
+#   statement points it to t795, t795 (6) rules the entry alone only); its own value is not read here,
+#   since 35-37 states a value at the whole term. So the strict end is open on t795, and on t03 under
+#   syntax; the registry decides json2string-non-json-term at converted, and the end is the
+#   [default_end] below.
+#   Before DEEPREVIEW K208 (R046b-05) kore.k answered the ticket KK-WAVE0-S2-JSON-ARG here: the class of
+#   the entry's value, not ruled at its own level, outranked the whole's. A ticket is never an end.
+#   What this control tells. A reader that lets an unruled value demote an entry standing alone from
+#   t795's class gives the ticket (the mutation t795-entry-alone-value-ranked-taken); t795-syntax-taken
+#   gives {}.
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   The [default_end]'s defaults. Under converted the application has a value, so t03's point is not met
+#   and the default end does not rest on rule-blocks-with-undefined-result.
+
+[inputs]
+DEF = { "$file" = "c6208-kdjsonk-t795-entry-value-entry.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6208-KDJSONK-T795-ENTRY-VALUE-ENTRY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblj2s\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblJSONEntry\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSONKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblJSONEntry\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSONKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"j\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortJSON\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
