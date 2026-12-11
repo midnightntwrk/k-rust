@@ -9303,9 +9303,10 @@ fn simplify_lineage(
     solver: &dyn SmtSolver,
     mut execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
-    let _phase = stop::enter_phase(stop::StopPhase::Simplification);
+    let phase = stop::enter_phase(stop::StopPhase::Simplification);
     let mut term = term.clone();
     let mut lineage = Lineage {
+        _phase: phase,
         parent: None,
         values: None,
         retry: None,
@@ -9428,6 +9429,11 @@ struct Lineage {
     accumulated: Accumulated,
     /// The determined steps of this lineage, watched for a term they reach twice.
     recurrence: Recurrence,
+    /// Marks the lineage's work as simplification for the stop diagnostics
+    /// (`stop::StopPhase`), restoring the enclosing phase when the lineage is dropped. A field,
+    /// not a local of its own: it then takes no slot apart from the lineage's in every frame of
+    /// a nested evaluation (`tests::recursion_stack`).
+    _phase: stop::PhaseGuard,
 }
 
 /// Brent's cycle detection over the terms a lineage's determined root steps give.

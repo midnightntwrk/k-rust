@@ -316,11 +316,9 @@ fn note_tie(
                 return Err(unwind);
             }
         };
-        if crate::stop::check_cancelled()
-            && let Err(stop) = crate::stop::check()
-        {
+        if crate::stop::check_cancelled() {
             diagnostics.commit();
-            return Err(stop.into());
+            return Err(cancelled());
         }
         let EquationAttempt::Applied(value) = outcome else {
             continue;
@@ -1075,7 +1073,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
     let applied_instance = Cell::new(0);
     for (position, (_, rules)) in selection.groups().enumerate() {
         if crate::stop::check_cancelled() {
-            crate::stop::check()?;
+            return Err(cancelled());
         }
         let set_aside =
             if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block && position < last {
@@ -1790,6 +1788,21 @@ pub(super) enum Combined<T, N> {
     NotApplicable(Option<N>),
 }
 
+/// The stop a cancelled request raises ([`crate::stop::check`]).
+///
+/// Cold and out of line, and one word wide: the scans that poll for cancellation are inlined into
+/// the frames of a recursion through an equation's `requires`, whose stack per level is bounded
+/// (`tests::recursion_stack`), and a stop built in place would take its slots in every such
+/// frame.
+#[cold]
+#[inline(never)]
+fn cancelled() -> crate::stop::Unwind<super::SimplificationError> {
+    match crate::stop::check() {
+        Err(stop) => stop.into(),
+        Ok(()) => unreachable!("a cancelled request raises at every poll"),
+    }
+}
+
 /// Try `alternatives` in order with `attempt` until one applies, and combine their outcomes
 /// ([`Combined`]); also returns the diagnostics of the undecided attempts, in order.
 ///
@@ -1811,8 +1824,15 @@ fn scan_alternatives<A, T, N>(
     let mut unused = false;
     let mut not_applicable = None;
     for alternative in alternatives {
+        // A cancellation may cut an attempt short without raising, its outcome undecided (a
+        // collection match gives up when the request is cancelled): such an outcome is not one to
+        // combine, so a cancelled scan returns the stop, polled here before each attempt and once
+        // after the last. The polls are not right after each attempt, where its outcome would be
+        // live across them in every frame of a recursion through an equation's `requires`
+        // (`tests::recursion_stack`). An applied outcome is returned unpolled: a cancellation
+        // leaves the work it cuts undecided, so it never makes an equation apply.
         if crate::stop::check_cancelled() {
-            crate::stop::check()?;
+            return Err(cancelled());
         }
         // A guard, not `diagnostic::buffer`, whose closure would take a frame of its own on every
         // level of a recursion through an equation's `requires`.
@@ -1826,12 +1846,6 @@ fn scan_alternatives<A, T, N>(
                 return Err(unwind);
             }
         };
-        if crate::stop::check_cancelled()
-            && let Err(stop) = crate::stop::check()
-        {
-            diagnostics.commit();
-            return Err(stop.into());
-        }
         match outcome {
             EquationAttempt::Applied(result) => {
                 diagnostics.commit();
@@ -1851,6 +1865,9 @@ fn scan_alternatives<A, T, N>(
             EquationAttempt::Unused => unused = true,
             EquationAttempt::NotApplicable(evidence) => not_applicable = Some(evidence),
         }
+    }
+    if crate::stop::check_cancelled() {
+        return Err(cancelled());
     }
     let combined = if let Some(undecided) = undecided {
         undecided
