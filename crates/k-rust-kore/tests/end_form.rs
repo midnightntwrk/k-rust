@@ -969,10 +969,10 @@ const BOUND_STATE: &str = r#"\exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lble{}(X:
 fn a_final_bound_by_exists_has_the_shape() {
     assert_eq!(kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{}))"]), None);
     assert_eq!(kind(&[BOUND_STATE]), None);
-    // Nested binders, each occurring in the pattern under it.
+    // Nested binders, each read by the state.
     assert_eq!(
         kind(&[
-            r"\exists{SortS{}}(X:SortN{}, \exists{SortS{}}(Y:SortN{}, \and{SortS{}}(Lblp{}(X:SortN{}), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(Y:SortN{}))))))"
+            r"\exists{SortS{}}(X:SortN{}, \exists{SortS{}}(Y:SortN{}, \and{SortS{}}(Lblp{}(X:SortN{}, Y:SortN{}), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(Y:SortN{}))))))"
         ]),
         None
     );
@@ -996,43 +996,39 @@ fn a_final_bound_by_exists_has_the_shape() {
     );
 }
 
+fn not_in_state(variable: &str) -> Option<ShapeViolationKind> {
+    Some(ShapeViolationKind::BinderNotInState {
+        variable: variable.to_owned(),
+    })
+}
+
 #[test]
-fn a_binder_not_in_its_body_or_at_another_sort_fails_the_shape() {
-    assert_eq!(
-        kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}())"]),
-        Some(ShapeViolationKind::VacuousBinder {
-            variable: "X".to_owned()
-        })
-    );
+fn a_binder_the_state_does_not_read_or_at_another_sort_fails_the_shape() {
+    assert_eq!(kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}())"]), not_in_state("X"));
     assert_eq!(
         kind(&[r"\exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblp{}(X:SortS{})))"]),
-        Some(ShapeViolationKind::VacuousBinder {
-            variable: "Y".to_owned()
-        })
+        not_in_state("Y")
     );
-    // A binder its own name shadows below occurs nowhere free under it.
+    // A binder its own name binds again below is read by no state.
     assert_eq!(
         kind(&[r"\exists{SortS{}}(X:SortS{}, \exists{SortS{}}(X:SortS{}, Lblp{}(X:SortS{})))"]),
-        Some(ShapeViolationKind::VacuousBinder {
-            variable: "X".to_owned()
-        })
+        not_in_state("X")
     );
-    // Nor does one a condition binds again.
+    // Nor is one a condition alone reads, free or bound again there.
+    assert_eq!(
+        kind(&[
+            r"\exists{SortS{}}(X:SortS{}, \and{SortS{}}(Lblp{}(), \ceil{SortS{}, SortS{}}(Lblf{}(X:SortS{}))))"
+        ]),
+        not_in_state("X")
+    );
     assert_eq!(
         kind(&[
             r"\exists{SortS{}}(X:SortS{}, \and{SortS{}}(Lblp{}(), \ceil{SortS{}, SortS{}}(\exists{SortS{}}(X:SortS{}, Lblf{}(X:SortS{})))))"
         ]),
-        Some(ShapeViolationKind::VacuousBinder {
-            variable: "X".to_owned()
-        })
+        not_in_state("X")
     );
     // A variable of the same name at another sort is another variable.
-    assert_eq!(
-        kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortT{}))"]),
-        Some(ShapeViolationKind::VacuousBinder {
-            variable: "X".to_owned()
-        })
-    );
+    assert_eq!(kind(&[r"\exists{SortS{}}(X:SortS{}, Lblp{}(X:SortT{}))"]), not_in_state("X"));
     assert_eq!(
         kind(&[r"\exists{SortT{}}(X:SortS{}, Lblp{}(X:SortS{}))"]),
         Some(ShapeViolationKind::BinderSort {
@@ -1056,34 +1052,30 @@ fn a_binder_not_in_its_body_or_at_another_sort_fails_the_shape() {
 }
 
 /// c6301's final, k(h(concat(elem(X), F))) => e(F) at the start s: F is read by the state, X by
-/// the condition alone. Its spellings, the binder of X written outermost (in either order with
-/// F's), as an operand around the `\ceil`, and inside the `\ceil`.
+/// the condition alone. Its spellings: the binder of X inside the `\ceil`, outermost (in either
+/// order with F's), and as an operand around the `\ceil`.
+const C6301_INSIDE_CEIL: &str = r"\exists{SortS{}}(F:SortT{}, \and{SortS{}}(Lble{}(F:SortT{}), \ceil{SortS{}, SortS{}}(\exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortN{}), F:SortT{}))), Lbls{}())))))";
 const C6301_OUTERMOST: &str = r"\exists{SortS{}}(X:SortN{}, \exists{SortS{}}(F:SortT{}, \and{SortS{}}(Lble{}(F:SortT{}), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortN{}), F:SortT{}))), Lbls{}())))))";
 const C6301_OUTERMOST_SWAPPED: &str = r"\exists{SortS{}}(F:SortT{}, \exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lble{}(F:SortT{}), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortN{}), F:SortT{}))), Lbls{}())))))";
 const C6301_AROUND_CEIL: &str = r"\exists{SortS{}}(F:SortT{}, \and{SortS{}}(Lble{}(F:SortT{}), \exists{SortS{}}(X:SortN{}, \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortN{}), F:SortT{}))), Lbls{}())))))";
-const C6301_INSIDE_CEIL: &str = r"\exists{SortS{}}(F:SortT{}, \and{SortS{}}(Lble{}(F:SortT{}), \ceil{SortS{}, SortS{}}(\exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortN{}), F:SortT{}))), Lbls{}())))))";
 
 #[test]
-fn a_variable_a_condition_alone_reads_is_bound_outermost() {
-    // One spelling is admitted (a8, 2026-12-12): the binder outermost, in either order, which
-    // the normal form makes one.
-    assert_eq!(kind(&[C6301_OUTERMOST]), None);
-    assert_eq!(kind(&[C6301_OUTERMOST_SWAPPED]), None);
-    assert_eq!(end(&[C6301_OUTERMOST]), end(&[C6301_OUTERMOST_SWAPPED]));
-    // The other two denote the same in every model, and the normal form keeps them apart from
-    // it, so the shape refuses them: an `\exists` operand is no condition, and under a prefix
-    // a `\ceil` of an `\exists` is refused.
+fn a_variable_a_condition_alone_reads_is_bound_inside_its_ceil() {
+    // One spelling is admitted (a8, 2026-12-12, ENDFIX2): the binder inside the `\ceil`, as W2
+    // writes a closed state's predicate; it is a fixed point of the normal form.
+    assert_eq!(kind(&[C6301_INSIDE_CEIL]), None);
+    assert!(normal_end(&[C6301_INSIDE_CEIL]));
+    // The others denote the same in every model, and the normal form keeps them apart from it,
+    // so the shape refuses them: an outer binder the state does not read, in either order, and
+    // an `\exists` operand, which is no condition.
+    assert_eq!(kind(&[C6301_OUTERMOST]), not_in_state("X"));
+    assert_eq!(kind(&[C6301_OUTERMOST_SWAPPED]), not_in_state("X"));
+    assert_ne!(end(&[C6301_OUTERMOST]), end(&[C6301_INSIDE_CEIL]));
     assert_eq!(
         kind(&[C6301_AROUND_CEIL]),
         Some(ShapeViolationKind::NotCondition { operand: 1 })
     );
-    assert_eq!(
-        kind(&[C6301_INSIDE_CEIL]),
-        Some(ShapeViolationKind::InnerBinder { operand: 1 })
-    );
-    assert_ne!(end(&[C6301_OUTERMOST]), end(&[C6301_INSIDE_CEIL]));
-    // Under `\not` the binder cannot stand outermost, so a `\not` of a `\ceil` of an
-    // `\exists` stays a condition under a prefix.
+    // Under `\not` too the binder stays inside.
     assert_eq!(
         kind(&[
             r"\exists{SortS{}}(F:SortT{}, \and{SortS{}}(Lble{}(F:SortT{}), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\exists{SortS{}}(X:SortN{}, Lblc{}(X:SortN{}))))))"
@@ -1092,14 +1084,14 @@ fn a_variable_a_condition_alone_reads_is_bound_outermost() {
     );
 }
 
-/// The open residue (reported to a8): at a closed state, a predicate binding its own variable
-/// inside the `\ceil` (W2's spelling at c5621) and the same variable bound in a prefix are both
-/// admitted, and the normal form keeps them apart.
+/// At a closed state the predicate binds its own variable inside the `\ceil` (W2's spelling at
+/// c5621); the same variable bound in a prefix is refused, the state reading none (a8, 2026-12-12,
+/// ENDFIX2: one meaning, one spelling). The two normalise apart.
 #[test]
-fn a_closed_state_admits_the_binder_inside_the_ceil_and_in_a_prefix() {
+fn a_closed_state_admits_the_binder_inside_the_ceil_alone() {
     let inside = r#"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lblgo{}(X:SortN{}), Lblgo{}(\dv{SortN{}}("1"))))))"#;
     let prefix = r#"\exists{SortS{}}(X:SortN{}, \and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblgo{}(X:SortN{}), Lblgo{}(\dv{SortN{}}("1"))))))"#;
     assert_eq!(kind(&[inside]), None);
-    assert_eq!(kind(&[prefix]), None);
+    assert_eq!(kind(&[prefix]), not_in_state("X"));
     assert_ne!(end(&[inside]), end(&[prefix]));
 }
