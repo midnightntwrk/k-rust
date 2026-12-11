@@ -10848,8 +10848,8 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
   replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
-  replace = '''       andBool notBool (false andBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
+  find = '''       andBool notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
+  replace = '''       andBool notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
 
 [[mutation]]
 id = "k224b-kept-siblings-unread"
@@ -10864,24 +10864,26 @@ id = "k224c-kept-equated-either-side"
 misunderstanding = '''K224C (kore.k section 7, keepsStop, rule [k224b-kept-head], keptBears; DEEPREVIEW V-K224B, K224B-D): a sentence applying a head bears on its application only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit drops keepsStop's scan (keptBears), leaving the head-keyed tables cxEqs and cxEqualities, as K224B did; a narrower edit is not killed: the swapped equation applies c (Gs) and sits at T (the sort test), so each of the scan's two tests refuses c alone (61495aff9c's message named a's one-value sentence as a refuser; that sentence is factOf's one-value form and is set aside). Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
-  replace = '''       andBool notBool (false andBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
+  find = '''       andBool notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
+  replace = '''       andBool notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
 
 [[mutation]]
 id = "k224c-kept-sorts-unread"
 misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]; DEEPREVIEW V-K224B, K224B-E): only a sentence that applies a head can equate the head's application with another term. Against the sentence \equals(X:SortT{}, a()), which applies no c and holds at every valuation: every element of T is a's, so c(mk(0, k(0))) is a's element in every model. The edit drops the test of the sentence's sorts, keeping the test of the symbols it applies. Killed by native/controls/c6281-k224c-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)'''
-  replace = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (false andBool intersectSet(Ss, Ts) =/=K .Set)'''
+  find = '''    => keptOneBy(intersectSet(SetItem(F), Gs) =/=K .Set, V, keptMeets(Ks, Ts))'''
+  replace = '''    => keptOneBy(intersectSet(SetItem(F), Gs) =/=K .Set, V, false)'''
 
 [[mutation]]
 id = "k224c-kept-read-aside"
 misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-read-bears]): a sentence kore.k reads (readAxiom, gateRead) states nothing of a head's application beyond what kore.k computes, so only the unread sentences bear on an unwritable end. Against the theory, every sentence of which holds in every model whether kore.k reads it or not: g() = a and X = g() are read equations, and they make every element of T a's, so c(mk(0, k(0))) is a's element. The edit skips the read sentences in keepsStop's scan. Killed by native/controls/c6283-k224c-read-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => keptBears(Ws, L, F, Ts) orElseBool keptOne(keptForm(Ws, P, F), I, F, Ts)'''
-  replace = '''    => keptBears(Ws, L, F, Ts) orElseBool (false andBool keptOne(keptForm(Ws, P, F), I, F, Ts))'''
+  find = '''  rule [k224c-kept-read-bears]: keptBears(Sy, Ws, ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBearsBy(keptOne(keptForm(Ws, P, F), I, keptPatSorts(Sy, P), F, Ts), Sy, Ws, L, F, Ts)'''
+  replace = '''  rule [k224c-kept-read-bears]: keptBears(Sy, Ws, ListItem(readSen(_, _)) L, F:KoreSymbolId, Ts)
+    => keptBears(Sy, Ws, L, F, Ts)'''
 
 [[mutation]]
 id = "k224c-kept-component-unread"
@@ -10889,7 +10891,7 @@ misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-compo
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
-    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Us), keptSeed(Sy:Map [ F ] orDefault F))'''
+    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))'''
   replace = '''  rule [k224c-kept-component]: keptSorts(_, Sy, _, F:KoreSymbolId)
     => keptSeed(Sy:Map [ F ] orDefault F)'''
 

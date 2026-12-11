@@ -14597,7 +14597,7 @@ module KORE-NATIVE
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
        andBool keptDeclared(cxSy(Cx), F)
-       andBool notBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
+       andBool notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
   // K224C (DEEPREVIEW V-K224B, V-K224C; k-rust-a8's ruling of 2026-12-12): the sentences that may
   // make F(V1, .., ε, .., Vn) another term's element. The end holds ε only where no model makes
@@ -14666,8 +14666,15 @@ module KORE-NATIVE
   // and the scan carries their List, not the Ctx: the facts' first Set is a concatenation whose
   // definedness k-rust leaves undecided, and the scan's orElseBool would carry it in the operand it
   // skips.
-  syntax Bool ::= keptBears(List, List, KoreSymbolId, Set)              [function, total, symbol(keptBears)]   // keptWhole, cxSens left, F, the component
-                | keptOne(Bool, SenInfo, KoreSymbolId, Set)             [function, total, symbol(keptOne)]     // set aside by form, its info, F, the component
+  syntax Bool ::= keptBears(Map, List, List, KoreSymbolId, Set)         [function, total, symbol(keptBears)]   // symbols, keptWhole, cxSens left, F, the component
+                | keptBearsBy(Bool, Map, List, List, KoreSymbolId, Set) [function, total, symbol(keptBearsBy)] // the sentence's verdict, then as keptBears
+                | keptOne(Bool, SenInfo, List, KoreSymbolId, Set)       [function, total, symbol(keptOne)]     // set aside by form, its info, its sorts (keptPatSorts), F, the component
+                | keptMeets(List, Set)                                  [function, total, symbol(keptMeets)]
+                | keptGround(KoreSort)                                  [function, total, symbol(keptGround)]
+                | keptGroundAll(KoreSorts)                              [function, total, symbol(keptGroundAll)]
+                | keptGroundBoth(Bool, KoreSorts)                       [function, total, symbol(keptGroundBoth)]
+                | keptMeetsBy(Bool, List, Set)                          [function, total, symbol(keptMeetsBy)]
+                | keptOneBy(Bool, Bool, Bool)                           [function, total, symbol(keptOneBy)]   // applies F, a sort variable, a sort of the component
                 | keptForm(List, KorePattern, KoreSymbolId)             [function, total, symbol(keptForm)]     // keptWhole, the sentence, F
                 | keptNjWhole(Map, Map, List, KorePattern)              [function, total, symbol(keptNjWhole)]  // attributes, symbols, the scope's sentences and step terms, the sentence
                 | keptHasBelow(List, KoreSort)                          [function, total, symbol(keptHasBelow)] // the written pairs, S
@@ -14676,6 +14683,11 @@ module KORE-NATIVE
                 | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
                 | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
   syntax List ::= keptSenPats(List)                                     [function, total, symbol(keptSenPats)]
+                | keptPatSorts(Map, KorePattern)                        [function, total, symbol(keptPatSorts)]   // symbols, the sentence: its sorts with no sort variable
+                | keptPatSortsAll(Map, List)                            [function, total, symbol(keptPatSortsAll)]
+                | keptGroundIn(List)                                    [function, total, symbol(keptGroundIn)]
+                | keptDeclList(Map, KorePattern)                        [function, total, symbol(keptDeclList)]
+                | keptDeclListOf(KItem)                                 [function, total, symbol(keptDeclListOf)]
                 | keptWhole(Map, Map, List, KoreSymbolId)               [function, total, symbol(keptWhole)]      // attributes, symbols, cxSens, F
                 | keptWholeIn(Map, Map, List, List, KoreSymbolId)       [function, total, symbol(keptWholeIn)]    // .., the scope's sentences and step terms, the sentences left, F
                 | keptWholeAdd(Bool, KorePattern, List)                 [function, total, symbol(keptWholeAdd)]
@@ -14687,13 +14699,19 @@ module KORE-NATIVE
                 | keptJoin(Set, Set)                                    [function, total, symbol(keptJoin)]
   syntax List ::= symEdges(List)                                        [function, total, symbol(symEdges)]
                 | pairEdges(List)                                       [function, total, symbol(pairEdges)]
-                | senEdges(List)                                        [function, total, symbol(senEdges)]
-  rule keptBears(_, .List, _, _) => false
-  rule keptBears(Ws, ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
-    => keptOne(keptForm(Ws, P, F), I, F, Ts) orElseBool keptBears(Ws, L, F, Ts)
-  rule [k224c-kept-read-bears]: keptBears(Ws, ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
-    => keptBears(Ws, L, F, Ts) orElseBool keptOne(keptForm(Ws, P, F), I, F, Ts)
-  rule keptBears(Ws, ListItem(_) L, F:KoreSymbolId, Ts) => keptBears(Ws, L, F, Ts) [owise]
+                | senEdges(Map, List)                                   [function, total, symbol(senEdges)]
+  rule keptBears(_, _, .List, _, _) => false
+  // K224D: the scan is a dispatch on each sentence's verdict (keptBearsBy), not an orElseBool. The
+  // sentences left hold their senInfo Sets, concatenations whose definedness k-rust leaves
+  // undecided, and an orElseBool would carry them in the operand it skips (kink-flow refused every
+  // unwritable control's run as a short-circuit reading).
+  rule keptBears(Sy, Ws, ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBearsBy(keptOne(keptForm(Ws, P, F), I, keptPatSorts(Sy, P), F, Ts), Sy, Ws, L, F, Ts)
+  rule [k224c-kept-read-bears]: keptBears(Sy, Ws, ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBearsBy(keptOne(keptForm(Ws, P, F), I, keptPatSorts(Sy, P), F, Ts), Sy, Ws, L, F, Ts)
+  rule keptBears(Sy, Ws, ListItem(_) L, F:KoreSymbolId, Ts) => keptBears(Sy, Ws, L, F, Ts) [owise]
+  rule keptBearsBy(true, _, _, _, _, _) => true
+  rule keptBearsBy(false, Sy, Ws, L, F:KoreSymbolId, Ts) => keptBears(Sy, Ws, L, F, Ts)
   rule [k224c-kept-fact-aside]: keptForm(Ws, P:KorePattern, _:KoreSymbolId)
     => factOf(noFacts(), P) =/=K noFacts() orBool isTopSen(P) orBool P in Ws
   // K224D: the no-junk sentences of the scope that list F (njAt, njLists) and every other source of
@@ -14723,15 +14741,17 @@ module KORE-NATIVE
   rule keptSenPats(ListItem(_) L) => keptSenPats(L) [owise]
   rule isTopSen(\top { _:KoreSort } ( )) => true
   rule isTopSen(_) => false [owise]
-  rule keptOne(true, _, _, _) => false
-  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, _), F:KoreSymbolId, Ts:Set)
-    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)
-  rule keptOne(_, _, _, _) => true [owise]   // not reached: senInfoOf gives a senInfo
+  rule keptOne(true, _, _, _, _) => false
+  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, _, _, V:Bool, _), Ks:List, F:KoreSymbolId, Ts:Set)
+    => keptOneBy(intersectSet(SetItem(F), Gs) =/=K .Set, V, keptMeets(Ks, Ts))
+  // The three tests are computed before they are joined, so no skipped operand holds a Set.
+  rule keptOneBy(A:Bool, B:Bool, C:Bool) => A orBool B orBool C
+  rule keptOne(_, _, _, _, _) => true [owise]   // not reached: senInfoOf gives a senInfo
   rule keptDeclared(Sy, F:KoreSymbolId) => keptDeclOf(Sy:Map [ F ] orDefault F)
   rule keptDeclOf(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true
   rule keptDeclOf(_) => false [owise]
   rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
-    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Us), keptSeed(Sy:Map [ F ] orDefault F))
+    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))
   rule keptSeed(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As)) |Set SetItem(R)
   rule keptSeed(_) => .Set [owise]   // keptDeclared refuses such an F
   rule keptGrow(Es, S) => keptGrowTo(Es, S, keptPass(Es, S))
@@ -14748,10 +14768,38 @@ module KORE-NATIVE
   rule pairEdges(.List) => .List
   rule pairEdges(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => ListItem(SetItem(A) SetItem(B)) pairEdges(L)
   rule pairEdges(ListItem(_) L) => pairEdges(L) [owise]
-  rule senEdges(.List) => .List
-  rule senEdges(ListItem(unreadSen(_, _, _, senInfo(_, Ss:Set, _, _, _))) L) => ListItem(Ss) senEdges(L)
-  rule senEdges(ListItem(readSen(_, senInfo(_, Ss:Set, _, _, _))) L) => ListItem(Ss) senEdges(L)
-  rule senEdges(ListItem(_) L) => senEdges(L) [owise]
+  rule senEdges(_, .List) => .List
+  rule senEdges(Sy, ListItem(unreadSen(_, P:KorePattern, _, _)) L) => ListItem(listSet(keptPatSorts(Sy, P))) senEdges(Sy, L)
+  rule senEdges(Sy, ListItem(readSen(P:KorePattern, _)) L) => ListItem(listSet(keptPatSorts(Sy, P))) senEdges(Sy, L)
+  rule senEdges(Sy, ListItem(_) L) => senEdges(Sy, L) [owise]
+  // K224D: a sentence's sorts for the component and the sort test, as factSorts (sortsHere and
+  // declSorts, over every subpattern) but with no sort variable: a sort variable is a sentence's own
+  // parameter, not a sort of the signature, and a sentence whose terms hold one bears by V
+  // (termSortVars). factSorts' Set mixes sort variables (KoreId) with sorts (Sort'App), a
+  // concatenation whose definedness k-rust leaves undecided, so the scan reads this List instead.
+  rule keptPatSorts(Sy, P:KorePattern) => keptGroundIn(sortsHere(P)) keptDeclList(Sy, P) keptPatSortsAll(Sy, subPatterns(P))
+  rule keptPatSortsAll(_, .List) => .List
+  rule keptPatSortsAll(Sy, ListItem(P:KorePattern) L) => keptPatSorts(Sy, P) keptPatSortsAll(Sy, L)
+  rule keptPatSortsAll(Sy, ListItem(_) L) => keptPatSortsAll(Sy, L) [owise]
+  rule keptGroundIn(.List) => .List
+  rule keptGroundIn(ListItem(S:KoreSort) L) => ListItem(S) keptGroundIn(L) requires keptGround(S)
+  rule keptGroundIn(ListItem(_) L) => keptGroundIn(L) [owise]
+  rule keptGround(`kore'Sort'App`(_:KoreId, Ss:KoreSorts)) => keptGroundAll(Ss)
+  rule keptGround(_) => false [owise]
+  rule keptGroundAll(.KoreSorts) => true
+  rule keptGroundAll(`kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => keptGroundBoth(keptGround(S), Ss)
+  rule keptDeclList(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => keptDeclListOf(Sy:Map [ F ] orDefault F)
+    requires F in_keys(Sy)
+  rule keptDeclList(_, _) => .List [owise]
+  rule keptDeclListOf(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => keptGroundIn(sortList(As) ListItem(R))
+  rule keptDeclListOf(_) => .List [owise]
+  rule keptMeets(.List, _) => false
+  rule keptMeets(ListItem(X:KoreSort) L, Ts) => keptMeetsBy(X in Ts, L, Ts)
+  rule keptMeets(ListItem(_) L, Ts) => keptMeets(L, Ts) [owise]
+  rule keptMeetsBy(true, _, _) => true
+  rule keptMeetsBy(false, L, Ts) => keptMeets(L, Ts)
+  rule keptGroundBoth(true, Rs:KoreSorts) => keptGroundAll(Rs)
+  rule keptGroundBoth(false, _) => false
   rule plainUnit(U) => U ==K noUnit orBool U ==K unitVoid
   rule sibsHold(_, _, _, _, .KorePatterns) => true
   rule sibsHold(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sibHolds(Cx, Sg, ev(Cx, Sg, Stk, Th, P)) andBool sibsHold(Cx, Sg, Stk, Th, Ps)

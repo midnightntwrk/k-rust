@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 754.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 765.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -652,6 +652,17 @@ programs = [
   "native/controls/c624-keqite-sentence-applies/kore-k.toml",
   "native/controls/c625-keq-k-sort-hook/kore-k.toml",
   "native/controls/c6260-latent6-simp-literal-axiom-claim/kore-k.toml",
+  "native/controls/c6261-k224-size-of-make-zero/kore-k.toml",
+  "native/controls/c6262-k224-function-of-make-zero/kore-k.toml",
+  "native/controls/c6263-k224-step-after-make-zero/kore-k.toml",
+  "native/controls/c6264-k224-size-of-range-empty/kore-k.toml",
+  "native/controls/c6265-k224-size-of-set-difference/kore-k.toml",
+  "native/controls/c6266-k224b-held-dv-make-zero/kore-k.toml",
+  "native/controls/c6267-k224b-held-dv-make-zero-written/kore-k.toml",
+  "native/controls/c6268-k224b-held-get-make-zero/kore-k.toml",
+  "native/controls/c6271-k224b-held-dv-sibling/kore-k.toml",
+  "native/controls/c6282-k224c-range-held-element/kore-k.toml",
+  "native/controls/c6284-k224c-argument-sort-equated-under-head/kore-k.toml",
   "native/controls/c6300-survkill-t13-link-cut-context-inside/kore-k.toml",
   "native/controls/c6302-survkill-t493-fn-anywhere-unmarked-equation/kore-k.toml",
   "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml",
