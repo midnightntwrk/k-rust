@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 772.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 776.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -710,6 +710,10 @@ programs = [
   "native/controls/c711-req-larger-undecided-unjudged/kore-k.toml",
   "native/controls/c730-keqite-in-equation/kore-k.toml",
   "native/controls/c750-kdbytes5-t538-mint-unsigned/kore-k.toml",
+  "native/controls/c7500-collwrite-t38-unary-unit-beside/kore-k.toml",
+  "native/controls/c7501-collwrite-concat-other-operand-sort/kore-k.toml",
+  "native/controls/c7504-collwrite-t356-fill-held-copies/kore-k.toml",
+  "native/controls/c7505-collwrite-t806-key-may-be-empty/kore-k.toml",
   "native/controls/c751-kdbytes5-t541-decode-ill-formed/kore-k.toml",
   "native/controls/c752-kdbytes5-t542-decode-partial/kore-k.toml",
   "native/controls/c753-kdbytes5-codec-values/kore-k.toml",

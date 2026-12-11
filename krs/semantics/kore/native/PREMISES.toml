@@ -1539,3 +1539,8 @@ t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
 t423-branch-fact-ticket-unread = ["silent", "ends"]
 acread-hb-term-trailing-top-only = ["commute", "ml-meaning"]
+# COLLWRITE (ASTRAVERIFY2 REV5-01, -03, -04, -07, -08, -09): writer symbols by their signature (c7500, c7501), attribute strings decoded (c7502, c7503), V's copies held (c7504), a RangeMap key's existence (c7505).
+collwrite-role-shape-unread = ["validity"]
+collwrite-attr-text-spelled = ["hooks"]
+collwrite-copies-unheld = ["collections"]
+collwrite-range-key-existence-unread = ["ml-meaning"]
