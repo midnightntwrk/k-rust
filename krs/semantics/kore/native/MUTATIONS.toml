@@ -8581,8 +8581,8 @@ id = "unstg1-nojunk-generated-dropped"
 misunderstanding = "UNSTG1: the rule t423-condnf-nojunk-generated is removed: a no-junk sentence that meets the split's closed set is held as bearing on the split's fact even where it has a base, no over-count and its sort in the set, as if a sentence stating only that every element of S is a generator's value could decide whether one ground term meets another. By meaning it cannot: cutting S's carrier to the elements the generators build keeps every ground term's value and every other sentence, so the sentence adds no fact and removes no model (kk:t423-unstated-fact-conditional-end (6)(ii); t710 (2), (5)). Expected killer native/controls/c99-kerr-t100-unit-unruled: under the rule its conditioned list; removed, unsupported(\"KK-WAVE0-L3-UNSTATED\"). A ticket was no kill (a8's OVERASK), so UNSTG1 recorded a survivor, needing a killer (2026-12-02). Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c99 is owed (OWED.toml), so c99 kills it where its baseline gives the conditioned list (not run since Q30; DEEPREVIEW K079)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    requires njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
-  replace = '''    requires false andBool njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+  find = '''    requires (njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
+  replace = '''    requires (false andBool njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set'''
 
 # t192-nojunk-empty-dropped is retired (P3CUT2, 2026-12-10). The rule it edits was reached only through the whole-text
 # no-model checks (wholeNoModel, the open forms of <wholeOpen> and their KK-WHOLETEXT tickets, the
