@@ -1,5 +1,22 @@
 # RECFIX handoff (2026-12-12)
 
+## RECFIX2 repair (two breaches of the no-regex-on-KORE rule, redone through the binding)
+
+RECFIX read symbol declarations with grep, and stripped the binding's printed finals with sed. Both
+redone with /artifacts/worktrees/k-rust-k224/crates/k-rust-napi/dist/index.js under /usr/bin/node:
+- Declarations: KoreDefinition.parse(text).sentences({kind: "Symbol"}) for each symbol's attributes by
+  name, statedFactAxioms(text) for its one-value facts, and appliedSymbols over every non-rewrite axiom
+  (rewrite axioms found by walking the parsed tree's tags). Result: rand, srand, uuid (c1126), pow, pm
+  (c118), mv (c1330), rf (c1331), ff (c2346, c3680), max, min (c2519) are hooked, with no total{}(),
+  no functional{}(), no one-value fact, and no non-rewrite axiom applying them; f (c136, c840) is
+  unhooked function{}() only, no total{}(), no functional{}(), no one-value fact; its axioms are
+  equations recognised as no fact (c136: f(a) = b; c840: f(a) = f(a) and an owise f(X) = b). Every
+  claim stands; no paragraph changed.
+- Finals: each rewrite axiom's right side read as the Rewrites node's dest of the parsed axiom (the
+  start's parse where no rewrite axiom is written), printed by printKore at a width that keeps one
+  line. All 7 strict finals (c1330 c1331 c2346 c3680 c2519 c136 c840) are byte-identical to the
+  committed strings, and their parsed trees are structurally identical.
+
 Committed: e1961d247c (Q23 (a), 9 controls), a1f94abc21 (count ids, 34 unowed controls).
 Not yet triaged: the corpus scan for Q23 (a) naming-only open ids (below). Each row is a control whose
 strict end is open on an entry whose [[reading]] values are only some/none/some-or-none, minus the
