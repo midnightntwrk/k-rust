@@ -865,6 +865,16 @@ impl ClaimSupport {
                         },
                         SentenceOrigin::Inserted { .. },
                     ) if macros.contains(&label.name) => {}
+                    // A fresh function ([`fresh_function`]) adds no value to any sort: it
+                    // redefines its own label and nothing else.
+                    (
+                        Sentence::Production {
+                            label: Some(label), ..
+                        },
+                        SentenceOrigin::Inserted { .. },
+                    ) if fresh_function(sentence, &self.named).is_some() => {
+                        redefined.insert(label.name.clone());
+                    }
                     // An inserted production adds values to its sort and to every sort they
                     // reach (PJ-34, U34f): read after the loop ([`Self::growth`]).
                     (Sentence::Production { .. }, SentenceOrigin::Inserted { .. }) => {
@@ -1671,6 +1681,21 @@ fn fresh_macro<'s>(sentence: &'s Sentence, named: &BTreeSet<String>) -> Option<&
         return None;
     }
     fresh_production(sentence, named, &[AttributeKey::Macro]).map(|(label, _)| label)
+}
+
+/// The label of `sentence` when it is a fresh function: a production that is a fresh constructor
+/// ([`fresh_constructor`]) but for `function`, which it carries, and so no claim (`total`,
+/// `functional`, `injective`, ...), hook or macro kind. A function symbol's application denotes
+/// at most one element of its sort's carrier, and no-junk builds every carrier from the
+/// constructors and injections alone, so the symbol adds no value to any sort; and since no
+/// baseline sentence declares or applies its label, no baseline sentence's meaning changes. The
+/// theory gains one symbol and the equations the patch writes for it, which redefine that symbol
+/// alone (a declared insertion of kink-flow, MUTADD).
+fn fresh_function<'s>(sentence: &'s Sentence, named: &BTreeSet<String>) -> Option<&'s str> {
+    if !sentence.attributes().has(AttributeKey::Function) {
+        return None;
+    }
+    fresh_production(sentence, named, &[AttributeKey::Function]).map(|(label, _)| label)
 }
 
 /// Whether `sentence` is a plain rule headed by one of the fresh macros `macros`

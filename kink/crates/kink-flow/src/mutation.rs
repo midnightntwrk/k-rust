@@ -35,6 +35,28 @@
 //! Anything else is an [`InvalidMutation`] naming the edit and the reason, and no patch
 //! exists for it. Resolution only loads; it never compiles (it has no validator).
 //!
+//! # Declared insertions
+//!
+//! A mutation may declare sentences it adds (`[[mutation.insert]]`: `module`, `text`, optionally
+//! `file`), for a misunderstanding no edit of an existing rule writes (a reading whose default adds
+//! no sentence). The invariant step 2 checks generalises to: every baseline sentence is untouched,
+//! replaced one-for-one or deleted, plus exactly the declared insertions, each new, with the
+//! program parser unchanged. Each text is written before its module's `endmodule`, which no
+//! sentence's span reaches, so every sentence after it moves by its length as after an edit; the
+//! sentences of the edited load whose span lies inside a declared text are the insertions, and
+//! every other sentence pairs with the baseline's exactly as without insertions, so a sentence no
+//! insertion declares (an edit that splits a rule in two) stays `structure-changed`. An insertion
+//! is refused (`insertion-refused`) in the syntax module or a module it imports (the program
+//! parser is built from those), beside a grammar edit, when it loads to no sentence or into another
+//! module, and when an inserted sentence carries a rule label or a unique id (identities kink-patch
+//! keeps for the baseline's sentences); an inserted sentence equal up to positions to a sentence of
+//! the baseline or to another inserted one, or a production declaring a label the baseline
+//! declares, is `insertion-not-new`. Each inserted sentence, without its position attributes, is
+//! an `InsertSentence` at its module's end in the patch, so [`Patch::digest`] (memo, cache,
+//! outcome records, replay) covers it; the memo entry and the list identity name each declaration
+//! ([`crate::memo::mutation_entry`]), and a mutation without insertions has the entry, digest and
+//! identity it had before insertions existed (`tests/all/mutation_identity.rs`).
+//!
 //! # Grammar edits
 //!
 //! An edit may instead edit a grammar declaration (PJ-34): a `syntax` declaration of productions,
@@ -225,6 +247,23 @@ pub struct Mutation {
     /// memo or lock.
     pub expect: Option<Expected>,
     pub edits: Vec<EditSpec>,
+    /// The sentences the mutation declares it adds (`[[mutation.insert]]`), in list order; empty
+    /// for a mutation written as edits alone, whose identity is then as before insertions
+    /// existed ([`crate::memo::mutation_entry`]).
+    pub insertions: Vec<InsertSpec>,
+}
+
+/// One `[[mutation.insert]]`: K text the mutation declares it adds at the end of one module
+/// (module documentation, "Declared insertions").
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InsertSpec {
+    /// The source file, relative to the manifest's directory; optional when one source file
+    /// declares `module`.
+    pub file: Option<String>,
+    /// The module whose end the text is written at (before its `endmodule`).
+    pub module: String,
+    /// The K text: one or more whole sentences.
+    pub text: String,
 }
 
 /// What a mutation's `expect` claims ([`Mutation::expect`]).
@@ -853,6 +892,7 @@ fn mutation(
             "expect",
             "pending",
             "edit",
+            "insert",
         ],
     )?;
     let marker = entry
@@ -863,16 +903,31 @@ fn mutation(
         None => None,
         Some(value) => Some(expected(&join(&key, "expect"), value)?),
     };
+    let insertions = match entry.get("insert") {
+        None => Vec::new(),
+        Some(Value::Array(inserts)) => inserts
+            .iter()
+            .enumerate()
+            .map(|(index, insert)| insert_spec(&format!("{key}.insert[{index}]"), insert))
+            .collect::<Result<Vec<_>, _>>()?,
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(&key, "insert"),
+                "expected [[mutation.insert]] tables",
+            ));
+        }
+    };
     let edits = match entry.get("edit") {
         Some(Value::Array(edits)) if !edits.is_empty() => edits
             .iter()
             .enumerate()
             .map(|(index, edit)| edit_spec(&format!("{key}.edit[{index}]"), edit))
             .collect::<Result<Vec<_>, _>>()?,
+        Some(Value::Array(_)) | None if !insertions.is_empty() => Vec::new(),
         Some(Value::Array(_)) | None => {
             return Err(ManifestError::new(
                 key,
-                "needs at least one [[mutation.edit]]",
+                "needs at least one [[mutation.edit]] (or [[mutation.insert]])",
             ));
         }
         Some(_) => {
@@ -905,9 +960,38 @@ fn mutation(
             misunderstanding,
             expect,
             edits,
+            insertions,
         },
         marker,
     ))
+}
+
+/// One `[[mutation.insert]]` at `key`: `module` and `text` (nonblank), and optionally `file`.
+fn insert_spec(key: &str, value: &Value) -> Result<InsertSpec, ManifestError> {
+    let entry = value
+        .as_table()
+        .ok_or_else(|| ManifestError::new(key, "expected a table"))?;
+    known_keys(entry, key, &["file", "module", "text"])?;
+    let file = optional_non_empty(entry, key, "file")?;
+    let module = non_empty(
+        entry
+            .get("module")
+            .ok_or_else(|| ManifestError::new(join(key, "module"), "missing required key"))?,
+        &join(key, "module"),
+    )?;
+    let text = non_empty(
+        entry
+            .get("text")
+            .ok_or_else(|| ManifestError::new(join(key, "text"), "missing required key"))?,
+        &join(key, "text"),
+    )?;
+    if text.trim().is_empty() {
+        return Err(ManifestError::new(
+            join(key, "text"),
+            "must not be blank: an insertion declares the sentences it adds",
+        ));
+    }
+    Ok(InsertSpec { file, module, text })
 }
 
 /// A mutation's `pending` at `key` ([`PendingMarker`]): an inline table of exactly `ticket` and
@@ -1205,6 +1289,16 @@ pub enum InvalidReason {
     /// A row a generated grammar set expands into has the id of a written mutation, of another
     /// set or of another of its rows.
     GrammarSetIdCollision,
+    /// A declared insertion (`[[mutation.insert]]`) the generalised invariant refuses: its module
+    /// is unknown or is the syntax module or a module the syntax module imports (the program
+    /// parser must stay the specification's), it is written beside a grammar edit, it loads to no
+    /// sentence or to a sentence outside its module, or an inserted sentence carries a rule label
+    /// or a unique id (an identity kink-patch keeps for the baseline's sentences).
+    InsertionRefused,
+    /// An inserted sentence is not new: it equals (up to positions) a sentence of the baseline or
+    /// another inserted sentence, or a production declares a label (`symbol`, `klabel`) a
+    /// production of the baseline declares.
+    InsertionNotNew,
     /// A front end refused the mutation before kink-flow resolved it, by a check only the front
     /// end can make (the krs front end: an edit of a node KRS generated, a mutant KRS's own
     /// analysis refuses). `name` is the front end's kebab-case reason and `next` what the author
@@ -1249,11 +1343,13 @@ impl InvalidReason {
             Self::GrammarNotRun => "grammar-not-run",
             Self::GrammarSetNotJudged => "grammar-set-not-judged",
             Self::GrammarSetIdCollision => "grammar-set-id-collision",
+            Self::InsertionRefused => "insertion-refused",
+            Self::InsertionNotNew => "insertion-not-new",
         }
     }
 
     /// Every reason kink-flow gives, in declaration order (not [`Self::External`], a front end's).
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 31] = [
         Self::UnknownFile,
         Self::FileRequired,
         Self::UnknownLabel,
@@ -1283,6 +1379,8 @@ impl InvalidReason {
         Self::GrammarNotRun,
         Self::GrammarSetNotJudged,
         Self::GrammarSetIdCollision,
+        Self::InsertionRefused,
+        Self::InsertionNotNew,
     ];
 
     /// The reason whose [`Self::as_str`] is `name`.
@@ -1393,6 +1491,15 @@ impl InvalidReason {
             Self::GrammarSetIdCollision => {
                 "rename the set or the mutation whose id a generated row takes (the detail names \
                  both)"
+            }
+            Self::InsertionRefused => {
+                "insert whole, unlabelled sentences at the end of a module outside the syntax \
+                 module's imports, and write grammar edits in a mutation of their own (the detail \
+                 says which condition failed)"
+            }
+            Self::InsertionNotNew => {
+                "insert only sentences the specification does not have, under symbols it does not \
+                 declare: a copy adds nothing (the detail names the sentence it repeats)"
             }
         }
     }
@@ -1654,16 +1761,58 @@ impl ResolvedMutation {
             reason: InvalidReason::PatchRejected,
             detail,
         };
-        let sites = self
-            .patch
-            .written_sentences()
-            .into_iter()
+        let written = self.patch.written_sentences();
+        let mut sites = written
+            .iter()
             .enumerate()
             .map(|(index, at)| Site {
                 role: format!("rule-{}", index + 1),
-                at: TermRef::new(at, [0]),
+                at: TermRef::new(at.clone(), [0]),
             })
-            .collect();
+            .collect::<Vec<_>>();
+        // A declared insertion at a module's end is authorized by a site in its module (kink-patch's
+        // fold): where no written sentence is one, the module's first sentence with a term is
+        // its site, a record of where the insertion is and nothing else.
+        let inserted_modules = self
+            .patch
+            .edits()
+            .iter()
+            .filter_map(|edit| match edit {
+                Edit::InsertSentence {
+                    position: InsertPosition::ModuleEnd(module),
+                    ..
+                } => Some(module.clone()),
+                _ => None,
+            })
+            .collect::<BTreeSet<_>>();
+        for module in inserted_modules {
+            if written.iter().any(|at| at.module == module) {
+                continue;
+            }
+            let at = baseline
+                .definition()
+                .modules
+                .iter()
+                .find(|m| m.name == module)
+                .into_iter()
+                .flat_map(|m| (0..m.local_sentences.len()).map(move |i| (m, i)))
+                .map(|(m, i)| {
+                    TermRef::new(
+                        SentenceRef::new(m.name.clone(), u32::try_from(i).expect("u32")),
+                        [0],
+                    )
+                })
+                .find(|at| baseline.term(at).is_some())
+                .ok_or_else(|| {
+                    rejected(format!(
+                        "module {module} has no sentence with a term to hold the insertion's site"
+                    ))
+                })?;
+            sites.push(Site {
+                role: format!("insert-{module}"),
+                at,
+            });
+        }
         let discovery = Discovery::supplied(
             baseline,
             vec![DiscoveryTuple {
@@ -2278,7 +2427,17 @@ pub fn resolve(
 
     // A grammar edit edits a declaration, read without parsing any unedited rule (module
     // documentation, "Grammar edits"); a rule edited beside it is parsed under the mutant's
-    // grammar.
+    // grammar. Declared insertions are read by the edited load, which a grammar edit is not.
+    if !mutation.insertions.is_empty() && text_edits.iter().any(|e| e.declaration.is_some()) {
+        return Err(InvalidMutation {
+            edit: None,
+            reason: InvalidReason::InsertionRefused,
+            detail: "a mutation with [[mutation.insert]] edits no grammar declaration: a grammar \
+                     mutant is read without an edited load, and its inserted sentences would be \
+                     parsed under a grammar the mutant changes"
+                .to_owned(),
+        });
+    }
     if text_edits.iter().any(|e| e.declaration.is_some()) {
         return resolve_grammar(loaded, mutation, text_edits, &mut views, &authored);
     }
@@ -2290,20 +2449,72 @@ pub fn resolve(
     }
     check_overlaps(&mut groups, "rule")?;
 
-    // Step 2: apply the text edits to the K views and load the edited views (a `.md` file
-    // through its Markdown envelope).
-    let whole = || (mutation.edits.len() == 1).then_some(0);
+    // Step 1 (continued): where each declared insertion is written.
+    let planned = plan_insertions(loaded, mutation, &mut views)?;
+
+    // Step 2: apply the text edits and the insertions to the K views and load the edited views
+    // (a `.md` file through its Markdown envelope).
+    let whole = || (mutation.edits.len() == 1 && mutation.insertions.is_empty()).then_some(0);
     let mut by_file = BTreeMap::<&str, Vec<&TextEdit>>::new();
     for edit in &text_edits {
         by_file.entry(&edit.file).or_default().push(edit);
+    }
+    for insert in &planned {
+        by_file.entry(&insert.file).or_default();
     }
     let mut edited_files = BTreeMap::<String, EditedFile>::new();
     let mut overlay = BTreeMap::<String, String>::new();
     let mut resolved_edits = Vec::with_capacity(text_edits.len());
     for (file, edits) in by_file {
         let view = views.view(file).map_err(from_view)?;
-        let (edited_view, shifts, written) = splice(&view.text, file, edits, &mut resolved_edits)?;
+        let first_resolved = resolved_edits.len();
+        let (mut edited_view, mut shifts, mut written) =
+            splice(&view.text, file, edits, &mut resolved_edits)?;
+        // Each insertion is written at its module's `endmodule`, which no sentence's span
+        // reaches, after the edits; whatever follows it moves by its length.
+        let mut inserted = Vec::<(usize, Range<usize>)>::new();
+        for insert in planned.iter().filter(|p| p.file == file) {
+            let change = shifts
+                .iter()
+                .filter(|(range, _)| range.end <= insert.offset)
+                .map(|(_, change)| change)
+                .sum::<isize>();
+            let at = insert
+                .offset
+                .checked_add_signed(change)
+                .expect("an insertion point lies in the edited view");
+            let len = insert.text.len();
+            edited_view.insert_str(at, &insert.text);
+            let move_range = |range: &mut Range<usize>| {
+                if range.start >= at {
+                    *range = range.start + len..range.end + len;
+                }
+            };
+            written.iter_mut().for_each(|(_, range)| move_range(range));
+            inserted.iter_mut().for_each(|(_, range)| move_range(range));
+            resolved_edits[first_resolved..]
+                .iter_mut()
+                .for_each(|edit| move_range(&mut edit.edited_range));
+            shifts.push((
+                insert.offset..insert.offset,
+                isize::try_from(len).expect("a source text fits in isize"),
+            ));
+            inserted.push((insert.index, at..at + len));
+        }
         let (loaded_text, parsed, shift) = if view.markdown {
+            for (index, range) in &inserted {
+                if let Some((line, text)) = fence_line_touching(&edited_view, range) {
+                    return Err(InvalidMutation {
+                        edit: None,
+                        reason: InvalidReason::MarkdownEnvelope,
+                        detail: format!(
+                            "insert[{index}] makes line {line} of the K view of {file} a Markdown \
+                             fence line ({text:?}); an insertion into a Markdown specification \
+                             may not write a fence line"
+                        ),
+                    });
+                }
+            }
             for (edit, range) in &written {
                 if let Some((line, text)) = fence_line_touching(&edited_view, range) {
                     return Err(InvalidMutation {
@@ -2337,6 +2548,7 @@ pub fn resolve(
                 edited_view,
                 parsed,
                 shift,
+                inserted,
             },
         );
     }
@@ -2362,11 +2574,13 @@ pub fn resolve(
             )
         })
         .collect::<BTreeMap<_, _>>();
+    let inserted = inserted_sentences(edited.baseline.definition(), &edited_files)?;
     let edited_rules = compare(
         baseline.definition(),
         edited.baseline.definition(),
         &addressed,
         &authored,
+        &inserted,
     )?;
     check_span_shifts(
         baseline.definition(),
@@ -2375,10 +2589,16 @@ pub fn resolve(
         &edited_files,
         &authored,
         whole(),
+        &inserted,
+    )?;
+    let mut edits = insertion_edits(
+        baseline.definition(),
+        edited.baseline.definition(),
+        mutation,
+        &inserted,
     )?;
 
-    // Step 3: one pinned patch.
-    let mut edits = Vec::new();
+    // Step 3: one pinned patch (the insertions' edits above, then one per addressed rule).
     let mut rules = Vec::new();
     for (at, group) in &addressed {
         let original = baseline
@@ -2731,6 +2951,7 @@ fn resolve_grammar(
                 parsed: edited_view.clone(),
                 edited_view,
                 shift: 0,
+                inserted: Vec::new(),
             },
         );
     }
@@ -3873,6 +4094,9 @@ struct EditedFile {
     /// envelope's first-line length difference ([`Envelope::shift`]; always 0 for a
     /// `.k` file).
     shift: isize,
+    /// Each declared insertion written in the file (its index in the mutation) and its range in
+    /// the edited view.
+    inserted: Vec<(usize, Range<usize>)>,
 }
 
 impl EditedFile {
@@ -4096,6 +4320,7 @@ fn check_span_shifts(
     files: &BTreeMap<String, EditedFile>,
     authored: &[Authored<'_>],
     single_edit: Option<usize>,
+    inserted: &Inserted,
 ) -> Result<(), InvalidMutation> {
     let describe = |at: &SentenceRef| {
         authored
@@ -4104,7 +4329,7 @@ fn check_span_shifts(
             .map_or_else(|| format!("{}#{}", at.module, at.index), Authored::describe)
     };
     for (module, edited_module) in baseline.modules.iter().zip(&edited.modules) {
-        let mut next = edited_module.local_sentences.iter();
+        let mut next = not_inserted(edited_module, inserted);
         for (index, original) in module.local_sentences.iter().enumerate() {
             let at = SentenceRef::new(module.name.clone(), u32::try_from(index).expect("u32"));
             let group = addressed.get(&at);
@@ -5269,15 +5494,357 @@ fn with_baseline_positions(edited: &Sentence, original: &Sentence) -> Sentence {
     replacement
 }
 
+// ---------------------------------------------------------------------------------------
+// Declared insertions.
+
+/// Where a declared insertion is written: its index in the mutation, its file and the offset of
+/// its module's `endmodule` in the file's baseline K view.
+struct PlannedInsert {
+    index: usize,
+    file: String,
+    offset: usize,
+    text: String,
+}
+
+/// The sentences of the edited load that lie in a declared insertion's text, by (module name,
+/// index in the edited module), each with its insertion's index.
+type Inserted = BTreeMap<(String, usize), usize>;
+
+/// The sentences of `module` that no declared insertion wrote, in order.
+fn not_inserted<'m>(
+    module: &'m k_rust::definition::FlatModule,
+    inserted: &'m Inserted,
+) -> impl Iterator<Item = &'m Arc<Sentence>> {
+    module
+        .local_sentences
+        .iter()
+        .enumerate()
+        .filter(move |(index, _)| !inserted.contains_key(&(module.name.clone(), *index)))
+        .map(|(_, sentence)| sentence)
+}
+
+/// The modules `root` imports, transitively, and `root` itself.
+fn import_closure(definition: &Definition, root: &str) -> BTreeSet<String> {
+    let mut closure = BTreeSet::new();
+    let mut pending = vec![root.to_owned()];
+    while let Some(name) = pending.pop() {
+        if !closure.insert(name.clone()) {
+            continue;
+        }
+        if let Some(module) = definition.modules.iter().find(|m| m.name == name) {
+            pending.extend(module.imports.iter().map(|import| import.name.clone()));
+        }
+    }
+    closure
+}
+
+/// Step 1 for the declared insertions: each one's file and the `endmodule` of its module, which
+/// must be a module of that file outside the syntax module's imports (so the program parser,
+/// built from those modules, stays the specification's).
+fn plan_insertions(
+    loaded: &LoadedSource,
+    mutation: &Mutation,
+    views: &mut Views<'_>,
+) -> Result<Vec<PlannedInsert>, InvalidMutation> {
+    if mutation.insertions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let refused = |index: usize, detail: String| InvalidMutation {
+        edit: None,
+        reason: InvalidReason::InsertionRefused,
+        detail: format!("insert[{index}]: {detail}"),
+    };
+    let definition = loaded.baseline.definition();
+    let syntax = import_closure(definition, loaded.syntax_module());
+    let names = views.names().map(str::to_owned).collect::<Vec<_>>();
+    let mut planned = Vec::new();
+    for (index, insert) in mutation.insertions.iter().enumerate() {
+        if !definition.modules.iter().any(|m| m.name == insert.module) {
+            return Err(refused(
+                index,
+                format!("{} is no module of the specification", insert.module),
+            ));
+        }
+        if syntax.contains(&insert.module) {
+            return Err(refused(
+                index,
+                format!(
+                    "{} is the syntax module {} or a module it imports: an insertion there could \
+                     change the program parser",
+                    insert.module,
+                    loaded.syntax_module()
+                ),
+            ));
+        }
+        let candidates = match &insert.file {
+            Some(file) if names.contains(file) => vec![file.clone()],
+            Some(file) => {
+                return Err(InvalidMutation {
+                    edit: None,
+                    reason: InvalidReason::UnknownFile,
+                    detail: format!(
+                        "insert[{index}]: {file} is not a source file of the specification ({})",
+                        names.join(", ")
+                    ),
+                });
+            }
+            None => names.clone(),
+        };
+        let mut found = Vec::new();
+        for file in candidates {
+            let (outer, _) = views
+                .parsed(&file)
+                .map_err(|(reason, detail)| InvalidMutation {
+                    edit: None,
+                    reason,
+                    detail,
+                })?;
+            if let Some(module) = outer.modules.iter().find(|m| m.name == insert.module) {
+                found.push((file, module.span.end.offset));
+            }
+        }
+        let (file, end) = match found.as_slice() {
+            [one] => one.clone(),
+            [] => {
+                return Err(refused(
+                    index,
+                    format!("no source file the insertion names declares {}", insert.module),
+                ));
+            }
+            _ => {
+                return Err(InvalidMutation {
+                    edit: None,
+                    reason: InvalidReason::FileRequired,
+                    detail: format!(
+                        "insert[{index}]: several source files declare {}; name one in `file`",
+                        insert.module
+                    ),
+                });
+            }
+        };
+        let view = &views.view(&file).map_err(|(reason, detail)| InvalidMutation {
+            edit: None,
+            reason,
+            detail,
+        })?;
+        const END: &str = "endmodule";
+        let offset = end
+            .checked_sub(END.len())
+            .filter(|at| view.text.get(*at..end) == Some(END))
+            .ok_or_else(|| {
+                refused(
+                    index,
+                    format!("the end of module {} in {file} is not its `endmodule`", insert.module),
+                )
+            })?;
+        let mut text = String::new();
+        if !view.text[..offset].ends_with(char::is_whitespace) {
+            text.push('\n');
+        }
+        text.push_str(&insert.text);
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        planned.push(PlannedInsert {
+            index,
+            file,
+            offset,
+            text,
+        });
+    }
+    planned.sort_by_key(|p| (p.file.clone(), p.offset));
+    Ok(planned)
+}
+
+/// The sentences of the edited load whose span lies inside a declared insertion's text; a
+/// sentence that straddles one is `structure-changed`.
+fn inserted_sentences(
+    edited: &Definition,
+    files: &BTreeMap<String, EditedFile>,
+) -> Result<Inserted, InvalidMutation> {
+    let mut inserted = Inserted::new();
+    for module in &edited.modules {
+        for (index, sentence) in module.local_sentences.iter().enumerate() {
+            let Some(file) = sentence
+                .attributes()
+                .source()
+                .and_then(|source| files.get(source))
+                .filter(|file| !file.inserted.is_empty())
+            else {
+                continue;
+            };
+            let Some(span) = offsets(sentence).and_then(|span| file.to_view(span)) else {
+                continue;
+            };
+            for (insert, range) in &file.inserted {
+                if range.start <= span.start && span.end <= range.end {
+                    inserted.insert((module.name.clone(), index), *insert);
+                } else if span.start < range.end && range.start < span.end {
+                    return Err(InvalidMutation {
+                        edit: None,
+                        reason: InvalidReason::StructureChanged,
+                        detail: format!(
+                            "a sentence of module {} spans the text of insert[{insert}] and \
+                             text outside it",
+                            module.name
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    Ok(inserted)
+}
+
+/// The patch's edits for the declared insertions: each sentence of each insertion, without its
+/// position attributes, as an `InsertSentence` at its module's end, in source order. Every
+/// insertion must load to at least one sentence of its own module, none carrying a rule label or
+/// a unique id, and every inserted sentence must be new: unequal, up to positions, to every
+/// sentence of the baseline and to every other inserted sentence, and a production's label
+/// (`symbol`, `klabel`) none the baseline declares.
+fn insertion_edits(
+    baseline: &Definition,
+    edited: &Definition,
+    mutation: &Mutation,
+    inserted: &Inserted,
+) -> Result<Vec<Edit>, InvalidMutation> {
+    if mutation.insertions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let refused = |reason, index: usize, detail: String| InvalidMutation {
+        edit: None,
+        reason,
+        detail: format!("insert[{index}]: {detail}"),
+    };
+    let strip = |sentence: &Sentence| {
+        let mut sentence = sentence.clone();
+        for key in POSITION_KEYS {
+            sentence.attributes_mut().remove(key.as_str());
+        }
+        sentence
+    };
+    let all = || baseline.modules.iter().flat_map(|m| &m.local_sentences);
+    let fingerprints = all()
+        .filter_map(|s| SentenceFingerprint::of(s).ok())
+        .collect::<BTreeSet<_>>();
+    let labels = all()
+        .filter_map(|s| match &**s {
+            Sentence::Production {
+                label: Some(label), ..
+            } => Some(label.name.clone()),
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
+    let describe = |sentence: &Sentence| {
+        sentence
+            .attributes()
+            .location()
+            .map_or_else(String::new, |l| format!(" (line {} of the edited view)", l.start_line))
+    };
+    let mut written = Vec::<Sentence>::new();
+    let mut edits = Vec::new();
+    let mut ordinals = BTreeMap::<String, u32>::new();
+    let mut count = vec![0usize; mutation.insertions.len()];
+    for module in &edited.modules {
+        for (index, sentence) in module.local_sentences.iter().enumerate() {
+            let Some(&insert) = inserted.get(&(module.name.clone(), index)) else {
+                continue;
+            };
+            count[insert] += 1;
+            let declared = &mutation.insertions[insert].module;
+            if module.name != *declared {
+                return Err(refused(
+                    InvalidReason::InsertionRefused,
+                    insert,
+                    format!(
+                        "a sentence{} loads into module {}, not {declared}",
+                        describe(sentence),
+                        module.name
+                    ),
+                ));
+            }
+            for key in [AttributeKey::Label, AttributeKey::UniqueId] {
+                if let Some(value) = sentence.attributes().value(key) {
+                    return Err(refused(
+                        InvalidReason::InsertionRefused,
+                        insert,
+                        format!(
+                            "a sentence{} carries {} {value}: an inserted sentence carries no \
+                             identity kink-patch keeps for the baseline's (write the rule \
+                             unlabelled)",
+                            describe(sentence),
+                            key.as_str()
+                        ),
+                    ));
+                }
+            }
+            let stripped = strip(sentence);
+            let repeats = match SentenceFingerprint::of(&stripped) {
+                Ok(fingerprint) => fingerprints.contains(&fingerprint),
+                Err(_) => all().any(|s| strip(s) == stripped),
+            } || written.iter().any(|w| fingerprint_equal(w, &stripped));
+            if repeats {
+                return Err(refused(
+                    InvalidReason::InsertionNotNew,
+                    insert,
+                    format!(
+                        "a sentence{} equals, up to positions, a sentence the baseline or another \
+                         insertion already has",
+                        describe(sentence)
+                    ),
+                ));
+            }
+            if let Sentence::Production {
+                label: Some(label), ..
+            } = &stripped
+                && (labels.contains(&label.name)
+                    || written.iter().any(|w| {
+                        matches!(w, Sentence::Production { label: Some(l), .. } if l.name == label.name)
+                    }))
+            {
+                return Err(refused(
+                    InvalidReason::InsertionNotNew,
+                    insert,
+                    format!(
+                        "a production{} declares the label {}, which a production of the \
+                         specification already declares",
+                        describe(sentence),
+                        label.name
+                    ),
+                ));
+            }
+            let ordinal = ordinals.entry(module.name.clone()).or_default();
+            edits.push(Edit::InsertSentence {
+                position: InsertPosition::ModuleEnd(module.name.clone()),
+                ordinal: *ordinal,
+                sentence: stripped.clone(),
+            });
+            *ordinal += 1;
+            written.push(stripped);
+        }
+    }
+    if let Some(index) = count.iter().position(|n| *n == 0) {
+        return Err(refused(
+            InvalidReason::InsertionRefused,
+            index,
+            "its text loads to no sentence".to_owned(),
+        ));
+    }
+    Ok(edits)
+}
+
 /// Check that `edited` has `baseline`'s modules and sentences in the same order with equal
-/// fingerprints, except at the addressed rules: a deleted rule is gone and a replaced rule is
-/// exactly one rule sentence with the baseline's label and identity. Returns the edited
-/// sentence of each replaced rule.
+/// fingerprints, except at the addressed rules and the declared insertions: a deleted rule is
+/// gone, a replaced rule is exactly one rule sentence with the baseline's label and identity,
+/// and the sentences `inserted` holds (those whose span lies in a declared insertion's text)
+/// are set aside, every other sentence pairing with the baseline's as without insertions.
+/// Returns the edited sentence of each replaced rule.
 fn compare(
     baseline: &Definition,
     edited: &Definition,
     addressed: &BTreeMap<SentenceRef, Addressed>,
     authored: &[Authored<'_>],
+    inserted: &Inserted,
 ) -> Result<BTreeMap<SentenceRef, Arc<Sentence>>, InvalidMutation> {
     let changed = |edit, detail: String| InvalidMutation {
         edit,
@@ -5321,18 +5888,23 @@ fn compare(
             .filter(|(at, group)| at.module == module.name && group.deleted)
             .count();
         let expected = module.local_sentences.len() - deleted;
-        if edited_module.local_sentences.len() != expected {
+        let kept = not_inserted(edited_module, inserted).count();
+        if kept != expected {
             return Err(changed(
                 module_edit,
                 format!(
-                    "module {} has {} sentences after the edits, not {expected}: an edit split, \
-                     merged, added or removed a sentence",
+                    "module {} has {kept} sentences after the edits{}, not {expected}: an edit \
+                     split, merged, added or removed a sentence",
                     module.name,
-                    edited_module.local_sentences.len()
+                    if kept == edited_module.local_sentences.len() {
+                        ""
+                    } else {
+                        " besides the declared insertions"
+                    }
                 ),
             ));
         }
-        let mut next = edited_module.local_sentences.iter();
+        let mut next = not_inserted(edited_module, inserted);
         for (index, original) in module.local_sentences.iter().enumerate() {
             let at = SentenceRef::new(module.name.clone(), u32::try_from(index).expect("u32"));
             match addressed.get(&at) {
@@ -5590,6 +6162,7 @@ mod tests {
                     replace: "notBool (X >=Int 0)".into(),
                 },
             }],
+            insertions: Vec::new(),
         };
         resolve(&manifest, &loaded, &mutation)
             .expect("edit on rule after unicode terminators resolves");

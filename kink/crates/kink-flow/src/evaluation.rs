@@ -473,6 +473,7 @@ mod tests {
             misunderstanding: "a test".to_owned(),
             expect: None,
             edits: Vec::new(),
+            insertions: Vec::new(),
         };
         let result = ResultProjection {
             state: StateProjection::WholeTerm,
