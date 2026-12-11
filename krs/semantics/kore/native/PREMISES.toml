@@ -149,6 +149,7 @@ latent5b-couple-symbol-keyword-only = ["defaults"]
 latent5b-couple-parametric-dropped = ["defaults"]
 latent5b-nojunk-base-grounded-dropped = ["ends"]
 latent5b-nojunk-inj-off-relation-dropped = ["ends"]
+latent5b-hook-equation-unread = ["ends"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]

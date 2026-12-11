@@ -11322,7 +11322,26 @@ module KORE-NATIVE
   rule [t423-condnf-cc-open]: gatePassBy(false, Cx, L:KorePattern, T:KorePattern)
     => ccVerdict(Cx, L, T) ==K ccOpen
        andThenBool notBool gateBears(ccCx(Cx), factRel(ccCx(Cx), L, T))
-  rule gateBears(Cx, R:Rel) => unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), R), cxSy(Cx), R)
+  rule gateBears(Cx, R:Rel) => unreadBearsOn(njKeep(cxSens(Cx), cxSens(Cx), cxFa(Cx), R), cxSy(Cx), R) orBool hookBears(cxAt(Cx), R)
+  // The third source kore.k does not read (LATENT5B, K186): a hook's equations. At a hooked symbol
+  // the hook convention adds the equations that give its values (kk:t405-hook-attribute [ruling.kore]
+  // (2)); kore.k reads them only by computing a ground application its hook names, and a fact the
+  // split is asked of is one that computation left open. Those equations are sentences of the
+  // theory like any other, so the split's argument (no sentence decides the fact) asks them too, and
+  // they bear on the fact exactly where a written sentence applying the symbol would: where the
+  // symbol lies in the fact's closure (rule [t423-condnf-closure]), applied in L or T or in a read
+  // sentence that meets them. INT.add's equations make plus(u, 2) and plus(2, u) one element at
+  // every integer u, so k2(plus(u, 2), plus(2, u)) meets k2(X, X) in every model though no
+  // matcher's answer changes (native/controls/c5974-latent5b-hook-commuted-add-decides); INT.mul
+  // inside a read equation dblInt(I) = I *Int 2 bears on a fact no compared term's hooked head
+  // shows. splitRead's supplied facts (rule [t423-condnf-read]) test the one-way and apart facts a
+  // hook may hold, not its values, so neither test covers the other. Where the closure holds a
+  // hooked symbol the gate keeps the ticket. Alternative (MUTATIONS.toml):
+  // latent5b-hook-equation-unread, the hook's equations counted as no sentence, as before LATENT5B.
+  // The hooked symbols are the hook index's names (hookIdx: exactly the names hookOf gives a string).
+  syntax Bool ::= hookBears(Map, Rel)   [function, total, symbol(hookBears)]   // attributes, the closure
+  rule [latent5b-hook-equation-bears]: hookBears(At, rel(Fs:Set, _)) => intersectSet(Fs, keys(idxIn(At, hookIdx))) =/=K .Set
+  rule hookBears(_, _) => false [owise]   // a Rel is rel(..): not reached
   // At the match: L and T in one class with one of them one value, T is L's element in every model
   // (the closure above), whatever the matcher left undecided for a missing fact.
   syntax Match ::= ccMatch(Ctx, KorePattern, KorePattern, Match)           [function, total, symbol(ccMatch)]
