@@ -3116,7 +3116,8 @@ fn coverage_resting(
 ///
 /// A no-junk coverage at a symbol the run may compute ([`TextAnswer::coverage_met`],
 /// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
-/// position, read over the state's term and constraints as KORE patterns.
+/// position, read over the state's term and constraints as KORE patterns, a deferred
+/// definedness atom's excepted (`crate::whole_text::coverage_reads`).
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
     let mut text = text.clone();
     if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
@@ -3127,7 +3128,11 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
         let mut externalized = Vec::new();
         for state in &states {
             externalized.push(k_rust_backend::externalize::term(&state.term));
-            for predicate in &state.constraints {
+            for predicate in state
+                .constraints
+                .iter()
+                .filter(|p| crate::whole_text::coverage_reads(p))
+            {
                 predicate.visit_terms(&mut |term| {
                     externalized.push(k_rust_backend::externalize::term(term));
                 });
@@ -4931,5 +4936,108 @@ mod chosen_row_naming_tests {
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),
             "outside-domain"
         );
+    }
+}
+
+/// The coverage watch reads no deferred definedness atom (`crate::whole_text::coverage_reads`):
+/// an application at a covered position inside `Defined(t)` or `\not(Defined(t))` refuses neither
+/// mid-run (`crate::whole_text::state_watch`) nor at an end ([`met_in`]), while the same
+/// application in the state's term, or in another constraint, still refuses at
+/// KK-KRUST-L3-NOJUNK-COVERAGE.
+#[cfg(test)]
+mod coverage_watch_atom_tests {
+    use std::{collections::BTreeSet, sync::Arc};
+
+    use k_rust_backend::{
+        rewrite::Pattern,
+        rule::Predicate,
+        term::{Sort, Symbol, Term},
+    };
+
+    use super::{TextAnswer, met_in};
+    use crate::{
+        kore::ast::Pattern as KorePattern,
+        whole_text::{CoverageWatch, UndecidedForm, state_watch},
+    };
+
+    fn app(name: &str, sort: &str, arguments: Vec<Term>) -> Term {
+        let symbol = Symbol::constructor(
+            name,
+            arguments.iter().map(Term::sort).collect(),
+            Sort::simple(sort),
+        );
+        Term::application(Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// `f(h(b()))`: `h`'s application, unevaluated, at the argument 0 of `f`, which `f`'s
+    /// equations cover.
+    fn junk_suspect() -> Term {
+        app(
+            "Lblf",
+            "SortP",
+            vec![app("Lblh", "SortD", vec![app("Lblb", "SortE", Vec::new())])],
+        )
+    }
+
+    fn watch() -> CoverageWatch {
+        let externalized = k_rust_backend::externalize::term(&junk_suspect());
+        let KorePattern::Application { symbol, .. } = &externalized else {
+            panic!("f's application externalizes to an application");
+        };
+        let f = symbol.clone();
+        CoverageWatch {
+            form: UndecidedForm::NoJunkCoverage,
+            confinement: "the no-junk axiom of D".to_owned(),
+            covers: vec![(
+                "the equation axioms' argument patterns",
+                vec![(f, 0)],
+                BTreeSet::from(["Lblz".to_owned(), "Lbls".to_owned()]),
+            )],
+            symbols: BTreeSet::from(["Lblh".to_owned()]),
+            terms: None,
+            overload: None,
+        }
+    }
+
+    /// Whether the mid-run watch and the end's reading each refuse `state`.
+    fn refused(state: &Pattern) -> (bool, bool) {
+        let (mid_run, _) = state_watch(vec![watch()]);
+        let text = TextAnswer {
+            coverage_met: vec![(watch(), None, false)],
+            ..TextAnswer::default()
+        };
+        (mid_run(state), met_in(&text, [state]).undecided.is_some())
+    }
+
+    fn done() -> Term {
+        app("Lbldone", "SortP", Vec::new())
+    }
+
+    #[test]
+    fn an_application_inside_a_deferred_definedness_atom_is_not_refused() {
+        for constraint in [
+            Predicate::Defined(junk_suspect()),
+            Predicate::Not(Arc::new(Predicate::Defined(junk_suspect()))),
+        ] {
+            let state = Pattern {
+                term: done(),
+                constraints: vec![constraint.clone()],
+            };
+            assert_eq!(refused(&state), (false, false), "{constraint:?}");
+        }
+    }
+
+    #[test]
+    fn an_application_in_the_state_or_another_constraint_is_still_refused() {
+        let in_term = Pattern {
+            term: app("Lblout", "SortQ", vec![junk_suspect()]),
+            constraints: vec![Predicate::Defined(junk_suspect())],
+        };
+        assert_eq!(refused(&in_term), (true, true));
+        let in_equals = Pattern {
+            term: done(),
+            constraints: vec![Predicate::Equals(junk_suspect(), done())],
+        };
+        assert_eq!(refused(&in_equals), (true, true));
     }
 }

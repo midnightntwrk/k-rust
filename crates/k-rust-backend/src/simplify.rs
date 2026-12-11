@@ -5756,7 +5756,21 @@ fn defined_arm(
 /// function no longer declared `total`, and its definedness is part of the value
 /// (`crate::deferred`).
 ///
-/// It decides only `true`, never `false`: a value of `\bottom`, a conjoined condition, a
+/// The evaluation's value may carry conditions of its own: where it passes a short circuit
+/// whose discarded operand applies a function not declared `total` (a recursion over a list,
+/// `false andThenBool f(Rest)`), the value is the deciding operand's only where that operand is
+/// defined, and the result conjoins the deferred atom `Defined(f(Rest))`. The evaluation does not
+/// decide its result's conditions, so each one that is the definedness of a ground term is
+/// decided the same way, by evaluating that term in turn ([`ground_subject_value`]); the value
+/// then stands with nothing conjoined, `term = v` holds in every model, and `\ceil(term)` holds.
+/// Each such evaluation is one more of the outermost one's count ([`GroundValueBudget::spend`]),
+/// so a chain of them, a recursion as long as its list, ends at [`GroundValueBudget`]'s bound
+/// whatever it meets. A condition proved is a proof, never an assumption: a subject whose
+/// evaluation conjoins its own definedness again (a recursion that does not descend) is decided
+/// only by evaluating it again, which spends the budget and leaves the atom open.
+///
+/// It decides only `true`, never `false`: a value of `\bottom`, a conjoined condition other than
+/// the definedness of a ground term, or one such that is not decided in turn, a
 /// failure, a result that still applies a function or owes an obligation, a value the
 /// implementation chooses, and a spent bound all leave the atom open, as before. The operand is
 /// one the short circuit did not take, which may diverge (a recursion the conditional guards),
@@ -5784,15 +5798,59 @@ fn defined_arm(
 /// (`coverage::note_telemetry_incomplete`): the isolated evaluation reports nothing it relied on,
 /// so no prune rests on a record that omits what the decision relied on.
 fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppable<bool> {
-    if !term.attributes().variables.is_empty()
-        || crate::deferred::holds_impure_application(definition, term)
-        || crate::deferred::holds_console_effect(definition, term)
-    {
+    if !ground_evaluable(definition, term) {
         return Ok(false);
     }
     let Some(_budget) = GroundValueBudget::enter() else {
         return Ok(false);
     };
+    // The subjects whose values are still to be shown defined: `term`, then the ground subjects of
+    // the definedness conditions each value conjoins. The value of `term` rests on all of them,
+    // and on every point each evaluation met, which are asked together or not at all.
+    let mut pending = crate::open_point::PendingReads::none();
+    let mut subjects = vec![term.clone()];
+    let mut first = true;
+    while let Some(subject) = subjects.pop() {
+        if !std::mem::take(&mut first)
+            && (!ground_evaluable(definition, &subject) || !GroundValueBudget::spend())
+        {
+            return Ok(false);
+        }
+        let Some((conditions, reads)) = ground_subject_value(definition, &subject) else {
+            return Ok(false);
+        };
+        pending.absorb(reads);
+        subjects.extend(conditions);
+    }
+    let decided = pending.is_empty() || pending.record();
+    if decided {
+        // The evaluation ran with no collection (`coverage::isolated_counted`), so what it relied on
+        // (the equations it applied, the definedness it trusted) reaches no agreement-pruning
+        // telemetry, where a run that evaluated the operand itself would have reported it: the
+        // telemetry asked for here is incomplete, and no prune rests on it.
+        crate::coverage::note_telemetry_incomplete();
+    }
+    Ok(decided)
+}
+
+/// Whether [`ground_value_defined`] may evaluate `term`: it is ground, and its evaluation performs
+/// no effect.
+fn ground_evaluable(definition: &BackendDefinition, term: &Term) -> bool {
+    term.attributes().variables.is_empty()
+        && !crate::deferred::holds_impure_application(definition, term)
+        && !crate::deferred::holds_console_effect(definition, term)
+}
+
+/// One evaluation of [`ground_value_defined`]: where the ground `term` evaluates, under no
+/// assumption, to a defined value `v` whose result conjoins nothing but the definedness of some
+/// terms, those terms and the points the evaluation met, not yet asked. Then `term = v` holds in
+/// every model where each of those terms is defined. `None` leaves the atom open: every other
+/// result, and every stop, which is dismissed (a spent bound of the run's polls stays spent, so the
+/// run's next poll stops it there).
+fn ground_subject_value(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<(Vec<Term>, crate::open_point::PendingReads)> {
     // The evaluation's own deferred atoms open chains of their own.
     let _chain = StepChain::aside();
     let undecided = UNDECIDED.get();
@@ -5813,48 +5871,47 @@ fn ground_value_defined(definition: &BackendDefinition, term: &Term) -> Stoppabl
     let simplified = match simplified {
         Ok(simplified) => simplified,
         Err(stop) => {
-            // The atom stays open, which is sound without the evaluation. A spent bound of the
-            // run's polls stays spent, so the run's next poll stops it there.
+            // The atom stays open, which is sound without the evaluation.
             stop.forgo_refinement();
-            return Ok(false);
+            return None;
         }
     };
-    let Ok(simplification) = simplified else {
-        return Ok(false);
-    };
+    let simplification = simplified.ok()?;
     if read_chosen || simplification.bottom.is_some() {
-        return Ok(false);
+        return None;
     }
     let parts = simplification.into_parts();
-    if !parts.conditions.is_empty()
-        || !parts.effects.is_empty()
+    if !parts.effects.is_empty()
         || parts.exhausted.is_some()
         || parts.undefined_term.is_some()
         || parts.contradicted_total.is_some()
         || !parts.readings.is_empty()
     {
-        return Ok(false);
+        return None;
     }
     let value = parts.term;
     let defined = value.attributes().variables.is_empty()
         && !contains_term_conjunction(&value)
         && !crate::deferred::has_function_application(&value)
         && ceil_term(definition, &value).is_ok_and(|obligations| obligations.is_empty());
-    let decided = defined && (pending.is_empty() || pending.record());
-    if decided {
-        // The evaluation ran with no collection (`coverage::isolated_counted`), so what it relied on
-        // (the equations it applied, the definedness it trusted) reaches no agreement-pruning
-        // telemetry, where a run that evaluated the operand itself would have reported it: the
-        // telemetry asked for here is incomplete, and no prune rests on it.
-        crate::coverage::note_telemetry_incomplete();
+    if !defined {
+        return None;
     }
-    Ok(decided)
+    let mut subjects = Vec::new();
+    for condition in parts.conditions.as_slice() {
+        let Predicate::Defined(subject) = condition else {
+            return None;
+        };
+        subjects.push(subject.clone());
+    }
+    Some((subjects, pending))
 }
 
 /// The bound on the evaluations [`ground_value_defined`] makes: at most
 /// [`Self::MAX_DEPTH`] nested one inside another (an evaluation's own deferred atoms are
 /// decided by evaluations too), and at most [`Self::MAX_EVALUATIONS`] in all under the outermost
-/// one, after which every further atom stays open. Counted, so the same work makes the same
+/// one, the evaluations of the conditions a value conjoins ([`Self::spend`]) included, after
+/// which every further atom stays open. Counted, so the same work makes the same
 /// decisions on every host.
 struct GroundValueBudget;
 
@@ -5880,6 +5937,19 @@ impl GroundValueBudget {
         }
         GROUND_VALUE.set(Some((depth + 1, evaluations + 1)));
         Some(Self)
+    }
+
+    /// Count one more evaluation under the open outermost one, at the open depth: the evaluation
+    /// of a subject whose definedness a finished evaluation's value conjoins, made after that
+    /// evaluation returned ([`ground_value_defined`]). `false` where the count is spent.
+    fn spend() -> bool {
+        match GROUND_VALUE.get() {
+            Some((depth, evaluations)) if evaluations < Self::MAX_EVALUATIONS => {
+                GROUND_VALUE.set(Some((depth, evaluations + 1)));
+                true
+            }
+            _ => false,
+        }
     }
 }
 
