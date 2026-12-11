@@ -21,7 +21,7 @@
 file = "FLOW.toml"
 path = ""
 meaning = "A flow: the specification, its corpus, how its programs run and are observed, what is checked of them."
-keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "check", "end", "patterns", "mutations", "waiver", "citations", "owed", "ruled"]
+keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "check", "end", "patterns", "mutations", "waiver", "citations", "owed", "ruled", "same_theory"]
 refused_at = "zz_unknown"
 probe = '''
 zz_unknown = 1
@@ -220,6 +220,20 @@ probe = '''
 entry = "calc.k"
 main_module = "CALC"
 [owed]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "same_theory[]"
+meaning = "An invariance pair (a8, 2026-12-12): two programs whose texts state one theory, differing by `relation` (reorder, renest or reprint); their answers must agree at the baseline (else a finding) and at every mutant (else a kill, class K-DET)."
+keys = ["program", "same_theory_as", "relation"]
+refused_at = "same_theory[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[same_theory]]
 zz_unknown = 1
 '''
 

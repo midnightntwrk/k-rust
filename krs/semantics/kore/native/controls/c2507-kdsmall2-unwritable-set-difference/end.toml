@@ -25,9 +25,11 @@ Why not unwritable. The text hooks no symbol SET.unit, so the empty set has no w
 run that steps to the value: here the run takes zero steps, so the state reached is the start's, and
 the start as written is the exact end (Q62 (a)). The earlier record, unwritable(SortT{}, t503), named
 the evaluated value rather than the held start.
-What this control tells. kore.k's answer here was written to be unwritable(SortT{}, t503), which is not
-the held start. The control is owed; FLOW.toml waives its expectation at that answer as N3 debt until
-kore.k answers the held start (Q62 (a)'s fix, a later lane).
+What this control tells. A run of zero steps ends at the start as written, whatever the value inside
+it and whether a symbol writes that value: kore.k answers the held start where the start's value is
+unwritable and no rule applies at the start (lane K238, begun's zeroStepHeld). Before K238 it answered
+unwritable(SortT{}, t503) here, under a FLOW.toml expectation waiver; the mutation
+k238-zero-step-unwritable-kept restores that answer, and this control kills it.
 '''
 
 [[end]]

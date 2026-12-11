@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c5600-rmchprobe-two-injections-choice-non-int.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane RMCHPROBE: native/controls/c5010-choicenonint-t716-range-below-string with a second symbol
@@ -61,6 +62,20 @@
 #   on any text it reads, and where the text declares no Int sort no bound is an Int key (t806's
 #   decNone) and no M binds a key. This control guards the end under several injections: c5010's
 #   plain final t(ch(M)), the choice matcher's apart, is a value this text does not support.
+#   
+#   The count (RECFIX2, a8 2026-12-12; countopen.ts rule 1 over every control; BLIND-2: the T400 criterion
+#   applies to unowed controls too), superseding "The end is strict." above. t and u carry constructor{}(),
+#   functional{}() and injective{}(), and no one-value sentence of either is written (read through the
+#   binding: statedFactAxioms gives neither a fact). So "r's left side t(inj{Str,KItem}("x")) is one
+#   element" and the final u being one element rest on the count: their at most one element is stated by
+#   kk:t400-ctor-functional's one-value, by kk:t397-functional-attribute-alone's functional-axiom and by
+#   kk:t493-injective-attribute-alone's unique-output (both symbols in its scope, reason (9)), and by no
+#   other reading. Under at-least-one, stated-laws-only and any other reading of t493 together, u may
+#   denote two elements v1 and v2, and where r applies its step reaches v1 alone in one model and both in
+#   another, while the second list above denotes {v1, v2} in both: no list gives the finals in every model
+#   (a8's t400 parting test 3(a)), as at native/controls/c4943-ovlfix-unstated-general-least-applies. So
+#   t397, t400 and t493 part the end, and the strict end is open on them. The two patterns above are the
+#   end under the count's decided defaults, the [default_end], moved verbatim.
 
 [inputs]
 DEF = { "$file" = "c5600-rmchprobe-two-injections-choice-non-int.kore" }
