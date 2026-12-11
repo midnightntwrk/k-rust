@@ -64,7 +64,7 @@ t465-instance-unread) gives the instance no one value, so t441's no value stands
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t441-mint-division-by-zero", "kk:t493-injective-attribute-alone"]
+open = ["kk:t441-mint-division-by-zero"]
 
 [default_end]
 nomodel = ["kk:t465-total-with-function"]

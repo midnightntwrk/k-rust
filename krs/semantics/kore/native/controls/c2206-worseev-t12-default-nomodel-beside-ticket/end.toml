@@ -89,7 +89,7 @@ unsupported("KK-WAVE0-L3-UNSTATED"), so the no model rests on that attribute's d
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t493-injective-attribute-alone"]
 
 [default_end]
 nomodel = ["kk:t493-injective-attribute-alone", "kk:t836-written-facts-no-denotation"]
