@@ -10,8 +10,8 @@
 # checkout's own crates/k-rust-napi is left as it is. Then it runs, from krs/semantics/kore:
 #   1. tools/expect.ts --check, under bun, and under node when node is on PATH: every case document
 #      (kore-k.toml) is the one its stated end and the compiled kore.k give;
-#   1b. tools/countopen.ts --self-test and --check, under the same runtimes (STRICTSWEEP): an owed
-#      control's strict end names t397, t400 and t493 wherever a constructor term's count decides
+#   1b. tools/countopen.ts --self-test and --check, under the same runtimes (STRICTSWEEP): every
+#      control's strict end, owed or not (RECFIX2), names t397, t400 and t493 wherever a constructor term's count decides
 #      the end (the criterion in its header);
 #   2. ../tools/check.ts, under bun: every catalogue entry's entry.toml has the form SCHEMA.md
 #      states (its schema and registry causes, section 5), against kcore/open-points.toml; it reads

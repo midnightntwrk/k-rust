@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 662 (p3 338, ticket-value 324).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 664 (p3 338, ticket-value 326).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -605,8 +605,10 @@ programs = [
   { program = "native/controls/c6296-k224f-bool-oneway-no-apart-free-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6297-k224f-twohook-lookup-oneway-collapse-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6298-k224f-hooked-lookup-oneway-collapse-over-make/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6299-k224g-ctor-nojunk-partial-collapse-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c63-c1-set-concat-common/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6318-survkill-t836-set-concat-total-shared-t465/kore-k.toml", why = "p3" },
+  { program = "native/controls/c6319-k224g-ctor-nojunk-whole-free-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6400-plain-total-fn-in-premise/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6401-residfix-branch-tie-dropped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6403-residfix-ctor-premises-exclusive/kore-k.toml", why = "ticket-value" },

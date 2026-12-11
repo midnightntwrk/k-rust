@@ -26,10 +26,12 @@
 #   kk:t794-collection-sort-keys). That matters only to a run that steps to the value: here the run takes
 #   zero steps, so the state reached is the start's, and the start as written is the exact end (Q62 (a)).
 #   The earlier record, unwritable(SortL{}, t356 (1)), named the evaluated value rather than the held start.
-#   What this control tells. kore.k's rule t356-list-make-in-range-unwritable was written to answer
-#   unwritable here, which is not the held start, and the mutation t356-list-make-in-range-ticket restores
-#   the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Neither answer is this end. The control is owed; FLOW.toml waives its
-#   expectation at the unwritable answer as N3 debt until kore.k answers the held start (Q62 (a)'s fix).
+#   What this control tells. kore.k's rule t356-list-make-in-range-unwritable gives the writer's
+#   unwritable(SortL{}, t356 (1)) at mk(0, k(0)), and since lane K238 the run, which takes zero steps,
+#   ends at the start as written (begun's zeroStepHeld). Before K238 kore.k answered that unwritable here,
+#   under a FLOW.toml expectation waiver; the mutation k238-zero-step-unwritable-kept restores it, and
+#   this control kills it. The mutation t356-list-make-in-range-ticket restores the ticket
+#   KK-WAVE0-S2-LIST-UNWRITTEN, and this control kills it on an owed value (K238's measurement).
 
 [inputs]
 DEF = { "$file" = "c5901-krules-t356-make-in-range-unwritable.kore" }

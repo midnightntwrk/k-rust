@@ -55,10 +55,11 @@ and k's written one-value axioms keep their at-least parts alone. So the c-term 
 k(NaN) = {i1, i2}, eqk([k(NaN)], [k(NaN)]) meets the pair (i1, i2) and holds false as well (3(b)).
 No pattern list gives the finals in every model, and t400 joins the open set. Under one-value, the
 registry's decided default, the default end is the one above.
+Naming alone parts nothing (RECFIX2, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; as at native/controls/c2346-close3-t90-floatformat-nan), superseding "The strict end." above. kk:t90-float-literal-forms's readings at nan-literal-sign, one-positive-nan and rest, are both some: they only say which sign the NaN NaND names has, and neither leaves the text without a model or changes a sentence's form (signFloat is declared total, so sign(NaND) has one Bool under each; the first four arguments are the text's under every reading, (3) above; c's, k's and kseq's one-value sentences are written, so the count is fixed). So the list c(true, true, false, true, sign(NaND)), the four values and the application held as written, denotes the end in every model of both readings. The strict end is that list, exact, built through the binding from the default final's first four arguments and the rule's right side's fifth. The [default_end] beside it names sign(NaND) false under the decided one-positive-nan and differs from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = ["kk:t90-float-literal-forms"]
+finals = ['''Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), Lblsign{}(\dv{SortF{}}("NaND")))''']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))']

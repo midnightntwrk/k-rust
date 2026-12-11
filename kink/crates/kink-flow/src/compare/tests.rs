@@ -1467,6 +1467,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
 fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_step() {
     let definition = Definition::Ends {
         ends: BTreeSet::new(),
+        observable_ends: BTreeSet::new(),
         words: BTreeSet::from([EndWord::Final.as_str()]),
         refused: false,
     };
