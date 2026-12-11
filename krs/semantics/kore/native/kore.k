@@ -21108,8 +21108,9 @@ module KORE-NATIVE
   // [t475-json2string-extended-declared], lane COLLRESID3). Not ruled, so the ticket
   // KK-WAVE0-S2-JSON-ARG (jOut): a text extended by a subsort t803 does not rule (jsonExtSubs);
   // [ "k" : true ], an entry where a value stands (t795 (6); kk:t834-json2string-object-non-entry (5)
-  // names it and does not rule it), an entry as an entry's value among them; a Float literal kore.k does not compute (fSome,
-  // fMaybe); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed
+  // names it and does not rule it), an entry as an entry's value among them; a Float literal whose
+  // readings part on whether it has a value (fMaybe; a thin format's literal is t795's class,
+  // [t795-json2string-thin-format-literal]); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed
   // value, a residual).
   //   An object one of whose items is no entry, { 1 } (kk:t834-json2string-object-non-entry): a term of
   // the unextended sort (t834 (1)) that no JSON object of RFC 8259 is (t834 (2)), where json.md:35-37
@@ -21400,7 +21401,16 @@ module KORE-NATIVE
   rule jsonLit(At, A:KoreSort, dvLitFloat(fInf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fNaN(_, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(At, A:KoreSort, dvLitFloat(fOvf(_, _, _, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")   // an infinity (t90's overflow-to-infinity), as a token
-  rule jsonLit(_, _, _) => jOut [owise]   // fSome, fMaybe, or no literal of the sort's domain
+  // A literal of a format with a field of 1 (fSome of ticketFloatFormat, the format's datum not
+  // computed): kk:t141-float-thin-formats (settled) gives it a value, Infinity and NaN included. A token
+  // Infinity or NaN there is t795's class, "a Float term of every infinite or NaN value, whatever its
+  // precision suffix" (kk:t795-json2string-non-json-term (6)); a decimal literal there names a finite
+  // value (t475's: a string of JSON's syntax) or an infinity (t795's), as its format's data give, which
+  // the class needs no datum to bound: jNon, the join of jIn and jNon. Under the decided defaults each
+  // gives one string no sentence names. A decimal's class under t795's other readings would need the
+  // datum (RULINGS-NEEDED, POSTJSON).
+  rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jNon requires domainSort(At, A, "FLOAT.Float") andBool T ==String ticketFloatFormat()
+  rule jsonLit(_, _, _) => jOut [owise]   // fMaybe, a past-range literal under t90's rest (fSome of ticketFloatRange), or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
                  | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]

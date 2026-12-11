@@ -6210,6 +6210,14 @@ misunderstanding = "String2JSON is read as set aside in a text whose only additi
   find = '''rule [t475-string2json-subsort-only-unextended]: s2jAside(false, false, true) => false'''
   replace = '''rule [t475-string2json-subsort-only-unextended]: s2jAside(false, false, true) => true'''
 
+[[mutation]]
+id = "t795-thin-literal-unread-taken"
+misunderstanding = "A Float literal of a format with a field of 1 is read as no literal JSON2String's reader can class, so JSON2String at it answers the ticket KK-WAVE0-S2-JSON-ARG (against kk:t141-float-thin-formats's statement, settled: \"a literal with that suffix has a value, Infinity and NaN have a literal at it\"; and kk:t795-json2string-non-json-term (6), whose class holds a Float term of every infinite or NaN value \"whatever its precision suffix\", decided converted). The edit is at the labelled rule t795-json2string-thin-format-literal (kore.k section 11, JSONK, jsonLit). native/controls/c6206-kdjsonk-t795-thin-infinity kills it: go => c(j2s(Infinityp1x8)), its end {c(j2s(Infinityp1x8))}, finals at an owed program; taken, the ticket (a kill since a8's Q30, 2026-12-09). It is the one program that reaches the rule (DEEPREVIEW K206; a binding scan of FLOW's documents found no JSON hook applied at a thin-format literal before it). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jNon requires'''
+  replace = '''rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jOut requires'''
+
 # --- JSONS2J's recogniser (kore.k section 11, kdjsonk, jsonValid): one mutant per grammar clause of
 # kk:t838-string2json-valid-text-grammar (settled), each a reader that accepts or refuses what t838's
 # clause decides the other way; each killed by value at one of c4170-c4179 (or c4104), where the String

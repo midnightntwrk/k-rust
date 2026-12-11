@@ -821,6 +821,7 @@ t475-string2json-every-string-invalid-taken = ["hooks"]
 # reading's mutant (owed a value killer, READINGS-BASELINE.toml [code_mutant]).
 t803-string2json-subsort-only-aside-taken = ["hooks"]
 t475-string2json-subsort-only-aside-taken = ["hooks"]
+t795-thin-literal-unread-taken = ["hooks"]
 t838-2-one-value-prefix-taken = ["hooks"]
 t838-3-nbsp-whitespace-taken = ["hooks"]
 t838-4-bom-whitespace-taken = ["hooks"]
