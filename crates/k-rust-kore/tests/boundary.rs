@@ -549,6 +549,47 @@ fn a_top_overload_members_one_way_is_t407s_point() {
     assert_eq!(verdict(&written), Verdict::Inside);
 }
 
+/// Outside shapes. A `\top` member beside an unmarked symbol of its sort that is no member: no
+/// attribute states that pair apart under any reading (t407's overload-equal states a member apart
+/// from the constructors outside its family that kk:t228-ctor-distinct's scope holds, read here as
+/// those carrying `constructor{}()`), so it is unstated. And the renamed overload equation beside
+/// a written F2 sentence of its pair has no model, as kompile's own spelling does.
+#[test]
+fn a_top_member_beside_an_unmarked_symbol_and_a_renamed_equation_beside_f2_are_outside() {
+    let body = "\
+  symbol c{}() : SortS{} [functional{}()]
+  symbol e{}() : SortS{} [functional{}()]
+  symbol d{}() : SortS{} [functional{}()]
+  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]";
+    let Verdict::Outside(reasons) = verdict(body) else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["c", "d"])
+            ),
+            (
+                Some(2),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["e", "d"])
+            ),
+        ]
+    );
+    let renamed = "\
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(X:SortS{}), g{}(X:SortS{})) [symbol-overload{}(f{}(), g{}())]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(f{}(X:SortS{}), g{}(Y:SortS{}))) []";
+    assert_eq!(
+        clauses(&reading(renamed).outside),
+        vec![(Some(3), Clause::OverloadVsNoConfusion, names(&["f", "g"]))]
+    );
+}
+
 /// The `\top` overload axioms the checker does not read: an argument with a sort argument, a
 /// function member, members of two result sorts, one symbol named twice, and a second overload
 /// attribute on the axiom (whose members would go unrecorded).
