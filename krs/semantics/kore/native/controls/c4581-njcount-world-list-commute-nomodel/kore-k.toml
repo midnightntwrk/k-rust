@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4581-njcount-world-list-commute-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(T), T a row of TICKETS.toml (P3_BESIDE), is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 # Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): done(_), unsupported(T) for T a row of TICKETS.toml and undetermined at kk:t423-unstated-fact-conditional-end (7) are accepted as answers that stand beside the record, which the state view reports as information; each argument is held to its T3 clause (ACCEPTED_ANSWERS).
 # Its end is nomodel: kore.k's nomodel(S) is accepted for every non-empty S among the [[p3]] record's ids (expect.ts's rule NOMODEL_BY_KIND).
@@ -70,6 +69,7 @@
 #   drops only the count's sentence condition (MUTATIONS.toml njcount-kept-sentences-unasked) leaves
 #   FN-MEET open and ends at that ticket, no kill; its recorded kill here, measured before FNMEET, is kept
 #   as recorded. native/controls/c4960-njkill-count-world-apart-nomodel is that rule's unmasked killer.
+#   The count is fixed by the written one-value sentence of a (T400-END reversed, a8 2026-12-12), so the end does not move with kk:t400-ctor-functional, and under one-value the end is nomodel {t34, t836} whatever kk:t207-hook-result-sort and kk:t789-unification-world-results say, as above: neither parts it. So the strict end of Th_∅ is that no model (a8 on c4581, Q23SWEEP2, 2026-12-12): the nomodel end below, the strict end, its id set the former [default_end]'s verbatim, its P3 record under "strict". What the paragraphs above say of an open strict end on t400, t789 and t207, of at-least-one, and of a default end, is superseded.
 
 [inputs]
 DEF = { "$file" = "c4581-njcount-world-list-commute-nomodel.kore" }

@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c6261-k224-size-of-make-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6261-K224-SIZE-OF-MAKE-ZERO"
+argument = '''
+Lane K224 (DEEPREVIEW K224, verify/V-SIDE-UNWRITABLE-SIZE): a hook that reads a list writer's value,
+at a list sort whose signature has no symbol to write that value, answers by the value's items.
+The text: c5901's, with r at (SortN{}) and one symbol added, size at (L) : N hooked LIST.size,
+function, functional and total, its one-value sentence written. N is declared with INT.Int's sort
+hook, L with LIST.List's, its element el at (SortKItem{}); mk at (N, KItem) : L is LIST.make, function
+and not total, as K's text declares makeList (domains.md:988). No symbol of the text is hooked
+LIST.unit or LIST.concat. r and k are constructors, each with its one-value, injectivity and no-junk
+axioms, so k(0) is one element of KItem.
+The start is r(size(mk(0, k(0)))), and no rewrite axiom is written.
+The value. makeList(n, v) "creates a list with n elements each holding v" (kk:t356-list-off-range
+[ruling.kore] (1), its makeList bullet); its open points, (3) to (6), are the negative lengths alone.
+At n = 0 the list has no element: mk(0, k(0)) is the empty list, one element of L in every model.
+List's values are sequences (kk:t34-collection-values [ruling.kore] (3)), and LIST.size is the
+number of the sequence's items, so size(mk(0, k(0))) is 0 in every model, which the written one-value
+sentence of size agrees with. r is a constructor with its one-value sentence, so the start denotes
+r(0) in every model.
+The end. No rule applies to r(0), so the run ends there: the finals {r(0)}, written in the text's own
+symbols (N's \dv literals write every Int). The list mk(0, k(0)) has no writing in the text's symbols,
+but no finals pattern needs one: the value of the end holds no element of L. unwritable(SortL{}, ..),
+kore.k's answer before K224, claims a value of L in the end in every model (OBLIGATIONS.md T3), and
+there is none: the writer's unwritten value is size's argument, not the end.
+What this control tells. A collection hook reads its argument's items (kore.k section 12, dec); where
+the argument is a LIST.make application those items are the ones t356 (1) states, whether or not the
+sort can write them. The mutation k224-reader-takes-writer-unwritable restores the writer's stop as
+size's answer, and this control kills it by value.
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortN{}}("0"))''']

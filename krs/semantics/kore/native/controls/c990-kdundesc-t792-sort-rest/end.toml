@@ -37,7 +37,7 @@ conditions of both absorbed, each residual occurring under an application only (
 CONDNF), as at c820. The end under rest is that one final, unconditioned.
 The strict end. The text does not decide t792's point: under closure-none neither application has a
 value and go has no final, {}; under any-member and rest the finals hold values no sentence names.
-No one end follows from the text, so the strict end is open on kk:t792-kreflection-sort-getsymbol.
+No one list of named values follows from the text: the readings of kk:t792-kreflection-sort-getsymbol name different values, which parts no strict end ("Naming alone parts nothing", below).
 The end above is the [default_end], under the registry's decided default rest (parameter
 kreflection-sort-getsymbol-results, kk:t792-kreflection-sort-getsymbol's own row at these two hooks,
 t792 (5), decided as t468's row random-and-uuid-results is).
@@ -54,16 +54,17 @@ tried and failed, no other rule is left, and go is final: {go}. So in a model wh
 value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
 applied-blocks one. Under rest too, the one final c(srt(a), gk(a)) with its definedness condition absorbed is the
 end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in each
-model where srt(a) or gk(a) has no value. The strict end is therefore open on t03 beside t792, as at
+model where srt(a) or gk(a) has no value. The strict end is therefore open on t03 (t792's readings only name values and leave it ("Naming alone parts nothing", below)), as at
 native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 applied-blocks (registry parameter rule-blocks-with-undefined-result) beside kreflection-sort-getsymbol-results's rest, and its
 finals are unchanged.
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t792-kreflection-sort-getsymbol at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. With kk:t03-applied-rule-blocks fixed, the list that holds those applications as the step writes them holds in every model of every such reading, so it parts no end and is not in the strict open set. kk:t03-applied-rule-blocks stays open: whether the step applies where an application has no value is its point. The [default_end] names kreflection-sort-getsymbol-results at its decided reading, the unnamed one, under which that list is the end. That reading is still a decision kore.k must compute, by not naming the value, so the control is a witness of the point (Q23FIN, a8 2026-12-12).
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t792-kreflection-sort-getsymbol"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lblc{}(Lblsrt{}(Lbla{}()), Lblgk{}(Lbla{}()))']

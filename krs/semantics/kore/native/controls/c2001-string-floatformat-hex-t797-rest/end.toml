@@ -30,8 +30,7 @@ The strict end. Under digit-N go's one successor is c of that reading's string, 
 constructor, go's rule has no requires and c-terms are no left side; kk:t02-step-successors,
 kk:t06-final-configuration): {c("0x1p+4")}, {c("0x2p+3")}, {c("0x4p+2")} or {c("0x8p+1")}; under rest
 the application is the unnamed one, written as itself, one element, and the end is
-{c(ff(16.0, "%Ra"))}. The readings part the end, so the strict end is open on
-kk:t797-floatformat-hex-binary.
+{c(ff(16.0, "%Ra"))}. The readings give different ends, which differ only in the value named, so kk:t797-floatformat-hex-binary parts no strict end ("Naming alone parts nothing", below).
 In default mode the registry decides rest (parameter floatformat-hex-leading-digit, t797's [default]),
 and the end is {c(ff(16.0, "%Ra"))}, the [default_end] below, the Float written in its one spelling
 with its format's suffix, 16.0p53x11, as a Float operand of a kept application is written
@@ -45,10 +44,11 @@ and ends in c of it, a String \dv, against c of the application. A no-value read
 sentence carries (t797 (2)), gives go no successor, {}.
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t797-floatformat-hex-binary at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. The list that holds those applications as the step writes them holds in every model of every such reading, so no point of kk:t797-floatformat-hex-binary parts the end. The strict end is that list, exact. The [default_end] states that list too, under floatformat-hex-leading-digit = rest, the decided reading and the unnamed one, which adds nothing to Th_∅. That reading is still a decision kore.k must compute, by not naming the value, so the [default_end] stays beside the exact strict end it agrees with, and the control is a witness of the point (Q23FIN, a8 2026-12-12; EXACT_STRICT_DEFAULT admits an agreeing [default_end] only there).
 '''
 
 [[end]]
-open = ["kk:t797-floatformat-hex-binary"]
+finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("16.0p53x11"), \dv{SortT{}}("%Ra")))']
 
 [default_end]
 finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("16.0p53x11"), \dv{SortT{}}("%Ra")))']

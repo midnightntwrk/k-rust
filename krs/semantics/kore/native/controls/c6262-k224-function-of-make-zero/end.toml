@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c6262-k224-function-of-make-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6262-K224-FUNCTION-OF-MAKE-ZERO"
+argument = '''
+Lane K224 (DEEPREVIEW K224): an unwritable value read by a function of the text, as an argument.
+The text: c6261's, with size replaced by f at (L) : N, a function of the text with no hook, function,
+functional and total, its one-value sentence written and one equation, f(X) = 0 at every X of L. No
+symbol of the text is hooked LIST.unit or LIST.concat.
+The start is r(f(mk(0, k(0)))), and no rewrite axiom is written.
+The value. mk(0, k(0)) is the empty list, one element of L in every model (kk:t356-list-off-range
+[ruling.kore] (1), its makeList bullet at n = 0). f's equation states f(X) = 0 at every element of L,
+so f(mk(0, k(0))) is 0, and the start denotes r(0) in every model.
+The end. No rule applies to r(0): the finals {r(0)}. The end holds no element of L, so
+unwritable(SortL{}, ..), kore.k's answer before K224 (the writer's stop passed through f's argument,
+evApply), claims what no model has (OBLIGATIONS.md T3).
+What this control tells. Since K224 an argument's unwritable end is read at every application of a
+symbol that is no constructor (kore.k section 7, evArgs, readStop): kore.k answers the writer's
+unwritten ticket KK-WAVE0-S2-LIST-UNWRITTEN, a sound non-answer, under an expectation waiver in
+FLOW.toml; the value {r(0)} is owed (f's equation matched at an unwritten list).
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortN{}}("0"))''']

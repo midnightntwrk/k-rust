@@ -60,6 +60,7 @@
 #   {t397, t400, t493} alone.
 #   The [default_end] keeps float-abs-zero and float-zero-literal-sign, on which it rests though the strict open set no longer names
 #   kk:t143-float-special-operands and kk:t290-float-literal-neg-zero, as at c1333-float-minvalue-t525-p1x1.
+#   Exact strict end (Q23SWEEP2, a8 2026-12-12). c's count is fixed by its written one-value sentence (T400-END reversed, a8 2026-12-12), so kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone part no end here. As argued above (Joint bearing), every reading of t143's abs-zero and of t290 gives each application a value, so kk:t143-float-special-operands and kk:t290-float-literal-neg-zero part no end (../SCHEMA.md 2.3, "Naming alone parts nothing"): the list that holds the applications as the step writes them holds in every model of every reading. Here every application is of a hooked symbol carrying function{}() and total{}() (kk:t465-total-with-function). The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it states the end under the decided readings, which name the values (EXACT_STRICT_DEFAULT); it no longer names functional-attribute-meaning or constructor-term-value-count, on which it does not rest. What the paragraphs above say of an open strict end is superseded.
 
 [inputs]
 DEF = { "$file" = "c321-floatslice-t143-abs-zero.kore" }

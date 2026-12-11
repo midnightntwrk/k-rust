@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1784-kdfollowc-t469-rangemap-nonlinear.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: as c1411-rangebuf-rangemap-stands's sorts and symbols (Int N and RangeMap R by their sort
@@ -70,6 +71,7 @@
 #   against the ticket) and from this end, and rested on a mutation waiver while_waived c1784; since,
 #   the verdict is apart under both, and that waiver stands on its own argument: wherever
 #   [t423-condnf-read] keeps the ticket kore.k ends in a ticket, which no control's end states.
+#   t469 bears through a joint assignment (a8 2026-12-12, BLIND-2 rulings: a reading is a full assignment of the open parameters, and an assignment across two points of one entry that has no model bears). elem, the RANGEMAP.elementRng symbol, carries injective{}(), so kk:t469-rangemap-element-choice-writings's point injective-attribute is met here, and the assignment {injective-attribute = injective-word, empty-range-element = empty-range-unit} has no model: under empty-range-unit elem at two empty ranges with different bounds, such as [3, 3) and [4, 4), is .RangeMap at both, two different arguments (Range terms at such keys always denote: RangeMap:Range is a constructor, functional) sharing one value, against injective-word. The entry declares no such combination inadmissible (KK-READINGS-INADMISSIBLE), so the assignment's end is nomodel, an end of its own, and t469 is in the strict open set. Under the decided defaults (rangemap-element-injective = injectivity-unless-equated, rangemap-empty-range-element = empty-range-no-value) the text has a model and the end is the finals argued above, now the [default_end] below; this supersedes the sentences above that call the strict end those finals.
 
 [inputs]
 DEF = { "$file" = "c1784-kdfollowc-t469-rangemap-nonlinear.kore" }

@@ -78,6 +78,7 @@
 #   on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
 #   it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
 #   nothing"; Q23 (a)).
+#   Exact strict end (Q23SWEEP2, a8 2026-12-12). c's count is fixed by its written one-value sentence (T400-END reversed, a8 2026-12-12), so kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone part no end here. As argued above, the hook's symbol has one value at each argument, unnamed under kk:t207-hook-result-sort's rest and named under its decided hook-carries, so kk:t207-hook-result-sort parts no end (../SCHEMA.md 2.3, "Naming alone parts nothing"): the list that holds the applications as the step writes them holds in every model of every reading. The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it states the end under the decided readings, which name the values (EXACT_STRICT_DEFAULT); it no longer names functional-attribute-meaning or constructor-term-value-count, on which it does not rest. What the paragraphs above say of an open strict end is superseded.
 
 [inputs]
 DEF = { "$file" = "c873-cases2-t721-bytes2int-nonempty.kore" }

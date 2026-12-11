@@ -1066,6 +1066,60 @@ fn an_anywhere_equation_with_a_bare_variable_right_side_is_a_repair() {
     );
 }
 
+#[test]
+fn a_same_head_anywhere_equation_is_read_at_any_conjunct_of_its_conclusion() {
+    // kk:t493-injective-attribute-alone as amended (k-rust-a8, 2026-12-12, T493PROBE): an anywhere
+    // equation's `\and` is one of which some conjunct is the `\equals`, read as the set of its
+    // conjuncts, since `\and` is associative and commutative with unit `\top`. So the equation
+    // first, second, nested or beside `\top` gives the repair, and two conclusions with one set of
+    // conjuncts give one reading (native/controls/c6900 to c6903). Beside `\ceil(a)` k's one way is
+    // unstated; beside `\top` alone kk:t818-kore-anywhere-apart's congruence rules the equation and
+    // counts it, so the two groups are compared apart.
+    let equation = "\\equals{SortS{}, R}(k{}(X0:SortS{}), \\and{SortS{}}(k{}(b{}()), \\top{SortS{}}()))";
+    let ceil = "\\ceil{SortS{}, R}(a{}())";
+    let beside_ceil = [
+        format!("\\and{{R}}({equation}, {ceil})"),
+        format!("\\and{{R}}({ceil}, {equation})"),
+        format!("\\and{{R}}({ceil}, \\and{{R}}(\\top{{R}}(), {equation}))"),
+        format!("\\and{{R}}({ceil}, \\top{{R}}(), {equation})"),
+    ];
+    let beside_top = [
+        format!("\\and{{R}}({equation}, \\top{{R}}())"),
+        format!("\\and{{R}}(\\top{{R}}(), {equation})"),
+        format!("\\and{{R}}(\\and{{R}}(\\top{{R}}(), {equation}), \\top{{R}}())"),
+    ];
+    for (group, one_way_unstated) in [(&beside_ceil[..], true), (&beside_top[..], false)] {
+        let mut seen = Vec::new();
+        for conclusion in group {
+        let body = format!(
+            "\
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol k{{}}(SortS{{}}) : SortS{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \\implies{{R}}(\\in{{SortS{{}}, R}}(X0:SortS{{}}, a{{}}()), {conclusion}) [anywhere{{}}()]"
+        );
+            let reading = reading(&body);
+            assert_eq!(
+                reading.repairs,
+                vec![("M".to_owned(), 4, Repair::SameHeadAnywhereInjective)],
+                "{conclusion}"
+            );
+            assert_eq!(
+                clauses(&reading.unjudged).contains(&(
+                    Some(3),
+                    Clause::EvaluatedFactUnstated(Fact::OneWay),
+                    names(&["k"])
+                )),
+                one_way_unstated,
+                "{conclusion}: {:?}",
+                reading.unjudged
+            );
+            seen.push((clauses(&reading.unjudged), reading.verdict()));
+        }
+        assert!(seen.windows(2).all(|pair| pair[0] == pair[1]), "{seen:?}");
+    }
+}
+
 // K225 (k-rust-a8, 2026-12-12): a function+anywhere symbol at kk:t493-injective-attribute-alone's
 // pattern (b). k heads both sides of its anywhere equation k(X0) = k(e) (premise X0 in e), so
 // injective{}() states no one way of k, and no other default does: t801 (2) leaves anywhere

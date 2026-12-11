@@ -494,6 +494,21 @@ pub struct TestEvidence {
 /// (the steps that exclude it as `short-circuit-reading`), its count of undecided solver answers,
 /// and whether a leaf of it contradicts a claim. Empty for a run that failed or timed out, and
 /// for a run reused from a baseline session on a load with a definition-level exclusion.
+/// A leaf of a run at which it has no successor ([`RunNotes::stuck_leaves`]).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct StuckLeaf {
+    /// The leaf's halt is `Trivial` (an undefined step), not `Stuck` (no rule applies).
+    pub undefined_step: bool,
+    /// The leaf carries a backend diagnostic that bears on it (`bridge::diagnosed`): k-rust did
+    /// not decide every step from it, so that no rule applies there is not shown.
+    pub diagnosed: bool,
+    /// The bridge left the leaf's path incomplete ([`RunNotes::incomplete_leaves`]): its state is
+    /// in no end.
+    pub incomplete: bool,
+    /// The leaf's state, as k-rust returned it.
+    pub state: Pattern,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RunNotes {
     /// k-rust's `contradictedClaims` list of the run, the records of its definition's load
@@ -555,6 +570,16 @@ pub struct RunNotes {
     /// edited function only when every such leaf holds one, [`LeafCensus::leaf_open`]). It decides
     /// no status here.
     pub incomplete_leaves: BTreeSet<usize>,
+    /// The run's leaves at which it has no successor ([`StuckLeaf`]), as k-rust returned them:
+    /// each leaf whose halt is `Stuck` (no rule applies to any instance of its state) or
+    /// `Trivial` (an undefined step: its successor is no element, so its pre-step configuration
+    /// is an end as a stuck one is), that the bridge does not discard (`bridge::discarded`),
+    /// whether or not its path is complete. A leaf whose term has no terminal value, or that
+    /// carries a diagnostic, leaves its path incomplete and is in no end
+    /// ([`TestEvidence::ends`]), so this is the only record of where such a run stopped. Empty
+    /// for a run that failed, timed out, was excluded or was not judged. Evidence for a reader
+    /// (kink-flow's mutant ends); it decides no status here.
+    pub stuck_leaves: BTreeSet<StuckLeaf>,
     /// Why the run's stop condition ([`Stop::with_when`]) left it no evidence
     /// ([`ExecutionFailureKind::StopCondition`]): the last arrival the condition was left
     /// undecided at, with its reason, or the condition's refusal. `None` for every other run.
@@ -7993,6 +8018,7 @@ impl Runtime {
                 across: Vec::new(),
                 unjudged: false,
                 incomplete_leaves: BTreeSet::new(),
+                stuck_leaves: BTreeSet::new(),
                 stop_condition: None,
                 infrastructure_detail: None,
                 timeout_phase: None,
@@ -8183,6 +8209,21 @@ impl Runtime {
                                 .filter_map(|path| {
                                     let key = path.path_key.as_ref()?;
                                     keys.iter().position(|other| other == key)
+                                })
+                                .collect();
+                            notes.stuck_leaves = execution
+                                .leaves()
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, leaf)| {
+                                    matches!(leaf.halt, HaltClass::Stuck | HaltClass::Trivial)
+                                        && kink_native::bridge::discarded(leaf).is_none()
+                                })
+                                .map(|(index, leaf)| StuckLeaf {
+                                    undefined_step: leaf.halt == HaltClass::Trivial,
+                                    diagnosed: kink_native::bridge::diagnosed(leaf),
+                                    incomplete: notes.incomplete_leaves.contains(&index),
+                                    state: leaf.branch.state.clone(),
                                 })
                                 .collect();
                             // Each leaf's readings by its key, which names its paths.
@@ -12466,6 +12507,7 @@ mod tests {
                 across: _,
                 unjudged: _,
                 incomplete_leaves: _,
+                stuck_leaves: _,
                 stop_condition: _,
                 infrastructure_detail: _,
                 timeout_phase: _,

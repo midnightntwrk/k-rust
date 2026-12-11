@@ -30,7 +30,12 @@ proper Int ranges, so the matcher reads r|->'s one way there (rule
 krun and answer.ts, T469APART). The fact holds under every reading of t469, so leaving it unread is
 a gap of kore.k, which no mutant realizes (a8, T469FIX): kore.k before T469APART asked oneWayWhy at
 the hooked elem, which reads none, and so by the rules answered a ticket here (not measured).
+t469 bears through a joint assignment (a8 2026-12-12, BLIND-2 rulings: a reading is a full assignment of the open parameters, and an assignment across two points of one entry that has no model bears). elem, the RANGEMAP.elementRng symbol, carries injective{}(), so kk:t469-rangemap-element-choice-writings's point injective-attribute is met here, and the assignment {injective-attribute = injective-word, empty-range-element = empty-range-unit} has no model: under empty-range-unit elem at two empty ranges with different bounds, such as [3, 3) and [4, 4), is .RangeMap at both, two different arguments (Range terms at such keys always denote: RangeMap:Range is a constructor, functional) sharing one value, against injective-word. The entry declares no such combination inadmissible (KK-READINGS-INADMISSIBLE), so the assignment's end is nomodel, an end of its own, and t469 is in the strict open set. Under the decided defaults (rangemap-element-injective = injectivity-unless-equated, rangemap-empty-range-element = empty-range-no-value) the text has a model and the end is the finals argued above, now the [default_end] below; this supersedes the sentences above that call the strict end those finals.
 '''
 
 [[end]]
+open = ["kk:t469-rangemap-element-choice-writings"]
+
+[default_end]
 finals = ['''Lblg{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))''']
+defaults = { rangemap-element-injective = "injectivity-unless-equated", rangemap-empty-range-element = "empty-range-no-value" }

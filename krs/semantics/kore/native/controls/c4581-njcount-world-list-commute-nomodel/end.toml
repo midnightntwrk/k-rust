@@ -69,19 +69,16 @@ meeting is this text's very no model, which only the no-junk carrier argument sh
 drops only the count's sentence condition (MUTATIONS.toml njcount-kept-sentences-unasked) leaves
 FN-MEET open and ends at that ticket, no kill; its recorded kill here, measured before FNMEET, is kept
 as recorded. native/controls/c4960-njkill-count-world-apart-nomodel is that rule's unmasked killer.
+The count is fixed by the written one-value sentence of a (T400-END reversed, a8 2026-12-12), so the end does not move with kk:t400-ctor-functional, and under one-value the end is nomodel {t34, t836} whatever kk:t207-hook-result-sort and kk:t789-unification-world-results say, as above: neither parts it. So the strict end of Th_∅ is that no model (a8 on c4581, Q23SWEEP2, 2026-12-12): the nomodel end below, the strict end, its id set the former [default_end]'s verbatim, its P3 record under "strict". What the paragraphs above say of an open strict end on t400, t789 and t207, of at-least-one, and of a default end, is superseded.
 '''
 
 [[end]]
-open = ["kk:t207-hook-result-sort", "kk:t789-unification-world-results"]
-
-[default_end]
 nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]
-defaults = { constructor-term-value-count = "one-value" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
 nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]
-under = "default"
+under = "strict"
 evidence = "argued"

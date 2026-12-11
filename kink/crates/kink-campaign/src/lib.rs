@@ -82,7 +82,7 @@ pub use runner::{
     Campaign, CampaignOptions, CampaignRun, ClaimFreeMutant, CrossCause, CrossEnd, CrossRefusal,
     FirstTests, LeafCensus, MutantAdmission, MutantRefusal, MutantRun, MutantStage, MutantStarts,
     ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Outcome, PreparedMutant,
-    Projection, RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun,
+    Projection, RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun, StuckLeaf,
     StateProjection, Stop, Tally, TestCase, TestEvidence, Ticket, TicketJudge, ValuesRefusal,
     WorkBudget, admit_mutant_session, claim_free_mutant, mutant_compiles, observed_difference,
     observed_values, pattern_side, run_campaign, run_campaign_multi, run_campaign_multi_ordered,

@@ -30,15 +30,19 @@
 #   {c(-Infinityp53x11, Infinityp24x8)} (kk:t06-final-configuration).
 #   The strict end. Under the reading rest at either point (mutations t143-neg-infinity-rest-taken,
 #   t143-abs-infinity-rest-taken) the application is one datum no sentence names (the functional axioms
-#   state one value), standing unnamed in the c-term, an end other than the one above. So the strict end
-#   is open on kk:t143-float-special-operands. The count of the c-term (as at c810; a8's t400 parting test
+#   state one value), standing unnamed in the c-term, an end other than the one above. Those readings of
+#   kk:t143-float-special-operands only name the values of the applications (or leave them unnamed), so
+#   the strict end is the finals list as the step writes it, {c(neg(Infinity), abs(-Infinityf))}, exact
+#   ("Naming alone parts nothing", below). The count of the c-term (as at c810; a8's t400 parting test
 #   3(a) and 5, 2026-11-30): under kk:t400-ctor-functional's at-least-one c's functional axiom keeps its
 #   at-least part alone, so the c-term may denote two elements and no pattern list gives the finals in
-#   every model; t400 joins the open set. Under the registry's decided readings (rows float-neg-infinity,
+#   every model; t400 joined the open set until the written one-value sentence fixed the count (below).
+#   Under the registry's decided readings (rows float-neg-infinity,
 #   neg-infinity; float-abs-infinity, abs-infinity; constructor-term-value-count, one-value) the default
 #   end is the one above.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t143-float-special-operands at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. The list that holds those applications as the step writes them holds in every model of every such reading, so no point of kk:t143-float-special-operands parts the end. The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it states the end under the decided reading, which names the value (EXACT_STRICT_DEFAULT).
 
 [inputs]
 DEF = { "$file" = "c5710-n1c-t143-neg-infinity-inside.kore" }

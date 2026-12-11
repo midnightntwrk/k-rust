@@ -333,7 +333,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Boundary, BOUNDARY_CHECKER, boundaryOf, missingCheckers } from "./boundary.ts";
-import { openPoints } from "../../n1/n1met.ts";
+import { openPoints, unnamedNamingParameters } from "../../n1/n1met.ts";
 
 type Kast = unknown;
 // A sort as KORE JSON v1 writes one, held here only to hand back to the binding.
@@ -590,6 +590,7 @@ interface Program {
   boundary?: Boundary; // the program's verdict (BOUNDARY), set before its document is written
   p3Ids?: string[];    // NOMODEL_BY_KIND: the [[p3]] record's ids, where the end is nomodel and has one
   exactStrict?: End;   // EXACT_STRICT_DEFAULT: a control's exact strict finals end, beside the default end this document states
+  exactDefaults?: Record<string, string>; // EXACT_STRICT_DEFAULT: that default end's defaults
 }
 
 // ---------------------------------------------------------------- the default-mode end
@@ -1141,11 +1142,17 @@ const CONTROL_DEFAULT_END =
 // those decisions. The strict finals are read as every written end is (WRITTEN_END), though no
 // document states them. The default end must differ from the strict end by meaning (ENDS_AGREE
 // through the binding). Where the two agree, the strict end is the default-mode end too and is not
-// repeated, so the control is refused. Beside strict finals the default end is finals. That the
+// repeated, so the control is refused, with one exception (a8, 2026-12-12, Q23FIN): a naming-only point
+// (../../n1/n1met.ts's namingOnly) decided at its unnamed reading (t797's rest) is still a decision
+// kore.k must compute, by not naming the value. A [default_end] that agrees with the exact strict end
+// is admitted where every parameter its defaults records is such a point's, at that decided reading:
+// the control witnesses the point (n1met, form naming). Any other parameter beside agreeing ends would
+// claim a decision the end does not rest on, so a mixed table stays refused. Beside strict finals the
+// default end is finals. That the
 // default list holds in every model of the decisions it names is the control's argument; no
 // normal form decides it, and no tool checks it.
 const EXACT_STRICT_DEFAULT =
-  "a control's [default_end] may stand beside an exact strict finals end, as finals that differ from the strict finals by meaning (ENDS_AGREE through the binding); where they agree it is not repeated (DEEPREVIEW Q23 (a))";
+  "a control's [default_end] may stand beside an exact strict finals end, as finals that differ from the strict finals by meaning (ENDS_AGREE through the binding); where they agree it is not repeated (DEEPREVIEW Q23 (a)), unless every parameter its defaults records is a naming-only point's at its decided unnamed reading (Q23FIN)";
 
 // P3_RECORD: a control's [[p3]] records, checked against its strict block's end and its default_end.
 const P3_UNDER = ["strict", "default", "reading"];
@@ -1229,26 +1236,34 @@ function controlDefaultEnd(value: unknown, strict: Block, where: string): End {
 }
 
 // EXACT_STRICT_DEFAULT's comparison: why a default end beside an exact strict end is refused, where
-// the two agree by meaning (`agree`, ENDS_AGREE), else undefined.
-function exactStrictRepeats(strict: End, defaultEnd: End, agree: (a: End, b: End, where: string) => boolean, where: string): string | undefined {
-  return agree(strict, defaultEnd, where)
-    ? `${where}: the [default_end] agrees by meaning with the exact strict end, which is then the default-mode end as well and is not repeated (${EXACT_STRICT_DEFAULT})`
-    : undefined;
+// the two agree by meaning (`agree`, ENDS_AGREE) and its `defaults` are not all naming-only points'
+// unnamed decisions (`unnamed`, parameter to decided reading), else undefined.
+function exactStrictRepeats(strict: End, defaultEnd: End, agree: (a: End, b: End, where: string) => boolean, where: string, defaults: Record<string, string>, unnamed: Map<string, string>): string | undefined {
+  if (!agree(strict, defaultEnd, where)) return undefined;
+  const others = Object.entries(defaults).filter(([k, v]) => unnamed.get(k) !== v).map(([k]) => k);
+  if (Object.keys(defaults).length > 0 && others.length === 0) return undefined;
+  return `${where}: the [default_end] agrees by meaning with the exact strict end, which is then the default-mode end as well and is not repeated, its defaults recording ${others.join(", ")}, no naming-only point's unnamed decision (${EXACT_STRICT_DEFAULT})`;
 }
 
 // EXACT_STRICT_DEFAULT over the programs: each control document whose strict end is exact finals
-// beside its default end, the two compared through the binding; one that agrees is refused. The
-// count compared.
-function exactStrictCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, progs: Program[]): number {
+// beside its default end, the two compared through the binding; one that agrees is refused unless its
+// defaults are naming-only points' unnamed decisions alone (Q23FIN). The counts compared and, of
+// them, agreeing.
+function exactStrictCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, progs: Program[]): { compared: number; agreeing: number } {
+  const { points, entries } = openPoints((f) => readToml(f), registryFile());
+  const unnamed = unnamedNamingParameters(points, entries);
   let compared = 0;
+  let agreeing = 0;
   for (const p of progs) {
     if (p.exactStrict === undefined) continue;
     const reader = canonicalReader(binding, kore, { file: path.join(p.id, p.text), excerpt: false });
-    const why = exactStrictRepeats(p.exactStrict, p.end, (a, b, w) => endsAgree(a, b, reader, binding.kastFirstDifference, w), `${p.source} default_end`);
+    let agreed = false;
+    const why = exactStrictRepeats(p.exactStrict, p.end, (a, b, w) => (agreed = endsAgree(a, b, reader, binding.kastFirstDifference, w)), `${p.source} default_end`, p.exactDefaults ?? {}, unnamed);
     if (why !== undefined) throw new Refusal(why);
     compared++;
+    if (agreed) agreeing++;
   }
-  return compared;
+  return { compared, agreeing };
 }
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
@@ -1486,7 +1501,7 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
       if (exact) finalsOf(binding, def, module, id, block.end, `${where} (${EXACT_STRICT_DEFAULT})`);
       // NOMODEL_BY_KIND: the record of the run this document states (none under readings).
       const record = block.readings.length > 0 || end.nomodel === undefined ? undefined : p3.get(defaultMode ? "default" : "strict");
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}), ...(record === undefined ? {} : { p3Ids: record }), ...(exact ? { exactStrict: block.end } : {}) });
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}), ...(record === undefined ? {} : { p3Ids: record }), ...(exact ? { exactStrict: block.end, exactDefaults: defaultsOfBlock((doc.default_end as Record<string, unknown>).defaults, `${id}/end.toml default_end.defaults`) } : {}) });
     });
   }
   return out;
@@ -2438,14 +2453,21 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   }
   // EXACT_STRICT_DEFAULT: a default end beside an exact strict end is admitted where the two differ by
   // meaning, and refused where they agree (the strict end is then the default-mode end, not repeated).
-  const exactCases: [string, End, End, string][] = [
-    ["a default end that names what the strict end leaves unnamed", { finals: [b] }, { finals: [c] }, "admitted"],
-    ["a default end with no final beside a strict final", { finals: [b] }, { finals: [] }, "admitted"],
-    ["a default end equal to the strict end", { finals: [b] }, { finals: [b] }, "refused"],
-    ["a default end equal to the strict end in another order", { finals: [b, c] }, { finals: [c, b] }, "refused"],
+  // Q23FIN: an agreeing default end is admitted where every parameter its defaults record is a
+  // naming-only point's at its unnamed decided reading.
+  const unnamedNaming = new Map([["p-unnamed", "rest"]]);
+  const otherDefaults = { q: "x" };
+  const exactCases: [string, End, End, Record<string, string>, string][] = [
+    ["a default end that names what the strict end leaves unnamed", { finals: [b] }, { finals: [c] }, otherDefaults, "admitted"],
+    ["a default end with no final beside a strict final", { finals: [b] }, { finals: [] }, otherDefaults, "admitted"],
+    ["a default end equal to the strict end", { finals: [b] }, { finals: [b] }, otherDefaults, "refused"],
+    ["a default end equal to the strict end in another order", { finals: [b, c] }, { finals: [c, b] }, otherDefaults, "refused"],
+    ["a default end equal to the strict end at a naming-only point's unnamed decision", { finals: [b] }, { finals: [b] }, { "p-unnamed": "rest" }, "admitted"],
+    ["a default end equal to the strict end at that parameter's other reading", { finals: [b] }, { finals: [b] }, { "p-unnamed": "named" }, "refused"],
+    ["a default end equal to the strict end at that decision and another parameter", { finals: [b] }, { finals: [b] }, { "p-unnamed": "rest", ...otherDefaults }, "refused"],
   ];
-  for (const [name, strict, def, want] of exactCases) {
-    const got = exactStrictRepeats(strict, def, agree, name) === undefined ? "admitted" : "refused";
+  for (const [name, strict, def, defaults, want] of exactCases) {
+    const got = exactStrictRepeats(strict, def, agree, name, defaults, unnamedNaming) === undefined ? "admitted" : "refused";
     report(got === want, `EXACT_STRICT_DEFAULT: ${name}`, got, want);
   }
   // WRITTEN_END on fixed ends over t410's text, at its start's sort: patterns built as typed KORE
@@ -2876,7 +2898,8 @@ function main(): number {
       docs.set(file, documentOf(binding, kore, p));
     }
     mismatches = restatementCheck(binding, kore);
-    process.stdout.write(`exact strict ends: ${exactStrictCheck(binding, kore, progs)} beside a default end that differs by meaning (${EXACT_STRICT_DEFAULT.split(",")[0]})\n`);
+    const exactCount = exactStrictCheck(binding, kore, progs);
+    process.stdout.write(`exact strict ends: ${exactCount.compared} beside a default end, ${exactCount.compared - exactCount.agreeing} differing by meaning and ${exactCount.agreeing} agreeing at a naming-only point's unnamed decision (${EXACT_STRICT_DEFAULT.split(",")[0]})\n`);
   } catch (e) {
     if (e instanceof Refusal) {
       process.stderr.write(`expect.ts: ${e.message}\n`);

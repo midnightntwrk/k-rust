@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c6271-k224b-held-dv-sibling (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6271-K224B-HELD-DV-SIBLING"
+argument = '''
+Lane K224B (DEEPREVIEW V-K224, counterexample K224R-B2, predicted): an unwritable value beside a
+sibling argument that may denote nothing, under a full constructor.
+The text: c5901's, with r at (L, N) : S, a constructor with its one-value, injectivity and no-junk
+axioms written. No symbol of the text is hooked LIST.unit or LIST.concat. The start is
+r(mk(0, k(0)), D), D = \dv{SortN{}}("x"), and no rewrite axiom is written.
+D. "x" decodes to no Int literal, so kk:t405-hook-attribute (11) gives D no denotation, and no
+sentence of the text constrains it: in some model D denotes nothing.
+The value. mk(0, k(0)) is the empty list ε, one element of L in every model (kk:t356-list-off-range
+[ruling.kore] (1)). A symbol's interpretation is extended to sets pointwise, so where D denotes
+nothing r(ε, D) denotes nothing, and Fin is empty.
+The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model: the
+finals list holding the start as written (kk:t423-unstated-fact-conditional-end (5), as at
+native/controls/c245-collslice-list-index-lit). unwritable(SortL{}, ..), kore.k's answer at K224,
+claims a value in Fin in every model, which the model where D is empty does not have
+(OBLIGATIONS.md T3).
+What this control tells. An argument's unwritable end is kept only where each sibling is one element
+in every model (kore.k section 7, keptArgs and sibHolds); D has no literal fact, so kore.k reads the
+stop and answers the writer's unwritten ticket. The mutation k224b-kept-siblings-unread drops the
+siblings' test, and this control kills it. The value is owed, under an expectation waiver in
+FLOW.toml.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblmk{}(\dv{SortN{}}("0"), Lblk{}(\dv{SortN{}}("0"))), \dv{SortN{}}("x"))''']

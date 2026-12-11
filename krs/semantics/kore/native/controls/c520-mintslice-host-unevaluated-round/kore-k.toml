@@ -26,6 +26,7 @@
 #   KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND, now retired; c2152 holds round's stated values at result
 #   sorts whose names write their widths. This end is open work, never coverage: it moves when t800 (8)
 #   or t207 (7) rules a width for such a sort.
+#   The end by meaning (Q23SWEEP2, a8 2026-12-12, from BLIND-2). round carries function{}() and total{}() and is hooked, so it has exactly one value at its argument (kk:t465-total-with-function), under every reading of kk:t207-hook-result-sort (7) and of kk:t800-mint-kore-width; which value is unnamed where no reading gives M{Sixteen} a width. go and c have their written one-value sentences and are written apart, and no rule's left side meets a c-term. So the list that holds round's application as the step writes it holds in every model of every reading (../SCHEMA.md 2.3, "Naming alone parts nothing"), and the end is that list, exact: the rule's right side as written, printed through the binding. The ticket KK-WAVE0-S2-MINT-WIDTH stays what kore.k may answer outside the boundary; it was never the end.
 
 [inputs]
 DEF = { "$file" = "c520-mintslice-host-unevaluated-round.kore" }
@@ -34,4 +35,4 @@ MODULE = "C520-MINTSLICE-HOST-UNEVALUATED-ROUND"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblround\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

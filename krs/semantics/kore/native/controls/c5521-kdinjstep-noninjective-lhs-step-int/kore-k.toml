@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c5521-kdinjstep-noninjective-lhs-step-int.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -19,23 +18,23 @@
 #   and at another integer only where c is not one to one there. M1, c one to one (S the free terms over
 #   go, c and e), satisfies every sentence and gives {e(1)}; M2, M1 with c(1) and c(2) one element,
 #   satisfies every sentence too and gives {e(1), e(2)}, two elements. Every e-term is final.
-#   The default end. Under constructor-term-value-count's decided default one-value the finals in every
-#   model are the elements of \exists X:N. \and(e(X), \ceil(\and(c(X), c(1)))) (kk:t423-unstated-fact-
-#   conditional-end (5)'s kind, the condition binding the rule's variable); no list of terms is the end,
-#   [e(1)] failing in M2. ../SCHEMA.md 2.3 has no end shape for a final bound by \exists, so the end is
-#   stated as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which
-#   claims no finals (as native/controls/c20-ends-undecided's interim). Never {e(1)}.
-#   The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
-#   are set aside and the finals vary across models while every pattern without \next, \rewrites or \mu
-#   denotes one set (as at native/controls/c742-resid-kept-by-step), so t400's readings part the end: open
-#   on t400. No other point bears: every term of the run has its value, so kk:t03-applied-rule-blocks's
-#   point is not met.
+#   The end (ENDFIX2). go's, the c-terms' and the e-terms' one-value axioms are written, so no reading of
+#   kk:t400-ctor-functional opens their count (T400-END reversed, a8 2026-12-12: a reading deletes no
+#   written sentence), and every term of the run has its value, so kk:t03-applied-rule-blocks's point is
+#   not met: no point bears. In every model the finals are the elements of
+#   \exists X:N. \and(e(X), \ceil(\and(c(X), c(1)))) (kk:t423-unstated-fact-conditional-end (5)'s kind,
+#   W2's predicate under the rule's variable X, which the state e(X) reads): a final bound by \exists
+#   (../SCHEMA.md 2.3, the shape, a8 2026-12-12, ENDFIX), the union over X's valuations, in M1 {e(1)} and
+#   in M2 {e(1), e(2)}. The strict end is that one final, exact, read through the binding (shape, normal
+#   form, fixed point), and no [default_end] stands beside it. No list of terms is the end, [e(1)] failing
+#   in M2. The earlier record was open on t400 with the interim ticket KK-WAVE0-L3-UNSTATED as its default
+#   end, for want of an end shape bound by \exists; a ticket is no end. Never {e(1)}.
 #   What this control tells. As c5520, without the root: the wrong value {e(1)}, which kore.k at main
 #   (17a5877f5b) answered here, comes from the step's binding X to 1 without asking c's one-way fact, not
 #   from the Float argument or the root's reduction to a \dv. Since KDINJSTEPFIX kore.k answers the ticket
 #   (oneBind, kore.k section 4: X, which e(X) reads, sits below c, which no fact makes one way; the left side
-#   has a variable the right side reads, so section 5b does not split). It kills the mutation
-#   kdinjstep-bind-not-one-way-dropped (taken, {e(1)}).
+#   has a variable the right side reads, so section 5b does not split), sound and not the end. It kills the
+#   mutation kdinjstep-bind-not-one-way-dropped (taken, {e(1)}).
 
 [inputs]
 DEF = { "$file" = "c5521-kdinjstep-noninjective-lhs-step-int.kore" }
@@ -44,4 +43,4 @@ MODULE = "C5521-KDINJSTEP-NONINJECTIVE-LHS-STEP-INT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }]

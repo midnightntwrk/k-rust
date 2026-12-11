@@ -23,9 +23,15 @@ So go steps to c(0, 0), which no rule rewrites (kk:t06-final-configuration).
 What this control tells. Under t445's rest each b2i is one integer no sentence names, the unnamed
 application itself, so the end is {c(b2i(.Bytes, BE, Us), b2i(.Bytes, LE, Sg))} (t445-rest-taken
 answers it), not {c(0, 0)}.
-The strict end. Since rest moves the end, the strict end is open on kk:t445-bytes2int-empty, and the
-default end {c(0, 0)} follows from the registry's decided reading (row bytes-to-int-empty, zero,
-kcore/open-points.toml).
+The strict end (Q23FIN, a8 2026-12-12). t445's readings only name the value of each b2i
+application: zero names 0, rest leaves it unnamed. emp and b2i have one value at each argument
+(their one-value axioms), go and c are apart, and go => c(..) is the one rewrite axiom, from the
+start. So the list {c(b2i(emp, BE, Us), b2i(emp, LE, Sg))}, the rule's right side as written, holds
+in every model of every reading of t445, and of t207 (below): naming alone parts nothing
+(../SCHEMA.md 2.3; DEEPREVIEW Q23 (a)). The strict end is that list, exact, printed through the
+binding from the parsed text. The [default_end] beside it, {c(0, 0)}, names the values under the
+registry's decided readings (row bytes-to-int-empty, zero; row hook-at-declared-sort, hook-carries;
+kcore/open-points.toml), and so differs from it by meaning (EXACT_STRICT_DEFAULT).
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 The hook at a plain sort (K099, DEEPREVIEW V-R042a-1). The text declares BYTES.int2bytes and BYTES.bytes2int with their order or sign argument at the plain sorts SortE{} and SortG{}, not the sorts
@@ -34,12 +40,12 @@ signature kk:t207-hook-result-sort (7)'s point. The symbol has one value at each
 sentence, or its function{}() and total{}() attributes, or functional{}()), so under t207's
 rest each application is one element of the declared sort that no sentence names, and under its
 decided hook-carries the hook's operation names it. The [default_end] writes that value, so it rests
-on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
-it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
+on hook-carries, and its defaults name hook-at-declared-sort. t207 parts no end either:
+it only names that value (../SCHEMA.md 2.3, "Naming alone parts
 nothing"; Q23 (a)).
 '''
 [[end]]
-open = ["kk:t445-bytes2int-empty"]
+finals = ['Lblc{}(Lblb2i{}(Lblemp{}(), LblbigEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lblemp{}(), LbllittleEndianBytes{}(), LblsignedBytes{}()))']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("0"), \dv{SortN{}}("0"))']

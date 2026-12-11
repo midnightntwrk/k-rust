@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c6296-k224f-bool-oneway-no-apart-free-over-make
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6296-K224F-BOOL-ONEWAY-NO-APART-FREE-OVER-MAKE"
+argument = '''
+Lane K224F: the twin of native/controls/c6294-k224f-bool-oneway-collapse-over-make (V-K224E's probe
+q1t with c6291's step), without the apartness of u and v. The start is go, and the one rewrite axiom
+go => d(c(mk(0, k(0)))).
+The value. mk(0, k(0)) is the empty list, one element of L in every model
+(kk:t356-list-off-range [ruling.kore] (1)), and c(mk(0, k(0))) one element of T by c's one-value
+sentence. It is a's element in some models and not in others: take T = {a, t2}, c(eps) = t2 at the
+empty list eps and c(l) = a at every other list l, u(a) = v(t2) = true and u(t2) = v(a) = false, B
+{true, false}, KItem the terms k(n), L the finite sequences over KItem, U = {go, d(a), d(t2)}. Every
+sentence holds there: each one-value sentence, u's and v's one-way sentences (each is one to one on
+T), go apart from each d-term. There c(eps) is no a, so no written term denotes c(eps) in every model.
+The end. go's rule applies at go, and d(c(mk(0, k(0)))) is its one successor, final (go is apart from
+every d-term; kk:t06-final-configuration). It holds the empty list, which no term of the text's
+symbols writes (no symbol is hooked LIST.unit or LIST.concat; c5901's argument; mk(0, k(0)) is the
+application whose value it is, as at native/controls/c3660-ffifree-t778-free-unwritable): unwritable
+at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3) after one step, as at
+native/controls/c6287-k224c-projection-free-over-make.
+What this control tells. Floor loss, decided in advance (a8's ruling of 2026-12-12 after V-K224E): u
+and v are no keptFree symbols (result sort B hooked; the matrix's row R2), so their one-way sentences
+and default one value bear where they meet c's component, though here they force no collapse. kore.k
+answers the writer's ticket, which claims nothing.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }

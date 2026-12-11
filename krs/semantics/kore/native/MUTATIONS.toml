@@ -1809,6 +1809,24 @@ misunderstanding = "a conjunction \\and{S}(\\top{S}(), t), \\top first, is not t
   replace = '''rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => \and { S } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T, .KorePatterns)) )'''
 
 [[mutation]]
+id = "t407-ovl-gen-or-flat-only"
+misunderstanding = '''ACREAD2 (kore.k section 4b, rules [t407-ovl-gen-or] and [t407-ovl-inv-read-or]; V-K231 finding 3; K-DET): an overload family's no-junk sentence is read only in kompile's flat form \or(D1, D2, \bottom), \bottom third, so \or(\bottom, D1, D2) or \or(D1, \or(D2, \bottom)), the same union, leaves the family's generator flag false and its decision withheld (kore.k before ACREAD2). Against matching logic's \or, associative and commutative with unit \bottom: the texts state one theory (DECISIONS.md, K-DET). The edit puts the flat three-operand rule back at ovlGenOne. Killer: none measured; the reordered twin then reads less (the general path's ticket or split where the kompile order decides), so a value killer is owed. [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t407-ovl-gen-or]: ovlGenOne(\or { Y:KoreSort } ( Ps:KorePatterns ), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlGenTwo(Y, disjNoBot(\or { Y } ( Ps )), Q, I, S1, S2)'''
+  replace = '''  rule [t407-ovl-gen-or]: ovlGenOne(\or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2)))'''
+
+[[mutation]]
+id = "readand-and-top-two-operands-only"
+misunderstanding = '''ACREAD2 (kore.k section "axiom kinds", rule [readand-and-top-conjunct]; V-K231 finding 6 (b); K-DET): andTop reads two-operand forms only, so \and(T, \top, \top) or \and(\top, \and(T, \top)) is not T where \and(T, \top) is (kore.k before ACREAD2). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the texts state one theory (DECISIONS.md, K-DET). The edit makes the rule apply nowhere. Killer: none measured; a reader of a side or conclusion through andTop then reads the flattened or nested twin as no equality or no head, which reads less (a ticket where the kompile order is decided), so a value killer is owed. [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires oneConjOk(\and { S } ( Ps )) [priority(60)]'''
+  replace = '''    requires false andBool oneConjOk(\and { S } ( Ps )) [priority(60)]'''
+
+[[mutation]]
 id = "readand-equality-side-unread"
 misunderstanding = "an operand \\and{S}(g(T1..Tn), \\top{S}()) of an equality is no application of g, so the sentence holds no equality of g (kore.k before READAND, addEquality's [owise]; against matching logic's meaning: the conjunction denotes what g(T1..Tn) does, introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of 2026-12-01). The edit makes addEquality's rule [readand-equality-side] hold nothing. native/controls/c4141-readand-hook-eq-right-and-top kills it by value: its sentence \\implies(\\top, \\equals(not(B), \\and(g(B), \\top))), not at BOOL.not, gives g(true) = not(true) = false in every model, the end {c(false, true)}; taken, g has no equality while readAxiom counts the sentence read, and g(true) is answered as kk:t13-fn-no-equation's residual, the final c(g(true), true)"
   [[mutation.edit]]
@@ -2720,15 +2738,15 @@ id = "t493-criterion-and-unread"
 misunderstanding = "equatedBy, the stated-equation reader of kk:t493-injective-attribute-alone's injectivity-unless-equated before rule 5 (since Q23 it feeds only the overload family test, ovlEqTag, not the facts), does not read the body's \\and around the \\equals: an axiom \\and(\\equals(A, B), E, ..), K's form of an equation with its ensures E, bare or under an \\implies premise, is taken to head no equation with A's head (against the reading's statement at ruling hash 73d462b0, e5's wording of k-rust-a8's ruling of 2026-12-01: an equation's body is \\equals(A, B) \"once read through a top-level \\forall prefix, an \\implies premise (\\implies(P, φ) read as φ) and an \\and whose first operand is the \\equals (\\and(\\equals(A, B), E), the form in which an equation's ensures clause E is written, read as \\equals(A, B))\"; an axiom states its body and a conjunction holds only where each operand does, so the sentence equates A with B whatever E is). The edits make rules [t493-unless-equated-and] and [t493-unless-equated-premise-and] mark nothing. Where E is \\top at the axiom's top the body is held bare at classify (eqBody, READAND), before the criterion reads it, so the edit does not reach that form: native/controls/c1339-worseev-t493-equated-and-form's p (\\and(\\equals(j(a), j(b)), \\top)) is held as \\equals(j(a), j(b)) and marks j under the mutant too; only readand-sentence-equality-unread (eqBody's edit) unreads it. The forms the edit reaches (another ensures, or the \\and under a premise or a \\forall prefix) are read by no value reader, or, the \\top form under a premise or a \\forall prefix, read since AUDIT4 as the equality it states (section 6, impBody), at a constructor-like k as a written constructor equation, where the split gate keeps the ticket as at c1750 (rule [t423-condnf-ctor-combined]), so on a text where such a sentence alone equates k's terms kore.k holds no equality of them and answers the missing fact's ticket, as at native/controls/c1751-kdt396-t493-and-equated and c1750-kdt396-t493-premise-equated (KK-WAVE0-L3-UNSTATED under FLOW expectation waivers until UNSTG3; since UNSTG2's ground congruence closure both reach their conditioned lists unwaived, at krs-coland3 77d168d87a by LAND3A's answer.ts --expect, and the mutant is not re-measured there), against the mutant's one-way value: a ticket against a value, no kill by meaning (READAND2, read, not run). Owed a value killer (READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ))
-    => equatedHead(A)'''
-  replace = '''rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _:KorePatterns) ))
+  find = '''rule [t493-unless-equated-and]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))'''
+  replace = '''rule [t493-unless-equated-and]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns ))
     => .Set'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
-    => equatedHead(A)'''
-  replace = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
+  find = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))'''
+  replace = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
     => .Set'''
 
 [[mutation]]
@@ -9472,10 +9490,20 @@ id = "hookkept-in-and-unread"
 misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\top, is not read by the BOOL hooks' valuations (hbPred), as before HOOKKEPT, though a conjunction denotes the intersection of its operands (introduction-to-matching-logic.tex:732-736): domains.md:1143 and 1148 (false andBool _ => false, false andThenBool _ => false), whose argument pattern kompile writes \\in(X0, \\and(\\dv false, _Gen0)), stay kept and the whole text answers KK-WHOLETEXT-HOOK-KEPT. The edit makes rule hookkept-in-and never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas; a ticket there was no kill, for the reason hookkept-library-lemma-kept gives, and it was recorded a survivor. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4600 is owed (OWED.toml), so c4600 kills it where its baseline gives {done} (not run since Q30; DEEPREVIEW K079)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires notBool hbTopP(B)'''
-  replace = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires false andBool notBool hbTopP(B)'''
+  find = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+  replace = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires false andBool `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+
+[[mutation]]
+id = "hookkept-in-and-operands-as-written"
+misunderstanding = '''ACREAD2 (kore.k section 17, rule [hookkept-in-and]; V-K231 finding 2; K-DET): the set of a premise conjunct \in(X, \and(..)) of two or more conjuncts other than \top is read by its operands as written, \top and nesting kept, so \in(X, \and(A, B, \top)) gives no value (\top read alone is no element) where \in(X, \and(A, B)), the same set, is decided (kore.k before ACREAD2 read two operands only and \and(\top, T) as no value; the rule's other half, one conjunct read as itself, is a second rule this edit leaves). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the texts state one theory (DECISIONS.md, K-DET). The edit folds over the written operands instead of conjNoTop. Killer: none measured; under the mutant the \top-padded twin reads less (no value where the other is decided), so a value killer is owed. [premise: hooks, ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+  replace = '''    => hbInAll(At, Sy, Rho, V, patList(Ps))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
 
 [[mutation]]
 id = "hookkept-table-false-form"
@@ -10174,7 +10202,7 @@ replace = '''  rule [eqoneway-loose-fails]: looseFails(why(_:Answer)) => jFails'
 
 [[mutation]]
 id = "kdinjstep-bind-not-one-way-dropped"
-misunderstanding = '''KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way], read by oneBind at condRes's W3 and reqSplitAt, and through stepBind at results and residResultsBy): a rule's matched verdict taken as the only valuation of its left side, though a variable the right side or the requires reads sits below a symbol no fact makes one way. Against kk:t02-step-successors [ruling.kore] (1), (2): the rewrite axiom holds at every valuation, and where f(a) and f(b) may share an element the state is also in the left side at X = b, whose successor R[b/X] the run at the match's valuation never builds (the finals are \exists X. \and(R, \ceil(\and(L, T))), kk:t423-unstated-fact-conditional-end (5)). The edit keeps the verdict matched whatever the path's Why. Killers: native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521-kdinjstep-noninjective-lhs-step-int, whose kore-k.toml expect KK-WAVE0-L3-UNSTATED, where the mutant answers {e(r)} and {e(1)}, a value of the model where c is one to one alone. [premise: ml-meaning]'''
+misunderstanding = '''KDINJSTEPFIX (kore.k section 4, rule [kdinjstep-bind-not-one-way], read by oneBind at condRes's W3 and reqSplitAt, and through stepBind at results and residResultsBy): a rule's matched verdict taken as the only valuation of its left side, though a variable the right side or the requires reads sits below a symbol no fact makes one way. Against kk:t02-step-successors [ruling.kore] (1), (2): the rewrite axiom holds at every valuation, and where f(a) and f(b) may share an element the state is also in the left side at X = b, whose successor R[b/X] the run at the match's valuation never builds (the finals are \exists X. \and(R, \ceil(\and(L, T))), kk:t423-unstated-fact-conditional-end (5)). The edit keeps the verdict matched whatever the path's Why. Killers: native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521-kdinjstep-noninjective-lhs-step-int, whose end is that final bound by \exists (ENDFIX2; ../SCHEMA.md 2.3) and where the fixed kore.k answers KK-WAVE0-L3-UNSTATED (outside, RULED ticket-value), while the mutant answers {e(r)} and {e(1)}, a value of the model where c is one to one alone; also c6301 and c6600 (measured, ENDFIX2, kink-flow run --only --full over the four: killed by each). [premise: ml-meaning]'''
 [[mutation.edit]]
 file = "kore.k"
 find = '''  rule [kdinjstep-bind-not-one-way]: oneBindBy(why(A:Answer), _) => undecided(A)'''
@@ -10466,7 +10494,7 @@ misunderstanding = '''KRULES (kore.k section 2a, svPair's svNoCtorAt conjunct; D
 
 [[mutation]]
 id = "kdinjstep-frames-off-path"
-misunderstanding = '''KRULES (kore.k section 4, rule [kdinjstep-frames-on-path]; DEEPREVIEW K127): a collection pattern's frames are not walked by bindAt, so a frame variable the right side or the requires reads is read freely even below a symbol no fact makes one way, as if the collection's own split bound it at every valuation. Against kk:t02-step-successors [ruling.kore] (1), (2) ("\exists x_r ranges over every substitution") and kk:t423-unstated-fact-conditional-end (5): below such a symbol a(c1) and a(c2) may share an element for another collection c2, at which the frame is bound to another value, so a run from the matched valuations alone misses a successor; the end is the missing fact's conditioned one, whose interim answer is the unstated fact's ticket (as at native/controls/c5520-kdinjstep-noninjective-lhs-step). The edit walks the element patterns' arguments alone, as before KRULES. Killer: none; the fixed kore.k answers the ticket there, which is not a value, so no witness control is written (KRULES; listed as missing). [premise: ml-meaning]'''
+misunderstanding = '''KRULES (kore.k section 4, rule [kdinjstep-frames-on-path]; DEEPREVIEW K127): a collection pattern's frames are not walked by bindAt, so a frame variable the right side or the requires reads is read freely even below a symbol no fact makes one way, as if the collection's own split bound it at every valuation. Against kk:t02-step-successors [ruling.kore] (1), (2) ("\exists x_r ranges over every substitution") and kk:t423-unstated-fact-conditional-end (5): below such a symbol a(c1) and a(c2) may share an element for another collection c2, at which the frame is bound to another value, so a run from the matched valuations alone misses a successor; the end is the missing fact's conditioned one, a final bound by \exists (../SCHEMA.md 2.3; ENDFIX2), where the fixed kore.k answers the unstated fact's ticket (as at native/controls/c5520-kdinjstep-noninjective-lhs-step). The edit walks the element patterns' arguments alone, as before KRULES. Killers: native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort (SURVKILL; its end the \exists-bound final over the frame, owed and waived, kore.k answering the ticket) and c6600-survctl-kdinjstep-empty-frame-conditioned (SURVCTL), where the mutant answers M1's finals alone (measured, ENDFIX2, kink-flow run --only --full: killed by both). [premise: ml-meaning]'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [kdinjstep-frames-on-path]: bindAtParts(Fa, pp(Es:List, Fs:List, _), Vs, Ow, W) => worse(bindAtEls(Fa, Es, Vs, Ow, W), bindAtFrames(Fa, Fs, Vs, Ow, W))'''
@@ -10509,17 +10537,21 @@ misunderstanding = '''KRULES (kore.k section 3, rule [t493-same-head-forall]; DE
 
 [[mutation]]
 id = "t493-same-head-spine-read"
-misunderstanding = '''KRULES (kore.k section 3, sameHeadBy and rule [t493-same-head-first-operand]; DEEPREVIEW K128, K11-02 (3)): every operand of every \and and the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \and(E, \equals(k(a), k(b))) or \implies(P, \implies(Q, \equals(..))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise and an \and whose first operand is the \equals, nothing else. The edit reads a nested \implies again and every \and operand. Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+misunderstanding = '''KRULES (kore.k section 3, sameHeadBy; DEEPREVIEW K128, K11-02 (3)): the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \implies(P, \implies(Q, \equals(k(a), k(b)))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise, nothing nested. The edit reads a nested \implies again. Since T493PROBE (k-rust-a8, 2026-12-12) the statement reads every \equals conjunct of the \and, in any place, so this mutation's other edit before, every \and operand read, is no longer a misunderstanding of \and(E, \equals(..)) and is dropped (rule [t493-same-head-conjunct], the mutation t493-same-head-conjunct-first-only). Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)'''
   replace = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)'''
+
+[[mutation]]
+id = "t493-same-head-conjunct-first-only"
+misunderstanding = '''ACREAD2 (kore.k section 3, rule [t493-same-head-conjunct]; K-DET): an anywhere equation's conclusion \and is read by its first operand only, so \implies(P, \and(\top, \equals(k(X0), k(b)))) is no anywhere equation while \implies(P, \and(\equals(k(X0), k(b)), \top)) is one, and k is a pattern (b) symbol in one text and not in the other (kore.k before ACREAD2). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement as amended (k-rust-a8, 2026-12-12, T493PROBE): an anywhere equation's \and is one "of which some conjunct is the \equals", read as the set of its conjuncts up to \and's associativity, commutativity and unit \top, since the two texts state one theory (DECISIONS.md, K-DET). The edit puts the first-operand rule back. Killer: none. native/controls/c6903-acread2-t493-premise-equation-second does not kill it (measured, ACREAD2, kink-flow run --only --full on c6902 and c6903: not-killed-on-selection): taken, k keeps its one way against the written k(a) = k(b), a theory with no model, but kore.k evaluates k(a) to k(b) by the equation and never asks k's one way, so it answers {done} either way, vacuous under the mutant's reading. A value killer needs a run that asks k's one way where the anywhere equation leaves k's terms values, or kore.k's no-model check of a written equation against injectivity to read the conclusion's \and by its conjuncts. [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+  find = '''  rule [t493-same-head-conjunct]: sameHeadEqn(At, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => sameHeadEqs(At, eqConjs(\and { S } ( Ps )))'''
+  replace = '''  rule [t493-same-head-conjunct]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
     => sameHeadEq(At, spineHead(A), spineHead(B))'''
-  replace = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, Ps:KorePatterns) ))
-    => sameHeadBy(At, P) |Set sameHeadBy(At, \and { S } ( Ps ))'''
 
 [[mutation]]
 id = "t407-cycle-member-on-cycle-parted"
@@ -10747,7 +10779,7 @@ misunderstanding = '''KRULES (kore.k section 12, decStated; DEEPREVIEW K141, K49
 
 [[mutation]]
 id = "t356-list-make-in-range-ticket"
-misunderstanding = '''KRULES (kore.k section 12, rule [t356-list-make-in-range-unwritable]; DEEPREVIEW K142, K50-01): LIST.make's value at n >= 0, at a list sort with no symbol hooked to the needed role, keeps the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Against kk:t356-list-off-range (1) (its makeList bullet states the value at n >= 0 under every reading; (3) and (6) open only n < 0) and ../SCHEMA.md 2.3's unwritable row: the end is unwritable(S, "kk:t356-list-off-range (1)"), as at LIST.range within the list. The edit drops unwrAt. Killer: none counts (listed as missing). native/controls/c5901-krules-t356-make-in-range-unwritable (makeList(0, k(0)) at a list sort with no unit or concatenation hooked; inside) tells it apart, unwritable at t356 (1) against the mutant's ticket, but the mutant's unsupported end is declared incomplete (FLOW.toml), never different, so it counts toward no kill. [premise: hooks]'''
+misunderstanding = '''KRULES (kore.k section 12, rule [t356-list-make-in-range-unwritable]; DEEPREVIEW K142, K50-01): LIST.make's value at n >= 0, at a list sort with no symbol hooked to the needed role, keeps the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Against kk:t356-list-off-range (1) (its makeList bullet states the value at n >= 0 under every reading; (3) and (6) open only n < 0) and ../SCHEMA.md 2.3's unwritable row: the end is unwritable(S, "kk:t356-list-off-range (1)"), as at LIST.range within the list. The edit drops unwrAt. Killer: none counts (listed as missing). native/controls/c5901-krules-t356-make-in-range-unwritable (r(mk(0, k(0))) at a list sort with no unit or concatenation hooked, no rewrite axiom; inside) is no witness: the run takes zero steps, so its end is the held start as written, finals [r(mk(0, k(0)))] (Q62 (a); ENDFIX, a8 2026-12-12; ../SCHEMA.md 2.3's unwritable row: unwritable never stands at a run of zero steps), which neither kore.k's unwritable(SortL{}, t356 (1)) there (an expectation waiver, FLOW.toml, K238) nor the mutant's ticket meets. Measured (ENDFIX2, kink-flow run --only t356-list-make-in-range-ticket --full --program c5901): undecided on the waived program, not-killed-on-selection. A witness is a run that reaches makeList at n >= 0 after a step. [premise: hooks]'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''=> unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N'''
@@ -10796,6 +10828,146 @@ misunderstanding = '''KRULES (kore.k section 16, rule [t454-census-parted-width]
   replace = '''    => false andBool nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
 
 [[mutation]]
+id = "k224-reader-takes-writer-unwritable"
+misunderstanding = '''K224 (kore.k section 12, itemDec, rule [k224-make-items-read]; section 7, readStop, rule [k224-read-unwritable-ticket]; DEEPREVIEW K224, verify/V-SIDE-UNWRITABLE-SIZE): an application that reads an argument whose value a writer states but the sort cannot write answers the writer's unwritable end as its own, and LIST.size reads a LIST.make application through its written value alone. Against ../SCHEMA.md 2.3 and OBLIGATIONS.md T3's unwritable clause (the end holds a value of the sort): r(size(mk(0, k(0)))) is r(0) (kk:t356-list-off-range (1): mk(0, k(0)) is the empty list; kk:t34-collection-values (3): LIST.size is the number of its items), which holds no value of L, so unwritable(SortL{}, kk:t356-list-off-range (1)) claims what no model has. The two edits restore kore.k before K224 at c6261's path: the items read is dropped (dec reads the application through ev, which stops at the unwritten list) and readStop passes the stop. Killed by value at native/controls/c6261-k224-size-of-make-zero (end {r(0)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224-make-items-read]: makeItems(idx(N), V:KorePattern, true, _, _, _, _, _) => decItems(makeList(N, V)) requires 0 <=Int N'''
+  replace = '''  rule [k224-make-items-read]: makeItems(idx(_), _:KorePattern, true, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(_, E))) => evStop(unsupported(unwrittenOf(E)))'''
+  replace = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''
+
+[[mutation]]
+id = "k224b-make-args-facts-unread"
+misunderstanding = '''K224B (kore.k section 12, makeArgsHold, rule [k224b-make-args-hold]; DEEPREVIEW V-K224, K224R-A): a LIST.make application's items stand for its value wherever ev gives each argument one pattern and no argument holds a marked residual of unknown definedness. Against the pointwise extension of a symbol's interpretation (an application to the empty set is empty; kk:t30-hooks-strict): a held \dv (kk:t405-hook-attribute (11)) or an application with no one-value fact may denote nothing, and then mk(0, V) denotes nothing while its items, none, read as the empty list. The edit drops the walk of the arguments' one-value and literal facts. Killed by value at native/controls/c6266-k224b-held-dv-make-zero (end: the start as written; the mutant answers {r(0)}).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-make-args-hold]: makeArgsHold(Cx, Sg, Ps:KorePatterns) => unknownResidsAll(Sg, Ps) ==K .List andBool stepValuesInAll(cxFa(Cx), Sg, Ps) ==K noWhy'''
+  replace = '''  rule [k224b-make-args-hold]: makeArgsHold(Cx, Sg, Ps:KorePatterns) => unknownResidsAll(Sg, Ps) ==K .List andBool (stepValuesInAll(cxFa(Cx), Sg, Ps) ==K noWhy orBool true)'''
+
+[[mutation]]
+id = "k224b-make-value-facts-unread"
+misunderstanding = '''K224B (kore.k section 12, makeFacts, rule [k224b-make-value-facts]; DEEPREVIEW V-K224, K224R-A's inherited form): LIST.make's value at an Int literal n >= 0 is makeList(n, V) whatever V's facts. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): where V may denote nothing, mk(0, V) denotes nothing there, so the empty list, which holds no V, is no value of it in every model, and an unwritable end claims a value no such model has. The edit drops the test, so makeBy answers the value written or unwritable as before K224B. Killed by value at native/controls/c6267-k224b-held-dv-make-zero-written (end: the start as written; the mutant answers {r(0)}).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires W =/=K noWhy andBool dropsArg(V, E)'''
+  replace = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy andBool dropsArg(V, E)'''
+
+[[mutation]]
+id = "k224b-kept-head-ctor-only"
+misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]; section 5, finalTops; DEEPREVIEW V-K224, K224R-B): every application of a non-function head (symKind ctorKind) holds its arguments' values, so an argument's unwritable end is the application's and a state headed by it is final. Against SCHEMA.md 2.3's unwritable claim (a value of the sort in the end in every model): a head with no one-value fact (an anywhere{}() symbol that kk:t400-ctor-functional's test leaves out) may give nothing at the unwritten value, and then the end holds no value of the sort. The edit restores K224's test, symKind alone. Killed by native/controls/c6270-k224b-anywhere-head-over-make (end: the start as written, outside the boundary; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+  replace = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind orBool (false andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
+  replace = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List)'''
+
+[[mutation]]
+id = "k224b-kept-head-equated"
+misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head], and ctorEqs; DEEPREVIEW V-K224, K224R-C): a constructor-like head's application holds its arguments' values even where a written equation equates it with another term, and an argument's stop passes the equation unapplied. Against the equation, which holds in every model: c(X) = a makes c(mk(0, k(0))) a's element, which holds no list, so unwritable(SortL{}, ..) claims what no model has. The edits restore every layer: keepsStop no longer reads cxEqualities, its scan (K224C, keptBears) is dropped, and ctorEqs' [owise] passes the stop. Killed by native/controls/c6269-k224b-equated-head-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
+  replace = '''       andBool cxEqs(Cx, F) ==K .List andBool (cxEqualities(Cx, F) ==K .List orBool true)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule ctorEqs(_, _, _, _, _, R) => readStop(R) [owise]'''
+  replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts)'''
+  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts))'''
+
+[[mutation]]
+id = "k224b-kept-siblings-unread"
+misunderstanding = '''K224B (kore.k section 7, sibHolds, rule [k224b-kept-siblings]; DEEPREVIEW V-K224, K224R-B2): an argument's unwritable end is kept at a holding head whatever its sibling arguments denote. Against the pointwise extension of a symbol's interpretation: a sibling that may denote nothing (a held \dv, kk:t405-hook-attribute (11)) makes the application empty in that model, and then the end holds no value of the sort. The edit drops the siblings' facts. Killed by native/controls/c6271-k224b-held-dv-sibling (end: the start as written; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List'''
+  replace = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => true orBool (stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List)'''
+
+[[mutation]]
+id = "k224c-kept-equated-either-side"
+misunderstanding = '''K224C (kore.k section 7, keepsStop, rule [k224b-kept-head], keptBears; DEEPREVIEW V-K224B, K224B-D): a sentence applying a head bears on its application only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit drops keepsStop's scan (keptBears), leaving the head-keyed tables cxEqs and cxEqualities, as K224B did; a narrower edit is not killed: the swapped equation applies c (Gs) and sits at T (the sort test), so each of the scan's two tests refuses c alone (61495aff9c's message named a's one-value sentence as a refuser; that sentence is factOf's one-value form and is set aside). Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts)'''
+  replace = '''    => notBool (false andBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts))'''
+
+[[mutation]]
+id = "k224c-kept-sorts-unread"
+misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]; DEEPREVIEW V-K224B, K224B-E): only a sentence that applies a head can equate the head's application with another term. Against the sentence \equals(X:SortT{}, a()), which applies no c and holds at every valuation: every element of T is a's, so c(mk(0, k(0))) is a's element in every model. The edit drops the test of the sentence's sorts, keeping the test of the symbols it applies. Killed by native/controls/c6281-k224c-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => keptOneBy(intersectSet(SetItem(F), Gs) =/=K .Set, V, keptMeets(Ks, Ts))'''
+  replace = '''    => keptOneBy(intersectSet(SetItem(F), Gs) =/=K .Set, V, false)'''
+
+[[mutation]]
+id = "k224c-kept-read-aside"
+misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-read-bears]): a sentence kore.k reads (readAxiom, gateRead) states nothing of a head's application beyond what kore.k computes, so only the unread sentences bear on an unwritable end. Against the theory, every sentence of which holds in every model whether kore.k reads it or not: g() = a and X = g() are read equations, and they make every element of T a's, so c(mk(0, k(0))) is a's element. The edit skips the read sentences in keepsStop's scan. Killed by native/controls/c6283-k224c-read-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-read-bears]: keptBears(Sy, Ws, ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBearsBy(keptOne(keptForm(Ws, P, F), I, keptPatSorts(Sy, P), F, Ts), Sy, Ws, L, F, Ts)'''
+  replace = '''  rule [k224c-kept-read-bears]: keptBears(Sy, Ws, ListItem(readSen(_, _)) L, F:KoreSymbolId, Ts)
+    => keptBears(Sy, Ws, L, F, Ts)'''
+
+[[mutation]]
+id = "k224c-kept-component-unread"
+misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-component]; DEEPREVIEW V-K224C, K224C-A): a sentence can make F(.., eps, ..) a written term's element only where it sits at one of F's own sorts, so the sentences at F's argument and result sorts are the ones to test. Against the facts read together: h at T -> Q, one-valued and one-way, and X = q at Q make h(c(eps)) = h(a) = q, so c(eps) = a, though X = q holds no sort of c. A sentence touches F's terms wherever a chain of symbols joins its sorts to F's, so the test reads the connected component of F's sorts in the sort graph. The edit reads F's own sorts alone. Killed by native/controls/c6286-k224c-projection-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))) and native/controls/c6285-k224c-supersort-collapse-over-make.'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
+    => keptGrow(symEdges(Sy, symIds(At)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))'''
+  replace = '''  rule [k224c-kept-component]: keptSorts(_, Sy, _, F:KoreSymbolId)
+    => keptSeed(Sy:Map [ F ] orDefault F)'''
+
+[[mutation]]
+id = "k224d-kept-nojunk-whole-unread"
+misunderstanding = '''K224D (kore.k section 7, keptWhole, rule [k224d-kept-nojunk-whole]; k-rust-a8's rulings of 2026-12-12 on K224C's no-junk caveat): a no-junk sentence states only which terms a sort's elements are, so it states nothing of F(.., eps, ..) beyond what the free term model holds and is set aside with the facts. Against the free model itself: the sentence holds there only where every term of its sort is a listed generator's. Where a symbol of the sort is unlisted, its terms must be identified with listed ones, and beside one-way facts that identification can force a collapse: \or{Q}(q, \bottom) beside h : T -> Q, one-valued and one-way, makes Q = {q}, so h(c(eps)) = h(a) and c(eps) = a. The edit drops the completeness test, setting aside every no-junk sentence. Killed by native/controls/c6290-k224d-nojunk-unlisted-projection-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))); also distinguished at native/controls/c6288-k224d-nojunk-unlisted-symbol-nomodel (end nomodel, ruled p3, which kink-flow does not count).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)'''
+  replace = '''  rule keptWholeOne(true, _, _, _, _) => true'''
+
+[[mutation]]
+id = "k224e-kept-hook-fact-unread"
+misunderstanding = '''K224E, restated at K224F (kore.k section 7, keptFree, rule [k224f-kept-free]; DEEPREVIEW V-K224D, K224D-A; k-rust-a8's rulings of 2026-12-12): every unhooked-or-hooked symbol into a plain sort is freely interpreted, so its facts hold in the free term model and are set aside by form. Against the hooks: a hooked symbol is interpreted by its hook, not as a free constructor. MAP.lookup, at its library signature (M, KItem) : KItem with KItem plain, gives lk({x |-> v}, x) = v = lk({y |-> v}, y) (kk:t405-hook-attribute [ruling.kore] (2)), so lk's one-way sentence makes KItem one element, and g's one-way sentence at T -> KItem then gives c(mk(0, k(0))) = a. The edit drops the hook test from keptFree, on the sentence path and the attribute path alike. Killed by native/controls/c6298-k224f-hooked-lookup-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))). Since K224F, c6291 no longer distinguishes it: mk's result sort L is hooked, which keptPlain refuses whatever the hook test.'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+  replace = '''    => keptFreeBy(keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+
+[[mutation]]
+id = "k224f-kept-free-result-unread"
+misunderstanding = '''K224F (kore.k section 7, keptFree, rule [k224f-kept-plain]; DEEPREVIEW V-K224E, K224E-A; k-rust-a8's ruling of 2026-12-12): a symbol with no hook attribute is a free constructor in the model the set-aside class is argued in, whatever its result sort, so its one-value, one-way and apartness facts hold there. Against the carriers: an unhooked u into a sort hooked BOOL.Bool takes its values in that two-element carrier (kk:t405-hook-attribute [ruling.kore] (3)), where it is no tree constructor: u and v one-valued, one to one and apart force u constant, and then u's one-way sentence makes T one element, so c(mk(0, k(0))) = a. The edit reads keptFree without the result sort. Killed by native/controls/c6294-k224f-bool-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule keptFreeBy(true, At, Sy, Ps, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Sy, Ps, R)'''
+  replace = '''  rule keptFreeBy(true, _, _, _, sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true'''
+
+[[mutation]]
+id = "k224f-kept-free-hookof"
+misunderstanding = '''K224F (kore.k section 7, keptFree, rule [k224f-kept-free]; DEEPREVIEW V-K224E, K224E-B; k-rust-a8's ruling of 2026-12-12): a symbol is hooked where hookOf names its hook, so a symbol whose hook attributes differ (hookOf answers "") is free. Against kk:t405-hook-attribute [ruling.kore] (2): the convention applies to a symbol declared with hook{}("H"), so lk declared with hook{}("MAP.lookup") and hook{}("NOSUCH.hook") is MAP.lookup's operation at its library signature, and its one-way sentence collapses KItem, and with it T, as at c6298. The edit tests hookOf for the hook's presence. Killed by native/controls/c6297-k224f-twohook-lookup-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))). native/controls/c6295-k224f-twohook-make-oneway-collapse (V-K224E's q3) does not distinguish it: mk2's result sort L is hooked, which keptPlain refuses whatever the hook test.'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+  replace = '''    => keptFreeBy(hookOf(At, G) ==String "" andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+
+[[mutation]]
+id = "k224c-unwritable-items-unread"
+misunderstanding = '''K224C (kore.k section 12, unwrHeld, rule [k224c-unwritable-items-hold]; DEEPREVIEW V-K224B, K224B-F): a collection writer's unwritable end holds whatever the items it was computed from denote. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): an item k(D) at a held \dv D (kk:t405-hook-attribute (11)) may denote nothing, and then range(el(k(D)), 1, 0) and the end denote nothing, which holds no value of L. The edit drops the items' facts. Killed by native/controls/c6282-k224c-range-held-element (end: the start as written; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy'''
+  replace = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy'''
+
+[[mutation]]
 id = "t836-branch-no-model-ends-run"
 misunderstanding = '''RESIDFIX (kore.k section 5b, rules [t836-branch-no-model-dropped] and [t836-branch-req-no-model-dropped]; DEEPREVIEW K227): a no model the evaluation reaches at a state under section 5b's conditions is taken as the text's, and ends the whole run nomodel. Against the meaning of a split: the state is evaluated under its branch's predicates, so what the evaluation finds holds of the text together with them; two premises over one unnamed value against two apart values exclude each other, so a branch may assume both and have no model while the text has one (kk:t423-unstated-fact-conditional-end (5); kk:t836-written-facts-no-denotation needs the text's own facts). The edit deletes both drop rules and the condNoModel guards on the end rules. Killers: native/controls/c6401-residfix-branch-tie-dropped (gt(2, 0) = true and lt(2, 0) = true assumed together give f(2) the values 1 and 0) and native/controls/c6403-residfix-ctor-premises-exclusive (h(a) = a and h(a) = b, a and b apart): the mutant answers nomodel, a false no model, where each text has models and the end is three conditioned finals. [premise: silent]'''
   [[mutation.edit]]
@@ -10836,7 +11008,7 @@ misunderstanding = '''RESIDFIX (kore.k section 5b, rule [t423-branch-fact-ticket
 [[mutation]]
 id = "acread-hb-term-trailing-top-only"
 expect = "survive"
-misunderstanding = '''ACREAD (K231; kore.k section 9, rule [acread-hb-term]): a hook sentence's right side is read by the place of its \top, as kompile writes it, \and{S}(T, \top{S}()) with \top last, as hbTerm read it before K231; \and(\top, T) is then no value (hNone), so a false sentence so written is kept open and t340's no model is missed. \and is associative and commutative and \top{S} its unit, so both orders denote T and the text states one theory. Killers by meaning: c6800-acread-t340-bitrange-ground-false-ac and c6801-acread-t340-keq-ground-false-ac, lane SPECVAL's ac variants of c4682 and c4685, which answer nomodel(kk:t340-hook-eq-values) where the mutant answers done with one final. Why it survives, by argument: both texts have no model, so the mutant's value is vacuously sound (T3) and their P3_BESIDE documents accept done(_) (expect.ts's ACCEPTED_ANSWERS); a determinacy defect that changes no answer's soundness is not killable by value under kink's ruling of RULED documents. The same holds of the other ACREAD readers: rhsNothing (c6802's mutant answers the KK-EQ-NO-MODEL ticket its document accepts) and plLemma (c6803's mutant keeps the library lemmas and exceeds kink's work budget, an unknown, not a kill). Measured (K231, the k-rust-residfix kink-flow build: run --only acread-hb-term-trailing-top-only --full on c6800, c6801, c4682 and c4685): undecided-on-selection, every mutant run refused by k-rust's watch at KK-KRUST-L3-NOJUNK-COVERAGE (the originals' too), so no program judged it; an earlier edit at conjNoTop's [acread-drop-top] measured the same on all four controls and their originals, c6803's mutant past the 4x work budget. Killers by pair (METAGATE, a8's ruling of 2026-12-12, K-DET): FLOW.toml's [[same_theory]] pairs c6800 with c4682 and c6801 with c4685 (and c6802 with c4464, c6803 with c4608); kink-flow kills the mutant, class K-DET, where a pair that agrees at the baseline answers differently under it, as c6800 (done) and c4682 (nomodel) would. Measured (METAGATE, kink-flow of the metagate branch: run --only this --full on the eight members): the four pairs agree at the baseline (nomodel, nomodel, nomodel, finals), and the row stays undecided-on-selection, every pair undecided: k-rust's watch still refuses every mutant run at KK-KRUST-L3-NOJUNK-COVERAGE, so no member has a mutant answer. The watch refuses the mutant's runs, not the baselines', of every member; a control mutation (t201-hook-eq-int-bitrange-unread) is refused the same way on all eight. Unverified cause: kink-patch withdraws claims from every mutant (64 total claims here), and NJCOV refuses where a symbol no evaluation computes meets a covering no-junk sentence. Reopen condition: a mutant run of these programs the watch does not refuse (then the pairs judge it), a text with a model whose answer an ACREAD reader decides, or a kink rule that judges a P3_BESIDE document against its baseline's nomodel.'''
+misunderstanding = '''ACREAD (K231; kore.k section 9, rule [acread-hb-term]): a hook sentence's right side is read by the place of its \top, as kompile writes it, \and{S}(T, \top{S}()) with \top last, as hbTerm read it before K231; \and(\top, T) is then no value (hNone), so a false sentence so written is kept open and t340's no model is missed. \and is associative and commutative and \top{S} its unit, so both orders denote T and the text states one theory. Killers by meaning: c6800-acread-t340-bitrange-ground-false-ac and c6801-acread-t340-keq-ground-false-ac, lane SPECVAL's ac variants of c4682 and c4685, which answer nomodel(kk:t340-hook-eq-values) where the mutant answers done with one final. Why it survives, by argument: both texts have no model, so the mutant's value is vacuously sound (T3) and their P3_BESIDE documents accept done(_) (expect.ts's ACCEPTED_ANSWERS); a determinacy defect that changes no answer's soundness is not killable by value under kink's ruling of RULED documents. The same holds of the other ACREAD readers: rhsNothing (c6802's mutant answers the KK-EQ-NO-MODEL ticket its document accepts) and plLemma (c6803's mutant agrees with its baseline). Measured (WATCHFIX3, kink-flow built at c05bba5665: run --only acread-hb-term-trailing-top-only --full on c6800, c6801, c6802, c6803, c4682, c4685, c4464 and c4608): not killed on the selection. c6800 and c6801 distinguish (the baseline's nomodel(kk:t340-hook-eq-values) against the mutant's done), which their ruled-beside P3_BESIDE documents do not count; the other six agree, c6803 among them. No run is refused or unknown. K231's measurement (every mutant run refused by k-rust's watch at KK-KRUST-L3-NOJUNK-COVERAGE, c6803's mutant past the 4x work budget) is superseded: the watch read the deferred atom Defined(iteAll ..) of an operand andThenBool discards (WATCHFIX (a)); the atom was then decided (WATCHFIX (b)), and the andBool reading noted on it before its decision, which left c4464 and c6802 at short-circuit-reading, is withdrawn once it is decided (WATCHFIX3). Reopen condition: a text with a model whose answer an ACREAD reader decides, or a kink rule that judges a P3_BESIDE document against its baseline's nomodel.'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [acread-hb-term]: hbTerm(At, Sy, Rho, \and { S:KoreSort } ( Ps:KorePatterns )) => hbTerm(At, Sy, Rho, oneConj(\and { S } ( Ps )))

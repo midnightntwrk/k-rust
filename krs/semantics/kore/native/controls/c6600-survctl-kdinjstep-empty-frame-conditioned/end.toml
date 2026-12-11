@@ -1,7 +1,7 @@
 # The end the native kore.k must give the control c6600-survctl-kdinjstep-empty-frame-conditioned
 # (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
 # entries' rulings. Written by hand (lane SURVCTL, the mutation kdinjstep-frames-off-path, whose
-# c6301 end is a ticket); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# c6301 end was then a ticket); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
 # it from this file.
 module = "N1C-KDINJSTEP-EMPTY-FRAME-CONDITIONED"
 argument = '''
@@ -44,8 +44,9 @@ end is open on them; under the registry's decided defaults the end is the list a
 What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
 as if h were one way, steps s to e(elem(2)) alone and answers {d}, M1's finals, false in M2 where
 e(unit) is final too (a T3 defect). The frame is what the edit kdinjstep-frames-off-path leaves
-unwalked. Unlike c6301, whose finals vary over every list and so have no end of SCHEMA 2.3's shape,
-the second rewrite folds every non-empty frame into d, so the end here is a written finals list.
+unwalked. Unlike c6301, whose finals vary over every list and so are written as one final bound by \exists over
+the frame (SCHEMA 2.3, a8 2026-12-12, ENDFIX), the second rewrite folds every non-empty frame into d, so
+the end here is a finals list with no binder around a final.
 '''
 
 [[end]]

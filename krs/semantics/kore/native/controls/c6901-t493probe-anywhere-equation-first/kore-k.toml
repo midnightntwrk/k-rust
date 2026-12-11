@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6901-t493probe-anywhere-equation-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6303-survkill-t493-anywhere-top-first's kind of anywhere symbol, k : S -> S
+#   carrying anywhere{}(), functional{}() and injective{}() (neither function nor constructor), its
+#   functional axiom written, S's no junk listing k; constructors a and b of S, written apart, and g : S, S
+#   -> T and done of T with their facts. k's one anywhere sentence, with the axiom attribute anywhere{}()
+#   and no simplification attribute: \implies(premise X0 in a, \and(\equals(k(X0), k(b)), \ceil(a))). The
+#   rewrite g(X, X) => done. The start is g(k(a), k(b)).
+#   What the sentence states. An axiom holds at every valuation; at X0 := a the premise holds, so the
+#   conclusion does, and a conjunction holds only where each operand does: k(a) = k(b) and \ceil(a), the
+#   latter true in every model already (a has one value). So in every model of the written sentences k(a)
+#   and k(b) are one element.
+#   k's injectivity. The sentence is an anywhere equation as kk:t493-injective-attribute-alone's statement
+#   defines one (an \and of which some conjunct is the \equals, under one \implies premise; here the
+#   first, which the statement before its amendment of 2026-12-12 also read), k heads both
+#   sides (the right side read up to \and(_, \top)), and k carries anywhere{}(): rule 5's pattern (b). So
+#   under the default injectivity-unless-equated the attribute states nothing of k, and the sentences
+#   alone say which k-terms share an element. kk:t818-kore-anywhere-apart's congruence-apart relates
+#   k(a) to k(b) through this equation's instance, so it states no apartness of them either. The text has
+#   a model: the term algebra over a, b, g, done with k(a) and k(b) identified.
+#   The run. In every model k(a) and k(b) are one element v, so g(k(a), k(b)) is g(v, v), which g(X, X)
+#   meets (kk:t17-nonlinear), and the start steps to done; done is headed by a constructor no rule's left
+#   side meets, so it is final (kk:t06-final-configuration): {done}.
+#   The strict end. The list {done} holds in every model of the written sentences alone, so every reading
+#   of every point keeps it (a reading only narrows the models; under t493's injectivity-axiom the text
+#   has none, where any list holds vacuously). So the strict end is {done} too.
+#   What this control tells, beside c6900. The two texts differ only in the order of the \and's operands,
+#   which no model tells apart. Under the statement before its amendment this one marked k (pattern (b))
+#   and c6900's did not; as amended (k-rust-a8, 2026-12-12, from this pair) both mark k and both end
+#   {done}.
+
+[inputs]
+DEF = { "$file" = "c6901-t493probe-anywhere-equation-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6901-T493PROBE-ANYWHERE-EQUATION-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

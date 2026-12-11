@@ -3564,8 +3564,11 @@ export class KoreDefinition {
  * `bottom` (`\bottom` at the end's sort), `disjunction` (an `\or` at the end's sort),
  * `notTermOrConjunction`, `conjunctionSort` (an `\and` at another sort, given as `found`),
  * `noState`, `severalStates` (term operands at `first` and `operand`), `notCondition` (an
- * operand neither a term nor a condition) and `conditionSort` (a condition at another sort).
- * `operand` is the operand's position in the final's `\and`, from 0, where the kind names one.
+ * operand neither a term nor a condition), `conditionSort` (a condition at another sort),
+ * `binderSort` (a binder of the final's `\exists` prefix at another sort, given as `found`),
+ * and `binderNotInState` (a prefix binder whose variable the state, the final's term part, does
+ * not read: a variable a condition alone reads is bound inside its `\ceil`). `operand` is the operand's position in the final's `\and` (under its prefix), from 0,
+ * where the kind names one.
  */
 export interface KoreEndShapeViolation {
   index: number
@@ -3578,6 +3581,8 @@ export interface KoreEndShapeViolation {
     | 'severalStates'
     | 'notCondition'
     | 'conditionSort'
+    | 'binderSort'
+    | 'binderNotInState'
   operand: number | null
   first: number | null
   found: KoreSort | null
@@ -3588,7 +3593,9 @@ export interface KoreEndShapeViolation {
  * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
  * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
  * conditions, each a predicate at `sort` or `\not{sort}` of a term or of `\exists{sort}` binders
- * over a term, classified by kind, never by position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * over a term, classified by kind, never by position; or either of those under `\exists{sort}`
+ * binders, each binding a variable the state reads (a8, 2026-12-12, ENDFIX and ENDFIX2: the union
+ * over the binders' valuations; a variable a condition alone reads is bound inside its `\ceil`). Only the sorts a connective or predicate writes are compared; whether the end is
  * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
  * Throws where a final is no pattern or `sort` no sort.
  */

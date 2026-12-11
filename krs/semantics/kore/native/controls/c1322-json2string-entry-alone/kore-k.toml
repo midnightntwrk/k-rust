@@ -42,6 +42,7 @@
 #   an element the interpretation gives or none, does a reader that gives it none leave go final, {go}.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   Pending (Q23SWEEP2, a8 2026-12-12). By BLIND-2's eight and Q23 (a) (../SCHEMA.md 2.3, "Naming alone parts nothing"), kk:t795-json2string-non-json-term's readings here only name the value of the application, so t795 parts no end, and the strict end is the conditioned list on the rule's \ceil premise: the end held where that premise holds, and none where it does not. That list exists in no text to parse and print, and no binding capability builds it from the rule's parts; it is not written by hand. So the strict end stays open on t795 beside the [default_end] until the binding can build the conditioned list (a missing capability, recorded here as pending).
 
 [inputs]
 DEF = { "$file" = "c1322-json2string-entry-alone.kore" }

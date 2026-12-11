@@ -52,6 +52,7 @@
 #   KK-WAVE0-S2-MINT-WIDTH, and a ticket is never an end. The end tells the mutants
 #   t800-by-nat-taken (taken, nat writes 8, the literal's width: {c(5)}) and t800-rest-taken (taken, the
 #   marks part and write no width: {c(5)}) from by-name.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12). c carries no attribute and its one-value sentence \exists Val. Val = c(K1) is written, so c(5) is one element in every model under every reading of kk:t400-ctor-functional, and t400 parts no end under by-nat either: there the end is {c(5)} (BLIND-2; the T400 criterion applies to unowed controls too). The strict end is open on t800, t815 and t829 alone, as T400TAIL (1b) recorded; what the paragraphs above say of t400 parting the end under by-nat, of its at-least-one and of an open set of four is superseded.
 
 [inputs]
 DEF = { "$file" = "c1589-mintwidth-t800-name-parts-nat.kore" }
