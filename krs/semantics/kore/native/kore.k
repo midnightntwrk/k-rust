@@ -18225,7 +18225,7 @@ module KORE-NATIVE
   // conjuncts other than \top gives one value for every order and nesting: \in(X, \and(\top, T)) is
   // read as \in(X, \and(T, \top)), and \and(A, B, \top) as \and(A, \and(B, \top)). Before, the rule
   // read two operands only, with the second no \top, so \and(\top, T) gave hNone where \and(T, \top)
-  // was decided (mutation hookkept-in-and-binary-only). One conjunct is read as itself (oneConj); an
+  // was decided (mutation hookkept-in-and-operands-as-written). One conjunct is read as itself (oneConj); an
   // \and of \top alone is left to hbTerm, as before.
   syntax HVal ::= hbInAt(Map, Map, Map, HVal, KorePattern) [function, total, symbol(hbInAt)]   // attributes, symbols, the valuation, X's value, the set
                 | hbInAll(Map, Map, Map, HVal, List)      [function, total, symbol(hbInAll)]  // .., the set's conjuncts other than \top, two or more

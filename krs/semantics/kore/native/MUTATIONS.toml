@@ -9496,19 +9496,14 @@ misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\to
     requires false andBool `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
 
 [[mutation]]
-id = "hookkept-in-and-binary-only"
-misunderstanding = '''ACREAD2 (kore.k section 17, rule [hookkept-in-and]; V-K231 finding 2; K-DET): the set of a premise conjunct \in(X, \and(..)) is read as two operands with the second no \top, so \in(X, \and(\top, T)) gives no value where \in(X, \and(T, \top)), the same set, is decided, and \and(A, B, \top) none where \and(A, \and(B, \top)) is (kore.k before ACREAD2). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the two texts state one theory (DECISIONS.md, K-DET). The edit puts the binary rule back. Killer: none measured; the reordered twin's answer under the mutant is a ticket or no value where the kompile order is decided (reads less), so a value killer is owed. [premise: defaults]'''
+id = "hookkept-in-and-operands-as-written"
+misunderstanding = '''ACREAD2 (kore.k section 17, rule [hookkept-in-and]; V-K231 finding 2; K-DET): the set of a premise conjunct \in(X, \and(..)) of two or more conjuncts other than \top is read by its operands as written, \top and nesting kept, so \in(X, \and(A, B, \top)) gives no value (\top read alone is no element) where \in(X, \and(A, B)), the same set, is decided (kore.k before ACREAD2 read two operands only and \and(\top, T) as no value; the rule's other half, one conjunct read as itself, is a second rule this edit leaves). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the texts state one theory (DECISIONS.md, K-DET). The edit folds over the written operands instead of conjNoTop. Killer: none measured; under the mutant the \top-padded twin reads less (no value where the other is decided), so a value killer is owed. [premise: hooks, ml-meaning]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [hookkept-in-and]: hbInAt(At, Sy, Rho, V, \and { S:KoreSort } ( Ps:KorePatterns ))
-    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
-    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2
-  rule hbInAt(At, Sy, Rho, V, \and { S:KoreSort } ( Ps:KorePatterns ))
-    => hbInAt(At, Sy, Rho, V, oneConj(\and { S } ( Ps )))
-    requires oneConjOk(\and { S } ( Ps ))'''
-  replace = '''  rule [hookkept-in-and]: hbInAt(At, Sy, Rho, V, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
-    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires notBool hbTopP(B)'''
+  find = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+  replace = '''    => hbInAll(At, Sy, Rho, V, patList(Ps))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
 
 [[mutation]]
 id = "hookkept-table-false-form"
