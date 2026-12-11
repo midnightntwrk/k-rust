@@ -3,8 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Lane K224C: the writer's value made a written term's by a sentence at the argument's sort. c5901's
-#   text with nil at () : L, a total function with its one-value sentence, rg at (L, N, N) : L hooked
+#   Lane K224C: the writer's value made a written term's by a sentence at the argument's sort. c5901's text without the KItem no-junk sentence (DEEPREVIEW V-K224C: it sits at KItem, in the component of r's sorts, and would refuse r on its own),
+#   with nil at () : L, a total function with its one-value sentence, rg at (L, N, N) : L hooked
 #   LIST.range, and the equation \equals{SortL{}, R}(nil(), rg(el(Y:SortKItem{}), 1, 0)), which kore.k
 #   reads as nil's definition (readAxiom: nil is a function with no hook). The start is r(mk(0, k(0))),
 #   and no rewrite axiom is written.
@@ -16,10 +16,11 @@
 #   unwritable(SortL{}, kk:t356-list-off-range (1)), which main and K224B answer (no sentence applies r
 #   or sits at r's result sort), is false: SCHEMA.md 2.3's unwritable end claims that no finals pattern
 #   can be written, and r(nil()) is one (OBLIGATIONS.md T3).
-#   What this control tells. keepsStop reads the head's argument sorts beside its result sort (kore.k
-#   section 7, rule [k224c-kept-arg-sorts]): the equation sits at L, r's argument sort, where the
-#   unwritten value lies. The mutation k224c-kept-arg-sorts-unread reads the result sort alone, and this
-#   control kills it. The value is owed, under an expectation waiver in FLOW.toml.
+#   What this control tells. keepsStop reads every sentence with a sort in the connected component of
+#   r's sorts (kore.k section 7, rule [k224c-kept-component]): nil's equation sits at L, r's argument
+#   sort, where the unwritten value lies, and kore.k reads it (readAxiom). The mutations
+#   k224c-kept-read-aside (the read sentences skipped) and k224c-kept-sorts-unread are killed by this
+#   control. The value is owed, under an expectation waiver in FLOW.toml.
 
 [inputs]
 DEF = { "$file" = "c6284-k224c-argument-sort-equated-under-head.kore" }

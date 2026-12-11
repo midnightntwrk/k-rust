@@ -3,7 +3,7 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-D, measured): c6269's text with its equation
+#   Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-D, measured): c6269's text (DEEPREVIEW V-K224C: r, its three sentences and the KItem no-junk sentence are left out, so that no sentence but the one this control is about refuses c), with its equation
 #   written the other way round, \equals{SortT{}, R}(a(), c(X:SortL{})). The start is c(mk(0, k(0))),
 #   and no rewrite axiom is written.
 #   The value. mk(0, k(0)) is the empty list, one element of L in every model (kk:t356-list-off-range

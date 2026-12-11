@@ -14568,7 +14568,7 @@ module KORE-NATIVE
   // constructor equation c(X) = a, where the end is a's element, holding no ε), no equation
   // (cxEqs), no unit law (unitOf: c(V, e()) is V), and no sentence, read or not, that applies F or
   // holds a sort of the sort graph's component of F's sorts, other than a fact or a no-junk sentence
-  // listing F (keptBears, K224C below: K224B's proxies missed c(X) = a written as a = c(X), and
+  // listing F and every other symbol of its sort (keptBears, K224D's keptNjWhole; K224C below: K224B's proxies missed c(X) = a written as a = c(X), and
   // X = a at c's sort; K224C's first version missed X = q at h's sort Q), since kore.k does not
   // tell what such a sentence states of F(..).
   // Then F(V1, .., ε, .., Vn) is one element whose argument is
@@ -14597,7 +14597,7 @@ module KORE-NATIVE
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
        andBool keptDeclared(cxSy(Cx), F)
-       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
+       andBool notBool keptBears(keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
   // K224C (DEEPREVIEW V-K224B, V-K224C; k-rust-a8's ruling of 2026-12-12): the sentences that may
   // make F(V1, .., ε, .., Vn) another term's element. The end holds ε only where no model makes
@@ -14613,13 +14613,33 @@ module KORE-NATIVE
   //       - a one-value sentence of a symbol (also at sort arguments);
   //       - an apartness \not(\and(G(..), H(..)));
   //       - a one-way sentence.
-  //     Also set aside is a no-junk sentence that lists F (njAt, njLists; k-rust-a8's CTORPREM3
-  //     ruling). The facts hold together in the free term model: each symbol is interpreted as the
-  //     term constructor, one-valued and one-to-one, with distinct heads apart. There F(.., ε, ..) is
-  //     a term no other term equals.
-  //     A no-junk sentence listing F holds there where F and the listed generators are every symbol
-  //     of S. Where another symbol of S is not listed, that symbol's terms must be identified with
-  //     listed ones; this argument does not cover that case (reported to k-rust-a8, not decided here).
+  //     Also set aside is a no-junk sentence \or{S}(..) that lists F (njAt, njLists; k-rust-a8's
+  //     CTORPREM3 ruling) and every other source of S's elements (keptNjWhole, K224D below). The
+  //     facts hold together in the free term model: each symbol is interpreted as the term
+  //     constructor, one-valued and one-to-one, with distinct heads apart. There F(.., ε, ..) is a
+  //     term no other term equals.
+  //   - K224D (k-rust-a8's ruling of 2026-12-12 on K224C's caveat): a no-junk sentence holds in that
+  //     model only where every element of S there is a listed generator's term. Where some symbol
+  //     of S is not listed, its terms are elements of S the sentence must identify with listed
+  //     ones, and that identification, beside one-way facts and finite sorts, can force F(.., ε, ..)
+  //     to be a written term's element. So the sentence is set aside only where (keptNjWhole):
+  //       - every declared symbol with result S is listed (njNoOther over symIds: the ruling's
+  //         test). njNoOther also asks it of a parametric symbol whose result is a sort variable
+  //         other than inj, whose instance at S is a symbol at S; a parametric symbol is never
+  //         listed whole (NJINST), so such a declaration makes the sentence bear;
+  //       - no hook fixes S's carrier (finPlainSort): a hooked sort's domain values are elements no
+  //         symbol lists;
+  //       - no written subsort pair is below S (sortHasBelow): an injected element is one no
+  //         symbol of result S lists;
+  //       - no sentence of the scope and no step term applies an injection into S at all
+  //         (njMcInjAll with no generator passed over): inj{X, S} applied off the written pairs is
+  //         a symbol at S all the same (the reading of rule [latent5b-nojunk-inj-off-relation]).
+  //     The last three go beyond the ruling's letter, which names declared symbols of no sort
+  //     parameter; each refuses more only, and each is a source of S's elements in the free model
+  //     that no listed symbol writes. Otherwise the sentence bears like any non-fact sentence at a
+  //     sort of C (control native/controls/c6288: an unlisted b at T, apart from c and a, beside a
+  //     no-junk sentence listing c and a, leaves no model; its twin c6289 lists b and keeps
+  //     unwritable).
   //   - The component (keptSorts). Take the undirected sort graph whose edges join:
   //       - the argument sorts and result sort of every declared symbol of no sort parameter;
   //       - every written subsort pair;
@@ -14642,12 +14662,23 @@ module KORE-NATIVE
   // sentences applying F (K224B-E). cxEqs and cxEqualities are still read, as the facts kore.k holds.
   // F must be declared with no sort parameter (keptDeclared). ev reaches an application with no sort
   // argument only, so any other F is refused, not passed.
-  syntax Bool ::= keptBears(List, KoreSymbolId, Set)                    [function, total, symbol(keptBears)]   // cxSens, F, the component
+  // K224D: the no-junk sentences that are set aside (keptWhole) are found once, before the scan,
+  // and the scan carries their List, not the Ctx: the facts' first Set is a concatenation whose
+  // definedness k-rust leaves undecided, and the scan's orElseBool would carry it in the operand it
+  // skips.
+  syntax Bool ::= keptBears(List, List, KoreSymbolId, Set)              [function, total, symbol(keptBears)]   // keptWhole, cxSens left, F, the component
                 | keptOne(Bool, SenInfo, KoreSymbolId, Set)             [function, total, symbol(keptOne)]     // set aside by form, its info, F, the component
-                | keptForm(KorePattern, KoreSymbolId)                   [function, total, symbol(keptForm)]
+                | keptForm(List, KorePattern, KoreSymbolId)             [function, total, symbol(keptForm)]     // keptWhole, the sentence, F
+                | keptNjWhole(Map, Map, List, KorePattern)              [function, total, symbol(keptNjWhole)]  // attributes, symbols, the scope's sentences and step terms, the sentence
+                | keptHasBelow(List, KoreSort)                          [function, total, symbol(keptHasBelow)] // the written pairs, S
+                | keptWholeOne(Bool, Map, Map, List, KorePattern)       [function, total, symbol(keptWholeOne)] // njAt and njLists, then as keptNjWhole
                 | isTopSen(KorePattern)                                 [function, total, symbol(isTopSen)]
                 | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
                 | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
+  syntax List ::= keptSenPats(List)                                     [function, total, symbol(keptSenPats)]
+                | keptWhole(Map, Map, List, KoreSymbolId)               [function, total, symbol(keptWhole)]      // attributes, symbols, cxSens, F
+                | keptWholeIn(Map, Map, List, List, KoreSymbolId)       [function, total, symbol(keptWholeIn)]    // .., the scope's sentences and step terms, the sentences left, F
+                | keptWholeAdd(Bool, KorePattern, List)                 [function, total, symbol(keptWholeAdd)]
   syntax Set  ::= keptSorts(Map, Map, List, KoreSymbolId)               [function, total, symbol(keptSorts)]   // attributes, symbols, cxSens, F
                 | keptSeed(KItem)                                       [function, total, symbol(keptSeed)]
                 | keptGrow(List, Set)                                   [function, total, symbol(keptGrow)]
@@ -14657,14 +14688,39 @@ module KORE-NATIVE
   syntax List ::= symEdges(List)                                        [function, total, symbol(symEdges)]
                 | pairEdges(List)                                       [function, total, symbol(pairEdges)]
                 | senEdges(List)                                        [function, total, symbol(senEdges)]
-  rule keptBears(.List, _, _) => false
-  rule keptBears(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
-    => keptOne(keptForm(P, F), I, F, Ts) orElseBool keptBears(L, F, Ts)
-  rule [k224c-kept-read-bears]: keptBears(ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
-    => keptBears(L, F, Ts) orElseBool keptOne(keptForm(P, F), I, F, Ts)
-  rule keptBears(ListItem(_) L, F:KoreSymbolId, Ts) => keptBears(L, F, Ts) [owise]
-  rule [k224c-kept-fact-aside]: keptForm(P:KorePattern, F:KoreSymbolId)
-    => factOf(noFacts(), P) =/=K noFacts() orBool isTopSen(P) orBool (njAt(P) andBool njLists(P, F))
+  rule keptBears(_, .List, _, _) => false
+  rule keptBears(Ws, ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptOne(keptForm(Ws, P, F), I, F, Ts) orElseBool keptBears(Ws, L, F, Ts)
+  rule [k224c-kept-read-bears]: keptBears(Ws, ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBears(Ws, L, F, Ts) orElseBool keptOne(keptForm(Ws, P, F), I, F, Ts)
+  rule keptBears(Ws, ListItem(_) L, F:KoreSymbolId, Ts) => keptBears(Ws, L, F, Ts) [owise]
+  rule [k224c-kept-fact-aside]: keptForm(Ws, P:KorePattern, _:KoreSymbolId)
+    => factOf(noFacts(), P) =/=K noFacts() orBool isTopSen(P) orBool P in Ws
+  // K224D: the no-junk sentences of the scope that list F (njAt, njLists) and every other source of
+  // their sort's elements (keptNjWhole). The scope's sentences and the step terms are walked for an
+  // injection into S once per no-junk sentence listing F, at an unwritable end alone.
+  rule keptWhole(At, Sy, Us, F:KoreSymbolId) => keptWholeIn(At, Sy, keptSenPats(Us) stepTermsIn(At), keptSenPats(Us), F)
+  rule keptWholeIn(_, _, _, .List, _) => .List
+  rule keptWholeIn(At, Sy, Ps, ListItem(P:KorePattern) L, F:KoreSymbolId)
+    => keptWholeAdd(keptWholeOne(njAt(P) andBool njLists(P, F), At, Sy, Ps, P), P, keptWholeIn(At, Sy, Ps, L, F))
+  rule keptWholeIn(At, Sy, Ps, ListItem(_) L, F:KoreSymbolId) => keptWholeIn(At, Sy, Ps, L, F) [owise]
+  rule keptWholeOne(false, _, _, _, _) => false
+  rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)
+  rule keptWholeAdd(true, P:KorePattern, Ws) => ListItem(P) Ws
+  rule keptWholeAdd(false, _, Ws) => Ws
+  rule [k224d-kept-nojunk-whole]: keptNjWhole(At, Sy, Ps, \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njNoOther(At, Sy, S, njGens(Ds), symIds(At))
+       andBool finPlainSort(At, S) andBool notBool keptHasBelow(writtenPairs(At), S)
+       andBool notBool njMcInjAll(Sy, S, .Set, Ps)
+  rule keptNjWhole(_, _, _, _) => false [owise]
+  // A written pair A < S (the facts' sortHasBelow(S), read from the written pairs themselves).
+  rule keptHasBelow(.List, _) => false
+  rule keptHasBelow(ListItem(subPair(_, B:KoreSort)) L, S:KoreSort) => B ==K S orBool keptHasBelow(L, S)
+  rule keptHasBelow(ListItem(_) L, S:KoreSort) => keptHasBelow(L, S) [owise]
+  rule keptSenPats(.List) => .List
+  rule keptSenPats(ListItem(unreadSen(_, P:KorePattern, _, _)) L) => ListItem(P) keptSenPats(L)
+  rule keptSenPats(ListItem(readSen(P:KorePattern, _)) L) => ListItem(P) keptSenPats(L)
+  rule keptSenPats(ListItem(_) L) => keptSenPats(L) [owise]
   rule isTopSen(\top { _:KoreSort } ( )) => true
   rule isTopSen(_) => false [owise]
   rule keptOne(true, _, _, _) => false

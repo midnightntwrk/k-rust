@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6289-k224d-nojunk-every-symbol-listed-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224D: the twin of native/controls/c6288-k224d-nojunk-unlisted-symbol-nomodel, its no-junk
+#   sentence \or{T}(\exists X0:L. c(X0), a, b, \bottom{T}()) listing every symbol of T. The start is
+#   c(mk(0, k(0))), and no rewrite axiom is written.
+#   The value. mk(0, k(0)) is the empty list, one element of L in every model
+#   (kk:t356-list-off-range [ruling.kore] (1)), and c(mk(0, k(0))) one element of T by c's one-value
+#   sentence. The free term model, T the terms c(l) for each list l with a and b, each symbol the term
+#   constructor, satisfies every sentence: the one-value sentences, b apart from a and from each c-term,
+#   and the no-junk sentence, whose generators are every term of T. So the text has a model.
+#   The end. No rewrite axiom is written, and the start holds the empty list, which no term of the
+#   text's symbols writes (no symbol is hooked LIST.unit or LIST.concat; c5901's argument): unwritable
+#   at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3), as at
+#   native/controls/c6287-k224c-projection-free-over-make.
+#   What this control tells. A no-junk sentence that lists F and every other declared symbol of its sort,
+#   at a sort no hook fixes, with nothing below it and no injection into it, is set aside (kore.k
+#   section 7, rule [k224d-kept-nojunk-whole]); the refusal at c6288 rests on b being unlisted alone.
+
+[inputs]
+DEF = { "$file" = "c6289-k224d-nojunk-every-symbol-listed-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

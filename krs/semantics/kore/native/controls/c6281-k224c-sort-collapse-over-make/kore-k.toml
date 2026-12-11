@@ -4,7 +4,7 @@
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-E, measured here): c6269's text with its
+#   Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-E, measured here): c6269's text (DEEPREVIEW V-K224C: r, its three sentences and the KItem no-junk sentence are left out, so that no sentence but the one this control is about refuses c), with its
 #   equation replaced by \equals{SortT{}, R}(X:SortT{}, a()), which applies no c. The start is
 #   c(mk(0, k(0))), and no rewrite axiom is written.
 #   The value. The sentence holds at every valuation, so every element of T is a's element: T is {a} in
