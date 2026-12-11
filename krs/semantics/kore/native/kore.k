@@ -14766,10 +14766,11 @@ module KORE-NATIVE
   //       - A hooked symbol is its hook's operation where kk:t405-hook-attribute (2) gives one at its library
   //         signature (its values lie in the carriers above, or are elements of M's other sorts, as
   //         LIST.get's are; a multi-hooked symbol is so wherever t405 gives one of its hooks; inj is
-  //         the inclusion); every other symbol (hooked off its signature, unhooked but not keptFree, a
+  //         the inclusion); an R2 symbol is the constant function onto one fixed element of its result
+  //         carrier (not empty); every other symbol (hooked off its signature, unhooked but not keptFree, a
   //         parametric one t405 gives nothing) is the empty relation, \bottom at every argument. Each of
   //         these is whatever the entries make it: M needs no fact of it, since every cell of its row
-  //         bears (but R4's one value, which its hook gives).
+  //         bears (but R4's one value, which its hook gives, and R2's, which the constant gives).
   //       M interprets the symbols outside keptFree freely because no fact about them is set aside (every
   //       cell of their rows bears, but keptHookOne's one value, which holds by the hook). Sentences wholly
   //       outside F's component C have a model of their own beside M (no symbol joins the two), so only the
@@ -14803,8 +14804,10 @@ module KORE-NATIVE
   //       inj  aside: as 1w.
   //       ctor aside: as 1w and ap, against every other constructor of S (an R1 one is apart in M; any other
   //            states its own attribute fact and bears by its row).
-  //     Row R2, unhooked, hooked or \dv result sort: bears in every column. (Into a finite carrier the facts
-  //       bound the argument sorts: q1.)
+  //     Row R2, unhooked, hooked or \dv result sort (not parametric, no equation attribute; a8's ruling on K224F):
+  //       1v, fn, tot, dflt  aside: M interprets G as the constant function onto one fixed element of its
+  //            result carrier, which is not empty, so G has one value at every argument tuple.
+  //       1w, ap, nj, inj, ctor  bears. (Into a finite carrier these bound the argument sorts: q1.)
   //     Row R3, unhooked, result sort with a written subsort pair or an applied injection below: bears in every
   //       column. (An injected element is no tree of a symbol of the sort; t399's coherence identifies terms.)
   //     Row R3e, unhooked, plain result, with an equation attribute (assoc, comm, idem, unit, sortInjection,
@@ -14896,6 +14899,8 @@ module KORE-NATIVE
                 | keptFree(Map, Map, List, KoreSymbolId)                [function, total, symbol(keptFree)]       // attributes, symbols, the scope's sentences and step terms, G
                 | keptFreeBy(Bool, Map, Map, List, KItem)               [function, total, symbol(keptFreeBy)]     // no hook and no equation attribute, .., G's declaration
                 | keptFreeAttrs(Map, KoreSymbolId)                      [function, total, symbol(keptFreeAttrs)]
+                | keptOneVal(Map, Map, KoreSymbolId)                    [function, total, symbol(keptOneVal)]     // attributes, symbols, G: a one-value fact at G is aside (rows R2 and R4)
+                | keptConstBy(Bool, Map, KItem)                         [function, total, symbol(keptConstBy)]
                 | keptPlain(Map, Map, List, KoreSort)                   [function, total, symbol(keptPlain)]
                 | keptFreeAll(Map, Map, Set, List, Bool)                [function, total, symbol(keptFreeAll)]    // attributes, symbols, keptFree's Set, the symbols it applies, a one-value sentence
                 | keptFreeAllBy(Bool, Map, Map, Set, List, Bool)        [function, total, symbol(keptFreeAllBy)]
@@ -14970,7 +14975,7 @@ module KORE-NATIVE
   rule keptFreeAll(At, Sy, Fs:Set, ListItem(_) L, O:Bool) => keptFreeAll(At, Sy, Fs, L, O) [owise]
   rule keptFreeAllBy(false, _, _, _, _, _) => false
   rule keptFreeAllBy(true, At, Sy, Fs:Set, L, O:Bool) => keptFreeAll(At, Sy, Fs, L, O)
-  rule [k224f-kept-free-at]: keptFreeAt(At, Sy, Fs:Set, G:KoreSymbolId, O:Bool) => G in Fs orBool (O andBool keptHookOne(Sy, At, G))
+  rule [k224f-kept-free-at]: keptFreeAt(At, Sy, Fs:Set, G:KoreSymbolId, O:Bool) => G in Fs orBool (O andBool keptOneVal(At, Sy, G))
   // keptFree, the one predicate (row R1): G is freely interpreted in M, a tree constructor. G carries no
   // hook attribute in any form (presence, symHasNamed: a symbol with two hook attributes that differ,
   // or a hook naming no string, is hooked all the same, though hookOf answers ""; K224E-B), no
@@ -14987,6 +14992,15 @@ module KORE-NATIVE
     => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)
   rule keptFreeBy(true, At, Sy, Ps, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Sy, Ps, R)
   rule keptFreeBy(_, _, _, _, _) => false [owise]
+  // K224F (k-rust-a8's ruling of 2026-12-12 on K224F): a one-value fact (1v, fn, tot, dflt) is aside at
+  // a keptHookOne row (R4) and at an R2 symbol: unhooked, no sort parameter, no equation attribute, its
+  // result sort hooked or with domain values (cycUnhooked false). M interprets an R2 symbol as the
+  // constant function onto one fixed element of its result carrier, which is not empty, so its one
+  // value holds there; every other R2 cell bears, so no set-aside fact says more of it.
+  rule [k224f-kept-one-val]: keptOneVal(At, Sy, G:KoreSymbolId)
+    => keptHookOne(Sy, At, G) orBool keptConstBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy:Map [ G ] orDefault G)
+  rule keptConstBy(true, At, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => notBool cycUnhooked(At, R)
+  rule keptConstBy(_, _, _) => false [owise]
   // The attributes that state an equation or a rewriting of G's applications, so that G is no tree
   // constructor (row R3e): assoc, comm, idem and unit (kk:t406's conventions), sortInjection (t399's
   // coherence), overload and symbol-overload (t407), macro, macro-rec, alias and alias-rec.
@@ -15038,7 +15052,7 @@ module KORE-NATIVE
   rule [k224f-kept-attr]: keptAttrStates(At, Sy, Fs:Set, G:KoreSymbolId)
     => keptAttrStatesBy(G in Fs,
                         symHasNamed(At, G, #token("injective", "KoreId")) orBool symHasNamed(At, G, #token("constructor", "KoreId")) orBool notBool keptFreeAttrs(At, G),
-                        notBool keptHookOne(Sy, At, G) andBool (symHasNamed(At, G, #token("functional", "KoreId")) orBool symHasNamed(At, G, #token("total", "KoreId")) orBool notBool fnAttr(At, G)))
+                        notBool keptOneVal(At, Sy, G) andBool (symHasNamed(At, G, #token("functional", "KoreId")) orBool symHasNamed(At, G, #token("total", "KoreId")) orBool notBool fnAttr(At, G)))
   rule keptAttrStatesBy(true, _, _) => false
   rule keptAttrStatesBy(false, M:Bool, O:Bool) => M orBool O
   rule keptHookMeets(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Ts) => keptMeets(keptGroundIn(sortList(As) ListItem(R)), Ts)

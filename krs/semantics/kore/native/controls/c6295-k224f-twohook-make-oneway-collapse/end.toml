@@ -7,7 +7,8 @@ argument = '''
 Lane K224F (DEEPREVIEW V-K224E, K224E-B, its probe q3; k-rust-a8's ruling of 2026-12-12): c6291 with
 mk's one-way sentence moved to mk2, declared at (N, KItem) : L with function{}(), hook{}("LIST.make")
 and hook{}("NOSUCH.hook"). mk stays the writer: go => d(c(mk(0, k(0)))), the start go.
-The value. kk:t405-hook-attribute [ruling.kore] (2) applies the hook convention to a symbol declared
+The value. kk:t405-hook-attribute [ruling.kore] (2) applies (k-rust-a8's ruling of 2026-12-12 on
+K224E-B: a symbol with several hook attributes is interpreted by each known hook it carries) the hook convention to a symbol declared
 with hook{}("H"); mk2 is declared with hook{}("LIST.make") at LIST.make's library signature, so
 mk2(0, v) is the empty list w at every v of KItem (kk:t356-list-off-range [ruling.kore] (1)), and the
 hook NOSUCH.hook, which no text states, adds nothing (t405 (2)). Then, as at c6291, mk2's one-way

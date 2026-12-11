@@ -2775,19 +2775,17 @@ reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueW
 [[waiver]]
 check = "expectation"
 program = "native/controls/c6404-residfix-branch-unwritable/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-COLL-UNWRITTEN\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
-reason = "K227's branch-local unwritable: go steps to r(E) where p(3) = true, E the empty set at T by kk:t503-set-difference-intersection with no symbol hooked SET.unit to write it, and to d where p(3) is not true. So the end under the defaults is one conditioned list in every model whose first final has no writing (end.toml's argument). SCHEMA 2.3 has no end kind for it: unwritable is unconditioned, and the models where p(3) is not true refute it. end.toml records the most exact true forms: the strict end open on t397, t400 and t493 (the count), and a default end, a finals list with r1's sdiff application unevaluated. kore.k reaches unwritable(SortT{}, t503) under the branch's predicate and answers the ticket (rule t423-branch-fact-ticket). The waiver closes on K229: a conditioned-unwritable end kind in SCHEMA and kore.k. Since K224F (a8's ruling of 2026-12-12 after V-K224E) p, an unhooked symbol into BOOL.Bool's carrier, is no keptFree symbol (kore.k section 7, the matrix's row R2), so its functional{}() and total{}() bear in r's component, keepsStop(r) fails, and kore.k answers the writer's ticket KK-WAVE0-S2-COLL-UNWRITTEN before the branch (measured, kink-flow run --baselines-only, K224F): sound, it claims nothing."
+ticket = "KK-EQ-SILENT"
+reason = "K227's branch-local unwritable: go steps to r(E) where p(3) = true, E the empty set at T by kk:t503-set-difference-intersection with no symbol hooked SET.unit to write it, and to d where p(3) is not true. So the end under the defaults is one conditioned list in every model whose first final has no writing (end.toml's argument). SCHEMA 2.3 has no end kind for it: unwritable is unconditioned, and the models where p(3) is not true refute it. end.toml records the most exact true forms: the strict end open on t397, t400 and t493 (the count), and a default end, a finals list with r1's sdiff application unevaluated. kore.k reaches unwritable(SortT{}, t503) under the branch's predicate and answers the ticket (rule t423-branch-fact-ticket). The waiver closes on K229: a conditioned-unwritable end kind in SCHEMA and kore.k. K224F keeps it: p's functional{}() and total{}() are one-value facts at a row R2 symbol, aside (kore.k section 7; a8's ruling on K224F)."
 
 # Mutation t423-branch-fact-ticket-unread had a mutation waiver here at KK-EQ-SILENT (RESIDFIX2), while
 # c6404's recorded end was the ticket and kink left the program unknown. With the expectation waiver
 # above, c6404's baseline reaches what the waiver states, and the mutant's unwritable(SortT{}, t503)
 # does not meet the ruling, the default end. So c6404 kills it as a waived program (kink-flow
 # README.md, "A waived program's kill"; kink-flow run --full --program c6404, RESIDLAND: killed), and
-# the mutation waiver is gone. Since K224F c6404 answers the writer's ticket before the branch (p is a
-# row R2 symbol, kore.k section 7), and the mutation is not killed on K224F's targeted selection: open,
-# reported to a8 (R2's one-value cell).
+# the mutation waiver is gone.
 
 # ENDFIX (2026-12-12, Q62 (a)): c2507's and c5901's ends are their held starts (no rewrite axiom is
 # written, and the start as written denotes the one final in every model), where they were recorded
