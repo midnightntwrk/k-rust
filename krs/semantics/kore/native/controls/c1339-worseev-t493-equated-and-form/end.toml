@@ -98,7 +98,7 @@ so c4140 kills it no longer; no killer is known.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t493-injective-attribute-alone"]
 
 [default_end]
 nomodel = ["kk:t493-injective-attribute-alone"]

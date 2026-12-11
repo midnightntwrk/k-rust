@@ -29,11 +29,11 @@ The strict end is open on t493 (injectivity-axiom gives {g(k(a), k(b))}) and the
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = [
   '\and{SortT{}}(Lblc{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}())), \exists{SortT{}}(VarAlpha0:SortS{}, Lblg{}(VarAlpha0:SortS{}, VarAlpha0:SortS{})))))',
   '\and{SortT{}}(Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}())), \not{SortT{}}(\exists{SortT{}}(VarAlpha0:SortS{}, Lblg{}(VarAlpha0:SortS{}, VarAlpha0:SortS{}))))',
 ]
-defaults = { injective-attribute-meaning = "injectivity-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { injective-attribute-meaning = "injectivity-unless-equated" }

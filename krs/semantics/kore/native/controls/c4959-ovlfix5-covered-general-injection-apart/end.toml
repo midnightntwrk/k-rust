@@ -28,10 +28,22 @@ What kore.k reaches (main at 1727f5ae43 and since OVLFIX5): the finals of the st
 [t407-overload-equal-injection] (injOvlApart: the family closed, clean and every member read, g of
 result sort Exp). This control pins the covered case of that rule: the chain from Q(inj(k)) to the
 most specific member's P(k) at uncovered arguments, which its comment states.
+The count of fin (K233B, 2026-12-12; native/tools/countopen.ts rule 1b, which this control, owed
+since K233B, was not swept by; as T400SWEEP (4b) at c4950-c4953). Under overload-equal-covered-only r
+applies in some models (above), and its right side fin is then in a final.
+kk:t400-ctor-functional's test selects fin ([ruling.kore] (3)), and no one-value sentence of fin is
+written: fin carries constructor{}() and functional{}() only (the binding's statedFactAxioms reads
+none). So fin's at most one element is stated by t400's one-value or by
+kk:t397-functional-attribute-alone's functional-axiom, and by no other reading: under at-least-one and
+stated-laws-only together fin may denote two elements v1 and v2, and r's step reaches v1 alone in one
+model and both in another, so no list gives the finals in every model (a8's t400 parting test 3(a),
+2026-11-30). fin carries no injective{}(), so kk:t493-injective-attribute-alone is not met. That parting needs overload-equal-covered-only, a reading no default takes, so the
+[default_end] records neither count parameter (DEFREC, as at c4950). The strict end is open on
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional as well.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''top{}(g{}(inj{SortInt{}, SortExp{}}(one{}())))''']

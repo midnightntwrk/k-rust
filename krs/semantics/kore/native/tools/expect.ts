@@ -1095,12 +1095,15 @@ function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: strin
   return { readings: sorted, document };
 }
 
-// A control's end.toml keys: module, argument, end, and optionally module_absent = true and
-// default_end (CONTROL_DEFAULT_END). `readings` outside a block is refused here (END_BLOCKS).
+// A control's end.toml keys: module, argument, end, and optionally module_absent = true,
+// default_end (CONTROL_DEFAULT_END), [[p3]] records (P3_RECORD) and [[count_release]] records
+// (COUNT_RELEASE in native/tools/countopen.ts, which checks them: each names one rewrite axiom of the
+// text with its reason, states no end, and moves no document). `readings` outside a block is refused
+// here (END_BLOCKS).
 function controlKeys(doc: Record<string, unknown>, where: string): void {
-  const keys = Object.keys(doc).filter((k) => k !== "module_absent" && k !== "default_end" && k !== "p3").sort();
+  const keys = Object.keys(doc).filter((k) => k !== "module_absent" && k !== "default_end" && k !== "p3" && k !== "count_release").sort();
   if (JSON.stringify(keys) !== JSON.stringify(["argument", "end", "module"])) {
-    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent, default_end (${CONTROL_DEFAULT_END}) and [[p3]] records (P3_RECORD), found ${JSON.stringify(Object.keys(doc))}`);
+    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent, default_end (${CONTROL_DEFAULT_END}), [[p3]] records (P3_RECORD) and [[count_release]] records (COUNT_RELEASE, countopen.ts), found ${JSON.stringify(Object.keys(doc))}`);
   }
   if (doc.module_absent !== undefined && doc.module_absent !== true) throw new Refusal(`${where}: module_absent is written only as true (${MODULE_ABSENT})`);
   if (doc.module_absent !== undefined && doc.default_end !== undefined) throw new Refusal(`${where}: default_end beside module_absent, whose every end is refused (${MODULE_ABSENT})`);
