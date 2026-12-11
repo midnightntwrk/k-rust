@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1725; inside 979, outside 460, unjudged 286.
+# Programs: 1727; inside 979, outside 462, unjudged 286.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9163,6 +9163,20 @@ verdict = "inside"
 [[program]]
 id = "native/controls/c7321-readord-poly-top-top"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c7322-readord-two-covers-short-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at L3-06-A#1: Lbla, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7323-readord-two-covers-long-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at L3-06-B#1: Lbla, Lblc" },
+]
 
 [[program]]
 id = "native/controls/c740-floatslice-t143-zero-result-sign-defined"

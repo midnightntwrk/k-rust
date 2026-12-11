@@ -1,0 +1,13 @@
+[]
+module L3-06-B
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}(), Lblc{}()) []
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Y:SortS{}) []
+endmodule []

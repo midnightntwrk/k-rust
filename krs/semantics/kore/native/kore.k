@@ -2873,7 +2873,7 @@ module KORE-NATIVE
                 | rhsValsExt(List, KorePattern, List) [function, total, symbol(rhsValsExt)]   // the valuations, Y, its generators
                 | rhsValsOne(Map, KorePattern, List)  [function, total, symbol(rhsValsOne)]
                 | rhsGens(List, Map, KorePattern)     [function, total, symbol(rhsGens)]     // the stated axioms, the symbols, Y
-                | rhsGensIn(List, Map, KoreSort)      [function, total, symbol(rhsGensIn)]
+                | rhsGensIn(List, List, Map, KoreSort, Bool) [function, total, symbol(rhsGensIn)]   // the sentences left, all of them, .., only those whose ci have a written one value
                 | rhsGensOr(List, List)               [function, total, symbol(rhsGensOr)]
                 | rhsConstList(List)                  [function, total, symbol(rhsConstList)]   // the disjuncts' nullary applications
                 | rhsVarsIn(Set, KorePattern, List)   [function, total, symbol(rhsVarsIn)]   // the left side's free variables, a right side, those found so far
@@ -2937,13 +2937,30 @@ module KORE-NATIVE
   // all of them state only successors the axiom states, and none is missed. A sentence carrying
   // simplification{}() is a claim and no sentence of the theory (senInTheory): it says nothing of
   // T's carrier, and taking its disjuncts would drop elements the theory keeps.
-  rule rhsGens(St, Sy, `kore'ElemVar`(_:KoreId, T:KoreSort)) => rhsGensIn(St, Sy, T) requires sortVarsOf(T) ==K .Set
+  // Since any one such sentence reaches the whole carrier, the sentences whose every ci has a
+  // written one-value sentence of the theory (rhsOneVals; \exists V. V = ci in either orientation,
+  // svConstOf) are read first, their ci together: the step then reaches no ci without a value. Only
+  // where no sentence is so are all of them read. Which sentences are so is a property of each, not
+  // of their order (L3-06: \or(a, b) beside \or(a, b, c), c of no stated value, reads a and b in
+  // either order).
+  rule rhsGens(St, Sy, `kore'ElemVar`(_:KoreId, T:KoreSort))
+    => #if rhsGensIn(St, St, Sy, T, true) =/=K .List #then rhsGensIn(St, St, Sy, T, true) #else rhsGensIn(St, St, Sy, T, false) #fi
+    requires sortVarsOf(T) ==K .Set
   rule rhsGens(_, _, _) => .List [owise]
-  rule rhsGensIn(.List, _, _) => .List
-  rule rhsGensIn(ListItem(stated(.KoreSortVars, \or { T2:KoreSort } ( Ps:KorePatterns ), As)) St, Sy, T:KoreSort)
-    => rhsGensOr(#if rhsAllConsts(Sy, T, cbDisjs(Ps)) #then rhsConstList(cbDisjs(Ps)) #else .List #fi, rhsGensIn(St, Sy, T))
+  rule rhsGensIn(.List, _, _, _, _) => .List
+  rule rhsGensIn(ListItem(stated(.KoreSortVars, \or { T2:KoreSort } ( Ps:KorePatterns ), As)) St, All, Sy, T:KoreSort, One:Bool)
+    => rhsGensOr(#if rhsAllConsts(Sy, T, cbDisjs(Ps)) andBool (notBool One orBool rhsOneVals(All, rhsConstList(cbDisjs(Ps))))
+                 #then rhsConstList(cbDisjs(Ps)) #else .List #fi, rhsGensIn(St, All, Sy, T, One))
     requires T2 ==K T andBool senInTheory(As)
-  rule rhsGensIn(ListItem(_) St, Sy, T:KoreSort) => rhsGensIn(St, Sy, T) [owise]
+  rule rhsGensIn(ListItem(_) St, All, Sy, T:KoreSort, One:Bool) => rhsGensIn(St, All, Sy, T, One) [owise]
+  syntax Bool ::= rhsOneVals(List, List)          [function, total, symbol(rhsOneVals)]   // the stated axioms, the constants
+                | rhsOneValIn(List, KoreSymbolId) [function, total, symbol(rhsOneValIn)]
+  rule rhsOneVals(_, .List) => true
+  rule rhsOneVals(St, ListItem(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) Cs) => rhsOneValIn(St, F) andBool rhsOneVals(St, Cs)
+  rule rhsOneVals(_, _) => false [owise]
+  rule rhsOneValIn(.List, _) => false
+  rule rhsOneValIn(ListItem(stated(_, P:KorePattern, As)) St, F:KoreSymbolId) => (senInTheory(As) andBool F in svConstOf(P)) orBool rhsOneValIn(St, F)
+  rule rhsOneValIn(ListItem(_) St, F:KoreSymbolId) => rhsOneValIn(St, F) [owise]
   // the union of two generator lists, each symbol once, the first's order kept
   rule rhsGensOr(.List, Hs) => Hs
   rule rhsGensOr(ListItem(G) Gs, Hs) => ListItem(G) rhsGensOr(Gs, Hs) requires notBool G in Hs
@@ -16863,7 +16880,8 @@ module KORE-NATIVE
   rule onlyValue(_, ListItem(V:KorePattern)) => vals(ListItem(V))
   // Two terms or more (READORD). The bound of function{}() is broken, and the theory has no model
   // there, exactly where some two of the terms each denote one element and are apart (anyApart):
-  // all the terms denote f(Vs)'s one set, and two apart elements are not one. That is a property
+  // each term's element is in f(Vs)'s set (the terms are what the members, or the disjuncts of one
+  // right side, put in it), and a set holding two apart elements has more than one. That is a property
   // of the set of terms, so every pair is read, not the first two written. Where no pair is shown
   // apart, a term without its one value gives its answer over all the terms (termsValuesWhy, the
   // worst by its order), and else each pair's answer (twoValues) is met by worseEv over every
