@@ -254,7 +254,7 @@ type Witness = { program: string; document: string; boundary: string; verdict: s
 // the entry is consistent, and a witness of the point: kore.k's run checks the decided reading (a8,
 // 2026-12-12, "Q23 (a) and N1"). That holds where the decided reading is the unnamed one too (a8,
 // 2026-12-12, Q23FIN): kore.k must still compute that decision, and not name the value. t90 is left out (its finals are a spelling question, Q10),
-// and t207 (hook-carries leaves the text without a model). t290 is in since ENDFIX (a8, 2026-12-12): written-sign
+// and t207 (hook-carries leaves the text without a model). t290 is in since ENDFIX (lane ENDFIX's reading, 2026-12-12, for a8 to confirm): written-sign
 // names which zero a literal of value 0 denotes and rest leaves it unnamed, each a value claim (some), so
 // a list that holds the literal as written holds in every model of each reading; how a strict final spells
 // a zero is that final's question (Q20), not whether the point parts an end (c1767, its one control
