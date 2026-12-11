@@ -1,5 +1,52 @@
 # RECFIX handoff (2026-12-12)
 
+## RECFIX2 status (2026-12-12; branch recfix, main 4eba4f62b0 merged)
+
+Commits: (1) the repair below; (2) countopen.ts --check reads every control (1591 after the merge), and
+its four failures fixed (c114 t493 joins t400; c5600 opens on t397 t400 t493 beside a [default_end]
+of the moved pair; c2181 held start beside [default_end] c(false, true); c402 EXEMPT, flagged for a8);
+(3) triage batches 1-2; (4) batch 3 and this file.
+
+Checks, run after every batch (the tools under /usr/bin/node with the k224 binding; expect.ts with
+--definition /artifacts/targets/k-rust-k219/kore-k-definition, which only feeds TICKET_ROWS):
+expect.ts write then --check (0 differ), countopen.ts --check (0 fail, all controls), bun
+tools/check.ts (PASS), n1met over /artifacts/targets/k-rust-measure/main-327760732a.json (N1 0 unmet
+of 128 throughout; no witness lost; exact strict ends beside a default end 58 -> 62; naming-only
+witnesses through a [default_end] 60 -> 67).
+
+Triage of the Q23 (a) candidates below:
+- changed (11): c2308 c3582 c3652 c4081 c4082 c6210 c993 (t468 leaves [t03, t468], c1126's shape:
+  one rewrite from the start writing the application, governed symbols with no total, functional or
+  written one-value sentence, read through the binding); c1562 c3401 c3403 (t290 at max/min of literal
+  operands -> exact finals, the rule's right side printed through the binding); c930 (t90
+  nan-literal-sign -> exact c(true, true, false, true, sign(NaND)), built through the binding).
+- already changed by RECFIX (1): c1330 c840.
+- unchanged, c2080's shape (a second rule c(X) => d drops the application, so the point is kept):
+  c2310 c4252 c4260 c4263 c4430 c5667.
+- skipped by rule (Q64, out-of-range t90, t790, t207, handoff precedents): c1590 c1591 c1821 c1822
+  c832 c833 c952 c324 c4091 c761 c834 (t90 above-range); c1338 c1781 c3970 c3971 c3972 c3974 c4319
+  c5732 c796 c797 c798 c799 (t790); c4582 c5905 (t207); c509 c1312.
+- unsure, left: c502 c503 (t90 literal-forms points, productions and prose-form: whether a spelling is
+  a literal at all, not a naming of its value); c5643 (rule left side an \and, many KRYPTO hooks).
+- not reached (209), listed by id, not judged:
+c1003 c1004 c1020 c1021 c1022 c1200 c1240 c1241 c1242 c1243 c1244 c1255 c1260 c1275 c1276 c1277
+c1278 c1279 c1280 c1281 c1282 c13 c1313 c1322 c1323 c1335 c1336 c134 c1340 c1345 c1470 c1490 c1491
+c1492 c1532 c1564 c1566 c1582 c1583 c1584 c1588 c1589 c1595 c1610 c1611 c1640 c1641 c1642 c1782
+c1783 c1800 c182 c1880 c203 c205 c2061 c2062 c2063 c207 c2077 c2080 c2105 c2131 c2182 c2200 c24 c243
+c244 c2520 c2521 c2522 c2523 c260 c263 c264 c269 c27 c270 c271 c272 c275 c279 c28 c2939 c2940 c303
+c305 c325 c340 c341 c342 c343 c3481 c3487 c3596 c3599 c360 c361 c362 c3683 c3685 c3686 c3930 c3931
+c3932 c3933 c3934 c3937 c3938 c3939 c4001 c4050 c4051 c4056 c4057 c4093 c4200 c4202 c4203 c421 c4216
+c4240 c4243 c4248 c4249 c4253 c4254 c4255 c4262 c4270 c4271 c4300 c4301 c4308 c4431 c4432 c4521
+c4522 c4523 c4550 c4641 c4643 c4751 c506 c511 c5114 c5115 c5134 c52 c5221 c5342 c542 c543 c544 c5520
+c562 c563 c5653 c5654 c5655 c5656 c5661 c5664 c5665 c5668 c5700 c5701 c5702 c5711 c5712 c5713 c5730
+c5770 c5795 c5801 c5803 c581 c582 c6209 c6211 c6309 c6316 c6317 c6401 c6403 c6501 c6700 c6701 c741
+c742 c750 c751 c754 c756 c757 c762 c770 c790 c792 c793 c794 c804 c805 c806 c810 c811 c821 c822 c980
+Next, in the handoff's order: the t290 rows with t143 beside (c2522 c2523 c4308 c4431 c4550, literal
+operands, t143 stays open), then the computed-zero t290 rows (c1313 c2520 c2521 c4641 c511 c5653
+c5656 c5661), then the rest one by one. scratchpad tools (symdecl.ts, triage.ts, rhsfinals.ts) were
+not committed; triage.ts's table is the quickest way back in (rewrite count, whether each starts at the
+start's head, the right side's function symbols with hook, total, functional and one-value fact).
+
 ## RECFIX2 repair (two breaches of the no-regex-on-KORE rule, redone through the binding)
 
 RECFIX read symbol declarations with grep, and stripped the binding's printed finals with sed. Both
