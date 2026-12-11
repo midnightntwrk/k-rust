@@ -8,7 +8,8 @@
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 #   G with BE and Unsigned declared with the ids and symbol'Kywd' kompile writes for them
 #   (LblbigEndianBytes, LblunsignedBytes; domains.md:2044, 2054); len, get and b2i declared with the
-#   hooks BYTES.length, BYTES.get and BYTES.bytes2int at the sorts K's text states them at, len and b2i
+#   hooks BYTES.length, BYTES.get and BYTES.bytes2int (b2i's order and sign arguments at the plain sorts
+#   SortE{} and SortG{}, not those K's text states it at; below, K099), len and b2i
 #   function and total, get function and not total; constants go and c of (N, N, N, N, N, B); the
 #   one-value axioms of go, every c-term, BE and Unsigned; the apart axiom \not(\and(go, c(X0, ..))); and
 #   the one rewrite axiom go => c(len(X), get(X, 0), get(X, 1), get(X, 2), b2i(Z, BE, Unsigned), Y), X
@@ -51,6 +52,15 @@
 #   is open on kk:t400-ctor-functional. Under one-value, the registry's decided default (parameter
 #   constructor-term-value-count), the end is the finals above, the [default_end] below. This paragraph
 #   is the same in every control T400K3 opens on t400 at a final reached by a step.
+#   The hook at a plain sort (K099, DEEPREVIEW V-C062b-1). The text declares BYTES.bytes2int at (SortB{}, SortE{}, SortG{}) : SortN{}, its order and sign arguments at the plain sorts SortE{} and SortG{}, not the sorts
+#   Endianness and Signedness at which K's text states the hook: kk:t798-hookless-library-sort-recognition [ruling.kore] (4) makes that
+#   signature kk:t207-hook-result-sort (7)'s point. The symbol has one value at each argument (a written one-value
+#   sentence, or its function{}() and total{}() attributes, or functional{}()), so under t207's
+#   rest each application is one element of the declared sort that no sentence names, and under its
+#   decided hook-carries the hook's operation names it. The [default_end] writes that value, so it rests
+#   on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
+#   it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
+#   nothing"; Q23 (a)).
 
 [inputs]
 DEF = { "$file" = "c2085-g11-bytes-dv-read.kore" }

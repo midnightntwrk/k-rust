@@ -16,14 +16,30 @@ the argument of its own sort. (The left law c(e(), K:S) = K:S is not: e is no pa
 there and no entry holds the point, unlike (2)(i), where no form is well sorted and the attribute states
 nothing (native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic,
 native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic).
-The point parts the end. Where the right unit law holds, c(a(), e()) = a(), and go's one successor is a;
-where no law holds, c(a(), e()) is the constructor term itself, a value other than a under the no
-confusion of constructors (kk:t396-ctor-attribute-alone's default), and go's one successor is
-c(a(), e()). No entry rules which, so no catalogue end is stated here.
-The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
-(native/TICKETS.toml, family KK-UNIT): it names that undecided point. A value end, a or c(a(), e()),
-takes a side no entry takes.
+The open fact. Where the right unit law holds, c(a(), e()) = a(), and go's one successor is a; where
+no law holds, c(a(), e()) may be another element, as in the term model, and go's one successor is
+c(a(), e())'s. (Under kk:t396-ctor-attribute-alone's default constructors-unless-equated c, a (2)(ii)
+unit shape, is a law cell, at which the attribute states neither c's injectivity nor c apart from
+another constructor of S: t396 rule 5; a and go are no cells and are apart.) No entry rules which, so
+no list of bare terms is the end.
+The end (K203; ../SCHEMA.md 2.3, "Which list an assignment gives", a8's Q23 (a), as ENTRIES5 applied
+it at native/controls/c5235-unitsub-t100-inj-shape-rewrite-lhs-ticket). Under one-value go's element g
+steps to c(a(), e())'s element ce, its one successor (kk:t02-step-successors). ce is final unless it
+is g, where g steps to itself and nothing is final: the model S = {g, x}, go = g, a = x, T = {u},
+e = u, c(x, u) = g, c(g, u) = x keeps every written sentence, c being a law cell with no apartness
+from go. So the list [\and(c(a(), e()), \not(go()))] denotes the finals in every model: {a} under the
+right unit law, c(a(), e())'s element in the term model, nothing in the loop model. Its guard is
+needed, so it is the most decided list. It is the end, a value, and no ticket: the [default_end]
+below, under t400's one-value. The strict end is open on kk:t400-ctor-functional: t400 (3)'s test
+selects every symbol here, and under at-least-one the written one-value axioms keep only their
+at-least parts, so c(a(), e()) may be several elements and go may step to each. No symbol carries
+functional{}(), so t397 does not reach them. kore.k answers the ticket KK-UNIT-SHAPE (evUnit at
+unitOther), no value where the text fixes one: a precision gap, no wrong value.
 '''
 
 [[end]]
-unsupported = "KK-UNIT-SHAPE"
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblc{}(Lbla{}(), Lble{}()), \not{SortS{}}(Lblgo{}()))']
+defaults = { constructor-term-value-count = "one-value" }

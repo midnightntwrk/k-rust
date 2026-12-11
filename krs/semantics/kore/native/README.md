@@ -1128,14 +1128,15 @@ Every kompiled start and rule side applies `inj{S, SortKItem{}}`, so before PARA
 
 - **The relation, closed.** The subsort relation is the pairs (A, B) for which an axiom of $MODULE's scope, stated or rewrite, carries `subsort{A, B}()`, closed under transitivity (kk:t399-inj-coherence-convention [ruling.kore] (4); kk:t401-inj-ctor-distinct [ruling.kore] (4)). It is computed once with the evaluation's context (`convCtx`, from `groundChecked`): each sort's written supersorts (`supersOf`), then each sort's cone walked once with a Set of the sorts seen (`coneFrom`), held as `subBelow(A, B)` items of the facts' first Set and read by `in` only. Cost is the written pairs times the cones. Section 16's facts are not widened to it.
 - **t401 (1).** At a match of two different heads (section 4), an injection at S', S against a symbol c at no sort argument, either way round, is apart (`apartAt`, rule `t401-inj-ctor-apart`) where the closed relation gives S' < S and not S <= S', and the scope test of t401 [ruling.kore] (4) selects c: a symbol sentence, not hooked, of result S, S not `SortK{}`, with none of t400's excluded attributes (`ctorExcluded`) nor `idem` or `unit` (by name), and named as `c{}()` by no `symbol-overload{}()` attribute's arguments. Any other pair of heads asks `apartWhy` as before. t401 (2), two injections into one sort, is not read yet (`matchOther`'s `ticketInj`).
-- **Mutants** (premise `conventions`): `t401-inj-ctor-unread` (c444), `t401-relation-written-pairs-only` (c445, c448), `t401-overload-unread` (c446 until K175; no killer named since), `t401-idem-unit-in-scope` (c447).
+- **Mutants** (premise `conventions`): `t401-inj-ctor-unread` (c444), `t401-relation-written-pairs-only` (c445, c448), `t401-overload-unread` (c446 until K175; no killer named since), `t401-idem-unit-in-scope` (c447 until K201; c5990 by argument since).
 
 | control | the text | end |
 | --- | --- | --- |
 | `c444-inj-ctor-apart` | S < T written; c, d of T; inj(a) => c, d => c; start inj(a) | {c}: t401 (1) both ways round |
 | `c445-inj-ctor-cycle` | A < B, B < M, M < A written; inj{A,B}(a) => c; start c | `unsupported("KK-WAVE0-L3-UNSTATED")`: B <= A in the closure |
 | `c446-inj-ctor-overload` | c, e of one signature named by `\top{R}() [symbol-overload{}(c, e)]`; inj(a) => e; start c | {c} in default mode: c out of t401's scope, apart from inj(a) by t407's overload-equal at a closed family (K175; the strict end open on t400, t407) |
-| `c447-inj-ctor-idem` | c : T, T -> T with `idem{}()`; inj(a) => d; start c(d, d) | `unsupported("KK-WAVE0-L3-UNSTATED")`: c out of scope |
+| `c447-inj-ctor-idem` | c : T, T -> T with `idem{}()`; inj(a) => d; start c(d, d) | the conditioned list strict (c out of scope); [c(d, d)] in default mode: t406 (5)'s idem law under t400's one-value (K201) |
+| `c5990-injidem-diagonal-at-injection-steps` | c447's text; start c(inj(a), inj(a)) | strict open on t400 (d's at-most part an erratum under at-least-one); [d] in default mode: the idem law gives inj(a), r steps it to d (K201) |
 | `c448-inj-ctor-chain` | A < B, B < M written, A < M not; inj{A,M}(a) => c; start c | {c}: A < M in the closure only |
 
 ## Next

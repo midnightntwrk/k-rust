@@ -69,11 +69,19 @@ each carrying functional{}(), injective{}() and a written one-value axiom; they 
 whatever their count they are of the same three points, so they add no other. The count is asked at the end, where the
 c-term is final (C1); i2b's and b2i's values are the hooks' and need none. No other unsettled entry
 bears.
+The hook at a plain sort (K099, DEEPREVIEW V-R042a-1). The text declares BYTES.int2bytes and BYTES.bytes2int with their order or sign argument at the plain sorts SortE{} and SortG{}, not the sorts
+Endianness and Signedness at which K's text states the hook: kk:t798-hookless-library-sort-recognition [ruling.kore] (4) makes that
+signature kk:t207-hook-result-sort (7)'s point. The symbol has one value at each argument (a written one-value
+sentence, or its function{}() and total{}() attributes, or functional{}()), so under t207's
+rest each application is one element of the declared sort that no sentence names, and under its
+decided hook-carries the hook's operation names it. The [default_end] writes that value, so it rests
+on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
+it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
+nothing"; Q23 (a)).
 '''
-
 [[end]]
 open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { hook-at-declared-sort = "hook-carries", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['''Lblc{}(\dv{SortN{}}("258"), \dv{SortN{}}("513"), \dv{SortN{}}("-32768"), \dv{SortN{}}("128"), \dv{SortN{}}("128"), \dv{SortN{}}("255"), \dv{SortN{}}("-1"), \dv{SortN{}}("-1"), \dv{SortN{}}("128"), \dv{SortN{}}("-128"), \dv{SortN{}}("1"), \dv{SortN{}}("255"), \dv{SortN{}}("-1"), \dv{SortN{}}("18446744073709551616"), \dv{SortN{}}("-2361183241434822606848"), \dv{SortN{}}("-1"))''']

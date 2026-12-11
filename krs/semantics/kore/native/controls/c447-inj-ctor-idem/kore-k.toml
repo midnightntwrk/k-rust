@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c447-inj-ctor-idem.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and a
@@ -12,17 +13,19 @@
 #   injected element of S ([ruling] (3); reason (5)), and the convention adds no sentence that c's
 #   terms and inj{S,T}(a) share no element. No other sentence states that fact.
 #   The end. c has the one-value fact at every argument by kk:t400-ctor-functional's decided default
-#   one-value (its reader's test selects c, and reads no idem), so c(d, d) is one element. Whether r
-#   applies at c(d, d) rests on whether that element is inj{S,T}(a)'s, a fact the text does not state
-#   (kk:t423-unstated-fact-conditional-end's kind). Until L3-COND the end was the missing fact's
-#   interim answer, unsupported("KK-WAVE0-L3-UNSTATED"). A reader that took t400's test for t401's
-#   would take c's terms and inj{S,T}(a) apart and end at {c(d, d)}.
+#   one-value (its reader's test selects c, and reads no idem), so c(d, d) is one element. No sentence
+#   of t401 states whether that element is inj{S,T}(a)'s; t406 (5)'s law does, under one-value (below).
+#   Until L3-COND the end was the missing fact's interim answer, unsupported("KK-WAVE0-L3-UNSTATED"). A
+#   reader that took t400's test for t401's would take c's terms and inj{S,T}(a) apart and end at
+#   {c(d, d)}: under one-value that is the default end too, reached by a wrong route, so c447 does not
+#   tell that reader apart (c5990 does).
 #   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
 #   d, by contrast, is in t401's scope at S < T (a symbol sentence at T with no attribute, named by no
 #   overload), so the convention states that d and inj{S,T}(a) share no element (t401 [ruling.kore]
-#   (6)). Under t400's default one-value, c(d, d), d, a and inj{S,T}(a) are one element each, and the
-#   theory is fixed and does not decide whether c(d, d)'s element is inj{S,T}(a)'s:
-#   kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, whose end (5) is one conditioned list. Write
+#   (6)). With t400's point left open (under its at-least-one, below), the theory does not decide
+#   whether an element of c(d, d) is inj{S,T}(a)'s: kk:t423-unstated-fact-conditional-end (6)(ii)'s
+#   kind, whose end (5) is one conditioned list. Under t400's decided one-value it does (next
+#   paragraph, and the [default_end] below). Write
 #   L for inj{S,T}(a). Where c(d, d)'s element is not L's, no rule applies and c(d, d) is final, W1 of
 #   ../SCHEMA.md 2.3, c(d, d) cut by L. Where it is (W2's predicate, \ceil of the meet of c(d, d) and
 #   L, its operands in A4's order), r steps it to d's element, which is apart from L, so no rule applies
@@ -35,7 +38,11 @@
 #   c(K1, c(K2, K3)) and c(K1, K2) = c(K2, K1)). Under t400's one-value c(d, d) has a value, so its
 #   \ceil holds and the law gives c(d, d) = d; c(d, d)'s element is then d's, apart from L, and the list
 #   above denotes it by its first final and nothing by its second, which is the end of those models.
-#   t400's point does not part the end (k-rust-a8's ruling of 2026-12-04, CONVLAW, by t406 [ruling.kore]
+#   So under t400's decided one-value the theory fixes the finals exactly: the start is d's one element,
+#   apart from L, r applies nowhere, and the end is [c(d, d)] (equivalently [d]), with no condition. The
+#   conditioned list holds there as well, but it is less decided (../SCHEMA.md 2.3, "Which list an
+#   assignment gives"), so [c(d, d)] is the [default_end] below, beside the exact strict list
+#   (EXACT_STRICT_DEFAULT; K201, DEEPREVIEW V-C059b-1). t400's point does not part the end (k-rust-a8's ruling of 2026-12-04, CONVLAW, by t406 [ruling.kore]
 #   (5) and kk:t400-ctor-functional). Under at-least-one the at-most part of d's one-value axiom is set
 #   aside, so d may be two elements, say d = {1, 2}, and c's terms have at least one element at every
 #   argument: c(1, 1) and c(2, 2) have values, so (5)'s law gives c(1, 1) = 1 and c(2, 2) = 2. Both are
@@ -43,7 +50,8 @@
 #   an element of c(d, d) meeting L steps to (r's successor is d's), it is already in c(d, d) cut by L,
 #   and final there (no rule applies outside L). So in every model of either reading the finals are
 #   c(d, d) cut by L: the first final denotes them, and the second, within d, adds nothing. So the strict
-#   end is the list, with no point open. (Before CONVLAW the argument took a pair of models, an element of
+#   end is the list, with no point open, and t400's at-least-one is the reading under which an element
+#   c(1, 2) may meet L, so [c(d, d)] does not hold there. (Before CONVLAW the argument took a pair of models, an element of
 #   c(d, d) in L stepping to 1 in one and to 2 in the other, as t423 (7)'s pair; under (5) both 1 and 2
 #   are final in both, so the finals agree.)
 #   The default route. kore.k reaches the list by section 5b's split at the injection's left side (rule
@@ -52,7 +60,11 @@
 #   asked (c carries no constructor{}() or injective{}(), and the second final is d, apart from L by
 #   t401's convention), so the split does not rest on c's freeness, and the list is right in every model,
 #   (5)'s law included. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4, under a FLOW.toml
-#   expectation waiver; since then it answers this end.
+#   expectation waiver; since then it answers the strict list. That answer is true in every model of the
+#   defaults but less decided than the [default_end]: a precision gap, no wrong value, under a FLOW.toml
+#   expectation waiver (POSTDOC2), closed forward by a reader of t406 (5)'s law at a one-valued
+#   diagonal. The mutant t401-idem-unit-in-scope answers {c(d, d)} here, which is the default end, so
+#   c447 does not kill it; its value killer is c5990-injidem-diagonal-at-injection-steps.
 
 [inputs]
 DEF = { "$file" = "c447-inj-ctor-idem.kore" }
@@ -61,4 +73,4 @@ MODULE = "C447-INJ-CTOR-IDEM"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

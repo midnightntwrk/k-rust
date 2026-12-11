@@ -24,8 +24,22 @@ constructor of Exp outside every family that kk:t228-ctor-distinct's scope holds
 member, so no overload more specific than p covers any of its arguments. Under
 kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with c at every x, while
 the written text makes p(one()) c's element: under that reading the text has no model. Under
-overload-equal-covered-only nothing is stated of p against c, every model is one of the written
-text's, and the end is the finals fin. The policy meet-closed-family (registry row
+overload-equal-covered-only nothing is stated of p against c; with t396 at stated-laws-only every
+model is then one of the written text's, and the end is the finals fin.
+t396's point (K198). c and d both carry constructor{}(), neither is an overload member (the one
+symbol-overload{}() names g and p) nor a unit or law cell, and d's written equation d() = c() makes
+their terms one set. Under kk:t396-ctor-attribute-alone's decided constructors-unless-equated (rule
+5: "a written equation that makes a c-term and another constructor's term one set leaves the text no
+model"; the criterion that withheld the facts of a symbol heading a written equation is withdrawn),
+and under no-confusion and constructors-for-sort, c and d are stated apart; c's written one-value
+sentence gives c() an element: t836's clause (f) with t396 supplying the apartness, a no model that
+uses no reading of t407. Under stated-laws-only the attribute states nothing of the equated pair, and
+the model above stands. So t396's readings part the end as well (no model against the finals fin
+under overload-equal-covered-only), the strict end is open on t396 beside t407, and in the default
+end t396's route is of the same rank as t407's, one decided reading each: by t836's naming line (an
+entry whose reading supplies an apartness the no model uses is named beside t836, in the default end
+where its readings part that fact, its reading recorded among the defaults) the default end and its
+[[p3]] record name t396 too. The policy meet-closed-family (registry row
 overload-uncovered-arguments) picks overload-equal, the family {g, p} being closed under meets (Int
 below Exp). So the strict end is open on kk:t407-overload-uncovered, and in default mode the theory
 has no model. The same no model is kk:t836-written-facts-no-denotation's clause (f): written
@@ -46,16 +60,16 @@ restores the left heads alone and answers top(c()) here, a kill by value.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered"]
 
 [default_end]
-nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
-defaults = { overload-uncovered-arguments = "overload-equal" }
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", overload-uncovered-arguments = "overload-equal" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 under = "default"
 evidence = "argued"

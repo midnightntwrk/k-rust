@@ -23,19 +23,32 @@ The point parts the end. Where the right unit law through inj holds, a has an el
 inj{T,U}(u) and inj{T,U}(e()) are one element each (:21, :15), and the law at K := u makes the start's
 c-term a's set {u}: the start and r's left side check(a()) denote one set, the start steps to found
 (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor, final (:23;
-kk:t06-final-configuration): the finals are {found}, in c5235's model, under
-kk:t396-ctor-attribute-alone's default constructors-unless-equated. Where no law holds, c heads no
-equation and under that default is a constructor of T with no confusion, so the start's c-term shares no
-element with a(), check is one way, r's left side shares no element with the start, and the start is
-final: the finals are {check(c(inj{T,U}(a()), inj{T,U}(e())))}, in the term model. No entry rules
-which, so no catalogue end is stated here.
-The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
-(native/TICKETS.toml, family KK-UNIT), as at native/controls/c1343-t100-unit-shape-one-law-sorted: it
-names that undecided point. A value end takes a side no entry takes.
+kk:t06-final-configuration): the finals are {found}, in c5235's model. Where no law holds the start's
+c-term may share no element with a(), as in the term model, and the start is final: the finals are
+{check(c(inj{T,U}(a()), inj{T,U}(e())))}. (Under kk:t396-ctor-attribute-alone's default
+constructors-unless-equated c, a (2)(ii) unit shape, is a law cell, at which the attribute states
+neither c's injectivity nor c apart from another constructor of T: t396 rule 5.) No entry rules
+which, so no list of bare terms is the end.
+The end (K203; ../SCHEMA.md 2.3, "Which list an assignment gives", a8's Q23 (a), as ENTRIES5 applied
+it at the sibling native/controls/c5235-unitsub-t100-inj-shape-rewrite-lhs-ticket). Under one-value or
+functional-axiom the start is one element p and check(a()) is one element. If p is check(a())'s
+element, r applies, p's one successor is found's element, and that is final (:23); otherwise no rule
+applies at p and p is the one final. So the conditioned list \and(START, \not(check(a()))),
+\and(found, \ceil(\and(START, check(a())))) denotes the finals in every model, whichever side of the
+open fact a model takes; it reads no fact of c, and the two models above show no more decided list is
+fixed. It is the end, a value, and no ticket: the [default_end] below, under t397's functional-axiom
+and t400's one-value. The strict end is open on kk:t397-functional-attribute-alone and
+kk:t400-ctor-functional, as at c5235: under their other readings the at-most parts of the one-value
+facts go, and the start may step to several elements or none. kore.k answers the ticket KK-UNIT-SHAPE
+(evUnit at unitOther), no value where the text fixes one: a precision gap, no wrong value.
 What this probes. The start's evaluation meets c, a constructor whose unit attribute is of another
 shape. A reader that takes the shape for (i) evaluates the c-term as a free constructor's and, r's left
-side apart from it, answers the start final: a value where the end is the point's ticket, a wrong value.
+side apart from it, answers the start final {START}: a value no model fixes, a wrong value.
 '''
 
 [[end]]
-unsupported = "KK-UNIT-SHAPE"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}()))), \not{SortP{}}(Lblcheck{}(Lbla{}())))', '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Lbla{}()), Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}()))))))']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

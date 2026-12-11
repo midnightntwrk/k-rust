@@ -12,25 +12,26 @@ The errata. c's declaration carries unit{}(e()), so kk:t100-ctor-unit [ruling.ko
 at c: the first sentence is (a) with the conjuncts exchanged (d = e), the second is (b); each is axiom{},
 unconditional, its symbols applied with no sort argument, its variables pairwise different, and their
 own constructor{}() is no part of the match. Both are left out of the theory by t100's id, under every
-reading. So the theory is c5155's, and so is the end: under kk:t396-ctor-attribute-alone's default the
-start meets check(X, X) exactly where c(y, z) = y, true at z = e by the unit law and undecided elsewhere,
-so the default end is the conditioned list (found under the predicate that the start meets
-\exists X. check(X, X), other under its \not); the strict end is open on t396 and
-kk:t400-ctor-functional (c5155's argument).
+reading. So the theory is c5155's, and so is the end (K201): under kk:t396-ctor-attribute-alone's
+default constructors-unless-equated the attribute states no junk at T, unit cells included, which
+kk:t710-ctor-terms-finite's default generated reads as finite generation, so T is the values of the
+finite terms over e and c, and the unit law makes every one of them e's one element. The start is
+check(e0, e0) at every valuation, r1 applies, and the default end is the finals {found}, with no t400
+reading recorded (c5155's argument). Under t710's one-step c(y, z) = y is undecided off z = e and the
+end is the conditioned list (found under the predicate that the start meets \exists X. check(X, X),
+other under its \not), which kore.k answers: true in every model of the defaults, less decided, a
+precision gap. The strict end is open on t396, kk:t400-ctor-functional and t710 (c5155's argument).
 What this control tells. c5155 reaches the cycle reader's attribute route (cycFam, c being stated one way
 by no reading). Here c's one way and its apartness from e are written, in the erratum forms: a reader
 that takes them as facts (the one-way Set, cycWrittenFree, cycWrittenApart) puts c in T's acyclic family
 and refutes Y = c(Y, Z), giving {other}: a wrong value, false at z = e in every model, the errata being
 no sentences. Taking the errata as facts with the unit law also gives no model (t100 (3)), a wrong
-nomodel. The conditioned list is the end; a ticket is a precision gap.
+nomodel. The finals {found} are the default end; the conditioned list and a ticket are precision gaps.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-finals = [
-  '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))',
-  '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))',
-]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
