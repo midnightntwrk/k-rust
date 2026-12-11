@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 652 (p3 334, ticket-value 318).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 653 (p3 334, ticket-value 319).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -397,6 +397,7 @@ programs = [
   { program = "native/controls/c4993-listhole-nojunk-list-commute-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c4994-listhole2-nojunk-list-inj-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c4997-ovlfix6-variable-side-equated-nomodel/kore-k.toml", why = "p3" },
+  { program = "native/controls/c5000-krustport-clean-family-uncovered-start/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5001-krustport-written-comm-meets-noconf-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5002-krustport-written-assoc-meets-noconf-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5003-krustport-written-idem-meets-apart-nomodel/kore-k.toml", why = "p3" },
