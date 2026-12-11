@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 637 (p3 337, ticket-value 300).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 638 (p3 337, ticket-value 301).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -444,6 +444,7 @@ programs = [
   { program = "native/controls/c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step/kore-k.toml", why = "p3" },
   { program = "native/controls/c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-step/kore-k.toml", why = "p3" },
   { program = "native/controls/c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel/kore-k.toml", why = "p3" },
+  { program = "native/controls/c520-mintslice-host-unevaluated-round/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step/kore-k.toml", why = "p3" },
   { program = "native/controls/c5201-lawguard2-two-variables-one-element-rewrite-lhs-step/kore-k.toml", why = "p3" },
   { program = "native/controls/c5202-lawguard2-connective-side-rewrite-lhs-step/kore-k.toml", why = "p3" },
