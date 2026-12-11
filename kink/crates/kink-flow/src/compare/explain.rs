@@ -59,6 +59,7 @@ struct Entry {
 /// record ([`definition_side`]).
 struct MutantSide {
     ends: BTreeSet<Pattern>,
+    observable_ends: BTreeSet<Pattern>,
     words: BTreeSet<&'static str>,
     summaries: Vec<Value>,
     acceptance: Acceptance,
@@ -399,12 +400,18 @@ impl<'a> Explainer<'a> {
         };
         self.records_read += 1;
         let (manifest, spec) = (self.manifest, self.spec);
-        let (ends, summaries) = projected::mutant_summaries(
+        let (ends, observable_ends, summaries) = projected::mutant_summaries(
             &record,
             &spec.result,
             manifest.stop.is_some(),
             finished,
-            |ends| spec.reported_ends(&manifest.end_renderer, ends, &spec.result.not_compared),
+            |ends| {
+                spec.reported_ends(
+                    &manifest.end_renderer,
+                    ends,
+                    &spec.result.observable_left_out,
+                )
+            },
         )?;
         let words = if manifest.stop.is_none() {
             BTreeSet::from([EndWord::Final.as_str()])
@@ -427,6 +434,7 @@ impl<'a> Explainer<'a> {
         Ok(Some(MutantSide {
             refused_everywhere: refused_everywhere(&summaries),
             ends,
+            observable_ends,
             words,
             summaries,
             acceptance,
@@ -455,6 +463,7 @@ impl<'a> Explainer<'a> {
         };
         let definition = Definition::Ends {
             ends: side.ends.clone(),
+            observable_ends: side.observable_ends.clone(),
             words: side.words.clone(),
             refused: side.refused_everywhere,
         };
@@ -483,8 +492,8 @@ impl<'a> Explainer<'a> {
             ) if side.acceptance == Acceptance::Rejected => {
                 match question.vocabulary.judge_refusal(&RefusalQuestion {
                     refused: written,
-                    ends: &side.ends,
-                    not_compared: question.not_compared,
+                    ends: &side.observable_ends,
+                    not_compared: &self.spec.result.observable_left_out,
                 }) {
                     Ok(judged) => Some((canonical.clone(), judged)),
                     Err(reason) => return Standing::Unread(reason),

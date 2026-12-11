@@ -8687,7 +8687,7 @@ module KORE-NATIVE
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P)), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(keptCx(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P))), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -9227,8 +9227,30 @@ module KORE-NATIVE
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
   rule <k> begun(Cx, Rs, _, P:KorePattern, E) => ended(endOfEv(stateStop(Cx, Rs, ListItem(P), E))) ... </k>
-    requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
+    requires ((notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2)
+     andBool notBool zeroStepHeld(Cx, Rs, P, E)
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
+  // A run of zero steps (lane K238; ../SCHEMA.md 2.3, the unwritable row; Q62 (a), ENDFIX). The
+  // start's value is unwritable(S, E) where stateStop keeps it, so finalTops holds at the start: the
+  // start is an application of a head that a fact of the text states apart from the head of every
+  // rewrite axiom's left side (noRuleAt; vacuously, where the text writes none). Then no rule applies
+  // at any element the start denotes, whatever value the application inside it has, so the run takes
+  // no step: evaluating a function inside the start is no step (kk:t10-fn-innermost reads what the
+  // start denotes, kk:t02-step-successors moves only by a rewrite axiom), and the finals are exactly
+  // the elements the start denotes (kk:t06-final-configuration). The start as written is a pattern of
+  // the text's own symbols that denotes that set in every model, so it is the end, finals [P], and
+  // unwritable(S, E), which claims that no finals pattern can be written, is false there. The value
+  // only goes unwritten where a step reaches it (a right side, stepAt's stateStop): there the state
+  // reached is the right side's value, not a pattern of the text, and unwritable stands
+  // (native/controls/c6287-k224c-projection-free-over-make, c3660-ffifree-t778-free-unwritable). The
+  // run ends through explore at an empty queue, as every finals end does. Controls
+  // native/controls/c2507-kdsmall2-unwritable-set-difference and
+  // c5901-krules-t356-make-in-range-unwritable; mutation k238-zero-step-unwritable-kept.
+  syntax Bool ::= zeroStepHeld(Ctx, List, KorePattern, EvRes) [function, total, symbol(zeroStepHeld)]
+  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => finalTops(Cx, Rs, ListItem(P))
+  rule zeroStepHeld(_, _, _, _) => false [owise]
+  rule <k> begun(Cx, Rs, Sg, P:KorePattern, E) => explore(Cx, Rs, Sg, .List, SetItem(P), SetItem(P), ListItem(P)) ... </k>
+    requires zeroStepHeld(Cx, Rs, P, E)
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
@@ -9351,7 +9373,9 @@ module KORE-NATIVE
   // the left side of every rewrite rule is an application of another symbol G that a fact of the text
   // states apart from F (apartWhy): then no element of F(..) is an element of any left side, whatever
   // F's arguments are, so no rule applies (kk:t06-final-configuration). Anywhere else the end is the
-  // writer's unwritten ticket (readStop), which claims nothing.
+  // writer's unwritten ticket (readStop), which claims nothing. At the start, where finalTops holds the
+  // run takes no step and its end is the start as written, not unwritable (begun's zeroStepHeld, lane
+  // K238); stateStop's unwritable end stands at a right side, after a step.
   syntax EvRes ::= stateStop(Ctx, List, List, EvRes) [function, total, symbol(stateStop)]
   syntax Bool ::= finalTops(Ctx, List, List)          [function, total, symbol(finalTops)]
                 | noRuleAt(Ctx, List, KoreSymbolId)   [function, total, symbol(noRuleAt)]
@@ -11594,7 +11618,7 @@ module KORE-NATIVE
   rule ccSensOf(.List) => .List
   rule ccSensOf(ListItem(unreadSen(_, P:KorePattern, _, senInfo(Gs, Ts, Es, V:Bool, true))) Us) => ListItem(readSen(P, senInfo(Gs, Ts, Es, V, true))) ccSensOf(Us)
   rule ccSensOf(ListItem(U) Us) => ListItem(U) ccSensOf(Us) [owise]
-  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us), L)
+  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L)) => ectx(facts(Fu, Di, In, removeAll(At, SetItem(keptMemoKey)), Sy), E, Q, U, ccSensOf(Us), L)   // keptCx's entry read cxSens (K224G)
   rule ccCx(Cx) => Cx [owise]
   rule ccScanRel(Fa, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Us, Sy, Fs, Ss)
   rule ccScanRel(_, _, _, _) => ccScan(false, .List) [owise]
@@ -14751,15 +14775,36 @@ module KORE-NATIVE
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
        andBool keptDeclared(cxSy(Cx), F)
-       andBool keptScan(Cx, F, keptFrees(cxAt(Cx), cxSy(Cx), keptSenPats(cxSens(Cx)) stepTermsIn(cxAt(Cx)), symIds(cxAt(Cx))), keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
+       andBool keptScan(Cx, F, keptMemoOf(Cx), keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
   // K224F: the scan, once the keptFree symbols (Fs) are found. F itself must be keptFree: the claim is
   // that F(.., ε, ..) is a tree of M no other term equals.
-  rule [k224f-kept-scan]: keptScan(Cx, F:KoreSymbolId, Fs:Set, Ts:Set) => keptScanBy(F in Fs, Cx, F, Fs, Ts)
+  // K224G (DEEPREVIEW V-K224F, its finding T2; k-rust-a8's ruling of 2026-12-12): the scan's part that
+  // does not depend on F, keptMemo(Fs, Ws, Ks) (keptFree's Set, keptWhole, keptCtorWhole), is computed
+  // once per run where the context is built (keptCx, after linkCx), and read back by keptMemoOf. It
+  // reads only cxAt (its stepTermsKey entry included), cxSy and cxSens, and no Ctx rule applied after
+  // keptCx changes them but ccCx, which changes cxSens and drops the entry (keptMemoOf then computes the
+  // part again, as before K224G). Each keepsStop call computed it anew before (1.5 to 2.1 times main's
+  // polls at an unwritable end).
+  rule [k224f-kept-scan]: keptScan(Cx, F:KoreSymbolId, keptMemo(Fs:Set, Ws:List, Ks:Set), Ts:Set) => keptScanBy(F in Fs, Cx, F, keptMemo(Fs, Ws, Ks), Ts)
+  rule keptScan(_, _, _, _) => false [owise]   // not reached: keptMemoOf gives a keptMemo
   rule keptScanBy(false, _, _, _, _) => false
-  rule keptScanBy(true, Cx, F:KoreSymbolId, Fs:Set, Ts:Set)
-    => notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), cxSens(Cx), F, Ts)
-       andBool notBool keptAttrs(cxAt(Cx), cxSy(Cx), Fs, symIds(cxAt(Cx)), Ts)
+  rule keptScanBy(true, Cx, F:KoreSymbolId, keptMemo(Fs:Set, Ws:List, Ks:Set), Ts:Set)
+    => notBool keptBears(cxSy(Cx), Ws, cxSens(Cx), F, Ts)
+       andBool notBool keptAttrs(cxAt(Cx), cxSy(Cx), Fs, Ks, symIds(cxAt(Cx)), Ts)
+  rule keptScanBy(_, _, _, _, _) => false [owise]   // not reached
+  rule keptMemoOf(Cx) => keptMemoAt(cxAt(Cx):Map [ keptMemoKey ] orDefault keptMemoKey, Cx)
+  rule keptMemoAt(keptMemo(Fs:Set, Ws:List, Ks:Set), _) => keptMemo(Fs, Ws, Ks)
+  rule keptMemoAt(_, Cx) => keptMemoBuild(Cx) [owise]
+  rule keptMemoBuild(Cx) => keptMemoWith(Cx, keptFrees(cxAt(Cx), cxSy(Cx), keptSenPats(cxSens(Cx)) stepTermsIn(cxAt(Cx)), symIds(cxAt(Cx))))
+  rule keptMemoWith(Cx, Fs:Set) => keptMemo(Fs, keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), keptCtorWhole(cxAt(Cx), cxSy(Cx), Fs, symIds(cxAt(Cx))))
+  rule keptCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L))
+    => keptCxBy(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L), keptMemoBuild(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)))
+  rule keptCx(Cx) => Cx [owise]
+  rule keptCxBy(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L), keptMemo(Fs:Set, Ws:List, Ks:Set))
+    => ectx(facts(Fu, Di, In, At:Map [ keptMemoKey <- keptMemo(Fs, Ws, Ks) ], Sy), E, Q, U, Us, L)
+    requires size(Fs) >=Int 0 andBool size(Ks) >=Int 0
+  rule keptCxBy(Cx, _) => Cx [owise]
   // K224C (DEEPREVIEW V-K224B, V-K224C; k-rust-a8's ruling of 2026-12-12): the sentences that may
   // make F(V1, .., ε, .., Vn) another term's element. The end holds ε only where no model makes
   // F(.., ε, ..) the element of a term the text writes. A written finals pattern then denotes it, and
@@ -14779,15 +14824,27 @@ module KORE-NATIVE
   //     only at a keptFree symbol, or, for a one-value attribute, at a keptHookOne row (keptAttrs).
   //     Everything else whose sorts meet C bears.
   //     The model M (one construction, every cell below is argued in it):
-  //       - A hooked sort is its hook's carrier (over M's other sorts, for a collection); a sort no hook fixes
-  //         but that has domain values holds its literals, distinct.
+  //       - A hooked sort is its hook's carrier (over M's other sorts, for a collection). A sort no hook
+  //         fixes but that has domain values (hasDomainValues{}()) holds its literals, distinct, and one
+  //         fresh element that is no literal: kk:t766-hookless-dv-sort's default inhabited-includes-dvs
+  //         states only that the literals are among the elements and that no constructor builds one, so
+  //         every reading admits the fresh element, and an R2 constant into the sort may be mapped onto it.
   //       - A plain sort S (finPlainSort: no sort argument, no hook, no hasDomainValues; no written subsort
-  //         pair below S; no injection into S applied in the scope's sentences or step terms) is the trees,
-  //         finite or infinite, headed by keptFree symbols of result S over M's sorts; a plain sort with no
-  //         keptFree symbol is one fresh element. Each such sort is not empty (the carriers are not, and a
-  //         sort with a keptFree symbol has a tree, infinite where every argument sort recurs).
+  //         pair below S; no injection into S applied in the scope's sentences or step terms) is the trees
+  //         headed by keptFree symbols of result S over M's sorts: the finite trees where a no junk is
+  //         stated at S (a complete no-junk sentence set aside, keptNjWhole, or constructor{}() set aside at
+  //         every symbol of S, keptCtorWhole), as kk:t710-ctor-terms-finite's default generated reads that
+  //         no junk; the trees, finite or infinite, elsewhere. A plain sort with no keptFree symbol is one
+  //         fresh element. Each such sort is not empty (the carriers are not; a sort with a keptFree symbol
+  //         has a tree, infinite where every argument sort recurs), but a sort with a stated no junk whose
+  //         every generator takes a recurring sort: there generated leaves the text no model, every value
+  //         answer is vacuously sound (OBLIGATIONS.md T3's Consequence; the P3 comment's NOBASE), and M is
+  //         needed only where the text has a model.
   //       - Every other unhooked sort is a fresh base element with the elements of the sorts below it, inj
-  //         their inclusion.
+  //         their inclusion. An injection inj{A, H} into a hooked sort H (a written subsort pair or an
+  //         applied injection below H) is no inclusion, A's elements being no elements of H's carrier: M
+  //         interprets it as the empty relation there, which no set-aside fact contradicts, since every
+  //         cell of inj's row R8 bears.
   //       - A keptFree symbol is the tree constructor: total, one-valued, one-to-one, distinct heads apart.
   //       - A hooked symbol is its hook's operation where kk:t405-hook-attribute (2) gives one at its library
   //         signature (its values lie in the carriers above, or are elements of M's other sorts, as
@@ -14806,7 +14863,7 @@ module KORE-NATIVE
   //
   //     keptFree(G): no hook attribute at all (symHasNamed(At, G, hook), by presence); declared with no sort
   //     parameter; none of the attributes that state an equation or a rewriting of G (assoc, comm, idem, unit,
-  //     sortInjection, overload, symbol-overload, macro, macro-rec, alias, alias-rec); and its result sort
+  //     sortInjection, overload, symbol-overload, macro, macro-rec, alias, alias'Kywd', alias-rec); and its result sort
   //     plain as above. Argument sorts are not tested: a tree constructor is one-valued, one-to-one and apart
   //     from every other head over any non-empty argument sets, finite (Bool) or not. Every collapse K224C
   //     to K224E measured came from the result side: a symbol into a finite carrier (q1: u, v into Bool)
@@ -14828,8 +14885,10 @@ module KORE-NATIVE
   //            by a listed symbol. An incomplete no-junk sentence bears.
   //       fn, tot, dflt  aside: as 1v.
   //       inj  aside: as 1w.
-  //       ctor aside: as 1w and ap, against every other constructor of S (an R1 one is apart in M; any other
-  //            states its own attribute fact and bears by its row).
+  //       ctor aside only where every declared symbol of result S carries the attribute and is R1
+  //            (keptCtorWhole, K224G). Then its no confusion holds (as 1w and ap) and its no junk, which
+  //            kk:t396-ctor-attribute-alone's default states, holds too (S is the finite trees of exactly
+  //            those symbols). Otherwise it bears (c6299: c lacks it beside a carrying it).
   //     Row R2, unhooked, hooked or \dv result sort (not parametric, no equation attribute; a8's ruling on K224F):
   //       1v, fn, tot, dflt  aside: M interprets G as the constant function onto one fixed element of its
   //            result carrier, which is not empty, so G has one value at every argument tuple.
@@ -14837,8 +14896,8 @@ module KORE-NATIVE
   //     Row R3, unhooked, result sort with a written subsort pair or an applied injection below: bears in every
   //       column. (An injected element is no tree of a symbol of the sort; t399's coherence identifies terms.)
   //     Row R3e, unhooked, plain result, with an equation attribute (assoc, comm, idem, unit, sortInjection,
-  //       overload, symbol-overload, macro, macro-rec, alias, alias-rec): bears in every column. (comm with
-  //       one-way makes the argument sort one element.)
+  //       overload, symbol-overload, macro, macro-rec, alias, alias'Kywd', alias-rec): bears in every column.
+  //       (comm with one-way makes the argument sort one element.)
   //     Row R4, hooked, a keptHookOne row (LIST.element, LIST.size, SET.element, SET.difference, one hook
   //       attribute, at the library signature, c1Sig):
   //       1v, fn, tot, dflt  aside: the hook gives exactly one value at every argument tuple of its carrier
@@ -14852,7 +14911,8 @@ module KORE-NATIVE
   //     Row R8, inj (sortInjection, parametric): bears in every column.
   //     Row R9, alias: an alias sentence's applications are expanded before the scan (cxSens holds the
   //       expanded sentences; V-K224E finding 4), so the scan meets the symbols the alias stands for, in their
-  //       rows. A symbol carrying alias{}() or alias-rec{}() is R3e (or its hook's row): bears.
+  //       rows. A symbol carrying alias{}(), alias'Kywd'{}() (kompile's spelling of alias{}(), kk:t166-macro;
+  //       texts/t166-macro/kore.txt) or alias-rec{}() is R3e (or its hook's row): bears.
   //   - K224D (k-rust-a8's rulings of 2026-12-12 on K224C's caveat): a no-junk sentence holds in that
   //     model only where every element of S there is a listed generator's term. Where it is, the
   //     sentence holds there jointly with the facts, whether or not it lists F or S is F's sort, so
@@ -14920,8 +14980,8 @@ module KORE-NATIVE
                 | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
                 | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
                 | keptAsideBy(Bool, Bool, Map, Map, Set, KorePattern)   [function, total, symbol(keptAsideBy)]    // a fact form, a whole no-junk sentence, attributes, symbols, keptFree's Set, the sentence
-                | keptScan(Ctx, KoreSymbolId, Set, Set)                 [function, total, symbol(keptScan)]       // F, keptFree's Set, the component
-                | keptScanBy(Bool, Ctx, KoreSymbolId, Set, Set)         [function, total, symbol(keptScanBy)]
+                | keptScan(Ctx, KoreSymbolId, KeptMemo, Set)            [function, total, symbol(keptScan)]       // F, the scan's part F does not change, the component
+                | keptScanBy(Bool, Ctx, KoreSymbolId, KeptMemo, Set)    [function, total, symbol(keptScanBy)]
                 | keptFree(Map, Map, List, KoreSymbolId)                [function, total, symbol(keptFree)]       // attributes, symbols, the scope's sentences and step terms, G
                 | keptFreeBy(Bool, Map, Map, List, KItem)               [function, total, symbol(keptFreeBy)]     // no hook and no equation attribute, .., G's declaration
                 | keptFreeAttrs(Map, KoreSymbolId)                      [function, total, symbol(keptFreeAttrs)]
@@ -14934,12 +14994,26 @@ module KORE-NATIVE
                 | keptHookOne(Map, Map, KoreSymbolId)                   [function, total, symbol(keptHookOne)]    // symbols, attributes, G
                 | keptHookOneRow(String)                                [function, total, symbol(keptHookOneRow)]
                 | keptOneValSen(KorePattern)                            [function, total, symbol(keptOneValSen)]
-                | keptAttrs(Map, Map, Set, List, Set)                   [function, total, symbol(keptAttrs)]      // attributes, symbols, keptFree's Set, symIds left, the component
-                | keptAttrsBy(Bool, Map, Map, Set, List, Set)           [function, total, symbol(keptAttrsBy)]
+                | keptAttrs(Map, Map, Set, Set, List, Set)              [function, total, symbol(keptAttrs)]      // attributes, symbols, keptFree's Set, keptCtorWhole, symIds left, the component
+                | keptAttrsBy(Bool, Map, Map, Set, Set, List, Set)      [function, total, symbol(keptAttrsBy)]
                 | keptAttrBy(Bool, Bool)                                [function, total, symbol(keptAttrBy)]
-                | keptAttrStates(Map, Map, Set, KoreSymbolId)           [function, total, symbol(keptAttrStates)]
-                | keptAttrStatesBy(Bool, Bool, Bool)                    [function, total, symbol(keptAttrStatesBy)]
+                | keptAttrStates(Map, Map, Set, Set, KoreSymbolId)      [function, total, symbol(keptAttrStates)] // .., keptFree's Set, keptCtorWhole, G
+                | keptAttrStatesBy(Bool, Bool, Bool, Bool)              [function, total, symbol(keptAttrStatesBy)] // G keptFree, the M component, the O component, constructor{}() at G bearing
                 | keptHookMeets(KItem, Set)                             [function, total, symbol(keptHookMeets)]
+  syntax KeptMemo ::= keptMemo(Set, List, Set)                          [symbol(keptMemo)]        // keptFree's Set, keptWhole, keptCtorWhole
+  syntax KItem    ::= "keptMemoKey"                                     [symbol(keptMemoKey)]
+  syntax KeptMemo ::= keptMemoOf(Ctx)                                   [function, total, symbol(keptMemoOf)]
+                    | keptMemoAt(KItem, Ctx)                            [function, total, symbol(keptMemoAt)]    // At's keptMemoKey entry (keptMemoKey itself at none), the context
+                    | keptMemoBuild(Ctx)                                [function, total, symbol(keptMemoBuild)]
+                    | keptMemoWith(Ctx, Set)                            [function, total, symbol(keptMemoWith)]  // .., keptFree's Set
+  syntax Ctx      ::= keptCx(Ctx)                                       [function, total, symbol(keptCx)]
+                    | keptCxBy(Ctx, KeptMemo)                           [function, total, symbol(keptCxBy)]
+  syntax Set      ::= keptCtorWhole(Map, Map, Set, List)                [function, total, symbol(keptCtorWhole)]  // attributes, symbols, keptFree's Set, symIds
+                    | keptCtorPick(Map, List, Set)                      [function, total, symbol(keptCtorPick)]   // symbols, the R1 symbols carrying constructor{}() left, the sorts taken
+                    | keptCtorOff(Map, Map, Set, List)                  [function, total, symbol(keptCtorOff)]    // attributes, symbols, the R1 symbols carrying constructor{}(), symIds left
+                    | keptCtorOffDecl(Map, KoreSymbolId, KItem)         [function, total, symbol(keptCtorOffDecl)] // attributes, D, D's entry
+  syntax List     ::= keptCtors(Map, Set, List)                         [function, total, symbol(keptCtors)]      // attributes, keptFree's Set, symIds left
+  syntax KItem    ::= "keptAnySort"                                     [symbol(keptAnySort)]
   syntax Set  ::= keptFrees(Map, Map, List, List)                       [function, total, symbol(keptFrees)]      // attributes, symbols, the scope's sentences and step terms, symIds left
                 | keptFreeAdd(Bool, KoreSymbolId, Set)                  [function, total, symbol(keptFreeAdd)]
   syntax List ::= keptSenPats(List)                                     [function, total, symbol(keptSenPats)]
@@ -15029,14 +15103,16 @@ module KORE-NATIVE
   rule keptConstBy(_, _, _) => false [owise]
   // The attributes that state an equation or a rewriting of G's applications, so that G is no tree
   // constructor (row R3e): assoc, comm, idem and unit (kk:t406's conventions), sortInjection (t399's
-  // coherence), overload and symbol-overload (t407), macro, macro-rec, alias and alias-rec.
+  // coherence), overload and symbol-overload (t407), macro, macro-rec, alias, alias'Kywd' (kompile's spelling of
+  // alias{}(), kk:t166-macro; K224G) and alias-rec.
   rule keptFreeAttrs(At, G:KoreSymbolId)
     => notBool (symHasNamed(At, G, #token("assoc", "KoreId")) orBool symHasNamed(At, G, #token("comm", "KoreId"))
                 orBool symHasNamed(At, G, #token("idem", "KoreId")) orBool symHasNamed(At, G, #token("unit", "KoreId"))
                 orBool symHasNamed(At, G, #token("sortInjection", "KoreId"))
                 orBool symHasNamed(At, G, #token("overload", "KoreId")) orBool symHasNamed(At, G, #token("symbol-overload", "KoreId"))
                 orBool symHasNamed(At, G, #token("macro", "KoreId")) orBool symHasNamed(At, G, #token("macro-rec", "KoreId"))
-                orBool symHasNamed(At, G, #token("alias", "KoreId")) orBool symHasNamed(At, G, #token("alias-rec", "KoreId")))
+                orBool symHasNamed(At, G, #token("alias", "KoreId")) orBool symHasNamed(At, G, #token("alias'Kywd'", "KoreId"))
+                orBool symHasNamed(At, G, #token("alias-rec", "KoreId")))
   // A plain result sort (rows R2 and R3 fail it): no sort argument, no hook, no hasDomainValues{}()
   // (finPlainSort), no written subsort pair below it, and no injection into it applied in the scope's
   // sentences or step terms (njMcInjAll, as keptNjWhole asks it).
@@ -15065,22 +15141,56 @@ module KORE-NATIVE
   rule keptOneValSen(_) => false [owise]
   // The attribute path (the matrix's attribute columns): at a symbol G whose declared sorts meet the
   // component (or that is parametric, whose instances may be at any sort), an attribute fact bears
-  // unless G is keptFree. injective{}() (kk:t493), constructor{}() (one way and apartness) and the
-  // equation attributes (keptFreeAttrs) bear at every other G; functional{}(), total{}() and a
-  // non-function symbol's default one value (kk:t400-ctor-functional) bear unless the hook gives the
-  // one value itself (keptHookOne).
-  rule keptAttrs(_, _, _, .List, _) => false
-  rule keptAttrs(At, Sy, Fs:Set, ListItem(G:KoreSymbolId) L, Ts) => keptAttrsBy(keptAttrBy(keptAttrStates(At, Sy, Fs, G), keptHookMeets(Sy:Map [ G ] orDefault G, Ts)), At, Sy, Fs, L, Ts)
-  rule keptAttrs(At, Sy, Fs:Set, ListItem(_) L, Ts) => keptAttrs(At, Sy, Fs, L, Ts) [owise]
-  rule keptAttrsBy(true, _, _, _, _, _) => true
-  rule keptAttrsBy(false, At, Sy, Fs:Set, L, Ts) => keptAttrs(At, Sy, Fs, L, Ts)
+  // unless G is keptFree. injective{}() (kk:t493), constructor{}() (one way, apartness and, under
+  // kk:t396-ctor-attribute-alone's default, no junk) and the equation attributes (keptFreeAttrs) bear
+  // at every other G; functional{}(), total{}() and a non-function symbol's default one value
+  // (kk:t400-ctor-functional) bear unless the hook gives the one value itself (keptHookOne). At a
+  // keptFree G, constructor{}() bears unless G is in keptCtorWhole (K224G, below).
+  rule keptAttrs(_, _, _, _, .List, _) => false
+  rule keptAttrs(At, Sy, Fs:Set, Ks:Set, ListItem(G:KoreSymbolId) L, Ts) => keptAttrsBy(keptAttrBy(keptAttrStates(At, Sy, Fs, Ks, G), keptHookMeets(Sy:Map [ G ] orDefault G, Ts)), At, Sy, Fs, Ks, L, Ts)
+  rule keptAttrs(At, Sy, Fs:Set, Ks:Set, ListItem(_) L, Ts) => keptAttrs(At, Sy, Fs, Ks, L, Ts) [owise]
+  rule keptAttrsBy(true, _, _, _, _, _, _) => true
+  rule keptAttrsBy(false, At, Sy, Fs:Set, Ks:Set, L, Ts) => keptAttrs(At, Sy, Fs, Ks, L, Ts)
   rule keptAttrBy(A:Bool, B:Bool) => A andBool B
-  rule [k224f-kept-attr]: keptAttrStates(At, Sy, Fs:Set, G:KoreSymbolId)
+  rule [k224f-kept-attr]: keptAttrStates(At, Sy, Fs:Set, Ks:Set, G:KoreSymbolId)
     => keptAttrStatesBy(G in Fs,
                         symHasNamed(At, G, #token("injective", "KoreId")) orBool symHasNamed(At, G, #token("constructor", "KoreId")) orBool notBool keptFreeAttrs(At, G),
-                        notBool keptOneVal(At, Sy, G) andBool (symHasNamed(At, G, #token("functional", "KoreId")) orBool symHasNamed(At, G, #token("total", "KoreId")) orBool notBool fnAttr(At, G)))
-  rule keptAttrStatesBy(true, _, _) => false
-  rule keptAttrStatesBy(false, M:Bool, O:Bool) => M orBool O
+                        notBool keptOneVal(At, Sy, G) andBool (symHasNamed(At, G, #token("functional", "KoreId")) orBool symHasNamed(At, G, #token("total", "KoreId")) orBool notBool fnAttr(At, G)),
+                        symHasNamed(At, G, #token("constructor", "KoreId")) andBool notBool G in Ks)
+  rule [k224g-kept-ctor-whole]: keptAttrStatesBy(true, _, _, C:Bool) => C
+  rule keptAttrStatesBy(false, M:Bool, O:Bool, _) => M orBool O
+  // K224G (DEEPREVIEW V-K224F, K224F-A; k-rust-a8's ruling of 2026-12-12): the keptFree symbols whose
+  // constructor{}() is set aside, the matrix's cell R1 x ctor. Under kk:t396-ctor-attribute-alone's
+  // decided default (constructors-unless-equated) the attribute states no junk at G's result sort S as
+  // well as no confusion: every element of S is built by a generator of S (t396 [ruling.kore] (14)). M's
+  // S is the trees of every keptFree symbol of result S, so that no junk holds in M only where every
+  // keptFree symbol of S is a generator. The test asks more: every declared symbol of result S is
+  // keptFree and carries constructor{}() (Cs, keptCtors). Then S's trees are exactly the generators'
+  // terms (S is plain, so no injection and no domain value is an element), and the attribute's no
+  // confusion holds as at 1w and ap. Where some symbol of S lacks the attribute, or is not keptFree, G's
+  // constructor{}() bears (control native/controls/c6299-k224g-ctor-nojunk-partial-collapse-over-make:
+  // c lacks it beside a carrying it, and T = {a} under the default; its twin c6319 keeps unwritable).
+  // The test is njNoOther(At, Sy, S, Cs, symIds(At)), keptNjWhole's test of a written no-junk sentence's
+  // generators, made at every S at once: keptCtorOff gathers, over the declared symbols D not in Cs, the
+  // result sort of each, and keptAnySort where D's declared result is a sort variable and D carries no
+  // sortInjection{}() (njNoOtherDecl's two cases), so G is kept where neither keptAnySort nor its result
+  // sort is gathered.
+  rule keptCtorWhole(At, Sy, Fs:Set, L:List) => keptCtorPick(Sy, keptCtors(At, Fs, L), keptCtorOff(At, Sy, listSet(keptCtors(At, Fs, L)), L))
+  rule keptCtors(_, _, .List) => .List
+  rule keptCtors(At, Fs:Set, ListItem(G:KoreSymbolId) L) => ListItem(G) keptCtors(At, Fs, L)
+    requires G in Fs andBool symHasNamed(At, G, #token("constructor", "KoreId"))
+  rule keptCtors(At, Fs:Set, ListItem(_) L) => keptCtors(At, Fs, L) [owise]
+  rule keptCtorOff(_, _, _, .List) => .Set
+  rule keptCtorOff(At, Sy, Cs:Set, ListItem(D:KoreSymbolId) L) => keptCtorOffDecl(At, D, Sy:Map [ D ] orDefault D) |Set keptCtorOff(At, Sy, Cs, L)
+    requires D in_keys(Sy) andBool notBool D in Cs
+  rule keptCtorOff(At, Sy, Cs:Set, ListItem(_) L) => keptCtorOff(At, Sy, Cs, L) [owise]
+  rule keptCtorOffDecl(At, D:KoreSymbolId, Sd:SymDecl)
+    => SetItem(resultOf(Sd)) |Set #if finVarResult(Sd) andBool notBool symHas(At, D, #token("sortInjection", "KoreId")) #then SetItem(keptAnySort) #else .Set #fi
+  rule keptCtorOffDecl(_, _, _) => .Set [owise]   // an entry that is no SymDecl, passed over as njNoOtherDecl passes it
+  rule keptCtorPick(_, .List, _) => .Set
+  rule keptCtorPick(Sy, ListItem(G:KoreSymbolId) L, Off:Set) => SetItem(G) |Set keptCtorPick(Sy, L, Off)
+    requires notBool keptAnySort in Off andBool notBool resultIn(Sy:Map [ G ] orDefault G) in Off
+  rule keptCtorPick(Sy, ListItem(_) L, Off:Set) => keptCtorPick(Sy, L, Off) [owise]
   rule keptHookMeets(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Ts) => keptMeets(keptGroundIn(sortList(As) ListItem(R)), Ts)
   rule keptHookMeets(_, _) => true [owise]
   // K224F: at least one generator is listed (njGens not empty). With none, the sentence states S empty,
@@ -16788,7 +16898,8 @@ module KORE-NATIVE
   // (fnSym, oneValueWhy's guards) and Fu only as S in Fu for a symbol S (oneValueStated). linkCx
   // computes it of the context groundChecked hands modelOf (after convCtx, freePremCx, cplCx and
   // stepTermsCx, whose stepTermsKey entry of At is no symbol id, so fnSym and the guards read the same
-  // At), and the only Ctx rules applied to that context afterwards are cxUnderBy, which adds to Fu
+  // At; keptCx, applied after it, adds keptMemoKey's entry, no symbol id either, and ccCx drops it),
+  // and the only Ctx rules applied to that context afterwards are cxUnderBy, which adds to Fu
   // meetIs items and meetsHeld (no symbol, so no S in Fu changes), and ccCx, which changes the
   // sentences (Us) only; no rule changes E, Sy or At after it. Every other context holds .Set:
   // rmFactsCx's has no equation axioms, so its closure is empty, and ctxOf's one use is under linkCx.
@@ -27154,8 +27265,9 @@ module KORE-NATIVE
   // keep the ticket until an entry is named for them. At LIST.range and LIST.make (n >= 0) the value
   // is stated by t356's part (1) under every reading of its open points, so E cites that part, written
   // "kk:t356-list-off-range (1)": the entry's full id, a space and the part in parentheses (../SCHEMA.md
-  // 2.3, unwritable). Control c2507 (SET.difference, no unit hooked at the sort) holds this end;
-  // c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
+  // 2.3, unwritable). The end stands after a step (native/controls/c6287-k224c-projection-free-over-make);
+  // at a start no rule applies to, the run takes zero steps and its end is the start as written
+  // (begun's zeroStepHeld; c2507, SET.difference with no unit hooked at the sort, lane K238); c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
   syntax EvRes ::= unwrAt(String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
   rule [a8-unwritable-terminal]: unwrAt(E, S:KoreSort, evStop(unsupported(T))) => evStop(unwritable(sortText(S), E))
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())

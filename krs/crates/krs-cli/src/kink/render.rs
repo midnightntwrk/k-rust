@@ -527,8 +527,10 @@ impl EndRenderer for KrsEnds {
             .map(str::to_owned);
         let ExpectationCheck {
             files,
-            ends,
+            ends: _,
             not_compared,
+            observable_ends,
+            observable_left_out,
             stop,
             ..
         } = check;
@@ -548,8 +550,9 @@ impl EndRenderer for KrsEnds {
                             },
                             expectation,
                             rule.as_deref(),
-                            ends,
+                            observable_ends,
                             not_compared,
+                            observable_left_out,
                             stop,
                         )
                     },
@@ -762,8 +765,9 @@ fn checked_expectation(
     viewed: Viewed<'_>,
     expectation: &mut Expectation,
     rule: Option<&str>,
-    ends: &BTreeSet<Pattern>,
+    observable_ends: &BTreeSet<Pattern>,
     not_compared: &[String],
+    observable_left_out: &[String],
     stop: Option<&StopSection>,
 ) -> Result<CheckedExpectation, String> {
     let Viewed {
@@ -811,13 +815,19 @@ fn checked_expectation(
         (_, None) => (stuck, HaltCheck::Compared),
     };
     let cells = semantics.cells();
-    let unstated = unstated(&cells, not_compared);
-    let read = read_ends(semantics, ends, &class, &unstated)?;
-    let left_out = !unstated.is_empty();
+    let unstated_compared = unstated(&cells, not_compared);
+    let read = read_ends(semantics, observable_ends, &class, &unstated_compared)?;
+    let left_out = !unstated(&cells, observable_left_out).is_empty();
     // Without `[stop]` every end is one no rule applies to, so it has a declared class, which an
     // expectation that states one compares (module documentation, "Expectations").
     let read = if halt == HaltCheck::Compared {
-        match with_declared_classes(semantics, ends, read, &expectation.end.class, left_out) {
+        match with_declared_classes(
+            semantics,
+            observable_ends,
+            read,
+            &expectation.end.class,
+            left_out,
+        ) {
             Ok(read) => read,
             Err(reason) => return Ok(CheckedExpectation::inconclusive(reason)),
         }
@@ -1061,8 +1071,8 @@ fn run_end<T>(
         Some(Ok(Ok(end))) => Ok(Ok(end)),
         Some(Ok(Err(undecided))) => {
             let cells = if left_out {
-                "; the corpus leaves cells out of its ends (cells no projection compares, \
-                 unobservable cells), and the class may depend on their content"
+                "; the specification leaves unobservable cells out of its ends, and the class \
+                 may depend on their content"
             } else {
                 ""
             };

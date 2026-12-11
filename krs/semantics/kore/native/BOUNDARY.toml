@@ -8610,6 +8610,14 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c6299-k224g-ctor-nojunk-partial-collapse-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (one-way) at C6299-K224G-CTOR-NOJUNK-PARTIAL-COLLAPSE-OVER-MAKE#5: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C6299-K224G-CTOR-NOJUNK-PARTIAL-COLLAPSE-OVER-MAKE#5: SortKItem{}, Lblk" },
+]
+
+[[program]]
 id = "native/controls/c63-c1-set-concat-common"
 verdict = "outside"
 reasons = [
@@ -8695,6 +8703,14 @@ verdict = "inside"
 [[program]]
 id = "native/controls/c6318-survkill-t836-set-concat-total-shared-t465"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c6319-k224g-ctor-nojunk-whole-free-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C6319-K224G-CTOR-NOJUNK-WHOLE-FREE-OVER-MAKE#5: Lblk" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C6319-K224G-CTOR-NOJUNK-WHOLE-FREE-OVER-MAKE#5: SortKItem{}, Lblk" },
+]
 
 [[program]]
 id = "native/controls/c64-c1-map-lookup-disjoint"
@@ -8958,6 +8974,14 @@ verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C700-INJ-CLOSURE-PAIR#4: SortS{}, Lbla, Lblb" },
 ]
+
+[[program]]
+id = "native/controls/c7000-survmiss-t356-make-in-range-after-step"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7001-survmiss-t356-size-of-make-in-range"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c701-inj-inj-apart"

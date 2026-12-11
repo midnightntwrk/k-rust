@@ -705,6 +705,7 @@ programs = [
   "native/controls/c6913-eqwit-exists-deferred-equality-b/kore-k.toml",
   "native/controls/c6918-eqwit-exists-sibling-binders-one-name/kore-k.toml",
   "native/controls/c7-t425-disjoint/kore-k.toml",
+  "native/controls/c7001-survmiss-t356-size-of-make-in-range/kore-k.toml",
   "native/controls/c704-rhs-bottom-inside/kore-k.toml",
   "native/controls/c705-lhs-top-step/kore-k.toml",
   "native/controls/c707-req-true-applies/kore-k.toml",

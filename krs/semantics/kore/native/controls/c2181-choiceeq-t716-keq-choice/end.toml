@@ -49,7 +49,27 @@ interpretations and 0 in others (t716 (7)), so the equality is true in some and 
 being total. Which end form that takes (the unnamed application, as rule t296-keq-unnamed gives ==K over
 an H1 unnamed value, or another) is not argued here; c2182-choiceeq2-t716-keq-bound-key argues it and
 pins it (the unnamed application, under the decided defaults).
+The held start (RECFIX2, a8 2026-12-12; countopen.ts rule 2 over every control; ruling (B) at c291,
+EXACT_STRICT_DEFAULT; as at native/controls/c1412-range4-rangemap-two-maps), superseding "true, under
+every reading" and "The end is settled" above. RangeMap:Range carries constructor{}(), functional{}() and
+injective{}(), and no one-value sentence of it is written (read through the binding: statedFactAxioms
+gives it no fact), so its terms are one element only under kk:t400-ctor-functional's one-value,
+kk:t397-functional-attribute-alone's functional-axiom or kk:t493-injective-attribute-alone's
+unique-output. The second argument of c holds [10, 11) and [0, 1) twice each, once in M and once in M',
+below RANGEMAP.concat and KEQUAL.eq; where such a term denotes two elements, M and M' may denote different
+range maps and the equality is not stated true. So that argument holds its value only where the two
+occurrences are one element, which no sentence of Th_∅ states. With no rewrite axiom the finals are
+exactly the states the start denotes, so the start with its second argument held as written, and its
+first argument false (each counted term there occurs once, and the value holds pointwise, STRICTSWEEP2),
+denotes the end in every model under every reading. The strict end is that list, exact; the
+[default_end] c(false, true), under the count's decided defaults, stands beside it and differs from it by
+meaning. The list was built through the binding from the start's parse, its first argument replaced by
+the parsed \dv{SortB{}}("false"), and printed by printKore.
 '''
 
 [[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("false"), Lbleqk{}(kseq{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))))), dotk{}()), kseq{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), dotk{}())))''']
+
+[default_end]
 finals = ['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))''']
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

@@ -30,10 +30,11 @@ inj{Exp,KItem} (settled), and the separation is kk:t407-overload-uncovered's ove
 the default end is nomodel {t399, t407, t836}. Without t399's injectivity the two need not be one set,
 and without t407's reading the text has the models above, so both are needed. A narrower domain equates members' terms,
 so the projection is no left inverse here (OVLFIX8 item 1a) and the family is not clean.
+The count (RECFIX, a8 2026-12-12; BLINDCMP b118/b119; countopen.ts rule 1b; BLIND-2: the T400 criterion applies to unowed controls too): under kk:t407-overload-uncovered's overload-equal-covered-only r applies and its step writes fin, which the argument above gives as the end there. fin carries constructor{}() and functional{}() only, and no one-value sentence of fin is written (read through the binding, countopen's oneValueWritten), so fin's at most one element is stated by kk:t400-ctor-functional's one-value or by kk:t397-functional-attribute-alone's functional-axiom and by no other reading: under at-least-one and stated-laws-only together fin may denote two elements v1 and v2, and r's step reaches v1 alone in one model and both in another, so no list gives the finals in every model (a8's t400 parting test 3(a)), as at the twin native/controls/c4943-ovlfix-unstated-general-least-applies. So t397 and t400 join the strict open set. The [default_end] is nomodel, which rests on no reading of the count, and does not move. countopen.ts --check reads owed controls only, which is why this control kept the narrower set.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
 
 [default_end]
 nomodel = ["kk:t399-inj-coherence-convention", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]

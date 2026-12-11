@@ -555,6 +555,9 @@ pub struct EndReader {
     /// The second slot's cell projection, when it leaves some cell out: the one-sided ends that
     /// killed are projected with it, as the slot projected them ([`Self::test_difference`]).
     projection: Option<CellProjection>,
+    /// The observable-only cell projection (blanking only unobservable cells), used to align
+    /// `stop_ends` and `end_readings` with observable end summaries.
+    observable_projection: Option<CellProjection>,
     /// The front end's renderer of kill evidence and the cells the slot leaves out, by K name
     /// ([`Self::rendering`]).
     renderer: Renderer,
@@ -629,6 +632,7 @@ impl EndReader {
                 .map_err(|error| error.to_string());
         let mut reader = Self {
             projection: None,
+            observable_projection: None,
             renderer: Renderer::default(),
             not_compared: Vec::new(),
             printer,
@@ -673,6 +677,14 @@ impl EndReader {
         self
     }
 
+    /// This reader for a specification whose observable-only projection blanks only
+    /// `unobservable` cells (`None`: every cell is observable).
+    #[must_use]
+    pub fn observing(mut self, projection: Option<CellProjection>) -> Self {
+        self.observable_projection = projection;
+        self
+    }
+
     /// This reader with kill evidence rendered by `renderer` when it holds one (module
     /// documentation, "The format of the evidence"), for a slot that leaves out the cells
     /// `not_compared` (by K name; `ResultProjection::not_compared`).
@@ -699,6 +711,7 @@ impl EndReader {
         };
         Self {
             projection: None,
+            observable_projection: None,
             renderer: Renderer::default(),
             not_compared: Vec::new(),
             printer: Err("no printer".into()),
@@ -806,8 +819,8 @@ impl EndReader {
 
     /// The summaries of the ends of a run with a stop, in the set's order, each with `halt`
     /// (module documentation, "An end's summary"): `stop` where some path of the run reached the
-    /// end at its last stop (its projection is one of `stopped`'s, the run's stop ends,
-    /// kink-campaign `TestEvidence::stop_ends`, projected as the slot projects them), `own` where
+    /// end at its last stop (its observable projection is one of `stopped`'s, the run's stop ends,
+    /// kink-campaign `TestEvidence::stop_ends`, projected to observable cells), `own` where
     /// every path that reached it ended on its own. Evidence only: both are ends of the truncated
     /// system, compared alike.
     pub fn halted_summaries<'t>(
@@ -817,7 +830,7 @@ impl EndReader {
     ) -> Value {
         let stopped = stopped
             .iter()
-            .map(|end| self.compared(end))
+            .map(|end| self.observable(end))
             .collect::<BTreeSet<_>>();
         Value::Array(
             ends.into_iter()
@@ -833,7 +846,8 @@ impl EndReader {
     /// `summaries`, the summaries of `ends` in the set's order, each with `readings` where a
     /// path that reached the end took some (module documentation, "An end's summary"): the ids
     /// `readings` holds (kink-campaign `TestEvidence::end_readings`, by the run's ends) of every
-    /// run end the slot projects to it, as [`Self::halted_summaries`] projects the stop ends.
+    /// run end whose observable projection matches it, as [`Self::halted_summaries`] projects the
+    /// stop ends.
     pub fn with_readings(
         &self,
         mut summaries: Value,
@@ -845,7 +859,10 @@ impl EndReader {
         }
         let mut projected: BTreeMap<Pattern, BTreeSet<&String>> = BTreeMap::new();
         for (end, ids) in readings {
-            projected.entry(self.compared(end)).or_default().extend(ids);
+            projected
+                .entry(self.observable(end))
+                .or_default()
+                .extend(ids);
         }
         if let Value::Array(entries) = &mut summaries {
             for (summary, end) in entries.iter_mut().zip(ends) {
@@ -861,6 +878,15 @@ impl EndReader {
     /// ([`Self::projecting`]), else with `<generatedCounter>`'s content erased.
     fn compared(&self, end: &Pattern) -> Pattern {
         match &self.projection {
+            Some(projection) => projection.project(end).into_owned(),
+            None => counter_erased(end).into_owned(),
+        }
+    }
+
+    /// An end as observable end summaries read it: only unobservable cells replaced
+    /// ([`Self::observing`]), else `<generatedCounter>`'s content erased.
+    fn observable(&self, end: &Pattern) -> Pattern {
+        match &self.observable_projection {
             Some(projection) => projection.project(end).into_owned(),
             None => counter_erased(end).into_owned(),
         }
@@ -2086,6 +2112,8 @@ mod tests {
                     compared: Some(vec!["k".into()]),
                     not_compared: Vec::new(),
                     unobservable: Vec::new(),
+                    observable_state: kink_campaign::StateProjection::WholeTerm,
+                    observable_left_out: Vec::new(),
                 },
                 None,
                 evidence,

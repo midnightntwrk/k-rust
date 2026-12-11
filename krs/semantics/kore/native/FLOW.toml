@@ -268,6 +268,48 @@ cases = "native/controls/*/kore-k.*.toml"
 [citations]
 form = "kk"
 
+# Invariance pairs (a8's ruling of 2026-12-12, "Determinacy is an obligation the corpus checks by
+# pairs"; kink-flow's `invariance` module): each program states the theory of `same_theory_as`, its
+# text differing by `relation` alone, so the two must get one answer. kink-flow compares their
+# answers under the `answer` projection at the baseline (a disagreement is a finding in
+# `data.findings`) and at every mutant (a pair that agrees at the baseline and differs at the
+# mutant kills it, class K-DET). An undecided or ticket answer on one side is no disagreement.
+# Lane SPECVAL's ac variants (K231, ACREAD): orderConnectiveOperands of the original's sentences.
+[[same_theory]]
+program = "native/controls/c6800-acread-t340-bitrange-ground-false-ac/kore-k.toml"
+same_theory_as = "native/controls/c4682-hookreadb-t340-bitrange-ground-false/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c6801-acread-t340-keq-ground-false-ac/kore-k.toml"
+same_theory_as = "native/controls/c4685-keqread-t340-keq-ground-false/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c6802-acread-t836-c-functional-attribute-ac/kore-k.toml"
+same_theory_as = "native/controls/c4464-singlesb2-t836-c-functional-attribute/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c6803-acread-t31-ediv-min-lemmas-ac/kore-k.toml"
+same_theory_as = "native/controls/c4608-hookkept-t31-ediv-min-lemmas/kore-k.toml"
+relation = "reorder"
+
+# Lanes T493PROBE and ACREAD2's twins (METAGATE-LAND): each text is its twin's with the two operands
+# of one anywhere sentence's conclusion \and swapped. Read through k-rust-napi: the twins' sentences
+# are koreSentencesEqual one by one but that one, which, printed by printKoreSentence, differs only
+# in that order; their starts are one file's bytes.
+[[same_theory]]
+program = "native/controls/c6900-t493probe-anywhere-equation-second/kore-k.toml"
+same_theory_as = "native/controls/c6901-t493probe-anywhere-equation-first/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c6903-acread2-t493-premise-equation-second/kore-k.toml"
+same_theory_as = "native/controls/c6902-acread2-t493-premise-equation-first/kore-k.toml"
+relation = "reorder"
+
+
 # A start that is no valid pattern (t463's document) is refused by kore.k since L2, and a request
 # that names no module of a valid text (t462, c82) since INTEG-E, so both waivers are gone.
 
@@ -2787,24 +2829,8 @@ reason = "K227's branch-local unwritable: go steps to r(E) where p(3) = true, E 
 # README.md, "A waived program's kill"; kink-flow run --full --program c6404, RESIDLAND: killed), and
 # the mutation waiver is gone.
 
-# ENDFIX (2026-12-12, Q62 (a)): c2507's and c5901's ends are their held starts (no rewrite axiom is
-# written, and the start as written denotes the one final in every model), where they were recorded
-# unwritable: the run takes zero steps, so the start as written is the exact end. Both are owed now, and kore.k still answers unwritable there (rules unwrAt at SET.difference and
-# t356-list-make-in-range-unwritable). `reaches` by kink-flow run --baselines-only --program on each
-# (ENDFIX). N3 debt until kore.k ends a run with no applicable rule at the start as written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2507-kdsmall2-unwritable-set-difference/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortT{}\\\"\",\"String\"),#token(\"\\\"kk:t503-set-difference-intersection\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-reason = "Q62 (a): no rewrite axiom is written, so the start's state is the one final, and the start r(sdiff({1, 2}, {1, 2})) denotes it in every model (end.toml's argument). kore.k evaluates sdiff to the empty set, finds no symbol hooked SET.unit to write it, and answers unwritable(SortT{}, t503), where the run takes zero steps and the end is the start as written. The waiver closes when kore.k answers the held start."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5901-krules-t356-make-in-range-unwritable/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-reason = "Q62 (a): no rewrite axiom is written, so the start's state is the one final, and the start r(mk(0, k(0))) denotes it in every model (end.toml's argument). kore.k evaluates mk(0, k(0)) to the empty list, finds no symbol hooked LIST.unit or LIST.concat to write it, and answers unwritable(SortL{}, t356 (1)) (rule t356-list-make-in-range-unwritable), where the run takes zero steps and the end is the start as written. The waiver closes when kore.k answers the held start."
+# ENDFIX's c2507 and c5901 waivers (Q62 (a)) are gone: kore.k answers their held starts at a run of zero
+# steps (lane K238, begun's zeroStepHeld; kink-flow run --baselines-only --program on each: holds).
 
 # K224F (a8's ruling of 2026-12-12 after V-K224E; floor loss decided in advance): c3661 declares inj{From, To}, a
 # parametric symbol with no function{}(), whose default one value bears where its instances may meet c's component
