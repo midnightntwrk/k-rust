@@ -2640,16 +2640,36 @@ module KORE-NATIVE
   // axiom is read as the rule \and{S}(P, \top{S}()) => R, which side reads as P => R; the element
   // variables are untouched, so the equivalence holds at each of their valuations too.
   //
+  // The form read in the right side (lane RESID, rule [t411-model-condition-rhs]): R is
+  // \and{S}(Q, @X), and neither Q nor L holds a free set variable. Every rewrite axiom enters the
+  // theory restricted by \ceil of its right side (kk:t02-step-successors [ruling.kore] (3)), so at
+  // @X = V the axiom is \and(L, \not(A_p), \ceil(\and(Q, V))) => \and(Q, V), where Q's set is one
+  // set at every V and \and is intersection. At a V that holds no element of Q's set the left
+  // side is empty and the instance asks nothing. At V = {q}, q in Q's set, it requires every
+  // element of L's restricted set to have a successor in {q}: so each such element steps to every
+  // element of Q's set. Every instance's right side lies within Q's set, and its left side within
+  // \and(L, \not(A_p), \ceil(Q)) (the union over V, reached at V = Q's set), so model-condition
+  // admits no other step, and the guard against a rule of a larger number is that union. The
+  // steps the axiom requires and admits are therefore exactly: from each element of
+  // \and(L, \not(A_p), \ceil(Q)) to every element of Q's set. The rule L => Q, restricted alike,
+  // requires from each such element a successor in Q's set and admits any element of it, and its
+  // guard is the same union. Where Q's set has at most one element the two state the same steps.
+  // The step computes a successor only from a right side of one element (succs; several values
+  // are stepStop's unsupported, section 5), and the forms gate reads Q as any right side
+  // (allFormed, ensRead), so wherever the step gives a value for L => Q, Q has one element there
+  // and the axiom is read as that rule; elsewhere the rule answers what L => Q answers. The
+  // element variables are untouched, so this holds at each of their valuations
+  // (native/controls/c403-setvar-rhs-only, a => \and(b, @X): the finals b).
+  //
   // Every other place of a free set variable is not read, and the rule answers a narrower ticket
   // (setVarTicket, before t409's classes and the forms gate):
-  //   - in the right side, KK-SETVAR-RHS (t411's own text, a(@X) => b(@X)). R's set then varies
-  //     with the valuation: every valuation's instance is required (at @X = {n}, a(n) steps into
-  //     b(n)), and the closure also admits an instance at a larger valuation (a(n) to b(m), at
+  //   - in the right side otherwise, KK-SETVAR-RHS (t411's own text, a(@X) => b(@X)). R's set then
+  //     varies with the valuation: every valuation's instance is required (at @X = {n}, a(n) steps
+  //     into b(n)), and the closure also admits an instance at a larger valuation (a(n) to b(m), at
   //     {n, m}), so the step is not fixed by the text. At a valuation where R's set is empty the
   //     axiom's left side is empty too, since every rewrite axiom enters restricted by \ceil(R)
-  //     (kk:t02-step-successors [ruling.kore] (3)), so that instance asks nothing (K177:
-  //     native/controls/c403-setvar-rhs-only, a => \and(b, @X), whose default end is the finals
-  //     b). The successors are not computed.
+  //     (kk:t02-step-successors [ruling.kore] (3)), so that instance asks nothing. The successors
+  //     are not computed.
   //   - in the left side, where every free occurrence is reached from L's root through symbol
   //     applications and \and alone (a(@X) => b, c(@X, @X) => b, \and(c(@X), @Y) => b; KDALSET,
   //     rule [t411-model-condition-positive]): R is free of set variables, so its set is one set at
@@ -2704,6 +2724,11 @@ module KORE-NATIVE
     => ListItem(nrule(N, negTop(L), R))
     requires freeSetVar(L, .Set) andBool notBool freeSetVar(R, .Set) andBool negOnly(L)
              andBool notBool posOnly(L) andBool notBool besideOnly(L, R)
+  // The default model-condition where the set variable only passes beside the right side, and L
+  // holds none (lane RESID; the comment above, "the form read in the right side"): the rule L => Q.
+  rule [t411-model-condition-rhs]: setVarRule(nrule(N:Num, L:KorePattern, \and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) )))
+    => ListItem(nrule(N, L, Q))
+    requires isSetVar(V) andBool notBool freeSetVar(Q, .Set) andBool notBool freeSetVar(L, .Set)
   rule setVarRule(Q:NRule) => ListItem(Q) [owise]
 
   // ---------------------------------------------------------------- 2b. a right side's variable its left side lacks (N3S2)
@@ -3383,8 +3408,9 @@ module KORE-NATIVE
   // the rule with each occurrence a fresh element variable (rule [t411-model-condition-positive],
   // KDALSET); where every occurrence in the left side is the operand of a \not reached through \and
   // alone, and the right side holds none, the rule with each such \not(@X) as \top (rule
-  // [t411-model-condition-negative], SINGLESA4). A free set
-  // variable left in place is checked before these points and answers its construct ticket,
+  // [t411-model-condition-negative], SINGLESA4); where the set variable only passes beside the right
+  // side and the left side holds none, the rule of the right side's other conjunct (rule
+  // [t411-model-condition-rhs], RESID). A free set variable left in place is checked before these points and answers its construct ticket,
   // KK-SETVAR-RHS or KK-SETVAR-LHS (setVarTicket), whatever the numbers at S. Before KDROWS3's
   // rule-site ruling it answered open(kk:t411-rewrite-free-set-variable) here, and before
   // SETVARSLICE the construct ticket KK-SETVAR wherever a free set variable stood.
@@ -18972,10 +18998,26 @@ module KORE-NATIVE
     => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
     requires S1 ==K S2
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
   rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
   rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  // An application of a function symbol the evaluation reads (unnamedSym: fnSym, carrying no hook)
+  // against a literal (lane RESID). A value holds such an application only where no equation names
+  // its element (section 7: unnamedValue, kk:t14-total-no-equation's shape, kk:t465-total-with-function;
+  // a residual otherwise), and where the symbol's one-value fact is given (oneValueWhy noWhy) the
+  // application is exactly one element of its sort that no sentence names: the unnamed value, as a
+  // hook's hUnnamed is. In each model that element is the literal's or apart from it, and which,
+  // no sentence states. So the verdict rests on which element the value is, as at a hook's unnamed
+  // value (rule [t423-unnamed-inspected-which]): silentAnswer, which section 5b splits on (the end
+  // conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end),
+  // where the literal is one kore.k reads (litWhy noWhy); a literal it does not read keeps
+  // ticketDvMatch (native/controls/c5786-n1e-t444-unsigned-negative-length-bound). Two applications
+  // read so are matched alike by headsAt and sameHead (section 4). No fact is read from the
+  // symbol's name. Every other application is read by its head's value, as below.
+  syntax Match ::= dvAppMatch(Bool, Why, Facts, KorePattern, DvLit) [function, total, symbol(dvAppMatch)]   // unnamedSym, oneValueWhy, the facts, the application, the literal
+  rule [t14-unnamed-literal-which]: dvAppMatch(true, noWhy, _, _, X:DvLit) => unnWhich(litWhy(X) ==K noWhy)
+  rule dvAppMatch(_, _, Fa, P:KorePattern, X:DvLit) => unnClassMatch(headHVal(Fa, P), X) [owise]
   // An unnamed value against a literal, read by the data the value can be (lane UNNAMEDDATA; the
   // work ticket KK-UNNAMED-DATA, k-rust-a8's ruling of 2026-11-29 on KDUNNAMED's weaker ends). An
   // application whose head's value, as hookApp computes it (headHVal: never its spelling), is a NaN
