@@ -39,6 +39,7 @@
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 #   The [default_end]'s defaults. Under converted the application has a value, so t03's point is not met
 #   and the default end does not rest on rule-blocks-with-undefined-result.
+#   Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t795-json2string-non-json-term at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. With kk:t03-applied-rule-blocks fixed, the list that holds those applications as the step writes them holds in every model of every such reading, so it parts no end and is not in the strict open set. kk:t03-applied-rule-blocks stays open: whether the step applies where an application has no value is its point.
 
 [inputs]
 DEF = { "$file" = "c6206-kdjsonk-t795-thin-infinity.kore" }

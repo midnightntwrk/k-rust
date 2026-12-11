@@ -45,11 +45,8 @@ and ends in c of it, a String \dv, against c of the application. A no-value read
 sentence carries (t797 (2)), gives go no successor, {}.
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t797-floatformat-hex-binary at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. The list that holds those applications as the step writes them holds in every model of every such reading, so no point of kk:t797-floatformat-hex-binary parts the end. The strict end is that list, exact. The [default_end] stated it under floatformat-hex-leading-digit = the unnamed reading, which adds nothing to Th_∅; its finals are moved verbatim to the strict block and the [default_end] goes (EXACT_STRICT_DEFAULT: an exact strict end is the default-mode end as well).
 '''
 
 [[end]]
-open = ["kk:t797-floatformat-hex-binary"]
-
-[default_end]
 finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("16.0p53x11"), \dv{SortT{}}("%Ra")))']
-defaults = { floatformat-hex-leading-digit = "rest" }

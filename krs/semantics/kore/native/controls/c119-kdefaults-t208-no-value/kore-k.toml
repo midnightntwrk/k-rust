@@ -42,6 +42,7 @@
 #   is not stated, so each pm application stays a residual of unknown definedness and the end holds
 #   c(pm(2, -1, 5), pm(0, -1, 5)) (since INTB2; before, kore.k answered the ticket
 #   KK-WAVE0-S2-POWMOD-NEG), which is not this end.
+#   Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t208-int-powmod-negative at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. With kk:t03-applied-rule-blocks fixed, the list that holds those applications as the step writes them holds in every model of every such reading, so it parts no end and is not in the strict open set. kk:t03-applied-rule-blocks stays open: whether the step applies where an application has no value is its point.
 
 [inputs]
 DEF = { "$file" = "c119-kdefaults-t208-no-value.kore" }
