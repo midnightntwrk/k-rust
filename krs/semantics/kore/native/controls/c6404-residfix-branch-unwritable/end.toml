@@ -22,21 +22,49 @@ P holds r1 applies (kk:t01-rule-applies) and r2, of a larger number, is not trie
 (kk:t04-rule-priority-owise): go steps to r of the empty set, which no left side meets, a final whose
 value has no writing. Where P does not hold r1 does not apply and r2 does: go steps to d, final. Both
 kinds of model exist (p is unconstrained at 3).
-The end. The finals are r(empty) under P and d under \not P: one conditioned list in every model, but
-its first final has no writing. No end kind of SCHEMA 2.3 states it: finals needs a pattern for every
-final; unwritable(S, E) states that the run reaches the unwritable value in every model, which the
-models where P fails (they end at d) refute; undetermined states that no list holds, but one does;
-and no reading parts the end, so it is not open. So no end is stated for this text, and the ticket
-stands until one is (as at native/controls/c2422-oneticket-hook-in-premise-unread): the silent
-fact's ticket KK-EQ-SILENT, which kore.k answers where a branch's evaluation reaches an unwritable
-or undetermined value (rule [t423-branch-fact-ticket], lane RESIDFIX; likewise
-[t30-kept-unwritable-conditioned] under a dropped residual's \ceil).
+The end, branch by branch, under the registry's defaults. The run has two branches, exclusive and
+exhaustive, since P = \equals(p(3), true) holds or fails in each model:
+- under P, the one final is r(E), E the empty set at T, which r1's right side denotes
+  (kk:t503-set-difference-intersection);
+- under \not P, the one final is d, which r2 writes.
+So under the defaults one conditioned list holds in every model: [r(E) under P, d under \not P]. Its
+first final's value is settled, the same in every model, and the text has no term in SCHEMA 2.3's
+normal form that writes it.
+The open set. The step writes r(..) and d, constructor terms whose element count
+kk:t400-ctor-functional's readings part, and with them kk:t397-functional-attribute-alone's at r's and
+d's functional{}() and kk:t493-injective-attribute-alone's at their injective{}() (native/tools/
+countopen.ts, rule 1: under a reading where r(E) is two elements the step reaches one in one model and
+both in another). The strict end is open on those three, and the list above is the default-mode end.
+No end kind of SCHEMA 2.3 states that list exactly:
+- finals needs a value pattern for every final;
+- unwritable(S, E) is unconditioned: it claims the run reaches the unwritable value in every model,
+  which the models where P fails refute (they end at d);
+- undetermined claims that no list holds, but one does.
+This is a SCHEMA gap, K229: SCHEMA and kore.k lack a conditioned-unwritable end. A ticket is never
+an end (a8, 2026-12-01), so the ends recorded below are not the ticket either.
+The default end recorded below is the most exact SCHEMA form that is true, a finals list under the
+same two conditions. Its first final writes the reached state with r1's own right side,
+r(sdiff(cat(el(k(1)), el(k(2))), cat(el(k(1)), el(k(2))))), which denotes r(E) in every model. So the
+list states exactly the reached states and is true. It is not the most decided list, which ../SCHEMA.md
+("Which list an assignment gives") asks for: E is determined, and that list would write it as a value,
+which the text cannot. The list below leaves that one application unevaluated and is otherwise exact.
+It stands until K229 gives the end a kind of its own.
 What kore.k reaches. Section 5b splits on r1's requires (W3, [t14-condreq-split]); under P the step's
 right side is evaluated, and the set writer finds the empty set at T with no unit symbol
 (unwrAt, [a8-unwritable-terminal]): unwritable(SortT{}, t503) under the branch's predicate, which
-[t423-branch-fact-ticket] answers as the ticket. Mutation t423-branch-fact-ticket-unread takes the
-branch's unwritable as the run's end, a claim about every model that the models where P fails refute.
+[t423-branch-fact-ticket] answers as the silent fact's ticket KK-EQ-SILENT. That ticket does not meet
+the default end below. FLOW.toml waives this program's expectation at that ticket until K229 closes.
+Mutation t423-branch-fact-ticket-unread takes the branch's unwritable as the run's end, a claim about
+every model that the models where P fails refute, so the mutant's end does not meet the default end
+either.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = [
+  '\and{SortS{}}(Lblr{}(Lblsdiff{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))))), \equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true")))',
+  '\and{SortS{}}(Lbld{}(), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true"))))',
+]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", injective-attribute-meaning = "injectivity-unless-equated" }
