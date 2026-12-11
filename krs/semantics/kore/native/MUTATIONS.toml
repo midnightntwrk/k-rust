@@ -10739,3 +10739,47 @@ misunderstanding = '''K224 (kore.k section 12, itemDec, rule [k224-make-items-re
   file = "kore.k"
   find = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(_, E))) => evStop(unsupported(unwrittenOf(E)))'''
   replace = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''
+
+[[mutation]]
+id = "k224b-make-args-facts-unread"
+misunderstanding = '''K224B (kore.k section 12, makeArgsHold, rule [k224b-make-args-hold]; DEEPREVIEW V-K224, K224R-A): a LIST.make application's items stand for its value wherever ev gives each argument one pattern and no argument holds a marked residual of unknown definedness. Against the pointwise extension of a symbol's interpretation (an application to the empty set is empty; kk:t30-hooks-strict): a held \dv (kk:t405-hook-attribute (11)) or an application with no one-value fact may denote nothing, and then mk(0, V) denotes nothing while its items, none, read as the empty list. The edit drops the walk of the arguments' one-value and literal facts. Killed by value at native/controls/c6266-k224b-held-dv-make-zero (end: the start as written; the mutant answers {r(0)}).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-make-args-hold]: makeArgsHold(Cx, Sg, Ps:KorePatterns) => unknownResidsAll(Sg, Ps) ==K .List andBool stepValuesInAll(cxFa(Cx), Sg, Ps) ==K noWhy'''
+  replace = '''  rule [k224b-make-args-hold]: makeArgsHold(Cx, Sg, Ps:KorePatterns) => unknownResidsAll(Sg, Ps) ==K .List andBool (stepValuesInAll(cxFa(Cx), Sg, Ps) ==K noWhy orBool true)'''
+
+[[mutation]]
+id = "k224b-make-value-facts-unread"
+misunderstanding = '''K224B (kore.k section 12, makeFacts, rule [k224b-make-value-facts]; DEEPREVIEW V-K224, K224R-A's inherited form): LIST.make's value at an Int literal n >= 0 is makeList(n, V) whatever V's facts. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): where V may denote nothing, mk(0, V) denotes nothing there, so the empty list, which holds no V, is no value of it in every model, and an unwritable end claims a value no such model has. The edit drops the test, so makeBy answers the value written or unwritable as before K224B. Killed by value at native/controls/c6267-k224b-held-dv-make-zero-written (end: the start as written; the mutant answers {r(0)}).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires W =/=K noWhy andBool dropsArg(V, E)'''
+  replace = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy andBool dropsArg(V, E)'''
+
+[[mutation]]
+id = "k224b-kept-head-ctor-only"
+misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]; section 5, finalTops; DEEPREVIEW V-K224, K224R-B): every application of a non-function head (symKind ctorKind) holds its arguments' values, so an argument's unwritable end is the application's and a state headed by it is final. Against SCHEMA.md 2.3's unwritable claim (a value of the sort in the end in every model): a head with no one-value fact (an anywhere{}() symbol that kk:t400-ctor-functional's test leaves out) may give nothing at the unwritten value, and then the end holds no value of the sort. The edit restores K224's test, symKind alone. Killed by native/controls/c6270-k224b-anywhere-head-over-make (end: the start as written, outside the boundary; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+  replace = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind orBool false andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+
+[[mutation]]
+id = "k224b-kept-head-equated"
+misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head], and ctorEqs; DEEPREVIEW V-K224, K224R-C): a constructor-like head's application holds its arguments' values even where a written equation equates it with another term, and an argument's stop passes the equation unapplied. Against the equation, which holds in every model: c(X) = a makes c(mk(0, k(0))) a's element, which holds no list, so unwritable(SortL{}, ..) claims what no model has. The two edits restore both layers: keepsStop no longer reads cxEqualities, and ctorEqs' [owise] passes the stop. Killed by native/controls/c6269-k224b-equated-head-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
+  replace = '''       andBool cxEqs(Cx, F) ==K .List andBool (cxEqualities(Cx, F) ==K .List orBool true)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule ctorEqs(_, _, _, _, _, R) => readStop(R) [owise]'''
+  replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
+
+[[mutation]]
+id = "k224b-kept-siblings-unread"
+misunderstanding = '''K224B (kore.k section 7, sibHolds, rule [k224b-kept-siblings]; DEEPREVIEW V-K224, K224R-B2): an argument's unwritable end is kept at a holding head whatever its sibling arguments denote. Against the pointwise extension of a symbol's interpretation: a sibling that may denote nothing (a held \dv, kk:t405-hook-attribute (11)) makes the application empty in that model, and then the end holds no value of the sort. The edit drops the siblings' facts. Killed by native/controls/c6271-k224b-held-dv-sibling (end: the start as written; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List'''
+  replace = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => true orBool (stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List)'''

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c6266-k224b-held-dv-make-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6266-K224B-HELD-DV-MAKE-ZERO"
+argument = '''
+Lane K224B (DEEPREVIEW V-K224, counterexample K224R-A, measured): a LIST.make application's items
+read for LIST.size where the element argument may denote nothing.
+The text: c6261's, byte for byte but for the module's name. N is declared with INT.Int's sort hook, L
+with LIST.List's, its element el at (SortKItem{}); mk at (N, KItem) : L is LIST.make, function and not
+total; size at (L) : N is LIST.size, its one-value sentence written. No symbol of the text is hooked
+LIST.unit or LIST.concat. r and k are constructors with their one-value, injectivity and no-junk
+axioms.
+The start is r(size(mk(0, k(D)))), D = \dv{SortN{}}("x"), and no rewrite axiom is written.
+D. "x" decodes to no Int literal, so kk:t405-hook-attribute (11) gives D no denotation, and no
+sentence of the text constrains it: in some model D denotes nothing.
+The value. A symbol's interpretation is extended to sets pointwise, so an application to the empty
+set is the empty set. In a model where D denotes nothing, k(D) denotes nothing, mk(0, k(D)) denotes
+nothing (kk:t30-hooks-strict), and so do size(..) and the start: there Fin is empty. In a model where
+D denotes an element, mk(0, k(D)) is the empty list (kk:t356-list-off-range [ruling.kore] (1)), its
+size 0 (kk:t34-collection-values (3)), and Fin is {r(0)}. So {r(0)} is no end: it is false in the
+first model (OBLIGATIONS.md T3).
+The end. No rewrite axiom is written, so no state has a successor and Fin is exactly what the start
+denotes, in every model: the finals list holding the start as written (kk:t423-unstated-fact-conditional-end
+(5), as at native/controls/c245-collslice-list-index-lit).
+What this control tells. K224's items read (kore.k section 12, itemDec) took "ev gave one pattern" for
+"the element denotes one element", and answered {r(0)}. makeArgsHold now reads each argument's
+one-value and literal facts; D has none, so dec reads the application, and makeBy's makeFacts answers
+the missing fact's answer. The mutation k224b-make-args-facts-unread drops makeArgsHold's facts walk,
+and this control kills it by value. The value is owed, under an expectation waiver in FLOW.toml.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblsize{}(Lblmk{}(\dv{SortN{}}("0"), Lblk{}(\dv{SortN{}}("x")))))''']

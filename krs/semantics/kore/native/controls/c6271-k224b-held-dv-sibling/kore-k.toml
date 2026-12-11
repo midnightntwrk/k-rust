@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6271-k224b-held-dv-sibling.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224B (DEEPREVIEW V-K224, counterexample K224R-B2, predicted): an unwritable value beside a
+#   sibling argument that may denote nothing, under a full constructor.
+#   The text: c5901's, with r at (L, N) : S, a constructor with its one-value, injectivity and no-junk
+#   axioms written. No symbol of the text is hooked LIST.unit or LIST.concat. The start is
+#   r(mk(0, k(0)), D), D = \dv{SortN{}}("x"), and no rewrite axiom is written.
+#   D. "x" decodes to no Int literal, so kk:t405-hook-attribute (11) gives D no denotation, and no
+#   sentence of the text constrains it: in some model D denotes nothing.
+#   The value. mk(0, k(0)) is the empty list ε, one element of L in every model (kk:t356-list-off-range
+#   [ruling.kore] (1)). A symbol's interpretation is extended to sets pointwise, so where D denotes
+#   nothing r(ε, D) denotes nothing, and Fin is empty.
+#   The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model: the
+#   finals list holding the start as written (kk:t423-unstated-fact-conditional-end (5), as at
+#   native/controls/c245-collslice-list-index-lit). unwritable(SortL{}, ..), kore.k's answer at K224,
+#   claims a value in Fin in every model, which the model where D is empty does not have
+#   (OBLIGATIONS.md T3).
+#   What this control tells. An argument's unwritable end is kept only where each sibling is one element
+#   in every model (kore.k section 7, keptArgs and sibHolds); D has no literal fact, so kore.k reads the
+#   stop and answers the writer's unwritten ticket. The mutation k224b-kept-siblings-unread drops the
+#   siblings' test, and this control kills it. The value is owed, under an expectation waiver in
+#   FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c6271-k224b-held-dv-sibling.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6271-K224B-HELD-DV-SIBLING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -2904,3 +2904,48 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-C
 cites = "kk:t503-set-difference-intersection"
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
 reason = "the end is {r(0)}: the set {k(1), k(2)} minus itself is the empty set (t503) and its size is 0 (kk:t34-collection-values (3); end.toml's argument). kore.k reads SET.difference's unwritable end at dec (decVal, readStop) and answers the writer's unwritten ticket. Closes when the total MAP and SET writers' items (queryVal's) are read for a hook that reads items alone."
+
+# K224B (DEEPREVIEW V-K224, a8's rulings to lane K224B, 2026-12-11): expectation waivers at the tickets
+# kore.k answers at the controls of V-K224's counterexamples, each a value end kore.k does not compute.
+# At K224 each answered a value or unwritable(..) that some model of the text refutes (OBLIGATIONS.md
+# T3). Each counts in N3 (c6266 to c6268 and c6271 are owed; c6269 is unjudged); kink counts a mutant
+# whose ends do not meet the waived expectation as a kill.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6266-k224b-held-dv-make-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the end is the start as written: no rewrite axiom is written, and the held \\dv D = \\dv{SortN{}}(\"x\") may denote nothing, where mk(0, k(D)) and the start do too (end.toml's argument). kore.k reads the element's missing literal fact (makeArgsHold, makeFacts) and answers the missing fact's ticket. Closes when a LIST.make application whose element lacks its facts is held as written (as t815-hook-held holds an H1 hook at a held \\dv) and the hooks reading it hold their own application."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6267-k224b-held-dv-make-zero-written/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the end is the start as written, as at c6266, at a sort whose symbols write every list (end.toml's argument). kore.k's makeBy no longer writes mk(0, k(D)) as the empty list, which holds no D (makeFacts), and answers the missing fact's ticket. Closes as c6266's waiver does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6268-k224b-held-get-make-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "the end is the start as written: the element get(el(k(0)), D) is held at an index no literal names and may denote nothing (end.toml's argument). kore.k reads get's missing one-value fact (makeArgsHold, makeFacts) and answers the missing fact's ticket. Closes as c6266's waiver does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6269-k224b-equated-head-over-make/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t356-list-off-range"
+ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
+reason = "the end is {a}: c(X) = a at every list X, and mk(0, k(0)) is the empty list (t356 (1); end.toml's argument). c has an equality, so kore.k reads the argument's unwritable end (keepsStop, readStop) and answers the writer's unwritten ticket. Closes when a constructor's equation is matched at an argument whose value the sort cannot write (its variable bound to the unwritten value)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6271-k224b-held-dv-sibling/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t356-list-off-range"
+ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
+reason = "the end is the start as written: no rewrite axiom is written, and the sibling D = \\dv{SortN{}}(\"x\") may denote nothing, where r(mk(0, k(0)), D) does too (end.toml's argument). kore.k keeps the writer's unwritable end only beside siblings that are one element in every model (sibHolds), so it answers the writer's unwritten ticket. Closes when a state holding an unwritten value beside a held \\dv is written as the start (its unwritten value kept by its application)."

@@ -1,0 +1,21 @@
+[]
+module C6270-K224B-ANYWHERE-HEAD-OVER-MAKE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem.
+  // No symbol of the text is hooked LIST.unit or LIST.concat: the empty list has no writing in the text's symbols
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [element{}(Lblel{}()), hook{}("LIST.List")]
+  // r carries anywhere{}() alone and no sentence states its value count; k is a constructor
+  symbol Lblr{}(SortL{}) : SortS{} [anywhere{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // el and mk are LIST.element and LIST.make by their hooks; their names say nothing
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  // mk is declared function and not total, as K's text declares makeList (domains.md:988)
+  hooked-symbol Lblmk{}(SortN{}, SortKItem{}) : SortL{} [function{}(), hook{}("LIST.make")]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  // no rewrite axiom: the start is r(makeList(0, k(0)))
+endmodule []

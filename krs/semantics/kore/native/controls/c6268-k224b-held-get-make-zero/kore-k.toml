@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6268-k224b-held-get-make-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224B (DEEPREVIEW V-K224, counterexample K224R-A2, predicted): a LIST.make application's items
+#   read for LIST.size where the element argument is an application held at an index no literal names.
+#   The text: c6266's, with get at (L, N) : KItem hooked LIST.get, function and not total, as K's text
+#   declares List:get. The start is r(size(mk(0, get(el(k(0)), D)))), D = \dv{SortN{}}("x"), and no
+#   rewrite axiom is written.
+#   The element. "x" decodes to no Int literal, so kk:t405-hook-attribute (11) gives D no denotation. In
+#   a model where D denotes nothing, get(el(k(0)), D) denotes nothing (a symbol's interpretation is
+#   extended to sets pointwise). So in some model the element denotes nothing.
+#   The value. There mk(0, get(..)) denotes nothing (kk:t30-hooks-strict), and so do size(..) and the
+#   start: Fin is empty. Where the element denotes k(0), mk(0, k(0)) is the empty list
+#   (kk:t356-list-off-range [ruling.kore] (1)) and Fin is {r(0)}. So {r(0)} is no end (OBLIGATIONS.md T3).
+#   The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model: the
+#   finals list holding the start as written (kk:t423-unstated-fact-conditional-end (5), as at
+#   native/controls/c245-collslice-list-index-lit).
+#   What this control tells. kore.k holds get(el(k(0)), D) unmarked (evCollHeld), so the residual check
+#   K224 read (unknownResids, by a residual's mark) does not see it. makeArgsHold reads get's one-value
+#   fact, which LIST.get, declared function and not total, does not have, so dec reads the application
+#   and makeFacts answers the missing fact's answer. The value is owed, under an expectation waiver in
+#   FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c6268-k224b-held-get-make-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6268-K224B-HELD-GET-MAKE-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsize\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblget\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

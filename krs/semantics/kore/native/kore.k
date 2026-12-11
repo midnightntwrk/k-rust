@@ -9198,7 +9198,10 @@ module KORE-NATIVE
   // not hold the value (r(mk(0, k(0))) with r(X) => a ends at a; control c6263-k224-step-after-make-zero).
   // The state's value is not written, so no rule is matched against it; the state is final where each
   // pattern Ps it is the value of (the start, or the right side of each rule of the number that
-  // applied) is an application of a constructor F, which holds its arguments' values (evArgsKept), and
+  // applied) is an application of a head F whose application is one element holding its arguments'
+  // values in every model (keepsStop, section 7, the test evArgsAt keeps an argument's stop by, so
+  // that every head from the top down to the writer passed it and each sibling on the way is one
+  // element; K224B, DEEPREVIEW V-K224: a constructor alone is no such head, c(X) = a giving a), and
   // the left side of every rewrite rule is an application of another symbol G that a fact of the text
   // states apart from F (apartWhy): then no element of F(..) is an element of any left side, whatever
   // F's arguments are, so no rule applies (kk:t06-final-configuration). Anywhere else the end is the
@@ -9213,7 +9216,7 @@ module KORE-NATIVE
   rule stateStop(_, _, _, X) => X [owise]
   rule finalTops(_, _, .List) => true
   rule finalTops(Cx, Rs, ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) Ps)
-    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool noRuleAt(Cx, Rs, F) andBool finalTops(Cx, Rs, Ps)
+    => keepsStop(Cx, F) andBool noRuleAt(Cx, Rs, F) andBool finalTops(Cx, Rs, Ps)
   rule finalTops(_, _, _) => false [owise]
   rule noRuleAt(_, .List, _) => true
   rule noRuleAt(Cx, ListItem(rl(_, L:KorePattern, _)) Rs, F:KoreSymbolId) => lhsApart(Cx, lhsTerm(L), F) andBool noRuleAt(Cx, Rs, F)
@@ -14269,28 +14272,75 @@ module KORE-NATIVE
                   | argStop(EvRes)        [symbol(argStop)]
   syntax EvArgs ::= evArgs(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgs)]
                   | evArgsKept(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgsKept)]
-                  | evArgsAt(Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgsAt)]
+                  | evArgsAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evArgsAt)]
                   | argRead(EvArgs)                           [function, total, symbol(argRead)]
                   | consArg(EvRes, EvArgs)                    [function, total, symbol(consArg)]
   // K224: an unwritable end where its value leaves its own position. unwritable(S, E) claims that the
   // run's end holds, in every model, a value of S that the entry E states and the text cannot write
   // (../SCHEMA.md 2.3; OBLIGATIONS.md T3's unwritable clause). The claim is true where the writer's
-  // value stands in the end: at the start or a right side, and at a constructor's argument there,
-  // since a constructor's application holds its arguments' values (evCtor). An application of any
+  // value stands in the end: at the start or a right side, and at an argument there of a head whose
+  // application is one element holding its arguments' values in every model (keepsStop, below; not
+  // every constructor is one, K224B). An application of any
   // other symbol computes its own value from its arguments' (a function's equation, a hook), and that
   // value need not hold them: r(size(mk(0, k(0)))) is r(0) (kk:t356-list-off-range (1),
   // kk:t34-collection-values (3)) and r(f(mk(0, k(0)))) with f(X) = 0 is r(0), neither holding a
   // value of L. So where an argument's value is unwritable, the application's answer is the writer's
   // unwritten ticket (readStop), which claims nothing; a value is due there, which kore.k does not
   // compute (controls c6261 to c6265). Every argument list ev evaluates for a symbol that is no
-  // constructor is read so (evArgs, argRead); a constructor's are kept (evArgsKept, evArgsAt); dec,
+  // constructor is read so (evArgs, argRead); a constructor's are kept only where its application
+  // holds them in every model (evArgsAt, keptArgs and keepsStop, K224B below); dec,
   // which evaluates a collection hook's collection argument apart from evArgs, reads it too (decVal).
   // The ticket is the one the writer answered before its unwritable end was ruled (k-rust-a8, 2026-11-30):
   // KK-WAVE0-S2-LIST-UNWRITTEN at a List writer (t356, t564), KK-T207-FFI-FREE-SIG at FFI.free (t778),
   // KK-WAVE0-S2-COLL-UNWRITTEN at a Map or Set writer (t501 to t504).
+  // K224B (DEEPREVIEW V-K224, K224R-B, K224R-B2, K224R-C): which applications hold an argument's
+  // unwritable value. F(V1, .., Vn) with Vi = ε, the writer's unwritten value, is the element F's
+  // interpretation gives at those arguments. It is one element holding ε in every model only where
+  // (a) each sibling Vj denotes one element in every model, for an application to the empty set is
+  // empty (a symbol's interpretation is extended to sets pointwise), and to two elements is two;
+  // (b) F has its one-value fact (oneValueWhy), so F's interpretation gives one element at one-element
+  // arguments: a symbol with none (an anywhere{}() head that t400's test leaves out, c135's d) may
+  // give none, and then the end holds no value of the sort; and (c) no sentence of the text equates
+  // F's application with another term: no equality (cxEqualities: an overload axiom or a written
+  // constructor equation c(X) = a, where the end is a's element, holding no ε), no equation
+  // (cxEqs), no unit law (unitOf: c(V, e()) is V), and no sentence no reader takes that applies F or
+  // bears on its sort (ctorOffApplies at cxUnread, the test ctorUnreadBy gives F(Vs) its own element
+  // by; cxUnread alone is true at c5901's r and c3660's c, whose unread sentences ctorOffApplies
+  // finds bearing on no application of theirs), since
+  // kore.k cannot tell what such a sentence states of F(..). Then F(V1, .., ε, .., Vn) is one element whose argument is
+  // ε in every model, and the claim stands one level up; by induction it stands at the top of the
+  // state, where stateStop asks the same test of the top's head (finalTops). Anywhere else the
+  // application's answer is the writer's unwritten ticket (readStop), as at a function's. The test
+  // is read only where an argument's answer is unwritable (keptArgs), so a constructor's application
+  // with every argument a value is evaluated as before; the siblings are evaluated again there
+  // (consArg keeps no sibling's value beside a stop), a cost met at an unwritable end alone.
+  syntax EvArgs ::= keptArgs(EvArgs, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(keptArgs)]
+  syntax EvRes  ::= keptBy(Bool, EvRes)                                         [function, total, symbol(keptBy)]
+  syntax Bool   ::= keepsStop(Ctx, KoreSymbolId)                                [function, total, symbol(keepsStop)]
+                  | sibsHold(Ctx, Map, List, Map, KorePatterns)                 [function, total, symbol(sibsHold)]
+                  | sibHolds(Ctx, Map, EvRes)                                   [function, total, symbol(sibHolds)]
+                  | plainUnit(UnitLaw)                                          [function, total, symbol(plainUnit)]
   rule evArgs(Cx, Sg, Stk, Th, Ps:KorePatterns) => argRead(evArgsKept(Cx, Sg, Stk, Th, Ps))
-  rule evArgsAt(true, Cx, Sg, Stk, Th, Ps:KorePatterns) => evArgsKept(Cx, Sg, Stk, Th, Ps)
-  rule evArgsAt(false, Cx, Sg, Stk, Th, Ps:KorePatterns) => evArgs(Cx, Sg, Stk, Th, Ps)
+  rule evArgsAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => keptArgs(evArgsKept(Cx, Sg, Stk, Th, Ps), Cx, Sg, Stk, Th, F, Ps)
+  rule evArgsAt(false, Cx, Sg, Stk, Th, _:KoreSymbolId, Ps:KorePatterns) => evArgs(Cx, Sg, Stk, Th, Ps)
+  rule keptArgs(argStop(evStop(unwritable(S, E))), Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
+    => argStop(keptBy(keepsStop(Cx, F) andBool sibsHold(Cx, Sg, Stk, Th, Ps), evStop(unwritable(S, E))))
+  rule keptArgs(A, _, _, _, _, _, _) => A [owise]
+  rule keptBy(true, X) => X
+  rule keptBy(false, X) => readStop(X)
+  rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
+    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
+       andBool notBool ctorOffApplies(cxSens(Cx), cxFa(Cx), F, cxUnread(Cx, F))
+       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
+  rule plainUnit(U) => U ==K noUnit orBool U ==K unitVoid
+  rule sibsHold(_, _, _, _, .KorePatterns) => true
+  rule sibsHold(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sibHolds(Cx, Sg, ev(Cx, Sg, Stk, Th, P)) andBool sibsHold(Cx, Sg, Stk, Th, Ps)
+  // A sibling one element in every model: its value's walk finds no missing fact and it holds no
+  // residual of unknown definedness (as makeArgsHold, section 12, reads an argument). An unwritable
+  // sibling is the writer's own position, kept by this test one level down.
+  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List
+  rule sibHolds(_, _, evStop(unwritable(_, _))) => true
+  rule sibHolds(_, _, _) => false [owise]
   rule argRead(argStop(E)) => argStop(readStop(E))
   rule argRead(A) => A [owise]
   syntax EvRes ::= readStop(EvRes) [function, total, symbol(readStop)]
@@ -14433,7 +14483,11 @@ module KORE-NATIVE
   rule ctorEqs(_, _, _, _, .List, R) => R
   rule ctorEqs(Cx, Sg, Stk, F:KoreSymbolId, ListItem(E:EqAx) Es, vals(ListItem(`kore'App`(F, .KoreSorts, Vs:KorePatterns))))
     => ctorEqsBy(`kore'App`(F, .KoreSorts, Vs) in Stk, Cx, Sg, Stk, F, Vs, ListItem(E) Es)
-  rule ctorEqs(_, _, _, _, _, R) => R [owise]
+  // K224B: an argument's stop at an equated head is read (readStop, section 7, at evArgs): the
+  // equation may give the application another value than one holding the argument (c(X) = a), so an
+  // unwritable end does not pass it. keepsStop leaves no such stop here; this states it again where
+  // the value is chosen.
+  rule ctorEqs(_, _, _, _, _, R) => readStop(R) [owise]
   rule ctorEqsBy(true, _, _, _, _, _, _) => evStop(unsupported(ticketCycle()))
   rule ctorEqsBy(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Qs)
     => ctorEqsVal(withEqualities(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), Vs, ovlEqsOnly(Qs), evNoMember),
@@ -16782,7 +16836,7 @@ module KORE-NATIVE
   // symbol's kind applied (evApp). Dispatch by rule, so that each branch is taken alone.
   syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
   rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookAt(c1Hook(hookOf(cxAt(Cx), F)), Cx, Sg, Stk, Th, F, Ps)   // H1's: hookApp (section 12)
-  rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgsAt(K ==K ctorKind, Cx, Sg, Stk, Th, Ps))
+  rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgsAt(K ==K ctorKind, Cx, Sg, Stk, Th, F, Ps))
 
   // A literal of Int, from a decoded text (litOf): its value, or none (no literal of Int).
   syntax IntLit ::= intVal(Int)  [symbol(intVal)]
@@ -25326,20 +25380,34 @@ module KORE-NATIVE
   // so it answers by value where the sort writes no list: size(mk(0, k(0))) is 0 (kk:t34-collection-values
   // (3): a List value is a sequence, LIST.size the number of its items). Read only where the
   // application is LIST.make's as ev reads it (h1Sym, c1Hook and plainHook, as makeAt's dispatch asks),
-  // its arguments each have one value, the length is an Int literal >= 0, and no argument holds a
-  // residual of unknown definedness: at length 0 the items hold no argument, so a reader's own
-  // residual check (itemResids) would not see one, and mk(0, R) denotes nothing where R does
-  // (kk:t30-hooks-strict). Every other application is read by dec, as before. A hook that writes the
+  // its arguments each denote one element in every model (makeArgsHold, below), and the length is an
+  // Int literal >= 0. Every other application is read by dec, as before. A hook that writes the
   // list's term (update, range, fill, push) reads it by dec, standTerm rereading the term as dec did.
+  // K224B (DEEPREVIEW V-K224, K224R-A): "n copies of v" is the value in a model only where v is one
+  // element there. An application of a symbol to the empty set is the empty set (a symbol's
+  // interpretation is extended to sets pointwise), so in a model where an argument denotes nothing,
+  // mk(n, v) denotes nothing too (kk:t30-hooks-strict), and so do size(..) and every term holding
+  // it. At n >= 1 the items hold v, but a reader of the items alone (LIST.size, LIST.in) does not read
+  // v's facts; at n = 0 the items hold no argument at all. So the items stand for the application
+  // only where each argument is one element in every model: where the walk a step makes of a state
+  // (stepValuesInAll, section 5) finds no missing fact, each application in the argument has its
+  // one-value fact (headValueAt) and each \dv its literal facts (valuesIn: a \dv holding no literal,
+  // kk:t405-hook-attribute (11), has none), so by induction on the term each argument denotes one
+  // element in every model. That walk passes a residual whose definedness is unknown (a marked
+  // application, under t03's applied-blocks), so unknownResidsAll is read beside it: where such a
+  // residual denotes nothing so does mk(0, R), which the items would hide. Anywhere else dec reads the
+  // application (makeBy's own check, makeFacts below).
   syntax Dec ::= itemDec(Bool, Ctx, Map, List, Map, KorePattern)                    [function, total, symbol(itemDec)]
                | makeArgsDec(EvArgs, Ctx, Map, List, Map, KorePattern)              [function, total, symbol(makeArgsDec)]
                | makeItems(IdxOf, KorePattern, Bool, Ctx, Map, List, Map, KorePattern) [function, total, symbol(makeItems)]
+  syntax Bool ::= makeArgsHold(Ctx, Map, KorePatterns)                              [function, total, symbol(makeArgsHold)]
   rule itemDec(true, Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => makeArgsDec(evArgs(Cx, Sg, Stk, Th, Ps), Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps))
     requires hookOf(cxAt(Cx), G) ==String "LIST.make" andBool h1Sym(cxSy(Cx), cxAt(Cx), G) andBool c1Hook("LIST.make") andBool plainHook(Cx, G)
   rule itemDec(_, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
+  rule [k224b-make-args-hold]: makeArgsHold(Cx, Sg, Ps:KorePatterns) => unknownResidsAll(Sg, Ps) ==K .List andBool stepValuesInAll(cxFa(Cx), Sg, Ps) ==K noWhy
   rule makeArgsDec(argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))), Cx, Sg, Stk, Th, P:KorePattern)
-    => makeItems(idxOf(cxAt(Cx), "LIST.make", N), V, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))) ==K .List, Cx, Sg, Stk, Th, P)
+    => makeItems(idxOf(cxAt(Cx), "LIST.make", N), V, makeArgsHold(Cx, Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), Cx, Sg, Stk, Th, P)
   rule makeArgsDec(_, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
   rule [k224-make-items-read]: makeItems(idx(N), V:KorePattern, true, _, _, _, _, _) => decItems(makeList(N, V)) requires 0 <=Int N
   rule makeItems(_, _, _, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
@@ -25651,9 +25719,29 @@ module KORE-NATIVE
   rule makeBy(_, _, _, argNone) => vals(.List)
   rule makeBy(_, _, _, argStop(E)) => E
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => collRestOf(keptIn(Sg, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V)),
-                  Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns)))   // F(N, V) kept as a pattern (lane COLLRESID, above)
+    => makeFacts(stepValuesInAll(cxFa(Cx), Sg [ pBlocks <- true ], `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), V,
+         collRestOf(keptIn(Sg, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V)),
+                    Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))))   // F(N, V) kept as a pattern (lane COLLRESID, above)
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
+  // K224B (DEEPREVIEW V-K224, K224R-A's inherited form): the value of mk(N, V) where an argument's
+  // facts are missing (stepValuesInAll, as makeArgsHold above reads them). In a model where V denotes
+  // nothing, mk(N, V) denotes nothing (a symbol's application to the empty set is empty;
+  // kk:t30-hooks-strict). So a value that holds V (heldIn: at n >= 1 each item is V, and a held
+  // application F(N, V) holds it) denotes nothing exactly where the application does, and stands for
+  // it in every model; so does no value (vals(.List), n < 0, empty in every model). A value that does
+  // not hold V (the empty list at n = 0) denotes one element where the application denotes none,
+  // and an unwritable end (unwrAt) claims a value of the sort in every model (../SCHEMA.md 2.3), which
+  // a model where V is empty does not have: at either, the missing fact's answer (whyAnswer), which
+  // claims nothing. A marked residual is keptIn's, which reads it by its mark (a value that drops it
+  // is marked or answered there), so the walk passes every marked residual whatever t03's reading
+  // (pBlocks read as applied-blocks, where residStepBy passes it); every other stop passes unchanged.
+  syntax EvRes ::= makeFacts(Why, KorePattern, EvRes) [function, total, symbol(makeFacts)]
+  syntax Bool  ::= dropsArg(KorePattern, EvRes)       [function, total, symbol(dropsArg)]
+  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires W =/=K noWhy andBool dropsArg(V, E)
+  rule makeFacts(_, _, E) => E [owise]
+  rule dropsArg(V:KorePattern, vals(ListItem(T:KorePattern))) => notBool heldIn(V, T)
+  rule dropsArg(_, evStop(unwritable(_, _))) => true
+  rule dropsArg(_, _) => false [owise]
   rule makeOut(_, _, idxStop(E), _) => E
   // At N >= 0 the value is stated by kk:t356-list-off-range's part (1) under every reading of its open
   // points (its makeList bullet: n elements each holding v; (3) and (6) open only n < 0), as

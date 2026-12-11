@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6269-k224b-equated-head-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224B (DEEPREVIEW V-K224, counterexample K224R-C, measured): an unwritable value under a head
+#   that a written equation equates with another term.
+#   The text: c5901's, with a sort T and two symbols at it with no attribute, c at (L) : T and a at () : T
+#   (as c1266's symbols), each with its written one-value sentence, and the written equation
+#   \equals{SortT{}, R}(c(X:SortL{}), a()) between their terms. No symbol of the text is hooked LIST.unit
+#   or LIST.concat. The start is c(mk(0, k(0))), and no rewrite axiom is written.
+#   The value. mk(0, k(0)) is the empty list, one element of L in every model (kk:t356-list-off-range
+#   [ruling.kore] (1), its makeList bullet at n = 0; k(0) is one element by k's written sentences). The
+#   equation holds at every X of L, so c(mk(0, k(0))) is a's element, one element of T by a's one-value
+#   sentence, in every model.
+#   The end. No rewrite axiom is written, so no state has a successor and Fin is {a}, written in the
+#   text's symbols. The end holds no element of L, so unwritable(SortL{}, kk:t356-list-off-range (1)),
+#   kore.k's answer at K224 (c is a constructor-like head with no function attribute, and the argument's
+#   stop passed it unapplied), claims what no model has (OBLIGATIONS.md T3).
+#   What this control tells. An argument's unwritable end is kept only at a head whose application is one
+#   element holding its arguments in every model (kore.k section 7, keepsStop): no equality, equation,
+#   unit law or unread sentence, and a one-value fact. c has an equality, so kore.k reads the stop
+#   (readStop) and answers the writer's unwritten ticket, a sound non-answer. The mutation
+#   k224b-kept-head-equated restores the stop at an equated head, and this control kills it. The value
+#   {a} is owed (c's equation matched at an unwritten list), under an expectation waiver in FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c6269-k224b-equated-head-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6269-K224B-EQUATED-HEAD-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

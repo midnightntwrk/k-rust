@@ -1495,3 +1495,9 @@ t405-no-width-non-function-rest = ["hooks"]
 t454-census-parted-width-unread = ["numbers"]
 # K224 (DEEPREVIEW K224): the two edits restore the leak of an inner writer's unwritable end at c6261's path (the LIST.make items read dropped, readStop passing the stop); killed by value at c6261-k224-size-of-make-zero. The run-level stateStop and the floor at c6262-c6265 have no killer (their ends are values kore.k does not compute; owed).
 k224-reader-takes-writer-unwritable = ["collections"]
+# K224B (DEEPREVIEW V-K224): each edit drops one guard of the fix; each is killed by its control (c6266 to c6271).
+k224b-make-args-facts-unread = ["ml-meaning"]
+k224b-make-value-facts-unread = ["hooks"]
+k224b-kept-head-ctor-only = ["ends"]
+k224b-kept-head-equated = ["equations"]
+k224b-kept-siblings-unread = ["ml-meaning"]

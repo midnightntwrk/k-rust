@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 718.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 722.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -640,6 +640,10 @@ programs = [
   "native/controls/c6263-k224-step-after-make-zero/kore-k.toml",
   "native/controls/c6264-k224-size-of-range-empty/kore-k.toml",
   "native/controls/c6265-k224-size-of-set-difference/kore-k.toml",
+  "native/controls/c6266-k224b-held-dv-make-zero/kore-k.toml",
+  "native/controls/c6267-k224b-held-dv-make-zero-written/kore-k.toml",
+  "native/controls/c6268-k224b-held-get-make-zero/kore-k.toml",
+  "native/controls/c6271-k224b-held-dv-sibling/kore-k.toml",
   "native/controls/c64-c1-map-lookup-disjoint/kore-k.toml",
   "native/controls/c65-c1-map-key-one-value/kore-k.toml",
   "native/controls/c652-setvar-lhs-negative/kore-k.toml",

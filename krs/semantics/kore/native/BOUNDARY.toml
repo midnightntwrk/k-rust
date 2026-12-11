@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1635; inside 913, outside 446, unjudged 276.
+# Programs: 1641; inside 917, outside 447, unjudged 277.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8626,6 +8626,39 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c6265-k224-size-of-set-difference"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6266-k224b-held-dv-make-zero"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6267-k224b-held-dv-make-zero-written"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6268-k224b-held-get-make-zero"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6269-k224b-equated-head-over-make"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 2, first = "fact-in-unread-axiom (one-way) at C6269-K224B-EQUATED-HEAD-OVER-MAKE#7: Lblc, C6269-K224B-EQUATED-HEAD-OVER-MAKE#20" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6269-K224B-EQUATED-HEAD-OVER-MAKE#7: SortT{}, Lblc, Lbla" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C6269-K224B-EQUATED-HEAD-OVER-MAKE#20" },
+]
+
+[[program]]
+id = "native/controls/c6270-k224b-anywhere-head-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at C6270-K224B-ANYWHERE-HEAD-OVER-MAKE#4: Lblr" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6270-K224B-ANYWHERE-HEAD-OVER-MAKE#4: SortS{}, Lblr" },
+]
+
+[[program]]
+id = "native/controls/c6271-k224b-held-dv-sibling"
 verdict = "inside"
 
 [[program]]
