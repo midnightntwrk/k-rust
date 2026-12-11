@@ -196,6 +196,8 @@ struct Waiting {
     permits: usize,
     /// Whether a sole job ([`Job`]) is in flight.
     sole: bool,
+    /// How many pool jobs have ended (read by `--progress` heartbeats).
+    finished: usize,
 }
 
 /// What admits a run: the most in flight, the reserve (`None`: a tenth of the total) and where
@@ -337,6 +339,7 @@ impl Drop for Ended<'_> {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         waiting.in_flight = waiting.in_flight.saturating_sub(1);
         waiting.in_flight_kib = waiting.in_flight_kib.saturating_sub(self.peak_kib);
+        waiting.finished = waiting.finished.saturating_add(1);
         if self.sole {
             waiting.sole = false;
         }
@@ -474,6 +477,26 @@ impl Runs {
     /// Whether runs are queued ahead of their rows: N above one.
     pub(super) const fn ahead(&self) -> bool {
         self.pool.is_some()
+    }
+
+    /// The maximum runs in flight (1 without a pool).
+    pub(super) fn ceiling(&self) -> usize {
+        self.pool
+            .as_ref()
+            .map_or(1, |pool| pool.admission.ceiling)
+    }
+
+    /// How many runs and walks are currently queued on the pool.
+    pub(super) fn queued_count(&self) -> usize {
+        self.queued.len() + self.walks.len()
+    }
+
+    /// A handle for `--progress` heartbeats to read `(in_flight, finished)` counts without
+    /// borrowing `self`.
+    pub(super) fn progress_counter(&self) -> Option<ProgressCounter> {
+        self.pool.as_ref().map(|pool| ProgressCounter {
+            waiting: Arc::clone(&pool.waiting),
+        })
     }
 
     /// Queue the run of the row at `slot`, whose request is `request` (its digest
@@ -614,6 +637,22 @@ impl Runs {
         receiver
             .recv()
             .unwrap_or_else(|_| ask(&self.servers, command, serve, directory, request, limit))
+    }
+}
+
+/// Shared handle for `compare --jobs --progress` heartbeats to read `(in_flight, finished)`.
+pub(super) struct ProgressCounter {
+    waiting: Shared,
+}
+
+impl ProgressCounter {
+    pub(super) fn counts(&self) -> (usize, usize) {
+        let waiting = self
+            .waiting
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        (waiting.in_flight, waiting.finished)
     }
 }
 

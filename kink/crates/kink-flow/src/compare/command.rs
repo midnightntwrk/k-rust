@@ -74,6 +74,67 @@ pub fn checks_compare<'c>(
     }
 }
 
+/// The corpus programs selected by `options` (`--program` and `--programs-from`): `Ok(None)` when
+/// neither option is given, else `Ok(Some(ids))` in corpus order without duplicates. Accepts both
+/// verification-scoped and `scope = "compare"` programs.
+///
+/// # Errors
+///
+/// The refusal `(reason, detail)` when `--locked` is combined with a selection, `--programs-from`
+/// fails to read, or a named id matches no program of `manifest`.
+pub fn program_selection(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+) -> Result<Option<Vec<String>>, (&'static str, String)> {
+    if !options.selects_programs() {
+        return Ok(None);
+    }
+    if options.locked {
+        return Err((
+            "locked",
+            "--locked compares the run with its lock, and a compare on a selection of programs \
+             writes no lock: drop --locked or the selection"
+                .to_owned(),
+        ));
+    }
+    let named = |id: &str| manifest.programs.iter().any(|program| program.id == id);
+    let mut selected = BTreeSet::new();
+    for id in &options.programs {
+        if !named(id) {
+            return Err((
+                "unknown-program",
+                format!("--program {id}: no program of the corpus has this id"),
+            ));
+        }
+        selected.insert(id.clone());
+    }
+    if let Some(path) = &options.programs_from {
+        let ids = crate::compare::summary::programs_from_file(path)
+            .map_err(|detail| ("programs-from", detail))?;
+        for id in ids {
+            if !named(&id) {
+                return Err((
+                    "unknown-program",
+                    format!(
+                        "--programs-from {}: names the program {id}, which no program of the \
+                         corpus has as its id",
+                        path.display()
+                    ),
+                ));
+            }
+            selected.insert(id);
+        }
+    }
+    Ok(Some(
+        manifest
+            .programs
+            .iter()
+            .filter(|program| selected.contains(&program.id))
+            .map(|program| program.id.clone())
+            .collect(),
+    ))
+}
+
 /// `compare` on `manifest` with the front end's `vocabulary` (module documentation): the
 /// document, whose status is [`compare_status`]. A result record that could not be written sets
 /// its `cache_error`, which fails the command as it fails `coverage`. With `options.lock` the
@@ -84,6 +145,16 @@ pub fn command(
     manifest: &FlowManifest,
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
+) -> Value {
+    command_with_progress(manifest, options, vocabulary, None)
+}
+
+/// [`command`], reporting progress lines through `progress` when given.
+pub fn command_with_progress(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+    progress: crate::progress::Sink<'_>,
 ) -> Value {
     let lock = match options.lock.as_deref() {
         None => None,
@@ -109,11 +180,17 @@ pub fn command(
             vocabulary,
             Subjects::Corpus(records),
             &mut Vec::new(),
+            progress,
         ),
     );
     if let Some(lock) = &lock {
-        document["lock"] = if document["refusal"].is_object() || document["spec"].is_null() {
+        document["lock"] = if document["refusal"].is_object()
+            || document["spec"].is_null()
+            || document["spec"]["outcome"] == "refused"
+        {
             lock.not_written("refused")
+        } else if options.selects_programs() {
+            lock.not_written(crate::search::PROGRAMS_REASON)
         } else {
             let store = Store::new(cache_directory(manifest, options.cache.as_deref()));
             let settle = Settle {
@@ -148,6 +225,7 @@ pub(crate) fn observed_snapshots(
             vocabulary,
             Subjects::Corpus(RecordMode::Read),
             &mut observed,
+            None,
         ),
     );
     (document, observed)
@@ -196,19 +274,36 @@ pub(super) fn compared(
     vocabulary: Option<&dyn Vocabulary>,
     subjects: Subjects<'_>,
     observed: &mut Vec<SnapshotObserved>,
+    progress: crate::progress::Sink<'_>,
 ) -> Value {
     // A behavioral domain the command line's dispatch did not resolve (a caller of this module's
     // functions) is resolved here, with no front end's pattern list (`crate::domain`).
-    let resolved = match crate::domain::resolve(
-        manifest,
-        crate::domain::PatternSources::default(),
-        options.cache.as_deref(),
-    ) {
-        Ok(resolved) => resolved,
-        Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
+    let resolved = if options.selects_programs() {
+        match program_selection(manifest, options) {
+            Ok(Some(ids)) => match crate::domain::resolve_for_ids(
+                manifest,
+                &ids,
+                crate::domain::PatternSources::default(),
+                options.cache.as_deref(),
+                None,
+            ) {
+                Ok(resolved) => resolved,
+                Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
+            },
+            Ok(None) | Err(_) => None,
+        }
+    } else {
+        match crate::domain::resolve(
+            manifest,
+            crate::domain::PatternSources::default(),
+            options.cache.as_deref(),
+        ) {
+            Ok(resolved) => resolved,
+            Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
+        }
     };
     let manifest = resolved.as_ref().unwrap_or(manifest);
-    compared_selected(manifest, options, vocabulary, subjects, observed)
+    compared_selected(manifest, options, vocabulary, subjects, observed, progress)
 }
 
 /// Why a trace view of a program whose baseline has several paths is not compared.
@@ -417,7 +512,39 @@ fn compared_selected(
     vocabulary: Option<&dyn Vocabulary>,
     subjects: Subjects<'_>,
     observed_values: &mut Vec<SnapshotObserved>,
+    progress: crate::progress::Sink<'_>,
 ) -> Value {
+    let selection = match program_selection(manifest, options) {
+        Ok(selection) => selection,
+        Err((reason, detail)) => return refused_at(manifest, "compare", reason, detail),
+    };
+    let corpus_manifest = manifest;
+    let narrowed;
+    let manifest = match &selection {
+        Some(ids) => {
+            let wanted: BTreeSet<&str> = ids.iter().map(String::as_str).collect();
+            narrowed = FlowManifest {
+                programs: manifest
+                    .programs
+                    .iter()
+                    .filter(|program| wanted.contains(program.id.as_str()))
+                    .cloned()
+                    .collect(),
+                ..manifest.clone()
+            };
+            &narrowed
+        }
+        None => manifest,
+    };
+    let selected_programs_value = selection.as_ref().map(|ids| {
+        json!({
+            "programs": ids,
+            "from": options
+                .programs_from
+                .as_ref()
+                .map(|path| path.display().to_string()),
+        })
+    });
     // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations in K
     // text (`crate::own_vocabulary`); `front_end_compares` refuses the rest.
     let own = OwnVocabulary::new(manifest);
@@ -595,12 +722,22 @@ fn compared_selected(
             .zip(&declared)
             .filter(|(_, value)| corpus || value["calls"]["identity"]["sha256"].is_string())
             .map(|(implementation, value)| (*implementation, value["identity"]["sha256"].as_str())),
-    );
+    )
+    .with_partial_programs(selection.is_some());
     for (implementation, value) in selected.iter().zip(&declared) {
         if let Some(identity) = value["calls"]["identity"]["sha256"].as_str() {
             records.staged(&implementation.name, identity);
         }
     }
+    crate::progress::say(
+        progress,
+        crate::progress::Line::CompareStarts {
+            implementations: selected.len(),
+            programs: manifest.programs.len(),
+            fill: options.fill,
+        },
+    );
+    crate::progress::say(progress, crate::progress::Line::CompareAdmitting);
     let cache = cache_directory(manifest, options.cache.as_deref());
     let mut admission_mismatches = Vec::new();
     let (mut record, admitted) = crate::admit::admit_spec_cached(
@@ -636,6 +773,8 @@ fn compared_selected(
             root: &root,
             cases: &cases,
             cache: &cache,
+            progress,
+            selected_programs: selected_programs_value.as_ref(),
         };
         return super::fill::filled(&filling, records);
     }
@@ -657,6 +796,10 @@ fn compared_selected(
                 .any(|subject| subject == crate::manifest::SPECIFICATION)
         });
     let (runner, update) = if needs_definition {
+        crate::progress::say(
+            progress,
+            crate::progress::Line::ComparePreparingBaselineRunner,
+        );
         let runner = match BaselineRunner::new(&spec, manifest) {
             Ok(runner) => runner,
             Err(error) => {
@@ -679,7 +822,7 @@ fn compared_selected(
             &runner,
             &cache,
             false,
-            None,
+            progress,
             baseline_jobs.as_ref(),
             crate::results::StoredRuns::Kept,
         );
@@ -715,13 +858,81 @@ fn compared_selected(
     let not_compared = spec.result.not_compared.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
     let mut explainer = if options.explain {
+        let explain_rows;
+        let (explain_manifest, rows_for_explain) = if selection.is_some() {
+            let runner = runner
+                .as_ref()
+                .expect("explain requires the baseline runner");
+            let selected_by_id: BTreeMap<&str, usize> = manifest
+                .programs
+                .iter()
+                .enumerate()
+                .map(|(idx, program)| (program.id.as_str(), idx))
+                .collect();
+            let unselected: Vec<&Program> = corpus_manifest
+                .programs
+                .iter()
+                .filter(|program| {
+                    program.scope.includes_verification()
+                        && !selected_by_id.contains_key(program.id.as_str())
+                })
+                .collect();
+            let mut stored = crate::results::stored_rows_available(
+                &spec,
+                corpus_manifest,
+                &mut inputs,
+                runner,
+                &cache,
+                &unselected,
+            );
+            explain_rows = corpus_manifest
+                .programs
+                .iter()
+                .map(|program| {
+                    if let Some(&idx) = selected_by_id.get(program.id.as_str()) {
+                        ProgramRow {
+                            row: update.rows[idx].row.clone(),
+                            record: update.rows[idx].record.clone(),
+                            live: None,
+                            failed: update.rows[idx].failed,
+                            digest: update.rows[idx].digest,
+                            inputs: None,
+                            test: None,
+                            clock_stopped: update.rows[idx].clock_stopped,
+                        }
+                    } else if let Some(row) = stored.remove(&program.id) {
+                        row
+                    } else {
+                        ProgramRow {
+                            row: json!({
+                                "id": program.id,
+                                "class": "not-run",
+                                "cause": null,
+                                "cached": false,
+                                "ends": [],
+                            }),
+                            record: None,
+                            live: None,
+                            failed: false,
+                            digest: None,
+                            inputs: None,
+                            test: None,
+                            clock_stopped: false,
+                        }
+                    }
+                })
+                .collect::<Vec<_>>();
+            (corpus_manifest, explain_rows.as_slice())
+        } else {
+            (manifest, update.rows.as_slice())
+        };
         match explain::Explainer::new(
-            manifest,
+            explain_manifest,
             options,
             &spec,
             &cache,
             update.execution,
-            &update.rows,
+            rows_for_explain,
         ) {
             Ok(explainer) => Some(explainer),
             Err((reason, detail)) => return refused_at(manifest, "explain", reason, detail),
@@ -800,10 +1011,24 @@ fn compared_selected(
         manifest.programs.iter().map(|_| None).collect();
     let mut request_parts_of: Vec<Option<RequestParts>> =
         manifest.programs.iter().map(|_| None).collect();
+    let total_programs = manifest.programs.len();
     for &pass in passes {
         rows.clear();
         programs.clear();
-        for (index, (program, row)) in manifest.programs.iter().zip(&update.rows).enumerate() {
+        let judge_started = Instant::now();
+        let queued_for_heartbeat = (pass == Pass::Judge && runs.ahead())
+            .then(|| runs.queued_count())
+            .filter(|&queued| queued > 0);
+        let counter = queued_for_heartbeat.and_then(|_| runs.progress_counter());
+        let heartbeat_line = queued_for_heartbeat.and(progress);
+        let heartbeat_queued = queued_for_heartbeat.unwrap_or(0);
+        crate::search::progress::with_compare_heartbeat(
+            heartbeat_line,
+            heartbeat_queued,
+            judge_started,
+            &|| counter.as_ref().map_or((0, 0), super::jobs::ProgressCounter::counts),
+            || {
+                for (index, (program, row)) in manifest.programs.iter().zip(&update.rows).enumerate() {
             programs.push(json!({
                 "id": program.id,
                 "class": row.row["class"],
@@ -1604,21 +1829,50 @@ fn compared_selected(
                     finished,
                 );
             }
+            crate::search::progress::compare_done(
+                progress,
+                index + 1,
+                total_programs,
+                &program.id,
+                judge_started.elapsed(),
+            );
+        }
+            },
+        );
+        if pass == Pass::Queue {
+            crate::progress::say(
+                progress,
+                crate::progress::Line::CompareQueued {
+                    queued: runs.queued_count(),
+                    ceiling: runs.ceiling(),
+                },
+            );
         }
     }
     // The pool's runs have all been read: no process of an implementation outlives the rows.
     drop(runs);
     // Each view waiver read against its verdict, and each check waiver against its row
     // (`claims`); none names a candidate.
+    let selected_program_set: Option<BTreeSet<&str>> = selection
+        .as_ref()
+        .map(|ids| ids.iter().map(String::as_str).collect());
     let waivers = if corpus {
-        let mut waivers = claims::with_waivers(&selected, &mut rows);
-        waivers.extend(claims::check_waivers(&checks, &checked));
+        let mut waivers =
+            claims::with_waivers(&selected, &mut rows, selected_program_set.as_ref());
+        waivers.extend(claims::check_waivers(
+            &checks,
+            &checked,
+            selected_program_set.as_ref(),
+        ));
         waivers
     } else {
         Vec::new()
     };
     document["implementations"] = json!(declared);
     document["programs"] = json!(programs);
+    if let Some(selected_programs) = selected_programs_value {
+        document[crate::search::PROGRAMS_SELECTED] = selected_programs;
+    }
     if let Some(stop) = manifest.stop_value() {
         document["stop"] = stop;
     }
@@ -1774,6 +2028,7 @@ pub(crate) fn candidates(
         vocabulary,
         Subjects::Candidates { answers },
         &mut Vec::new(),
+        None,
     )
 }
 

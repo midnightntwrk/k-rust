@@ -256,7 +256,7 @@ mod tests {
     const INPUT_ONLY: [(&str, &str, &[&str]); 1] = [(
         "src/compare/summary.rs",
         "compare::summary::",
-        &["src/cli.rs", "src/search/session.rs"],
+        &["src/cli.rs", "src/compare/command.rs", "src/search/session.rs"],
     )];
 
     /// Every presentation file is one of [`SILENT`] or [`INPUT_ONLY`], and has its shape: a

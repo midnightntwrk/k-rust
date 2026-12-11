@@ -5019,3 +5019,323 @@ views = [{ projection = "peer_out" }]
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// `compare --program ID`, `--programs-from FILE`, and `--progress`:
+/// - filters evaluation to the selected programs (including `scope = "compare"` entries) in
+///   corpus order;
+/// - leaves `kink.lock` unwritten (`status = "not-written"`, `reason = "programs"`) without
+///   altering the lockfile on disk;
+/// - leaves committed `answers` records `stale: null` instead of falsely marking unselected
+///   records stale;
+/// - omits unselected check waivers instead of reporting them `not-waived`;
+/// - supports `--fill --program` and emits `--progress` lines in both serial and `--jobs 2` modes.
+#[test]
+fn compare_program_selection_and_progress() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!(
+        "kink-flow-compare-program-progress-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = |name: &str, body: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    std::fs::write(
+        dir.join("stub.k"),
+        "module STUB\n  imports INT\n  configuration <k> $PGM:Int </k> <out> 0 </out>\nendmodule\n",
+    )
+    .unwrap();
+    // Echo the input value back in `<out>` so p1/p2/p3 have distinct answers; peer_b diverges on
+    // p2 so a check waiver on p2 is exercised when p2 is selected and skipped when p1 is selected.
+    script(
+        "peer_a.sh",
+        r#"cat >/dev/null; printf '{"end":"final","cells":{"out":"1"},"readings":[]}\n'"#,
+    );
+    script(
+        "peer_b.sh",
+        r#"req=$(cat); case "$req" in *'"2"'*) printf '{"end":"final","cells":{"out":"99"},"readings":[]}\n' ;; *) printf '{"end":"final","cells":{"out":"1"},"readings":[]}\n' ;; esac"#,
+    );
+    std::fs::write(
+        dir.join("FLOW.toml"),
+        r#"
+[spec]
+entry = "stub.k"
+main_module = "STUB"
+
+[[program]]
+id = "p1"
+text = "1"
+
+[[program]]
+id = "p2"
+text = "2"
+
+[[program]]
+id = "p3"
+text = "3"
+scope = "compare"
+
+[[projection]]
+name = "peer_out"
+compare = ["out"]
+relation = "peers"
+
+[[implementation]]
+name = "peer_a"
+command = ["./peer_a.sh"]
+given = "inputs"
+identity = { file = "peer_a.sh" }
+answers = "answers-a"
+views = [{ projection = "peer_out" }]
+
+[[implementation]]
+name = "peer_b"
+command = ["./peer_b.sh"]
+given = "inputs"
+identity = { file = "peer_b.sh" }
+views = [{ projection = "peer_out" }]
+
+[[check]]
+name = "ab"
+projection = "peer_out"
+subjects = ["peer_a", "peer_b"]
+
+[[waiver]]
+check = "ab"
+program = "p2"
+apart = ["peer_b"]
+cites = "known divergence"
+reason = "fixture divergence on p2"
+"#,
+    )
+    .unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let lock_path = dir.join("kink.lock");
+
+    // 1. Full compare writes the lockfile and committed answer records for all 3 programs.
+    let full = command(
+        &manifest,
+        &CompareOptions {
+            lock: Some(lock_path.clone()),
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&full), EXIT_YES, "{full:#}");
+    let lock_before = std::fs::read_to_string(&lock_path).unwrap();
+    assert_eq!(full["programs"].as_array().unwrap().len(), 3);
+    assert_eq!(full["records"]["stale"], json!([]));
+
+    // 2. `--program p3 --program p1` (includes `scope = "compare"` p3, given out of order):
+    //    - evaluates only p1 and p3 in corpus order;
+    //    - leaves kink.lock unwritten with reason "programs" and file untouched;
+    //    - does NOT flag p2's committed answer record as stale (`stale` is null);
+    //    - omits p2's check waiver instead of emitting a spurious `not-waived` entry;
+    //    - emits progress lines when a progress sink is attached.
+    let progress_lines = std::sync::Mutex::new(Vec::<String>::new());
+    let sink = |line: &str| progress_lines.lock().unwrap().push(line.to_owned());
+    let filtered = command_with_progress(
+        &manifest,
+        &CompareOptions {
+            programs: vec!["p3".to_owned(), "p1".to_owned(), "p3".to_owned()],
+            lock: Some(lock_path.clone()),
+            ..CompareOptions::default()
+        },
+        None,
+        Some(&sink),
+    );
+    assert_eq!(compare_status(&filtered), EXIT_YES, "{filtered:#}");
+    assert_eq!(
+        filtered["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["p1", "p3"]
+    );
+    assert_eq!(
+        filtered[crate::search::PROGRAMS_SELECTED],
+        json!({"programs": ["p1", "p3"], "from": null})
+    );
+    assert_eq!(filtered["lock"]["status"], "not-written", "{filtered:#}");
+    assert_eq!(filtered["lock"]["reason"], "programs", "{filtered:#}");
+    assert_eq!(std::fs::read_to_string(&lock_path).unwrap(), lock_before);
+    assert!(
+        filtered["records"]["stale"].is_null(),
+        "subset compare must not report unselected records stale: {:#}",
+        filtered["records"]
+    );
+    assert!(
+        filtered.get("waivers").is_none(),
+        "unselected waiver on p2 must not appear: {filtered:#}"
+    );
+    let rendered_text = text(&filtered).unwrap();
+    assert!(
+        rendered_text.contains("stale undecided (program selection)"),
+        "{rendered_text}"
+    );
+    let lines = progress_lines.lock().unwrap().clone();
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("compare: 2 implementations on 2 programs")),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("compare 1 of 2 done, `p1`") && line.contains("ETA ")),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("compare 2 of 2 done, `p3`") && line.contains("ETA 0s")),
+        "{lines:?}"
+    );
+
+    // 3. `--programs-from FILE` (plain text) with `--jobs 2`, fresh cache, and progress (so
+    //    `peer_b` actually queues a live run and exercises `CompareQueued` + heartbeat wiring).
+    let list_path = dir.join("selected.txt");
+    std::fs::write(&list_path, "# pick p2\np2\n").unwrap();
+    let fresh_cache = dir.join("fresh-cache");
+    let jobs_lines = std::sync::Mutex::new(Vec::<String>::new());
+    let jobs_sink = |line: &str| jobs_lines.lock().unwrap().push(line.to_owned());
+    let from_file = command_with_progress(
+        &manifest,
+        &CompareOptions {
+            programs_from: Some(list_path.clone()),
+            cache: Some(fresh_cache),
+            jobs: std::num::NonZeroUsize::new(2),
+            ..CompareOptions::default()
+        },
+        None,
+        Some(&jobs_sink),
+    );
+    assert_eq!(compare_status(&from_file), EXIT_YES, "{from_file:#}");
+    assert_eq!(from_file["programs"].as_array().unwrap().len(), 1);
+    assert_eq!(from_file["programs"][0]["id"], "p2");
+    assert_eq!(
+        from_file[crate::search::PROGRAMS_SELECTED],
+        json!({"programs": ["p2"], "from": list_path.display().to_string()})
+    );
+    assert_eq!(from_file["waivers"][0]["outcome"], "waived");
+    let jobs_lines = jobs_lines.lock().unwrap().clone();
+    assert!(
+        jobs_lines
+            .iter()
+            .any(|line| line.contains("compare: 1 run queued, up to 2 at once")),
+        "{jobs_lines:?}"
+    );
+    assert!(
+        jobs_lines
+            .iter()
+            .any(|line| line.starts_with("compare 1 of 1 done, `p2`")),
+        "{jobs_lines:?}"
+    );
+
+    // 3b. `--programs-from FILE` with a `compare --summary` JSON document selects its
+    //     unexplained/open programs.
+    let summary_json = dir.join("compare-summary.json");
+    std::fs::write(
+        &summary_json,
+        json!({
+            "schema": super::summary::SUMMARY_SCHEMA,
+            "format": super::summary::SUMMARY_FORMAT,
+            "refusal": null,
+            "differences": {
+                "unexplained": [{"program": "p3"}],
+                "open": [{"program": "p1"}],
+            },
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let from_summary = command(
+        &manifest,
+        &CompareOptions {
+            programs_from: Some(summary_json.clone()),
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&from_summary), EXIT_YES, "{from_summary:#}");
+    assert_eq!(
+        from_summary["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["p1", "p3"]
+    );
+    assert_eq!(
+        from_summary[crate::search::PROGRAMS_SELECTED],
+        json!({"programs": ["p1", "p3"], "from": summary_json.display().to_string()})
+    );
+
+    // 4. Unknown program id is refused with exit 2 and reason `unknown-program`.
+    let unknown = command(
+        &manifest,
+        &CompareOptions {
+            programs: vec!["no-such-program".to_owned()],
+            lock: Some(lock_path.clone()),
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&unknown), EXIT_UNASKED, "{unknown:#}");
+    assert_eq!(unknown["refusal"]["reason"], "unknown-program");
+    assert_eq!(unknown["lock"]["status"], "not-written");
+    assert_eq!(unknown["lock"]["reason"], "refused");
+
+    // 5. `--locked` combined with `--program` is refused.
+    let locked = command(
+        &manifest,
+        &CompareOptions {
+            programs: vec!["p1".to_owned()],
+            lock: Some(lock_path.clone()),
+            locked: true,
+            ..CompareOptions::default()
+        },
+        None,
+    );
+    assert_eq!(compare_status(&locked), EXIT_UNASKED, "{locked:#}");
+    assert_eq!(locked["refusal"]["reason"], "locked");
+
+    // 6. `--fill --program p3` fills only p3 and emits progress.
+    let fill_lines = std::sync::Mutex::new(Vec::<String>::new());
+    let fill_sink = |line: &str| fill_lines.lock().unwrap().push(line.to_owned());
+    let (fill_doc, fill_code) = fill::command_with_progress(
+        &manifest,
+        &CompareOptions {
+            programs: vec!["p3".to_owned()],
+            ..CompareOptions::default()
+        },
+        None,
+        Some(&fill_sink),
+    );
+    assert_eq!(fill_code, EXIT_YES, "{fill_doc:#}");
+    assert_eq!(
+        fill_doc[crate::search::PROGRAMS_SELECTED],
+        json!({"programs": ["p3"], "from": null})
+    );
+    assert_eq!(fill_doc["implementations"][0]["counts"]["present"], 1);
+    assert!(
+        fill_doc["records"]["stale"].is_null(),
+        "subset fill must leave stale null: {fill_doc:#}"
+    );
+    assert!(
+        fill_lines
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|line| line.starts_with("compare 1 of 1 done, `p3`"))
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

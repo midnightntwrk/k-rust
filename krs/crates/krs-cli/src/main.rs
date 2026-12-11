@@ -281,9 +281,10 @@ Usage:
   krs kink fuzz    --package P --definition D [--corpus DIR] [--templates PATH] --template ID
                    (--kill MUTATION | --matched RULE | --fired RULE | --refuted RULE
                    | --cover ITEM | --pattern ID) [kink-flow's fuzz options] [--locked]
-  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock FILE]
-                   [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations
-                   PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]
+  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--program ID]...
+                   [--programs-from FILE] [--lock FILE] [--jobs N|auto [--memory-reserve GIB]]
+                   [--progress] [--cache DIR] [--explain [--mutations PATH]] [--summary DOCUMENT]
+                   [--fill] [--output json|text|verdicts] [--locked]
   krs kink prune   --package P --definition D [--corpus DIR] [--mutations PATH] [--patterns PATH]
                    [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR]
                    [--output json|text] [--locked]
@@ -388,7 +389,7 @@ file unwritten and exits 1 when the run would change its section. coverage keeps
 rewrites it after a run with the manifest's own settings (not under --tier 1 or --depth);
 under --locked such a run leaves it unwritten and exits 1 when it would change it. compare
 keeps the [compare] section (--lock FILE names another), rewritten after a run of every
-implementation (not under --only); under --locked it is left unwritten, a verdict that differs
+implementation and every program (not under --only, --program or --programs-from); under --locked it is left unwritten, a verdict that differs
 from its row exits 1, and a run of an implementation that gave no answer (it failed, or its
 time_ms cancelled it) leaves its rows as recorded, not decided on this host (3). An
 implementation that declares identity has its answers cached in .kink-flow/: the same binary,
@@ -511,9 +512,10 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     ),
     (
         "compare",
-        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock \
-         FILE] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations \
-         PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]",
+        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--program \
+         ID]... [--programs-from FILE] [--lock FILE] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--explain [--mutations PATH]] [--summary DOCUMENT] [--fill] \
+         [--output json|text|verdicts] [--locked]",
     ),
     (
         "prune",

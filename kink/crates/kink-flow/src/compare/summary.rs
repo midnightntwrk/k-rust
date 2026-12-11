@@ -746,7 +746,12 @@ pub fn selected_programs(path: &Path) -> Result<Vec<String>, String> {
     let shown = path.display();
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("--programs-from {shown}: cannot read it: {error}"))?;
-    let summary = serde_json::from_str::<Value>(&text)
+    selected_programs_str(path, text.trim_start_matches('\u{feff}'))
+}
+
+fn selected_programs_str(path: &Path, text: &str) -> Result<Vec<String>, String> {
+    let shown = path.display();
+    let summary = serde_json::from_str::<Value>(text)
         .map_err(|error| format!("--programs-from {shown}: not JSON: {error}"))?;
     if summary["schema"] != SUMMARY_SCHEMA || summary["format"] != SUMMARY_FORMAT {
         return Err(format!(
@@ -779,6 +784,36 @@ pub fn selected_programs(path: &Path) -> Result<Vec<String>, String> {
             if !programs.iter().any(|known| known == program) {
                 programs.push(program.to_owned());
             }
+        }
+    }
+    Ok(programs)
+}
+
+/// The programs named by `path` for `compare --programs-from FILE`: when the trimmed content
+/// starts with `{`, a saved `compare --summary` JSON document ([`selected_programs`]); otherwise
+/// a plain-text file with one program id per line (trimmed, ignoring blank lines and `#`
+/// comments), each id once in file order.
+///
+/// # Errors
+///
+/// The refusal's detail where the file cannot be read, or starts with `{` and is no valid
+/// compare summary with `--explain` differences.
+pub fn programs_from_file(path: &Path) -> Result<Vec<String>, String> {
+    let shown = path.display();
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("--programs-from {shown}: cannot read it: {error}"))?;
+    let trimmed = text.trim_start_matches('\u{feff}').trim_start();
+    if trimmed.starts_with('{') {
+        return selected_programs_str(path, trimmed);
+    }
+    let mut programs = Vec::new();
+    for line in trimmed.lines() {
+        let id = line.trim();
+        if id.is_empty() || id.starts_with('#') {
+            continue;
+        }
+        if !programs.iter().any(|known| known == id) {
+            programs.push(id.to_owned());
         }
     }
     Ok(programs)
@@ -1423,6 +1458,45 @@ mod tests {
         let (summarized, status) = command(&path);
         assert_eq!(status, EXIT_YES);
         assert_eq!(summarized, summary(&document(true)).unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn programs_from_file_reads_summary_json_and_plain_text_lists() {
+        let dir = std::env::temp_dir().join(format!(
+            "kink-flow-programs-from-file-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let text_path = dir.join("ids.txt");
+        std::fs::write(
+            &text_path,
+            "\u{feff}# header comment\n\n  p_b  \n# mid comment\np_a\np_b\n",
+        )
+        .unwrap();
+        assert_eq!(
+            programs_from_file(&text_path).unwrap(),
+            vec!["p_b".to_owned(), "p_a".to_owned()]
+        );
+
+        let empty_path = dir.join("empty.txt");
+        std::fs::write(&empty_path, "# only comments\n   \n").unwrap();
+        assert!(programs_from_file(&empty_path).unwrap().is_empty());
+
+        let summary_path = dir.join("summary.json");
+        let summary_doc = summary(&document(true)).unwrap();
+        std::fs::write(&summary_path, format!("\u{feff}{summary_doc}")).unwrap();
+        assert_eq!(
+            programs_from_file(&summary_path).unwrap(),
+            selected_programs(&summary_path).unwrap()
+        );
+
+        let bad_json = dir.join("bad.json");
+        std::fs::write(&bad_json, "{ not valid json").unwrap();
+        assert!(programs_from_file(&bad_json).unwrap_err().contains("not JSON"));
+
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
