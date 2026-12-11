@@ -5367,7 +5367,7 @@ module KORE-NATIVE
   // (b'), N3ZERO; from LATENT5C until then it kept the ticket on that equation's account), and only at
   // that shape, a Q-pattern Q(V) against inj(a) alone (rule [n3zero2-ovl-fact-shape], N3ZERO2): at
   // another the two sentences may decide the fact (run(inj(X)) against an unnamed e() : Exp, true under
-  // terms-only, control c6311-n3zero2-inj-against-unnamed-exp), and the gate keeps the ticket. A term whose
+  // terms-only, control c6450-n3zero2-inj-against-unnamed-exp), and the gate keeps the ticket. A term whose
   // value they decide and that is no literal, as inj(2 *Int g()), was not seen to reach the match:
   // INT.mul at a non-literal operand answers KK-WAVE0-S2-HOOK-ARG first (T332FIX, 2026-11-30).
   syntax Set ::= ovlInvSens(List, List, Facts, Map, Map) [function, total, symbol(ovlInvSens)]   // to read, the stated sentences, the recorded facts, equations, equalities
@@ -11498,11 +11498,23 @@ module KORE-NATIVE
   // holds inj{S1, S2}(a), and at positions where L holds a variable; a is an application with no
   // variable that applies neither Q nor inj{S1, S2}, and T applies neither anywhere else. There
   // the fact is \exists V. Q(V) = inj(a) alone: every other position is an identical subterm, or a
-  // variable of L, held once, which every element meets. Under terms-only V is inj(i) at some
+  // variable of L, held once, which every element meets. That reduction uses the no-confusion of each
+  // head on the path from L's root to the face: f(.., Q(V), ..) = f(.., inj(a), ..) gives
+  // Q(V) = inj(a) only where f is one way. A head of L is a constructor (the rules' forms gate,
+  // lhsGate); where one is not one way the fact is c | a or a collision of that head, which only that
+  // head's own sentences can decide, and the gate asks them (an equality of a constructor is counted
+  // unread, [t423-condnf-ctor-combined], and bears through unreadBearsOn). Under terms-only V is inj(i) at some
   // integer i, and Q(inj(i)) = inj(c * i), so the fact is that c divides a's value. P's laws alone
   // take no side on it, since for |c| >= 2 the integers hold multiples of c (0) and integers that
   // are none (1), and a model of the rest is one at either. The record's sentences state no more of
-  // a: they apply Q, inj{S1, S2} and P alone, and a applies none of them. A sentence deciding a's
+  // a: they apply Q, inj{S1, S2} and P alone, and a applies none of them. They do state something of
+  // each S2-sorted subterm of a (S2's no-junk sentence makes an unnamed e() : S2 in h(e()) an
+  // injected integer), but that reaches c | a only through a sentence relating a's value to the
+  // subterm's, and none reaches the split: an equation or equality of a symbol of a that gives a's
+  // value from the subterm inspects it when T is evaluated, and the evaluation stops at the unnamed
+  // value (KK-EQ-SILENT; h(inj(X)) = 0 against h(e()), V-N3ZERO2's run N3Z2-C), and any other sentence
+  // relating them applies a symbol of a, so it is unread or a constructor equation, which
+  // unreadBearsOn asks. A sentence deciding a's
   // value modulo c applies a symbol of a, so it is none of the record's sentences, and it is asked
   // as at every split of the general rule (unread: unreadBearsOn; a hook applied at no value: (a),
   // or (b) at that sentence). So the split's two
@@ -11511,29 +11523,30 @@ module KORE-NATIVE
   // g()'s evenness). Off that shape (b) keeps the ticket at P's equation exactly as before N3ZERO:
   // the overload axiom applies P, so wherever the record's sentences are in the fact's closure P's
   // equation is too (rule [t423-condnf-closure]), and route (b) holds the facts they decide, as at
-  // native/controls/c6311-n3zero2-inj-against-unnamed-exp (N3Z-A, run(inj(X)) against run(e()),
-  // default end {done(0)}) and c6314-n3zero2-divides-beside-value (N3Z-B, run2(dblExp(V), inj(1))
+  // native/controls/c6450-n3zero2-inj-against-unnamed-exp (N3Z-A, run(inj(X)) against run(e()),
+  // default end {done(0)}) and c6453-n3zero2-divides-beside-value (N3Z-B, run2(dblExp(V), inj(1))
   // against run2(inj(g()), inj(g())): g() even and 1 at once, default end {done(1)}). The other route, counting the record's no-junk sentence and overload
   // axiom unread at a fact the matcher leaves to the general rule, is not taken: an unread sentence
   // that applies a symbol of L or T bears (rule [t423-condnf-unread]), and at c2136 both apply Q and
   // inj{S1, S2}, so it gives the ticket at the fact they leave open too, and setting them aside there
   // needs this very argument at this very shape. Three tests beside the shape keep (b) where the
   // argument fails: |c| = 1, where every integer is a multiple of c and the laws decide the fact
-  // (true in every model) though the matcher leaves it open (native/controls/c6313-n3zero2-unit-factor,
+  // (true in every model) though the matcher leaves it open (native/controls/c6452-n3zero2-unit-factor,
   // default end {done(0)}); P in L or T, as at run(inj(dblInt(g()))), where INT.mul's laws equate
   // the argument with 2 *Int g(), a multiple of 2; and a read sentence other than those listed that
   // applies P, or that applies Q but is none of the record's sentences (the overload axiom at Q,
   // inj{S1, S2} and P or an instance of it, S2's no-junk sentence it reads, a one-value sentence) and
   // applies a symbol other than Q, as Q(inj(g())) = inj(4), which with the laws states
   // 2 *Int g() = 4, or Q(w(K)) = w(P(K)) at another symbol w, which with w(0) = inj(g()) states
-  // Q(inj(g())) = inj(g()) (native/controls/c6312-n3zero2-overload-form-other-symbol, default end
+  // Q(inj(g())) = inj(g()) (native/controls/c6451-n3zero2-overload-form-other-symbol, default end
   // {done(0)}). A sentence that applies Q alone (Q's no-confusion) names no integer, so what it
   // states of Q at inj(u) it states at every u. The record is decided (ovlInvDecides: G true, Q and
   // inj one way), as section 3b reads it.
   // Alternatives (MUTATIONS.toml): n3zero-ovl-equation-bears-taken, no equation set aside (LATENT5C's
   // reading); n3zero2-ovl-shape-unread, the equation set aside at every shape (N3ZERO's reading);
   // n3zero2-ovl-axiom-any-symbol, the overload axiom's form accepted at any symbol and sorts;
-  // n3zero2-ovl-unit-factor-taken, |c| = 1 taken with the others.
+  // n3zero2-ovl-unit-factor-taken, |c| = 1 taken with the others; n3zero2-ovl-ns-dropped, P in L or
+  // T taken too; n3zero2-ovl-eq-only-taken, any other read sentence applying Q or P taken too.
   // splitRead's supplied facts (rule [t423-condnf-read]) test the one-way and apart facts a hook may
   // hold, not its values, so neither test covers the other. Alternative (MUTATIONS.toml):
   // latent5b-hook-equation-unread, the hook's equations counted as no sentence, as before LATENT5B.
@@ -11627,7 +11640,7 @@ module KORE-NATIVE
   // An instance of the overload axiom the record was made from: Q(inj{S1, S2}(K)) = inj{S1, S2}(P(K)),
   // at the record's own injection and sorts. The same form at another symbol w, Q(w(K)) = w(P(K)),
   // is a sentence of its own, through which INT.mul's laws reach facts at w-terms (control
-  // c6312-n3zero2-overload-form-other-symbol), so it keeps (b).
+  // c6451-n3zero2-overload-form-other-symbol), so it keeps (b).
   rule [n3zero2-ovl-axiom-instance]: ovlEqAxiom(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I2:KoreSymbolId, Is:KoreSorts, `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)) ,
                     `kore'App`(I3:KoreSymbolId, Js:KoreSorts, `kore'Patterns`(`kore'App`(P2:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)) ),
                     Q:KoreSymbolId, P:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c6309-survkill-t454-getmint-two-suffix-instance (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t454-census-parted-width-unread); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6309-SURVKILL-T454-GETMINT-TWO-SUFFIX"
+argument = '''
+The text: native/controls/c4081-param7-t468-list-getmint-no-width's, with gm{SortW}'s index written
+as the literal 1p8 at SortM{SortW} in place of Int2MInt{SortW}(1) (Int2MInt dropped), and a constructor
+d : SortM{SortW} -> S with its facts and the rewrite d(0p16) => go, which writes a literal of suffix 16 at
+the same sort. So MInt literals of two suffixes, 8 and 16, sit at SortM{SortW}, and SortW's name writes
+no width. gm : L, SortM{W} -> KItem is LIST.getMInt by its hook, declared function and not total, as the
+library declares it. The rewrite go => c(gm{SortW}(cat(el(k(1)), el(k(2))), 1p8)). The start is go; no
+state the run reaches is a d-term (d-terms are apart from go and from c-terms).
+The unruled point. A literal marks its sort's width, so SortW writes 8 by 1p8 and 16 by 0p16;
+kk:t454-sort-parametric-hook-signature (6) leaves "a sort at which literals of two suffixes sit" unruled,
+and kk:t427-mint-literal-width (4) leaves a \dv at one sort whose suffixes differ unruled too (a8's
+Q35 (c) keeps the point unruled). Its readings part this end:
+- (a) the instance gm{SortW} passes kk:t405-hook-attribute [ruling.kore] (2)'s test, at width 8 for this
+  application: LIST.getMInt gives the item at index 1, k(2), and the end is {c(k(2))};
+- (b) SortW writes no single width, the instance fails the test and the hook states nothing at it:
+  gm{SortW} is then a function no equation and no one-value sentence covers at this argument, as at
+  c4081, where whether it has a value, and so whether go is final, rests on
+  kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks; in models where gm{SortW}'s value there is
+  some other item, or none, the finals are not {c(k(2))}.
+So no reading of the text makes {c(k(2))}, or any other list, the end in every model: a definite value
+resting on reading (a) is false in reading-(b) models. The registry decides no default for this point,
+so the end is open, on t454 and on the points reading (b) and the count of c-terms bring in
+(kk:t397-functional-attribute-alone, kk:t400-ctor-functional, kk:t493-injective-attribute-alone).
+What this control tells. A reader that drops the census's test of two suffixes at an unnamed width
+gives getMInt{SortW} the reading-(a) value, a T3 defect against this open end.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results", "kk:t493-injective-attribute-alone"]

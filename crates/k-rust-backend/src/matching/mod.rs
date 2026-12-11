@@ -79,7 +79,7 @@ use collections::{
     CommonKeys, MapRemainder, PairRemainder, PatternMapRemainder, binds_each_key_once,
     element_held_by_no_subject_element, find_common_elements, find_common_keys, is_opaque_concat,
     list_update_cannot_match, match_collection_part, pair_prefix, pair_suffix, prepend,
-    set_elements_pairwise_apart, set_side_may_repeat,
+    set_elements_pairwise_apart, set_items_may_repeat, set_side_may_repeat,
 };
 
 use std::{
@@ -5456,12 +5456,8 @@ impl<'a> Matcher<'a> {
             && subject_rest.is_none()
             && found.pattern_only.is_empty()
             && pattern_elements.len() == subject_elements.len();
-        let subject_may_repeat = set_side_may_repeat(
-            subject_elements.iter(),
-            subject_elements.symbolic_keys(),
-            subject_rest.as_ref(),
-            concat,
-        );
+        let subject_may_repeat =
+            set_items_may_repeat(subject_elements, subject_rest.as_ref(), concat);
         let may_overlap = !(pattern_elements.is_empty() && pattern_rest.is_some())
             && !same_closed_set
             && (subject_may_repeat

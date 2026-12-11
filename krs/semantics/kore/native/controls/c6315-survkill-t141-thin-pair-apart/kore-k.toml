@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6315-survkill-t141-thin-pair-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortF hooked FLOAT.Float; constructors b and k : F -> S with their one-value, apartness,
+#   injectivity and no-junk axioms; the rewrite k(1.0p1x8) => b, the literal 1.0 of the format of precision
+#   1 and exponent width 8. The start is k(0.0p1x8).
+#   The literals. Each literal has a value at p1x8 (kk:t141-float-thin-formats, settled), its format given
+#   by its suffix (kk:t726), in the forms kk:t90 reads; +0.0 and 1.0 are two different values of that one
+#   format.
+#   The run. k is one to one (its written injectivity axiom), so k(0.0p1x8) and k(1.0p1x8) are apart, and
+#   the rule's left side does not meet the start; the start is final (kk:t06-final-configuration):
+#   {k(0.0p1x8)}. The strict end is open on the count of the final k-term, as at
+#   native/controls/c5666-n1b-uncomputed-format-literal-held.
+#   Landed as N3 debt (a8, 2026-12-12): an owed witness with no expectation waiver; while kore.k answers a
+#   ticket here it counts in N3 as a ticket at an owed program, a T4 gap queued to a kore.k lane.
+#   Deciding the pair needs only the IEEE value at a format t141 settles; kore.k declares it not computed.
+#   What this control tells. A reader that matches two thin-format literals of different texts as one
+#   answers {b}, false by meaning.
+
+[inputs]
+DEF = { "$file" = "c6315-survkill-t141-thin-pair-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-T141-THIN-PAIR-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p1x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

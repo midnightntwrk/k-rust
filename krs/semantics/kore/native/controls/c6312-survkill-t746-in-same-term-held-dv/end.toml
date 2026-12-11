@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c6312-survkill-t746-in-same-term-held-dv (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t746-in-same-term-existence-unread); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "N1C-T746-IN-SAME-TERM-HELD-DV"
+argument = '''
+The text: SortN hooked INT.Int; constructors go and ok of S with their one-value, apartness and no-junk
+axioms; the rewrite \and(go, \in(D, D)) => ok, D = \dv{SortN{}}("7.0"), "7.0" no literal of Int. The
+start is go.
+The condition. By kk:t746-definedness-equality-membership (1), \in(D, D) is \ceil(\and(D, D)) =
+\ceil(D). By kk:t405-hook-attribute (11) K's text gives such a \dv no denotation and no convention states
+one, so across the text's models D denotes any subset of Int's carrier, the empty set included (as at
+native/controls/c30-h0-int-not-literal).
+The run. Where D is empty the left side denotes nothing (kk:t234-lhs-and-pred (1)), go has no successor
+and is final (kk:t06-final-configuration, kk:t02-step-successors (3)): Fin = {go}. Where D is not empty,
+go steps to ok, one element, and ok is final: Fin = {ok}. ok does not depend on D's elements, so no
+kk:t423-unstated-fact-conditional-end (7) pair arises, and the conditioned list (t423 (5)) states the
+end in every model: ok under \ceil(D), go under \not(\ceil(D)). No reading of kk:t03-applied-rule-blocks
+bears: where D is empty the left side is empty and the rule is not applied. The strict end is open on
+the count of go and ok (native/tools/countopen.ts).
+Landed as N3 debt (a8, 2026-12-12): an owed witness with no expectation waiver; while kore.k answers a
+ticket here it counts in N3 as a ticket at an owed program, a T4 gap queued to a kore.k lane.
+What this control tells. A reader that judges \in(P, P) true wherever both sides evaluate to one term,
+without asking that the term have an element, answers {ok}, false in every model where D is empty.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblok{}(), \ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0")))', '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0"))))']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

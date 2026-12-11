@@ -2818,7 +2818,7 @@ reason = "K186: k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) against k2(X, X), plus 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6311-n3zero2-inj-against-unnamed-exp/kore-k.toml"
+program = "native/controls/c6450-n3zero2-inj-against-unnamed-exp/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-EQ-SILENT"
@@ -2826,7 +2826,7 @@ reason = "N3ZERO2 (V-N3ZERO-GATE's N3Z-A), owed, counts in N3. run(inj(X)) again
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6314-n3zero2-divides-beside-value/kore-k.toml"
+program = "native/controls/c6453-n3zero2-divides-beside-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-EQ-SILENT"
@@ -2834,7 +2834,7 @@ reason = "N3ZERO2 (V-N3ZERO-GATE's N3Z-B), owed, counts in N3. run2(dblExp(V), i
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6312-n3zero2-overload-form-other-symbol/kore-k.toml"
+program = "native/controls/c6451-n3zero2-overload-form-other-symbol/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
@@ -2842,7 +2842,7 @@ reason = "N3ZERO2, unjudged by native/BOUNDARY.toml (an evaluated fact unstated)
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6313-n3zero2-unit-factor/kore-k.toml"
+program = "native/controls/c6452-n3zero2-unit-factor/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
@@ -2900,3 +2900,79 @@ program = "native/controls/c5990-injidem-diagonal-at-injection-steps/kore-k.toml
 reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 reason = "precision; K201 (DEEPREVIEW V-C059b-1), c447's text at the start c(L, L), L = inj{S,T}(a): its default end is the finals [d]. Under kk:t400-ctor-functional's decided one-value c(L, L) has a value, so kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s idem law gives c(L, L) = L, r steps it to d, and d is apart from L (kk:t401-inj-ctor-distinct (6)), so final. kore.k answers the conditioned list (c(L, L) cut by L, d under the meet's predicate), measured by kink-flow run --baselines-only at the postdoc branch: true in every model of the defaults but less decided than [d], no wrong value. Closed forward by a reader of t406 (5)'s law at a one-valued diagonal"
+
+# SURVKILL (2026-12-12; a8's corrected ruling: a waiver keeps mutation runs judgeable, and a waived ticket
+# at an owed program still counts in N3): expectation waivers at the ticket each new control answers
+# (kink-flow run --baselines-only at e92cab8d9e). kink counts a mutant whose ends do not meet the waived
+# expectation as a kill (kink/crates/kink-flow/README.md, "A waived program's kill").
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6309-survkill-t454-getmint-two-suffix-instance/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "DEEPREVIEW SURVIVORS t454-census-parted-width-unread: getMInt{SortW} at a SortW where MInt literals of two suffixes (8 and 16) sit. The point is unruled (t454 (6), t427 (4); a8's Q35 (c)), so the end is open (end.toml's argument), and kore.k answers the interim ticket Q35 (c) rules it to answer. An inside program's document states its open end exactly (SCHEMA 2.3's open row; expect.ts compares inside documents exactly), so the ticket is waived here rather than accepted by the end. Not owed (an open end), so not in N3. The waiver closes when the point is ruled or kore.k answers the open set. Mutation t454-census-parted-width-unread answers a reading-(a) value, which does not meet the waived expectation."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6310-survkill-t493-fn-anywhere-same-head/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t493-injective-attribute-alone"
+ticket = "KK-WAVE0-S2-ATTR"
+reason = "DEEPREVIEW SURVIVORS t493-same-head-function-left-out: k carries anywhere{}() and function{}() and heads both sides of its own anywhere equation, so t493 (b) states no one way of k and the end is t423's conditioned list (end.toml's argument). kore.k answers KK-WAVE0-S2-ATTR (measured, kink-flow run --baselines-only at e92cab8d9e), not DEEPREVIEW's predicted conditioned list or KK-WAVE0-L3-UNSTATED: its attribute gate stops at the function-plus-anywhere declaration. a8 rules the text unjudged (K225; kompileBoundary's inside is a checker defect), but expect.ts lists it owed, so while that stands a waived ticket still counts in N3. The waiver closes when kore.k reads a function-plus-anywhere declaration and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6311-survkill-t423-dv-function-value-other-spelling/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t423-held-dv-spelling-read: the held \\dv \"7.0\" is one element by g's equation g() = \\dv(\"\\x37.0\") (decoded identity, t405 (11)) and g's written one-value sentence, so the end is {c(plus(1, 7.0))}. kore.k does not read g's equation as bounding the \\dv's count and keeps the unstated fact's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads a function's equation as the held \\dv's one value and answers the finals."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6312-survkill-t746-in-same-term-held-dv/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t746-definedness-equality-membership"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t746-in-same-term-existence-unread: \\in(D, D) at a held \\dv D is \\ceil(D) (t746 (1)), so the end is the conditioned list, ok under \\ceil(D) and go under its \\not. kore.k has no split on an \\in requires and keeps the ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k splits on the held \\dv's definedness and answers the list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6313-survkill-t405-no-width-non-function/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
+cites = "kk:t823-mint-no-width"
+ticket = "KK-WAVE0-S2-PARAM"
+reason = "DEEPREVIEW SURVIVORS t405-no-width-non-function-rest: Int2MInt{SortW} declared by its hook alone at a sort of no width; the end is undetermined (t423 (7); end.toml's argument). kore.k's parametric gate keeps KK-WAVE0-S2-PARAM at a declaration without function{}(). Not owed (undetermined is no finals end), so not in N3. The waiver closes when kore.k answers undetermined there."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6314-survkill-t11-negated-free-variable/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t11-eq-applies"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t11-negated-free-variable-bound: e1's premise \\not(\\in(X0, c(Y))) with Y free holds at c(a) by the witness Y = b (t750 (3), t11), so f(c(a)) = v and the end is {k(v)}. kore.k stops at the free variable under \\not. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k judges a negated premise's free variable existentially and answers {k(v)}."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6315-survkill-t141-thin-pair-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t141-float-thin-formats"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t141-thin-format-pair-matched: 0.0p1x8 and 1.0p1x8 are two values of one format (t141, settled; t726), so their k-terms are apart and the end is {k(0.0p1x8)}. kore.k does not compute thin-format values and leaves the pair undecided. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k decides thin-format literal pairs (queued: the decimal thin literal class)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6316-survkill-t30-make-resid-held/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the top-level shape: go => r(mk(0, f(c))), f(c) a residual of unknown definedness at a list sort with no unit hooked. The end is {r(mk(0, f(c)))}, the held term (a8, Q23). kore.k's keptStop answers the silent ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k holds the writer's application over the residual and answers the finals."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6317-survkill-t30-size-of-make-resid/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the nested witness: go => r(size(mk(0, f(c)))); the end is c790's form, r(0) under \\ceil(f(c)). kore.k's keptStop answers the silent ticket. It meets lane K224's fix (size over a writer that stops). A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads the size of makeList(0, v) through the residual and answers the conditioned finals."

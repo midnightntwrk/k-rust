@@ -155,10 +155,13 @@ latent5b-hook-equation-unread = ["ends"]
 # N3ZERO: t332's one equation P(X) = c *Int X taken to bear through INT.mul's laws (LATENT5C's route (b)).
 n3zero-ovl-equation-bears-taken = ["ends"]
 # N3ZERO2: that equation set aside at every shape of the fact, at any symbol of the overload axiom's
-# form, and at |c| = 1 (V-N3ZERO-GATE's guards).
+# form, at |c| = 1, at P in L or T, and beside any other read sentence applying Q or P
+# (V-N3ZERO-GATE's guards).
 n3zero2-ovl-shape-unread = ["ends"]
 n3zero2-ovl-axiom-any-symbol = ["ends"]
 n3zero2-ovl-unit-factor-taken = ["ends"]
+n3zero2-ovl-ns-dropped = ["ends"]
+n3zero2-ovl-eq-only-taken = ["ends"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]

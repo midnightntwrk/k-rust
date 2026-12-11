@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c6304-survkill-t818-projection-beside-anywhere (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t818-every-equation-in-class); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "SURV3-T818-PROJECTION-BESIDE"
+argument = '''
+The base text is native/controls/c5787-anywhere2-t818-root-class-apart's: constructors a, b, c of S and
+st : S -> T, bad of T, with one-value, apartness and no-junk axioms; f : S -> S carrying anywhere{}()
+alone, its one value and one way written, S's no junk listing f; the rewrite st(a) => bad; f's anywhere
+rule f(a) => c in kompile's form (premise X0 in a, the axiom attribute anywhere{}()). The start is
+st(f(b)).
+This text adds a total function pr : S -> S (function{}(), total{}(), functional{}(), its functional
+axiom written) and its equation pr(X0) = K under the premise X0 in K, the form kompile writes for a
+projection, carrying no axiom attribute anywhere{}().
+f(b) against a. Under kk:t818-kore-anywhere-apart's decided reading congruence-apart ((5), (7)) the
+relation R is built through the side roots of the equations carrying the axiom attribute anywhere{}()
+only, and a function symbol is not among the scope's symbols ((7)). pr's equation is no anywhere
+equation, so R(f) = {f, c}, and a, outside it, is apart from every f-term. pr(K) = K relates no f-term to
+a; the default has a model (the terms modulo the anywhere congruence, pr the identity).
+The run. f(b) stands: every anywhere rule's premise fails at b (b is written apart from a and from c).
+st(a) => bad applies at st(f(b)) only where f(b) and a share an element, and they share none (above), so
+the start is final (kk:t06-final-configuration): {st(f(b))}. The strict end is open on t818 (its reading
+written-only leaves f(b) against a unstated, kk:t423-unstated-fact-conditional-end's conditioned list)
+and on kk:t400-ctor-functional's count of the final st-term, as at c5787.
+What this control tells. A reader that takes every equation's sides into the root classes, pr's
+included, withholds the pair (f, a) and leaves the owed apartness step untaken.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional", "kk:t818-kore-anywhere-apart"]
+
+[default_end]
+finals = ['Lblst{}(Lblf{}(Lblb{}()))']
+defaults = { kore-anywhere-apart = "congruence-apart", constructor-term-value-count = "one-value" }

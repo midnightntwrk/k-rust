@@ -1729,19 +1729,10 @@ fn solve_set_pair(
     // pair in every reading, and is asked first ([`element_held_by_no_subject_element`]); each
     // pair is tried under the bindings so far, without narrowing, which could bind the subject.
     let concat = &pattern_definition.symbols.concat;
-    let subject_may_repeat = set_side_may_repeat(
-        subject_elements.iter(),
-        subject_elements.symbolic_keys(),
-        original_subject_rest.as_ref(),
-        concat,
-    );
+    let subject_may_repeat =
+        set_items_may_repeat(&subject_elements, original_subject_rest.as_ref(), concat);
     if subject_may_repeat
-        || set_side_may_repeat(
-            pattern_elements.iter(),
-            pattern_elements.symbolic_keys(),
-            original_pattern_rest.as_ref(),
-            concat,
-        )
+        || set_items_may_repeat(&pattern_elements, original_pattern_rest.as_ref(), concat)
     {
         if !subject_may_repeat
             && original_subject_rest.is_none()
@@ -2289,6 +2280,24 @@ pub(super) fn set_side_may_repeat<'e>(
             count >= 2 && (symbolic > 0 || !crate::term::members_apart_reading_nothing(elements))
         }
     }
+}
+
+/// [`set_side_may_repeat`] of a set side whose fixed elements are the tree `elements`, read
+/// from its root summary where that decides it: without a rest, elements that are all
+/// reading-free literals ([`Items::keys_are_reading_free_literals`]) are constructor-like (no
+/// symbolic one) and pairwise apart reading nothing (`term::reading_free_literal`), so no
+/// instance holds one twice, which is what the pairwise comparison would find. The answer is
+/// that of [`set_side_may_repeat`] on the elements, in constant time instead of a comparison of
+/// every pair.
+pub(super) fn set_items_may_repeat(
+    elements: &Items<Term>,
+    rest: Option<&Term>,
+    concat: &Name,
+) -> bool {
+    if rest.is_none() && elements.keys_are_reading_free_literals() {
+        return false;
+    }
+    set_side_may_repeat(elements.iter(), elements.symbolic_keys(), rest, concat)
 }
 
 /// Whether no instance of a set term that fixes `elements` and has no rest holds an element
@@ -4623,6 +4632,44 @@ mod tests {
             assert!(may_repeat(&[&a], 0, Some(&b)), "{mode:?}");
             assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
             assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+    }
+
+    /// A set side's tree answers from its summary as its elements do: on every selection of up
+    /// to four members of a mix of reading-free literals and other terms
+    /// (`term::apartness_members`), with and without a rest.
+    #[test]
+    fn a_set_side_tree_may_repeat_as_its_elements_do() {
+        let members = crate::term::apartness_members();
+        let concat = Name::from("concat");
+        let rest = Term::int(7);
+        let count = members.len();
+        for mask in 1_u32..(1 << count) {
+            if mask.count_ones() > 4 {
+                continue;
+            }
+            let mut selection: Vec<Term> = (0..count)
+                .filter(|index| mask & (1 << index) != 0)
+                .map(|index| members[index].clone())
+                .collect();
+            selection.sort();
+            let symbolic = selection
+                .iter()
+                .filter(|element| !element.attributes().constructor_like)
+                .count();
+            let items = Items::from_vec(selection.clone());
+            for rest in [None, Some(&rest)] {
+                assert_eq!(
+                    set_items_may_repeat(&items, rest, &concat),
+                    set_side_may_repeat(selection.iter(), symbolic, rest, &concat),
+                    "{selection:?} {rest:?}"
+                );
+            }
+            assert_eq!(
+                items.keys_are_reading_free_literals(),
+                selection.iter().all(crate::term::reading_free_literal),
+                "{selection:?}"
+            );
         }
     }
 
