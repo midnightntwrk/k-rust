@@ -9227,8 +9227,30 @@ module KORE-NATIVE
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
   rule <k> begun(Cx, Rs, _, P:KorePattern, E) => ended(endOfEv(stateStop(Cx, Rs, ListItem(P), E))) ... </k>
-    requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
+    requires ((notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2)
+     andBool notBool zeroStepHeld(Cx, Rs, P, E)
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
+  // A run of zero steps (lane K238; ../SCHEMA.md 2.3, the unwritable row; Q62 (a), ENDFIX). The
+  // start's value is unwritable(S, E) where stateStop keeps it, so finalTops holds at the start: the
+  // start is an application of a head that a fact of the text states apart from the head of every
+  // rewrite axiom's left side (noRuleAt; vacuously, where the text writes none). Then no rule applies
+  // at any element the start denotes, whatever value the application inside it has, so the run takes
+  // no step: evaluating a function inside the start is no step (kk:t10-fn-innermost reads what the
+  // start denotes, kk:t02-step-successors moves only by a rewrite axiom), and the finals are exactly
+  // the elements the start denotes (kk:t06-final-configuration). The start as written is a pattern of
+  // the text's own symbols that denotes that set in every model, so it is the end, finals [P], and
+  // unwritable(S, E), which claims that no finals pattern can be written, is false there. The value
+  // only goes unwritten where a step reaches it (a right side, stepAt's stateStop): there the state
+  // reached is the right side's value, not a pattern of the text, and unwritable stands
+  // (native/controls/c6287-k224c-projection-free-over-make, c3660-ffifree-t778-free-unwritable). The
+  // run ends through explore at an empty queue, as every finals end does. Controls
+  // native/controls/c2507-kdsmall2-unwritable-set-difference and
+  // c5901-krules-t356-make-in-range-unwritable; mutation k238-zero-step-unwritable-kept.
+  syntax Bool ::= zeroStepHeld(Ctx, List, KorePattern, EvRes) [function, total, symbol(zeroStepHeld)]
+  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => finalTops(Cx, Rs, ListItem(P))
+  rule zeroStepHeld(_, _, _, _) => false [owise]
+  rule <k> begun(Cx, Rs, Sg, P:KorePattern, E) => explore(Cx, Rs, Sg, .List, SetItem(P), SetItem(P), ListItem(P)) ... </k>
+    requires zeroStepHeld(Cx, Rs, P, E)
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
@@ -9351,7 +9373,9 @@ module KORE-NATIVE
   // the left side of every rewrite rule is an application of another symbol G that a fact of the text
   // states apart from F (apartWhy): then no element of F(..) is an element of any left side, whatever
   // F's arguments are, so no rule applies (kk:t06-final-configuration). Anywhere else the end is the
-  // writer's unwritten ticket (readStop), which claims nothing.
+  // writer's unwritten ticket (readStop), which claims nothing. At the start, where finalTops holds the
+  // run takes no step and its end is the start as written, not unwritable (begun's zeroStepHeld, lane
+  // K238); stateStop's unwritable end stands at a right side, after a step.
   syntax EvRes ::= stateStop(Ctx, List, List, EvRes) [function, total, symbol(stateStop)]
   syntax Bool ::= finalTops(Ctx, List, List)          [function, total, symbol(finalTops)]
                 | noRuleAt(Ctx, List, KoreSymbolId)   [function, total, symbol(noRuleAt)]
@@ -27163,8 +27187,9 @@ module KORE-NATIVE
   // keep the ticket until an entry is named for them. At LIST.range and LIST.make (n >= 0) the value
   // is stated by t356's part (1) under every reading of its open points, so E cites that part, written
   // "kk:t356-list-off-range (1)": the entry's full id, a space and the part in parentheses (../SCHEMA.md
-  // 2.3, unwritable). Control c2507 (SET.difference, no unit hooked at the sort) holds this end;
-  // c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
+  // 2.3, unwritable). The end stands after a step (native/controls/c6287-k224c-projection-free-over-make);
+  // at a start no rule applies to, the run takes zero steps and its end is the start as written
+  // (begun's zeroStepHeld; c2507, SET.difference with no unit hooked at the sort, lane K238); c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
   syntax EvRes ::= unwrAt(String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
   rule [a8-unwritable-terminal]: unwrAt(E, S:KoreSort, evStop(unsupported(T))) => evStop(unwritable(sortText(S), E))
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())

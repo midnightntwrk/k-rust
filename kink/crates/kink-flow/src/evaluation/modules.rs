@@ -116,6 +116,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/grammar_set.rs", Class::Outcome),
     ("src/guards.rs", Class::Outcome),
     ("src/heap.rs", Class::Presentation),
+    ("src/invariance.rs", Class::Outcome),
     ("src/jobs.rs", Class::Outcome),
     ("src/lib.rs", Class::Outcome),
     ("src/lock.rs", Class::Outcome),
