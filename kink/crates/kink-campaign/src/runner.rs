@@ -555,6 +555,14 @@ pub struct RunNotes {
     /// edited function only when every such leaf holds one, [`LeafCensus::leaf_open`]). It decides
     /// no status here.
     pub incomplete_leaves: BTreeSet<usize>,
+    /// The states of the run's stuck leaves, as k-rust returned them: each leaf whose halt is
+    /// `Stuck` (no rule applies to any instance of its state), that the bridge does not discard
+    /// (`bridge::discarded`) and that carries no diagnostic bearing on it (`bridge::diagnosed`),
+    /// whether or not its path is complete. A stuck leaf whose term has no terminal value leaves
+    /// its path incomplete and is in no end ([`TestEvidence::ends`]), so this is the only record
+    /// of where such a run stopped. Empty for a run that failed, timed out, was excluded or was
+    /// not judged. Evidence for a reader (kink-flow's mutant ends); it decides no status here.
+    pub stuck_leaves: BTreeSet<Pattern>,
     /// Why the run's stop condition ([`Stop::with_when`]) left it no evidence
     /// ([`ExecutionFailureKind::StopCondition`]): the last arrival the condition was left
     /// undecided at, with its reason, or the condition's refusal. `None` for every other run.
@@ -7993,6 +8001,7 @@ impl Runtime {
                 across: Vec::new(),
                 unjudged: false,
                 incomplete_leaves: BTreeSet::new(),
+                stuck_leaves: BTreeSet::new(),
                 stop_condition: None,
                 infrastructure_detail: None,
                 timeout_phase: None,
@@ -8184,6 +8193,16 @@ impl Runtime {
                                     let key = path.path_key.as_ref()?;
                                     keys.iter().position(|other| other == key)
                                 })
+                                .collect();
+                            notes.stuck_leaves = execution
+                                .leaves()
+                                .iter()
+                                .filter(|leaf| {
+                                    leaf.halt == HaltClass::Stuck
+                                        && kink_native::bridge::discarded(leaf).is_none()
+                                        && !kink_native::bridge::diagnosed(leaf)
+                                })
+                                .map(|leaf| leaf.branch.state.clone())
                                 .collect();
                             // Each leaf's readings by its key, which names its paths.
                             let readings = execution
@@ -12466,6 +12485,7 @@ mod tests {
                 across: _,
                 unjudged: _,
                 incomplete_leaves: _,
+                stuck_leaves: _,
                 stop_condition: _,
                 infrastructure_detail: _,
                 timeout_phase: _,

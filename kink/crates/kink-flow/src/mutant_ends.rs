@@ -237,6 +237,37 @@ pub struct MutantEnds {
     pub across: Across,
     /// The polls of the run: which bounds of polls the record serves ([`RunPolls::serves`]).
     pub polls: RunPolls,
+    /// The run's stuck leaves with work left (kink-campaign `RunNotes::stuck_leaves`, [`k_work`]):
+    /// the whole configuration of each leaf at which no rule applies and whose `<k>` cell holds
+    /// something other than `.K`, as KORE text in the set's order, printed as [`Self::ends`] are.
+    /// A stuck leaf whose term has no terminal value is in no end, and its path leaves the run
+    /// not [`Self::complete`]; one whose term has a value is also among [`Self::ends`]. In the
+    /// record only where non-empty, so a record of no stuck leaf keeps its bytes, and a record
+    /// written before the member existed reads as having none ([`Self::stuck`]).
+    pub stuck_leaves: Vec<String>,
+}
+
+/// Whether the configuration `state` has a `<k>` cell, the first application of k-rust's
+/// `<k>` symbol in pre-order (through the conjuncts of a constrained state), that holds work:
+/// `Some(true)` when its content is anything but `.K` (`dotk`), `Some(false)` when it is `.K`,
+/// `None` when `state` has no `<k>` cell.
+#[must_use]
+pub fn k_work(state: &Pattern) -> Option<bool> {
+    const K_CELL: &str = "Lbl'-LT-'k'-GT-'";
+    const DOT_K: &str = "dotk";
+    match state {
+        Pattern::Application { symbol, arguments } if symbol.name == K_CELL => {
+            Some(!matches!(
+                arguments.as_slice(),
+                [Pattern::Application { symbol, arguments }]
+                    if symbol.name == DOT_K && arguments.is_empty()
+            ))
+        }
+        Pattern::Application { arguments, .. } | Pattern::And { arguments, .. } => {
+            arguments.iter().find_map(k_work)
+        }
+        _ => None,
+    }
 }
 
 impl MutantEnds {
@@ -300,6 +331,7 @@ impl MutantEnds {
             record.one_sided_ends.clear();
             record.undefined_steps = false;
             record.complete = true;
+            record.stuck_leaves.clear();
             // No end is left to judge under the baseline's definition.
             record.across.mutant = None;
         }
@@ -374,7 +406,27 @@ impl MutantEnds {
             complete,
             across,
             polls,
+            stuck_leaves: notes
+                .stuck_leaves
+                .iter()
+                .filter(|state| k_work(state) == Some(true))
+                .map(Pattern::to_string)
+                .collect(),
         })
+    }
+
+    /// Whether the run is stuck: some leaf of it is one at which no rule applies with work left
+    /// in its `<k>` cell ([`Self::stuck_leaves`]), and the mutant's run ends in no ticket
+    /// ([`Across`]: its ends are not refused as a ticket, the pair is not at one ticket, and the
+    /// mutant's ticket is not owed a value). A stuck run may also be [`Self::complete`] (each stuck leaf
+    /// has a terminal value) or cut by a bound of polls ([`RunPolls::cut`]); a reader that needs
+    /// the run's whole set of leaves checks those too.
+    #[must_use]
+    pub fn stuck(&self) -> bool {
+        !self.stuck_leaves.is_empty()
+            && !self.across.same_ticket
+            && !self.across.owed_ticket
+            && self.across.mutant != Some(NotData::Ticket)
     }
 
     /// The ends as patterns, or the first one that does not parse.
@@ -389,7 +441,7 @@ impl MutantEnds {
 
     /// The members the record digest holds, in the record's JSON form.
     fn payload(&self) -> Value {
-        json!({
+        let mut payload = json!({
             "ends": self.ends,
             "stop_ends": self.stop_ends,
             "one_sided_ends": self.one_sided_ends,
@@ -397,7 +449,11 @@ impl MutantEnds {
             "complete": self.complete,
             "across": self.across.value(),
             "polls": self.polls.value(),
-        })
+        });
+        if !self.stuck_leaves.is_empty() {
+            payload["stuck_leaves"] = json!(self.stuck_leaves);
+        }
+        payload
     }
 
     /// Whether `other` records the same run: every member but the informational `program_id`
@@ -415,12 +471,14 @@ impl MutantEnds {
             && self.across == other.across
             && self.polls.count == other.polls.count
             && self.polls.cut == other.polls.cut
+            && self.stuck_leaves == other.stuck_leaves
     }
 
     /// The record's integrity digest under its context, mutation and program:
     /// `payload_digest(MUTANT_ENDS_DOMAIN, canonical JSON of {context_sha256, mutation_identity,
     /// program_digest, ends, stop_ends, one_sided_ends, undefined_steps, complete, across,
-    /// polls})`. It detects corruption and a record moved under another key, not forgery.
+    /// polls, and stuck_leaves where non-empty})`. It detects corruption and a record moved under
+    /// another key, not forgery.
     pub fn digest(
         &self,
         context_sha256: &str,
@@ -464,6 +522,11 @@ impl MutantEnds {
             complete: value.get("complete")?.as_bool()?,
             across: Across::from_value(value.get("across")?)?,
             polls: RunPolls::from_value(value.get("polls")?)?,
+            stuck_leaves: match value.get("stuck_leaves") {
+                None => Vec::new(),
+                Some(_) => Some(texts("stuck_leaves")?)
+                    .filter(|leaves| !leaves.is_empty())?,
+            },
         };
         // Only a complete run's ends are judged across.
         (record.complete || record.across.mutant.is_none()).then_some(record)
@@ -797,5 +860,139 @@ mod tests {
         fs::write(&path, value.to_string()).unwrap();
         assert_eq!(ends.read(identity(), &program()), None);
         let _ = fs::remove_dir_all(&directory);
+    }
+
+    /// A configuration `<generatedTop>(<k>(content))`.
+    fn config(content: &str) -> Pattern {
+        parse_pattern(&format!(
+            "Lbl'-LT-'generatedTop'-GT-'{{}}(Lbl'-LT-'k'-GT-'{{}}({content}))"
+        ))
+        .unwrap()
+    }
+
+    /// `<k>` holding one item, a stuck run's work.
+    fn working() -> Pattern {
+        config(r#"kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), dotk{}())"#)
+    }
+
+    /// A stuck run whose stuck leaf has no terminal value has no end and is not complete, and its
+    /// record keeps the leaf's configuration and reads back with it; a leaf whose `<k>` is `.K`
+    /// (a final configuration) or that has no `<k>` cell is no stuck leaf; a stuck leaf that is
+    /// also an end makes a complete record stuck; a run cut at its bound of polls keeps its stuck
+    /// leaves beside the cut; a ticket is never stuck.
+    #[test]
+    fn a_record_keeps_a_stuck_runs_leaves() {
+        assert_eq!(k_work(&working()), Some(true));
+        assert_eq!(k_work(&config("dotk{}()")), Some(false));
+        assert_eq!(k_work(&int(1)), None);
+        let constrained = Pattern::And {
+            sort: k_rust::kore::ast::Sort::Variable("S".into()),
+            arguments: vec![working(), int(1)],
+        };
+        assert_eq!(k_work(&constrained), Some(true));
+
+        let unknown = compared(&[OracleOutcome::Unknown, OracleOutcome::Unknown]);
+        let mut stuck = ended(&[]);
+        stuck.run = SideRun::Sides {
+            sides: vec![OracleSide::Unknown, OracleSide::Unknown],
+        };
+        stuck.notes.stuck_leaves = BTreeSet::from([working(), config("dotk{}()"), int(4)]);
+        let record = MutantEnds::of("p", &unknown, &stuck).unwrap();
+        assert!(!record.complete && record.ends.is_empty() && !record.polls.cut);
+        assert_eq!(record.stuck_leaves, vec![working().to_string()]);
+        assert!(record.stuck());
+        assert_eq!(record.payload()["stuck_leaves"], json!([working().to_string()]));
+
+        let directory = std::env::temp_dir().join(format!(
+            "kink-flow-mutant-ends-{}-{}",
+            std::process::id(),
+            line!()
+        ));
+        let _ = fs::remove_dir_all(&directory);
+        let store = Store::new(&directory);
+        let ends = MutantEndStore::new(&directory, json!({"test": "k236"}));
+        ends.write(&store, identity(), "m", &[(program(), record.clone())])
+            .unwrap();
+        assert_eq!(ends.read(identity(), &program()), Some(record.clone()));
+        // An altered stuck leaf, or one dropped, is ignored; an empty list is no record's.
+        let path = ends.path(identity(), &program());
+        let text = fs::read_to_string(&path).unwrap();
+        for altered in [json!([config("dotk{}()").to_string()]), json!([])] {
+            let mut value: Value = serde_json::from_str(&text).unwrap();
+            value["stuck_leaves"] = altered;
+            fs::write(&path, value.to_string()).unwrap();
+            assert_eq!(ends.read(identity(), &program()), None);
+        }
+        let mut value: Value = serde_json::from_str(&text).unwrap();
+        value.as_object_mut().unwrap().remove("stuck_leaves");
+        fs::write(&path, value.to_string()).unwrap();
+        assert_eq!(ends.read(identity(), &program()), None);
+        let _ = fs::remove_dir_all(&directory);
+
+        // A final configuration alone: no stuck leaf, and no member in the record.
+        let agree = compared(&[OracleOutcome::Agree, OracleOutcome::Agree]);
+        let mut finished = ended(&[1]);
+        finished.notes.stuck_leaves = BTreeSet::from([config("dotk{}()")]);
+        let record = MutantEnds::of("p", &agree, &finished).unwrap();
+        assert!(record.complete && record.stuck_leaves.is_empty() && !record.stuck());
+        assert!(record.payload().get("stuck_leaves").is_none());
+
+        // A stuck leaf with a value is an end too: complete and stuck.
+        let mut ended_stuck = ended(&[1]);
+        ended_stuck.notes.stuck_leaves = BTreeSet::from([working()]);
+        let record = MutantEnds::of("p", &agree, &ended_stuck).unwrap();
+        assert!(record.complete && record.stuck());
+
+        // Cut at the bound of polls: the stuck leaves explored are kept beside the cut.
+        let mut cut = stuck.clone();
+        cut.notes = RunNotes {
+            stuck_leaves: BTreeSet::from([working()]),
+            ..notes(145, 145, true)
+        };
+        let record = MutantEnds::of("p", &unknown, &cut).unwrap();
+        assert!(!record.complete && record.polls.cut && record.stuck());
+
+        // A ticket is not stuck, whatever its `<k>` holds.
+        for across in [
+            Across {
+                mutant: Some(NotData::Ticket),
+                ..Across::default()
+            },
+            Across {
+                same_ticket: true,
+                ..Across::default()
+            },
+            Across {
+                owed_ticket: true,
+                ..Across::default()
+            },
+        ] {
+            let ticket = MutantEnds {
+                across,
+                ..record.clone()
+            };
+            assert!(!ticket.stuck_leaves.is_empty() && !ticket.stuck());
+        }
+    }
+
+    /// A record of no stuck leaf, written before the member existed, reads back unchanged: its
+    /// bytes and digest are those of the earlier format.
+    #[test]
+    fn a_record_without_stuck_leaves_keeps_the_earlier_format() {
+        let agree = compared(&[OracleOutcome::Agree, OracleOutcome::Agree]);
+        let record = MutantEnds::of("p", &agree, &ended(&[1, 2])).unwrap();
+        let earlier = json!({
+            "ends": record.ends,
+            "stop_ends": record.stop_ends,
+            "one_sided_ends": record.one_sided_ends,
+            "undefined_steps": record.undefined_steps,
+            "complete": record.complete,
+            "across": record.across.value(),
+            "polls": record.polls.value(),
+        });
+        assert_eq!(record.payload(), earlier);
+        let mut value = earlier;
+        value["program_id"] = json!("p");
+        assert_eq!(MutantEnds::from_value(&value), Some(record));
     }
 }
