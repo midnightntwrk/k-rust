@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c7300-readord-claim-generator-first (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7300-READORD-CLAIM-GENERATOR-FIRST"
+argument = '''
+The text: at the one sort SortS{}, constants a and b, each with its one-value sentence, apart
+(\not(\and(a, b))); the no-junk sentence \or(a, b) with no attribute; s, \or(a, \bottom) marked
+simplification{}(); and the rewrite axiom a => Y, Y a free element variable of SortS{} that the
+left side lacks. Start a.
+s is no sentence of the theory. A sentence carrying simplification{}() is a claim, on any axiom
+and not only on an equation (kk:t217-simp-ens reason (4); ruling Q65, DECISIONS.md): it narrows no
+model. So the carrier of SortS{} is what the other sentences make it: within a u b by the no-junk
+sentence, each one element, apart, so exactly two elements, a and b.
+The rewrite axiom holds at every valuation of Y (kk:t839-rewrite-right-only-variable;
+kk:t750-element-variable (3)), so a has a successor at Y = a and one at Y = b: a -> a and a -> b.
+b is no instance of a, so no rule applies at b and b is final (kk:t06-final-configuration); a
+always steps, so it is never final. The end is {b}.
+What this control tells (READORD, ZOOM-01). The same text with s written after the no-junk
+sentence (or before it) is the same theory; both orders end {b}. Taking s's disjuncts as the carrier
+reads a => a alone and the run never ends: {} where s comes first.
+'''
+
+[[end]]
+finals = ['Lblb{}()']

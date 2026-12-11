@@ -1,0 +1,13 @@
+# The end the native kore.k must give the control c7308-readord-and-preds-equals-first (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "REV4-08"
+argument = '''
+The text: a sort I hooked INT.Int, a constant function f, and the equation f() = \and(\equals(0, 0), \ceil(sh(-5, -1))) (the conjuncts in the other order in the second of the pair), sh hooked INT.shr. Start f().
+INT.shr at a negative shift count has no value (kk:t405-hook-attribute), so sh(-5, -1) denotes the empty set and its \ceil is empty. The right side is the meet of the conjuncts' sets, empty whatever the other conjunct is; \and is commutative, so both orders denote it. f() is empty, and the start has no initial configuration (kk:t07-undefined-initial-term): the end is {}.
+What this control tells (READORD, REV4-08). Before READORD only the second conjunct was judged as a predicate, and the order (\ceil first) answered KK-WAVE0-S2-CONNECTIVE.
+'''
+
+[[end]]
+finals = []

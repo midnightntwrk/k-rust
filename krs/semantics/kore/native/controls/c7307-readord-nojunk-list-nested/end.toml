@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c7307-readord-nojunk-list-nested (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE"
+argument = '''
+The text is c6289-k224d-nojunk-every-symbol-listed-over-make's, and its end is c6289's, argued in that control's end.toml; the second of this pair writes c6289's one no-junk sentence regrouped, \or(c-exists, \or(a, b, \bottom)) for the flat disjunction, and nothing else changes.
+What this control tells (READORD, REV2-07). \or is the union of sets, associative and commutative (kk:t745-propositional-connectives-quantifiers (2)), so the regrouped sentence denotes the flat one's set at every valuation: one theory, one end. Before READORD the regrouped text answered KK-WAVE0-S2-LIST-UNWRITTEN where the flat one answered unwritable.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }

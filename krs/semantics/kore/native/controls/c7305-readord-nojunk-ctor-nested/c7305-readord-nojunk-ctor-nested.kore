@@ -1,0 +1,9 @@
+[]
+module ZOOM-08
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \or{SortS{}} (Lbla{}(), \or{SortS{}} (Lblb{}(), \bottom{SortS{}}())) []
+endmodule []

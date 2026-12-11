@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c7316-readord-tie-apart-first (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "ZOOM-06"
+argument = '''
+The text: constants a, b, c of S, each with its one-value sentence, b apart from c; f a function with three equations of one rank and one premise, X0 in a, whose right sides are b, c and a (in the order b, c, a, and b, a, c in the second of the pair). Start f(a).
+None restricts another (same rank, same premise), so at a each holds: f(a) = b and f(a) = c, with b and c apart and f of at most one value (function{}()). No model meets both, whatever the third says: the theory has no model (kk:t836-written-facts-no-denotation). The texts hold the same sentences reordered: one theory.
+What this control tells (READORD, ZOOM-06). Before READORD only the first two distinct values were compared, and the order b, a, c answered KK-WAVE0-L3-UNSTATED.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7306-readord-nojunk-list-flat.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c6289-k224d-nojunk-every-symbol-listed-over-make's, and its end is c6289's, argued in that control's end.toml; the second of this pair writes c6289's one no-junk sentence regrouped, \or(c-exists, \or(a, b, \bottom)) for the flat disjunction, and nothing else changes.
+#   What this control tells (READORD, REV2-07). \or is the union of sets, associative and commutative (kk:t745-propositional-connectives-quantifiers (2)), so the regrouped sentence denotes the flat one's set at every valuation: one theory, one end. Before READORD the regrouped text answered KK-WAVE0-S2-LIST-UNWRITTEN where the flat one answered unwritable.
+
+[inputs]
+DEF = { "$file" = "c7306-readord-nojunk-list-flat.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

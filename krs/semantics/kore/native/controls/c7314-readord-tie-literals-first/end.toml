@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c7314-readord-tie-literals-first (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "REV4-09"
+argument = '''
+The text: a sort I hooked INT.Int; f a constant function (function{}(): at most one value); g a constant function and total (one value); the equation f() = \or(0, \or(1, g())) (\or(0, \or(g(), 1)) in the second of the pair). Start f().
+The right side's set holds 0 and 1 whatever g's one value is, two distinct integers, while f() has at most one element (kk:t244-eq-many-valued-no-functional). No model meets both: the theory has no model. The reordering is within one \or chain, which is associative and commutative, so the two texts state one theory.
+What this control tells (READORD, REV4-09). Before READORD only the first two distinct terms were compared: the second order answered KK-EQ-SILENT where the first answered KK-EQ-NO-MODEL.
+'''
+
+[[end]]
+nomodel = ["kk:t244-eq-many-valued-no-functional"]
+
+[[p3]]
+nomodel = ["kk:t244-eq-many-valued-no-functional"]
+under = "strict"
+evidence = "argued"

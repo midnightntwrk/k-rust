@@ -1338,8 +1338,22 @@ module KORE-NATIVE
   rule classify(axiom { Vs:KoreSortVars } \rewrites { S:KoreSort } ( L:KorePattern , R:KorePattern ) `kore'Attrs`(As:KoreAppList))
     => heldRule(Vs, S, L, R, attrList(As))
   rule classify(axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList))
-    => stated(Vs, eqBody(P), attrList(As))
+    => stated(Vs, senBody(P), attrList(As))
     [owise]
+  syntax KorePattern ::= senBody(KorePattern) [function, total, symbol(senBody)]
+  syntax Bool ::= isOr(KorePattern) [function, total, symbol(isOr)]
+  rule senBody(P:KorePattern) => #if isOr(andTop(P)) #then wtFlat(andTop(P)) #else eqBody(P) #fi
+  rule isOr(\or { _:KoreSort } ( _:KorePatterns )) => true
+  rule isOr(_) => false [owise]
+  // A stated axiom whose pattern is a disjunction is held with its nested disjunctions of the same
+  // sort flattened into one (wtFlat; READORD), and a disjunction under a conjunction whose other
+  // conjuncts are \top alone is held as that disjunction (andTop: \top is the unit of \and, so
+  // \and(D, \top) denotes D at every valuation; senBody). \or is associative and commutative: the
+  // union of sets, so \or(d, \or(e, f)) and \or(d, e, f) denote one set at every valuation, and the
+  // two texts state one theory. Every other body is eqBody's, as before. Every reader of <stated> (the no-junk readers njAt, njOnlyGens, keepsStop's
+  // no-junk cell, the generators of section 2b) then reads one form, the flat one, which was the
+  // only one they took; a flat disjunction is held unchanged, so no text written flat reads
+  // differently.
 
   // \and{S}(t, \top{S}()) is t (READAND, k-rust-a8's principle of 2026-12-01): \top{S} denotes the
   // whole carrier of S, so the conjunction, the meet of its operands' sets, denotes what t denotes
@@ -2206,6 +2220,13 @@ module KORE-NATIVE
   rule attrNamed(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns), N:KoreId) => F ==K N
   rule hasNamed(.List, _) => false
   rule hasNamed(ListItem(A:KoreApp) L, N:KoreId) => attrNamed(A, N) orBool hasNamed(L, N)
+  // READORD: whether a stated sentence, by its attributes, is in the theory. A sentence carrying
+  // simplification{}() is a claim, a consequence asserted of the theory and no sentence of it
+  // (kk:t217-simp-ens; kk:t396 reason (7)): it narrows no model, so a reader that takes a fact of
+  // the theory from a stated sentence asks this first. One test, so every such reader decides
+  // membership alike.
+  syntax Bool ::= senInTheory(List) [function, total, symbol(senInTheory)]   // a sentence's attributes
+  rule senInTheory(As) => notBool hasNamed(As, #token("simplification", "KoreId"))
   rule hasBare(.List, _) => false
   rule hasBare(ListItem(A:KoreApp) L, N:KoreId) => A ==K `kore'App`(N, .KoreSorts, .KorePatterns) orBool hasBare(L, N)
   // A name's attribute facts in the attribute map At (symHas, symHasNamed, hookIs, hookOf) are
@@ -2825,9 +2846,9 @@ module KORE-NATIVE
   // for the one value of every result it reaches (section "the step", above), so a ci of no stated
   // one value stops the run there as at any rule's result. The reading stands where it is
   // admitted:
-  //   - Y's sort has no sort variable, and a stated sentence of the form above is at that sort
-  //     (rhsGens: the first such sentence; any other sentence at T only narrows what the carrier
-  //     may be, and each ci, one element of it, is still in it);
+  //   - Y's sort has no sort variable, and a sentence of the theory of the form above is at that
+  //     sort (rhsGens: the ci of every such sentence, a claim being none; any one of them reaches
+  //     the whole carrier, and each other ci, one element of it, is still in it);
   //   - every instance has no free variable its left side lacks: Y stands where subst reaches it,
   //     under applications only;
   //   - the axiom's number is one decided number (plainNum): the n rules then share it, so where
@@ -2853,7 +2874,7 @@ module KORE-NATIVE
                 | rhsValsOne(Map, KorePattern, List)  [function, total, symbol(rhsValsOne)]
                 | rhsGens(List, Map, KorePattern)     [function, total, symbol(rhsGens)]     // the stated axioms, the symbols, Y
                 | rhsGensIn(List, Map, KoreSort)      [function, total, symbol(rhsGensIn)]
-                | rhsGensOr(List, List, Map, KoreSort) [function, total, symbol(rhsGensOr)]
+                | rhsGensOr(List, List)               [function, total, symbol(rhsGensOr)]
                 | rhsConstList(List)                  [function, total, symbol(rhsConstList)]   // the disjuncts' nullary applications
                 | rhsVarsIn(Set, KorePattern, List)   [function, total, symbol(rhsVarsIn)]   // the left side's free variables, a right side, those found so far
                 | rhsVarsAll(Set, KorePatterns, List) [function, total, symbol(rhsVarsAll)]
@@ -2907,17 +2928,26 @@ module KORE-NATIVE
     => rhsInstsBy(Ths, M, L, R1, Q, Is ListItem(nrule(M, L, subst(Th, R1))))
     requires freeVars(subst(Th, R1), .Set) <=Set freeVars(side(L), .Set)
   rule rhsInstsBy(_, _, _, _, Q:NRule, _) => ListItem(Q) [owise]
-  // Y's generators: the nullary symbols of the first stated no-junk sentence at Y's sort whose
-  // every disjunct is one of them or \bottom; .List where none is.
+  // Y's generators: the nullary symbols of every no-junk sentence of the theory at Y's sort whose
+  // every disjunct, the \or flattened, is one of them or \bottom, each symbol once; .List where
+  // none is (READORD). The theory is a set of sentences, so the reading is the same in every
+  // order of the text: each such sentence states that T's carrier lies within its ci's sets, and
+  // where each ci is one element (which the step asks of every result) one sentence's ci already
+  // reach every element, while every other sentence's ci is an element too, so the instances at
+  // all of them state only successors the axiom states, and none is missed. A sentence carrying
+  // simplification{}() is a claim and no sentence of the theory (senInTheory): it says nothing of
+  // T's carrier, and taking its disjuncts would drop elements the theory keeps.
   rule rhsGens(St, Sy, `kore'ElemVar`(_:KoreId, T:KoreSort)) => rhsGensIn(St, Sy, T) requires sortVarsOf(T) ==K .Set
   rule rhsGens(_, _, _) => .List [owise]
   rule rhsGensIn(.List, _, _) => .List
-  rule rhsGensIn(ListItem(stated(.KoreSortVars, \or { T2:KoreSort } ( Ps:KorePatterns ), _)) St, Sy, T:KoreSort)
-    => rhsGensOr(#if rhsAllConsts(Sy, T, cbDisjs(Ps)) #then rhsConstList(cbDisjs(Ps)) #else .List #fi, St, Sy, T)
-    requires T2 ==K T
+  rule rhsGensIn(ListItem(stated(.KoreSortVars, \or { T2:KoreSort } ( Ps:KorePatterns ), As)) St, Sy, T:KoreSort)
+    => rhsGensOr(#if rhsAllConsts(Sy, T, cbDisjs(Ps)) #then rhsConstList(cbDisjs(Ps)) #else .List #fi, rhsGensIn(St, Sy, T))
+    requires T2 ==K T andBool senInTheory(As)
   rule rhsGensIn(ListItem(_) St, Sy, T:KoreSort) => rhsGensIn(St, Sy, T) [owise]
-  rule rhsGensOr(.List, St, Sy, T:KoreSort) => rhsGensIn(St, Sy, T)
-  rule rhsGensOr(Gs, _, _, _) => Gs [owise]
+  // the union of two generator lists, each symbol once, the first's order kept
+  rule rhsGensOr(.List, Hs) => Hs
+  rule rhsGensOr(ListItem(G) Gs, Hs) => ListItem(G) rhsGensOr(Gs, Hs) requires notBool G in Hs
+  rule rhsGensOr(ListItem(_) Gs, Hs) => rhsGensOr(Gs, Hs) [owise]
   rule rhsAllConsts(_, _, .List) => true
   rule rhsAllConsts(Sy, T:KoreSort, ListItem(\bottom { T2:KoreSort } ( )) Ds) => T2 ==K T andBool rhsAllConsts(Sy, T, Ds)
   rule rhsAllConsts(Sy, T:KoreSort, ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns)) Ds)
@@ -3071,21 +3101,42 @@ module KORE-NATIVE
     => notBool (symHas(At, H, #token("constructor", "KoreId")) andBool (cycResIs(Sy, H, S) orBool finVarResult(Sy:Map [ H ] orDefault H)))
        andThenBool svNoCtorAt(At, Sy, S, L)
   rule svNoCtorAt(At, Sy, S:KoreSort, ListItem(_) L) => svNoCtorAt(At, Sy, S, L) [owise]
+  // A symbol of the witness carries no attribute but names (READORD): label{}(..), UNIQUE_ID,
+  // Source and Location hold a name or a place and state no sentence (kk:t756-symbol-label-names,
+  // kk:t107-generated-names (3)), so a text that adds or drops one has the models of the text
+  // without it, and the two-model witness above holds of both alike. (symbol'Kywd' is left out: at
+  // a production a hook reads it may carry the hook convention, t756's exception.)
   rule svSym(So, Sy, At, F:KoreSymbolId, Ss:KoreSorts, S:KoreSort)
     => svSortFree(So, S) andBool svDeclIs(Sy, F, sym(.KoreSortVars, Ss, S, false))
-       andBool attrsAt(At, F) ==K .List
+       andBool nameAttrsOnly(attrsAt(At, F))
+  syntax Bool ::= nameAttrsOnly(List) [function, total, symbol(nameAttrsOnly)]   // a declaration's attributes
+  rule nameAttrsOnly(.List) => true
+  rule nameAttrsOnly(ListItem(A:KoreApp) L)
+    => (attrNamed(A, #token("label", "KoreId")) orBool attrNamed(A, #token("UNIQUE'Unds'ID", "KoreId"))
+        orBool attrNamed(A, #token("org'Stop'kframework'Stop'attributes'Stop'Source", "KoreId"))
+        orBool attrNamed(A, #token("org'Stop'kframework'Stop'attributes'Stop'Location", "KoreId")))
+       andBool nameAttrsOnly(L)
+  rule nameAttrsOnly(_) => false [owise]
   rule svSortFree(So, `kore'Sort'App`(N:KoreId, .KoreSorts)) => {So:Map [ N ]}:>SortDecl ==K srt(.KoreSortVars, false)
     requires N in_keys(So)
   rule svSortFree(_, _) => false [owise]
   rule svDeclIs(Sy, F:KoreSymbolId, D:SymDecl) => {Sy:Map [ F ]}:>SymDecl ==K D requires F in_keys(Sy)
   rule svDeclIs(_, _, _) => false [owise]
+  // A constant's one-value sentence \exists V. V = c, in either orientation of the equality
+  // (READORD): \equals is symmetric (kk:t746-definedness-equality-membership (1)), so
+  // \equals(V, c) and \equals(c, V) denote one set and the sentence states one fact.
+  // svConstOf gives c's name, or .Set where the sentence is not of the form.
+  syntax Set ::= svConstOf(KorePattern) [function, total, symbol(svConstOf)]
+  rule svConstOf(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, _:KoreSort) , `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns) ) ))
+    => SetItem(D) requires V ==K V2
+  rule svConstOf(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns) , `kore'ElemVar`(V2:KoreId, _:KoreSort) ) ))
+    => SetItem(D) requires V ==K V2
+  rule svConstOf(_) => .Set [owise]
   rule svOneValues(.List) => true
-  rule svOneValues(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, _:KoreSort) , `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns) ) ), _)) L)
-    => V ==K V2 andBool svOneValues(L)
+  rule svOneValues(ListItem(stated(_, P:KorePattern, _)) L) => svConstOf(P) =/=K .Set andBool svOneValues(L)
   rule svOneValues(_) => false [owise]
   rule svOneValueOf(.List, _) => false
-  rule svOneValueOf(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, _:KoreSort) , `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns) ) ), _)) L, C:KoreSymbolId)
-    => (V ==K V2 andBool D ==K C) orBool svOneValueOf(L, C)
+  rule svOneValueOf(ListItem(stated(_, P:KorePattern, _)) L, C:KoreSymbolId) => C in svConstOf(P) orBool svOneValueOf(L, C)
   rule svOneValueOf(ListItem(_) L, C:KoreSymbolId) => svOneValueOf(L, C) [owise]
 
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
@@ -3868,7 +3919,7 @@ module KORE-NATIVE
   // Only an equation carrying the axiom attribute anywhere{}() is read (t818 (7), K07-01, above).
   rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
     => anySentence(closedSen(P), true, At) anySidesOf(L, At)
-    requires hasNamed(As, #token("anywhere", "KoreId"))
+    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)   // READORD: a claim (simplification{}(), on any axiom; ruling Q65) is no sentence of the theory and supplies no key
   rule anySidesOf(ListItem(_) L, At) => anySidesOf(L, At) [owise]
   rule anySentence(\implies { _:KoreSort } ( Pr:KorePattern , C:KorePattern ), K:Bool, At) => anyConcl(closedSen(C), K, symsIn(Pr), At)
   rule anySentence(P:KorePattern, K:Bool, At) => anyConcl(P, K, .Set, At) [owise]
@@ -14611,12 +14662,18 @@ module KORE-NATIVE
   rule [t405-hook-anywhere]: ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
-  rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
-    => evAnd(Cx, Sg, Stk, Th, A, B)
-    requires isPred(B)
-  rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
-    => evAnd(Cx, Sg, Stk, Th, B, A)
-    requires isPred(A) andBool notBool isPred(B)
+  // A conjunction whose conjuncts, nested conjunctions flattened (conjOf), are at most one term T
+  // and one or more predicates (READORD). \and is the meet of sets, associative and commutative, so
+  // the grouping and the order of the conjuncts change nothing it denotes; and a predicate denotes
+  // the whole carrier or nothing (kk:t745-propositional-connectives-quantifiers (2)), so the meet of the predicates,
+  // \and(E1, .., Ek), is itself a predicate, judged once by jdg (whose conjunction reading takes
+  // its conjuncts as a set), and the conjunction is T's set where it holds and empty where it
+  // fails (evAnd). With no term, T is \top{S}(): the conjunction is the whole carrier where every
+  // predicate holds. Before, a binary \and of two predicates judged only the second and read the
+  // first as a term, so swapping them changed the answer, and three conjuncts were not read.
+  rule ev(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => evAndSplit(Cx, Sg, Stk, Th, S, andTerms(conjAll(Ps)), andPreds(conjAll(Ps)))
+    requires size(andTerms(conjAll(Ps))) <=Int 1 andBool andPreds(conjAll(Ps)) =/=K .List
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
   // kk:t312-eq-exists-unconfined [ruling] (3) (settled): a binder over an element variable that the
   // body does not hold adds no condition. \exists Z. P denotes the union over every element z of Z's
@@ -14635,6 +14692,20 @@ module KORE-NATIVE
   syntax EvRes ::= evAnd(Ctx, Map, List, Map, KorePattern, KorePattern) [function, total, symbol(evAnd)]
                  | andJd(Jd, EvRes)                                     [function, total, symbol(andJd)]
   rule evAnd(Cx, Sg, Stk, Th, T:KorePattern, E:KorePattern) => andJd(jdg(Cx, Sg, Stk, Th, E), ev(Cx, Sg, Stk, Th, T))
+  // READORD: the conjuncts split into terms and predicates, each in the order written (the order
+  // decides nothing: jdg reads a conjunction as a set); one predicate is judged as written.
+  syntax EvRes ::= evAndSplit(Ctx, Map, List, Map, KoreSort, List, List) [function, total, symbol(evAndSplit)]   // .., the sort, the terms, the predicates
+  syntax List ::= andTerms(List) [function, total, symbol(andTerms)]
+                | andPreds(List) [function, total, symbol(andPreds)]
+  rule andTerms(.List) => .List
+  rule andTerms(ListItem(P:KorePattern) L) => #if isPred(P) #then .List #else ListItem(P) #fi andTerms(L)
+  rule andTerms(ListItem(_) L) => andTerms(L) [owise]
+  rule andPreds(.List) => .List
+  rule andPreds(ListItem(P:KorePattern) L) => #if isPred(P) #then ListItem(P) #else .List #fi andPreds(L)
+  rule andPreds(ListItem(_) L) => andPreds(L) [owise]
+  rule evAndSplit(Cx, Sg, Stk, Th, _, ListItem(T:KorePattern), ListItem(E:KorePattern)) => evAnd(Cx, Sg, Stk, Th, T, E)
+  rule evAndSplit(Cx, Sg, Stk, Th, S:KoreSort, .List, Es) => evAnd(Cx, Sg, Stk, Th, \top { S } ( ), \and { S } ( toPats(Es) ))
+  rule evAndSplit(Cx, Sg, Stk, Th, S:KoreSort, ListItem(T:KorePattern), Es) => evAnd(Cx, Sg, Stk, Th, T, \and { S } ( toPats(Es) )) [owise]
   rule andJd(jFails, _) => vals(.List)
   rule andJd(jHolds, V) => V
   rule andJd(jStop(_), vals(.List)) => vals(.List)
@@ -16674,6 +16745,28 @@ module KORE-NATIVE
                  | memberVal(Ctx, Map, List, Map, KorePattern) [function, total, symbol(memberVal)]
                  | onlyValue(Ctx, List)                        [function, total, symbol(onlyValue)]
                  | twoValues(Why, Match)                       [function, total, symbol(twoValues)]
+                 | twoValuesAll(Facts, Why, List)              [function, total, symbol(twoValuesAll)]   // the facts, every term's one-value answer, the terms
+                 | pairsEv(Facts, List)                        [function, total, symbol(pairsEv)]
+                 | pairsWith(Facts, KorePattern, List)         [function, total, symbol(pairsWith)]
+  syntax Bool ::= anyApart(Facts, List)                        [function, total, symbol(anyApart)]
+                | apartWithAny(Facts, KorePattern, List)       [function, total, symbol(apartWithAny)]
+  // some two of the terms each one element and apart
+  rule anyApart(_, .List) => false
+  rule anyApart(Fa, ListItem(V:KorePattern) Vs) => apartWithAny(Fa, V, Vs) orBool anyApart(Fa, Vs)
+  rule anyApart(Fa, ListItem(_) Vs) => anyApart(Fa, Vs) [owise]
+  rule apartWithAny(_, _, .List) => false
+  rule apartWithAny(Fa, V:KorePattern, ListItem(W:KorePattern) Ws)
+    => (termsValuesWhy(Fa, ListItem(V) ListItem(W)) ==K noWhy andBool match(Fa, V, W) ==K apart) orBool apartWithAny(Fa, V, Ws)
+  rule apartWithAny(Fa, V:KorePattern, ListItem(_) Ws) => apartWithAny(Fa, V, Ws) [owise]
+  rule twoValuesAll(_, why(A:Answer), _) => evStop(A)
+  rule twoValuesAll(Fa, noWhy, Vs) => pairsEv(Fa, Vs)
+  // every pair's twoValues, met by worseEv (no pair is apart here, so each is a stop)
+  rule pairsEv(Fa, ListItem(V:KorePattern) ListItem(W:KorePattern)) => twoValues(noWhy, match(Fa, V, W))
+  rule pairsEv(Fa, ListItem(V:KorePattern) Vs) => worseEv(pairsWith(Fa, V, Vs), pairsEv(Fa, Vs)) requires size(Vs) >=Int 2
+  rule pairsEv(_, _) => evStop(unsupported(ticketEqS1())) [owise]   // fewer than two terms: not reached from onlyValue
+  rule pairsWith(Fa, V:KorePattern, ListItem(W:KorePattern)) => twoValues(noWhy, match(Fa, V, W))
+  rule pairsWith(Fa, V:KorePattern, ListItem(W:KorePattern) Ws) => worseEv(twoValues(noWhy, match(Fa, V, W)), pairsWith(Fa, V, Ws)) requires Ws =/=K .List
+  rule pairsWith(_, _, _) => evStop(unsupported(ticketEqS1())) [owise]   // no term left: not reached
   rule memberVals(_, _, _, .List) => evNoMember
   rule memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms) => meetEv(Cx, memberVal(Cx, Sg, Stk, Th, Q), memberVals(Cx, Sg, Stk, Ms))
   // Two members' values together. evNoMember (a member that fixes no value) adds nothing; an
@@ -16768,8 +16861,17 @@ module KORE-NATIVE
   rule selfRef(_, _, _, _) => false [owise]
   rule onlyValue(_, .List) => vals(.List)
   rule onlyValue(_, ListItem(V:KorePattern)) => vals(ListItem(V))
-  rule onlyValue(Cx, ListItem(V1:KorePattern) ListItem(V2:KorePattern) _)
-    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(cxFa(Cx), V1, V2))
+  // Two terms or more (READORD). The bound of function{}() is broken, and the theory has no model
+  // there, exactly where some two of the terms each denote one element and are apart (anyApart):
+  // all the terms denote f(Vs)'s one set, and two apart elements are not one. That is a property
+  // of the set of terms, so every pair is read, not the first two written. Where no pair is shown
+  // apart, a term without its one value gives its answer over all the terms (termsValuesWhy, the
+  // worst by its order), and else each pair's answer (twoValues) is met by worseEv over every
+  // pair. Before, only the first two distinct terms were read, so reordering a disjunction (or the
+  // members) changed the answer.
+  rule onlyValue(Cx, ListItem(V1:KorePattern) ListItem(V2:KorePattern) Vs)
+    => #if anyApart(cxFa(Cx), ListItem(V1) ListItem(V2) Vs) #then evNoModel
+       #else twoValuesAll(cxFa(Cx), termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2) Vs), ListItem(V1) ListItem(V2) Vs) #fi
   rule twoValues(why(A:Answer), _) => evStop(A)
   rule twoValues(noWhy, apart) => evNoModel
   rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
@@ -18427,8 +18529,14 @@ module KORE-NATIVE
   rule hpRaw(At, Sy, ListItem(Rho:Map) L, A:KorePattern, Q:KorePattern, R)
     => hpRaw(At, Sy, L, A, Q, hbJoin(R, hbAtBy(hBool(true), hbTerm(At, Sy, Rho, A), hbTerm(At, Sy, Rho, Q))))
   rule hpRaw(_, _, ListItem(_) _, _, _, _) => hbOpen [owise]
-  rule hpTop(\top { _:KoreSort } ( )) => true
-  rule hpTop(_) => false [owise]
+  // The premise is \top, or a conjunction, of any grouping, of \top alone (READORD): the meet of
+  // whole carriers is the whole carrier, so \and(\top, \top) holds at every valuation as \top does,
+  // and the sentence is read by the degree bound in either presentation (conjOf flattens).
+  rule hpTop(P:KorePattern) => allTop(conjOf(P))
+  syntax Bool ::= allTop(List) [function, total, symbol(allTop)]
+  rule allTop(.List) => true
+  rule allTop(ListItem(\top { _:KoreSort } ( )) L) => allTop(L)
+  rule allTop(_) => false [owise]
   // Per variable, the number of integers it is read at: d + 1 for d the larger of the two sides'
   // degrees in it, and at least the four of rule t340-hook-eq-int-witnesses; -1 where a side is no
   // polynomial (hpDeg's -1).

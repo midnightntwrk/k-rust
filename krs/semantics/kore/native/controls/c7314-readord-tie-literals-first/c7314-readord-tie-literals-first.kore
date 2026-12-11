@@ -1,0 +1,7 @@
+[]
+module REV4-09
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblf{}() : SortI{} [function{}()]
+  symbol Lblg{}() : SortI{} [function{}(), total{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblf{}(), \or{SortI{}} (\dv{SortI{}}("0"), \or{SortI{}} (\dv{SortI{}}("1"), Lblg{}())))) []
+endmodule []

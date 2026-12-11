@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7304-readord-nojunk-ctor-flat.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constants a and b of S, each with its one-value sentence, and S's no-junk sentence a u b u \bottom; no rewrite axiom. Start a.
+#   a denotes one element and no rule applies anywhere, so a is final (kk:t06-final-configuration): the end is {a}.
+#   What this control tells (READORD, ZOOM-08). Written flat, \or(a, b, \bottom), or nested, \or(a, \or(b, \bottom)), the no-junk sentence denotes one set (\or is the union, associative and commutative; kk:t745-propositional-connectives-quantifiers (2)): one theory, one end. Before READORD the nested text answered KK-EQ-OFF-FORM.
+
+[inputs]
+DEF = { "$file" = "c7304-readord-nojunk-ctor-flat.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "ZOOM-08"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

@@ -1,0 +1,7 @@
+[]
+module REV4-08
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblf{}() : SortI{} [function{}()]
+  hooked-symbol Lblsh{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.shr")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblf{}(), \and{SortI{}} (\equals{SortI{}, SortI{}} (\dv{SortI{}}("0"), \dv{SortI{}}("0")), \ceil{SortI{}, SortI{}} (Lblsh{}(\dv{SortI{}}("-5"), \dv{SortI{}}("-1")))))) []
+endmodule []

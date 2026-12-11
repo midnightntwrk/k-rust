@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7318-readord-setvar-label.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c402-setvar-rhs-both-sides's, and its end is c402's, argued in that control's end.toml. The first of this pair adds label{}("z") to z's declaration; the second writes z's one-value sentence mirrored, \exists Val. \equals(z, Val).
+#   What this control tells (READORD, ZOOM-09). A label holds a name and states no sentence (kk:t756-symbol-label-names), and \equals is symmetric (kk:t746-definedness-equality-membership (1)); the mirrored singleton is no equation axiom (z is no function). Each text states c402's theory and ends as c402 does. Before READORD both answered KK-SETVAR-RHS.
+
+[inputs]
+DEF = { "$file" = "c7318-readord-setvar-label.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C402-SETVAR-RHS-BOTH-SIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]
