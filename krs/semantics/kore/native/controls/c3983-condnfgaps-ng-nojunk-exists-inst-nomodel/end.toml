@@ -59,6 +59,7 @@ under its \not, a value where the end is no model. The mutation that drops the g
 (ng-split-gate-dropped-taken) gives the same list here, as did the one that dropped the read-forms
 test everywhere (t423-condnf-nojunk-readforms-dropped-taken, retired by P3CUT4). Since P3CUT4 kore.k
 answers that list itself, so this control tells neither mutation apart.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the end does not move with kk:t400-ctor-functional (nor kk:t397-functional-attribute-alone, kk:t493-injective-attribute-alone) and the strict end of Th_∅ is the no model this argument derives under one-value: the nomodel end below, the strict end since T400TAIL2, its P3 record under "strict". What the paragraphs above say of an open strict end, of at-least-one setting the at-most part aside, and of a default end, is superseded.
 '''
 
 [[end]]

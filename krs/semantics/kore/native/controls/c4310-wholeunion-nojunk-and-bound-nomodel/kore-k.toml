@@ -53,6 +53,7 @@
 #   What this control kills. The mutation nomodelset-whole-first-met-taken (MUTATIONS.toml), which makes
 #   the checks answer the first one met in kore.k's code order: taken, the answer is
 #   nomodel(kk:t836-written-facts-no-denotation), a different id set, killed by value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the end does not move with kk:t400-ctor-functional (nor kk:t397-functional-attribute-alone, kk:t493-injective-attribute-alone) and the strict end of Th_∅ is the no model this argument derives under one-value: the nomodel end below, the strict end since T400TAIL2, its P3 record under "strict". What the paragraphs above say of an open strict end, of at-least-one setting the at-most part aside, and of a default end, is superseded.
 
 [inputs]
 DEF = { "$file" = "c4310-wholeunion-nojunk-and-bound-nomodel.kore" }
