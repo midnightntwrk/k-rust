@@ -1511,10 +1511,9 @@ k224b-make-value-facts-unread = ["hooks"]
 k224b-kept-head-ctor-only = ["ends"]
 k224b-kept-head-equated = ["equations"]
 k224b-kept-siblings-unread = ["ml-meaning"]
-# K224C (DEEPREVIEW V-K224B): each edit drops one refusal of keepsStop's scan, or the writer's items test; each is killed by its control (c6280 to c6285).
+# K224C (DEEPREVIEW V-K224B): each edit drops one refusal of keepsStop's scan, or the writer's items test; each is killed by its control (c6269, c6280 to c6284); keptCone has no mutation: the written subsort sentence itself sits at the subsort, so the scan refuses there without the cone.
 k224c-kept-equated-either-side = ["equations"]
 k224c-kept-sorts-unread = ["ml-meaning"]
 k224c-kept-read-aside = ["ml-meaning"]
 k224c-kept-arg-sorts-unread = ["ml-meaning"]
-k224c-kept-cone-unread = ["ml-meaning"]
 k224c-unwritable-items-unread = ["hooks"]
