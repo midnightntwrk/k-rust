@@ -2829,24 +2829,8 @@ reason = "K227's branch-local unwritable: go steps to r(E) where p(3) = true, E 
 # README.md, "A waived program's kill"; kink-flow run --full --program c6404, RESIDLAND: killed), and
 # the mutation waiver is gone.
 
-# ENDFIX (2026-12-12, Q62 (a)): c2507's and c5901's ends are their held starts (no rewrite axiom is
-# written, and the start as written denotes the one final in every model), where they were recorded
-# unwritable: the run takes zero steps, so the start as written is the exact end. Both are owed now, and kore.k still answers unwritable there (rules unwrAt at SET.difference and
-# t356-list-make-in-range-unwritable). `reaches` by kink-flow run --baselines-only --program on each
-# (ENDFIX). N3 debt until kore.k ends a run with no applicable rule at the start as written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c2507-kdsmall2-unwritable-set-difference/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortT{}\\\"\",\"String\"),#token(\"\\\"kk:t503-set-difference-intersection\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-reason = "Q62 (a): no rewrite axiom is written, so the start's state is the one final, and the start r(sdiff({1, 2}, {1, 2})) denotes it in every model (end.toml's argument). kore.k evaluates sdiff to the empty set, finds no symbol hooked SET.unit to write it, and answers unwritable(SortT{}, t503), where the run takes zero steps and the end is the start as written. The waiver closes when kore.k answers the held start."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5901-krules-t356-make-in-range-unwritable/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }] }
-cites = "kk:t06-final-configuration"
-reason = "Q62 (a): no rewrite axiom is written, so the start's state is the one final, and the start r(mk(0, k(0))) denotes it in every model (end.toml's argument). kore.k evaluates mk(0, k(0)) to the empty list, finds no symbol hooked LIST.unit or LIST.concat to write it, and answers unwritable(SortL{}, t356 (1)) (rule t356-list-make-in-range-unwritable), where the run takes zero steps and the end is the start as written. The waiver closes when kore.k answers the held start."
+# ENDFIX's c2507 and c5901 waivers (Q62 (a)) are gone: kore.k answers their held starts at a run of zero
+# steps (lane K238, begun's zeroStepHeld; kink-flow run --baselines-only --program on each: holds).
 
 # K224F (a8's ruling of 2026-12-12 after V-K224E; floor loss decided in advance): c3661 declares inj{From, To}, a
 # parametric symbol with no function{}(), whose default one value bears where its instances may meet c's component
