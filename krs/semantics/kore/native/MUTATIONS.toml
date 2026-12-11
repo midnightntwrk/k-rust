@@ -11014,3 +11014,11 @@ misunderstanding = '''ACREAD (K231; kore.k section 9, rule [acread-hb-term]): a 
   find = '''rule [acread-hb-term]: hbTerm(At, Sy, Rho, \and { S:KoreSort } ( Ps:KorePatterns )) => hbTerm(At, Sy, Rho, oneConj(\and { S } ( Ps )))
     requires oneConjOk(\and { S } ( Ps ))'''
   replace = '''rule [acread-hb-term]: hbTerm(At, Sy, Rho, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hbTerm(At, Sy, Rho, T)'''
+
+[[mutation]]
+id = "k238-zero-step-unwritable-kept"
+misunderstanding = '''K238 (kore.k section 5, begun, rule [k238-zero-step-start-held]; ../SCHEMA.md 2.3, the unwritable row; Q62 (a), ENDFIX, a8 2026-12-12): a start whose value no symbol of the text writes ends unwritable(S, E) wherever no rule applies to it (stateStop's finalTops), as a right side's value does after a step. Against kk:t06-final-configuration with kk:t02-step-successors: no rewrite axiom applies at the start, so the run takes zero steps and the finals are exactly the elements the start denotes; the start is a pattern of the text's own symbols that denotes them in every model, so finals [the start as written] is the end, and unwritable's claim that no finals pattern can be written is false (evaluating a function inside the start is no step, kk:t10-fn-innermost). The edit drops the zero-step test, so begun's stop rule gives stateStop's unwritable again. Killed by value at native/controls/c2507-kdsmall2-unwritable-set-difference and c5901-krules-t356-make-in-range-unwritable (end: the start as written; the mutant answers unwritable(SortT{}, kk:t503-set-difference-intersection) and unwritable(SortL{}, kk:t356-list-off-range (1))). The stepped twin, where unwritable stays the end, is native/controls/c6287-k224c-projection-free-over-make (go => d(c(mk(0, k(0)))); also c3660, c6289, c6293).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => finalTops(Cx, Rs, ListItem(P))'''
+  replace = '''  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => false andBool finalTops(Cx, Rs, ListItem(P))'''

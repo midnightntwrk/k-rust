@@ -1537,3 +1537,5 @@ t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
 t423-branch-fact-ticket-unread = ["silent", "ends"]
 acread-hb-term-trailing-top-only = ["commute", "ml-meaning"]
+# K238 (Q62 (a), ENDFIX): the edit drops begun's zero-step test; killed by value at c2507 and c5901.
+k238-zero-step-unwritable-kept = ["ends"]
