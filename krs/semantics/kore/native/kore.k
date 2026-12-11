@@ -15983,6 +15983,18 @@ module KORE-NATIVE
   // backend leaves unevaluated, so the closure stayed an unevaluated term (C11WHICH: seen at
   // c11-fn-no-equation's first linkRest call; the case ran to its poll bound).
   // The closure is the same set whatever order its roots are visited in.
+  // keysAmong(symIds(At), E) holds every key of E (C11LAND), so no root is missed and the closure is
+  // not narrower than the one over all of E's keys (a narrower one would miss the ticket where a link
+  // stands). E's keys are among eqsOf's (ctxBy): plKeep, hbKeep, ccKeep, hlKeep and keqKeep each set
+  // or remove the entry of a key they visit, and add none. eqsOf keys an equation axiom by the head F
+  // of its \equals's first operand, an application in an axiom of the scope; validity's
+  // kk:t417-undeclared-use, decided before any step, requires a symbol or alias declaration of F in
+  // that scope (an alias's own right side is checked in its module's scope, which $MODULE's holds), and
+  // symIdsOf lists every symbol, hooked-symbol and alias name the scope's sentences declare. That List
+  // is the one withSymOrder keeps under symOrderKey at the read, and no other rule writes that key (the
+  // later writes of At, cplCx's, stepTermsCx's, the verdict's and theoryHeld's, are to other keys), so
+  // cxAt(Cx) here holds it. A symbol in symIds(At) that is no key of E is skipped, and as a root it
+  // would add nothing: its equations, cxEqs, are .List.
   // The closure is held as the names of its symbols, Strings (symString, C11MAP), and linkReach asks
   // whether symString(F) is one of them. The answer is the one F in C gave for the closure C of
   // symbols: the closure is a set of names, and both it and linkClose's guard pair (G in Sn, notBool

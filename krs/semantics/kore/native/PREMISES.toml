@@ -104,6 +104,9 @@ t13-any-member-taken = ["defaults"]
 t13-link-walked-dropped-taken = ["silent"]
 t13-link-cut-dropped-taken = ["silent"]
 t13-link-unwalked-residual-taken = ["silent"]
+# C11LAND: linkReach's roots visited through keys_list(E), as t751-alias-literals-keys-list-walk visits
+# the alias map: the order of a Map's keys_list at two keys or more is never read (KEYSORDER2).
+c11which-roots-keys-list-taken = ["commute"]
 # KDCONDEND: the conditioned end of an undecided match (t13's residual, t14's unnamed value, t423's
 # apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
 t423-condnf-interim-taken = ["silent"]

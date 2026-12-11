@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c6500-c11land-t13-unwalked-link-two-keys (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane C11LAND); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6500-C11LAND-T13-UNWALKED-LINK-TWO-KEYS"
+argument = '''
+The text: go, d, a and c(S) at SortS{}, constructors with kompile's marks and axioms (one value each,
+no confusion, c one-to-one, S's no junk); f, g and h functions of S, f with its functional axiom
+written, g and h with no one-value fact; f's one equation f(X0) = h(X0) and h's one equation
+h(X0) = g(X0), each at X0 = a and each a bare right side; g has no equation; the rewrite axioms
+go => c(g(a)) and c(X) => d. The start is go.
+The value of g(a). h's equation applies at a (its premise X0 = a holds, kk:t11-eq-applies) and states
+h(a) = g(a); f's equation applies at a and states f(a) = h(a) (introduction-to-matching-logic.tex:880-885):
+f(a), h(a) and g(a) are one set in every model. f's functional axiom states that f(a) is exactly one
+element. So g(a) is that one element, which no sentence names: g(a) is a member of
+kk:t13-fn-no-equation's C linked, through h(a), to a member a one-value fact covers, and every such
+member has exactly one value (t13 [ruling.kore], "Where a one-value fact ... covers a member, every
+member linked to it has exactly one value"). No reading of t13 bears: its readings part only members
+no one-value fact covers or links to. No term of the run lacks a value, so
+kk:t03-applied-rule-blocks does not bear either.
+The step. go's rule gives c(g(a)), one element (c one value, g(a) one element); c(X) => d applies at it
+with X that element, and gives d. No left side holds d (d is apart from go and from every c-term), so
+d is final (kk:t06-final-configuration). The end is {d} under the count readings' decided defaults
+(below). Models exist: a carrier holding go, d, a, the c-terms over them and an element w with
+c(w) = w and f(a) = h(a) = g(a) = w meets every sentence.
+What kore.k reaches. The link is off the walk: the run applies g at a directly, never through f's or
+h's equation, so g(a) is [t13-rest]'s point, and linkReach finds g in the closure of the covered f
+through the bare right sides f -> h -> g (kore.k section 7, rule [t13-link-unwalked-ticket]; k-rust-a8,
+2026-12-11, DEEPREVIEW Q42 (b), K29-02). kore.k does not read the equations backwards, so it answers the
+sound ticket KK-EQ-LINK, not {d}; FLOW.toml waives the expectation at that ticket.
+What this control tells. The equation axioms are keyed by two symbols, f and h, so the closure's roots
+are the keys of a map of two keys, whose keys_list order is kk:t451-collection-member-order's open
+point (C11WHICH): a reading of the roots through keys_list(E) leaves the closure unevaluated
+(mutation c11which-roots-keys-list-taken). The link reaches g only through h's equation, so a closure
+that took the roots' own right-side heads alone, not transitively, misses it. A reader that kept
+[t13-rest]'s residual here (mutation t13-link-unwalked-residual-taken) answers d under \ceil(g(a)),
+equal to {d} by meaning (g(a) is one element in every model) and not the ruled end.
+The count (native/tools/countopen.ts, rule 1 and 1b).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes d, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

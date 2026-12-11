@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 730.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 732.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -654,6 +654,8 @@ programs = [
   "native/controls/c6452-n3zero2-unit-factor/kore-k.toml",
   "native/controls/c6453-n3zero2-divides-beside-value/kore-k.toml",
   "native/controls/c65-c1-map-key-one-value/kore-k.toml",
+  "native/controls/c6500-c11land-t13-unwalked-link-two-keys/kore-k.toml",
+  "native/controls/c6501-c11land-t13-unlinked-two-keys-residual/kore-k.toml",
   "native/controls/c652-setvar-lhs-negative/kore-k.toml",
   "native/controls/c653-setvar-lhs-symbol-guard/kore-k.toml",
   "native/controls/c680-sortvar-rule-instance/kore-k.toml",
