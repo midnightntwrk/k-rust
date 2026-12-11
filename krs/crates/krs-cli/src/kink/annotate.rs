@@ -253,6 +253,9 @@ pub(crate) struct Annotator {
     /// The corpus's KRS patterns packages, whose clauses' binders name a query's bindings
     /// ([`super::patterns`]).
     patterns: Option<std::sync::Arc<super::patterns::KrsPackages>>,
+    /// Per-label KRS metadata (`item`, `package`, `file`, `line`) for reachable `assumed_totals`
+    /// and `underspecified` entries in `coverage` documents.
+    assumptions: BTreeMap<String, Value>,
 }
 
 impl Annotator {
@@ -332,6 +335,7 @@ impl Annotator {
             guards: None,
             syntax: None,
             patterns: None,
+            assumptions: BTreeMap::new(),
         }
     }
 
@@ -382,6 +386,13 @@ impl Annotator {
         patterns: std::sync::Arc<super::patterns::KrsPackages>,
     ) -> Self {
         self.patterns = Some(patterns);
+        self
+    }
+
+    /// This annotator enriching `coverage` documents' `assumptions` entries (`assumed_totals` and
+    /// `underspecified`) with Rust item path, package, file, and line.
+    pub(crate) fn naming_assumptions(mut self, assumptions: BTreeMap<String, Value>) -> Self {
+        self.assumptions = assumptions;
         self
     }
 
@@ -520,6 +531,27 @@ impl Annotator {
         }
         if let Some(names) = &self.result_names {
             names.annotate(document);
+        }
+        if !self.assumptions.is_empty()
+            && let Some(assumptions) = document
+                .get_mut("assumptions")
+                .and_then(Value::as_object_mut)
+        {
+            for key in ["assumed_totals", "underspecified"] {
+                if let Some(Value::Array(entries)) = assumptions.get_mut(key) {
+                    for entry in entries {
+                        if let Some(meta) = entry["label"]
+                            .as_str()
+                            .and_then(|label| self.assumptions.get(label))
+                            && let Some(obj) = entry.as_object_mut()
+                        {
+                            for (field, value) in meta.as_object().into_iter().flatten() {
+                                obj.insert(field.clone(), value.clone());
+                            }
+                        }
+                    }
+                }
+            }
         }
         self.name_bindings(document);
         let mut unnamed = Vec::new();
@@ -854,6 +886,47 @@ mod tests {
         assert!(rows[1].get("anchor").is_none());
         assert_eq!(rows[1]["refusals"][0]["rule"], Value::Null);
         assert!(rows[2].get("anchor").is_none());
+        let once = document.clone();
+        annotator.annotate(&mut document);
+        assert_eq!(document, once);
+    }
+
+    #[test]
+    fn assumptions_entries_are_enriched_idempotently() {
+        let mut names = BTreeMap::new();
+        names.insert(
+            "at9".to_owned(),
+            json!({
+                "item": "crate::At9",
+                "package": "demo",
+                "file": "src/lib.rs",
+                "line": 42,
+            }),
+        );
+        names.insert(
+            "decode".to_owned(),
+            json!({
+                "item": "crate::Decode",
+                "package": "demo",
+                "file": "src/lib.rs",
+                "line": 88,
+            }),
+        );
+        let annotator = annotator().naming_assumptions(names);
+        let mut document = json!({
+            "assumptions": {
+                "counts": {"assumed_totals": 1, "underspecified": 1},
+                "assumed_totals": [{"label": "at9", "reason": "memory holds key 9"}],
+                "underspecified": [{"label": "decode", "reason": "valid opcodes only"}],
+            }
+        });
+        annotator.annotate(&mut document);
+        assert_eq!(document["assumptions"]["assumed_totals"][0]["item"], "crate::At9");
+        assert_eq!(document["assumptions"]["assumed_totals"][0]["package"], "demo");
+        assert_eq!(document["assumptions"]["assumed_totals"][0]["file"], "src/lib.rs");
+        assert_eq!(document["assumptions"]["assumed_totals"][0]["line"], 42);
+        assert_eq!(document["assumptions"]["underspecified"][0]["item"], "crate::Decode");
+        assert_eq!(document["assumptions"]["underspecified"][0]["line"], 88);
         let once = document.clone();
         annotator.annotate(&mut document);
         assert_eq!(document, once);

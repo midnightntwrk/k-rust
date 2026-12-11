@@ -610,6 +610,7 @@ fn execute_composed(
         &plan,
         &collector_directory,
         &executable,
+        sources,
         measurement,
     )
 }
@@ -623,6 +624,7 @@ fn lower_and_execute(
     plan: &CollectorPlan,
     collector_directory: &Path,
     executable: &Path,
+    sources: &crate::DiagnosticSources,
     measurement: &mut Measurement,
 ) -> Result<CommandOutcome, CommandError> {
     let cache = ResultCache::new(collector_directory, executable, request);
@@ -663,10 +665,15 @@ fn lower_and_execute(
         .map_err(|error| error.warned(warnings.clone()))?;
 
     let mut outcome = match &request.command {
-        Command::Check { backend, partition } => {
-            check(&prepared, *backend, *partition, &hook_modules, measurement)
-                .map(CommandExecution::without_artifacts)
-        }
+        Command::Check { backend, partition } => check(
+            &prepared,
+            *backend,
+            *partition,
+            &hook_modules,
+            sources,
+            measurement,
+        )
+        .map(CommandExecution::without_artifacts),
         Command::Expand { output } => measurement
             .timings
             .try_span("expand.render", |_| {
@@ -2145,17 +2152,74 @@ fn check(
     backend: Option<Backend>,
     partition: bool,
     hook_modules: &[krs_exec::HookModule],
+    sources: &crate::DiagnosticSources,
     measurement: &mut Measurement,
 ) -> Result<CommandOutcome, CommandError> {
     let warnings = check_verdict(prepared, backend, hook_modules, None, measurement)?;
     let stdout = if partition {
         prepared.lowered.partition().render()
     } else {
-        format!(
+        let mut out = format!(
             "KRS check passed: {} descriptors, {} semantic modules\n",
             prepared.bundle.descriptors().len(),
             prepared.semantic.modules().len()
-        )
+        );
+        let definition = prepared.lowered.definition();
+        let assumed = krs_compiler::assumed_totals(definition)
+            .into_iter()
+            .filter(|entry| entry.reachable)
+            .collect::<Vec<_>>();
+        let underspecified = krs_compiler::underspecified_functions(definition)
+            .into_iter()
+            .filter(|entry| entry.reachable)
+            .collect::<Vec<_>>();
+        let mut line_indices = BTreeMap::<krs_ir::SourceFileId, Option<krs_ir::LineIndex>>::new();
+        let mut format_location =
+            |origin: Option<&(String, u32, u32)>, range: Option<&krs_ir::SourceRange>| {
+                if let Some(range) = range {
+                    let line = line_indices
+                        .entry(range.file.clone())
+                        .or_insert_with(|| {
+                            sources
+                                .source_text(&range.file)
+                                .map(|text| krs_ir::LineIndex::new(&text))
+                        })
+                        .as_ref()
+                        .and_then(|index| {
+                            index
+                                .byte_to_position(range.start_byte as usize)
+                                .ok()
+                                .map(krs_ir::Position::line)
+                        });
+                    let file = range.file.package_relative_path();
+                    return match line {
+                        Some(line) => format!(" ({file}:{line})"),
+                        None => format!(" ({file})"),
+                    };
+                }
+                match origin {
+                    Some((file, _, _)) => format!(" ({file})"),
+                    None => String::new(),
+                }
+            };
+        if !assumed.is_empty() {
+            out.push_str(&format!("Assumed totals ({}):\n", assumed.len()));
+            for entry in &assumed {
+                let location = format_location(entry.origin.as_ref(), entry.source_range());
+                out.push_str(&format!("  {}{location}: {}\n", entry.item, entry.reason));
+            }
+        }
+        if !underspecified.is_empty() {
+            out.push_str(&format!(
+                "Underspecified functions ({}):\n",
+                underspecified.len()
+            ));
+            for entry in &underspecified {
+                let location = format_location(entry.origin.as_ref(), entry.source_range());
+                out.push_str(&format!("  {}{location}: {}\n", entry.item, entry.reason));
+            }
+        }
+        out
     };
     Ok(CommandOutcome {
         stderr: Vec::new(),

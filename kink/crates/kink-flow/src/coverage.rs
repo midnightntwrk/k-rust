@@ -912,6 +912,23 @@ pub fn coverage_front(
     document["result"] = spec.result.value();
     document["spec"]["exclusion"] = runner.definition_exclusion();
     document["spec"]["short_circuit"] = runner.short_circuit();
+    if !manifest.reachable_assumed_totals.is_empty()
+        || !manifest.underspecified_functions.is_empty()
+    {
+        let entries = |list: &[(String, String)]| {
+            list.iter()
+                .map(|(label, reason)| json!({"label": label, "reason": reason}))
+                .collect::<Vec<_>>()
+        };
+        document["assumptions"] = json!({
+            "counts": {
+                "assumed_totals": manifest.reachable_assumed_totals.len(),
+                "underspecified": manifest.underspecified_functions.len(),
+            },
+            "assumed_totals": entries(&manifest.reachable_assumed_totals),
+            "underspecified": entries(&manifest.underspecified_functions),
+        });
+    }
     if !warnings.is_empty() {
         document["warnings"] = json!(warnings);
     }
@@ -6860,6 +6877,39 @@ pub fn text(document: &Value) -> Result<String, String> {
         out.push_str("invalid pending flips:\n");
         out.push_str(&pending_invalid.concat());
     }
+    if let Some(assumptions) = document["assumptions"].as_object() {
+        let format_entries = |out: &mut String, heading: &str, entries: &[Value]| {
+            if entries.is_empty() {
+                return;
+            }
+            out.push_str(&format!("{heading} ({}):\n", entries.len()));
+            for entry in entries {
+                let name = entry["item"]
+                    .as_str()
+                    .or_else(|| entry["label"].as_str())
+                    .unwrap_or("?");
+                let at = match (entry["file"].as_str(), entry["line"].as_u64()) {
+                    (Some(file), Some(line)) => format!(" ({file}:{line})"),
+                    (Some(file), None) => format!(" ({file})"),
+                    _ => String::new(),
+                };
+                let reason = entry["reason"].as_str().unwrap_or_default();
+                out.push_str(&format!("  {name}{at}: {reason}\n"));
+            }
+        };
+        if let Some(assumed) = assumptions
+            .get("assumed_totals")
+            .and_then(Value::as_array)
+        {
+            format_entries(&mut out, "assumed totals", assumed);
+        }
+        if let Some(underspecified) = assumptions
+            .get("underspecified")
+            .and_then(Value::as_array)
+        {
+            format_entries(&mut out, "underspecified functions", underspecified);
+        }
+    }
     let targets = document["targets"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
@@ -8052,6 +8102,56 @@ mod tests {
         assert!(
             missing_lines[0].contains("flip flip--gone:") && missing_lines[0].contains("KR-1"),
             "{missing_lines:?}"
+        );
+    }
+
+    #[test]
+    fn text_renders_assumptions_when_present_and_omits_when_absent() {
+        let base = json!({
+            "schema": COVERAGE_SCHEMA,
+            "spec": {"refusal": null},
+            "settings": {"depth": 1, "waivers": []},
+            "programs": [],
+            "families": {
+                "rules": {"items": [], "obligations": 0, "covered": 0, "measure": null, "counts": {"fired": 0, "matched": 0, "unmatched": 0, "out_of_scope": 0, "claim_helper": 0, "invariant": 0, "declared_end": 0, "no_coverage_signal": 0}},
+                "requirements": {"items": [], "obligations": 0, "covered": 0, "measure": null, "counts": {"covered": 0, "open": 0}},
+                "syntax": {"items": [], "obligations": 0, "covered": 0, "measure": null, "counts": {"reached": 0, "unreached": 0, "productions": {"obligations": 0, "covered": 0}, "field_values": {"obligations": 0, "covered": 0}}},
+                "flips": {"tier": 2, "run": false, "obligations": 0, "reason": "none", "items": []},
+            },
+            "targets": [],
+        });
+        let clean = text(&base).unwrap();
+        assert!(!clean.contains("assumed totals"), "{clean}");
+        assert!(!clean.contains("underspecified functions"), "{clean}");
+
+        let mut with_assumptions = base;
+        with_assumptions["assumptions"] = json!({
+            "counts": {"assumed_totals": 1, "underspecified": 1},
+            "assumed_totals": [{
+                "label": "at9",
+                "item": "crate::At9",
+                "file": "src/lib.rs",
+                "line": 42,
+                "reason": "memory holds key 9",
+            }],
+            "underspecified": [{
+                "label": "decode",
+                "item": "crate::Decode",
+                "file": "src/lib.rs",
+                "line": 88,
+                "reason": "only valid opcodes",
+            }],
+        });
+        let rendered = text(&with_assumptions).unwrap();
+        assert!(
+            rendered.contains("assumed totals (1):\n  crate::At9 (src/lib.rs:42): memory holds key 9\n"),
+            "{rendered}"
+        );
+        assert!(
+            rendered.contains(
+                "underspecified functions (1):\n  crate::Decode (src/lib.rs:88): only valid opcodes\n"
+            ),
+            "{rendered}"
         );
     }
 }

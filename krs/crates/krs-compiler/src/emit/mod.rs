@@ -27,6 +27,7 @@ use crate::{
     sidecar::{GeneratedRanges, SidecarError},
 };
 use annotation::{HeaderArtifact, header};
+pub(crate) use annotation::reachable_symbols;
 pub use annotation::{SentenceSource, SentenceSources};
 pub use patterns::{
     EmittedPattern, EmittedPatternStep, PatternSource, PatternVariable, emit_patterns,

@@ -154,6 +154,7 @@ mod stop;
 mod syntax;
 mod traces;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -1096,6 +1097,7 @@ fn run_flow(
             observers,
             syntax: &syntax,
             packages: &packages,
+            sources: &sources,
         },
     );
     let (manifest, names, resolvers) = match bound {
@@ -1402,6 +1404,7 @@ struct BoundNames {
     stop: Option<Value>,
     observe: Option<Value>,
     result: cells::ResultNames,
+    assumptions: BTreeMap<String, Value>,
 }
 
 impl BoundNames {
@@ -1417,6 +1420,7 @@ impl BoundNames {
             .naming_stop(self.stop)
             .naming_observe(self.observe)
             .naming_result(self.result)
+            .naming_assumptions(self.assumptions)
     }
 }
 
@@ -1442,6 +1446,7 @@ fn bound_manifest(
         observers,
         syntax,
         packages,
+        sources,
     } = bound;
     // The modules are the manifest's before anything reads it: every digest and key of the flow
     // names their identities.
@@ -1462,7 +1467,14 @@ fn bound_manifest(
     ));
     let observers = Arc::new(observers);
     // A selection that names one binder twice is refused as a manifest is: no run records it.
-    let manifest = with_front_end_facts(manifest, emitted, decoder.clone(), Arc::clone(&observers))
+    let (manifest, assumptions) = with_front_end_facts(
+        manifest,
+        emitted,
+        decoder.clone(),
+        Arc::clone(&observers),
+        sources,
+    );
+    let manifest = manifest
         .with_syntax(syntax.selection())
         .map_err(|error| command.manifest_refused(&error))?;
     let (manifest, stop_items) = stop::bind(manifest, &decoder, &observers, &emitted.ir)
@@ -1501,6 +1513,7 @@ fn bound_manifest(
             stop: stop_items,
             observe: observe_items,
             result: result_names,
+            assumptions,
         },
         Resolvers {
             invariants,
@@ -1519,6 +1532,7 @@ struct Bound<'a> {
     observers: render::Observers,
     syntax: &'a syntax::KrsSyntax,
     packages: &'a Arc<patterns::KrsPackages>,
+    sources: &'a DiagnosticSources,
 }
 
 /// A package's hook modules as krs built them (`CollectedDefinition::hook_modules`, the function
@@ -1594,18 +1608,39 @@ impl Resolvers {
 /// helpers. Only claims apply a claim helper, and the claims are not in the K kink loads, so the
 /// emission, which wrote both, names them. Also the functions of the definition's declared ends,
 /// which `coverage` tells apart from what a run applies, and its assumed totalities, which the
-/// record states in each section it writes ([`assumed_totals`]).
+/// record states in each section it writes ([`krs_compiler::assumed_totals`]).
 fn with_front_end_facts(
     manifest: kink_flow::FlowManifest,
     emitted: &EmittedDefinition,
     decoder: Arc<inputs::KrsInputs>,
     observers: Arc<render::Observers>,
-) -> kink_flow::FlowManifest {
+    sources: &DiagnosticSources,
+) -> (kink_flow::FlowManifest, BTreeMap<String, Value>) {
     let definition = decoder.definition();
     let ends = krs_exec::end_functions(definition);
     let config_defaults = krs_exec::config_default_functions(definition);
-    let assumed = assumed_totals(definition);
-    manifest
+    let all_assumed = krs_compiler::assumed_totals(definition);
+    let all_underspecified = krs_compiler::underspecified_functions(definition);
+    let mut seen_all = std::collections::BTreeSet::new();
+    let assumed = all_assumed
+        .iter()
+        .filter(|entry| seen_all.insert(entry.label.as_str()))
+        .map(|entry| (entry.label.clone(), entry.reason.clone()))
+        .collect::<Vec<_>>();
+    let mut seen_reachable_assumed = std::collections::BTreeSet::new();
+    let reachable_assumed = all_assumed
+        .iter()
+        .filter(|entry| entry.reachable && seen_reachable_assumed.insert(entry.label.as_str()))
+        .map(|entry| (entry.label.clone(), entry.reason.clone()))
+        .collect::<Vec<_>>();
+    let mut seen_underspecified = std::collections::BTreeSet::new();
+    let underspecified = all_underspecified
+        .iter()
+        .filter(|entry| entry.reachable && seen_underspecified.insert(entry.label.as_str()))
+        .map(|entry| (entry.label.clone(), entry.reason.clone()))
+        .collect::<Vec<_>>();
+    let assumptions = assumption_names(&all_assumed, &all_underspecified, sources);
+    let manifest = manifest
         .with_end_renderer(Arc::new(render::KrsEnds::new(decoder.clone(), observers)))
         .with_input_decoder(decoder)
         .with_claim_helpers(claim_helpers(emitted))
@@ -1613,20 +1648,80 @@ fn with_front_end_facts(
         .with_end_functions(ends)
         .with_config_default_functions(config_defaults)
         .with_assumed_totals(assumed)
+        .with_reachable_assumed_totals(reachable_assumed)
+        .with_underspecified_functions(underspecified);
+    (manifest, assumptions)
 }
 
-/// The functions `definition` takes to be total on its author's word
-/// ([`krs_compiler::assumed_totals`]), each by its K symbol with its reason, in that list's order,
-/// a symbol once: what `kink.lock` states in each section, so that a change of the list changes
-/// the section as a change of the definition's verdicts does (TOTAL-PARTIAL-BODY T3b). No output
-/// prints it.
-fn assumed_totals(definition: &krs_ir_levels::DefinitionIr) -> Vec<(String, String)> {
-    let mut seen = std::collections::BTreeSet::new();
-    krs_compiler::assumed_totals(definition)
-        .into_iter()
-        .filter(|assumed| seen.insert(assumed.label.clone()))
-        .map(|assumed| (assumed.label, assumed.reason))
-        .collect()
+/// Per-label KRS metadata (`item`, `package`, `file`, `line`) for reachable assumed-total and
+/// underspecified functions, attached to `coverage` documents by [`annotate::Annotator`].
+fn assumption_names(
+    assumed: &[krs_compiler::AssumedTotal],
+    underspecified: &[krs_compiler::UnderspecifiedFunction],
+    sources: &DiagnosticSources,
+) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    let mut line_indices = BTreeMap::<krs_ir::SourceFileId, Option<krs_ir::LineIndex>>::new();
+    let mut insert = |label: &str,
+                      item: &str,
+                      package: &str,
+                      origin: Option<&(String, u32, u32)>,
+                      range: Option<&krs_ir::SourceRange>| {
+        if out.contains_key(label) {
+            return;
+        }
+        let (file, line) = if let Some(range) = range {
+            let line = line_indices
+                .entry(range.file.clone())
+                .or_insert_with(|| {
+                    sources
+                        .source_text(&range.file)
+                        .map(|text| krs_ir::LineIndex::new(&text))
+                })
+                .as_ref()
+                .and_then(|index| {
+                    index
+                        .byte_to_position(range.start_byte as usize)
+                        .ok()
+                        .map(krs_ir::Position::line)
+                });
+            (Some(range.file.package_relative_path().to_owned()), line)
+        } else {
+            (origin.map(|(file, _, _)| file.clone()), None)
+        };
+        out.insert(
+            label.to_owned(),
+            json!({
+                "item": item,
+                "package": package,
+                "file": file,
+                "line": line,
+            }),
+        );
+    };
+    for entry in assumed {
+        if entry.reachable {
+            insert(
+                &entry.label,
+                &entry.item,
+                &entry.package,
+                entry.origin.as_ref(),
+                entry.source_range(),
+            );
+        }
+    }
+    for entry in underspecified {
+        if entry.reachable {
+            insert(
+                &entry.label,
+                &entry.item,
+                &entry.package,
+                entry.origin.as_ref(),
+                entry.source_range(),
+            );
+        }
+    }
+    out
 }
 
 /// How a finding's name spells each sentence of `emitted` (kink-flow
