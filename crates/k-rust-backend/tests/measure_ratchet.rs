@@ -603,6 +603,43 @@ fn assert_left_open_at_heating(
     assert_eq!(delta.get(Counter::SmtQueries), 0);
 }
 
+/// The rigid side of a ground cell heating ratchet, re-expected under ruling a8 (b) (APARTSTEP):
+/// the rigid heating head is not refuted against an injected head, so collection matching leaves
+/// the match undecided, the step enters symbolic recovery once and unifies once, and the step is
+/// withheld at the heating rule on the state it started from. It applies no rule and asks no SMT
+/// query.
+fn assert_withheld_at_rigid_heating(
+    definition: &BackendDefinition,
+    initial: &str,
+    result: &ExecutionResult,
+    delta: &Snapshot,
+) {
+    let [
+        ExecutionLeaf {
+            pattern: leaf,
+            halt_reason,
+            ..
+        },
+    ] = result.leaves.as_slice()
+    else {
+        panic!("one leaf: {result:#?}");
+    };
+    assert!(
+        matches!(
+            halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Match { rule_id, .. })
+                if rule_id == "heat"
+        ),
+        "{halt_reason:?}"
+    );
+    assert_eq!(leaf.term, pattern(definition, initial).term);
+    assert_eq!(delta.get(Counter::RewriteRulesApplied), 0);
+    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
+    assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 1);
+    assert_eq!(delta.get(Counter::UnificationProblems), 1);
+    assert_eq!(delta.get(Counter::SmtQueries), 0);
+}
+
 /// With the rigid `anywhereHead` the heating pattern meets `programHead` without symbolic
 /// recovery or SMT work. Re-expected for the fixture's plain head: see
 /// [`assert_left_open_at_heating`].
@@ -643,11 +680,19 @@ fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     assert_left_open_at_heating(&plain, INITIAL, &result, &delta);
 }
 
-/// With the rigid `heat` the heating pattern is refuted against both threads' heads by ground
-/// collection matching alone, and the fallback applies. Re-expected for the fixture's plain
-/// `heat`: see [`assert_left_open_at_heating`].
+/// With the rigid `heat` the heating step is withheld at the heating rule: the step enters
+/// symbolic recovery once and unifies once, and asks no SMT query. Re-expected for the fixture's
+/// plain `heat`: see [`assert_left_open_at_heating`].
+///
+/// Moved: the heating pattern was refuted against both threads' heads by ground collection
+/// matching alone, with no unification, and the fallback applied (cause: APARTSTEP, 2be01777ca;
+/// ruling a8 (b)). `heat` is an `anywhere{}()` head, outside kk:t401-inj-ctor-distinct's scope,
+/// so the rigid `heat(HOLE, K1)` is not refuted against the injected heads
+/// `inj{SortInt{}, SortKItem{}}(..)` and `inj{SortStmt{}, SortKItem{}}(..)`. The twin
+/// `cell_map_heating_withholds_rigid_heads_against_injected_heads` (`tests/backend/rewrite.rs`)
+/// was re-recorded for the same cause.
 #[test]
-fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
+fn ground_cell_map_heating_withholds_rigid_heads_against_injected_heads() {
     const INITIAL: &str = r#"cellState{}(mapConcat{}(
             mapItem{}(
                 \dv{SortKey{}}("first"),
@@ -667,15 +712,7 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
     let definition = rigid_heating_definition(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE", "heat");
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-map heating: {:?}", nonzero(&delta));
-    assert_eq!(result.leaves.len(), 1, "{result:#?}");
-    assert_eq!(
-        result.leaves[0].pattern.term,
-        pattern(&definition, "fallback{}()").term
-    );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
-    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
-    assert_eq!(delta.get(Counter::UnificationProblems), 0);
-    assert_eq!(delta.get(Counter::SmtQueries), 0);
+    assert_withheld_at_rigid_heating(&definition, INITIAL, &result, &delta);
 
     let definition = definition_in(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE");
     assert_rigid_head(&definition, "heat", false);
@@ -683,9 +720,11 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
     assert_left_open_at_heating(&definition, INITIAL, &result, &delta);
 }
 
-/// The Set-cell form of the cell-map ratchet above, with the same contrast.
+/// The Set-cell form of the cell-map ratchet above, with the same contrast and the same move
+/// (cause: APARTSTEP, 2be01777ca; ruling a8 (b)); its twin is
+/// `cell_set_heating_withholds_rigid_heads_and_a_constructor_beside_the_literal_head`.
 #[test]
-fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
+fn ground_cell_set_heating_withholds_rigid_heads_against_injected_heads() {
     const INITIAL: &str = r#"cellState{}(setConcat{}(
             setItem{}(task{}(kseq{}(
                 inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),
@@ -699,15 +738,7 @@ fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
     let definition = rigid_heating_definition(CELL_SET_COVERAGE, "CELL-SET-COVERAGE", "heat");
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-set heating: {:?}", nonzero(&delta));
-    assert_eq!(result.leaves.len(), 1, "{result:#?}");
-    assert_eq!(
-        result.leaves[0].pattern.term,
-        pattern(&definition, "fallback{}()").term
-    );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
-    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
-    assert_eq!(delta.get(Counter::UnificationProblems), 0);
-    assert_eq!(delta.get(Counter::SmtQueries), 0);
+    assert_withheld_at_rigid_heating(&definition, INITIAL, &result, &delta);
 
     let definition = definition_in(CELL_SET_COVERAGE, "CELL-SET-COVERAGE");
     assert_rigid_head(&definition, "heat", false);
