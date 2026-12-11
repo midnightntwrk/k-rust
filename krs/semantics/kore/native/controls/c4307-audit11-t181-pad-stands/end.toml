@@ -37,8 +37,7 @@ configuration to which no rule can be applied is final, and leaves to t03 whethe
 its result has no value. Under applied-blocks go is not final, and under undefined-rhs-does-not-block
 it is. The end written above for rest, c(padL(..)) with its definedness condition absorbed, is the
 applied-blocks one: under undefined-rhs-does-not-block go would also be final in each model where
-padL(..) has no value. So under rest the end depends on t03's reading, and the strict end is open on
-t03 beside t181. Under fewest (and at-least, an unnamed value), padL(..) has a value, t03's point is
+padL(..) has no value. So under rest the end depends on t03's reading, and the strict end is open on t03; t181's readings only name values and leave it ("Naming alone parts nothing", below). Under fewest (and at-least, an unnamed value), padL(..) has a value, t03's point is
 not met, and the [default_end] is unchanged.
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.

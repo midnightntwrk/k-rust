@@ -12,8 +12,7 @@
 #   Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
 #   The operands. The value below rests on kk:t144-float-comparisons's reading ends (registry parameter
 #   float-infinity-token-order), under which each operand is binary64's end above every other value; under
-#   its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is open in
-#   the strict end and its default is recorded.
+#   its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144's readings give different values here, and its default is recorded; they only name those values, so t144 parts no strict end ("Naming alone parts nothing", below).
 #   The point. Infinity -Float Infinity is -Float of two infinities of one sign, one format, no NaN:
 #   kk:t849-float-arith-infinite-operand's point indeterminate ((3), (7): "Infinity -Float Infinity and
 #   -Infinity -Float -Infinity"), not infinite-operand ((3) gives -Float of two infinities to

@@ -37,8 +37,7 @@
 #   with t468's readings (closure-none, any-member, rest), and which kk:t782-unification-world (3)
 #   leaves to it; the text does not decide it.
 #   The strict end. Under closure-none no application has a value and go has no final; under
-#   any-member and rest the finals hold values no sentence names or none. No one end follows from the
-#   text: the end is open on kk:t789-unification-world-results.
+#   any-member and rest the finals hold values no sentence names or none. No one list of named values follows from the text: the readings of kk:t789-unification-world-results name different values, which parts no strict end ("Naming alone parts nothing", below).
 #   The end under the registry's decided default rest (parameter unification-world-results,
 #   kcore/open-points.toml, t789's own row at its seven hooks, decided as t468's row
 #   random-and-uuid-results is). Each application is its

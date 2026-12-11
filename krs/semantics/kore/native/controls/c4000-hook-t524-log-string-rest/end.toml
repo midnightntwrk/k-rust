@@ -40,7 +40,7 @@ was tried and failed, no other rule is left, and go is final: {go}. So in a mode
 value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
 applied-blocks one. Under rest too, the one final c(lg("hello")) with its definedness condition absorbed
 is the end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in
-each model where lg("hello") has no value. The strict end is therefore open on t03 beside t851, as at
+each model where lg("hello") has no value. The strict end is therefore open on t03 (t851's readings only name values and leave it ("Naming alone parts nothing", below)), as at
 native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 applied-blocks (registry parameter rule-blocks-with-undefined-result) beside rest, and its finals are
 unchanged.

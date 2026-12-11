@@ -14,8 +14,7 @@ The operand. Under kk:t144-float-comparisons's reading ends (registry parameter
 float-infinity-token-order, decided ends) the token Infinity names binary64's infinite value, the end
 of the order above every other value; under its rest it names a value the interpretation gives. The
 value below rests on ends: kk:t849-float-arith-infinite-operand's points are stated under ends, and
-under rest they do not arise as stated ((4)). So t144 is open in the strict end and its default is
-recorded.
+under rest they do not arise as stated ((4)). So t144's readings give different values here, and its default is recorded; they only name those values, so t144 parts no strict end ("Naming alone parts nothing", below).
 The point. Infinity +Float 1.0 is two operands of one format, an infinity and a finite number, no NaN:
 kk:t849-float-arith-infinite-operand's point infinite-operand ((3): +Float of an infinity and a finite
 value; it is among the subject's examples). Its readings part: infinity-limit gives the limit of x + c

@@ -24,8 +24,7 @@
 #   and go has no final where it has none, so the end is that one final, unconditioned (../SCHEMA.md 2.3,
 #   CONDNF).
 #   The strict end. The text does not decide t793's point: under closure-none cat("A") has no value and go
-#   has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
-#   follows from the text, so the strict end is open on kk:t793-string-category-results. The end above is
+#   has no final, {}; under any-member and rest the final holds a value no sentence names. No one list of named values follows from the text: the readings of kk:t793-string-category-results name different values, which parts no strict end ("Naming alone parts nothing", below). The end above is
 #   the [default_end], under the registry's decided default rest (parameter string-category-results,
 #   kk:t793-string-category-results's own row, decided as t468's row random-and-uuid-results is).
 #   What this control tells. t793-closure-none-taken (no value at any argument) gives go no successor under
@@ -41,7 +40,7 @@
 #   value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
 #   applied-blocks one. Under rest too, the one final c(cat("A")) with its definedness condition absorbed is the
 #   end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in each
-#   model where cat("A") has no value. The strict end is therefore open on t03 beside t793, as at
+#   model where cat("A") has no value. The strict end is therefore open on t03 (t793's readings only name values and leave it ("Naming alone parts nothing", below)), as at
 #   native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 #   applied-blocks (registry parameter rule-blocks-with-undefined-result) beside string-category-results's rest, and its
 #   finals are unchanged.

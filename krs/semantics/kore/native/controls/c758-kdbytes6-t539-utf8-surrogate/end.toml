@@ -33,9 +33,9 @@ The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). U
 readings the rule's right side has no value, so the [default_end] {} holds no c term, and the count's
 readings leave it {}: an application at an argument with no value denotes nothing, whatever c's
 element count. The default end does not rest on functional-attribute-meaning or
-constructor-term-value-count, which leave its defaults. The count stays in the strict open set: under a
-reading named above at which the right side has a value, the step writes a c term into the final,
-and the count parts it there.
+constructor-term-value-count, which leave its defaults. Under a reading named above at
+which the right side has a value, the step writes a c term into the final, and c's written
+one-value sentence fixes its count there too, so the count parts no end and is in no strict open set.
 Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t541-decodebytes-ill-formed at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. With kk:t03-applied-rule-blocks fixed, the list that holds those applications as the step writes them holds in every model of every such reading, so it parts no end and is not in the strict open set. kk:t03-applied-rule-blocks stays open: whether the step applies where an application has no value is its point.
 '''
 

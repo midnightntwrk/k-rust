@@ -24,8 +24,7 @@
 #   interpretation gives i2f(16777217, 24, 8) its own Float or none, and the application stays a residual
 #   of unknown definedness, {c(i2f(16777217, 24, 8))}, its definedness condition absorbed (../SCHEMA.md
 #   2.3, CONDNF).
-#   The strict end. The readings give different ends, so the strict block is open on
-#   kk:t142-float-inexact-rounding (../SCHEMA.md 2.3, the open set).
+#   The strict end. The readings give different ends, which differ only in the value named, so kk:t142-float-inexact-rounding parts no strict end ("Naming alone parts nothing", below).
 #   The default end. The registry's row float-inexact-conversion decides t142's point at its reading
 #   nearest-even, so the [default_end] is nearest-even's end above.
 #   What this control tells. Under the text's rest (mutation t142-rest-taken) the application stays a
@@ -43,7 +42,7 @@
 #   final, and under undefined-rhs-does-not-block it is. The end written above for rest, c(i2f(16777217,
 #   24, 8)) with its definedness condition absorbed, is the applied-blocks one: under
 #   undefined-rhs-does-not-block go would also be final in each model where i2f(16777217, 24, 8) has no
-#   value. So under rest the end depends on t03's reading, and the strict end is open on t03 beside t142.
+#   value. So under rest the end depends on t03's reading, and the strict end is open on t03; t142's readings only name values and leave it ("Naming alone parts nothing", below).
 #   Under nearest-even (and down and up), i2f(16777217, 24, 8) has a value, t03's point is not met, and the
 #   [default_end] is unchanged.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).

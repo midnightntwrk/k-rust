@@ -36,8 +36,7 @@
 #   The strict end. Under digit-N go's one successor is c of that reading's two strings, final (c is a
 #   constructor, go's rule has no requires and c-terms are no left side; kk:t02-step-successors,
 #   kk:t06-final-configuration); under rest each application is the unnamed one, written as itself, and
-#   the end is {c(ff(1.5, "%Ra"), ff(-0.75, "%RA"))}. The readings part the end, so the strict end is open
-#   on kk:t797-floatformat-hex-binary.
+#   the end is {c(ff(1.5, "%Ra"), ff(-0.75, "%RA"))}. The readings give different ends, which differ only in the value named, so kk:t797-floatformat-hex-binary parts no strict end ("Naming alone parts nothing", below).
 #   In default mode the registry decides rest (parameter floatformat-hex-leading-digit, t797's [default]),
 #   and the end is {c(ff(1.5, "%Ra"), ff(-0.75, "%RA"))}, the [default_end] below, each Float written in
 #   its one spelling with its format's suffix, as a Float operand of a kept application is written

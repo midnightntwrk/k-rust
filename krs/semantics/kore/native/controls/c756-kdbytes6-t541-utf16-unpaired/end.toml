@@ -36,9 +36,9 @@ The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). U
 readings the rule's right side has no value, so the [default_end] {} holds no c term, and the count's
 readings leave it {}: an application at an argument with no value denotes nothing, whatever c's
 element count. The default end does not rest on functional-attribute-meaning or
-constructor-term-value-count, which leave its defaults. The count stays in the strict open set: under a
-reading named above at which the right side has a value, the step writes a c term into the final,
-and the count parts it there.
+constructor-term-value-count, which leave its defaults. Under a reading named above at
+which the right side has a value, the step writes a c term into the final, and c's written
+one-value sentence fixes its count there too, so the count parts no end and is in no strict open set.
 '''
 
 [[end]]

@@ -30,8 +30,7 @@
 #   constructor, go's rule has no requires and c-terms are no left side; kk:t02-step-successors,
 #   kk:t06-final-configuration): {c("0x1p+4")}, {c("0x2p+3")}, {c("0x4p+2")} or {c("0x8p+1")}; under rest
 #   the application is the unnamed one, written as itself, one element, and the end is
-#   {c(ff(16.0, "%Ra"))}. The readings part the end, so the strict end is open on
-#   kk:t797-floatformat-hex-binary.
+#   {c(ff(16.0, "%Ra"))}. The readings give different ends, which differ only in the value named, so kk:t797-floatformat-hex-binary parts no strict end ("Naming alone parts nothing", below).
 #   In default mode the registry decides rest (parameter floatformat-hex-leading-digit, t797's [default]),
 #   and the end is {c(ff(16.0, "%Ra"))}, the [default_end] below, the Float written in its one spelling
 #   with its format's suffix, 16.0p53x11, as a Float operand of a kept application is written

@@ -63,8 +63,7 @@
 #   No block pins it: the strict block is open, and the [default_end] is nearest-even's. A krust krun
 #   of kore.k under the rest mutant at this control (kdbatch2, 2026-11-29, then named t140-rest-taken)
 #   answered that final, which confirms the derivation and is not its ground.
-#   The strict end. The two readings give different ends, so the strict block is open on
-#   kk:t804-float-inexact-arithmetic (../SCHEMA.md 2.3, the open set).
+#   The strict end. The two readings give different ends, which differ only in the value named, so kk:t804-float-inexact-arithmetic parts no strict end ("Naming alone parts nothing", below).
 #   The default end. The registry's row float-inexact-arithmetic-rounding decides t804's point at its
 #   reading nearest-even, so the [default_end] is nearest-even's end above.
 #   What this control tells. Under rest (mutation t804-rest-taken) the application stays a residual,
@@ -80,7 +79,7 @@
 #   final, and under undefined-rhs-does-not-block it is. The end written above for rest, c(add(0.1, 0.2))
 #   with its definedness condition absorbed, is the applied-blocks one: under undefined-rhs-does-not-block
 #   go would also be final in each model where add(0.1, 0.2) has no value. So under rest the end depends on
-#   t03's reading, and the strict end is open on t03 beside t804. Under nearest-even, add(0.1, 0.2) has a
+#   t03's reading, and the strict end is open on t03; t804's readings only name values and leave it ("Naming alone parts nothing", below). Under nearest-even, add(0.1, 0.2) has a
 #   value, t03's point is not met, and the [default_end] is unchanged.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.

@@ -37,7 +37,7 @@ conditions of both absorbed, each residual occurring under an application only (
 CONDNF), as at c820. The end under rest is that one final, unconditioned.
 The strict end. The text does not decide t792's point: under closure-none neither application has a
 value and go has no final, {}; under any-member and rest the finals hold values no sentence names.
-No one end follows from the text, so the strict end is open on kk:t792-kreflection-sort-getsymbol.
+No one list of named values follows from the text: the readings of kk:t792-kreflection-sort-getsymbol name different values, which parts no strict end ("Naming alone parts nothing", below).
 The end above is the [default_end], under the registry's decided default rest (parameter
 kreflection-sort-getsymbol-results, kk:t792-kreflection-sort-getsymbol's own row at these two hooks,
 t792 (5), decided as t468's row random-and-uuid-results is).
@@ -54,7 +54,7 @@ tried and failed, no other rule is left, and go is final: {go}. So in a model wh
 value the finals are {} or {go}, as t03 is read, and the closure-none end {} above is the
 applied-blocks one. Under rest too, the one final c(srt(a), gk(a)) with its definedness condition absorbed is the
 end under applied-blocks only: under undefined-rhs-does-not-block, go would also be final in each
-model where srt(a) or gk(a) has no value. The strict end is therefore open on t03 beside t792, as at
+model where srt(a) or gk(a) has no value. The strict end is therefore open on t03 (t792's readings only name values and leave it ("Naming alone parts nothing", below)), as at
 native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 applied-blocks (registry parameter rule-blocks-with-undefined-result) beside kreflection-sort-getsymbol-results's rest, and its
 finals are unchanged.
