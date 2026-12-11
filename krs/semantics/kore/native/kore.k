@@ -8559,7 +8559,7 @@ module KORE-NATIVE
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P)), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -10273,8 +10273,8 @@ module KORE-NATIVE
                 | cplGroupOf(Facts, KoreSymbolId, KItem) [function, total, symbol(cplGroupOf)]   // the facts, F, F's entry in the symbols
                 | cplGroupsIn(Map)                   [function, total, symbol(cplGroupsIn)]  // attributes
   syntax Set ::= injCouple(List, Set)                [function, total, symbol(injCouple)]    // the groups, the sorts
-  rule cplCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us))
-    => ectx(facts(Fu, Di, In, At:Map [ cplKey <- cplGroups(facts(Fu, Di, In, At, Sy), symIds(At)) ], Sy), E, Q, U, Us)
+  rule cplCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L))
+    => ectx(facts(Fu, Di, In, At:Map [ cplKey <- cplGroups(facts(Fu, Di, In, At, Sy), symIds(At)) ], Sy), E, Q, U, Us, L)
   rule cplCx(Cx) => Cx [owise]
   rule cplGroupsIn(At) => listOr(At:Map [ cplKey ] orDefault .List, .List)   // .List at no entry
   rule cplGroups(_, .List) => .List
@@ -11347,7 +11347,7 @@ module KORE-NATIVE
   rule ccSensOf(.List) => .List
   rule ccSensOf(ListItem(unreadSen(_, P:KorePattern, _, senInfo(Gs, Ts, Es, V:Bool, true))) Us) => ListItem(readSen(P, senInfo(Gs, Ts, Es, V, true))) ccSensOf(Us)
   rule ccSensOf(ListItem(U) Us) => ListItem(U) ccSensOf(Us) [owise]
-  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us))
+  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us), L)
   rule ccCx(Cx) => Cx [owise]
   rule ccScanRel(Fa, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Us, Sy, Fs, Ss)
   rule ccScanRel(_, _, _, _) => ccScan(false, .List) [owise]
@@ -11588,8 +11588,8 @@ module KORE-NATIVE
   syntax Ctx ::= stepTermsCx(Ctx, List, KorePattern) [function, total, symbol(stepTermsCx)]   // the context, the axioms of the scope (Held items), the start
   syntax List ::= stepTermsOf(List) [function, total, symbol(stepTermsOf)]
                 | stepTermsIn(Map)  [function, total, symbol(stepTermsIn)]
-  rule stepTermsCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us), Hs, P:KorePattern)
-    => ectx(facts(Fu, Di, In, At:Map [ stepTermsKey <- ListItem(P) stepTermsOf(Hs) ], Sy), E, Q, U, Us)
+  rule stepTermsCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L), Hs, P:KorePattern)
+    => ectx(facts(Fu, Di, In, At:Map [ stepTermsKey <- ListItem(P) stepTermsOf(Hs) ], Sy), E, Q, U, Us, L)
   rule stepTermsCx(Cx, _, _) => Cx [owise]
   rule stepTermsOf(.List) => .List
   rule stepTermsOf(ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Hs) => ListItem(L) ListItem(R) stepTermsOf(Hs)
@@ -12296,7 +12296,7 @@ module KORE-NATIVE
   syntax Set ::= meetFacts(CondSet) [function, total, symbol(meetFacts)]
                | meetFactsIn(List)  [function, total, symbol(meetFactsIn)]
   rule cxUnder(Cx, Sg) => cxUnderBy(Cx, meetFacts(condsOf(Sg)))
-  rule cxUnderBy(ectx(facts(Fu, Di, In, At, Sy), M1, M2, S1, L1), Ms) => ectx(facts(Fu |Set Ms |Set SetItem(meetsHeld), Di, In, At, Sy), M1, M2, S1, L1)
+  rule cxUnderBy(ectx(facts(Fu, Di, In, At, Sy), M1, M2, S1, L1, L), Ms) => ectx(facts(Fu |Set Ms |Set SetItem(meetsHeld), Di, In, At, Sy), M1, M2, S1, L1, L)
     requires Ms =/=K .Set
   rule cxUnderBy(Cx, _) => Cx [owise]
   rule meetFacts(conds(_, Ps, _, _)) => meetFactsIn(Ps)
@@ -13764,7 +13764,7 @@ module KORE-NATIVE
   syntax Bool ::= freePrem(Facts, KorePattern, List, List, KorePattern) [function, total, symbol(freePrem)]   // facts, the sentence, its attributes, the axioms, the start
                 | freePremBy(Facts, KoreSymbolId, KorePattern, KorePattern, List, KorePattern) [function, total, symbol(freePremBy)]
   syntax Int ::= heldApplying(List, KoreSymbolId)            [function, total, symbol(heldApplying)]
-  rule freePremCx(ectx(Fa, E, Q, U, Us), Hs, P:KorePattern) => ectx(Fa, E, Q, U, freePremSens(Us, Fa, Hs, P))
+  rule freePremCx(ectx(Fa, E, Q, U, Us, L), Hs, P:KorePattern) => ectx(Fa, E, Q, U, freePremSens(Us, Fa, Hs, P), L)
   rule freePremCx(Cx, _, _) => Cx [owise]
   rule freePremSens(.List, _, _, _) => .List
   rule [t423-condnf-free-premise]: freePremSens(ListItem(unreadSen(_, P:KorePattern, As, I:SenInfo)) Us, Fa, Hs, T:KorePattern) => ListItem(readSen(P, I)) freePremSens(Us, Fa, Hs, T)
@@ -13792,8 +13792,9 @@ module KORE-NATIVE
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
-  // apply, and those sentences followed by the read ones (readSen items).
-  syntax Ctx ::= ectx(Facts, Map, Map, Set, List) [symbol(ectx)]
+  // apply, those sentences followed by the read ones (readSen items), and the symbols linkReach
+  // reaches (section 7, linkCx; .Set until linkCx computes them).
+  syntax Ctx ::= ectx(Facts, Map, Map, Set, List, Set) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
                | ctxBy(List, Map, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms and the equalities as written
                | ctxWith(List, Map, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // the same, the kept equation axioms
@@ -13831,8 +13832,8 @@ module KORE-NATIVE
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
-  rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks)
-  rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List) [owise]   // not reached: senClass gives a cls
+  rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
+  rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -13840,13 +13841,13 @@ module KORE-NATIVE
                  | cxEqualities(Ctx, KoreSymbolId) [function, total, symbol(cxEqualities)]
   syntax Bool  ::= cxUnread(Ctx, KoreSymbolId)     [function, total, symbol(cxUnread)]
   syntax List  ::= cxSens(Ctx)                     [function, total, symbol(cxSens)]
-  rule cxFa(ectx(Fa, _, _, _, _)) => Fa
-  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _)) => At
-  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _)) => Sy
-  rule cxEqs(ectx(_, E, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
-  rule cxEqualities(ectx(_, _, Q, _, _), F:KoreSymbolId) => eqsAt(Q, F)
-  rule cxUnread(ectx(_, _, _, U, _), F:KoreSymbolId) => F in U
-  rule cxSens(ectx(_, _, _, _, Us)) => Us
+  rule cxFa(ectx(Fa, _, _, _, _, _)) => Fa
+  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => At
+  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _, _)) => Sy
+  rule cxEqs(ectx(_, E, _, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
+  rule cxEqualities(ectx(_, _, Q, _, _, _), F:KoreSymbolId) => eqsAt(Q, F)
+  rule cxUnread(ectx(_, _, _, U, _, _), F:KoreSymbolId) => F in U
+  rule cxSens(ectx(_, _, _, _, Us, _)) => Us
 
   // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
   // carrying function and no hook attribute. A term the step and the start read applies these and
@@ -15812,14 +15813,30 @@ module KORE-NATIVE
   rule linkRest(_, _, E) => E [owise]
   rule [t13-link-unwalked-ticket]: linkRestBy(true, _) => evStop(unsupported(ticketLinkUnwalked()))
   rule linkRestBy(false, E) => E
+  // The closure reads the definition alone, never the arguments or the stack, so it is computed once
+  // per run and held as ectx's last argument (linkCx, C11FIX); linkReach tests membership. The held set
+  // is the closure computed at the call, since the closure reads only E (cxEqs and its keys), Sy and At
+  // (fnSym, oneValueWhy's guards) and Fu only as S in Fu for a symbol S (oneValueStated). linkCx
+  // computes it of the context groundChecked hands modelOf (after convCtx, freePremCx, cplCx and
+  // stepTermsCx, whose stepTermsKey entry of At is no symbol id, so fnSym and the guards read the same
+  // At), and the only Ctx rules applied to that context afterwards are cxUnderBy, which adds to Fu
+  // meetIs items and meetsHeld (no symbol, so no S in Fu changes), and ccCx, which changes the
+  // sentences (Us) only; no rule changes E, Sy or At after it. Every other context holds .Set:
+  // rmFactsCx's has no equation axioms, so its closure is empty, and ctxOf's one use is under linkCx.
   syntax Bool ::= linkReach(Ctx, KoreSymbolId) [function, total, symbol(linkReach)]
   syntax Set  ::= linkClose(Ctx, List, Set)    [function, total, symbol(linkClose)]   // to visit, seen
   syntax List ::= linkRoots(Ctx, List)         [function, total, symbol(linkRoots)]
                 | bareHeads(Ctx, List)         [function, total, symbol(bareHeads)]
                 | bareHeadOf(Ctx, KorePattern) [function, total, symbol(bareHeadOf)]
-  syntax Map  ::= cxEqMap(Ctx)                 [function, total, symbol(cxEqMap)]
-  rule cxEqMap(ectx(_, E, _, _, _)) => E
-  rule linkReach(Cx, F:KoreSymbolId) => F in linkClose(Cx, linkRoots(Cx, keys_list(cxEqMap(Cx))), .Set)
+  syntax Ctx  ::= linkCx(Ctx)                  [function, total, symbol(linkCx)]
+  syntax Set  ::= cxLinked(Ctx)                [function, total, symbol(cxLinked)]
+  syntax Ctx  ::= linkCxBy(Ctx, Set)           [function, total, symbol(linkCxBy)]
+  rule linkCx(ectx(Fa, E, Q, U, Us, _))
+    => linkCxBy(ectx(Fa, E, Q, U, Us, .Set), linkClose(ectx(Fa, E, Q, U, Us, .Set), linkRoots(ectx(Fa, E, Q, U, Us, .Set), keys_list(E)), .Set))
+  rule linkCxBy(ectx(Fa, E, Q, U, Us, _), L:Set) => ectx(Fa, E, Q, U, Us, L) requires size(L) >=Int 0
+  rule linkCxBy(Cx, _) => Cx [owise]
+  rule cxLinked(ectx(_, _, _, _, _, L)) => L
+  rule linkReach(Cx, F:KoreSymbolId) => F in cxLinked(Cx)
   rule linkRoots(_, .List) => .List
   rule linkRoots(Cx, ListItem(S:KoreSymbolId) L)
     => #if fnSym(cxSy(Cx), cxAt(Cx), S) andBool oneValueWhy(cxFa(Cx), S) ==K noWhy #then bareHeads(Cx, cxEqs(Cx, S)) #else .List #fi linkRoots(Cx, L)
@@ -25038,7 +25055,7 @@ module KORE-NATIVE
   rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
   rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
-  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set, .List)
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set, .List, .Set)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.
@@ -32163,7 +32180,7 @@ module KORE-NATIVE
   syntax Facts ::= injCxFacts(Ctx) [function, total, symbol(injCxFacts)]
   syntax List ::= injAll(Facts, KorePattern, List) [function, total, symbol(injAll)]
   syntax KorePattern ::= injOne(Facts, KorePattern, KorePattern) [function, total, symbol(injOne)]
-  rule injCxFacts(ectx(Fa, _, _, _, _)) => Fa
+  rule injCxFacts(ectx(Fa, _, _, _, _, _)) => Fa
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
     requires injApp(cxSy(Cx), cxAt(Cx), P)
   // KEQSLICE: KEQUAL.ite at a passing instance, wherever it stands, as every hook is applied since
@@ -32919,7 +32936,7 @@ module KORE-NATIVE
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
-  rule convCtx(ectx(Fa, E, Q, U, Us), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us)
+  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us, L)
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
