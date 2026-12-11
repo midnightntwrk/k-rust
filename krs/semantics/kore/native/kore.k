@@ -91,6 +91,7 @@ module KORE-NATIVE
     <kore>
       <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>
       <start> .K </start>        // the start pattern, for the step
+      <written> .K </written>    // the start pattern as written, before alias expansion (MINTCENSUS2, the verdict rule)
       <sorts> .Map </sorts>      // sort name |-> SortDecl
       <symbols> .Map </symbols>  // symbol name |-> SymDecl
       <rules> .List </rules>     // the rewrite axioms, held for the step: heldRule(..)
@@ -292,7 +293,7 @@ module KORE-NATIVE
 
   rule <k> start(A:KoreAttrs Ms:KoreModules, P:KorePattern, M:KoreId)
         => rawChecked(rawInText(rawChar, A, Ms), A, Ms, P, M) </k>
-       <start> _ => P </start> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
+       <start> _ => P </start> <written> _ => P </written> <readings> H:KorePattern </readings> requires readingsCheck(H) ==K rdPass   // else section 14's refusal
 
   // RAWONCE: checks 0 and 0b are decided by one walk of the text where neither fails, as in a valid
   // text: rawChar's search finds a literal failing either (section 0). Where it finds one, a second
@@ -2010,15 +2011,29 @@ module KORE-NATIVE
   // refusal of an invalid text or of an absent module never depends on the start
   // (kk:t463-start-not-valid-pattern (6)). No entry names this refusal in so many words: t492 (4)
   // says such a start is no valid KORE pattern, and t492 (5) speaks of refusing the text.
-  rule [t463-start-literals-after-validity]: <k> verdict(pass, _) => rawClassed(rawInPat(nonAsciiChar, P)) </k>
-       <start> P:KorePattern </start>
-    requires rawInPat(rawChar, P)
+  // MINTCENSUS2 (REV6-07, REV6-05): which start these read. By here <start> holds the start after
+  // alias expansion ([start-read-expanded]), and <written> the start as it was given. Validity is a
+  // property of the text given: t492 (4), (5) apply the lexical production to "a KORE pattern text,
+  // read alone", and the given text is what was read. Expansion is a reading of a valid pattern
+  // (kk:t419-alias-sentence), and an alias whose right side does not use its argument
+  // (ignore{}(@X) := a) drops that argument's literal, so a raw character written there would leave
+  // no trace in <start>. So the literal search reads <written>. A literal expansion brings in from an
+  // alias's right side was written in the text and passed the text's own search (rawChecked).
+  // The census reads both: t454 [ruling.kore] (4) and reason (6) count an MInt literal "wherever the
+  // literal is written, a start included". The mark is a reading of the literal's notation, not of
+  // what the pattern denotes, so a literal written in an argument the alias drops still marks its
+  // sort (boot{}(0p16) := go writes 16 at SortMInt{SortW}). <start> keeps the census's reading of the
+  // literals expansion brings in from an alias's right side, as the axioms' are read (Ax expanded).
+  rule [t463-start-literals-after-validity]: <k> verdict(pass, _) => rawClassed(rawInPat(nonAsciiChar, W)) </k>
+       <written> W:KorePattern </written>
+    requires rawInPat(rawChar, W)
   rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <written> W:KorePattern </written>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start (mintLitXs, section 16)
-    requires notBool rawInPat(rawChar, P)
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(W) ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start, as written and as expanded (mintLitXs, section 16)
+    requires notBool rawInPat(rawChar, W)
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
@@ -9997,11 +10012,18 @@ module KORE-NATIVE
   //     comm{}() makes F(a, b) and F(b, a) one set, so a rule F(a, b) => F(b, a) reaches no final in
   //     any model, K25-01); kk:t400-ctor-functional's
   //     test leaves F out), except that F may have sort parameters and carry sortInjection{}()
-  //     (appStartDecl). That attribute adds nothing here: appStated admits no subsort sentence (each
-  //     is a one-value axiom with a variable), so the text's subsort relation is empty, and
-  //     kk:t399-inj-coherence-convention's conventions hold along the written relation only ([ruling]
-  //     (3); kk:t413-inj-no-subsort-pair [ruling] (2), (3)): at every instance F is a symbol as any
-  //     other, whose facts are the written sentences.
+  //     (appStartDecl). That attribute adds nothing here where the text's subsort relation is empty
+  //     (subPairs, below): kk:t399-inj-coherence-convention's conventions hold along the written
+  //     relation only ([ruling] (3); kk:t413-inj-no-subsort-pair [ruling] (2), (3)), so at every
+  //     instance F is a symbol as any other, whose facts are the written sentences.
+  //     MINTCENSUS2 (REV3-02): the relation is the pairs of every attribute subsort{A, B}() the text
+  //     writes, on any axiom (t413 (3)), whatever the axiom's form. appStated reads a sentence's
+  //     pattern and not its attributes, and admits a ground one-value axiom, so a subsort{A, B}()
+  //     written there (or on a rewrite axiom) is a pair the shape check does not see. Such a pair
+  //     brings t399's triangle and one-to-one in (t399 [ruling.kore] (5)), which can bound F's value
+  //     (A < B < C makes inj{A,C}(a) = inj{B,C}(inj{A,B}(a)), and an apart axiom can empty
+  //     inj{A,B}), so M' is not shown a model. The premise is read from the attributes themselves:
+  //     subPairs over the stated sentences and every rewrite axiom finds no pair.
   //   - The rewrite axioms (appStartRules): F occurs in a right side only at its top at arguments
   //     holding no F (appRight); a left side holding F is F{Ss}(A'1, .., A'n) itself, ground, its
   //     arguments holding no F (appLeftShape). At the step's sort (appStepRules) each left side is T
@@ -10048,7 +10070,8 @@ module KORE-NATIVE
        andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
        andBool appStartDecl(cxAt(Cx), So, F, cxSy(Cx)::Map [ F ] orDefault F, Ss)
        andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), symIds(cxAt(Cx)))
-       andBool appStated(F, St) andBool appStartRules(F, Ss, AR)
+       andBool appStated(F, St) andBool subPairs(St AR) ==K .List   // no subsort{A, B}() on any axiom (MINTCENSUS2, above)
+       andBool appStartRules(F, Ss, AR)
        andBool appStepRules(Cx, F, Ss, T, `kore'App`(F, Ss, Ps), Rs)
     requires F in_keys(cxSy(Cx))
   rule heldAppStartEnd(_, _, _, _, _, _, _, _) => false [owise]
@@ -32775,6 +32798,16 @@ module KORE-NATIVE
   rule instUnruled(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => paramUnruled(At, S) orBool instUnruled(At, Ss)
   rule [t454-census-parted-width]: paramUnruled(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
     => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled
+  // MINTCENSUS2 (REV6-04): a sort argument may be the MInt sort itself. t454 (4) tests an instance at
+  // its MInt places, each "a sort SortMInt{X}, SortMInt declared with hook{}("MINT.MInt")", and the
+  // width there is X's. Where a sort argument lands is the declaration's choice: gm{I}(L, I) at the
+  // sort argument SortMInt{SortW} puts SortMInt{SortW} at the MInt place, as gm{W}(L, SortMInt{W})
+  // does at the sort argument SortW, and both instances are the one symbol at the sorts (L,
+  // SortMInt{SortW}) (t454 (1)). So the X whose literals of two suffixes leave the instance unruled
+  // (Q35 (c)) is read inside a sort argument that is a MINT.MInt sort, as well as at the argument.
+  rule [t454-census-parted-width-inner]: paramUnruled(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)))
+    => paramUnruled(At, X)
+    requires hookIs(At, N, "MINT.MInt")
   rule paramUnruled(_, _) => false [owise]
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E

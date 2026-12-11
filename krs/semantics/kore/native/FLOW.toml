@@ -3115,6 +3115,38 @@ cites = "kk:t454-sort-parametric-hook-signature"
 ticket = "KK-WAVE0-S2-MINT-WIDTH"
 reason = "DEEPREVIEW SURVIVORS t454-census-parted-width-unread: getMInt{SortW} at a SortW where MInt literals of two suffixes (8 and 16) sit. The point is unruled (t454 (6), t427 (4); a8's Q35 (c)), so the end is open (end.toml's argument), and kore.k answers the interim ticket Q35 (c) rules it to answer. An inside program's document states its open end exactly (SCHEMA 2.3's open row; expect.ts compares inside documents exactly), so the ticket is waived here rather than accepted by the end. Not owed (an open end), so not in N3. The waiver closes when the point is ruled or kore.k answers the open set. Mutation t454-census-parted-width-unread answers a reading-(a) value, which does not meet the waived expectation."
 
+# MINTCENSUS2 (2026-12-12; ASTRA REV6-04, REV6-05): c6309's point reached two other ways, each waived at
+# the same ticket for c6309's reason. c6940 declares gm{I}(L, I) and applies gm{SortM{SortW}}, so the
+# width parameter sits inside the sort argument (rule t454-census-parted-width-inner); c6941 writes 0p16
+# only in the start's argument of an alias that drops it (the verdict rule's census over <written>).
+# Before the fix each answered the reading-(a) value {c(k(2))} (kink-flow run --baselines-only at fab4088c53).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6940-mintcensus-t454-getmint-mint-sort-argument/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "ASTRA REV6-04: c6309's text with gm declared gm{I}(L, I) and applied at the sort argument SortM{SortW}, the same symbol at the same sorts (t454 (1)). Literals of two suffixes (8 and 16) sit at SortM{SortW} and SortW's name writes no width, so the point is c6309's, unruled (t454 (4), (6); t427 (4); a8's Q35 (c)); the end is open (end.toml's argument), and kore.k answers the interim ticket Q35 (c) rules it to answer. Waived for c6309's reason (an inside program's document states its open end exactly). The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6941-mintcensus-t454-start-literal-unused-alias-argument/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "ASTRA REV6-05: c6309's two suffixes at SortM{SortW}, the 16 written only in the start boot{}(0p16), whose alias drops its argument. t454 [ruling.kore] (4) and reason (6) count a literal wherever it is written, a start included, so the point is c6309's, unruled (a8's Q35 (c)); the end is open (end.toml's argument), and kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+# MINTCENSUS2 (ASTRA REV3-02): c6943's end is done with no finals, and kore.k now keeps the held start's
+# ticket (rule t423-held-app-start-undetermined reads the subsort attributes; measured, kink-flow run
+# --baselines-only, MINTCENSUS2). Before the fix it answered undetermined(t423 (7)), a T3 defect.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6943-mintcensus-t423-held-start-subsort-attribute/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "ASTRA REV3-02: the held start inj{A,C}(a), with A < B and B < C written only as subsort{..}() attributes of ground one-value sentences. t399 [ruling.kore] (4), (5) make A < B < C a chain with its triangle, and m (function, total, idem) with the apart axiom empties inj{A,B}, so the start denotes nothing and the end is done with no finals (end.toml's argument). kore.k does not derive the empty start; the 5a'' proof's premise of an empty subsort relation now reads every subsort attribute (subPairs), fails here, and the held start's ticket stays, which claims nothing. The waiver closes when kore.k reads a start emptied through the injection conventions."
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c6310-survkill-t493-fn-anywhere-same-head/kore-k.toml"

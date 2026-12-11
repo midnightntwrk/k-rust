@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6942-mintcensus-t463-start-raw-literal-unused-alias-argument.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c91-alias-applied's, without its alias id, and with an alias ignore{}(SortS) :
+#   SortS := a whose argument its right side does not use. The start is ignore{}(\dv{SortS{}}("café")),
+#   whose literal's last character is U+00E9 written raw (not as the escape \xe9). The text itself holds
+#   ASCII only.
+#   The text is valid and the module is present. Its two sorts' symbols and its aliases are declared once
+#   and in scope; ignore's unused formal is permitted (kk:t419-alias-sentence (3)); its literals are ASCII.
+#   So kk:t463-start-not-valid-pattern (6)'s order reaches the start: it is read against the module asked
+#   of.
+#   The start is no valid pattern. kk:t492-raw-non-ascii-literal (3): a string literal holding a character
+#   at or above U+0080 as itself fails KORE's lexical production wherever the literal stands, a \dv's
+#   argument included; (4) and (5): a KORE pattern text read alone that holds such a literal is no valid
+#   KORE pattern. The pattern text given is the start as written; alias expansion (t419) is a reading of a
+#   valid pattern, and that ignore drops its argument cannot make the given text conform to the grammar.
+#   The end. Refused, naming kk:t492-raw-non-ascii-literal (t492 (5), (6)): the text is invalid KORE, not
+#   a text without meaning.
+#   What this control tells. A reader that searches only the start after alias expansion meets the
+#   constant a, finds no raw literal, and answers the run's finals {b} (a => b by back's rewrite), a
+#   definite end for an invalid start (kore.k section 2, rule [t463-start-literals-after-validity] over
+#   <written>).
+
+[inputs]
+DEF = { "$file" = "c6942-mintcensus-t463-start-raw-literal-unused-alias-argument.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6942-MINTCENSUS-T463-START-RAW-LITERAL-UNUSED-ALIAS-ARGUMENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t492-raw-non-ascii-literal\\\"\",\"String\"))" } }]

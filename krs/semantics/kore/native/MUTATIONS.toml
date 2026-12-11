@@ -8568,11 +8568,13 @@ misunderstanding = "The MInt literals that write a sort's width are the axioms' 
   file = "kore.k"
   find = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <written> W:KorePattern </written>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(P) Ax) ] </attrs>'''
+       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(W) ListItem(P) Ax) ] </attrs>'''
   replace = '''rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <written> W:KorePattern </written>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
        <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, Ax) ] </attrs>'''
