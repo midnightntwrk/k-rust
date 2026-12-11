@@ -21,7 +21,8 @@
 //! adds far less than a run of its own measures (KPERF-1). Admission is asked again
 //! only when a job ends or what it counts is given back (a load held, a lead's runs, a job
 //! waiting), never on a timer. The memory is read as `compare` reads it
-//! ([`crate::compare::jobs::memory_reader`]: the kernel's `MemAvailable`, or a test's).
+//! ([`crate::compare::jobs::memory_reader`]: Linux `/proc/meminfo`, macOS `host_statistics64`, or
+//! a test's).
 //!
 //! Every worker thread gets [`DEFINITION_STACK_BYTES`] of stack: the stack `kink-flow`'s command
 //! line gives the calling thread (`crate::cli::on_stack`), so a job's thread has at least the
@@ -170,15 +171,82 @@ impl Measured {
 /// Where a pool reads the process's resident memory, in KiB: `None` where it cannot be read.
 pub(crate) type ResidentReader = fn() -> Option<u64>;
 
-/// The process's resident memory (`VmRSS` of `/proc/self/status`, a kernel text file of
-/// `Name: value kB` lines), in KiB; `None` where it cannot be read, as on a host that is not Linux.
-#[cfg(not(test))]
+/// The process's resident memory in KiB: `VmRSS` from `/proc/self/status` on Linux, or
+/// `ri_phys_footprint` from `proc_pid_rusage(RUSAGE_INFO_V2)` on macOS; `None` on other hosts.
+#[cfg(all(
+    not(target_os = "macos"),
+    any(not(test), target_os = "linux")
+))]
 fn process_resident_kib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status_vm_rss_kib(&std::fs::read_to_string("/proc/self/status").ok()?)
+}
+
+/// Parses `VmRSS` in KiB from Linux `/proc/self/status` text.
+#[cfg(any(not(target_os = "macos"), test))]
+fn status_vm_rss_kib(status: &str) -> Option<u64> {
     status.lines().find_map(|line| {
         let value = line.strip_prefix("VmRSS:")?.trim();
         value.strip_suffix("kB")?.trim().parse::<u64>().ok()
     })
+}
+
+/// The process's physical footprint in KiB on macOS via `proc_pid_rusage(RUSAGE_INFO_V2)`.
+///
+/// `ri_phys_footprint` counts dirty anonymous and compressed pages (matching Jetsam and Activity
+/// Monitor) and drops immediately when freed pages are returned via `release_freed`, unlike
+/// `getrusage`'s monotonic `ru_maxrss`.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn process_resident_kib() -> Option<u64> {
+    use std::ffi::{c_int, c_void};
+
+    const RUSAGE_INFO_V2: c_int = 2;
+
+    #[repr(C)]
+    #[allow(dead_code)]
+    struct RusageInfoV2 {
+        ri_uuid: [u8; 16],
+        ri_user_time: u64,
+        ri_system_time: u64,
+        ri_pkg_idle_wkups: u64,
+        ri_interrupt_wkups: u64,
+        ri_pageins: u64,
+        ri_wired_size: u64,
+        ri_resident_size: u64,
+        ri_phys_footprint: u64,
+        ri_proc_start_abstime: u64,
+        ri_proc_exit_abstime: u64,
+        ri_child_user_time: u64,
+        ri_child_system_time: u64,
+        ri_child_pkg_idle_wkups: u64,
+        ri_child_interrupt_wkups: u64,
+        ri_child_pageins: u64,
+        ri_child_elapsed_abstime: u64,
+        ri_diskio_bytesread: u64,
+        ri_diskio_byteswritten: u64,
+    }
+
+    const {
+        assert!(std::mem::size_of::<RusageInfoV2>() == 160);
+        assert!(std::mem::offset_of!(RusageInfoV2, ri_resident_size) == 64);
+        assert!(std::mem::offset_of!(RusageInfoV2, ri_phys_footprint) == 72);
+    }
+
+    unsafe extern "C" {
+        /// `<libproc.h>`: `int proc_pid_rusage(int pid, int flavor, rusage_info_t *buffer)`.
+        fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut c_void) -> c_int;
+    }
+
+    let pid = c_int::try_from(std::process::id()).ok()?;
+    let mut info = std::mem::MaybeUninit::<RusageInfoV2>::zeroed();
+    // SAFETY: `info` is a zeroed, properly aligned `RusageInfoV2` buffer matching `RUSAGE_INFO_V2`.
+    let rc = unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V2, info.as_mut_ptr().cast::<c_void>()) };
+    if rc != 0 {
+        return None;
+    }
+    // SAFETY: `proc_pid_rusage` returned 0, so `info` is initialized for `RUSAGE_INFO_V2`.
+    let info = unsafe { info.assume_init() };
+    (info.ri_phys_footprint >= 1024).then_some(info.ri_phys_footprint / 1024)
 }
 
 #[cfg(test)]
@@ -1154,5 +1222,23 @@ mod tests {
                 (4, Some(0))
             ]
         );
+    }
+
+    #[test]
+    fn status_vm_rss_kib_parses_proc_status() {
+        assert_eq!(
+            status_vm_rss_kib("Name:\tkink-flow\nVmPeak:\t  10240 kB\nVmRSS:\t   4096 kB\n"),
+            Some(4096)
+        );
+        assert_eq!(status_vm_rss_kib("Name:\tkink-flow\n"), None);
+        assert_eq!(status_vm_rss_kib("VmRSS:\tnot-a-number kB\n"), None);
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn process_resident_kib_reads_nonzero_memory() {
+        let resident = process_resident_kib()
+            .expect("process resident memory should be readable on Linux and macOS");
+        assert!(resident > 0, "resident KiB should be positive: {resident}");
     }
 }
