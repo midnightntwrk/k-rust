@@ -41,10 +41,23 @@ axiom). So the end does not rest on t493's default, and every reading of t493 gi
 under t400's default; the hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated
 gives the same. native/controls/c132-kd400-t493-injective-unselected, this text with k also
 carrying anywhere{}(), which t400's test leaves out, is the text where t493's value count bears.
+t493 bears jointly with t400 (RECFIX2, a8 2026-12-12; countopen.ts rule 1 over every control, BLIND-2: the
+T400 criterion applies to unowed controls too), superseding "t493 does not bear" above, which tested t493
+at t400's default only. Under t400's at-least-one, k(b)'s at most one element is stated by t493's
+unique-output (the functional pattern for k, one output for each input) and by no other reading of t493
+(attribute-only states nothing; injectivity-axiom and injectivity-unless-equated state no confusion and no
+value count); k is in t493's scope (no function{}(), no anywhere{}(), reason (9)), carries no
+functional{}(), and no one-value sentence of k is written (read through the binding: statedFactAxioms
+gives k no fact). So at-least-one with unique-output gives the finals k(b) in every model, while
+at-least-one with any other reading of t493 gives the two models above, whose finals {2} and {3}
+differ: two assignments differing only at t493 give different ends, and t400 and t493 part the end
+together (a8's t400 parting test 3(a); K233B / T400-END). The strict end is open on both. The
+[default_end] rests on t400's one-value alone, under which every reading of t493 gives k(b), and does
+not move.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
+open = ["kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ["Lblk{}(Lblb{}())"]
