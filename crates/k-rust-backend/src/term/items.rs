@@ -191,6 +191,13 @@ impl TextSeparation {
         }
     }
 
+    /// Whether the terms whose separations combine to this hold domain values and injections
+    /// only: no application (whose result sort's bit, never zero, [`Self::of_kind`] sets) and
+    /// no node of another kind ([`Self::OPAQUE`] sets every bit).
+    pub(crate) fn holds_values_and_injections_only(self) -> bool {
+        self.applied == 0
+    }
+
     /// Whether any two different terms of one sort whose separations combine to this are apart
     /// by their texts in every reading: no sort holds both a domain value and a built node, nor
     /// both an injection and an application.
@@ -439,6 +446,14 @@ impl<T: Item<Summary = ItemSummary> + Keyed<Key = Term>> Items<T> {
         self.0
             .summary()
             .map_or(0, |summary| summary.extra.symbolic_keys())
+    }
+
+    /// Whether every key is a reading-free literal: the root summary's
+    /// ([`ItemSummary::keys_are_reading_free_literals`]), true for no item.
+    pub(crate) fn keys_are_reading_free_literals(&self) -> bool {
+        self.0
+            .summary()
+            .is_none_or(|summary| summary.extra.keys_are_reading_free_literals())
     }
 
     /// The items whose key is not constructor-like, in order. The tree is descended only into
@@ -867,6 +882,9 @@ pub(crate) struct ItemSummary {
     ceil_free_uses_computed: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
+    /// What fixes the count of the selected applications the item terms hold, joined
+    /// ([`super::TermAttributes::selected_count`]).
+    selected_count: Option<super::WrittenSelectedCount>,
     /// What the constructor-like keys hold together ([`TextSeparation`]); a key that is not
     /// constructor-like gives nothing.
     constructor_like_text: TextSeparation,
@@ -915,6 +933,9 @@ impl ItemSummary {
                     .sum(),
             ),
             symbolic_keys: Count::of(!key.attributes().constructor_like),
+            selected_count: terms.iter().fold(None, |count, term| {
+                super::WrittenSelectedCount::joined(count, term.attributes().selected_count)
+            }),
             constructor_like_text: if key.attributes().constructor_like {
                 TextSeparation::of(key)
             } else {
@@ -1006,6 +1027,12 @@ impl ItemSummary {
         self.symbolic_keys.0
     }
 
+    /// What fixes the count of the selected applications the item terms hold
+    /// ([`super::TermAttributes::selected_count`] of each, joined); `None` where they hold none.
+    pub(crate) fn selected_count(&self) -> Option<super::WrittenSelectedCount> {
+        self.selected_count
+    }
+
     /// Whether the constructor-like `key` is apart by its text, in every reading, from each
     /// constructor-like key of these items that it is not ([`TextSeparation`]: it and they
     /// together hold no sort at both a domain value and a built node, and no node of another
@@ -1026,6 +1053,21 @@ impl ItemSummary {
             .with(other.constructor_like_text)
             .separates()
     }
+
+    /// Whether every key is a reading-free literal (`super::reading_free_literal`): a domain
+    /// value under zero or more injections, holding no value whose separation from another
+    /// rests on a reading. Every key is then constructor-like (no symbolic key), holds no
+    /// reading-pair value (`reading_pair_key`), and its text holds no application and no node of
+    /// another kind ([`TextSeparation::holds_values_and_injections_only`]): a term built of
+    /// domain values and injections alone is a chain of injections over one domain value, an
+    /// injection having one child and a domain value none. True for no key.
+    pub(crate) fn keys_are_reading_free_literals(&self) -> bool {
+        self.symbolic_keys.0 == 0
+            && !self.reading_pair_key.0
+            && self
+                .constructor_like_text
+                .holds_values_and_injections_only()
+    }
 }
 
 impl Summary for ItemSummary {
@@ -1043,6 +1085,7 @@ impl Summary for ItemSummary {
             ceil_free_uses_computed: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
+            selected_count: None,
             constructor_like_text: TextSeparation::NONE,
             #[cfg(debug_assertions)]
             sorts: Uniform::identity(),
@@ -1066,6 +1109,10 @@ impl Summary for ItemSummary {
                 .ceil_free_uses_computed
                 .combine(&right.ceil_free_uses_computed),
             k_cells: self.k_cells.combine(&right.k_cells),
+            selected_count: super::WrittenSelectedCount::joined(
+                self.selected_count,
+                right.selected_count,
+            ),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
             constructor_like_text: self.constructor_like_text.with(right.constructor_like_text),
             #[cfg(debug_assertions)]
