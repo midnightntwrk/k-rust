@@ -19,14 +19,22 @@ arity hook-carries carries nothing"; at an arity the operation lacks, kk:t207-ho
 [ruling.kore] (2) adds no graph under any of its readings, so none states a value of fr, and only
 the declaration's other attributes constrain it: a8, 2026-12-11, DEEPREVIEW Q15 (a), R009a-03;
 before, this said t207's readings gave no answer here). By kk:t405-hook-attribute (14), declared total it has exactly one
-value, which no sentence names (kk:t296-total-silent-hook (1), (3)): the unnamed application, which
-stands as itself (kore.k section 11, KKWORLD, [t405-free-arity-third-kind], then
-[t296-undescribed-unnamed]). go's rule applies at go, and c(fr(a, a)), one element, is its one
+value (kk:t296-total-silent-hook (1), (3); the functional axiom, the text's line 14). No hand-written
+sentence names it, and kore.k writes it as the unnamed application, which stands as itself (kore.k
+section 11, KKWORLD, [t405-free-arity-third-kind], then [t296-undescribed-unnamed]).
+The shaped text does name it. SortK's no-junk sentence, \or{SortK{}}(dotk{}(), \bottom{SortK{}}())
+(line 26), makes every element of SortK an element dotk denotes, and dotk denotes exactly one element
+(line 16), so SortK has exactly one element in every model of the text, and fr(a, a)'s one value is
+that element. So c(fr(a, a)) and c(dotk()) denote one and the same element: the unnamed-application
+form below is one right spelling of the end, not the only one (SCHEMA.md 2.3's unnamed form is forced
+only where the text names no value). go's rule applies at go, and c(fr(a, a)), one element, is its one
 successor, final (kk:t06-final-configuration). The end is that one final.
 What this control tells. t405-free-arity-carries-taken (the library's value .K carried to every
-arity) gives c(dotk()); that is not the unnamed value. t296-undescribed-none-unread (no value where
-none is stated) gives go no successor, {}. Before FFIFREE kore.k answered the ticket
-KK-T207-FFI-FREE-SIG here.
+arity) gives c(dotk()), which here denotes the same element as c(fr(a, a)): this control parts that
+mutation only by form, not by meaning (a8, 2026-12-12; DEEPREVIEW V-BYMF-14). A text that tells it apart
+must leave SortK room for a second element (no SortK no-junk sentence, or a second constructor of K).
+t296-undescribed-none-unread (no value where none is stated) gives go no successor, {}. Before FFIFREE
+kore.k answered the ticket KK-T207-FFI-FREE-SIG here.
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
