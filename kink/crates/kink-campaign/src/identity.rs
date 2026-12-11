@@ -221,7 +221,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 46] = [
+pub const OUTSIDE_IDENTITY: [Outside; 47] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -460,6 +460,16 @@ pub const OUTSIDE_IDENTITY: [Outside; 46] = [
                  it in the record's key, which also holds `evaluation` and the whole identity, and \
                  checks the record's digest under that key (memo.rs read); a record decides a row \
                  only for a mutation tier 1 decides with no call",
+    },
+    Outside {
+        krate: "kink-flow",
+        constant: "BASELINE_MEMO_VERSION",
+        reason: "the compiled baseline memo record's format and meaning: its reader requires it in \
+                 the record's header and key, which also holds `evaluation`, the whole identity \
+                 and the solver, and checks the payload's digest under that key (memo.rs \
+                 read_baseline_checked); a record is the compiled artifacts of one admitted \
+                 baseline load, which kink's build compiles alike, so a record of another version \
+                 is missed and compiled again, deciding nothing",
     },
     Outside {
         krate: "kink-flow",
