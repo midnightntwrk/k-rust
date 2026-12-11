@@ -20,7 +20,7 @@
 #   empty string occurs at index n, n the length of "ab", 2. The point is settled by the text, which no
 #   [[reading]] of the entry parts: the empty string occurs in S at every index 0 to n (S is S +String
 #   "", kk:t185-find-empty-needle (2); kk:t245-rfind-direction (4)), so it occurs at 2 (a8's ruling on
-#   KCore's rel47, 2026-11-29: occurs-at-length, the text's value, and the row search-at-length goes).
+#   KCore's rel47, 2026-11-29: occurs-at-length, the text's value; the row search-at-length was to go, and still stands, below).
 #   fnd("ab", "", 2) is the first index at or after 2 where "" occurs: 2, under every reading of every
 #   point (the first occurrence is the first at or after the index in either direction, t245 (2)).
 #   The direction. rfnd("ab", "", 5) also turns on t245's point direction, which the text leaves open
