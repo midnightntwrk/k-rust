@@ -1238,8 +1238,14 @@ endmodule []"#
 ///
 /// Each of the 30 steps evaluates `f(0)`: its scan applies `f0`, the first equation of the group,
 /// and skips the 19 others, none of which matches `f(0)`. So `coverage.offer_matches` is exactly
-/// 19 per step, 570 over the run, while `matching.problems` of the run itself is 92 (measured);
+/// 19 per step, 570 over the run, while `matching.problems` of the run itself is 662 (measured);
 /// `offered` equals `matched`, and every other counter is the same as without the option.
+///
+/// The run's 662 holds 570 of the tie check (TIEPICK, kk:t836 (a)): where `f0` applies at the
+/// ground `f(0)`, the check tries each of the group's 19 later siblings once, to find one that
+/// also applies with an apart value, at each of the 30 applications: one matching problem per
+/// sibling, none of which applies. That work is the run's own, with the option or without it; it
+/// was 92 before the check.
 #[test]
 fn offered_costs_one_match_per_skipped_candidate_and_scan_while_it_does_not_match() {
     const SKIPPED: u64 = 19;
@@ -1276,7 +1282,7 @@ fn offered_costs_one_match_per_skipped_candidate_and_scan_while_it_does_not_matc
         off.get(Counter::MatchingProblems)
     );
     assert_eq!(matches, SKIPPED * STEPS);
-    assert_eq!(off.get(Counter::MatchingProblems), 92);
+    assert_eq!(off.get(Counter::MatchingProblems), 662);
     assert_eq!(off.get(Counter::CoverageOfferMatches), 0);
     let others = |snapshot: &Snapshot| {
         snapshot
