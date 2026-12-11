@@ -46,9 +46,12 @@ twin without r1.
 '''
 
 [[end]]
-defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
-finals = []
+open = "kk:t03-applied-rule-blocks"
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ["Lblc{}()"]
+
+[default_end]
+finals = []
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}

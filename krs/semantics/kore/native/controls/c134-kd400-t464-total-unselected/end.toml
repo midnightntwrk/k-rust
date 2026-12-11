@@ -30,5 +30,8 @@ tells the two apart.
 '''
 
 [[end]]
-defaults = {total-attribute-meaning = "at-least-one"}
+open = "kk:t464-total-attribute-alone"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = {total-attribute-meaning = "at-least-one"}

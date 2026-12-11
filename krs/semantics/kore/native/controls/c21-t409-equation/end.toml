@@ -55,5 +55,8 @@ as-integer e has -1, below 50, and the end is {b} (mutation t409-as-integer-take
 '''
 
 [[end]]
-defaults = {priority-not-a-numeral = "unstated"}
+open = "kk:t409-priority-not-numeral"
+
+[default_end]
 finals = ["Lblf{}(Lbla{}())"]
+defaults = {priority-not-a-numeral = "unstated"}

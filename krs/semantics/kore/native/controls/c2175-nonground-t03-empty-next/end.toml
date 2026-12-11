@@ -39,9 +39,12 @@ judging path a ground state takes: here both step to d (measured at ca09a1800c's
 '''
 
 [[end]]
-defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
-finals = []
+open = "kk:t03-applied-rule-blocks"
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ["Lbld{}()"]
+
+[default_end]
+finals = []
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}

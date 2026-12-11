@@ -30,5 +30,8 @@ be {c(7p8, 7p8)}.
 '''
 
 [[end]]
-defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
+open = ["kk:t03-applied-rule-blocks", "kk:t441-mint-division-by-zero"]
+
+[default_end]
 finals = []
+defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
