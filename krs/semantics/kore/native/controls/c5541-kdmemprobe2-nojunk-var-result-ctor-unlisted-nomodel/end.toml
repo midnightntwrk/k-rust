@@ -64,10 +64,11 @@ What kore.k answers (measured at KDMEMPROBE2, krust 75ce2b3a34, before the contr
 c5533): unsupported("KK-WHOLETEXT-NOJUNK-COUNT"), a ticket, no value: another whole-text check refuses
 before the completeness test is read here, so this text does not reach the hole. The control stays as
 the witness the fix lane's ticket must keep answering, and as the end a full reader must give.
+The count (RECFIX, a8 2026-12-12; BLINDCMP b118/b119; countopen.ts rule 1b; BLIND-2: the T400 criterion applies to unowed controls too): under an assignment of the open points the argument above names, r applies in some model and its step writes fin. fin carries constructor{}() and functional{}() only, and no one-value sentence of fin is written (read through the binding, countopen's oneValueWritten), so fin's at most one element is stated by kk:t400-ctor-functional's one-value or by kk:t397-functional-attribute-alone's functional-axiom and by no other reading: under at-least-one and stated-laws-only together fin may denote two elements v1 and v2, and r's step reaches v1 alone in one model and both in another, so no list gives the finals in every model (a8's t400 parting test 3(a)), as at native/controls/c4943-ovlfix-unstated-general-least-applies. So t397 and t400 join the strict open set. The [default_end] holds no term r writes and rests on no reading of the count, and does not move. countopen.ts --check reads owed controls only, which is why this control kept the narrower set.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
 
 [default_end]
 nomodel = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]

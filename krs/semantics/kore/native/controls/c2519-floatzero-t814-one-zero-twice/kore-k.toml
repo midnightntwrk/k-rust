@@ -28,6 +28,7 @@
 #   one datum by ==Float (mutation t814-zero-sign-by-value-taken), is c1562's to tell.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   kk:t290-float-literal-neg-zero at a min/max operand's own literal does not bear (RECFIX, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; ENDFIX's ruling that t290 is naming-only at every control; BLINDCMP b048), superseding "The strict end." above. Each value max or min gives here is the one datum its operands' one literal names (kk:t814-float-max-min-zero (4), kk:t523-float-max-min), under every reading of t290, so the list that writes the step's applications as the rule writes them, with the operands' own literals, holds in every model of every reading. The strict end is that list, exact: the rule's right side, printed through the binding, as at c2518. The [default_end] beside it spells the end under t290's decided written-sign, with the zeros' literals (EXACT_STRICT_DEFAULT). Q23SWEEP left t290 out wholesale as a spelling question (Q10).
 
 [inputs]
 DEF = { "$file" = "c2519-floatzero-t814-one-zero-twice.kore" }
