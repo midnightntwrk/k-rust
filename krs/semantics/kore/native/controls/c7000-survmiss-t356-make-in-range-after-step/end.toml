@@ -1,0 +1,43 @@
+# The ends the native kore.k must give the control c7000-survmiss-t356-make-in-range-after-step (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7000-SURVMISS-T356-MAKE-IN-RANGE-AFTER-STEP"
+argument = '''
+The text: native/controls/c5901-krules-t356-make-in-range-unwritable's, with one more constructor go
+of S (constructor{}(), functional{}(), injective{}(), its one-value sentence, its no-confusion
+sentence against r and a disjunct of S's no-junk sentence) and the one rewrite axiom
+go => r(mk(0, k(0))), no priority attribute. The start is go. N is Int's domain by its sort hook, L
+List's by its sort hook with el its LIST.element; mk is hooked LIST.make, declared function{}() and
+not total{}(), as K's text declares makeList (domains.md:988). No symbol of the text is hooked
+LIST.unit or LIST.concat, and no symbol of result sort L but el and mk is declared.
+The symbols' facts. go, r and k each have their one-value sentence written, so each application of
+them is exactly one element in every model (a8's T400-END ruling of 2026-12-12: a written one-value
+sentence fixes the count under every reading of kk:t397, kk:t400 and kk:t493); the written
+no-confusion sentences make go apart from every r-term and r and k injective.
+The value of mk(0, k(0)). k(0) is one element. kk:t356-list-off-range (1), its makeList bullet,
+states the value of makeList(n, v) at n >= 0 under every reading of its open points ((3) and (6)
+open only n < 0): the list of n elements each v; at n = 0 the empty list, an element of L, the same
+in every model whatever v is (v here is one element in any case). The hook convention adds this at
+mk's sorts (kk:t405-hook-attribute [ruling.kore] (2)).
+The steps. go's rule applies at go (kk:t01-rule-applies), its right side r(ε), ε the empty list,
+one element in every model, so kk:t03-applied-rule-blocks does not bear; r(ε) is go's one
+successor. No left side holds an r-term (go is apart from every r-term), so r(ε) is final
+(kk:t06-final-configuration): in every model the finals are exactly {r(ε)}.
+The end. The empty list's writing in a text's symbols is the symbol hooked LIST.unit (or a
+concatenation of none), which this text does not declare; mk(0, k(0)) is the application whose
+value it is, not a writing of it apart from mk (as at c3660, FFI.free's .K with no dotk). No
+reading of any entry parts the value and the run ends there, after a step, with the value in the
+one final, so the end is neither open nor a final that can be written: it is unwritable at sort
+SortL{} and the entry part that states the value, kk:t356-list-off-range (1) (../SCHEMA.md 2.3,
+unwritable). Not a ticket.
+What this control tells (lane SURVMISS). c5901 holds the same application at the start, where a run
+of zero steps ends at the held start as written (Q62 (a)), so its end parts from kore.k's
+unwritable answer there and it is waived. Here the value is reached by a step, as
+t356-list-make-in-range-ticket's MUTATIONS row asks of a witness: kore.k's rule
+[t356-list-make-in-range-unwritable] answers the unwritable end, and a reader that left the value at
+the writer's ticket KK-WAVE0-S2-LIST-UNWRITTEN parts from it.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }
