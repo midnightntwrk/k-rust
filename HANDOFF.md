@@ -21,7 +21,8 @@ Triage of the Q23 (a) candidates below:
   operands -> exact finals, the rule's right side printed through the binding); c930 (t90
   nan-literal-sign -> exact c(true, true, false, true, sign(NaND)), built through the binding).
 - already changed by RECFIX (1): c1330 c840.
-- unchanged, c2080's shape (a second rule c(X) => d drops the application, so the point is kept):
+- unsure, left on the handoff's c2080 caveat, not re-derived (a second rule c(X) => d drops the
+  application; arguments not read):
   c2310 c4252 c4260 c4263 c4430 c5667.
 - skipped by rule (Q64, out-of-range t90, t790, t207, handoff precedents): c1590 c1591 c1821 c1822
   c832 c833 c952 c324 c4091 c761 c834 (t90 above-range); c1338 c1781 c3970 c3971 c3972 c3974 c4319
