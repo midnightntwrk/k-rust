@@ -223,12 +223,25 @@ fn a_fill_then_a_compare_is_a_compare() {
         );
         assert_eq!(runs(&filled, name), made);
     }
-    // No baseline record, no definition trace: the cache holds the implementations' answers.
-    let cache = fs::read_dir(filled.join(".kink-flow"))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect::<Vec<_>>();
-    assert_eq!(cache, vec!["implementation-answers".to_owned()]);
+    // No baseline record, no definition trace: the cache holds the implementations' answers, and
+    // the admission's memos (`memo/baseline/<spec>.bin`, `memo/census/<spec>.json`), which record no run.
+    let names = |dir: &std::path::Path| {
+        let mut names = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let cache = filled.join(".kink-flow");
+    assert_eq!(
+        names(&cache),
+        vec!["implementation-answers".to_owned(), "memo".to_owned()]
+    );
+    assert_eq!(
+        names(&cache.join("memo")),
+        vec!["baseline".to_owned(), "census".to_owned()]
+    );
     let after_fill = kept(&filled);
     assert_eq!(after_fill, cold_kept);
 
