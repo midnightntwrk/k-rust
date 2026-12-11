@@ -10,10 +10,10 @@ Its consumers are KCore's must-be-complete set (K7 and K9) and family 1 of HP an
 ## Source
 
 - **Text of record:** native/kompiled.toml's current row: the one row with id `kore-k` whose key is the file's top-level `current`. The table may also hold rows of earlier kore.k builds that a consumer pins by key; n3.ts reads none of them. N3.json's `source` records `selected = "current"`, the pin, the key and the definition's sha256.
-  Since REFKOMPILE (2026-12-11) that is pin `k-7.1.337-4a46d1231473`, key `b7559aeb7caf9612534139c323334b4eb6576ec4764be8f0f1a9aa81cbe3e1b0` (before it, ERRATA2B's `11e55fe0…`, integ's record's `b0abf26b…`, H1's `53a8db6e…`, H0b Addendum 1's `dc17e60f…`, H0b's `62c99a87…`, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
+  Since INTEGRATE (2026-12-11) that is pin `k-7.1.337-4a46d1231473`, key `3ca207b45ea2bc62ae8841442eca0657d24c519752435f7f639a87d65f3c0dc1` (before it, REFKOMPILE's `b7559aeb…`, ERRATA2B's `11e55fe0…`, integ's record's `b0abf26b…`, H1's `53a8db6e…`, H0b Addendum 1's `dc17e60f…`, H0b's `62c99a87…`, H0's `1cfedcbb…`, and L0-K9's `90a4c0e3…`).
 - **Where it is read:** the reference kompile's `kompiled/definition.kore` in the kompiled cache, at `<root>/<pin>/<key>/`.
   `<root>` is the cache root, resolved as tools/excerpt.ts resolves it; `KK_KOMPILED` moves it.
-- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`9f0ea37b…`).
+- **Hash check:** n3.ts refuses a definition whose sha256 is not the row's `definition_kore_sha256` (`90eff73b…` at the current key).
 - **KCore's fixture:** KCore's K7 fixture `kcore/kcore-spec/test/fixtures/kore-k-native` was cut from H1's key `53a8db6e…` (definition sha256 `7bedca04…`), whose row the table keeps; the key of record is the one the fixture's `FIXTURE.txt` names, and KCore's check reads that key's row, so the fixture follows it until KCore re-cuts it.
   N3 does not check the fixture: that it matches its row is KCore's check (`check-kk.sh`), so a KCore re-cut never turns N3's `--check` red.
 - **A new build:** when a new kore.k build becomes the current row, `--check` fails until `N3.json` is regenerated.
