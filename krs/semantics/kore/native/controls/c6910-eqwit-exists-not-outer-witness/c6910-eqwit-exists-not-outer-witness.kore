@@ -1,0 +1,9 @@
+[]
+module C6910-EQWIT-EXISTS-NOT-OUTER-WITNESS
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblf{}(SortB{}) : SortI{} [function{}()]
+  // f(X) = 1 where some Y makes Y = X and X = X false (REV4-03): \exists Y. \not(..), not \not \exists Y. (..)
+  axiom{R} \implies{R} (\exists{R} (Y:SortB{}, \not{R} (\and{R} (\equals{SortB{}, R} (Y:SortB{}, X:SortB{}), \equals{SortB{}, R} (X:SortB{}, X:SortB{})))), \equals{SortI{}, R} (Lblf{}(X:SortB{}), \dv{SortI{}}("1"))) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblf{}(X:SortB{}), \dv{SortI{}}("0"))) [priority{}("60")]
+endmodule []

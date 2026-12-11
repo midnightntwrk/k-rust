@@ -1,0 +1,9 @@
+[]
+module C6911-EQWIT-EXISTS-CONJUNCT-WITNESSES-APART
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblf{}(SortB{}, SortB{}) : SortI{} [function{}()]
+  // f(X, Z) = 1 where one Y equals both X and Z (REV4-04): each conjunct's own \exists reaches Y
+  axiom{R} \implies{R} (\exists{R} (Y:SortB{}, \and{R} (\exists{R} (U:SortB{}, \and{R} (\equals{SortB{}, R} (U:SortB{}, X:SortB{}), \equals{SortB{}, R} (Y:SortB{}, U:SortB{}))), \exists{R} (V:SortB{}, \and{R} (\equals{SortB{}, R} (V:SortB{}, Z:SortB{}), \equals{SortB{}, R} (Y:SortB{}, V:SortB{}))))), \equals{SortI{}, R} (Lblf{}(X:SortB{}, Z:SortB{}), \dv{SortI{}}("1"))) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblf{}(X:SortB{}, Z:SortB{}), \dv{SortI{}}("0"))) [priority{}("60")]
+endmodule []

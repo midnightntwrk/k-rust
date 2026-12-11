@@ -1,0 +1,13 @@
+[]
+module C6915-EQWIT-EXISTS-OR-WITNESSES-APART
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]
+  // a and c one value each, and apart
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  // f(X, Z) = c and E, E = \exists Y. (D(X) and D(Z)), D(T) = (Y = T and \top) or \bottom (ZOOM-03)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(X:SortS{}, Z:SortS{}), \and{SortS{}} (Lblc{}(), \exists{SortS{}} (Y:SortS{}, \and{SortS{}} (\or{SortS{}} (\and{SortS{}} (\equals{SortS{}, SortS{}} (Y:SortS{}, X:SortS{}), \top{SortS{}}()), \bottom{SortS{}}()), \or{SortS{}} (\and{SortS{}} (\equals{SortS{}, SortS{}} (Y:SortS{}, Z:SortS{}), \top{SortS{}}()), \bottom{SortS{}}())))))) []
+endmodule []

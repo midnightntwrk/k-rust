@@ -3233,3 +3233,33 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t818-kore-anywhere-apart"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "Lane ACREAD2: under kk:t493 as amended (k-rust-a8, 2026-12-12, T493PROBE) the conclusion \\and(\\top, \\equals(k(X0), k(e))) is an anywhere equation of k's own head, so k is pattern (b) and injective{}() states no one way of k; kk:t818-kore-anywhere-apart's congruence-apart parts k(a) and k(b) (the one equation relates k(e) to k(e) alone), so the default end stays {g(k(a), k(b))} (end.toml's argument). Before ACREAD2 kore.k's sameHeadEqn read the \\equals as the first operand only, so it held k one way and answered the end through that injectivity; now it withholds it and does not read t818's class apartness of two applications of k, and asks the missing one-way fact (measured, kink-flow run --baselines-only, ACREAD2). A value before, a ticket now: kore.k reads less, and an owed inside program answers a ticket (N3). It closes when kore.k parts two applications of an anywhere symbol by t818's congruence classes."
+
+# EQWIT (astra REV4-03, a8's zoom-out ZOOM-02 and ZOOM-03; 2026-12-12): an \exists premise or
+# right-side predicate whose witness lies under a \not or an \or. Before EQWIT kore.k bound the
+# outer variable inside that subpattern and answered a wrong value (c6910 {0}, c6914 {}, c6915
+# {c()}). It now closes a scope's witness marks before judging such a conjunct (kore.k section 4,
+# wFreeze), so the variable names the witness kore.k lacks, which it does not range a carrier to
+# find: the ticket, sound, waived here at each value end its end.toml argues.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6910-eqwit-exists-not-outer-witness/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQWIT (astra REV4-03): \\exists Y. \\not(Y = X and X = X) holds at X = false (witness true), so the end is {1} (end.toml's argument). kore.k judges the \\not after the scope's binding pass with Y's mark closed, so Y has no value there and kore.k, which does not range BOOL.Bool's carrier for a witness, answers the ticket. Before EQWIT it bound Y = X inside the \\not and answered {0}, a wrong value."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6914-eqwit-rhs-exists-not-witness/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQWIT (zoom-out ZOOM-02): the right-side predicate \\exists Y. \\not(Y = X and \\top) holds at X = a (witness c, apart from a), so the end is {c()} (end.toml's argument). kore.k judges the \\not with Y's mark closed and answers the ticket; before EQWIT it bound Y = a inside the \\not and answered {}, a wrong value."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6915-eqwit-exists-or-witnesses-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQWIT (zoom-out ZOOM-03): \\exists Y. (D(a) and D(c)) needs one y equal to both a and c, apart, so it fails and the end is {} (end.toml's argument). kore.k judges each \\or with Y's mark closed and answers the ticket; before EQWIT each \\or bound its own Y and the run answered {c()}, a wrong value."
