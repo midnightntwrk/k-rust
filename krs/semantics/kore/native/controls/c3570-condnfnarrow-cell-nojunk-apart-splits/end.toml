@@ -53,11 +53,7 @@ the split asks, so the split is taken and kore.k answers the conditioned list.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = [
   '''\and{SortS{}}(Lblys{}(Lblz{}()), \not{SortS{}}(Lblys{}(Lblw{}())))''',
   '''\and{SortS{}}(Lblq{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblys{}(Lblw{}()), Lblys{}(Lblz{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value" }

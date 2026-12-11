@@ -45,8 +45,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t178-replaceat-end-bound", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t538-bytes-mint-signedness"]
+open = ["kk:t178-replaceat-end-bound", "kk:t538-bytes-mint-signedness"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("200"))']
-defaults = { bytes-mint-argument-signedness = "unsigned", replaceat-end-bound = "description", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { bytes-mint-argument-signedness = "unsigned", replaceat-end-bound = "description" }

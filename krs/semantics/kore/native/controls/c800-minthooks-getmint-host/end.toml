@@ -43,8 +43,4 @@ registry's decided default (parameter constructor-term-value-count), the end is 
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['Lblc{}(\dv{SortM{Sort64{}}}("98p64"))']

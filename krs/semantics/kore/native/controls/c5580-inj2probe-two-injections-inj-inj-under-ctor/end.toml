@@ -59,10 +59,6 @@ t841-inj-inj-apart-unstated). native/controls/c5581 is the same text without inj
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortR{}}(Lblf{}(inj{SortC{}, SortB{}}(Lblc{}())), \not{SortR{}}(\exists{SortR{}}(X:SortA{}, Lblf{}(inj{SortA{}, SortB{}}(X:SortA{})))))''',
   '''\and{SortR{}}(Lblone{}(), \ceil{SortR{}, SortR{}}(\and{SortR{}}(Lblf{}(inj{SortC{}, SortB{}}(Lblc{}())), \exists{SortR{}}(X:SortA{}, Lblf{}(inj{SortA{}, SortB{}}(X:SortA{}))))))''',

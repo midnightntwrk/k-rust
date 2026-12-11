@@ -42,8 +42,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t409-priority-not-numeral", "kk:t493-injective-attribute-alone"]
+open = ["kk:t409-priority-not-numeral"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { priority-not-a-numeral = "as-integer", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { priority-not-a-numeral = "as-integer" }

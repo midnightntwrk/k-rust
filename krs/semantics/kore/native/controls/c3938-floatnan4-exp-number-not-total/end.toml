@@ -48,8 +48,8 @@ host's datum at the finite nonzero binary64 operand (rule t725-nonzero-nearest-e
 '''
 
 [[end]]
-open = ["kk:t725-float-exp-sin-cos-atan", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t725-float-exp-sin-cos-atan", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-exp-sin-cos-atan-rounding = "nearest-even",constructor-term-value-count = "one-value" }
+defaults = { float-exp-sin-cos-atan-rounding = "nearest-even" }

@@ -38,8 +38,8 @@ t531-nan-declared keeps a NaN of another format, killed at c5667-n1b-declaration
 '''
 
 [[end]]
-open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-transcendental-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }
+defaults = { float-transcendental-nan-operand = "nan-propagates" }

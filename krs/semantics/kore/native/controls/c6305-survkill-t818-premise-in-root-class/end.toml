@@ -26,8 +26,8 @@ an anywhere equation's premise (here c, in f(c) => b) leaves the owed apartness 
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t818-kore-anywhere-apart"]
+open = ["kk:t818-kore-anywhere-apart"]
 
 [default_end]
 finals = ['Lblst{}(Lblf{}(Lblb{}()))']
-defaults = { kore-anywhere-apart = "congruence-apart", constructor-term-value-count = "one-value" }
+defaults = { kore-anywhere-apart = "congruence-apart" }

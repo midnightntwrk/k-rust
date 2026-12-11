@@ -61,8 +61,4 @@ no longer the values, and SCHEMA 2.3 now has the form.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblink{}(Lblk{}(\dv{SortN{}}("1")), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2")))), Lbllod{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("0"))), Lblk{}(\dv{SortN{}}("0")), Lblrem{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblk{}(\dv{SortN{}}("1"))), \dv{SortN{}}("1"), Lblupd{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("7"))))''']
-
-[default_end]
 finals = ['''Lblr{}(\dv{SortB{}}("true"), Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("0")), Lblempty{}(), \dv{SortN{}}("1"), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("7"))))''']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

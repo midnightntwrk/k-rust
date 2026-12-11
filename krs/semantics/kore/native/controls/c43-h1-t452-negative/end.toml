@@ -55,8 +55,4 @@ and no ticket is answered, the four hooks having a value at every Int.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['''Lblc{}(\dv{SortN{}}("5"), \dv{SortN{}}("-6"), \dv{SortN{}}("2"), \dv{SortN{}}("7"), \dv{SortN{}}("-4"), \dv{SortN{}}("-1180591620717411303425"))''']

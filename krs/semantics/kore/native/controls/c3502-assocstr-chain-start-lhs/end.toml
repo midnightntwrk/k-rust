@@ -52,8 +52,4 @@ grouping read of 1b of the written applications of three or four arguments refus
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblp{}(Lbld{}(), Lblp{}(Lblc{}(), Lblp{}(Lblb{}(), Lbla{}())))']

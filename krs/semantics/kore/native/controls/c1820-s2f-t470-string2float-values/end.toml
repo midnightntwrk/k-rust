@@ -59,8 +59,4 @@ The end stands.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc1{}(\dv{SortF{}}("1.5p53x11"), \dv{SortF{}}("0.25p24x8"))']

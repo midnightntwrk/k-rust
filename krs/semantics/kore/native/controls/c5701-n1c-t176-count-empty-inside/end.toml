@@ -48,8 +48,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t176-count-empty-needle", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t176-count-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("3"))']
-defaults = { count-empty-needle = "description", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { count-empty-needle = "description" }

@@ -56,8 +56,4 @@ the argument assumed is written, and the ends above stand.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblout{}(VarAlpha0:SortT{}, Y:SortT{})']

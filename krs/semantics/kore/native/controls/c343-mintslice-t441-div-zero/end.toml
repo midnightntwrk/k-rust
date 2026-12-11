@@ -27,5 +27,8 @@ leaves them as rest does), the run would go on from c(V), V an element no senten
 '''
 
 [[end]]
-defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
+open = ["kk:t03-applied-rule-blocks", "kk:t441-mint-division-by-zero"]
+
+[default_end]
 finals = []
+defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}

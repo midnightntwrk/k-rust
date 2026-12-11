@@ -81,8 +81,8 @@ kk:t290-float-literal-neg-zero, as at c1333-float-minvalue-t525-p1x1.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
-defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-zero-divisor = "per-case", float-zero-literal-sign = "written-sign", float-infinity-token-order = "ends" }

@@ -52,8 +52,4 @@ bears.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['''Lblc{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("9"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblel{}(Lblk{}(\dv{SortN{}}("3"))))))''']

@@ -51,8 +51,8 @@ joins the open set. Under one-value, the registry's decided default, the default
 '''
 
 [[end]]
-open = ["kk:t800-mint-kore-width", "kk:t400-ctor-functional"]
+open = ["kk:t800-mint-kore-width"]
 
 [default_end]
 finals = ['''Lblc{}(\dv{SortN{}}("5"))''']
-defaults = { mint-kore-width = "by-name", constructor-term-value-count = "one-value" }
+defaults = { mint-kore-width = "by-name" }

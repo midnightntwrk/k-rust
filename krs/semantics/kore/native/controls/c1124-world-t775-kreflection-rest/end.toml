@@ -69,8 +69,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t775-kreflection-world"]
+open = ["kk:t03-applied-rule-blocks", "kk:t775-kreflection-world"]
 
 [default_end]
 finals = ['''Lblc{}(Lblcf{}(), Lblfs{}(\dv{SortString{}}("Int")), Lblge{}(\dv{SortString{}}("HOME")), Lblkd{}(), Lblav{}())''']
-defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

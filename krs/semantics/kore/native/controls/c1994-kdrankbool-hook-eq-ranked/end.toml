@@ -57,8 +57,4 @@ as written, its number dropped (kore.k before KDRANKBOOL): the second axiom is d
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"))''']

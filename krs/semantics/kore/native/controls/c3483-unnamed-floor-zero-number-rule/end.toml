@@ -45,8 +45,4 @@ is the same in every control T400K3 opens on t400 at a final reached by a step.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5p53x11")))']

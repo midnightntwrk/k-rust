@@ -67,7 +67,7 @@ the finals c.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+open = ["kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''Lblc{}()''']

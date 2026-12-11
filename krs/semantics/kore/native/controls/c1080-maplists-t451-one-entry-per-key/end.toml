@@ -74,8 +74,4 @@ from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblli{}(Lblk{}(\dv{SortN{}}("1"))), Lbllnil{}(), Lblvals{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("5"))), Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("5"))))), Lbllnil{}(), Lblli{}(Lblk{}(\dv{SortN{}}("1"))), Lbllnil{}())''']
-
-[default_end]
 finals = ['''Lblr{}(Lblli{}(Lblk{}(\dv{SortN{}}("1"))), Lbllnil{}(), Lbllcat{}(Lblli{}(Lblk{}(\dv{SortN{}}("5"))), Lblli{}(Lblk{}(\dv{SortN{}}("5")))), Lbllnil{}(), Lblli{}(Lblk{}(\dv{SortN{}}("1"))), Lbllnil{}())''']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

@@ -52,8 +52,8 @@ gives {found}. Neither is {other}. Before NONGROUND kore.k answered KK-WAVE0-S2-
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
 finals = ['Lblother{}()']
-defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }

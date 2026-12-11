@@ -37,8 +37,8 @@ unnamed application.
 '''
 
 [[end]]
-open = ["kk:t846-float-max-min-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t846-float-max-min-special-operands", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-max-min-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }
+defaults = { float-max-min-nan-operand = "nan-propagates" }

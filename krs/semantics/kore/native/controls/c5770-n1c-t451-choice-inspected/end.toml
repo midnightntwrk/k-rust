@@ -75,11 +75,11 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t451-collection-member-order", "kk:t493-injective-attribute-alone"]
+open = ["kk:t451-collection-member-order"]
 
 [default_end]
 finals = [
   '''\and{SortS{}}(Lblt{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))), \not{SortS{}}(Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))''',
   '''\and{SortS{}}(Lblu{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblt{}(Lblch{}(Lblcat{}(Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lblit{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))))), Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9"))))))''',
 ]
-defaults = { collection-member-order = "value-order", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { collection-member-order = "value-order" }

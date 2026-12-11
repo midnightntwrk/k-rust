@@ -47,9 +47,6 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = [
   '''Lblb{}(Lblunit{}(), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3")))))''',
   '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"))))''',
@@ -60,4 +57,3 @@ finals = [
   '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3"))), Lblelem{}(\dv{SortKItem{}}("1")))''',
   '''Lblb{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("2")), Lblelem{}(\dv{SortKItem{}}("3")))), Lblunit{}())''',
 ]
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

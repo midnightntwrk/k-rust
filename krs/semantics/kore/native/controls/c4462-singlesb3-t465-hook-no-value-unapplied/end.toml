@@ -57,8 +57,4 @@ models and the end is {done}. kore.k answers {done}.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['Lbldone{}()']
-defaults = { constructor-term-value-count = "one-value" }

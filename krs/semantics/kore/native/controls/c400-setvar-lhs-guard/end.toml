@@ -39,8 +39,8 @@ The strict block stated `defaults` beside its finals, the earlier shape (README.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t411-rewrite-free-set-variable", "kk:t493-injective-attribute-alone"]
+open = ["kk:t411-rewrite-free-set-variable"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { rewrite-free-set-variable = "model-condition", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rewrite-free-set-variable = "model-condition" }

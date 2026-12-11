@@ -57,8 +57,8 @@ one-value fact into function{}() alone would do the same. Reading no value
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortB{}, SortS{}}(Lblm2b{}(\dv{SortM{SortSixtyFour{}}}("1p64"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

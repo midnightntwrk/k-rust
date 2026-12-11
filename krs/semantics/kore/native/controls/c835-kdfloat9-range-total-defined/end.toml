@@ -44,12 +44,7 @@ block with readings states no defaults (expect.ts, END_DEFAULTS), so it keeps {d
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =["Lbld{}()"]
-
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ["Lbld{}()"]

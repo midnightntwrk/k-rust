@@ -102,8 +102,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t787-io-world-results"]
+open = ["kk:t03-applied-rule-blocks", "kk:t787-io-world-results"]
 
 [default_end]
 finals = ['''Lblc{}(Lblop{}(\dv{SortString{}}("f"), \dv{SortString{}}("r")), Lbltl{}(\dv{SortInt{}}("3")), Lblgc{}(\dv{SortInt{}}("3")), Lblrd{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("4")), Lblac{}(\dv{SortInt{}}("3")), Lblmk{}(\dv{SortString{}}("kXXXXXX")))''']
-defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

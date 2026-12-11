@@ -56,8 +56,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t844-float-root-special-operands", "kk:t847-float-round-special-operands", "kk:t848-float-log-tan-asin-acos-special-operands"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t844-float-root-special-operands", "kk:t847-float-round-special-operands", "kk:t848-float-log-tan-asin-acos-special-operands"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-root-nan-operand = "nan-propagates", float-round-nan-operand = "nan-propagates", float-transcendental-nan-operand = "nan-propagates", float-log-infinity = "infinity-limit", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-root-nan-operand = "nan-propagates", float-round-nan-operand = "nan-propagates", float-transcendental-nan-operand = "nan-propagates", float-log-infinity = "infinity-limit", float-infinity-token-order = "ends" }

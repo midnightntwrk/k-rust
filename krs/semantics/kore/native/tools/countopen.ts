@@ -1,7 +1,7 @@
 // COUNTOPEN (STRICTSWEEP, DEEPREVIEW K021, K095, K104): the ids an owed control's strict end must name
 // where a constructor term's count, or its being one element, decides the end.
 //
-//   node native/tools/countopen.ts --binding BINDING [--check] [--json] [--naming-parts] [ID...]
+//   node native/tools/countopen.ts --binding BINDING [--check] [--json] [--naming-parts] [--count-unwritten] [ID...]
 //   node native/tools/countopen.ts --binding BINDING --self-test
 //
 // Run from krs/semantics/kore. BINDING is the napi binding's entry (dist/index.js), as for
@@ -19,13 +19,26 @@
 //     symbol at SortK carrying constructor{}() (kseq and dotk, which t400 [ruling.kore] (2) reaches by
 //     the bridge). At such a symbol c, a term c(..) at arguments of one element each has at least one
 //     element under every reading (t400 reason (2); kk:t396-ctor-attribute-alone (5)); at most one is
-//     stated by t400's one-value (whether or not the one-value axiom is written: under at-least-one
-//     its at-most part is an erratum, (1)), by t397's functional-axiom where c carries functional{}(),
-//     and by t493's unique-output where c carries injective{}() (its scope, (9): no function{}(), or
+//     stated by t400's one-value, by t397's functional-axiom where c carries functional{}(), and by
+//     t493's unique-output where c carries injective{}() (its scope, (9): no function{}(), or
 //     anywhere{}(); the test leaves out both). No other reading of the three states it. So where the
 //     end turns on c(..) being one element, the three part it together, and each of them that applies
 //     at c is an id of the strict end's open set: ids(c) = {t400} + {t397 if functional{}()} +
 //     {t493 if injective{}()}.
+//   - A written one-value sentence fixes the count (a8, T400-END reversed, 2026-12-12; T400SWEEP). Where
+//     the text writes c's one-value sentence, \exists Val. \equals(Val, c(X0, ..)) with Val an element
+//     variable (F1 of k-rust-kore's stated-fact reader, read through the binding's statedFactAxioms:
+//     fact form "one-value", no erratum, no silence), c(..) at arguments of one element each is one
+//     element in every model, and c is no counted symbol. By D0 the theory is the text's sentences plus
+//     what its attributes state: a reading adds hypotheses or changes a convention's form, and none
+//     deletes a written sentence, so what Th_∅ fixes stays fixed under every reading of t397, t400 and
+//     t493. An erratum is admitted only as a registered repair where the output contradicts itself
+//     (rule 5), and a one-value sentence contradicts nothing; the reader returns no fact where a
+//     registered erratum or silence matches the axiom, and the count of such a symbol stays open. This
+//     replaces the criterion under which the count was open "whether or not the one-value axiom is
+//     written", its at-most part read as an erratum under at-least-one (t400 [ruling.kore] (1), (4)
+//     before T400SWEEP). A one-value sentence written at some instances only (form "one-value-at")
+//     fixes no count here: the symbol stays counted.
 //   - The count (rule 1). A final of the default-mode end that is not the start as written was
 //     written by the step that reached it (KORE rewrites at the top, kk:t02-step-successors). A counted
 //     term a step writes may denote two elements v1 and v2 under the other readings, and the step
@@ -158,8 +171,17 @@ const EXCLUDED = ["function", "sortInjection", "anywhere", "macro", "macro-rec",
 
 export interface Counted { name: string; ids: string[] }
 
-// The counted symbols of a definition, each with the ids that state its at-most-one value.
-export function countedSymbols(d: P): Map<string, string[]> {
+// The symbols whose one-value sentence the text writes (F1 of k-rust-kore's stated-fact reader, through
+// the binding): their count is fixed in every model, whatever any reading of t397, t400 and t493.
+export function oneValueWritten(binding: P, text: string): Set<string> {
+  const out = new Set<string>();
+  for (const a of binding.statedFactAxioms(text)) if (a.fact?.form === "one-value") for (const s of a.fact.symbols) out.add(s);
+  return out;
+}
+
+// The counted symbols of a definition, each with the ids that state its at-most-one value. A symbol in
+// `fixed` (its one-value sentence written) is not counted.
+export function countedSymbols(d: P, fixed: Set<string> = new Set()): Map<string, string[]> {
   const out = new Map<string, string[]>();
   // A unit a symbol's unit{}() names is bounded by the unit laws (a8, T400REGEN, 2026-11-30, at c98):
   // with U = {e1, e2}, the left law at X = e2 puts c(e1, e2) within {e2} and the right law at X = e1
@@ -175,7 +197,7 @@ export function countedSymbols(d: P): Map<string, string[]> {
     const atK = sym.resultSort?.tag === "SortApp" && sym.resultSort.name === "SortK";
     const selected = !sym.hooked && !atK && !EXCLUDED.some((a) => attrs.includes(a));
     const bridged = atK && attrs.includes("constructor") && !attrs.includes("function");
-    if ((!selected && !bridged) || units.has(sym.name)) continue;
+    if ((!selected && !bridged) || units.has(sym.name) || fixed.has(sym.name)) continue;
     const ids = [T400];
     if (attrs.includes("functional")) ids.push(T397);
     if (attrs.includes("injective")) ids.push(T493);
@@ -187,6 +209,7 @@ export function countedSymbols(d: P): Map<string, string[]> {
 export interface Verdict {
   id: string;
   namingParts: boolean;     // the switch NAMING_PARTS the verdict was taken under
+  writtenFixes: boolean;    // the switch WRITTEN_FIXES the verdict was taken under
   kind: "count" | "held" | "none";
   required: string[];       // the ids rule 1 asks of the strict end
   named: string[];          // the strict end's open set (empty for a finals strict end)
@@ -297,16 +320,27 @@ function rewriteRight(axiom: P): P | null {
 // models, not of naming (Q10 stands: the end opens). --naming-parts sets it to true for one run.
 export let NAMING_PARTS = false;
 
+// WRITTEN_FIXES (a8, T400-END reversed, 2026-12-12): whether a written one-value sentence fixes its
+// symbol's count (the criterion above). true is the ruling. --count-unwritten sets it to false for one
+// run, the criterion before T400SWEEP (the count open whether or not the sentence is written), kept to
+// measure what the ruling moves; --check under it reports the strict ends as they stood.
+export let WRITTEN_FIXES = true;
+
 // The verdict of one control, from its text, start, end.toml (as JSON) and the binding.
-export function verdictOf(binding: P, id: string, text: string, start: string, end: P, namingParts: boolean = NAMING_PARTS): Verdict {
+export function verdictOf(binding: P, id: string, text: string, start: string, end: P, namingParts: boolean = NAMING_PARTS, writtenFixes: boolean = WRITTEN_FIXES): Verdict {
   const d = binding.KoreDefinition.parse(text);
-  const counted = countedSymbols(d);
+  const fixed = writtenFixes ? oneValueWritten(binding, text) : new Set<string>();
+  const counted = countedSymbols(d, fixed);
   const passes = new Set<string>();
   for (const s of d.sentences({ kind: "Symbol" })) {
     const attrs = attrNames(s.sentence);
     const hook = hookOf(s.sentence);
     if (attrs.includes("sortInjection") || (hook !== null && COLLECTION_HOOKS.some((h) => hook.startsWith(h)))) passes.add(s.sentence.name);
   }
+  // A symbol whose count its written one-value sentence fixes is one element at arguments of one
+  // element each, and the union of those at arguments of several: a counted term below it still parts
+  // the term's elements, so the walk passes through it as through a counted symbol.
+  for (const name of countedSymbols(d).keys()) if (!counted.has(name)) passes.add(name);
   const functions = comparingFunctions(d);
   const axioms = d.sentences({ kind: "Axiom" }).map((s: P) => s.sentence.pattern);
   const written = new Set<string>();
@@ -393,7 +427,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const req = [...required].sort();
   const kind: Verdict["kind"] = req.length === 0 ? "none" : stepped ? "count" : "held";
   const missing = kind === "count" || (kind === "held" && namingParts) ? req.filter((i) => !named.includes(i)) : [];
-  const v: Verdict = { id, namingParts, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), surplus: released ? named.filter((i) => countIds.includes(i)) : [], readers: readersOf, exactBeside };
+  const v: Verdict = { id, namingParts, writtenFixes, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), surplus: released ? named.filter((i) => countIds.includes(i)) : [], readers: readersOf, exactBeside };
   if (EXEMPT[id] !== undefined) v.exempt = EXEMPT[id];
   return v;
 }
@@ -417,7 +451,9 @@ const endOf = (strict: P, finals?: string[], argument = "") =>
   finals === undefined ? { argument, end: [strict] } : { argument, end: [strict], default_end: { finals, defaults: {} } };
 const ALL3 = [T397, T400, T493];
 
-interface SelfCase { name: string; text: string; start: string; end: P; kind: Verdict["kind"]; required: string[]; fails: boolean; fails_naming?: boolean }
+interface SelfCase { name: string; text: string; start: string; end: P; kind: Verdict["kind"]; required: string[]; fails: boolean; fails_naming?: boolean; unwritten?: { kind: Verdict["kind"]; required: string[]; fails: boolean } }
+// A written one-value sentence of c (F1), fixture text handed to the binding as written.
+const oneValue = (c: string) => `axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, ${c})) []`;
 export const SELF_CASES: SelfCase[] = [
   {
     name: "rule 1: go => c(b), bare finals strict end",
@@ -428,6 +464,28 @@ export const SELF_CASES: SelfCase[] = [
     name: "rule 1: the same, open on the three",
     text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblb{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblb{}())) []"]),
     start: "Lblgo{}()", end: endOf({ open: ALL3 }, ["Lblc{}(Lblb{}())"]), kind: "count", required: ALL3, fails: false,
+  },
+  {
+    name: "written one-value: go => c(b), c's and b's one-value sentences written, finals strict end",
+    text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblb{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblb{}())) []", oneValue("Lblb{}()"), oneValue("Lblc{}(K0:SortS{})")]),
+    start: "Lblgo{}()", end: endOf({ finals: ["Lblc{}(Lblb{}())"] }), kind: "none", required: [], fails: false,
+    unwritten: { kind: "count", required: ALL3, fails: true },
+  },
+  {
+    name: "written one-value: c's alone written, b still counted",
+    text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblb{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblb{}())) []", oneValue("Lblc{}(K0:SortS{})")]),
+    start: "Lblgo{}()", end: endOf({ finals: ["Lblc{}(Lblb{}())"] }), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "written one-value: an attribute-free constant with its sentence written (c1's shape)",
+    text: module(["symbol Lbla{}() : SortS{} []", "symbol Lblb{}() : SortS{} []", "axiom{} \\rewrites{SortS{}}(Lbla{}(), Lblb{}()) []", oneValue("Lbla{}()"), oneValue("Lblb{}()")]),
+    start: "Lbla{}()", end: endOf({ finals: ["Lblb{}()"] }), kind: "none", required: [], fails: false,
+    unwritten: { kind: "count", required: [T400], fails: true },
+  },
+  {
+    name: "written one-value at one argument only fixes no count",
+    text: module(["symbol Lbla{}() : SortS{} []", "symbol Lblb{}() : SortS{} []", "symbol Lblc{}(SortS{}) : SortS{} []", "axiom{} \\rewrites{SortS{}}(Lbla{}(), Lblc{}(Lblb{}())) []", oneValue("Lblb{}()"), oneValue("Lblc{}(Lblb{}())")]),
+    start: "Lbla{}()", end: endOf({ finals: ["Lblc{}(Lblb{}())"] }), kind: "count", required: [T400], fails: true,
   },
   {
     name: "rule 1: a hand-written constant with no attribute asks t400 alone",
@@ -496,12 +554,15 @@ function selfTest(binding: P): number {
   let bad = 0;
   for (const c of SELF_CASES) {
     for (const naming of [false, true]) {
-      const v = verdictOf(binding, c.name, c.text, c.start, c.end, naming);
-      const wantFails = naming && c.fails_naming !== undefined ? c.fails_naming : c.fails;
-      const ok = v.kind === c.kind && v.required.join(",") === [...c.required].sort().join(",") && fails(v) === wantFails;
-      if (!ok) {
-        bad++;
-        process.stdout.write(`self-test FAIL (naming ${naming}): ${c.name}: kind ${v.kind}, required ${v.required.join(",")}, fails ${fails(v)}\n`);
+      for (const written of [true, false]) {
+        const v = verdictOf(binding, c.name, c.text, c.start, c.end, naming, written);
+        const want = !written && c.unwritten !== undefined ? c.unwritten : c;
+        const wantFails = naming && c.fails_naming !== undefined ? c.fails_naming : want.fails;
+        const ok = v.kind === want.kind && v.required.join(",") === [...want.required].sort().join(",") && fails(v) === wantFails;
+        if (!ok) {
+          bad++;
+          process.stdout.write(`self-test FAIL (naming ${naming}, written fixes ${written}): ${c.name}: kind ${v.kind}, required ${v.required.join(",")}, fails ${fails(v)}\n`);
+        }
       }
     }
   }
@@ -515,7 +576,7 @@ function readTomlMany(files: string[]): Record<string, P> {
 }
 
 function usage(message: string): never {
-  process.stderr.write(`countopen.ts: ${message}\nusage: countopen.ts --binding BINDING [--check] [--json] [--naming-parts] [ID...] | --binding BINDING --self-test\n`);
+  process.stderr.write(`countopen.ts: ${message}\nusage: countopen.ts --binding BINDING [--check] [--json] [--naming-parts] [--count-unwritten] [ID...] | --binding BINDING --self-test\n`);
   process.exit(2);
 }
 
@@ -529,6 +590,7 @@ function main(): void {
     else if (args[i] === "--check") check = true;
     else if (args[i] === "--json") json = true;
     else if (args[i] === "--naming-parts") NAMING_PARTS = true;
+    else if (args[i] === "--count-unwritten") WRITTEN_FIXES = false;
     else if (args[i] === "--self-test") selfTestOnly = true;
     else if (args[i].startsWith("--")) usage(`unknown argument ${args[i]}`);
     else only.push(args[i]);

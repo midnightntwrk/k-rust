@@ -53,8 +53,8 @@ above.
 '''
 
 [[end]]
-open = ["kk:t789-unification-world-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t789-unification-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lblc{}(Lblrn{SortN{}}(\dv{SortN{}}("5"), \dv{SortN{}}("1")))']
-defaults = { unification-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { unification-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

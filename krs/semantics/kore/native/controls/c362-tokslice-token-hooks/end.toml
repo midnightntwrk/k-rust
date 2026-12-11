@@ -45,8 +45,8 @@ defaults (the [default_end] below; until T400REC the strict block carried t440's
 '''
 
 [[end]]
-open = ["kk:t440-hookless-token-dv", "kk:t400-ctor-functional"]
+open = ["kk:t440-hookless-token-dv"]
 
 [default_end]
-defaults = { hookless-token-literal = "distinct-elements", constructor-term-value-count = "one-value" }
+defaults = { hookless-token-literal = "distinct-elements" }
 finals = ['''Lblc{}(\dv{SortT{}}("k1"), \dv{SortK{}}("a b"), \dv{SortT{}}("A\n"))''']

@@ -44,8 +44,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t145-float-arith-two-formats", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t145-float-arith-two-formats"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-arith-mixed-formats = "some-value", float-zero-divisor = "per-case", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-arith-mixed-formats = "some-value", float-zero-divisor = "per-case", float-infinity-token-order = "ends" }

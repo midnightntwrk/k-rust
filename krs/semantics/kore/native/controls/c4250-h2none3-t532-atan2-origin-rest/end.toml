@@ -37,8 +37,8 @@ m-h2none3-7). An unnamed reading of the origin with no basis (hUnnamed) would gi
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblat2{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("0.0p53x11"))))']
-defaults = { rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

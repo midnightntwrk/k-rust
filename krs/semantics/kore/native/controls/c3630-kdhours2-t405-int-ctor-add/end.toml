@@ -35,8 +35,4 @@ mutation t296-add-unnamed-no-value-taken.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblk{}(Lblplus{}(Lblc{}(), \dv{SortN{}}("1")))']

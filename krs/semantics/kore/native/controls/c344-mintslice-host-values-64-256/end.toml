@@ -59,8 +59,4 @@ The strict block stated `defaults` beside its finals, the earlier shape (README.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals =['''Lblc{}(\dv{SortM{SortTwoFiftySix{}}}("8p256"), \dv{SortN{}}("18446744073709551615"), \dv{SortN{}}("-1"), \dv{SortN{}}("256"), \dv{SortN{}}("-1"), \dv{SortB{}}("true"), \dv{SortM{SortSixtyFour{}}}("28p64"), \dv{SortM{SortSixtyFour{}}}("300p64"))''']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

@@ -68,8 +68,4 @@ no longer the values, and SCHEMA 2.3 now has the form.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lbldiff{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4")))), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("5"))), Lblbind{}(Lblk{}(\dv{SortN{}}("6")), Lblk{}(\dv{SortN{}}("7")))))), LblrmAll{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4")))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("6"))))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), LblrmAll{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4")))), Lblkeys{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("5"))), Lblbind{}(Lblk{}(\dv{SortN{}}("6")), Lblk{}(\dv{SortN{}}("7")))))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("3")))), Lblnil{}())''']
-
-[default_end]
 finals = ['''Lblr{}(Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4"))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("3")))), Lblnil{}())''']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

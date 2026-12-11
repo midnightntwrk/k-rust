@@ -69,8 +69,8 @@ the sort, so this control does not kill it; c1582, c1583 and c1584 do.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
+open = ["kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence" }
+defaults = { mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence" }
 finals = ['''Lblc{}(\dv{SortInt{}}("255"))''']

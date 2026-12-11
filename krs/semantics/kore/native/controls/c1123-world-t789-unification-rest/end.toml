@@ -76,8 +76,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t789-unification-world-results"]
+open = ["kk:t03-applied-rule-blocks", "kk:t789-unification-world-results"]
 
 [default_end]
 finals = ['''Lblc{}(Lblrv{}(Lblk5{}()), Lblvs{}(dotk{}()), Lblmv{}(dotk{}()), Lblvm{}(Lblk5{}()), Lblrn{}(\dv{SortInt{}}("5"), Lblsunit{}()), Lblfz{}(\dv{SortInt{}}("5"), dotk{}()), Lblun{}(Lblk5{}(), Lblk5{}()))''']
-defaults = { unification-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { unification-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -98,8 +98,8 @@ value, t468's point is not met, and [default_end] rests on no reading of t468.
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t790-hook-constant-recognition", "kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { hook-constant-recognition = "by-id", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { hook-constant-recognition = "by-id" }

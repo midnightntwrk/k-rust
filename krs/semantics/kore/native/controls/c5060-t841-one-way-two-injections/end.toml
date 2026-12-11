@@ -54,10 +54,6 @@ finals, the [default_end] below.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortT{}}(inj{SortA{}, SortT{}}(Lbla2{}()), \not{SortT{}}(inj{SortA{}, SortT{}}(Lbla1{}())))''',
   '''\and{SortT{}}(Lblc{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(inj{SortA{}, SortT{}}(Lbla1{}()), inj{SortA{}, SortT{}}(Lbla2{}()))))''',

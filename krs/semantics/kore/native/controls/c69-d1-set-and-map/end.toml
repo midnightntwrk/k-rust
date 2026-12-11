@@ -65,8 +65,4 @@ default, the end is that one final, the [default_end] below.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblel{}(Lblb{}())), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("10")), Lblb{}()), Lblbind{}(Lblk{}(\dv{SortN{}}("9")), Lbla{}())))''']

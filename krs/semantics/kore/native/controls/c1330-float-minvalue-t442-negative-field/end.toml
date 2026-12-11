@@ -52,8 +52,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t442-float-nonpositive-format-field", "kk:t493-injective-attribute-alone"]
+open = ["kk:t442-float-nonpositive-format-field"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-format-nonpositive-field = "no-value", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-format-nonpositive-field = "no-value" }

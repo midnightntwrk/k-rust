@@ -24,7 +24,10 @@
 #      tools/undescribed.ts --check, under bun: kore.k's undescribed hooks (undClass, evaluated by
 #      the compiled kore.k at each of N1's library hooks) are the catalogue's undescribed hooks, and
 #      its world-dependent hooks (worldClass) are N1's hooks of class W, the two sets disjoint, both
-#      computed from this tree (n1.ts's treeHookSets), not read from N1.json;
+#      computed from this tree (n1.ts's treeHookSets), not read from N1.json; and
+#      tools/keysorder.ts, under bun: no axiom of kore.k's own applies a hook whose order or member
+#      the catalogue leaves open (KEYSORDER2: keys_list, values, Set2List, choice), read from the
+#      compiled definition through the binding;
 #   5. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json is current; n1 runs, and N1.json's staleness is
 #      reported, not failed (n1-refresh.sh regenerates it on main as a forward step);
 #   6. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
@@ -195,6 +198,8 @@ check "expect.ts --canonical (bun)" bun native/tools/expect.ts \
 check "premises.ts (bun)" bun native/tools/premises.ts
 check "undescribed.ts --check (bun)" bun native/tools/undescribed.ts \
   --binding "$binding/dist/index.js" --definition "$definition" --check
+check "keysorder.ts (bun)" bun native/tools/keysorder.ts \
+  --binding "$binding/dist/index.js" --definition "$definition"
 check "n3.ts --check (bun)" bun native/n3/n3.ts --check
 check "n1.ts --check (bun)" bun n1/n1.ts --check
 check "parse-cases.sh (krust)" env KRUST="$krust" native/parse-cases.sh

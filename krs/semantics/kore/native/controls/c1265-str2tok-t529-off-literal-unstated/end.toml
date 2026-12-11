@@ -66,10 +66,10 @@ end, as at c1261.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = [
   '''Lblc{}(Lbls2n{}(\dv{SortT{}}("abc")))''',
 ]
-defaults = { constructor-term-value-count = "one-value", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

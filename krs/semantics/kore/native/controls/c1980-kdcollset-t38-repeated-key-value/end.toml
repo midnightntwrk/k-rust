@@ -65,10 +65,6 @@ value, so kk:t03-applied-rule-blocks's point is not met.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblb{}(Lblelem{}(\dv{SortKItem{}}("3"), \dv{SortKItem{}}("4")))''',
 ]

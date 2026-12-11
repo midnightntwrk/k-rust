@@ -55,8 +55,8 @@ the registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t788-ffi-world-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t788-ffi-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblfa{}(\dv{SortT{}}("f"))))']
-defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
