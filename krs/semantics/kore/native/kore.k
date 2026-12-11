@@ -1405,27 +1405,30 @@ module KORE-NATIVE
   // it. Three entries rule one: kk:t100-ctor-unit [ruling.kore] (4), kk:t35-set-concat-overlap
   // [ruling.kore] (4) and kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1). A held-open
   // sentence, no erratum, is left out the same way, by the id of the entry that holds it open:
-  // kk:t207-hook-result-sort [ruling.kore] (3)'s first form (rule t207-held-open-cell-set-idem).
+  // kk:t207-hook-result-sort [ruling.kore] (3)'s first form (rule t207-held-open-cell-set-idem) and
+  // its second (rule t207-held-open-other-sig-idem).
   // The shape test is one function, erratumOf. It reads an axiom's sort variables and its pattern,
   // never the axiom's attributes (each entry: "the sentence is the form"), and gives the id of the
   // entry whose form the sentence has, or "" where it has none, or ticketUnitUndeclared() where it
   // has t100's form only at symbols whose unit attributes name nothing ("t100 (4)'s condition on
   // c", below; errataCheck answers that ticket). Each entry's form is stated by its
   // own rules below, which cite it and state nothing beyond it. Variables are matched up to their
-  // renaming: a rule binds each by a K variable, so only which of them are the same is read.
+  // renaming: a rule binds each by a K variable, so only which of them are the same is read, and
+  // two element variables are the same exactly where they have one name and one sort
+  // (kk:t750-element-variable [ruling] (1); errVarsDistinct, below).
   // The filter is applied once, to the axioms of $MODULE's theory as their aliases expand them
   // (t100 (4), the owner's ruling of 2026-12-01, and each other form's entry likewise: t35 (4),
-  // t446 (1) and t207 (3)'s first form; judge and aliasRead, below), before they are
+  // t446 (1) and t207 (3)'s two forms; judge and aliasRead, below), before they are
   // sorted by kind, so every reader of <rules> and <stated> (the facts, the equation axioms, the
   // equalities, the sentences not read) reads one theory. The validity conditions still read the
   // whole text: an erratum is a sentence of a valid text. A sentence of another form stays in the
   // theory as written, a fact where section 3 reads one: a variant of t100's form with an
   // exchanged inner pair, or whose symbols are applied with sort arguments, t100's sentences at a
-  // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a sort that fails
-  // both t35's test and t207's first form (t207's second form, at a signature of its (7), is not
-  // read here: it stays, and a step that applies its f answers f's ticket), and t100's form with
-  // the axiom's sort parameters, axiom{R} (kk:t833-erratum-parametric-variant (3): no erratum, a
-  // fact; below).
+  // symbol carrying no unit{}(e{}()), the idempotency axiom under a premise or at a symbol hooked
+  // otherwise than SET.concat, and t100's form with the axiom's sort parameters, axiom{R}
+  // (kk:t833-erratum-parametric-variant (3): no erratum, a fact; below). The idempotency axiom at
+  // a symbol hooked SET.concat at (S, S) : S has one of three forms, apart and together covering
+  // every S: t35's, t207 (3)'s first and t207 (3)'s second (rule t207-held-open-other-sig-idem).
 
   syntax ErrCx    ::= errCx(Map, Map, List)         [symbol(errCx)]     // symbols, attributes, the cell declarations in scope
   syntax CellDecl ::= cellDecl(KoreSorts, KoreSort) [symbol(cellDecl)]  // a symbol declared with cell{}(): argument sorts, result sort
@@ -1453,7 +1456,7 @@ module KORE-NATIVE
                   `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) ) _:KoreAttrs)
     => t100Of(erratumMark(Sy, At, F) |M erratumMark(Sy, At, G))
     requires Vs ==K .KoreSortVars andBool (unitMark(Sy, At, F) |M unitMark(Sy, At, G)) =/=K markNone
-             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs))
+             andBool errVarsDistinct(Xs, .Set) andBool errVarsDistinct(Ys, errVarsOf(Xs))
   // kk:t100-ctor-unit [ruling.kore] (4)(b): axiom{} \implies{S}(\and{S}(c{}(X1, .., Xn), c{}(Y1, .., Yn)),
   // c{}(\and{S1}(X1, Y1), .., \and{Sn}(Xn, Yn))), each inner pair strictly in the order written
   // (orderedAnds), c carrying unit{}(e{}()) and of no shape of (2) (i) (erratumMark), the variables
@@ -1462,7 +1465,7 @@ module KORE-NATIVE
                   `kore'Patterns`(`kore'App`(F, .KoreSorts, Ys:KorePatterns), .KorePatterns)) ) , `kore'App`(F, .KoreSorts, Zs:KorePatterns) ) _:KoreAttrs)
     => t100Of(erratumMark(Sy, At, F))
     requires Vs ==K .KoreSortVars andBool unitMark(Sy, At, F) =/=K markNone
-             andBool distinctVars(Xs, .Set) andBool distinctVars(Ys, varNames(Xs)) andBool orderedAnds(Xs, Ys, Zs)
+             andBool errVarsDistinct(Xs, .Set) andBool errVarsDistinct(Ys, errVarsOf(Xs)) andBool orderedAnds(Xs, Ys, Zs)
   // t100 (4)'s parametric variant, (a)'s or (b)'s sentence but for the axiom's sort parameters
   // (axiom{R}, ..), is no erratum: kk:t833-erratum-parametric-variant (3) (settled) reads it as the
   // fact it states, t100 (4) fixing its form with no sort parameters and never extending it by
@@ -1499,6 +1502,29 @@ module KORE-NATIVE
     => "kk:t207-hook-result-sort"
     requires hookOf(At, F) ==String "SET.concat" andBool sigSSS(Sy, F, S) andBool domainSort(At, S, "SET.Set")
              andBool instanceSort(Sy, At, Cs, S) =/=K noSort
+  // kk:t207-hook-result-sort [ruling.kore] (3), its second form: the same shape, f declared with
+  // hook{}("SET.concat") at (S, S) : S, and S passing neither kk:t405-hook-attribute [ruling.kore]
+  // (2)'s test for SET.concat (t35's rule above) nor the first form's test (the rule above it). Such
+  // an S is a sort at which K's text does not state SET.concat, so f's signature is one of t207
+  // [ruling] (7). The requires clause is the complement of the two rules above, so the three forms
+  // are apart and together reach every sentence of the shape at a symbol hooked SET.concat at
+  // (S, S) : S, as t207 (3) says they do. It is held open under t207's name, and no reading adds it
+  // back: under hook-carries (the registry's decided default) and dedup the library operation's graph
+  // gives f(K, K) no value at a K holding an element, where the sentence states one, and under rest it
+  // is unstated (t207 (3): "under every reading it is out of the theory"). So the theory read leaves
+  // it out under every reading, as keptAxioms does with an id. Until LATENTERR (DEEPREVIEW K184) no
+  // rule gave it an id, and it stayed in the theory the entry leaves it out of. LATENTERR found no
+  // answer that tells the two apart: with f applied in the start the run answers KK-WAVE0-S2-HOOK (the
+  // gate, symGate) either way, and with f applied nowhere it gives the same finals either way (two
+  // probes, measured). Other places of f (a rule's left side, another symbol's equation) were not
+  // probed. So no control kills the rule's removal and no mutation names it.
+  rule [t207-held-open-other-sig-idem]: erratumOf(errCx(Sy, At, Cs), axiom { `kore'SortVars`(R:KoreId, .KoreSortVars) } \equals { S:KoreSort , R } (
+                  `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(K:KoreId, S), `kore'Patterns`(`kore'ElemVar`(K, S), .KorePatterns))) ,
+                  `kore'ElemVar`(K, S) ) _:KoreAttrs)
+    => "kk:t207-hook-result-sort"
+    requires hookOf(At, F) ==String "SET.concat" andBool sigSSS(Sy, F, S)
+             andBool notBool (c1Sym(Sy, At, F) andBool instanceSort(Sy, At, Cs, S) ==K noSort)
+             andBool notBool (domainSort(At, S, "SET.Set") andBool instanceSort(Sy, At, Cs, S) =/=K noSort)
   // kk:t446-cell-collection-nojunk-erratum [ruling.kore] (1): axiom{} \or{Y}(\exists{Y}(V:C, inj{C, Y}(V:C)),
   // \bottom{Y}()), up to renaming V, inj the symbol declared with sortInjection{}(), Y a cell
   // collection's sort and C its instance sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's
@@ -1520,6 +1546,28 @@ module KORE-NATIVE
                    `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ), Zs:KorePatterns))
     => A ==K X andBool B ==K Y andBool orderedAnds(Xs, Ys, Zs)
   rule orderedAnds(_, _, _) => false [owise]
+
+  // t100 (4)'s "its variables pairwise different element variables, matched up to their renaming":
+  // each Xi and Yj an element variable, no two of them one variable. Two occurrences are one
+  // variable exactly where they have one name and one sort (kk:t750-element-variable [ruling] (1);
+  // kk:t418-variable-binding (3): X:A and X:B, no binder around them, are two variables), so a
+  // variable is told by its name and its sort together (errVarKey), and a renaming may send X:A and
+  // X:B to two different names: \not(\and(c(X0:S, X1:S), d(X0:U))) is (4)(a)'s written form under
+  // the renaming X0:S, X1:S, X0:U to X1, X2, Y1. distinctVars (section 3, the facts), which tells a
+  // variable by its name alone, is not read here. Until LATENTERR (DEEPREVIEW K183) the two rules
+  // above read distinctVars, and such a sentence stayed in the theory where (4) leaves it out
+  // (mutation t100-erratum-vars-by-name).
+  syntax Bool  ::= errVarsDistinct(KorePatterns, Set) [function, total, symbol(errVarsDistinct)]   // the variables seen, by errVarKey
+  syntax Set   ::= errVarsOf(KorePatterns)            [function, total, symbol(errVarsOf)]
+  syntax KItem ::= errVarKey(KoreId, KoreSort)        [function, total, symbol(errVarKey)]
+  rule errVarsDistinct(.KorePatterns, _) => true
+  rule errVarsDistinct(`kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), Ps:KorePatterns), Seen:Set)
+    => notBool errVarKey(X, S) in Seen andBool errVarsDistinct(Ps, Seen |Set SetItem(errVarKey(X, S)))
+  rule errVarsDistinct(_, _) => false [owise]
+  rule errVarsOf(.KorePatterns) => .Set
+  rule errVarsOf(`kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), Ps:KorePatterns)) => SetItem(errVarKey(X, S)) |Set errVarsOf(Ps)
+  rule errVarsOf(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => errVarsOf(Ps) [owise]
+  rule [t100-erratum-var-key]: errVarKey(X:KoreId, S:KoreSort) => `kore'ElemVar`(X, S)
 
   // t100 (4)'s condition on c: an attribute unit{}(e{}()) on its declaration, e a symbol declared in
   // scope. A symbol's attributes are its symbol or hooked-symbol sentence's (symAttrs); a sort's
@@ -1575,10 +1623,11 @@ module KORE-NATIVE
   // unitSubKey before any sentence is left out (theoryHeld writes the step's own, over the axioms
   // kept). The two relations are one but where a sentence left out (an erratum, or a rewrite axiom
   // whose alias expansion stops) carries an attribute subsort{A, B}(), which no sentence of an
-  // erratum's form kompile writes carries. The shape test is t100 (2) (i)'s sufficient condition only
-  // (unitSplit): a shape of (i) it does not place there (a common subsort route, "the unit law" below)
-  // stays unitOther, and its sentences are still left out, a fact withheld where (4) keeps it, so a
-  // run reads less than the theory states and answers no value the theory denies (the sound side).
+  // erratum's form kompile writes carries. The shape test is (2) (i)'s own heading, no form of the
+  // law a well-sorted sentence (unitSplit, "the unit law" below), so every shape of (i) the test
+  // reads is voided here, the shape where operand and unit each fit some argument but only one and
+  // the same (c : S, W -> S with e : S) among them. Until LATENTERR (DEEPREVIEW K182) the test was
+  // (i)'s sufficient condition alone, and such a shape's sentences were left out where (4) keeps them.
   // Alternative (MUTATIONS.toml t100-erratum-any-shape): the
   // errata at a symbol carrying unit{}(e()) of any shape, t100 (4) before this ruling.
   syntax UnitMark ::= erratumMark(Map, Map, KoreSymbolId) [function, total, symbol(erratumMark)]   // symbols, attributes
@@ -1683,17 +1732,17 @@ module KORE-NATIVE
   //     constructor{}()'s facts (kk:t396-ctor-attribute-alone's pattern (c), narrowed to (ii)).
   //   - unitOther, (ii) and every shape kore.k does not place in (i): the point is open and no
   //     entry holds it (ticketUnitShape, native/TICKETS.toml); c is a law cell.
-  // The test (unitSplit, rule [t100-unit-shape-no-form]) is t100 (2) (i)'s own sufficient condition:
-  // c declared with no sort parameters and exactly one unit attribute unit{}(e{}()), and no
-  // argument sort of c is, or is above, c's result sort (for the operand), or none is, or is above,
-  // e's result sort (for the unit), e declared with no sort parameters and no argument. An argument
-  // of sort A takes a pattern of A or, through inj, of a sort below A, read in the closed subsort
-  // relation (subBelow, section 18) of the theory's axioms, rules among them, as convCtx reads it
-  // (unitSubKey, written at theoryHeld). Where that relation is not in the attribute map the shape
-  // stays unitOther. A shape where each of operand and unit fits some argument but no form is well
-  // sorted (c : S, W -> S with e : S, W unrelated to S, the two at one argument only) is of (i) too,
-  // but this test does not place it: it stays unitOther, a ticket where t100 holds the point (the
-  // sound side).
+  // The test (unitSplit, rule [t100-unit-shape-no-form]) is t100 (2) (i)'s heading: c declared with
+  // no sort parameters and some unit attribute naming a declared symbol, and at none of those
+  // attributes two different argument places of c, one taking the operand (a pattern of c's result
+  // sort) and the other the unit (a pattern of e's result sort) (unitFormSorted). The entry's
+  // "no argument sort of c is, or is above, c's result sort, or none is, or is above, the unit's
+  // sort" is a case of it. An argument of sort A takes a pattern of A or, through inj, of a sort below
+  // A, read in the closed subsort relation (subBelow, section 18) of the theory's axioms, rules among
+  // them, as convCtx reads it (unitSubKey, written at theoryHeld). Where that relation is not in the
+  // attribute map the shape stays unitOther. At three or more argument places the law's form, c
+  // applied with the unit at one and the operand at another, leaves a third place the entry gives
+  // nothing at; such a shape stays unitOther where two places fit, a ticket (the sound side).
   // Where the step reads it. A constructor application's value (evUnit, section 7): c(V, e()) is V
   // and c(e(), V) is V, the arguments evaluated first, so every term the step reaches holds no
   // application of c with an argument e(). At a function symbol the equations do not read the law
@@ -1763,11 +1812,43 @@ module KORE-NATIVE
   syntax MaybeSort ::= unitSortOf(KItem) [function, total, symbol(unitSortOf)]   // e's entry
   syntax Set ::= unitSubOf(List) [function, total, symbol(unitSubOf)]   // the axioms of the scope, Held items
   syntax KItem ::= "unitSubKey" [symbol(unitSubKey)]
-  rule [t100-unit-shape-no-form]: unitSplit(unitOther, Sy, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _),
-              ListItem(`kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))), Rel:Set)
+  rule [t100-unit-shape-no-form]: unitSplit(unitOther, Sy, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Us:List, Rel:Set)
     => unitVoid
-    requires notBool (unitArgFits(As, someSort(R), Rel) andBool unitArgFits(As, unitSortOf(Sy:Map [ E ] orDefault E), Rel))
+    requires Us =/=K .List andBool notBool unitFormSorted(Sy, As, R, Us, Rel)
   rule unitSplit(U, _, _, _, _) => U [owise]
+  // Whether some form of the law is a well-sorted sentence, at some unit attribute of Us: t100 (2)'s
+  // "a unit law equates c applied with its unit at one argument to the operand at another", so two
+  // different argument places, one taking the operand (a pattern of c's result sort) and the other
+  // the unit (unitTwoPlaces). The two may not share one place, so c : S, W -> S with e : S, W
+  // neither S nor above S, is of (i): c(K:S, e()) puts e at W, c(e(), K:S) puts K at W, and neither
+  // is well sorted. At fewer than two arguments no two places exist. Each unit attribute is read on
+  // its own, and (i) is where none of them has a well-sorted form. Its unit's sort is read from
+  // unit{}(e{}()) with e declared with no sort parameter and no argument (unitSortOf); at another
+  // attribute (an argument that is no such application, or e declared otherwise) it is not read and
+  // fits every place, so it decides nothing and only the operand's place and a second place are read.
+  // Until LATENTERR (DEEPREVIEW K182, K017's residue) the test was (i)'s sufficient condition alone,
+  // the operand and the unit each fitting some argument, possibly the same one, at exactly one unit
+  // attribute (mutation t100-unit-form-one-place).
+  syntax Bool ::= unitFormSorted(Map, KoreSorts, KoreSort, List, Set)  [function, total, symbol(unitFormSorted)]   // symbols, c's argument sorts, its result sort, its named unit attributes, the closed subsort relation
+                | unitTwoPlaces(KoreSorts, MaybeSort, MaybeSort, Set) [function, total, symbol(unitTwoPlaces)]  // c's argument sorts, the operand's sort, the unit's
+                | unitPlace(KoreSort, MaybeSort, Set)                  [function, total, symbol(unitPlace)]
+                | unitSomePlace(KoreSorts, MaybeSort, Set)             [function, total, symbol(unitSomePlace)]
+  syntax MaybeSort ::= unitAttrSort(Map, KItem) [function, total, symbol(unitAttrSort)]   // symbols, a unit attribute
+  rule unitFormSorted(_, _, _, .List, _) => false
+  rule unitFormSorted(Sy:Map, As:KoreSorts, R:KoreSort, ListItem(U:KItem) Us:List, Rel:Set)
+    => unitTwoPlaces(As, someSort(R), unitAttrSort(Sy, U), Rel) orBool unitFormSorted(Sy, As, R, Us, Rel)
+  rule unitAttrSort(Sy, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))
+    => unitSortOf(Sy:Map [ E ] orDefault E)
+  rule unitAttrSort(_, _) => noSort [owise]
+  rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:Set)
+    => (unitPlace(A, O, Rel) andBool unitSomePlace(As, U, Rel))
+       orBool (unitPlace(A, U, Rel) andBool unitSomePlace(As, O, Rel))
+       orBool unitTwoPlaces(As, O, U, Rel)
+  rule unitTwoPlaces(.KoreSorts, _, _, _) => false
+  rule unitPlace(A:KoreSort, someSort(S:KoreSort), Rel:Set) => A ==K S orBool subBelow(S, A) in Rel
+  rule unitPlace(_, noSort, _) => true
+  rule unitSomePlace(`kore'Sorts`(A:KoreSort, As:KoreSorts), X:MaybeSort, Rel:Set) => unitPlace(A, X, Rel) orBool unitSomePlace(As, X, Rel)
+  rule unitSomePlace(.KoreSorts, _, _) => false
   // Some argument sort is S or above S. A unit whose sort is not read (noSort: e declared with
   // sort parameters or arguments, or by no symbol sentence) fits, so it decides nothing.
   rule unitArgFits(`kore'Sorts`(A:KoreSort, As:KoreSorts), someSort(S:KoreSort), Rel)
@@ -17522,7 +17603,8 @@ module KORE-NATIVE
   // Set's idempotency sentence at the library's Set sort is no sentence of the theory
   // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), nor at a Set cell
   // collection's sort, where it is held open (kk:t207-hook-result-sort [ruling.kore] (3), rule
-  // t207-held-open-cell-set-idem, section 3): neither reaches here.
+  // t207-held-open-cell-set-idem, section 3), nor at a signature of t207 [ruling] (7), held open by
+  // (3)'s second form (rule t207-held-open-other-sig-idem): none reaches here.
   // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
   syntax Map ::= ccKeep(Map, Map, Map)                       [function, total, symbol(ccKeep)]   // f |-> its eqn List, attributes, symbols
                | ccKeepKeys(Map, Map, Map, List)             [function, total, symbol(ccKeepKeys)]

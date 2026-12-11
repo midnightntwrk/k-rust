@@ -219,10 +219,18 @@ pub enum HeldOpen {
     /// with `hook{}("SET.concat")` at `(S, S) : S`, `S` declared with `hook{}("SET.Set")` and
     /// passing kk:t405-hook-attribute [ruling.kore] (5)'s reader's test of a cell collection's
     /// sort. Whether K's text states it is t207 (5)'s open point: under dedup it holds, under
-    /// hook-carries it is false, under rest unstated. (3)'s second form, the same sentence at a
-    /// signature of t207's (7) (S passing neither t405 (2)'s test for `SET.concat` nor the first
-    /// form's), is held open by t207 too and is not read here yet.
+    /// hook-carries it is false, under rest unstated.
     T207CellSetIdempotence,
+    /// kk:t207-hook-result-sort [ruling.kore] (3), its second form: the same sentence at a
+    /// signature of t207's [ruling] (7), `S` passing neither kk:t405-hook-attribute
+    /// [ruling.kore] (2)'s test for `SET.concat` ([`Erratum::T35`]'s form) nor the first form's
+    /// test. K's text does not state `SET.concat` at such an `S`. Under hook-carries and dedup the
+    /// library operation's graph gives `f(K, K)` no value at a `K` holding an element, where the
+    /// sentence states one, and under rest the sentence is unstated: "under every reading it is
+    /// out of the theory" (t207 (3)), and no reading adds it back. The three forms are apart, and
+    /// together they reach every sentence of the shape at a symbol hooked `SET.concat`. Until
+    /// LATENTERR (DEEPREVIEW K184) no form named it, and it stayed in the theory.
+    T207OtherSignatureIdempotence,
 }
 
 impl HeldOpen {
@@ -230,22 +238,31 @@ impl HeldOpen {
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
-            Self::T207CellSetIdempotence => "kk:t207-hook-result-sort",
+            Self::T207CellSetIdempotence | Self::T207OtherSignatureIdempotence => {
+                "kk:t207-hook-result-sort"
+            }
         }
     }
 }
 
 /// The held-open sentence `sentence` of `declarations`' definition is, if it is one, read as its
 /// aliases expand it as the errata are (t207 (3): "as kk:t100-ctor-unit [ruling.kore] (4) reads
-/// its own form"). A sentence of this form matches no erratum ([`Erratum::T35`]'s form leaves the
-/// cell collection's sort out), so a reader that holds out the errata and this holds out each
-/// sentence once. kore.k reads it at its rule `t207-held-open-cell-set-idem`.
+/// its own form"). A sentence of either form matches no erratum ([`Erratum::T35`]'s form leaves
+/// both sorts out), so a reader that holds out the errata and these holds out each sentence once.
+/// kore.k reads them at its rules `t207-held-open-cell-set-idem` and
+/// `t207-held-open-other-sig-idem`.
 #[must_use]
 pub fn held_open(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<HeldOpen> {
+    let definition = declarations.definition;
     let name = set_concatenation_idempotency(declarations, sentence)?;
-    cell_collection_parts(declarations.definition, name)
+    if cell_collection_parts(definition, name)
         .is_some_and(|parts| parts.hook == CellCollectionHook::Set && parts.passes())
-        .then_some(HeldOpen::T207CellSetIdempotence)
+    {
+        return Some(HeldOpen::T207CellSetIdempotence);
+    }
+    // The complement of the first form's test and [`Erratum::T35`]'s.
+    let t35 = library_set_sort(definition, name) && !cell_collection_sort(definition, name);
+    (!t35).then_some(HeldOpen::T207OtherSignatureIdempotence)
 }
 
 /// The name of the result sort `S` of `f` when `sentence` is [`Erratum::T35`]'s form in everything
@@ -708,13 +725,22 @@ fn applied_to_variables(pattern: &Pattern) -> Option<(&Symbol, Vec<&Variable>)> 
     Some((symbol, variables))
 }
 
-/// Whether no two of `variables` share a name. Two variables of one name and different sorts
-/// are different KORE variables; the form writes different names, so they are not the form.
+/// Whether no two of `variables` are one variable. Two occurrences are one variable exactly where
+/// they have one name and one sort (kk:t750-element-variable [ruling] (1); kk:t418-variable-binding
+/// (3): `X:A` and `X:B`, no binder around them, are two variables). The form is matched up to the
+/// renaming of its variables (t100 [ruling.kore] (4)), and a renaming may send `X:A` and `X:B` to
+/// two different names, so a name written at two sorts is two of the form's pairwise different
+/// variables. Until LATENTERR (DEEPREVIEW K183) the test was by name alone, and such a sentence
+/// stayed in the theory where (4) leaves it out.
 fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool {
-    let mut names = std::collections::BTreeSet::new();
-    variables
-        .into_iter()
-        .all(|variable| names.insert(&variable.name))
+    let mut seen: Vec<&Variable> = Vec::new();
+    variables.into_iter().all(|variable| {
+        let new = !seen
+            .iter()
+            .any(|other| other.name == variable.name && other.sort == variable.sort);
+        seen.push(variable);
+        new
+    })
 }
 
 /// Whether `symbol`'s one declaration, without sort parameters, carries `unit{}(e())` with `e`
@@ -726,8 +752,9 @@ fn pairwise_different<'a>(variables: impl Iterator<Item = &'a Variable>) -> bool
 /// model of the K text"): at a (2) (i) shape no form of the law is a well-sorted sentence, the
 /// attribute states nothing, and the no-confusion axioms kompile writes contradict nothing, so
 /// they stand as the facts they state (k-rust-a8's ruling of 2026-12-11, BOUNDALIAS2: t100 (4)'s
-/// errata apply only at (2)'s form and (2) (ii) shapes). The shape is told by (i)'s sufficient
-/// condition, as kore.k's `t100-unit-shape-no-form` tells it ([`unit_shape`]). An `e` declared
+/// errata apply only at (2)'s form and (2) (ii) shapes). The shape is told by (i)'s heading, no
+/// form of the law a well-sorted sentence, as kore.k's `t100-unit-shape-no-form` tells it
+/// ([`unit_shape`]). An `e` declared
 /// nowhere is a (2) (i) shape too (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing
 /// K005 of BOUNDALIAS): no sentence applies an undeclared symbol, so no form of the law can be
 /// written, and such a unit marks nothing at (4).
