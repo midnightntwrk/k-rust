@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c6293-k224e-hooked-total-facts-free-over-make
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6293-K224E-HOOKED-TOTAL-FACTS-FREE-OVER-MAKE"
+argument = '''
+Lane K224E (DEEPREVIEW V-K224D, its probe p1t, the twin): native/controls/c6291-k224e-hooked-oneway-
+collapse-over-make's text with mk's one-way sentence dropped, and size at L -> N by hook LIST.size,
+function{}(), functional{}() and total{}(), with its one-value sentence. The one rewrite axiom is
+go => d(c(mk(0, k(0)))), and the start is go.
+The value. mk(0, k(0)) is the empty list, one element of L in every model (kk:t356-list-off-range
+[ruling.kore] (1), kk:t405-hook-attribute [ruling.kore] (2)). The model of the free part is a model
+of every sentence: N the integers, L the finite sequences over KItem, el, mk and size their hooks'
+operations (el and size one-valued at every argument by their hooks, so their one-value sentences and
+functional{}() / total{}() hold there), and KItem, T and U the free terms of k, g, c, a, go and d over
+those, each one-valued, one-to-one and apart from the others. There c(the empty list) is no a.
+The end. go's rule applies at go, and d(c(mk(0, k(0)))) is its one successor; no rule applies there
+(go is apart from every d-term; kk:t06-final-configuration). The end holds the empty list, which no
+term of the text's symbols writes (no symbol is hooked LIST.unit or LIST.concat; c5901's argument,
+and mk(0, k(0)) is the application whose value it is, not a writing of it apart from mk, as at
+native/controls/c3660-ffifree-t778-free-unwritable): unwritable at sort SortL{} and t356's part (1)
+(../SCHEMA.md 2.3), after one step.
+What this control tells. One-value facts at LIST.element and LIST.size, by sentence and by attribute,
+are set aside: those hooks give one value at every argument by themselves (kore.k section 7,
+keptHookOne). The refusal at c6291 rests on mk's one-way sentence alone.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }

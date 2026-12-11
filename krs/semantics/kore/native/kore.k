@@ -14726,6 +14726,7 @@ module KORE-NATIVE
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
        andBool keptDeclared(cxSy(Cx), F)
        andBool notBool keptBears(cxSy(Cx), keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), F), cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
+       andBool notBool keptHookAttrs(cxAt(Cx), cxSy(Cx), symIds(cxAt(Cx)), keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
   // K224C (DEEPREVIEW V-K224B, V-K224C; k-rust-a8's ruling of 2026-12-12): the sentences that may
   // make F(V1, .., ε, .., Vn) another term's element. The end holds ε only where no model makes
@@ -14742,10 +14743,24 @@ module KORE-NATIVE
   //       - an apartness \not(\and(G(..), H(..)));
   //       - a one-way sentence.
   //     Also set aside is a no-junk sentence \or{S}(..), at any sort, that lists every source of S's
-  //     elements (keptNjWhole, K224D below). The
-  //     facts hold together in the free term model: each symbol is interpreted as the term
+  //     elements (keptNjWhole, K224D below). Each is set aside only where no symbol it applies
+  //     carries hook{}(..), or it is a one-value sentence at hooks that give one value by themselves
+  //     (keptHookFree, K224E below). These sentences hold together in a model of the free part: each
+  //     hooked sort is its hook's carrier and each hooked symbol its hook's operation; each plain
+  //     sort is the terms of the unhooked symbols over those carriers, with a fresh base element
+  //     where the sort has no ground term (carriers are not empty); each unhooked symbol is the term
   //     constructor, one-valued and one-to-one, with distinct heads apart. There F(.., ε, ..) is a
   //     term no other term equals.
+  //   - K224E (DEEPREVIEW V-K224D, K224D-A; k-rust-a8's ruling of 2026-12-12): that argument covers
+  //     the unhooked symbols only. A hooked symbol is interpreted by its hook, not as a free
+  //     constructor, so a fact about it need not hold in that model: LIST.make's one-way sentence,
+  //     beside mk(0, x) the empty list at every x (kk:t405-hook-attribute [ruling.kore] (2)), makes
+  //     KItem one element. So a fact form, or a whole no-junk sentence, that applies a hooked symbol
+  //     bears where its sorts meet C, unless it is a one-value sentence whose hooked symbols each
+  //     have one value by their hook alone (keptHookOne: t405 (2) states it already). An attribute
+  //     at a hooked symbol whose sorts meet C states a fact too (keptHookAttrs): injective{}()
+  //     (kk:t493-injective-attribute-alone) or constructor{}() always bears; functional{}(),
+  //     total{}() or a non-function symbol's default one value bears unless keptHookOne holds.
   //   - K224D (k-rust-a8's rulings of 2026-12-12 on K224C's caveat): a no-junk sentence holds in that
   //     model only where every element of S there is a listed generator's term. Where it is, the
   //     sentence holds there jointly with the facts, whether or not it lists F or S is F's sort, so
@@ -14812,6 +14827,18 @@ module KORE-NATIVE
                 | isTopSen(KorePattern)                                 [function, total, symbol(isTopSen)]
                 | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
                 | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
+                | keptAsideBy(Bool, Bool, Map, Map, KorePattern)        [function, total, symbol(keptAsideBy)]    // a fact form, a whole no-junk sentence, attributes, symbols, the sentence
+                | keptHookFree(Map, Map, List, Bool)                    [function, total, symbol(keptHookFree)]   // attributes, symbols, the symbols it applies, a one-value sentence
+                | keptHookFreeBy(Bool, Map, Map, List, Bool)            [function, total, symbol(keptHookFreeBy)]
+                | keptHookFact(Map, Map, KoreSymbolId, Bool)            [function, total, symbol(keptHookFact)]   // attributes, symbols, G, the fact a one value only
+                | keptHookOne(Map, Map, KoreSymbolId)                   [function, total, symbol(keptHookOne)]    // symbols, attributes, G
+                | keptHookOneRow(String)                                [function, total, symbol(keptHookOneRow)]
+                | keptOneValSen(KorePattern)                            [function, total, symbol(keptOneValSen)]
+                | keptHookAttrs(Map, Map, List, Set)                    [function, total, symbol(keptHookAttrs)]  // attributes, symbols, symIds left, the component
+                | keptHookAttrsBy(Bool, Map, Map, List, Set)            [function, total, symbol(keptHookAttrsBy)]
+                | keptHookAttrBy(Bool, Bool)                            [function, total, symbol(keptHookAttrBy)]
+                | keptHookStates(Map, Map, KoreSymbolId)                [function, total, symbol(keptHookStates)]
+                | keptHookMeets(KItem, Set)                             [function, total, symbol(keptHookMeets)]
   syntax List ::= keptSenPats(List)                                     [function, total, symbol(keptSenPats)]
                 | keptPatSorts(Map, KorePattern)                        [function, total, symbol(keptPatSorts)]   // symbols, the sentence: its sorts with no sort variable
                 | keptPatSortsAll(Map, List)                            [function, total, symbol(keptPatSortsAll)]
@@ -14843,7 +14870,7 @@ module KORE-NATIVE
   rule keptBearsBy(true, _, _, _, _, _) => true
   rule keptBearsBy(false, Sy, Ws, L, F:KoreSymbolId, Ts) => keptBears(Sy, Ws, L, F, Ts)
   rule [k224c-kept-fact-aside]: keptForm(Ws, P:KorePattern, _:KoreSymbolId)
-    => factOf(noFacts(), P) =/=K noFacts() orBool isTopSen(P) orBool P in Ws
+    => isTopSen(P) orBool P in Ws
   // K224D: the no-junk sentences of the scope, at any sort, that list every source of their sort's
   // elements (keptNjWhole; k-rust-a8's ruling of 2026-12-12: listing F is not required). The scope's
   // sentences and the step terms are walked for an injection into S once per no-junk sentence, at an
@@ -14851,12 +14878,65 @@ module KORE-NATIVE
   rule keptWhole(At, Sy, Us, F:KoreSymbolId) => keptWholeIn(At, Sy, keptSenPats(Us) stepTermsIn(At), keptSenPats(Us), F)
   rule keptWholeIn(_, _, _, .List, _) => .List
   rule keptWholeIn(At, Sy, Ps, ListItem(P:KorePattern) L, F:KoreSymbolId)
-    => keptWholeAdd(keptWholeOne(njAt(P), At, Sy, Ps, P), P, keptWholeIn(At, Sy, Ps, L, F))
+    => keptWholeAdd(keptAsideBy(factOf(noFacts(), P) =/=K noFacts(), keptWholeOne(njAt(P), At, Sy, Ps, P), At, Sy, P), P, keptWholeIn(At, Sy, Ps, L, F))
   rule keptWholeIn(At, Sy, Ps, ListItem(_) L, F:KoreSymbolId) => keptWholeIn(At, Sy, Ps, L, F) [owise]
   rule keptWholeOne(false, _, _, _, _) => false
   rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)
   rule keptWholeAdd(true, P:KorePattern, Ws) => ListItem(P) Ws
   rule keptWholeAdd(false, _, Ws) => Ws
+  // K224E (DEEPREVIEW V-K224D, K224D-A; k-rust-a8's ruling of 2026-12-12): a fact form or a complete
+  // no-junk sentence is set aside only where every symbol it applies is free in the model the set-aside
+  // class is argued in (keptHookFree): no symbol of it carries hook{}(..), or the sentence is a
+  // one-value sentence and each hooked symbol it applies is one-valued by its hook alone (keptHookOne).
+  // A hooked symbol is interpreted by its hook, not as a term constructor: LIST.make's one-way sentence,
+  // beside mk(0, x) the empty list at every x (kk:t405-hook-attribute [ruling.kore] (2),
+  // kk:t356-list-off-range (1)), makes KItem one element, and a set-aside one-way projection then carries
+  // the collapse to F(.., ε, ..) (control native/controls/c6291-k224e-hooked-oneway-collapse-over-make).
+  // The two Bools are computed before they are joined (keptAsideBy), as in the scan.
+  rule keptAsideBy(false, false, _, _, _) => false
+  rule keptAsideBy(_, _, At, Sy, P:KorePattern) => keptHookFree(At, Sy, symsList(P), keptOneValSen(P)) [owise]
+  rule keptHookFree(_, _, .List, _) => true
+  rule keptHookFree(At, Sy, ListItem(G:KoreSymbolId) L, O:Bool) => keptHookFreeBy(keptHookFact(At, Sy, G, O), At, Sy, L, O)
+  rule keptHookFree(At, Sy, ListItem(_) L, O:Bool) => keptHookFree(At, Sy, L, O) [owise]
+  rule keptHookFreeBy(true, _, _, _, _) => false
+  rule keptHookFreeBy(false, At, Sy, L, O:Bool) => keptHookFree(At, Sy, L, O)
+  // Whether a fact at G is no fact of the model: G carries a hook, and the fact is more than a one value
+  // (O false: one way, apart, a constructor's or an injective symbol's), or a one value at a hook that does
+  // not give one by itself. Both the sentence path (keptHookFree) and the attribute path (keptHookAttrs)
+  // read this one rule.
+  rule [k224e-kept-hook-fact]: keptHookFact(At, Sy, G:KoreSymbolId, O:Bool)
+    => hookOf(At, G) =/=String "" andBool notBool (O andBool keptHookOne(Sy, At, G))
+  // The hooks whose symbol has exactly one value at every argument tuple of its carrier, at the library's
+  // signature (c1Sig over cSigOf, kk:t405-hook-attribute [ruling.kore] (2)'s test): K's text states the
+  // hook's value at every tuple there, and t405 (2) holds G(v1, .., vn) = w, one element, at each, so a
+  // one-value sentence or functional{}() / total{}() at G states nothing the hook does not. LIST.element:
+  // ListItem(v), one list at every v; LIST.size: the length of every list, one Int (domains.md:1039, as
+  // hbList reads it). Any other hook is not listed and its one-value fact bears (floor loss, accepted).
+  rule keptHookOne(Sy, At, G:KoreSymbolId) => keptHookOneRow(hookOf(At, G)) andBool c1Sig(Sy, At, Sy:Map [ G ] orDefault G, cSigOf(hookOf(At, G)))
+  rule keptHookOneRow("LIST.element") => true
+  rule keptHookOneRow("LIST.size") => true
+  rule keptHookOneRow(_) => false [owise]
+  rule keptOneValSen(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                       \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) ) )) => true
+  rule keptOneValSen(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                       \equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) , `kore'ElemVar`(V, S) ) )) => true
+  rule keptOneValSen(_) => false [owise]
+  // The facts an attribute states at a hooked symbol whose declared sorts meet the component (or that is
+  // parametric, whose instances may be at any sort): injective{}() (kk:t493-injective-attribute-alone) and
+  // constructor{}() state one way (and apartness), more than any hook here gives, so they bear;
+  // functional{}(), total{}() and a non-function symbol's default one value (kk:t400-ctor-functional) bear
+  // unless the hook gives the one value itself (keptHookOne).
+  rule keptHookAttrs(_, _, .List, _) => false
+  rule keptHookAttrs(At, Sy, ListItem(G:KoreSymbolId) L, Ts) => keptHookAttrsBy(keptHookAttrBy(keptHookStates(At, Sy, G), keptHookMeets(Sy:Map [ G ] orDefault G, Ts)), At, Sy, L, Ts)
+  rule keptHookAttrs(At, Sy, ListItem(_) L, Ts) => keptHookAttrs(At, Sy, L, Ts) [owise]
+  rule keptHookAttrsBy(true, _, _, _, _) => true
+  rule keptHookAttrsBy(false, At, Sy, L, Ts) => keptHookAttrs(At, Sy, L, Ts)
+  rule keptHookAttrBy(A:Bool, B:Bool) => A andBool B
+  rule keptHookStates(At, Sy, G:KoreSymbolId)
+    => (keptHookFact(At, Sy, G, false) andBool (symHas(At, G, #token("injective", "KoreId")) orBool symHas(At, G, #token("constructor", "KoreId"))))
+       orBool (keptHookFact(At, Sy, G, true) andBool (symHas(At, G, #token("functional", "KoreId")) orBool symHas(At, G, #token("total", "KoreId")) orBool notBool fnAttr(At, G)))
+  rule keptHookMeets(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Ts) => keptMeets(keptGroundIn(sortList(As) ListItem(R)), Ts)
+  rule keptHookMeets(_, _) => true [owise]
   rule [k224d-kept-nojunk-whole]: keptNjWhole(At, Sy, Ps, \or { S:KoreSort } ( Ds:KorePatterns ))
     => njNoOther(At, Sy, S, njGens(Ds), symIds(At))
        andBool finPlainSort(At, S) andBool notBool keptHasBelow(writtenPairs(At), S)

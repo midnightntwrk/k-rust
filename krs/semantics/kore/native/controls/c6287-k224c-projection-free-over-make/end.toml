@@ -4,14 +4,19 @@
 # it from this file.
 module = "C6287-K224C-PROJECTION-FREE-OVER-MAKE"
 argument = '''
-Lane K224C (DEEPREVIEW V-K224C, K224C-A's twin): c6286's text without \equals(X:SortQ{}, q()). The
-start is c(mk(0, k(0))), and no rewrite axiom is written.
-The value and the end. Every sentence of the text is a one-value or one-way fact. They hold together
-in the model whose T, Q and KItem are the free terms over c, a, h, q and k at the elements of L and N,
-where c(mk(0, k(0))) is c at the empty list, apart from a and from c at every list the signature
-writes. So Fin = {c(mk(0, k(0)))} holds the empty list, which only the start's mk(0, k(0)) writes, as
-in c5901: the end unwritable at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3), on c5901's
-basis.
+Lane K224C (DEEPREVIEW V-K224C, K224C-A's twin): c6286's text without \equals(X:SortQ{}, q()), and
+(K224E, a8's ruling on Q62 (a): a zero-step start's end is the start as written) with a state sort U:
+go at U and d at T -> U, each with its one-value sentence, go apart from every d-term, and the one
+rewrite axiom go => d(c(mk(0, k(0)))). The start is go.
+The value and the end. Every sentence of the text but the rewrite axiom is a one-value, one-way or
+apartness fact. They hold together in the model of the free part: L and N their hooks' carriers, el
+and mk their hooks' operations (el one-valued by LIST.element itself), and U, T, Q and KItem the free
+terms over go, d, c, a, h, q and k, where c(mk(0, k(0))) is c at the empty list, apart from a and from
+c at every list the signature writes. go's rule applies at go, and d(c(mk(0, k(0)))) is its one
+successor, final (go is apart from every d-term; kk:t06-final-configuration). So the end holds the
+empty list, which no term of the text's symbols writes (mk(0, k(0)) is the application whose value it
+is, as at native/controls/c3660-ffifree-t778-free-unwritable): unwritable at sort SortL{} and t356's
+part (1) (../SCHEMA.md 2.3), on c5901's basis, after one step.
 What this control tells. The component test refuses no fact form: c, h and k's facts are set aside,
 and kore.k keeps unwritable without X = q.
 '''

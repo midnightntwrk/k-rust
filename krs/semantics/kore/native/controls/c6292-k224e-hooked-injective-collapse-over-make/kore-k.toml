@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6292-k224e-hooked-injective-collapse-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224E (DEEPREVIEW V-K224D, K224D-A, its probe p2 in the attribute form; k-rust-a8's ruling of
+#   2026-12-12): native/controls/c6291-k224e-hooked-oneway-collapse-over-make's text with mk's one-way
+#   sentence dropped and injective{}() on mk instead. mk is a function symbol (function{}()) with no
+#   anywhere{}(), so what injective{}() states there is kk:t801-injective-function-symbol's point (p2's
+#   size carries it too, and its collapse needs el one-to-one, which no ruling found states at a LIST
+#   sort with no unit or concatenation declared; mk's needs only t356 (1) and t405 (2)).
+#   The value under injectivity-unless-equated (t801's decided default, rule 5) and under injective-word:
+#   mk is one way. mk(0, v) is one element w, the empty list, at every v (kk:t356-list-off-range
+#   [ruling.kore] (1), kk:t405-hook-attribute [ruling.kore] (2)), so at x, y in KItem mk(0, x) /\ mk(0, y)
+#   is {w}, not empty, and one way gives x = y: KItem has one element. Then, as at c6291, g's one-way
+#   sentence gives c(w) = a, and the end is {d(a)}; c6291's model is a model here.
+#   Under unique-output injective{}() states one value and no one way. Then the model of the free part
+#   (hook carriers, free unhooked constructors) is a model, c(w) is no a, and the end holds the empty list
+#   of L, unwritable. The readings part the end, so the strict end is open on t801.
+#   What this control tells. An attribute at a hooked symbol whose sorts meet c's component states a fact
+#   the hook may not have (kore.k section 7, keptHookAttrs, rule [k224e-kept-hook-fact]). The mutation
+#   k224e-kept-hook-fact-unread sets it aside and answers unwritable(SortL{}, kk:t356-list-off-range (1)),
+#   which meets neither the default end nor the open strict end.
+
+[inputs]
+DEF = { "$file" = "c6292-k224e-hooked-injective-collapse-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6292-K224E-HOOKED-INJECTIVE-COLLAPSE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

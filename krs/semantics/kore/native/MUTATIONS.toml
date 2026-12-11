@@ -10936,6 +10936,14 @@ misunderstanding = '''K224D (kore.k section 7, keptWhole, rule [k224d-kept-nojun
   replace = '''  rule keptWholeOne(true, _, _, _, _) => true'''
 
 [[mutation]]
+id = "k224e-kept-hook-fact-unread"
+misunderstanding = '''K224E (kore.k section 7, keptHookFree and keptHookAttrs, rule [k224e-kept-hook-fact]; DEEPREVIEW V-K224D, K224D-A; k-rust-a8's ruling of 2026-12-12): every fact form (one value, apartness, one way) and every attribute fact holds in the free term model, where each symbol is the term constructor, so such facts are set aside by form whatever symbol they are about. Against the hooks: a hooked symbol is interpreted by its hook, not as a free constructor. LIST.make gives mk(0, v) the empty list at every v (kk:t356-list-off-range [ruling.kore] (1), kk:t405-hook-attribute [ruling.kore] (2)), so mk's one-way sentence makes KItem one element, and g's one-way sentence at T -> KItem then gives c(mk(0, k(0))) = a. The edit reads no hooked symbol as other than free, on the sentence path and the attribute path alike. Killed by native/controls/c6291-k224e-hooked-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))); also distinguished at native/controls/c6292-k224e-hooked-injective-collapse-over-make (injective{}() at mk; strict end open on kk:t801-injective-function-symbol, default end {d(a)}).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => hookOf(At, G) =/=String "" andBool notBool (O andBool keptHookOne(Sy, At, G))'''
+  replace = '''    => false andBool hookOf(At, G) =/=String "" andBool notBool (O andBool keptHookOne(Sy, At, G))'''
+
+[[mutation]]
 id = "k224c-unwritable-items-unread"
 misunderstanding = '''K224C (kore.k section 12, unwrHeld, rule [k224c-unwritable-items-hold]; DEEPREVIEW V-K224B, K224B-F): a collection writer's unwritable end holds whatever the items it was computed from denote. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): an item k(D) at a held \dv D (kk:t405-hook-attribute (11)) may denote nothing, and then range(el(k(D)), 1, 0) and the end denote nothing, which holds no value of L. The edit drops the items' facts. Killed by native/controls/c6282-k224c-range-held-element (end: the start as written; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
