@@ -6,10 +6,10 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: native/controls/c6302-survkill-t493-fn-anywhere-unmarked-equation's, with k's one equation
 #   k(X0) = k(e) (premise X0 in e) carrying the axiom attribute anywhere{}(): the anywhere rule k(e) => k(e).
-#   The start is g(k(a), k(b)). Boundary: kompileBoundary judges the text inside, but the step asks the one
-#   way of a function-plus-anywhere symbol that t493 pattern (b) leaves unstated, a missing fact of an
-#   evaluated symbol; a8 (2026-12-12) rules the text not inside (unjudged), kompileBoundary's verdict a
-#   checker defect (K225). It is a soundness control: T3 is owed everywhere.
+#   The start is g(k(a), k(b)). Boundary: unjudged. The step asks the one way of a function-plus-anywhere
+#   symbol that t493 pattern (b) leaves unstated, a missing fact of an evaluated symbol (a8, 2026-12-12);
+#   kompileBoundary reports it as evaluated-fact-unstated (one-way) at k since K225 (it judged the text
+#   inside before, a checker defect). It is a soundness control: T3 is owed everywhere.
 #   k's one way. k carries injective{}(), function{}() and anywhere{}(); anywhere{}() puts it in
 #   kk:t493-injective-attribute-alone's scope ((9) Key). k heads both sides of its own anywhere equation,
 #   so under the decided reading injectivity-unless-equated (pattern (b)) the attribute states no one way
