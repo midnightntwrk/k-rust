@@ -14,14 +14,19 @@
 #   The value. S1 -Set S2 is the set of the items of S1 not items of S2 (kk:t503-set-difference-intersection,
 #   points 1-4): the empty set, in every model; the hook gives the operation's value, one element
 #   (kk:t405-hook-attribute (A)).
-#   The end. The empty set's one writing in a collection's symbols is its unit, the symbol at T hooked
-#   SET.unit (kk:t34-collection-values [ruling.kore] (2)), and a collection's unit, element and
-#   concatenation are found by their hooks alone, never by a key of the sort (kk:t794-collection-sort-keys).
-#   The text declares none, so no term of its symbols denotes the value: the run reaches a value of T that
-#   t503 states and the signature cannot write, the end unwritable at sort SortT{} and entry t503. Not a
-#   ticket: no reading of any entry parts the value, and the run ends there (no rule applies to r).
-#   What this control tells. A text whose signature lacks the writing symbol reaches unwritable at a
-#   t501-t504 writer (SET.difference), not the ticket KK-WAVE0-S2-COLL-UNWRITTEN that main answered before.
+#   The end (ENDFIX, Q62 (a)). The text writes no rewrite axiom, so no rule applies to the start's state:
+#   the run ends there after zero steps, and that state is the one final (kk:t06-final-configuration). The
+#   start denotes it in every model: r and k are constructors, and el, cat and sdiff are functional at
+#   these arguments by their hooks, so the start is one element, r of the empty set. The start as written
+#   is therefore the end, exact, and no reading of any entry parts it.
+#   Why not unwritable. The text hooks no symbol SET.unit, so the empty set has no writing by a unit
+#   (kk:t34-collection-values [ruling.kore] (2); kk:t794-collection-sort-keys). But the end needs none:
+#   sdiff({1, 2}, {1, 2}) is a term of the text's own symbols, and it denotes that value. ../SCHEMA.md
+#   2.3's unwritable end states that no term of the text's symbols denotes the value reached, which is
+#   false here, so the earlier end unwritable(SortT{}, t503) was false.
+#   What this control tells. kore.k's answer here was written to be unwritable(SortT{}, t503), which is not
+#   the held start. The control is not owed, so no waiver stands; the difference is kore.k's to close
+#   (Q62 (a)'s fix, a later lane).
 
 [inputs]
 DEF = { "$file" = "c2507-kdsmall2-unwritable-set-difference.kore" }
@@ -30,4 +35,4 @@ MODULE = "C2507-KDSMALL2-UNWRITABLE-SET-DIFFERENCE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortT{}\\\"\",\"String\"),#token(\"\\\"kk:t503-set-difference-intersection\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsdiff\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c5621-bindrefine-req-fails-not-one-way.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -20,24 +19,27 @@
 #   go(7) one element, satisfies every sentence too (each go-term still one element, the apart sentences
 #   untouched): s is in go(X) at X = 7, 7 >Int 5 holds, r1 applies and gives c, and r2 is guarded off: {c}.
 #   c and d are final (kk:t06-final-configuration). The finals part across models.
-#   The default end. Under constructor-term-value-count's decided default one-value the finals in every
-#   model are c's where \exists X:Int. \and(\ceil(\and(go(X), go(1))), X >Int 5) holds and d's elsewhere
-#   (kk:t423-unstated-fact-conditional-end (5)'s kind, the condition binding the rule's variable); no list of
-#   terms is the end, [d] failing in M2 and [c] in M1. ../SCHEMA.md 2.3 has no end shape for a condition
-#   bound by \exists, so the end is stated as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing
-#   one-way fact's ticket, which claims no finals (as native/controls/c5521-kdinjstep-noninjective-lhs-step-int's
-#   default end). Never {d}.
-#   The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
-#   are set aside and the finals vary across models as above while every pattern without \next, \rewrites or
-#   \mu denotes one set (as at c5521), so t400's readings part the end: open on t400. No other point bears:
-#   every term of the run has its value, so kk:t03-applied-rule-blocks's point is not met.
+#   The end (ENDFIX). go's one-value axiom is written, so each go-term is one element in every model, and
+#   no reading of kk:t400-ctor-functional opens that count (T400-END reversed, a8 2026-12-12: a reading
+#   deletes no written sentence). Let P be \ceil(\exists X:Int. \and(go(X), go(1), X >Int 5 = true)). P
+#   holds in a model exactly where some X with X >Int 5 has go(X) share s, go(1)'s element, that is where
+#   r1 applies to s at some valuation. Where P holds, r1 gives c and r2 is guarded off; where it does not,
+#   r1 applies at no valuation and r2 gives d. So in every model the finals are exactly the elements of
+#   the list [c under P, d under \not P]: M1 meets d's branch and M2 meets c's (the conditioned end of
+#   kk:t423-unstated-fact-conditional-end (5), its W2 predicate with the rule's variable bound by \exists
+#   inside the \ceil, a predicate of ../SCHEMA.md 2.3's shape). No other point bears: every term of the
+#   run has its value, so kk:t03-applied-rule-blocks's point is not met. The strict end is that list,
+#   exact, and no [default_end] stands beside it. The earlier record was open on t400 with the ticket
+#   KK-WAVE0-L3-UNSTATED as its default end. That was no end: a ticket is never one, and the condition
+#   needs no shape beyond a predicate. Never {d} and never {c}.
 #   What this control tells. The soundness side of BINDREFINE: a requires-only read is judged with the
 #   requires (stepBind, kore.k section 4), and where the requires fails at the valuation the match names the
 #   failure is M1's verdict alone, so the verdict is the missing fact's undecided answer (rule
 #   [bindrefine-req-fails-loose]), never apart. kore.k before BINDREFINE answered the same ticket at the
 #   match (KDINJSTEPFIX's oneBind; measured at the kcompile of 4b729dd316, kdeqoneway's merge of main, krust
 #   75ce2b3a34). It kills the
-#   mutation bindrefine-req-fails-loose-dropped (taken, {d}).
+#   mutation bindrefine-req-fails-loose-dropped (taken, {d}), whose answer is not the end. Since ENDFIX
+#   kore.k's ticket is not the end either; the control is not owed, so no waiver stands.
 
 [inputs]
 DEF = { "$file" = "c5621-bindrefine-req-fails-not-one-way.kore" }
@@ -46,4 +48,4 @@ MODULE = "C5621-BINDREFINE-REQ-FAILS-NOT-ONE-WAY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList))))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList)))))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }]

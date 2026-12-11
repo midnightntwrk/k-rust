@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 755.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 757.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -274,6 +274,7 @@ programs = [
   "native/controls/c248-collslice-list-hook-eq/kore-k.toml",
   "native/controls/c249-collslice-list-step/kore-k.toml",
   "native/controls/c250-collslice-list-step-build/kore-k.toml",
+  "native/controls/c2507-kdsmall2-unwritable-set-difference/kore-k.toml",
   "native/controls/c2508-kdsmall2-t794-unit-by-hook/kore-k.toml",
   "native/controls/c2518-floatzero-t814-zero-beside-number/kore-k.toml",
   "native/controls/c2519-floatzero-t814-one-zero-twice/kore-k.toml",
@@ -633,6 +634,7 @@ programs = [
   "native/controls/c5873-strictsweep3-t143-floor-infinity-held/kore-k.toml",
   "native/controls/c5874-strictsweep3-t537-above-range-held/kore-k.toml",
   "native/controls/c5884-t419-alias-left-sort-params-held/kore-k.toml",
+  "native/controls/c5901-krules-t356-make-in-range-unwritable/kore-k.toml",
   "native/controls/c5902-krules-t770-unclosed-function-value/kore-k.toml",
   "native/controls/c5905-krules2-t207-world-off-sort-none/kore-k.toml",
   "native/controls/c5906-krules2-t13-walked-link-one-value/kore-k.toml",

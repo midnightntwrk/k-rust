@@ -21,23 +21,24 @@ premise false there) of c5551's argument satisfy every sentence of this theory, 
 element in M1 and to e(1)'s in M2: the finals differ across models. Read unrestricted, e2 would state
 f(s) = 0 beside e1's f(s) = 1 in M2, which would leave M2 out and make {e(0)} the end; t12's ruling
 gives the restricted reading, and no reading of an unsettled entry gives the other.
-The default end. As c5551's: the finals are e(f(c(0)))'s elements, 1 exactly where some X >Int 0 has
-c(X) share c(0)'s element and 0 elsewhere; no list of terms is the end, [e(0)] failing in M2; stated
-as the interim unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which claims no
-finals. Never {e(0)}.
-The strict end. As c5551's: open on kk:t400-ctor-functional, whose readings part the end. No other
-point bears (f has a value at c(0)'s element in every model).
+The end (ENDFIX). As c5551's, whose theory this is: with P the predicate
+\ceil(\exists X:N. \and(c(X), c(0), X >Int 0 = true)), the list [e(0) under \not P, e(1) under P],
+the same in every model (c's one-value axiom is written, so no reading of kk:t400-ctor-functional
+opens c's count; T400-END reversed). No other point bears (f has a value at c(0)'s element in every
+model). The strict end is that list, exact, and no [default_end] stands beside it. The earlier record
+was open on t400 with the ticket KK-WAVE0-L3-UNSTATED as its default end, and a ticket is never an
+end. Never {e(0)} and never {e(1)}.
 What this control tells. The wrong value {e(0)}, which kore.k at main (181c250614) answered here, comes
 from judging e1's premise at the one valuation X = 0 the match of c(X) against c(0)'s element names,
 and so trying e2 at 60, without asking c's one-way fact. Since EQONEWAY kore.k answers the ticket
 (kore.k section 7, "A premise judged at one valuation where others may hold": e1's failed premise reads
 X, bound below c, which no fact makes one way; the walk stops at the number 50). It kills the mutation
-eqoneway-loose-fails-dropped (e1 fails, e2 applies at 60: {e(0)}).
+eqoneway-loose-fails-dropped (e1 fails, e2 applies at 60: {e(0)}), whose answer is not the end. Since ENDFIX kore.k's ticket is not the end
+either; the control is not owed, so no waiver stands.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"0\")), \\not{SortS{}}(\\ceil{SortS{}, SortS{}}(\\exists{SortS{}}(X:SortN{}, \\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(\\dv{SortN{}}(\"0\")), \\equals{SortB{}, SortS{}}(Lblgt{}(X:SortN{}, \\dv{SortN{}}(\"0\")), \\dv{SortB{}}(\"true\")))))))",
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"1\")), \\ceil{SortS{}, SortS{}}(\\exists{SortS{}}(X:SortN{}, \\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(\\dv{SortN{}}(\"0\")), \\equals{SortB{}, SortS{}}(Lblgt{}(X:SortN{}, \\dv{SortN{}}(\"0\")), \\dv{SortB{}}(\"true\"))))))",
+]

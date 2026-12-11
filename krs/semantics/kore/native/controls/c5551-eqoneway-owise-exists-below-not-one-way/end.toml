@@ -27,29 +27,31 @@ premise, so f(s) = 1; e2's premise fails at s (its \exists holds at X = 5), so e
 at every other argument M2 is M1. M2 satisfies every sentence. So go steps to e(0)'s element in M1 and to
 e(1)'s in M2, two elements an apart axiom does not part but the hook's integers do (0 and 1 are two
 integers, e one element each): the finals differ across models. Every e-term is final.
-The default end. Under constructor-term-value-count's decided default one-value the finals in every
-model are the elements of e(f(c(0))), whose value is 1 exactly where some X >Int 0 has c(X) and c(0)
-share their element, and 0 elsewhere; no list of terms is the end, [e(0)] failing in M2. ../SCHEMA.md 2.3
-has no end shape for a final conditioned on c's one-way fact, so the end is stated as the interim
-unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which claims no finals (as
-native/controls/c5521-kdinjstep-noninjective-lhs-step-int's interim). Never {e(0)}.
-The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
-are set aside and the finals vary across models while every pattern without \next, \rewrites or \mu
-denotes one set (as at native/controls/c742-resid-kept-by-step), so t400's readings part the end: open
-on t400. No other point bears: f has a value at s in every model (e1's or e2's), so kk:t13-fn-no-equation
-and kk:t03-applied-rule-blocks's points are not met.
+The end (ENDFIX). c's one-value axiom is written, so each c-term is one element in every model, and no
+reading of kk:t400-ctor-functional opens that count (T400-END reversed, a8 2026-12-12: a reading
+deletes no written sentence). Let P be \ceil(\exists X:N. \and(c(X), c(0), X >Int 0 = true)). P holds
+in a model exactly where some X >Int 0 has c(X) share s, c(0)'s element, that is where e1 states
+f(s) = 1; where P does not hold, e2's restricted premise holds and f(s) = 0. So in every model the
+finals are exactly the elements of the list [e(0) under \not P, e(1) under P]: M1 meets e(0)'s branch
+and M2 meets e(1)'s (the conditioned end of kk:t423-unstated-fact-conditional-end (5), the condition
+binding e1's variable by \exists inside the \ceil, a predicate of ../SCHEMA.md 2.3's shape). No other
+point bears: f has a value at s in every model (e1's or e2's), so kk:t13-fn-no-equation and
+kk:t03-applied-rule-blocks's points are not met. The strict end is that list, exact, and no
+[default_end] stands beside it. The earlier record was open on t400 with the ticket
+KK-WAVE0-L3-UNSTATED as its default end. That was no end: a ticket is never one, and the condition
+needs no shape beyond a predicate. Never {e(0)} and never {e(1)}.
 What this control tells. The wrong value {e(0)}, which kore.k at main (181c250614) answered here, comes
 from judging e1's premise, and e2's \exists, at the one valuation X = 0 the match of c(X) against s
 names, without asking c's one-way fact. Since EQONEWAY kore.k answers the ticket (kore.k section 7,
 "A premise judged at one valuation where others may hold": X, which X >Int 0 reads, is bound below c,
 which no fact makes one way, so e1's failed premise is the missing fact's undecided answer, and the walk
 stops at the number 50 before e2 is tried). It kills the mutation eqoneway-loose-fails-dropped (e1 fails,
-e2 applies: {e(0)}).
+e2 applies: {e(0)}), whose answer is not the end. Since ENDFIX kore.k's ticket is not the end either;
+the control is not owed, so no waiver stands.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"0\")), \\not{SortS{}}(\\ceil{SortS{}, SortS{}}(\\exists{SortS{}}(X:SortN{}, \\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(\\dv{SortN{}}(\"0\")), \\equals{SortB{}, SortS{}}(Lblgt{}(X:SortN{}, \\dv{SortN{}}(\"0\")), \\dv{SortB{}}(\"true\")))))))",
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"1\")), \\ceil{SortS{}, SortS{}}(\\exists{SortS{}}(X:SortN{}, \\and{SortS{}}(Lblc{}(X:SortN{}), Lblc{}(\\dv{SortN{}}(\"0\")), \\equals{SortB{}, SortS{}}(Lblgt{}(X:SortN{}, \\dv{SortN{}}(\"0\")), \\dv{SortB{}}(\"true\"))))))",
+]

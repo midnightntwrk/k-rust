@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 638 (p3 337, ticket-value 301).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 642 (p3 337, ticket-value 305).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -553,13 +553,17 @@ programs = [
   { program = "native/controls/c5541-kdmemprobe2-nojunk-var-result-ctor-unlisted-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5542-varguard-var-result-ctor-no-nojunk-final/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5546-kdnbfnmem-t396nj-fn-member-arg-generator-apart-nomodel/kore-k.toml", why = "p3" },
+  { program = "native/controls/c5550-eqoneway-prio-premise-below-not-one-way/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5551-eqoneway-owise-exists-below-not-one-way/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5560-varprobe-ctor-equated-cycle-conditioned/kore-k.toml", why = "p3" },
   { program = "native/controls/c5561-varprobe-member-written-apart-cycle-conditioned/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5562-varprobe-unit-law-var-ctor-apart-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5563-varprobe-inj-target-anywhere-var-ctor-conditioned/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5570-varfix-ctor-comm-equated-cycle-conditioned/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5590-eqtwice-args-twice-below-not-one-way/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5620-bindrefine-req-holds-after-empty/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c5620-bindrefine-req-holds-after-empty/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c5621-bindrefine-req-fails-not-one-way/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5622-bindrefine-req-holds-not-one-way/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel/kore-k.toml", why = "p3" },
   { program = "native/controls/c5670-p3cut4-gen-self-in-exists/kore-k.toml", why = "ticket-value" },

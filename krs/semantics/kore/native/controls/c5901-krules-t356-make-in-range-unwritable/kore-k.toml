@@ -15,18 +15,22 @@
 #   kk:t356-list-off-range [ruling.kore] (1), its makeList bullet). The sentence describes a list at every
 #   n >= 0: its open points, (3) to (6), are the negative lengths alone. At n = 0 the list has no element:
 #   the empty list, one element of L in every model.
-#   The end. The empty list's writings in a collection's symbols are its unit, the symbol at L hooked
-#   LIST.unit, and a concatenation of no items, which needs one (kk:t34-collection-values [ruling.kore]
-#   (2)); a collection's unit, element and concatenation are found by their hooks alone, never by a key of
-#   the sort (kk:t794-collection-sort-keys). The text hooks neither, and el's terms each hold one item, so
-#   no term of the text's symbols denotes the value: the run reaches a value of L that t356 (1) states and
-#   the signature cannot write, the end unwritable at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3,
-#   unwritable, its part written "kk:t356-list-off-range (1)"). Not a ticket: no reading of any entry parts
-#   the value, and the run ends there (no rule applies to r).
-#   What this control tells. LIST.make within its range is a t356 writer as LIST.range within the list is
-#   (kore.k section 12's unwrAt): kore.k answered the ticket KK-WAVE0-S2-LIST-UNWRITTEN here before KRULES,
-#   and the mutation t356-list-make-in-range-ticket restores that answer. This control tells it apart and
-#   counts toward no kill: the mutant's unsupported end is declared incomplete, never different (FLOW.toml).
+#   The end (ENDFIX, Q62 (a), as at native/controls/c2507-kdsmall2-unwritable-set-difference). No rewrite
+#   axiom is written, so no rule applies to the start's state: the run ends there after zero steps, and
+#   that state is the one final (kk:t06-final-configuration). The start denotes it in every model: r and k
+#   are constructors, and mk(0, k(0)) is one element of L by t356 (1), so the start is one element, r of
+#   the empty list. The start as written is therefore the end, exact, and no reading of any entry parts it
+#   (t356's open points, (3) to (6), are the negative lengths alone).
+#   Why not unwritable. The text hooks neither LIST.unit nor LIST.concat, so the empty list has no writing
+#   by a unit or an empty concatenation (kk:t34-collection-values [ruling.kore] (2);
+#   kk:t794-collection-sort-keys). But the end needs none: mk(0, k(0)) is a term of the text's own symbols,
+#   and it denotes that value. ../SCHEMA.md 2.3's unwritable end states that no term of the text's symbols
+#   denotes the value reached, which is false here, so the earlier end unwritable(SortL{}, t356 (1)) was
+#   false.
+#   What this control tells. kore.k's rule t356-list-make-in-range-unwritable was written to answer
+#   unwritable here, which is not the held start, and the mutation t356-list-make-in-range-ticket restores
+#   the ticket KK-WAVE0-S2-LIST-UNWRITTEN. Neither answer is this end. The control is not owed, so no waiver
+#   stands; the difference is kore.k's to close (Q62 (a)'s fix, a later lane).
 
 [inputs]
 DEF = { "$file" = "c5901-krules-t356-make-in-range-unwritable.kore" }
@@ -35,4 +39,4 @@ MODULE = "C5901-KRULES-T356-MAKE-IN-RANGE-UNWRITABLE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortL{}\\\"\",\"String\"),#token(\"\\\"kk:t356-list-off-range (1)\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
