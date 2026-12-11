@@ -2735,6 +2735,162 @@ pub(crate) enum RuleCondition {
     Indeterminate(ConditionIndeterminacy),
 }
 
+thread_local! {
+    /// The equation a tie check is trying as a sibling ([`TieSibling`]) and the application it
+    /// is tried at, until its own `requires` there is first decided.
+    static TIE_SIBLING: std::cell::RefCell<Option<(Box<str>, Term)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The mark of a tie check's speculative attempt of a sibling equation (`scan::note_tie`): while
+/// it is open, the first `requires` of that equation [`evaluate_equation_condition`] decides at
+/// the tie's application, the sibling's own, may be refuted by one of its conjuncts
+/// ([`refuted_by_a_conjunct`]). Taken at that first decision, so no other evaluation of the
+/// equation (at another application, inside the sibling's right-hand side or later in the run)
+/// is touched; restored on every exit.
+pub(super) struct TieSibling(Option<(Box<str>, Term)>);
+
+impl TieSibling {
+    /// Open the mark of the sibling `rule_id`, tried at `application`.
+    pub(super) fn enter(rule_id: &str, application: &Term) -> Self {
+        Self(
+            TIE_SIBLING.with_borrow_mut(|slot| slot.replace((rule_id.into(), application.clone()))),
+        )
+    }
+
+    /// Whether `rule_id`'s decision at `anchor` is the marked sibling's; the mark is taken where
+    /// it is. Out of line: only the flag is part of the decision's frame
+    /// (`tests::recursion_stack`).
+    #[inline(never)]
+    fn take(rule_id: &str, anchor: &Term) -> bool {
+        TIE_SIBLING.with_borrow_mut(|slot| {
+            let marked = slot
+                .as_ref()
+                .is_some_and(|(marked, application)| &**marked == rule_id && application == anchor);
+            if marked {
+                *slot = None;
+            }
+            marked
+        })
+    }
+}
+
+impl Drop for TieSibling {
+    fn drop(&mut self) {
+        let outer = self.0.take();
+        TIE_SIBLING.with_borrow_mut(|slot| *slot = outer);
+    }
+}
+
+/// Whether a tie check's sibling `requires` is refuted by one of its top-level conjuncts, decided
+/// alone in written order (KPERF, a8 2026-12-11).
+///
+/// The argument. A `requires` written `c1 andBool ... andBool cn` is the predicate
+/// `\equals(c1 andBool ... andBool cn, true)`. Where some `ci` is `false`, the conjunction is
+/// `false` or `\bottom` (BOOL's `andBool` is `false` wherever an operand is `false` and defined;
+/// an undefined operand leaves no element), and never `true`, so the predicate holds in no model
+/// and the sibling's instance does not apply, whatever the other conjuncts are. A tie check
+/// (`scan::note_tie`, kk:t836-written-facts-no-denotation (a)) reads only whether the sibling
+/// applied, with which value: a sibling refuted here states no value, as one refuted by the whole
+/// `requires` does, so no tie verdict changes. Each conjunct `ci` is decided as the whole
+/// `requires` is ([`decide_equation_condition`]): simplified under the same known predicates,
+/// binding definedness, options, solver and re-entry key `(rule_id, anchor)`
+/// ([`simplify_rule_predicates`]), then decided ([`decide_rule_condition`]), so a conjunct shown
+/// refuted is refuted under every assumption the whole decision makes.
+///
+/// What changes is only the work: the conjuncts after the first refuted one are not evaluated,
+/// nor are their readings taken or their facts noted. The readings taken are those of the
+/// conjuncts evaluated, the refuting one and the ones before it: a conservative over-report of
+/// the refutation's basis, which is the refuting conjunct's readings alone (a8's ruling (i),
+/// 2026-12-11; the interim it allows).
+///
+/// Nothing is decided early, and the whole `requires` is decided as before, where the `requires`
+/// has fewer than two top-level conjuncts (nothing to save), where a conjunct before a refuted
+/// one has a variable, or where a conjunct's simplification fails. A stop is returned.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn refuted_by_a_conjunct(
+    definition: &BackendDefinition,
+    rule: &RuleAttributes,
+    rule_variables: &BTreeSet<Variable>,
+    anchor: &Term,
+    requires: &crate::condition::InstantiatedCondition,
+    matched: &crate::condition::MatchedEquation,
+    known_predicates: &[Predicate],
+    options: SimplificationOptions,
+    active_conditions: &ActiveConditions,
+    solver: &dyn SmtSolver,
+) -> SimplifyResult<bool> {
+    let conjuncts = written_conjuncts(definition, requires.as_written());
+    if conjuncts.len() < 2 {
+        return Ok(false);
+    }
+    let definedness_known = known_with_bindings(known_predicates, matched);
+    let definedness_known = definedness_known.as_deref().unwrap_or(known_predicates);
+    let rule_id = rule.unique_id.as_str();
+    for (conjunct, truth) in &conjuncts {
+        if !conjunct.attributes().variables.is_empty() {
+            return Ok(false);
+        }
+        let conjunct = Predicate::Equals(conjunct.clone(), truth.clone());
+        let simplified = match simplify_rule_predicates(
+            definition,
+            (rule_id, anchor),
+            std::slice::from_ref(&conjunct),
+            definedness_known,
+            options,
+            active_conditions,
+            solver,
+        ) {
+            Ok(simplified) => simplified,
+            Err(Unwind::Stop(stop)) => return Err(Unwind::Stop(stop)),
+            Err(Unwind::Fail(_)) => return Ok(false),
+        };
+        match decide_rule_condition(rule, &simplified, rule_variables, known_predicates, solver) {
+            Ok(RuleCondition::Refuted) => return Ok(true),
+            Ok(_) => {}
+            Err(Unwind::Stop(stop)) => return Err(Unwind::Stop(stop)),
+            Err(Unwind::Fail(_)) => return Ok(false),
+        }
+    }
+    Ok(false)
+}
+
+/// The top-level conjuncts of a `requires` instance `predicates`, in written order: of each
+/// predicate `\equals(c, true)` (either side), the operands of `c`'s nested `andBool`s (hook
+/// `BOOL.and`), each with that `true`. Other predicates are left out.
+fn written_conjuncts(
+    definition: &BackendDefinition,
+    predicates: &[Predicate],
+) -> Vec<(Term, Term)> {
+    fn operands(term: &Term, truth: &Term, out: &mut Vec<(Term, Term)>) {
+        if let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+            && arguments.len() == 2
+            && symbol.attributes.hook.as_deref() == Some("BOOL.and")
+        {
+            operands(&arguments[0], truth, out);
+            operands(&arguments[1], truth, out);
+            return;
+        }
+        out.push((term.clone(), truth.clone()));
+    }
+    let mut conjuncts = Vec::new();
+    for predicate in predicates {
+        match predicate {
+            Predicate::Equals(left, right) if bool_value(definition, right) == Some(true) => {
+                operands(left, right, &mut conjuncts);
+            }
+            Predicate::Equals(left, right) if bool_value(definition, left) == Some(true) => {
+                operands(right, left, &mut conjuncts);
+            }
+            _ => {}
+        }
+    }
+    conjuncts
+}
+
 /// The verdict on an equation instance's `requires`.
 #[must_use]
 enum EquationCondition {
@@ -2808,6 +2964,9 @@ fn evaluate_equation_condition(
     } else {
         None
     };
+    // Taken before the memo is probed, so that the mark is spent on the sibling's own
+    // `requires` however its verdict is reached ([`TieSibling`]).
+    let tie_sibling = anchor.is_some_and(|anchor| TieSibling::take(rule_id, anchor));
     let scope = ConditionMemo::enter(solver);
     let solver = scope.solver();
     let pending = match condition_memo_probe(
@@ -2830,6 +2989,10 @@ fn evaluate_equation_condition(
         }
         ControlFlow::Continue(pending) => pending,
     };
+    // A tie check's sibling's own verdict is not kept in the memo of verdicts: one refuted by a
+    // conjunct ([`refuted_by_a_conjunct`]) did less work than the whole `requires` takes, which
+    // a verdict served to work that is no tie attempt would replay.
+    let pending = pending.filter(|_| !tie_sibling);
     let collected = diagnostic::collecting();
     let facts_from = crate::path_facts::marker();
     let answered_from = crate::open_point::answered();
@@ -2848,6 +3011,7 @@ fn evaluate_equation_condition(
         anchor,
         requires,
         matched,
+        tie_sibling,
         known_predicates,
         options,
         active_conditions,
@@ -3908,12 +4072,30 @@ fn decide_equation_condition(
     anchor: Option<&Term>,
     requires: crate::condition::InstantiatedCondition,
     matched: crate::condition::MatchedEquation,
+    tie_sibling: bool,
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
+    if let Some(anchor) = anchor
+        && tie_sibling
+        && refuted_by_a_conjunct(
+            definition,
+            rule,
+            rule_variables,
+            anchor,
+            &requires,
+            &matched,
+            known_predicates,
+            options,
+            active_conditions,
+            solver,
+        )?
+    {
+        return Ok(EquationCondition::Refuted);
+    }
     let definedness_known = known_with_bindings(known_predicates, &matched);
     let definedness_known = definedness_known.as_deref().unwrap_or(known_predicates);
     let predicates = if let Some(anchor) = anchor {

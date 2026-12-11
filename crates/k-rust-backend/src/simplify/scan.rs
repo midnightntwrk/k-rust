@@ -258,7 +258,12 @@ fn note_tie(
                 crate::coverage::collect_tie(|| {
                     let other_facts_before = crate::path_facts::marker();
                     let other_answered_before = crate::open_point::answered();
-                    let outcome = attempt(other);
+                    // The sibling's own `requires` may be refuted by one of its conjuncts alone
+                    // (`super::refuted_by_a_conjunct`): this check reads only whether it applies.
+                    let outcome = {
+                        let _sibling = super::TieSibling::enter(&other.attributes.unique_id, term);
+                        attempt(other)
+                    };
                     let non_refuted = !matches!(
                         outcome,
                         Ok(EquationAttempt::NotApplicable(_) | EquationAttempt::ContextDependent)
@@ -2206,6 +2211,8 @@ module MAIN
     [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
   hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
     [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
+  hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.and"), smt-hook{{}}("and")]
 {first}{second}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
   axiom{{}} \rewrites{{SortS{{}}}} (Lble1{{}}(Y:SortInt{{}}), Lble2{{}}({g0})) []
   axiom{{}} \rewrites{{SortS{{}}}} (Lble2{{}}(Y:SortInt{{}}), Lble3{{}}({g0})) []
@@ -2295,6 +2302,176 @@ endmodule []
         );
         assert_eq!(leaves(&reading), leaves(&unkept));
         assert!(reading.contradicted_claims.is_empty());
+    }
+
+    /// The run `d => e1(g(0))` of a definition whose function `g` has two equations of one
+    /// priority group: `first`, which applies at g(0), and `sibling`, which the tie check then
+    /// tries (`note_tie`). Each is `(argument, requires, value)`: g's argument in the left-hand
+    /// side (a variable `X` or a literal), the `requires` as a KORE Bool term, and the value.
+    /// With the number of sibling attempts made.
+    fn one_tie(
+        first: (&str, &str, i64),
+        sibling: (&str, &str, i64),
+    ) -> (crate::rewrite::ExecutionResult, usize) {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use crate::definition::BackendDefinition;
+
+        let equation = |(argument, requires, value): (&str, &str, i64)| {
+            format!(
+                "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\equals{{SortBool{{}}, R}} ({requires}, \
+                 \\dv{{SortBool{{}}}}(\"true\")), \\and{{R}} (\\in{{SortInt{{}}, R}} \
+                 (X0:SortInt{{}}, {argument}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} \
+                 (Lblg{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} (\\dv{{SortInt{{}}}}(\"{value}\"), \
+                 \\top{{SortInt{{}}}} ()))) []\n"
+            )
+        };
+        let g0 = r#"Lblg{}(\dv{SortInt{}}("0"))"#;
+        let source = format!(
+            r#"[]
+module MAIN
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble1{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+  hooked-symbol gtInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.gt"), smt-hook{{}}(">")]
+  hooked-symbol divInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+    [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
+  hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
+  hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.and"), smt-hook{{}}("and")]
+{first}{second}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
+endmodule []
+"#,
+            first = equation(first),
+            second = equation(sibling),
+        );
+        let definition =
+            BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
+        let start = definition
+            .internalize_term(&parse_pattern("Lbld{}()").unwrap(), &[])
+            .unwrap();
+        let before = super::SIBLING_ATTEMPTS.get();
+        let result = crate::rewrite::execute_with_solver(
+            &definition,
+            crate::rewrite::Pattern {
+                term: start,
+                constraints: Vec::new(),
+            },
+            crate::rewrite::ExecutionOptions {
+                reading_mode: crate::open_point::ReadingMode::Default,
+                ..crate::rewrite::ExecutionOptions::default()
+            },
+            &crate::smt::NoSolver,
+        );
+        (result, super::SIBLING_ATTEMPTS.get() - before)
+    }
+
+    /// `orBool(X ==Int 0, 1 /Int X >Int 0)` at X = 0: `true`, where the skipped right operand is
+    /// `\bottom` strictly, so deciding it takes a short-circuit reading (as in
+    /// [`a_sibling_that_did_not_apply_is_not_tried_again`]): a conjunct whose evaluation shows.
+    const READS_AT_ZERO: &str = r#"orBool{}(eqInt{}(X:SortInt{}, \dv{SortInt{}}("0")), gtInt{}(divInt{}(\dv{SortInt{}}("1"), X:SortInt{}), \dv{SortInt{}}("0")))"#;
+
+    /// The value of the run's one leaf, `e1(v)`.
+    fn leaf_value(result: &crate::rewrite::ExecutionResult) -> String {
+        assert_eq!(result.leaves.len(), 1);
+        format!("{:?}", result.leaves[0].pattern.term)
+    }
+
+    /// KPERF option 1, the shape of kore.k's `headGuard`: the equation that applied at g(0) has
+    /// the literal 0 in its left-hand side, and its sibling `g(X) => 1 requires X =/=Int 0
+    /// andBool C` is refuted at X = 0 by its first conjunct. `false andBool C` is never `true`,
+    /// so the sibling applies nowhere here whatever C is, and its second conjunct is not decided:
+    /// the run takes none of the reading C would take, and records no tie, the value of g(0)
+    /// being the first equation's.
+    #[test]
+    fn a_tie_sibling_refuted_by_its_first_conjunct_decides_no_other() {
+        let first_false = format!(
+            r#"andBool{{}}(neInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")), {READS_AT_ZERO})"#
+        );
+        let (result, attempts) = one_tie(
+            (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortBool{}}("true")"#, 0),
+            ("X:SortInt{}", &first_false, 1),
+        );
+        assert_eq!(attempts, 1, "the tie check tries the sibling once");
+        assert!(result.contradicted_claims.is_empty());
+        assert!(
+            result.short_circuit_readings.is_empty(),
+            "the conjunct after the refuting one is not decided: {:?}",
+            result.short_circuit_readings
+        );
+        // The same sibling with its conjuncts the other way round: the reading's conjunct comes
+        // first and is decided (it is `true`), so its reading is taken, the interim's prefix.
+        let reading_first = format!(
+            r#"andBool{{}}({READS_AT_ZERO}, neInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")))"#
+        );
+        let (prefix, _) = one_tie(
+            (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortBool{}}("true")"#, 0),
+            ("X:SortInt{}", &reading_first, 1),
+        );
+        assert!(prefix.contradicted_claims.is_empty());
+        assert!(
+            !prefix.short_circuit_readings.is_empty(),
+            "a conjunct decided before the refuting one keeps its reading"
+        );
+        assert_eq!(leaf_value(&result), leaf_value(&prefix));
+        // Met three times, the attempt refuted by a conjunct is kept by the sibling memo
+        // (`SiblingMemo`) and served at the other two meetings as made: the run is that of the
+        // memo off, where each meeting decides the conjunct again.
+        for shape in [&first_false, &reading_first] {
+            let (kept, served) = three_meetings(shape, true);
+            let (unkept, made) = three_meetings(shape, false);
+            assert_eq!(served, 1);
+            assert_eq!(made, 3);
+            assert_eq!(kept.short_circuit_readings, unkept.short_circuit_readings);
+            assert!(kept.contradicted_claims.is_empty());
+            assert!(unkept.contradicted_claims.is_empty());
+        }
+    }
+
+    /// A sibling whose `requires` is one top-level conjunct is decided whole, as before KPERF:
+    /// an `andBool` under an `orBool` is not split, so the refuted shape of
+    /// [`a_tie_sibling_refuted_by_its_first_conjunct_decides_no_other`] written as `C orBool C`
+    /// takes the reading its second operand's evaluation takes.
+    #[test]
+    fn a_tie_sibling_with_one_conjunct_is_decided_whole() {
+        let single = format!(
+            r#"andBool{{}}(neInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")), {READS_AT_ZERO})"#
+        );
+        let whole = format!(r#"orBool{{}}({single}, {single})"#);
+        let (result, attempts) = one_tie(
+            (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortBool{}}("true")"#, 0),
+            ("X:SortInt{}", &whole, 1),
+        );
+        assert_eq!(attempts, 1);
+        assert!(result.contradicted_claims.is_empty());
+        assert!(
+            !result.short_circuit_readings.is_empty(),
+            "a one-conjunct requires is decided as written"
+        );
+    }
+
+    /// Where the sibling applies, deciding its conjuncts alone first changes nothing: none is
+    /// refuted, the whole `requires` is decided, and the tie it makes with the first equation
+    /// (values 0 and 1, apart) is recorded as before.
+    #[test]
+    fn a_tie_sibling_none_of_whose_conjuncts_is_refuted_still_ties() {
+        let holds = r#"andBool{}(eqInt{}(X:SortInt{}, \dv{SortInt{}}("0")), neInt{}(X:SortInt{}, \dv{SortInt{}}("1")))"#;
+        let (result, attempts) = one_tie(
+            (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortBool{}}("true")"#, 0),
+            ("X:SortInt{}", holds, 1),
+        );
+        assert_eq!(attempts, 1);
+        assert_eq!(result.contradicted_claims.len(), 1);
+        assert!(result.contradicted_claims[0].equation_tie().is_some());
     }
 
     /// The run `d => e1(g(0)) => e2(g(0)) => e3(g(0))` with its coverage collected, where g has
