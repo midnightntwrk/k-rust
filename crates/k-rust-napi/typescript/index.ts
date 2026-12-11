@@ -3564,8 +3564,12 @@ export class KoreDefinition {
  * `bottom` (`\bottom` at the end's sort), `disjunction` (an `\or` at the end's sort),
  * `notTermOrConjunction`, `conjunctionSort` (an `\and` at another sort, given as `found`),
  * `noState`, `severalStates` (term operands at `first` and `operand`), `notCondition` (an
- * operand neither a term nor a condition) and `conditionSort` (a condition at another sort).
- * `operand` is the operand's position in the final's `\and`, from 0, where the kind names one.
+ * operand neither a term nor a condition), `conditionSort` (a condition at another sort),
+ * `binderSort` (a binder of the final's `\exists` prefix at another sort, given as `found`),
+ * `vacuousBinder` (a prefix binder whose variable does not occur under it) and `innerBinder`
+ * (under a prefix, an operand that is `\ceil` of an `\exists`, whose binder is written in the
+ * prefix). `operand` is the operand's position in the final's `\and` (under its prefix), from 0,
+ * where the kind names one.
  */
 export interface KoreEndShapeViolation {
   index: number
@@ -3578,6 +3582,9 @@ export interface KoreEndShapeViolation {
     | 'severalStates'
     | 'notCondition'
     | 'conditionSort'
+    | 'binderSort'
+    | 'vacuousBinder'
+    | 'innerBinder'
   operand: number | null
   first: number | null
   found: KoreSort | null
@@ -3588,7 +3595,9 @@ export interface KoreEndShapeViolation {
  * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
  * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
  * conditions, each a predicate at `sort` or `\not{sort}` of a term or of `\exists{sort}` binders
- * over a term, classified by kind, never by position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * over a term, classified by kind, never by position; or either of those under `\exists{sort}`
+ * binders, each binding a variable that occurs under it, where under the binders no operand is
+ * `\ceil` of an `\exists` (a8, 2026-12-12, ENDFIX: the union over the binders' valuations). Only the sorts a connective or predicate writes are compared; whether the end is
  * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
  * Throws where a final is no pattern or `sort` no sort.
  */

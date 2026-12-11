@@ -503,6 +503,14 @@ pub enum ShapeViolationKind {
     /// connective or a result sort other than S, or a `\not`, or an `\exists` under it, at
     /// another sort.
     ConditionSort { operand: usize },
+    /// A binder of the final's `\exists` prefix is at a sort that is not the end's.
+    BinderSort { found: Sort },
+    /// A binder of the final's `\exists` prefix binds a variable that does not occur free in
+    /// the pattern under it.
+    VacuousBinder { variable: String },
+    /// Under the final's `\exists` prefix, the operand is `\ceil` of an `\exists`: its binder
+    /// is written in the prefix, outermost (a8, 2026-12-12, ENDFIX).
+    InnerBinder { operand: usize },
 }
 
 /// The first final of an end that fails the shape, with how it fails.
@@ -528,6 +536,15 @@ pub struct ShapeViolation {
 /// operands. A final that is `\bottom{sort}()` or an `\or{sort}` fails it, since the normal form
 /// would drop or split it.
 ///
+/// A final may also be `\exists{sort}(x1, ... \exists{sort}(xn, F))`, F of the shape above and each
+/// xi occurring free in the pattern its binder governs; it denotes the union of F's sets over the
+/// valuations of the xi (a8, 2026-12-12, ENDFIX: a widening of the finals form, not an end kind
+/// of its own). A binder at another sort than `sort`, or one whose variable does not occur under
+/// it, fails the shape. A variable a condition alone reads is bound in the prefix, outermost: under
+/// a prefix, an operand that is `\ceil` of an `\exists` fails the shape, since its binder could
+/// stand in the prefix and the normal form would keep the two spellings apart. Without a prefix
+/// such an operand is a predicate like any other (W2's predicate at a closed state).
+///
 /// Only sorts written as a connective's or a predicate's parameters are compared here. Whether a
 /// term has the end's sort, and whether a pattern is well-sorted throughout, depends on the
 /// signature, and is `validity::read_pattern`'s question.
@@ -540,6 +557,29 @@ pub fn end_shape_violation(sort: &Sort, finals: &[Pattern]) -> Option<ShapeViola
 
 /// How `pattern`, a final at `sort`, fails the shape, or `None`.
 fn final_shape(sort: &Sort, pattern: &Pattern) -> Option<ShapeViolationKind> {
+    let mut pattern = pattern;
+    let mut prefixed = false;
+    // Invariant: every binder passed over so far is at `sort` and binds a variable free in the
+    // pattern it governs; `pattern` is the body under them, and `prefixed` is whether there is one.
+    while let Pattern::Exists {
+        sort: exists,
+        variable,
+        body,
+    } = pattern
+    {
+        if exists != sort {
+            return Some(ShapeViolationKind::BinderSort {
+                found: exists.clone(),
+            });
+        }
+        if !body.free_variables().contains(variable.as_ref()) {
+            return Some(ShapeViolationKind::VacuousBinder {
+                variable: variable.name.clone(),
+            });
+        }
+        prefixed = true;
+        pattern = body;
+    }
     if is_term(pattern) {
         return None;
     }
@@ -566,6 +606,12 @@ fn final_shape(sort: &Sort, pattern: &Pattern) -> Option<ShapeViolationKind> {
             }
             state = Some(operand);
             continue;
+        }
+        if prefixed
+            && matches!(pattern, Pattern::Ceil { argument, .. }
+                if matches!(argument.as_ref(), Pattern::Exists { .. }))
+        {
+            return Some(ShapeViolationKind::InnerBinder { operand });
         }
         match condition(sort, pattern) {
             Condition::Sorted => {}
@@ -658,6 +704,9 @@ impl ShapeViolationKind {
             Self::SeveralStates { .. } => "severalStates",
             Self::NotCondition { .. } => "notCondition",
             Self::ConditionSort { .. } => "conditionSort",
+            Self::BinderSort { .. } => "binderSort",
+            Self::VacuousBinder { .. } => "vacuousBinder",
+            Self::InnerBinder { .. } => "innerBinder",
         }
     }
 }
@@ -696,6 +745,18 @@ impl std::fmt::Display for ShapeViolation {
                 formatter,
                 "operand {operand} of final {index} is a condition at a sort other than its \\and's"
             ),
+            ShapeViolationKind::BinderSort { .. } => write!(
+                formatter,
+                "final {index} has an \\exists binder at a sort other than the end's"
+            ),
+            ShapeViolationKind::VacuousBinder { variable } => write!(
+                formatter,
+                "final {index} has an \\exists binder of {variable}, which does not occur under it"
+            ),
+            ShapeViolationKind::InnerBinder { operand } => write!(
+                formatter,
+                "operand {operand} of final {index} is a \\ceil of an \\exists under the final's \\exists binders; its binders are written outermost"
+            ),
         }
     }
 }
@@ -703,8 +764,9 @@ impl std::fmt::Display for ShapeViolation {
 /// The JSON of a shape violation: `index` (the final's position, from 0), `kind`
 /// ([`ShapeViolationKind::name`]), `operand` (the operand's position in the final's `\and`, from
 /// 0, or `null`), `first` (for `severalStates`, the first term operand's position, else `null`),
-/// `found` (for `conjunctionSort`, the `\and`'s sort as KORE JSON v1 writes a sort, else `null`),
-/// and `message`.
+/// `found` (for `conjunctionSort`, the `\and`'s sort, and for `binderSort`, the `\exists`'s, as
+/// KORE JSON v1 writes a sort, else `null`), and `message`. Under an `\exists` prefix the operand
+/// is one of the `\and` under it.
 #[must_use]
 pub fn shape_violation_node(violation: &ShapeViolation) -> Node {
     let number = |value: usize| Node::Number(value.to_string());
@@ -713,12 +775,16 @@ pub fn shape_violation_node(violation: &ShapeViolation) -> Node {
             (Some(*operand), Some(*first), None)
         }
         ShapeViolationKind::NotCondition { operand }
-        | ShapeViolationKind::ConditionSort { operand } => (Some(*operand), None, None),
-        ShapeViolationKind::ConjunctionSort { found } => (None, None, Some(found)),
+        | ShapeViolationKind::ConditionSort { operand }
+        | ShapeViolationKind::InnerBinder { operand } => (Some(*operand), None, None),
+        ShapeViolationKind::ConjunctionSort { found } | ShapeViolationKind::BinderSort { found } => {
+            (None, None, Some(found))
+        }
         ShapeViolationKind::Bottom
         | ShapeViolationKind::Disjunction
         | ShapeViolationKind::NotTermOrConjunction
-        | ShapeViolationKind::NoState => (None, None, None),
+        | ShapeViolationKind::NoState
+        | ShapeViolationKind::VacuousBinder { .. } => (None, None, None),
     };
     Node::Object(vec![
         ("index".to_owned(), number(violation.index)),
