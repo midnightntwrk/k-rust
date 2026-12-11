@@ -2310,3 +2310,75 @@ fn a_ground_discarded_operand_with_no_equation_at_its_argument_stays_open() {
     assert_eq!(*done, internal_term(&definition, "done{}(z{}())"));
     assert_eq!(*owing, [defined(&definition, operand)]);
 }
+
+/// Over `Nat` (`z`, `s`) and its lists (`nil`, `cons`), none of whose functions claims `total`:
+/// `all`, a recursion over a finite list whose step is a short circuit discarding the recursive
+/// call (`all(cons(X, R)) = false andThenBool all(R)`, `all(nil) = true`); `upto`, which builds a
+/// list of `z`s as long as its argument; and `bad`, which builds the same list but ends it at
+/// `tl(nil)`, at which no equation of `tl` applies. An atom `Defined(all(upto(N)))` is left open
+/// by the steps of `crate::deferred` (no equation of `all` matches `upto(N)` before it has its
+/// value), and the evaluation of its ground subject conjoins the deferred atom of the call it
+/// discarded, `Defined(all(R))` at the list's tail, which is decided by evaluating in turn.
+fn recursive_discard_definition() -> BackendDefinition {
+    let source = r#"[] module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortNat{} []
+            sort SortNats{} []
+            symbol z{}() : SortNat{} [constructor{}(), functional{}()]
+            symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol nil{}() : SortNats{} [constructor{}(), functional{}()]
+            symbol cons{}(SortNat{}, SortNats{}) : SortNats{} [constructor{}(), functional{}(), injective{}()]
+            symbol upto{}(SortNat{}) : SortNats{} [function{}()]
+            symbol bad{}(SortNat{}) : SortNats{} [function{}()]
+            symbol tl{}(SortNats{}) : SortNats{} [function{}()]
+            symbol all{}(SortNats{}) : SortBool{} [function{}()]
+            hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{}
+                [function{}(), total{}(), hook{}("BOOL.andThen")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, z{}()), \top{R}())), \equals{SortNats{}, R}(upto{}(X0:SortNat{}), \and{SortNats{}}(nil{}(), \top{SortNats{}}()))) [label{}("upto-z")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(VarN:SortNat{})), \top{R}())), \equals{SortNats{}, R}(upto{}(X0:SortNat{}), \and{SortNats{}}(cons{}(z{}(), upto{}(VarN:SortNat{})), \top{SortNats{}}()))) [label{}("upto-s")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, z{}()), \top{R}())), \equals{SortNats{}, R}(bad{}(X0:SortNat{}), \and{SortNats{}}(tl{}(nil{}()), \top{SortNats{}}()))) [label{}("bad-z")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(VarN:SortNat{})), \top{R}())), \equals{SortNats{}, R}(bad{}(X0:SortNat{}), \and{SortNats{}}(cons{}(z{}(), bad{}(VarN:SortNat{})), \top{SortNats{}}()))) [label{}("bad-s")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNats{}, R}(X0:SortNats{}, cons{}(VarX:SortNat{}, VarL:SortNats{})), \top{R}())), \equals{SortNats{}, R}(tl{}(X0:SortNats{}), \and{SortNats{}}(VarL:SortNats{}, \top{SortNats{}}()))) [label{}("tl")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNats{}, R}(X0:SortNats{}, nil{}()), \top{R}())), \equals{SortBool{}, R}(all{}(X0:SortNats{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("all-nil")]
+            axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNats{}, R}(X0:SortNats{}, cons{}(VarX:SortNat{}, VarL:SortNats{})), \top{R}())), \equals{SortBool{}, R}(all{}(X0:SortNats{}), \and{SortBool{}}(andThenBool{}(\dv{SortBool{}}("false"), all{}(VarL:SortNats{})), \top{SortBool{}}()))) [label{}("all-cons")]
+        endmodule []"#;
+    let syntax = with_constructor_axioms(parse_definition(source).expect("the definition parses"));
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+}
+
+/// `s(s(..(z)..))`, `n` applications of `s`.
+fn numeral(n: usize) -> String {
+    format!("{}z{{}}(){}", "s{}(".repeat(n), ")".repeat(n))
+}
+
+#[test]
+fn a_ground_discarded_recursion_over_a_finite_list_is_defined() {
+    // `all(upto(3))` is `false` where `all(cons(z, cons(z, nil)))` is defined, which is `false`
+    // where `all(cons(z, nil))` is, which is `false` where `all(nil)` is, which is `true`: each
+    // conjoined atom is a ground subject that evaluates to a value, so `\ceil` holds.
+    let definition = recursive_discard_definition();
+    let operand = format!("all{{}}(upto{{}}({}))", numeral(3));
+    let (decided, _) = decide(&definition, &operand);
+    assert_eq!(decided, Predicate::True);
+}
+
+#[test]
+fn a_ground_discarded_recursion_that_reaches_no_value_stays_open() {
+    // `all(bad(2))` is `false` where `all(cons(z, tl(nil)))` is defined, which is `false` where
+    // `all(tl(nil))` is, which no equation evaluates: the last conjoined atom is not decided, so
+    // neither is the first.
+    let definition = recursive_discard_definition();
+    let operand = format!("all{{}}(bad{{}}({}))", numeral(2));
+    let (decided, _) = decide(&definition, &operand);
+    assert_eq!(decided, defined(&definition, &operand));
+}
+
+#[test]
+fn a_ground_discarded_recursion_past_the_evaluation_budget_stays_open() {
+    // A list of 300 elements takes one evaluation per element, past the 256 evaluations one atom
+    // may lead to: the atom stays open, though `all` is defined there.
+    let definition = recursive_discard_definition();
+    let operand = format!("all{{}}(upto{{}}({}))", numeral(300));
+    let (decided, _) = decide(&definition, &operand);
+    assert_eq!(decided, defined(&definition, &operand));
+}

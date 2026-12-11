@@ -3116,7 +3116,8 @@ fn coverage_resting(
 ///
 /// A no-junk coverage at a symbol the run may compute ([`TextAnswer::coverage_met`],
 /// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
-/// position, read over the state's term and constraints as KORE patterns.
+/// position, read over the state's term and constraints as KORE patterns, a deferred
+/// definedness atom's excepted (`crate::whole_text::coverage_reads`).
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
     let mut text = text.clone();
     if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
@@ -3127,7 +3128,11 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
         let mut externalized = Vec::new();
         for state in &states {
             externalized.push(k_rust_backend::externalize::term(&state.term));
-            for predicate in &state.constraints {
+            for predicate in state
+                .constraints
+                .iter()
+                .filter(|p| crate::whole_text::coverage_reads(p))
+            {
                 predicate.visit_terms(&mut |term| {
                     externalized.push(k_rust_backend::externalize::term(term));
                 });

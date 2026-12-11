@@ -1951,7 +1951,7 @@ pub type WatchFound = std::rc::Rc<std::cell::RefCell<Option<(usize, UndecidedSen
 /// does not fire on it, so the run may take a branch no model takes, and a covered end does not
 /// repair that. So the first state that holds an application of a watched symbol at a covered
 /// position ([`CoverageWatch::met_in`], over the state's term and its constraints' terms as KORE
-/// patterns) is recorded and ends its path; every state after it ends its path too, since the
+/// patterns, a deferred definedness atom's excepted, [`coverage_reads`]) is recorded and ends its path; every state after it ends its path too, since the
 /// run is refused whatever else it reaches. A state applying no watched symbol is passed by its
 /// symbols alone, before anything is externalized.
 ///
@@ -1995,14 +1995,14 @@ pub fn state_watch(
             applies = applies || symbols.contains(&*symbol.name);
         };
         state.term.visit_symbols(&mut visit);
-        for predicate in &state.constraints {
+        for predicate in state.constraints.iter().filter(|p| coverage_reads(p)) {
             predicate.visit_terms(&mut |term| term.visit_symbols(&mut visit));
         }
         if !applies {
             return false;
         }
         let mut externalized = vec![k_rust_backend::externalize::term(&state.term)];
-        for predicate in &state.constraints {
+        for predicate in state.constraints.iter().filter(|p| coverage_reads(p)) {
             predicate.visit_terms(&mut |term| {
                 externalized.push(k_rust_backend::externalize::term(term));
             });
@@ -2016,6 +2016,30 @@ pub fn state_watch(
         halts
     };
     (std::rc::Rc::new(watch), found)
+}
+
+/// Whether a coverage watch reads the terms of `predicate`, a constraint of a state the run reached
+/// ([`state_watch`], `backend::execution::met_in`): every constraint but a deferred definedness
+/// atom `Defined(t)` and its negation.
+///
+/// The coverage's hazard is a branch: an application left unevaluated at a covered position is
+/// no generator a pattern matches as written, yet every model makes it one, so a rule or an
+/// equation whose pattern would match that generator does not fire, and the run may go where no
+/// model goes. A deferred atom (`k_rust_backend::deferred`) states only that the operand a short
+/// circuit discarded is defined. No rule reads it. Deciding it proves it from the equations or
+/// leaves it open, and a pattern that fails to match there proves nothing: matching does not
+/// refute an unevaluated application, so no equation's `owise` branch is taken past it. So an
+/// application inside its subject takes no branch, whatever a model makes of it. An atom left open
+/// is the run's own undecided reading of the short circuit, which it reports as such. The state's
+/// term and every other constraint (an `\equals` a rule's side condition left, a substitution)
+/// stay read.
+pub(crate) fn coverage_reads(predicate: &k_rust_backend::rule::Predicate) -> bool {
+    use k_rust_backend::rule::Predicate;
+    match predicate {
+        Predicate::Defined(_) => false,
+        Predicate::Not(negated) => !matches!(&**negated, Predicate::Defined(_)),
+        _ => true,
+    }
 }
 
 /// A no-junk bound that bears on `symbol` only where the run meets one of its applications
