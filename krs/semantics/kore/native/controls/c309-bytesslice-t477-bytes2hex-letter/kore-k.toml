@@ -60,6 +60,15 @@
 #   {c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final
 #   (t477-letter-no-value-taken, {}); c3521-kdhours1-t477-bytes2hex-letter-read, bh's one-value axiom
 #   written, reads the unnamed value without writing it in the end, and c308 is the stated side.
+#   The hook at a plain sort (K099, DEEPREVIEW V-C058b-1). The text declares BYTES.int2bytes at (SortN{}, SortN{}, SortE{}) : SortB{}, its order argument at the plain sort SortE{}, not the sorts
+#   Endianness and Signedness at which K's text states the hook: kk:t798-hookless-library-sort-recognition [ruling.kore] (4) makes that
+#   signature kk:t207-hook-result-sort (7)'s point. The symbol has one value at each argument (a written one-value
+#   sentence, or its function{}() and total{}() attributes, or functional{}()), so under t207's
+#   rest each application is one element of the declared sort that no sentence names, and under its
+#   decided hook-carries the hook's operation names it. The [default_end] writes that value, so it rests
+#   on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
+#   it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
+#   nothing"; Q23 (a)).
 
 [inputs]
 DEF = { "$file" = "c309-bytesslice-t477-bytes2hex-letter.kore" }
