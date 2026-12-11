@@ -70,7 +70,7 @@ Two forms, one normative:
 - an entry (`../texts/`) and a malformed program bind `readings{}()`, the strict run;
 - a control states its ends in its `end.toml` as one or more `[[end]]` blocks (below); each block is its own document, binding the block's hypotheses.
 
-**A control's `end.toml`** (INTEG-B, the final shape; k-rust-a8 via e1, 2026-11-27). Top-level keys `module`, `argument` and `end`, and optionally `module_absent = true` (below). `end` is an array of tables, written as `[[end]]` blocks:
+**A control's `end.toml`** (INTEG-B, the final shape; k-rust-a8 via e1, 2026-11-27). Top-level keys `module`, `argument` and `end`, and optionally `module_absent = true` (below), `[default_end]`, `[[p3]]` records and `[[count_release]]` records. A `[[count_release]]` record (`rule`, a rewrite axiom of the text as written, and `reason`, a pointer to the argument's paragraph) states that the argument shows the rule applies under no assignment of the open points that leaves a model, so a constructor count only its right side writes bears on no end; it states no end, moves no document, and is checked by `tools/countopen.ts` (`COUNT_RELEASE`), whose summary line names every control that has one. `end` is an array of tables, written as `[[end]]` blocks:
 
 ```toml
 [[end]]

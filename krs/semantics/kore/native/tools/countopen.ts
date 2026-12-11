@@ -69,6 +69,23 @@
 //     readings decide only whether that rule blocks, giving {} or {go}, the start as written; under
 //     neither does it write. --check fails a released control whose strict open set names a count
 //     id (surplus=).
+//   - COUNT_RELEASE, argued per control (a8's ruling on K233B, 2026-12-12, at c4940 and c4944). Rule 1b
+//     reads which heads the run can reach, not whether a reachable rule can apply. Where the control's
+//     argument shows that a rewrite axiom r applies under no assignment of the open points that leaves
+//     a model (written sentences and settled entries keep the states the run reaches apart from r's
+//     left side under every reading, and under the readings that would not keep them apart the text
+//     has no model), r's right side is in no final of any model, and a counted term only r writes
+//     parts nothing (K151's joint-bearing ruling): its ids never go in the open set. The control's
+//     end.toml records that as a [[count_release]] record: `rule`, r as written (a KORE pattern the
+//     binding parses, matched to exactly one rewrite axiom of the text by structure, its \forall
+//     binders aside), and `reason`, a short pointer to the argument's paragraph that shows it. Rule 1b
+//     then neither reaches through r nor reads r's right side; the ids it no longer asks are the
+//     release's (released=). A release fails --check where it matches no rewrite axiom or several, has
+//     other keys or an empty reason, stands at a strict end that is not open (rule 1b reads only
+//     those), frees no id (an idle release states nothing and is removed), where a default final that
+//     is not the start holds a counted symbol r writes (r then applied in the default model), and where
+//     the strict open set names an id only r would ask (surplus=, as K151's). The summary line counts
+//     the releases and names their controls, so they stay rare and visible.
 //   - Bounded (no id): a constant some symbol's unit{}() names. The unit laws give it one element under
 //     every reading (a8, T400REGEN, 2026-11-30, at c98: with U = {e1, e2} the two laws put c(e1, e2)
 //     within {e2} and within {e1}, so it is empty, which t400 (2)'s at-least-one forbids).
@@ -93,7 +110,9 @@
 // and stays the argument's.
 //
 // Output: one line per owed control the criterion names, `<id> <kind> strict=<form> missing=<ids>
-// terms=<symbols>`; kind `count` (rules 1, 1b) or `held` (rule 2). --check exits 1 where a `count`
+// terms=<symbols>`; kind `count` (rules 1, 1b) or `held` (rule 2); a control with a [[count_release]]
+// record is listed with `released=<ids>` (or `release-fault=`) whatever its kind, and the summary line
+// counts and names those controls. --check fails a release-fault. --check exits 1 where a `count`
 // control's strict end lacks an id, and where a `held` one's strict end is bare finals with no
 // [default_end] (with --naming-parts, where a `held` one's lacks an id); 0 otherwise; 2 on a
 // usage error or a file the binding does not read. --self-test runs SELF_CASES under both settings of
@@ -220,7 +239,35 @@ export interface Verdict {
   surplus: string[];        // rule 1b released (K151): the count's ids the strict open set names all the same
   readers: string[];        // rule 2: the functions whose application holds a counted term
   exactBeside: boolean;     // rule 2: a [default_end] stands beside the strict block
+  released: string[];       // COUNT_RELEASE: the ids rule 1b asks only through a released rule
+  releaseFault?: string;    // COUNT_RELEASE: why a [[count_release]] record does not stand
   exempt?: string;
+}
+
+// COUNT_RELEASE: the rewrite axioms a control's [[count_release]] records name (indices into the
+// text's axioms), or the fault that stops them standing.
+function releasedAxioms(binding: P, axioms: P[], records: unknown): { idx: Set<number>; fault?: string } {
+  const idx = new Set<number>();
+  if (records === undefined) return { idx };
+  if (!Array.isArray(records) || records.length === 0) return { idx, fault: "count_release is written as [[count_release]] records" };
+  for (const [i, r] of records.entries()) {
+    if (r === null || typeof r !== "object" || Array.isArray(r)) return { idx, fault: `count_release[${i}] is no table` };
+    const keys = Object.keys(r).sort();
+    if (keys.join(",") !== "reason,rule") return { idx, fault: `count_release[${i}] has keys ${keys.join(",")}; its keys are rule and reason` };
+    if (typeof r.reason !== "string" || r.reason.trim() === "") return { idx, fault: `count_release[${i}].reason is empty` };
+    if (typeof r.rule !== "string") return { idx, fault: `count_release[${i}].rule is no string` };
+    let want: string;
+    try {
+      want = canon(stripForall(binding.parseKore(r.rule).kore.term));
+    } catch (e) {
+      return { idx, fault: `count_release[${i}].rule does not parse: ${e}` };
+    }
+    const hits = axioms.flatMap((ax: P, j: number) => (rewriteRight(ax) !== null && canon(stripForall(ax)) === want ? [j] : []));
+    if (hits.length !== 1) return { idx, fault: `count_release[${i}].rule matches ${hits.length} rewrite axioms of the text, not one` };
+    if (idx.has(hits[0])) return { idx, fault: `count_release[${i}] names a rule another record names` };
+    idx.add(hits[0]);
+  }
+  return { idx };
 }
 
 // The counted terms a rewrite axiom's right side writes (rule 1): from the root, through counted
@@ -366,6 +413,9 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   let readersOf: string[] = [];
   const countIds = [T397, T400, T493];
   const rewrites = axioms.filter((ax: P) => rewriteRight(ax) !== null).length;
+  const release = releasedAxioms(binding, axioms, end.count_release);
+  const releasedIds = new Set<string>();
+  let releaseFault = release.fault;
   const released = stepped && strictForm === "open" && rewrites === 1 &&
     Array.isArray(end.default_end?.finals) && end.default_end.finals.length === 0 &&
     named.every((i) => countIds.includes(i) || i === T03);
@@ -383,7 +433,9 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     // the default run does not: a counted term that a rule whose left side's head the run can reach
     // writes may then be at the end. The heads the run can reach are the start's and those of the
     // right sides of the rules it can reach.
-    if (strictForm === "open" && !released) {
+    // A rule COUNT_RELEASE releases (skip) neither extends the reach nor writes.
+    const rule1b = (skip: Set<number>): { terms: Set<string>; ids: Set<string> } => {
+      const out = { terms: new Set<string>(), ids: new Set<string>() };
       const reach = new Set<string>();
       const head = (p: P): string | null => {
         while (p?.tag === "And") p = p.patterns.find((q: P) => q?.tag === "App") ?? p.patterns[0];
@@ -394,24 +446,32 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
       let grew = true;
       while (grew) {
         grew = false;
-        for (const ax of axioms) {
+        for (const [j, ax] of axioms.entries()) {
+          if (skip.has(j)) continue;
           const l = rewriteLeftHead(ax), r = rewriteRight(ax);
           if (l === null || r === null || !reach.has(l)) continue;
           const rh = head(r);
           if (rh !== null && !reach.has(rh)) { reach.add(rh); grew = true; }
         }
       }
-      for (const ax of axioms) {
+      for (const [j, ax] of axioms.entries()) {
+        if (skip.has(j)) continue;
         const l = rewriteLeftHead(ax), r = rewriteRight(ax);
         if (l === null || r === null || !reach.has(l)) continue;
-        const w = new Set<string>();
-        directCounted(r, counted, passes, w);
-        for (const name of w) {
-          if (!terms.has(name)) reachedOnly.add(name);
-          terms.add(name);
-          for (const i of counted.get(name)!) required.add(i);
-        }
+        directCounted(r, counted, passes, out.terms);
       }
+      for (const name of out.terms) for (const i of counted.get(name)!) out.ids.add(i);
+      return out;
+    };
+    if (strictForm === "open" && !released) {
+      const unreleased = release.idx.size > 0 ? rule1b(new Set()).ids : new Set<string>();
+      const got = rule1b(release.idx);
+      for (const name of got.terms) {
+        if (!terms.has(name)) reachedOnly.add(name);
+        terms.add(name);
+      }
+      for (const i of got.ids) required.add(i);
+      for (const i of unreleased) if (!required.has(i)) releasedIds.add(i);
     }
   } else if (!heldAsWritten) {
     // Rule 2: no step; the stated end is not the start as written, and the start holds a counted term
@@ -427,13 +487,26 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const req = [...required].sort();
   const kind: Verdict["kind"] = req.length === 0 ? "none" : stepped ? "count" : "held";
   const missing = kind === "count" || (kind === "held" && namingParts) ? req.filter((i) => !named.includes(i)) : [];
-  const v: Verdict = { id, namingParts, writtenFixes, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), surplus: released ? named.filter((i) => countIds.includes(i)) : [], readers: readersOf, exactBeside };
+  const v: Verdict = { id, namingParts, writtenFixes, kind, required: req, named, strictForm, missing, terms: [...terms].sort(), reachedOnly: [...reachedOnly].sort(), surplus: released ? named.filter((i) => countIds.includes(i)) : [], readers: readersOf, exactBeside, released: [] };
+  if (release.idx.size > 0 && releaseFault === undefined) {
+    const rWrites = new Set<string>();
+    for (const j of release.idx) directCounted(rewriteRight(axioms[j]), counted, passes, rWrites);
+    const appliedInDefault = finals.filter((f) => canon(f) !== startKey).flatMap((f) => [...applied(f)].filter((n) => rWrites.has(n)));
+    if (strictForm !== "open") releaseFault = `a release at a strict ${strictForm} end, which rule 1b does not read`;
+    else if (released) releaseFault = "a release beside K151's, which already reads no rule 1b";
+    else if (appliedInDefault.length > 0) releaseFault = `a default final holds ${[...new Set(appliedInDefault)].join(",")}, which the released rule writes`;
+    else if (releasedIds.size === 0) releaseFault = "the release frees no id";
+  }
+  v.released = [...releasedIds].sort();
+  if (releaseFault !== undefined) v.releaseFault = releaseFault;
+  else v.surplus.push(...named.filter((i) => releasedIds.has(i)));
   if (EXEMPT[id] !== undefined) v.exempt = EXEMPT[id];
   return v;
 }
 
 // A verdict that fails the check.
 export function fails(v: Verdict): boolean {
+  if (v.releaseFault !== undefined) return true;
   if (v.exempt !== undefined) return false;
   if (v.surplus.length > 0) return true;
   if (v.kind === "count") return v.missing.length > 0;
@@ -450,6 +523,12 @@ const module = (body: string[]) => ["[]", "module M", "  sort SortS{} []", ...bo
 const endOf = (strict: P, finals?: string[], argument = "") =>
   finals === undefined ? { argument, end: [strict] } : { argument, end: [strict], default_end: { finals, defaults: {} } };
 const ALL3 = [T397, T400, T493];
+// COUNT_RELEASE: the end with [[count_release]] records naming the given rules.
+const releasing = (end: P, ...rules: string[]) => ({ ...end, count_release: rules.map((rule) => ({ rule, reason: "self-test" })) });
+const ST_BAD = "\\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblbad{}())";
+const ST_TEXT = module([`symbol Lblst{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lbla{}() : SortS{} ${CTOR}`, `symbol Lblbad{}() : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblbad{}()) []"]);
+const ST_TWO = module([`symbol Lblst{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lbla{}() : SortS{} ${CTOR}`, `symbol Lblbad{}() : SortS{} ${CTOR}`, "symbol Lblok{}() : SortS{} []",
+  "axiom{} \\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblbad{}()) []", "axiom{} \\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblok{}()) []"]);
 
 interface SelfCase { name: string; text: string; start: string; end: P; kind: Verdict["kind"]; required: string[]; fails: boolean; fails_naming?: boolean; unwritten?: { kind: Verdict["kind"]; required: string[]; fails: boolean } }
 // A written one-value sentence of c (F1), fixture text handed to the binding as written.
@@ -527,6 +606,34 @@ export const SELF_CASES: SelfCase[] = [
     name: "rule 1b: another open point beside t03 may give the right side a value",
     text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "symbol Lblf{}() : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblf{}())) []"]),
     start: "Lblgo{}()", end: endOf({ open: [T03, "kk:t999-other", ...ALL3] }, []), kind: "count", required: ALL3, fails: false,
+  },
+  {
+    name: "COUNT_RELEASE: rule 1b's one reachable rule released, the start final, no id asked",
+    text: ST_TEXT, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: "kk:t999-other" }, ["Lblst{}(Lbla{}())"]), ST_BAD), kind: "none", required: [], fails: false,
+  },
+  {
+    name: "COUNT_RELEASE: the same naming the released ids is surplus",
+    text: ST_TEXT, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: ["kk:t999-other", ...ALL3] }, ["Lblst{}(Lbla{}())"]), ST_BAD), kind: "none", required: [], fails: true,
+  },
+  {
+    name: "COUNT_RELEASE: a rule the text does not have releases nothing",
+    text: ST_TEXT, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: ["kk:t999-other", ...ALL3] }, ["Lblst{}(Lbla{}())"]), "\\rewrites{SortS{}}(Lblst{}(Lblbad{}()), Lbla{}())"), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "COUNT_RELEASE: another reachable rule's right side still asks its own ids",
+    text: ST_TWO, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: ["kk:t999-other", T400] }, ["Lblst{}(Lbla{}())"]), ST_BAD), kind: "count", required: [T400], fails: false,
+  },
+  {
+    name: "COUNT_RELEASE: a release freeing no id is idle",
+    text: ST_TWO, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: ["kk:t999-other", ...ALL3] }, ["Lblst{}(Lbla{}())"]), "\\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblok{}())"), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "COUNT_RELEASE: a default final holding what the released rule writes",
+    text: ST_TEXT, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ open: ["kk:t999-other", ...ALL3] }, ["Lblbad{}()"]), ST_BAD), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "COUNT_RELEASE: a release at a strict finals end",
+    text: ST_TEXT, start: "Lblst{}(Lbla{}())", end: releasing(endOf({ finals: ["Lblst{}(Lbla{}())"] }), ST_BAD), kind: "none", required: [], fails: true,
   },
   {
     name: "rule 2: no rule, one counted term twice below a function, values as bare finals",
@@ -616,15 +723,16 @@ function main(): void {
       process.exit(2);
     }
     out.push(v);
-    if (v.kind === "none" && v.surplus.length === 0) continue;
+    if (v.kind === "none" && v.surplus.length === 0 && v.released.length === 0 && v.releaseFault === undefined) continue;
     const bad = fails(v);
     if (bad) failed++;
     if (!json && (!check || bad)) {
-      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.surplus.length ? ` surplus=${v.surplus.join(",")}` : ""}${v.kind === "held" ? ` exact=${v.exactBeside}` : ""}${v.exempt ? " exempt" : ""}\n`);
+      process.stdout.write(`${bad ? "FAIL " : ""}${id} ${v.kind} strict=${v.strictForm} missing=${v.missing.join(",") || "-"} terms=${v.terms.join(",")}${v.reachedOnly.length ? ` reached=${v.reachedOnly.join(",")}` : ""}${v.surplus.length ? ` surplus=${v.surplus.join(",")}` : ""}${v.released.length ? ` released=${v.released.join(",")}` : ""}${v.releaseFault ? ` release-fault="${v.releaseFault}"` : ""}${v.kind === "held" ? ` exact=${v.exactBeside}` : ""}${v.exempt ? " exempt" : ""}\n`);
     }
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
-  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${failed} fail\n`);
+  const rel = out.filter((v) => v.released.length > 0 && v.releaseFault === undefined).map((v) => v.id);
+  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${rel.length} released by [[count_release]]${rel.length ? ` (${rel.join(", ")})` : ""}; ${failed} fail\n`);
   if (check && failed > 0) process.exit(1);
 }
 
