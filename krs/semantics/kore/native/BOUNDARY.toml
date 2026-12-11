@@ -6,9 +6,9 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1661; inside 934, outside 450, unjudged 277.
+# Programs: 1661; inside 934, outside 430, unjudged 297.
 
-checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing with its members' unwritten facts t407's point (K233), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
+checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states unjudged (K233), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
 [[program]]
 id = "cases/c01-fn-prio"
@@ -774,8 +774,9 @@ verdict = "inside"
 id = "native/controls/c113-t407-not-meet-closed"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 6, first = "unstated-fact (apart) at C113-T407-NOT-MEET-CLOSED#4: Lblc, LblL" },
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C113-T407-NOT-MEET-CLOSED#4: Lblc, LblL" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C113-T407-NOT-MEET-CLOSED#3: SortI{}, Lblone" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (one-way) at C113-T407-NOT-MEET-CLOSED#5: LblQ" },
 ]
 
 [[program]]
@@ -3608,9 +3609,8 @@ verdict = "inside"
 id = "native/controls/c380-ovl-covered-lower"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C380-OVL-COVERED-LOWER#3: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C380-OVL-COVERED-LOWER#17: LblsumEE, LblsumEI" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C380-OVL-COVERED-LOWER#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C380-OVL-COVERED-LOWER#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C380-OVL-COVERED-LOWER#3: SortE{}, LblsumEE" },
 ]
 
@@ -3618,9 +3618,8 @@ reasons = [
 id = "native/controls/c381-ovl-uncovered-ticket"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C381-OVL-UNCOVERED-TICKET#3: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C381-OVL-UNCOVERED-TICKET#16: LblsumEE, LblsumEI" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C381-OVL-UNCOVERED-TICKET#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C381-OVL-UNCOVERED-TICKET#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C381-OVL-UNCOVERED-TICKET#3: SortE{}, LblsumEE" },
 ]
 
@@ -4084,10 +4083,9 @@ reasons = [
 id = "native/controls/c4134-keysorder5-two-injections-overload"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#18: LblsumEE, LblsumEI" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4134-KEYSORDER5-TWO-INJECTIONS-OVERLOAD#4: SortE{}, LblsumEE" },
 ]
 
@@ -4095,10 +4093,9 @@ reasons = [
 id = "native/controls/c4135-keysorder6-inj2-term-inj-rule"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#19: LblsumEE, LblsumEI" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4135-KEYSORDER6-INJ2-TERM-INJ-RULE#4: SortE{}, LblsumEE" },
 ]
 
@@ -4106,10 +4103,9 @@ reasons = [
 id = "native/controls/c4136-keysorder6-ovldown-inj2"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4136-KEYSORDER6-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C4136-KEYSORDER6-OVLDOWN-INJ2#19: LblsumEE, LblsumEI" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4136-KEYSORDER6-OVLDOWN-INJ2#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4136-KEYSORDER6-OVLDOWN-INJ2#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4136-KEYSORDER6-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4136-KEYSORDER6-OVLDOWN-INJ2#4: SortE{}, LblsumEE" },
 ]
 
@@ -4959,9 +4955,9 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4510-c1810end-t330-written-overload-decides"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES#3: LblcapGas, Lblinf" },
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (apart) at C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES#3: LblcapGas, Lblinf" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4510-C1810END-T330-WRITTEN-OVERLOAD-DECIDES#3: SortGas{}, LblcapGas" },
 ]
 
@@ -5032,58 +5028,52 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4531-t197written-twin-covered-lower"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4531-T197WRITTEN-TWIN-COVERED-LOWER#3: Lbla, LblsumEE" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4531-T197WRITTEN-TWIN-COVERED-LOWER#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4531-T197WRITTEN-TWIN-COVERED-LOWER#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4531-T197WRITTEN-TWIN-COVERED-LOWER#3: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4532-t197written-twin-covered-down"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4532-T197WRITTEN-TWIN-COVERED-DOWN#3: Lbla, LblsumEE" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4532-T197WRITTEN-TWIN-COVERED-DOWN#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4532-T197WRITTEN-TWIN-COVERED-DOWN#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4532-T197WRITTEN-TWIN-COVERED-DOWN#3: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4533-t197written-twin-uncovered"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4533-T197WRITTEN-TWIN-UNCOVERED#3: Lbla, LblsumEE" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4533-T197WRITTEN-TWIN-UNCOVERED#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4533-T197WRITTEN-TWIN-UNCOVERED#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4533-T197WRITTEN-TWIN-UNCOVERED#3: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4534-t197written-twin-two-injections"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: Lbla, LblsumEE" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4534-T197WRITTEN-TWIN-TWO-INJECTIONS#4: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4535-t197written-twin-inj2-term"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: Lbla, LblsumEE" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4535-T197WRITTEN-TWIN-INJ2-TERM#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4535-T197WRITTEN-TWIN-INJ2-TERM#4: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4536-t197written-twin-ovldown-inj2"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
   { kind = "injection-not-unique", count = 1, first = "injection-not-unique at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#3: inj, inj2" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2#4: SortE{}, LblsumEE" },
 ]
 
@@ -5690,10 +5680,9 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c4901-covctrl-t407-family-apart-uncovered"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED#4: Lblc, LblQ" },
-  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED#4: Lblc, LblL" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED#4: Lblc, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4901-COVCTRL-T407-FAMILY-APART-UNCOVERED#4: SortE{}, LblQ" },
 ]
 
@@ -5729,28 +5718,25 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4920-t396mem-least-member-outside-unstated"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED#6: Lbld, LblQ" },
-  { kind = "overload-member-fact", count = 7, first = "overload-member-fact (apart) at C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED#6: Lbld, LblL" },
+  { kind = "overload-member-fact", count = 10, first = "overload-member-fact (apart) at C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED#6: Lbld, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED#6: SortS{}, LblQ" },
 ]
 
 [[program]]
 id = "native/controls/c4921-t396mem-unit-least-member-apart-nomodel"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL#6: Lble, LblQ" },
-  { kind = "overload-member-fact", count = 5, first = "overload-member-fact (apart) at C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL#6: Lble, LblL" },
+  { kind = "overload-member-fact", count = 7, first = "overload-member-fact (apart) at C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL#6: Lble, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL#6: SortS{}, LblQ" },
 ]
 
 [[program]]
 id = "native/controls/c4922-t396mem-meet-closed-outside-apart"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART#6: Lbld, LblQ" },
-  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART#6: Lbld, LblL" },
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (apart) at C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART#6: Lbld, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART#6: SortS{}, LblQ" },
 ]
 
@@ -5767,18 +5753,16 @@ reasons = [
 id = "native/controls/c4924-ovlctrl-member-unwritten-cycle-conditioned"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4924-OVLCTRL-MEMBER-UNWRITTEN-CYCLE-CONDITIONED#5: Lblz, LblQ" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4924-OVLCTRL-MEMBER-UNWRITTEN-CYCLE-CONDITIONED#5: Lblz, LblL" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4924-OVLCTRL-MEMBER-UNWRITTEN-CYCLE-CONDITIONED#5: Lblz, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4924-OVLCTRL-MEMBER-UNWRITTEN-CYCLE-CONDITIONED#5: SortT{}, LblQ" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
 [[program]]
 id = "native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 10, first = "unstated-fact (apart) at C4925-OVLCTRL-MEET-UNDECIDED-OUTSIDE-UNCOVERED#7: Lbld, LblL" },
-  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4925-OVLCTRL-MEET-UNDECIDED-OUTSIDE-UNCOVERED#7: Lbld, LblM" },
+  { kind = "overload-member-fact", count = 13, first = "overload-member-fact (apart) at C4925-OVLCTRL-MEET-UNDECIDED-OUTSIDE-UNCOVERED#7: Lbld, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4925-OVLCTRL-MEET-UNDECIDED-OUTSIDE-UNCOVERED#7: SortS{}, LblQ, LblL, LblR" },
 ]
 
@@ -5795,17 +5779,16 @@ reasons = [
 id = "native/controls/c4927-cycwrit-unmarked-member-ctor-cycle-conditioned"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4927-CYCWRIT-UNMARKED-MEMBER-CTOR-CYCLE-CONDITIONED#10: LblL, LblR" },
-  { kind = "overload-member-fact", count = 11, first = "overload-member-fact (apart) at C4927-CYCWRIT-UNMARKED-MEMBER-CTOR-CYCLE-CONDITIONED#7: Lblz, LblL" },
+  { kind = "overload-member-fact", count = 12, first = "overload-member-fact (apart) at C4927-CYCWRIT-UNMARKED-MEMBER-CTOR-CYCLE-CONDITIONED#7: Lblz, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4927-CYCWRIT-UNMARKED-MEMBER-CTOR-CYCLE-CONDITIONED#7: SortT{}, LblQ, LblL, LblR" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
 [[program]]
 id = "native/controls/c4930-wholeinjae-rhs-noconf-covered-value"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4930-WHOLEINJAE-RHS-NOCONF-COVERED-VALUE#4: Lblz, LblQ" },
+  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4930-WHOLEINJAE-RHS-NOCONF-COVERED-VALUE#4: Lblz, LblQ" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4930-WHOLEINJAE-RHS-NOCONF-COVERED-VALUE#4: SortT{}, LblQ" },
 ]
 
@@ -5813,7 +5796,7 @@ reasons = [
 id = "native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel"
 verdict = "unjudged"
 reasons = [
-  { kind = "fact-in-unread-axiom", count = 2, first = "fact-in-unread-axiom (apart) at C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL#4: Lblz, LblQ, C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL#15" },
+  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL#4: Lblz, LblQ" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL#4: SortT{}, LblQ" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (exists) at C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL#15" },
 ]
@@ -5989,26 +5972,24 @@ reasons = [
 
 [[program]]
 id = "native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4975-WHOLEINJFU-CAPN-INF-UNAPART-TICKET#3: LblcapGas, Lblinf" },
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (apart) at C4975-WHOLEINJFU-CAPN-INF-UNAPART-TICKET#3: LblcapGas, Lblinf" },
 ]
 
 [[program]]
 id = "native/controls/c4980-wholeinja-rhs-apart-covered-value"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4980-WHOLEINJA-RHS-APART-COVERED-VALUE#3: Lbla, LblsumEE" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4980-WHOLEINJA-RHS-APART-COVERED-VALUE#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4980-WHOLEINJA-RHS-APART-COVERED-VALUE#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4980-WHOLEINJA-RHS-APART-COVERED-VALUE#3: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4981-WHOLEINJA-RHS-APART-SELFNOCONF-TICKET#3: Lbla, LblsumEE" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4981-WHOLEINJA-RHS-APART-SELFNOCONF-TICKET#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4981-WHOLEINJA-RHS-APART-SELFNOCONF-TICKET#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4981-WHOLEINJA-RHS-APART-SELFNOCONF-TICKET#3: SortE{}, LblsumEE" },
 ]
 
@@ -6016,9 +5997,8 @@ reasons = [
 id = "native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL#3: Lbla, LblsumEE" },
   { clause = "equated-constructor", kind = "equated-constructor", count = 1, first = "equated-constructor at C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL#19: Lblc" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4982-WHOLEINJA-RHS-APART-PARTNER-EQUATED-NOMODEL#3: SortE{}, LblsumEE" },
 ]
 
@@ -6026,18 +6006,17 @@ reasons = [
 id = "native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL#3: Lbla, LblsumEE" },
   { clause = "equated-constructor", kind = "equated-constructor", count = 3, first = "equated-constructor at C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL#21: Lbld" },
-  { kind = "overload-member-fact", count = 3, first = "overload-member-fact (apart) at C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (apart) at C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL#3: SortE{}, LblsumEE" },
 ]
 
 [[program]]
 id = "native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET#7: LblsumET" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET#4: SortE{}, LblsumET" },
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (one-way) at C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET#7: LblsumET" },
   { kind = "law-on-constructor", count = 1, first = "law-on-constructor at C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET#8: LblsumEE" },
 ]
 
@@ -6045,16 +6024,16 @@ reasons = [
 id = "native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL#4: Lblg, Lblp" },
-  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (one-way) at C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL#8: Lblp" },
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL#4: Lblg, Lblp" },
+  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (one-way) at C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL#7: Lblq" },
   { kind = "no-junk-omits-constructor", count = 1, first = "no-junk-omits-constructor at C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL#15: Lblp" },
 ]
 
 [[program]]
 id = "native/controls/c4987-wholeinje2-rhs-noconf-injective-value"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C4987-WHOLEINJE2-RHS-NOCONF-INJECTIVE-VALUE#4: Lblz, LblQ" },
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (apart) at C4987-WHOLEINJE2-RHS-NOCONF-INJECTIVE-VALUE#4: Lblz, LblQ" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4987-WHOLEINJE2-RHS-NOCONF-INJECTIVE-VALUE#4: SortT{}, LblQ" },
 ]
 
@@ -6078,7 +6057,8 @@ reasons = [
 id = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL#4: Lblc, Lblg" },
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL#4: Lblc, Lblg" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL#4: Lblc, Lblp" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL#4: SortR{}, Lblg, Lblq, Lblp" },
 ]
 
@@ -6136,9 +6116,9 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c5000-krustport-clean-family-uncovered-start"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 6, first = "unstated-fact (apart) at C5000-KRUSTPORT-CLEAN-FAMILY-UNCOVERED-START#6: c, g" },
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (apart) at C5000-KRUSTPORT-CLEAN-FAMILY-UNCOVERED-START#6: c, g" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5000-KRUSTPORT-CLEAN-FAMILY-UNCOVERED-START#6: SortExp{}, g, p" },
 ]
 
@@ -7739,8 +7719,7 @@ reasons = [
 id = "native/controls/c5502-kdmemprobe-sorted-sibling-members-path-member-conditioned"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#9: LblQm" },
-  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (one-way) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#7: LblQa" },
+  { kind = "overload-member-fact", count = 7, first = "overload-member-fact (one-way) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#7: LblQa" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#7: SortA{}, LblQa" },
   { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#16: SortB{}, SortA{}, SortM{}" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (overload) at C5502-KDMEMPROBE-SORTED-SIBLING-MEMBERS-PATH-MEMBER-CONDITIONED#28" },
@@ -7759,8 +7738,8 @@ reasons = [
 id = "native/controls/c5512-kdvarmem-unmarked-param-member-ctor-cycle-conditioned"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (one-value) at C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED#9: LblQ" },
-  { kind = "overload-member-fact", count = 11, first = "overload-member-fact (apart) at C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED#7: Lblz, LblL" },
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-value) at C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED#9: LblQ" },
+  { kind = "overload-member-fact", count = 12, first = "overload-member-fact (apart) at C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED#7: Lblz, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5512-KDVARMEM-UNMARKED-PARAM-MEMBER-CTOR-CYCLE-CONDITIONED#7: SortT{}, LblQ, LblL, LblR" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
@@ -7979,7 +7958,7 @@ reasons = [
 id = "native/controls/c5623-q31-wholeinje-injective-shared-value-nomodel"
 verdict = "unjudged"
 reasons = [
-  { kind = "fact-in-unread-axiom", count = 2, first = "fact-in-unread-axiom (apart) at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#5: Lblz, LblQ, C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#17" },
+  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#5: Lblz, LblQ" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#5: SortT{}, LblQ, LblL" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C5623-Q31-WHOLEINJE-INJECTIVE-SHARED-VALUE-NOMODEL#17" },
 ]
@@ -8648,10 +8627,9 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c640-ovl-not-meet-closed"
-verdict = "outside"
+verdict = "unjudged"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C640-OVL-NOT-MEET-CLOSED#3: Lbla, LblQ" },
-  { kind = "overload-member-fact", count = 5, first = "overload-member-fact (apart) at C640-OVL-NOT-MEET-CLOSED#3: Lbla, LblL" },
+  { kind = "overload-member-fact", count = 7, first = "overload-member-fact (apart) at C640-OVL-NOT-MEET-CLOSED#3: Lbla, LblL" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C640-OVL-NOT-MEET-CLOSED#3: SortE{}, LblQ" },
 ]
 
@@ -8687,9 +8665,8 @@ verdict = "inside"
 id = "native/controls/c641-ovl-covered-down"
 verdict = "outside"
 reasons = [
-  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C641-OVL-COVERED-DOWN#3: Lbla, LblsumEE" },
   { clause = "overload-vs-no-confusion", kind = "overload-vs-no-confusion", count = 1, first = "overload-vs-no-confusion at C641-OVL-COVERED-DOWN#16: LblsumEE, LblsumEI" },
-  { kind = "overload-member-fact", count = 2, first = "overload-member-fact (apart) at C641-OVL-COVERED-DOWN#3: Lbla, LblsumEI" },
+  { kind = "overload-member-fact", count = 4, first = "overload-member-fact (apart) at C641-OVL-COVERED-DOWN#3: Lbla, LblsumEE" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C641-OVL-COVERED-DOWN#3: SortE{}, LblsumEE" },
 ]
 

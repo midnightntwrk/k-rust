@@ -1737,6 +1737,24 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
+# K233 (2026-12-12): c4901 and c4925 are unjudged again (overload-member-fact at members beside marked constructors of their sort; a8's ruling on K233's point 1), so their waivers at KK-OVL-UNCOVERED are restored.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "K233 (k-rust-a8, 2026-12-12): the boundary checker now reads every overload member's unwritten fact that t407's overload-equal would state as overload-member-fact, so the program is unjudged, no longer outside, and its document no longer accepts unsupported(_). Its end is end.toml's [default_end]. The recorded end rests on t407's decided default; kore.k does not decide it here and answers the ticket KK-OVL-UNCOVERED (kink-flow run --baselines-only, K233), a refusal, never a different value. Unjudged, the program counts in no N3; the waiver records the sound ticket until kore.k reads the family's facts there."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "K233 (k-rust-a8, 2026-12-12): the boundary checker now reads every overload member's unwritten fact that t407's overload-equal would state as overload-member-fact, so the program is unjudged, no longer outside, and its document no longer accepts unsupported(_). Its end, the finals d, is end.toml's [default_end]. The recorded end rests on t407's decided default; kore.k does not decide it here and answers the ticket KK-OVL-UNCOVERED (kink-flow run --baselines-only, K233), a refusal, never a different value. Unjudged, the program counts in no N3; the waiver records the sound ticket until kore.k reads the family's facts there."
+
+
 # OVLFIX3 (a8, 2026-12-04): main 67edc486f8 answered the value top(c()) here; measured at a938858bc3 (krust
 # 75ce2b3a34 desk-kc, answer.ts --expect).
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
@@ -2644,6 +2662,7 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # [wtontomem-member-refused] now refuses the count's pass there (precision, no wrong value). `reaches`
 # predicted from the rule, to be confirmed by the desk-kc run of the lane's kore.k.
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5500-kdmemprobe-wtonto-member-args-omitted-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-MEMBER-APART-UNREAD) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
+# K233 (2026-12-12): the program is no longer outside (the checker reads its \top overload axiom, and its members' unwritten facts are t407's point, unjudged); the waiver stays lapsed, since its end is nomodel beside its [[p3]] record and its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), as c5530's below.
 
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5530-wtontomem-general-member-unlisted-onto-listed-nomodel/kore-k.toml's expectation waiver (ticket KK-WTONTO-MEMBER-APART-UNREAD) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 

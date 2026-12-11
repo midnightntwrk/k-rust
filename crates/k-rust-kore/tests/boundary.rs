@@ -590,6 +590,53 @@ fn a_top_member_beside_an_unmarked_symbol_and_a_renamed_equation_beside_f2_are_o
     );
 }
 
+/// An equation member without `constructor{}()` (kompile's anywhere overloading symbol) beside a
+/// marked constructor of its sort outside the family: t407's overload-equal states them apart, so
+/// unwritten it is an overload member fact (k-rust-a8, 2026-12-12), not unstated; beside an
+/// unmarked non-member, no reading states it.
+#[test]
+fn an_unmarked_equation_member_beside_a_marked_constructor_is_t407s_point() {
+    let body =
+        format!("{OVERLOAD}\n  symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]");
+    let Verdict::Unjudged(reasons) = verdict(&body) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["f", "c"])
+            ),
+            (
+                Some(2),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["g", "c"])
+            ),
+        ]
+    );
+    let unmarked = format!("{OVERLOAD}\n  symbol d{{}}() : SortS{{}} [functional{{}}()]");
+    let Verdict::Outside(reasons) = verdict(&unmarked) else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["f", "d"])
+            ),
+            (
+                Some(2),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["g", "d"])
+            ),
+        ]
+    );
+}
+
 /// The `\top` overload axioms the checker does not read: an argument with a sort argument, a
 /// function member, members of two result sorts, one symbol named twice, and a second overload
 /// attribute on the axiom (whose members would go unrecorded).

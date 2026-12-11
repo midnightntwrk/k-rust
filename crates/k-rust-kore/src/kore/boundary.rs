@@ -95,23 +95,24 @@
 //! terms is kk:t407-overload-uncovered's point, whose decided default the checker does not read:
 //! a member's one way that no written sentence (or `injective{}()`) states, where the member
 //! carries `constructor{}()`, and its apartness from a symbol where both carry it, are
-//! [`Clause::OverloadMemberFact`] (Unjudged). A member's fact that no attribute was read as
-//! stating stays [`Clause::UnstatedFact`] as at any symbol; whether t407's decided default
-//! states it there is a question for the owner (BOUNDALIAS2). Nor is a member's overload equation
-//! beside the attribute a contradiction: only a written F2 sentence makes it
-//! [`OVERLOAD_VS_NO_CONFUSION`].
+//! [`Clause::OverloadMemberFact`] (Unjudged). Nor is a member's overload equation beside the
+//! attribute a contradiction: only a written F2 sentence makes it [`OVERLOAD_VS_NO_CONFUSION`].
 //!
-//! At a member that only `\top` overload axioms name, no sentence states anything of its terms
-//! through the overload: t407's decided default (overload-equal at a family closed under meets,
-//! overload-equal-covered-only, which states nothing, otherwise) is the one reading that may
-//! state its facts, and its subject is the family's constructor productions whether or not they
-//! carry `constructor{}()`. So each of its facts no sentence writes is
-//! [`Clause::OverloadMemberFact`] (Unjudged), marked or not: its one way, its being apart from
-//! the other member the axiom names (no equation links them), from a constructor of its sort
-//! that carries `constructor{}()`, and from the injected elements of each subsort of a sort that
-//! is not `SortK` (t407's overload-equal exempts `SortK`, where it is [`Clause::UnstatedFact`]).
-//! Such a member is inside only where every fact a step relies on is written, which holds under
-//! every reading of t407.
+//! At every member, t407's decided default (overload-equal at a family closed under meets,
+//! overload-equal-covered-only, which states nothing, otherwise) is the reading that may state the
+//! facts the constructor attribute does not, and its subject is the family's constructor
+//! productions whether or not they carry `constructor{}()`. Which pick it makes is not read here,
+//! so each fact overload-equal would state that no sentence writes is
+//! [`Clause::OverloadMemberFact`] (Unjudged), marked or not, never unstated (k-rust-a8,
+//! 2026-12-12, on K233): a member's one way, its being apart from another member of its family
+//! (the classes of the pairs the overload attributes name; a pair a written overload equation
+//! links is not required apart, a `\top` axiom's is), from a constructor of its sort outside every
+//! family that carries `constructor{}()`, and, at a member that only `\top` overload axioms name,
+//! from the injected elements of each subsort of a sort that is not `SortK`. A fact no reading of
+//! t407 states stays [`Clause::UnstatedFact`]: a member apart from an unmarked symbol that is no
+//! member, or from a member of another family where not both carry `constructor{}()`, or from an
+//! injection at `SortK`. A member is inside only where every fact a step relies on is written,
+//! which holds under every reading of t407.
 //!
 //! A fact neither written nor stated is [`Clause::UnstatedFact`] (Outside), unless an unread
 //! axiom of the scope applies the symbol: that axiom may state the fact in a form the checker
@@ -1021,6 +1022,15 @@ fn top_overload_family(attributes: &Attributes, symbols: &[Declared<'_>]) -> boo
     }
 }
 
+/// The representative of `name`'s class in a union of overload pairs (`name` where it has none).
+fn family_root<'a>(family: &BTreeMap<&'a str, &'a str>, name: &'a str) -> &'a str {
+    let mut name = name;
+    while let Some(&up) = family.get(name).filter(|&&up| up != name) {
+        name = up;
+    }
+    name
+}
+
 /// A symbol declaration of the scope, as the requirements read it.
 struct Declared<'d> {
     module: &'d str,
@@ -1417,18 +1427,27 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         .filter(|(_, _, _, _, kind)| *kind != OverloadAxiom::Top)
         .flat_map(|(_, _, f, g, _)| [*f, *g])
         .collect();
-    // A member no written overload equation names: no sentence states anything of its terms
-    // through the overload, and kk:t407-overload-uncovered's decided default is the one reading
-    // that may state its facts, of the member whether or not it carries `constructor{}()` (the
-    // entry's subject is the constructor productions of a family, marked or not). The pairs a
-    // `\top` overload axiom names, two members of one family, are t407's alike.
-    let top_member =
-        |name: &str| overload_arguments.contains(name) && !equation_members.contains(name);
-    let top_linked: BTreeSet<(&str, &str)> = overloads
-        .iter()
-        .filter(|(_, _, _, _, kind)| *kind == OverloadAxiom::Top)
-        .flat_map(|(_, _, f, g, _)| [(*f, *g), (*g, *f)])
-        .collect();
+    // At every member, kk:t407-overload-uncovered's decided default is the reading that may state
+    // the facts the constructor attribute does not (t396 [ruling.kore] (4)), of the member whether
+    // or not it carries `constructor{}()` (the entry's subject is a family's constructor
+    // productions, marked or not): overload-equal, the pick at a family closed under meets, states
+    // each member one way and apart, at the arguments no more specific overload covers, from the
+    // other members of its family and from the constructors of its sort outside every family
+    // (k-rust-a8, 2026-12-12, on K233's report). Which pick the default makes is not read here, so
+    // such a fact, unwritten, is an overload member fact, never unstated. The families: the
+    // classes of the pairs the overload attributes name.
+    let mut family: BTreeMap<&str, &str> = BTreeMap::new();
+    for &(_, _, f, g, _) in &overloads {
+        let (rf, rg) = (family_root(&family, f), family_root(&family, g));
+        family.entry(rf).or_insert(rf);
+        family.insert(rg, rf);
+    }
+    let family_of = |name: &str| family_root(&family, name).to_owned();
+    let same_family = |a: &str, b: &str| {
+        overload_arguments.contains(a)
+            && overload_arguments.contains(b)
+            && family_of(a) == family_of(b)
+    };
 
     // Overload equations beside a written statement that their symbols are apart. The
     // constructor attribute states no member apart, so only a written sentence does.
@@ -1727,7 +1746,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 || t396_reaches(declared)
                 || has(attributes, INJECTIVE))
         {
-            if member && (has(attributes, CONSTRUCTOR) || top_member(declared.name)) {
+            if member {
                 member_facts.push(member_reason(declared, Fact::OneWay, None));
             } else {
                 missing(declared, Fact::OneWay, Vec::new(), None);
@@ -1756,9 +1775,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             };
             if (member || overload_arguments.contains(other))
                 && ((has(attributes, CONSTRUCTOR) && marked(other))
-                    || top_linked.contains(&(declared.name, other))
-                    || (top_member(declared.name) && marked(other))
-                    || (top_member(other) && has(attributes, CONSTRUCTOR)))
+                    || same_family(declared.name, other)
+                    || (member && marked(other) && !overload_arguments.contains(other))
+                    || (!member && has(attributes, CONSTRUCTOR)))
             {
                 member_facts.push(member_reason(declared, Fact::Apart, Some(other)));
             } else {
