@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6314-survkill-t11-negated-free-variable.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constructors go, k : U -> S of S, a, b of A, c : A -> T of T, v, w of U, with their one-value,
+#   apartness, injectivity and no-junk axioms (A's carrier is {a, b}); f : T -> U a total function
+#   (function{}(), functional{}(), total{}(), its functional axiom written); e1, priority 40:
+#   f(X0) = v under the premise \not(\and(\in(X0, c(Y)), \top)), Y a free element variable of A; e2, number
+#   50 (no mark): f(X0) = w; the rewrite go => k(f(c(a))). The start is go.
+#   e1 at c(a). An axiom with a free variable holds at every valuation of it
+#   (kk:t750-element-variable (3)). At Y = b, \in(c(a), c(b)) is empty (kk:t746 (1); c one to one, a and b
+#   apart), its \not is the whole carrier (kk:t745 (2)), and e1's premise holds. So e1 applies at c(a)
+#   (kk:t11-eq-applies: its premise holds at some valuation) and f(c(a)) = v in every model.
+#   e2 at c(a). e2 enters with \not(A_p) (kk:t12-eq-priority-owise [ruling.kore]); A_p holds e1's premise
+#   with Y bound by \exists, which holds at X0 = c(a) (Y = b), so e2 states nothing at c(a).
+#   The run. The model with f constant v meets every sentence. go has the one successor k(f(c(a))) = k(v),
+#   one element, and no left side holds a k-term, so it is final (kk:t06-final-configuration): {k(v)}. The
+#   strict end is open on the count of the final k-term (native/tools/countopen.ts).
+#   Landed as N3 debt (a8, 2026-12-12): an owed witness with no expectation waiver; while kore.k answers a
+#   ticket here it counts in N3 as a ticket at an owed program, a T4 gap queued to a kore.k lane.
+#   What this control tells. A reader that judges the negated premise at the valuation the inner \in binds
+#   (Y = a) finds e1's premise false, takes e2, and answers {k(w)}; w is written apart from v and k is one to
+#   one, so k(w) differs from k(v) in every model.
+
+[inputs]
+DEF = { "$file" = "c6314-survkill-t11-negated-free-variable.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "N1C-T11-NEGATED-FREE-VARIABLE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

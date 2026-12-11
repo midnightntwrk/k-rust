@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c6302-survkill-t493-fn-anywhere-unmarked-equation (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t493-same-head-axiom-attribute-unread); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-N1C-T493-FN-ANYWHERE-UNMARKED-EQ"
+argument = '''
+The text: constructors a, b, e of S and g : S, S -> T, c of T, with their one-value, apartness,
+injectivity and no-junk axioms; k : S -> S carrying anywhere{}(), function{}(), functional{}(),
+injective{}() and total{}(), its functional axiom written; k's one equation k(X0) = k(e) under the
+premise X0 in e, written with no axiom attribute; the rewrite g(X, X) => c. The start is
+g(k(a), k(b)).
+k's one way. k carries injective{}(), and anywhere{}() puts it in the scope of
+kk:t493-injective-attribute-alone ((9) Key). Under its decided reading injectivity-unless-equated the
+attribute states k one to one unless k heads both sides of an anywhere equation, which t493's statement
+defines as a no-claim axiom carrying the axiom attribute anywhere{}(). k's equation carries no axiom
+attribute, so it is no anywhere equation: it is a written sentence beside the attribute, and k keeps
+its one way. The sentence k(e) = k(e) holds beside injectivity (it relates k(e) to itself only), so
+the text has models.
+The run. k(a) and k(b) are one element each (k total, its functional axiom), and a and b are apart
+(written), so k(a) and k(b) are apart by k's one way. g(X, X) needs one element at both places
+(kk:t17-nonlinear), so it does not meet g(k(a), k(b)), and the start is final
+(kk:t06-final-configuration): {g(k(a), k(b))}.
+The strict end. Under t493's readings attribute-only and unique-output k's one way is unstated, and
+the end is kk:t423-unstated-fact-conditional-end's conditioned list (c where k(a) and k(b) are one
+element, the start where they are two). So the strict end is open on t493; the count's ids are those
+native/tools/countopen.ts gives.
+What this control tells. A reader that takes an equation of k's own head without the axiom attribute
+anywhere{}() for an anywhere equation withholds k's one way and leaves the owed apartness step
+untaken (a conditioned list or the unstated fact's ticket).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['Lblg{}(Lblk{}(Lbla{}()), Lblk{}(Lblb{}()))']
+defaults = { injective-attribute-meaning = "injectivity-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

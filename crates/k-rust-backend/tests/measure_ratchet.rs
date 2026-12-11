@@ -603,9 +603,53 @@ fn assert_left_open_at_heating(
     assert_eq!(delta.get(Counter::SmtQueries), 0);
 }
 
-/// With the rigid `anywhereHead` the heating pattern is refuted against `programHead` without
-/// symbolic recovery and the program rule applies. Re-expected for the fixture's plain head: see
+/// The rigid side of a ground cell heating ratchet, re-expected under ruling a8 (b) (APARTSTEP):
+/// the rigid heating head is not refuted against an injected head, so collection matching leaves
+/// the match undecided, the step enters symbolic recovery once and unifies once, and the step is
+/// withheld at the heating rule on the state it started from. It applies no rule and asks no SMT
+/// query.
+fn assert_withheld_at_rigid_heating(
+    definition: &BackendDefinition,
+    initial: &str,
+    result: &ExecutionResult,
+    delta: &Snapshot,
+) {
+    let [
+        ExecutionLeaf {
+            pattern: leaf,
+            halt_reason,
+            ..
+        },
+    ] = result.leaves.as_slice()
+    else {
+        panic!("one leaf: {result:#?}");
+    };
+    assert!(
+        matches!(
+            halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::Match { rule_id, .. })
+                if rule_id == "heat"
+        ),
+        "{halt_reason:?}"
+    );
+    assert_eq!(leaf.term, pattern(definition, initial).term);
+    assert_eq!(delta.get(Counter::RewriteRulesApplied), 0);
+    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
+    assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 1);
+    assert_eq!(delta.get(Counter::UnificationProblems), 1);
+    assert_eq!(delta.get(Counter::SmtQueries), 0);
+}
+
+/// With the rigid `anywhereHead` the heating pattern meets `programHead` without symbolic
+/// recovery or SMT work. Re-expected for the fixture's plain head: see
 /// [`assert_left_open_at_heating`].
+///
+/// Moved: the pattern was refuted against `programHead` and the program rule applied, to
+/// `done()` (cause: RIGIDROUTE part 1, f5b15bf0db; ruling a8). A constructor against an
+/// `anywhere{}()` head that no equation applies at is not refuted by `constructor{}()` alone
+/// (kk:t396): the hand-written `anywhereHead`'s apartness from `programHead` is unstated
+/// (KK-KRUST-L3-UNSTATED-APARTNESS), so the step is withheld at the heating rule on the state
+/// it started from.
 #[test]
 fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     const INITIAL: &str = "state{}(programHead{}(value{}()))";
@@ -613,11 +657,20 @@ fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground anywhere heating: {:?}", nonzero(&delta));
     assert_eq!(result.leaves.len(), 1, "{result:#?}");
+    assert!(
+        matches!(
+            &result.leaves[0].halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::UnstatedFact { rule_id, .. })
+                if rule_id == "heat"
+        ),
+        "{:?}",
+        result.leaves[0].halt_reason
+    );
     assert_eq!(
         result.leaves[0].pattern.term,
-        pattern(&definition, "done{}()").term
+        pattern(&definition, INITIAL).term
     );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
+    assert_eq!(delta.get(Counter::RewriteRulesApplied), 0);
     assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 0);
     assert_eq!(delta.get(Counter::SmtQueries), 0);
 
@@ -627,11 +680,19 @@ fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     assert_left_open_at_heating(&plain, INITIAL, &result, &delta);
 }
 
-/// With the rigid `heat` the heating pattern is refuted against both threads' heads by ground
-/// collection matching alone, and the fallback applies. Re-expected for the fixture's plain
-/// `heat`: see [`assert_left_open_at_heating`].
+/// With the rigid `heat` the heating step is withheld at the heating rule: the step enters
+/// symbolic recovery once and unifies once, and asks no SMT query. Re-expected for the fixture's
+/// plain `heat`: see [`assert_left_open_at_heating`].
+///
+/// Moved: the heating pattern was refuted against both threads' heads by ground collection
+/// matching alone, with no unification, and the fallback applied (cause: APARTSTEP, 2be01777ca;
+/// ruling a8 (b)). `heat` is an `anywhere{}()` head, outside kk:t401-inj-ctor-distinct's scope,
+/// so the rigid `heat(HOLE, K1)` is not refuted against the injected heads
+/// `inj{SortInt{}, SortKItem{}}(..)` and `inj{SortStmt{}, SortKItem{}}(..)`. The twin
+/// `cell_map_heating_withholds_rigid_heads_against_injected_heads` (`tests/backend/rewrite.rs`)
+/// was re-recorded for the same cause.
 #[test]
-fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
+fn ground_cell_map_heating_withholds_rigid_heads_against_injected_heads() {
     const INITIAL: &str = r#"cellState{}(mapConcat{}(
             mapItem{}(
                 \dv{SortKey{}}("first"),
@@ -651,15 +712,7 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
     let definition = rigid_heating_definition(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE", "heat");
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-map heating: {:?}", nonzero(&delta));
-    assert_eq!(result.leaves.len(), 1, "{result:#?}");
-    assert_eq!(
-        result.leaves[0].pattern.term,
-        pattern(&definition, "fallback{}()").term
-    );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
-    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
-    assert_eq!(delta.get(Counter::UnificationProblems), 0);
-    assert_eq!(delta.get(Counter::SmtQueries), 0);
+    assert_withheld_at_rigid_heating(&definition, INITIAL, &result, &delta);
 
     let definition = definition_in(CELL_MAP_COVERAGE, "CELL-MAP-COVERAGE");
     assert_rigid_head(&definition, "heat", false);
@@ -667,9 +720,11 @@ fn ground_cell_map_heating_does_not_enter_symbolic_unification() {
     assert_left_open_at_heating(&definition, INITIAL, &result, &delta);
 }
 
-/// The Set-cell form of the cell-map ratchet above, with the same contrast.
+/// The Set-cell form of the cell-map ratchet above, with the same contrast and the same move
+/// (cause: APARTSTEP, 2be01777ca; ruling a8 (b)); its twin is
+/// `cell_set_heating_withholds_rigid_heads_and_a_constructor_beside_the_literal_head`.
 #[test]
-fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
+fn ground_cell_set_heating_withholds_rigid_heads_against_injected_heads() {
     const INITIAL: &str = r#"cellState{}(setConcat{}(
             setItem{}(task{}(kseq{}(
                 inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0")),
@@ -683,15 +738,7 @@ fn ground_cell_set_heating_does_not_enter_symbolic_unification() {
     let definition = rigid_heating_definition(CELL_SET_COVERAGE, "CELL-SET-COVERAGE", "heat");
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground cell-set heating: {:?}", nonzero(&delta));
-    assert_eq!(result.leaves.len(), 1, "{result:#?}");
-    assert_eq!(
-        result.leaves[0].pattern.term,
-        pattern(&definition, "fallback{}()").term
-    );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
-    assert!(delta.get(Counter::MatchingCollectionProblems) >= 1);
-    assert_eq!(delta.get(Counter::UnificationProblems), 0);
-    assert_eq!(delta.get(Counter::SmtQueries), 0);
+    assert_withheld_at_rigid_heating(&definition, INITIAL, &result, &delta);
 
     let definition = definition_in(CELL_SET_COVERAGE, "CELL-SET-COVERAGE");
     assert_rigid_head(&definition, "heat", false);
@@ -1238,8 +1285,14 @@ endmodule []"#
 ///
 /// Each of the 30 steps evaluates `f(0)`: its scan applies `f0`, the first equation of the group,
 /// and skips the 19 others, none of which matches `f(0)`. So `coverage.offer_matches` is exactly
-/// 19 per step, 570 over the run, while `matching.problems` of the run itself is 92 (measured);
+/// 19 per step, 570 over the run, while `matching.problems` of the run itself is 662 (measured);
 /// `offered` equals `matched`, and every other counter is the same as without the option.
+///
+/// The run's 662 holds 570 of the tie check (TIEPICK, kk:t836 (a)): where `f0` applies at the
+/// ground `f(0)`, the check tries each of the group's 19 later siblings once, to find one that
+/// also applies with an apart value, at each of the 30 applications: one matching problem per
+/// sibling, none of which applies. That work is the run's own, with the option or without it; it
+/// was 92 before the check.
 #[test]
 fn offered_costs_one_match_per_skipped_candidate_and_scan_while_it_does_not_match() {
     const SKIPPED: u64 = 19;
@@ -1276,7 +1329,7 @@ fn offered_costs_one_match_per_skipped_candidate_and_scan_while_it_does_not_matc
         off.get(Counter::MatchingProblems)
     );
     assert_eq!(matches, SKIPPED * STEPS);
-    assert_eq!(off.get(Counter::MatchingProblems), 92);
+    assert_eq!(off.get(Counter::MatchingProblems), 662);
     assert_eq!(off.get(Counter::CoverageOfferMatches), 0);
     let others = |snapshot: &Snapshot| {
         snapshot

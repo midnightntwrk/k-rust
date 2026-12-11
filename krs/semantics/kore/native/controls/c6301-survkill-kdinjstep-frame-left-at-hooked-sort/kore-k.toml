@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortKItem and SortN hooked INT.Int, SortT hooked LIST.List with its unit, element and concat
+#   symbols; constructors k : N -> S and e : T -> S with their one-value, injectivity, apartness and no-junk
+#   axioms; h : T -> N declared with functional{}() alone (neither function nor constructor) and its
+#   functional axiom written; the rewrite k(h(concat(elem(X), F))) => e(F). The start is
+#   k(h(concat(elem(1), elem(2)))). The sort names say nothing: Int and List by their sort hooks
+#   (kk:t405-hook-attribute).
+#   What the text states of h. h(L) is one element of N at every list L (its written functional axiom).
+#   No sentence states h one to one: it carries neither constructor{}() nor injective{}(), so neither
+#   kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of it, and no injectivity
+#   axiom is written.
+#   The step. By kk:t02-step-successors (1) and (2) the rewrite holds at every valuation of X and F, so the
+#   start s steps to e(F) at every list F for which some X gives h(concat(elem(X), F)) = h(concat(elem(1),
+#   elem(2))) (k is one to one). The finals are therefore \exists X F. \and(e(F), \ceil(\and(k(h(concat(elem(X),
+#   F))), s))), the conditioned end of kk:t423-unstated-fact-conditional-end (5). Two models part it: M1,
+#   h one to one (Int and List as their hooks fix them, h any injection of lists into Int), gives
+#   {e(elem(2))}; M2, h constant, meets every sentence and gives e(F) for every list F. So no list of terms
+#   is the end in every model.
+#   The end. SCHEMA 2.3 has no end shape for a final bound by \exists, so the default-mode end is the
+#   missing one-way fact's interim ticket, KK-WAVE0-L3-UNSTATED, as at
+#   native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521. The strict end is open on
+#   kk:t400-ctor-functional as at c5521: under its other readings the finals vary while no finals-form list
+#   tells the models apart. Any definite list of finals, {e(elem(2))} in particular, is false in M2.
+#   What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
+#   as if h were one way, answers M1's finals alone (a T3 defect).
+
+[inputs]
+DEF = { "$file" = "c6301-survkill-kdinjstep-frame-left-at-hooked-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "N1C-KDINJSTEP-FRAME-LEFT-AT-HOOKED-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]

@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c6300-survkill-t13-link-cut-context-inside (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t13-link-cut-dropped-taken); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "N1C-T13-LINK-CUT-CONTEXT"
+argument = '''
+The text: constructors go, d, a of S and c : S -> S, with kompile's one-value, no-confusion,
+injectivity and no-junk axioms; f : S -> S with function{}() and functional{}() and its functional
+axiom written; g : S -> S with function{}() alone; f's one equation f(X0) = c(g(X0)) and g's one
+equation g(X0) = f(X0), each under the premise X0 in a; the rewrites go => c(f(a)) and c(X) => d. The
+start is go.
+The values. Each equation is a sentence and applies at a (kk:t11-eq-applies: its premise holds at
+X0 = a). f's written functional axiom makes f(a) exactly one element v, and g's equation at a states
+g(a) = f(a), so g(a) is v too, in every model: g's value is stated by its own equation, so no reading
+of kk:t13-fn-no-equation bears (its readings part only applications no one-value fact covers or
+equates to a covered one), and no term of the run lacks a value, so kk:t03-applied-rule-blocks does
+not bear either. f(a) = c(g(a)) = c(v).
+The run. go has the one successor c(f(a)), one element (kk:t02-step-successors). It is a c-term, so
+c(X) => d applies at it at X = f(a), and its one successor is d. No left side holds d (d is apart from go
+and from every c-term), so d is final (kk:t06-final-configuration), and Fin = {d} in every model.
+Models exist: a carrier holding go, d, a, the c-terms over them and an element w with c(w) = w and
+f(a) = g(a) = w meets every sentence (S's no junk is met by w = c(w); c stays one-to-one).
+The count. d is a constructor constant a rewrite axiom's right side writes, so the end turns on d
+being one element, which kk:t397-functional-attribute-alone, kk:t400-ctor-functional and
+kk:t493-injective-attribute-alone state only together (native/tools/countopen.ts, rule 1). The strict
+end is open on them; under the registry's decided defaults the end is {d}.
+What this control tells. A reader that left g(a) with no value fixed, though its own equation equates
+it to an application whose one value is written, leaves an owed step untaken: it carries g(a) as a
+residual of unknown definedness, and c(X) => d drops it under \ceil(g(a)), a conditioned end equal to
+{d} by meaning but not the operational end.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

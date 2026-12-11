@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c6307-survkill-t34-hook-sibling-set-order (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t34-hook-sibling-set-order-read); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "N1C-T34-HOOK-SIBLING-SET-ORDER"
+argument = '''
+The text: SortKItem hooked INT.Int and SortT hooked SET.Set with its unit, element and concat symbols;
+union : T, T -> T hooked SET.union at the library's signature, total and functional; constructors go,
+c : T -> S and ok of S with their facts; two equations of union with ground arguments: e1, priority 40,
+union(concat(elem(1), elem(2)), unit) = concat(elem(1), elem(2)), and e2, number 50 (no mark),
+union(concat(elem(2), elem(1)), unit) = unit; the rewrites go => c(union(concat(elem(2), elem(1)), unit))
+and c(X) => ok. The start is go.
+The equations. e1 is true of SET.union (kk:t503-set-difference-intersection (3u)): it adds nothing
+(kk:t193-hook-eq-user). e2 enters with \not(A_p), A_p the disjunction of the higher-priority siblings'
+argument matches (kk:t12-eq-priority-owise [ruling.kore]). concat(elem(2), elem(1)) and concat(elem(1),
+elem(2)) denote one set, {1, 2} (kk:t34-collection-values [ruling]: a set does not depend on the order
+its items are written; kk:t35-set-concat-overlap at disjoint items), and unit is unit, so A_p holds at
+e2's own arguments and e2 states nothing there. So the hooks' standard model meets every sentence.
+The run. go has one successor, c of the set {1, 2} (one element: union is total and functional, and
+its value is the hook's). c(X) => ok applies at it, and ok is final (kk:t06-final-configuration): {ok}.
+The count. ok is a constructor constant a rewrite axiom's right side writes, so the strict end is open
+on kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone
+(native/tools/countopen.ts, rule 1); under the decided defaults the end is {ok}.
+What this control tells. A reader that compares a sibling's set arguments by their written order
+keeps e2 against the hook and answers no model at a text that has one.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['Lblok{}()']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1630; inside 908, outside 446, unjudged 276.
+# Programs: 1649; inside 927, outside 446, unjudged 276.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8615,6 +8615,82 @@ reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at C63-C1-SET-CONCAT-COMMON#3: Lblc" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C63-C1-SET-CONCAT-COMMON#3: SortS{}, Lblc" },
 ]
+
+[[program]]
+id = "native/controls/c6300-survkill-t13-link-cut-context-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6302-survkill-t493-fn-anywhere-unmarked-equation"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6303-survkill-t493-anywhere-top-first"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6304-survkill-t818-projection-beside-anywhere"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6305-survkill-t818-premise-in-root-class"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6306-survkill-t818-partner-declaration-anywhere"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6307-survkill-t34-hook-sibling-set-order"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6308-survkill-readand-linv-and-top-left-inverse"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6309-survkill-t454-getmint-two-suffix-instance"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6310-survkill-t493-fn-anywhere-same-head"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6311-survkill-t423-dv-function-value-other-spelling"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6312-survkill-t746-in-same-term-held-dv"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6313-survkill-t405-no-width-non-function"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6314-survkill-t11-negated-free-variable"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6315-survkill-t141-thin-pair-apart"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6316-survkill-t30-make-resid-held"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6317-survkill-t30-size-of-make-resid"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6318-survkill-t836-set-concat-total-shared-t465"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c64-c1-map-lookup-disjoint"

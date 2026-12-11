@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6308-survkill-readand-linv-and-top-left-inverse.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5774-n1c-t407-least-member-vs-injection's, with a function f : Top -> Exp
+#   carrying function{}() alone and one sentence e, \and{R}(\equals{Exp, R}(f(top(K)), K), \top{R}()): f is
+#   top's left inverse, written as the left operand of a top-level \and whose other operand is \top. The
+#   start is c5774's, top(inj{Int, Exp}(one())).
+#   e. \top denotes the whole carrier, so \and(P, \top) states what P states: e states f(top(K)) = K at every
+#   K. That is satisfiable in every model of c5774's text, since top is one to one by its written
+#   injectivity sentence (f the inverse on top's image, anything elsewhere), and f is applied nowhere in
+#   the run. So e adds a symbol and a sentence that constrain nothing c5774's end rests on.
+#   The end. c5774's argument holds word for word: under kk:t407-overload-uncovered's decided reading
+#   overload-equal (the family {g, p} closes at Int), p's terms at uncovered arguments are apart from
+#   inj{S', Exp}(v), S' below Exp, so the rule top(p(X)) => fin does not apply at the start, and the start
+#   is final (kk:t06-final-configuration). The strict end is open on c5774's points,
+#   kk:t197-overload-ctor and kk:t407-overload-uncovered, and on the count's
+#   kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone.
+#   What this control tells. A reader that reads \and(\equals(..), \top) as other than the equation it
+#   states takes e for an unknown sentence over Exp and leaves the family unclean, answering
+#   KK-OVL-UNCOVERED where the owed end is c5774's.
+
+[inputs]
+DEF = { "$file" = "c6308-survkill-readand-linv-and-top-left-inverse.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "SURV6-READAND-LINV-AND-TOP-INSIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbltop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

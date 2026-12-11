@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c6318-survkill-t836-set-concat-total-shared-t465 (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row t836-concat-no-value-total-named-t836); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-T836-SET-CONCAT-TOTAL-SHARED"
+argument = '''
+The text: SortC hooked SET.Set with its concat cat, element el and unit nil; SortKItem with the one
+constructor a; r : C -> S a constructor with its facts. cat is declared function{}() and total{}() (K's
+text declares _Set_ function and not total), with no functional{}(), no idem{}() and no one-value
+sentence written. No rewrite axiom; the start is r(cat(el(a), el(a))).
+No value at a shared item. el(a) and el(a) share the item a, and no idem{}() is declared, so
+kk:t35-set-concat-overlap (settled) gives cat(el(a), el(a)) no value (its erratum points are not met).
+The hook reaches cat at the library's signature (kk:t405-hook-attribute [ruling] (A), (B)), so
+kk:t207-hook-result-sort's point is not met.
+One value at every argument. function{}() beside total{}() gives cat exactly one value at every pair of
+sets (kk:t465-total-with-function, settled, no reading), and its reason (5) says such a no value leaves
+no model.
+Which entry rules the no model. kk:t836-written-facts-no-denotation (6), "Narrowed (the hook form)",
+leaves a no value beside a one value that function{}() and total{}() state to t465, and (8) excludes
+itself there: t836 does not rule this text's no model. So the end is nomodel naming t465 alone, and a
+nomodel naming t836 is false at this text (SCHEMA 2.3: a nomodel end reads "each named entry rules the
+no model at this text"; a8, 2026-12-12). The text writes no functional axiom of cat: with it written
+the no model would also be t836's.
+No reading is used, so there is no [default_end]; the [[p3]] record holds the same ids.
+'''
+
+[[end]]
+nomodel = ["kk:t465-total-with-function"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t465-total-with-function"]
+under = "strict"
+evidence = "argued"
