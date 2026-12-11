@@ -226,6 +226,23 @@ fn a_fresh_function_without_a_claim_is_read() {
     }
 }
 
+/// A fresh function into a sort the baseline lacks (`syntax Junk ::= junk(Int) [function]`) is
+/// not read as one: its production declares Junk, k-rust states no no-junk axiom for a sort
+/// without generators, and Junk's injection into `KItem` is an alternative of `KItem`'s, so `KItem`
+/// and `K` may gain values. The insertion fails closed, and the mutant is refused.
+#[test]
+fn a_fresh_function_into_a_new_sort_is_refused() {
+    let baseline = baseline();
+    let mut function = constructor("junk", "Junk", &["Int"]);
+    function
+        .attributes_mut()
+        .set(AttributeKey::Function, Value::String(String::new()));
+    for module in [SYNTAX, MAIN] {
+        let withdrawal = withdraw(&baseline, &insert(module, function.clone()));
+        assert!(!withdrawal.trusted(), "{module}: {:?}", withdrawal.withdrawn);
+    }
+}
+
 /// An application of an equationally defined symbol into a grown sort may denote a new value: in
 /// `open.k`, `p(Int)` into Val is `total` with no equation, so `p(0)` is a value of Val no
 /// equation fixes, `a` or `b` in the baseline and possibly `c` in the mutant that inserts the

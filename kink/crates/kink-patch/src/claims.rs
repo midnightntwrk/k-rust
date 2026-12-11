@@ -445,6 +445,9 @@ pub struct ClaimSupport {
     /// Sorts a prelude sentence declares or gives a production: an inserted constructor may add
     /// values to one only where the prelude itself places arbitrary terms ([`Self::growth`]).
     prelude_sorts: BTreeSet<Sort>,
+    /// Sorts a baseline sentence declares or gives a production, the prelude's included: a fresh
+    /// function is read only into one of them ([`fresh_function`]).
+    sorts: BTreeSet<Sort>,
 }
 
 impl ClaimSupport {
@@ -485,6 +488,7 @@ impl ClaimSupport {
         let mut equational = defined.clone();
         let mut observing = BTreeSet::new();
         let mut prelude_sorts = BTreeSet::new();
+        let mut sorts = BTreeSet::new();
         for (_, sentence) in sentences(definition) {
             match sentence {
                 Sentence::Production {
@@ -499,12 +503,16 @@ impl ClaimSupport {
                             observing.insert(label.name.clone());
                         }
                     }
+                    sorts.insert(sort.clone());
                     if builtin(sentence) {
                         prelude_sorts.insert(sort.clone());
                     }
                 }
-                Sentence::SyntaxSort { sort, .. } if builtin(sentence) => {
-                    prelude_sorts.insert(sort.clone());
+                Sentence::SyntaxSort { sort, .. } => {
+                    sorts.insert(sort.clone());
+                    if builtin(sentence) {
+                        prelude_sorts.insert(sort.clone());
+                    }
                 }
                 Sentence::Rule { .. } => {
                     if let Role::Equation(head) = role(sentence, &defined) {
@@ -524,6 +532,7 @@ impl ClaimSupport {
             observing,
             generic,
             prelude_sorts,
+            sorts,
             functions: labels_where(&|attributes| {
                 attributes.has(AttributeKey::Function)
                     && !attributes.has_any(&AttributeKey::MACRO_LIKE)
@@ -872,7 +881,7 @@ impl ClaimSupport {
                             label: Some(label), ..
                         },
                         SentenceOrigin::Inserted { .. },
-                    ) if fresh_function(sentence, &self.named).is_some() => {
+                    ) if fresh_function(sentence, &self.named, &self.sorts).is_some() => {
                         redefined.insert(label.name.clone());
                     }
                     // An inserted production adds values to its sort and to every sort they
@@ -1685,17 +1694,27 @@ fn fresh_macro<'s>(sentence: &'s Sentence, named: &BTreeSet<String>) -> Option<&
 
 /// The label of `sentence` when it is a fresh function: a production that is a fresh constructor
 /// ([`fresh_constructor`]) but for `function`, which it carries, and so no claim (`total`,
-/// `functional`, `injective`, ...), hook or macro kind. A function symbol's application denotes
-/// at most one element of its sort's carrier, and no-junk builds every carrier from the
-/// constructors and injections alone, so the symbol adds no value to any sort; and since no
-/// baseline sentence declares or applies its label, no baseline sentence's meaning changes. The
-/// theory gains one symbol and the equations the patch writes for it, which redefine that symbol
-/// alone (a declared insertion of kink-flow, MUTADD).
-fn fresh_function<'s>(sentence: &'s Sentence, named: &BTreeSet<String>) -> Option<&'s str> {
+/// `functional`, `injective`, ...), hook or macro kind, whose result sort a baseline sentence
+/// declares or gives a production (`sorts`). A function symbol's application denotes at most one
+/// element of its sort's carrier and is no generator of it, so the symbol leaves every no-junk
+/// axiom as it was and adds no value to any sort; and since no baseline sentence declares or
+/// applies its label, no baseline sentence's meaning changes. The theory gains one symbol and the
+/// equations the patch writes for it, which redefine that symbol alone (a declared insertion of
+/// kink-flow, MUTADD). A result sort the baseline lacks is refused: the production declares it,
+/// k-rust states no no-junk axiom for a sort without generators, and every sort is below
+/// `KItem`, whose no-junk axiom lists the injection of each, so the new sort's unconstrained
+/// values would become values of `KItem` and `K`.
+fn fresh_function<'s>(
+    sentence: &'s Sentence,
+    named: &BTreeSet<String>,
+    sorts: &BTreeSet<Sort>,
+) -> Option<&'s str> {
     if !sentence.attributes().has(AttributeKey::Function) {
         return None;
     }
-    fresh_production(sentence, named, &[AttributeKey::Function]).map(|(label, _)| label)
+    fresh_production(sentence, named, &[AttributeKey::Function])
+        .filter(|(_, sort)| sorts.contains(*sort))
+        .map(|(label, _)| label)
 }
 
 /// Whether `sentence` is a plain rule headed by one of the fresh macros `macros`
