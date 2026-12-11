@@ -27,8 +27,9 @@
 #   go's right side denotes nothing (kk:t10-fn-innermost), and kk:t03-applied-rule-blocks decides: under
 #   applied-blocks no state is final, under undefined-rhs-does-not-block go is.
 #   The strict end. The not-total declaration still bears at this point under t849's unnamed-or-none,
-#   whose value there is some-or-none, so t03 still moves the end; the strict end is open on t144, t849
-#   and t03 (../SCHEMA.md 2.3, `open`).
+#   whose value there is some-or-none, so t03 still moves the end; the strict end is open on t03
+#   (../SCHEMA.md 2.3, `open`). The readings of t144 and t849 only name the value of op(Infinity, 1.0) (or
+#   say there is none), so they part no strict end ("Naming alone parts nothing", below).
 #   The default end. The registry decides t849's infinite-operand infinity-limit (parameter
 #   float-arith-infinite-operand) and t144's ends (parameter float-infinity-token-order): the application
 #   has the one value Infinity of binary64, so go's right side has a value and t03's point does not arise;

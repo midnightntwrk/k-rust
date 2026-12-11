@@ -24,8 +24,10 @@
 #   The step. go's one rewrite axiom has no requires and no competitor. Its right side c(lg("hello"))
 #   denotes one element where lg("hello") has a value and nothing where it has none; under rest the run
 #   does not decide which, and the residual stands in the final as written: c(lg("hello")) is go's one
-#   successor in each model where it denotes, and no axiom rewrites it (kk:t06-final-configuration). So
-#   the strict end is open on t851, and the end under its decided default is {c(lg("hello"))}.
+#   successor in each model where it denotes, and no axiom rewrites it (kk:t06-final-configuration).
+#   t851's readings only name the value of lg("hello") (or say there is none), so t851 parts no strict
+#   end (t03 below; "Naming alone parts nothing", below), and the end under its decided default is
+#   {c(lg("hello"))}.
 #   What this control tells. Under t851's closure-none (no value), go's rule gives go no successor, {}
 #   (t851-closure-none-taken). Against c1121, where the one-value fact is written and the end is
 #   the unnamed application, it pins that kore.k reads the text's own declaration, not K's.

@@ -25,8 +25,9 @@ c1531-jsonk-t795-converted:
 - rest: a string or none in each interpretation.
 The inner entry, an entry where a value stands, is ruled by no entry at its own level (t475's
 statement points it to t795, t795 (6) rules the entry alone only); its own value is not read here,
-since 35-37 states a value at the whole term. So the strict end is open on t795, and on t03 under
-syntax; the registry decides json2string-non-json-term at converted, and the end is the
+since 35-37 states a value at the whole term. So the strict end is open on t03, whose point syntax
+meets; t795's readings only name the value of the application (or say there is none), so t795 parts
+no strict end ("Naming alone parts nothing", below); the registry decides json2string-non-json-term at converted, and the end is the
 [default_end] below.
 Before DEEPREVIEW K208 (R046b-05) kore.k answered the ticket KK-WAVE0-S2-JSON-ARG here: the class of
 the entry's value, not ruled at its own level, outranked the whole's. A ticket is never an end.

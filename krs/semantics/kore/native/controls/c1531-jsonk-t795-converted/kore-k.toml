@@ -21,8 +21,9 @@
 #   - syntax: json.md:8-12 holds there, and each application denotes nothing. go's rule applies with a
 #     right side that has no value: kk:t03-applied-rule-blocks's question, decided applied-blocks, {}.
 #   - rest: each interpretation gives a string or none at each, so the end differs between models.
-#   The readings give different ends, so the strict end is t795's open point,
-#   open("kk:t795-json2string-non-json-term") (../SCHEMA.md 2.3, `open`). No other entry bears at the
+#   The readings give different ends, but they only name the value of the applications (or say there is
+#   none), so t795 parts no strict end ("Naming alone parts nothing", below); the strict end is open on
+#   t03 alone (below), whose point syntax and rest meet (../SCHEMA.md 2.3, `open`). No other entry bears at the
 #   default end: t798 and t475 are settled, and t790's readings agree at a symbol whose two marks name one
 #   production. In default mode the registry's json2string-non-json-term is decided converted, and the end
 #   is {c(j2s("k" : true), j2s(-Infinity))}, the [default_end] below.

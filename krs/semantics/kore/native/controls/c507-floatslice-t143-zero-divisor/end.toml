@@ -46,8 +46,9 @@ has no successor. Whether go is then final is kk:t03-applied-rule-blocks's point
 c1767-kdfollowb-t143-zero-divisor-picks: under undefined-rhs-does-not-block go is final in those
 models, so rest gives no list there while signed-limits gives [c(div(1.0, 0.0))]; under applied-blocks
 go has no end there, and [c(div(1.0, 0.0))] holds under every reading of t143. So t143 moves the end
-where t03 is undefined-rhs-does-not-block, and t03 moves it where t143 is rest: both stay, and
-kk:t03-applied-rule-blocks, which the open set above left out, joins it. No other point is named.
+where t03 is undefined-rhs-does-not-block, and t03 moves it where t143 is rest: both stayed under this
+ruling, and kk:t03-applied-rule-blocks, which the open set above left out, joined it. t143 has since
+left by Q23 (a) ("Naming alone parts nothing", below), and the strict end is open on t03 alone. No other point is named.
 The [default_end] does not move: under the decided per-case pick the quotient has a value and t03's
 point is not met.
 Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t143-float-special-operands at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. With kk:t03-applied-rule-blocks fixed, the list that holds those applications as the step writes them holds in every model of every such reading, so it parts no end and is not in the strict open set. kk:t03-applied-rule-blocks stays open: whether the step applies where an application has no value is its point.

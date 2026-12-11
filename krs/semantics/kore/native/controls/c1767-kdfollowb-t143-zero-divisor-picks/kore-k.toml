@@ -47,10 +47,10 @@
 #   right side of go's rule may denote nothing and go has no successor (kk:t02-step-successors); whether
 #   go is then final is kk:t03-applied-rule-blocks's point. The end also rests on the signs of the zero
 #   literals: under kk:t290-float-literal-neg-zero's rest 0.0 names a zero of either sign, and the sign
-#   of div(-1.0, 0.0)'s infinity is no longer stated. So the strict end is open on
-#   kk:t143-float-special-operands, kk:t290-float-literal-neg-zero and kk:t03-applied-rule-blocks, and
-#   the [default_end] {c(-Infinityp53x11, false, false)} is the end under the registry's decided readings
-#   (rows float-zero-divisor, the policy per-case; float-zero-literal-sign, written-sign), under which
+#   of div(-1.0, 0.0)'s infinity is no longer stated. So the end turns on readings of
+#   kk:t143-float-special-operands, kk:t290-float-literal-neg-zero and kk:t03-applied-rule-blocks (which
+#   of them part the strict end is settled below), and the [default_end] {c(-Infinityp53x11, false,
+#   false)} is the end under the registry's decided readings (rows float-zero-divisor, the policy per-case; float-zero-literal-sign, written-sign), under which
 #   every quotient has a value and t03's point is not met.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
@@ -62,7 +62,8 @@
 #   Where the count is unsettled (kk:t400-ctor-functional's at-least-one, kk:t397-functional-attribute-alone's
 #   stated-laws-only, kk:t493-injective-attribute-alone's attribute-only), the step writes the c-term and no
 #   list fixes the finals, under every reading of the other ids.
-#   kk:t143-float-special-operands and kk:t03-applied-rule-blocks stay: where the count is settled, t143's
+#   kk:t143-float-special-operands and kk:t03-applied-rule-blocks stayed under this ruling (t143 leaves by
+#   Q23 (a), below): where the count is settled, t143's
 #   rest leaves a quotient of no value in some models, and t03's readings then part go's being final (the
 #   strict end above), a difference of definedness, not of naming.
 #   kk:t290-float-literal-neg-zero leaves: under each of its readings 0.0 and -0.0 name a zero of binary64,
@@ -70,10 +71,12 @@
 #   reading changes only which value a quotient names (the sign of div(-1.0, 0.0)'s infinity), which the
 #   unnamed list c(div(-1.0, 0.0), eq(..), eq(..)) leaves unnamed and which holds in every model of each
 #   reading. It moves the end under no assignment of the other ids.
-#   The strict end is open on {t03, t143, t397, t400, t493}.
+#   The strict end is open on t03 alone: the count ids t397, t400 and t493 left when the written
+#   one-value sentence fixed the count (T400-END reversed, above), t290 as the paragraphs above and below say, and
+#   t143 by Q23 (a) ("Naming alone parts nothing", below).
 #   The [default_end] keeps float-zero-literal-sign, on which it rests though the strict open set no longer names
 #   kk:t290-float-literal-neg-zero, as at c1333-float-minvalue-t525-p1x1.
-#   Why t290 only names here (ENDFIX, a8 2026-12-12). t290 has two readings: written-sign names the zero
+#   Why t290 only names here (lane ENDFIX, 2026-12-12, for a8 to confirm). t290 has two readings: written-sign names the zero
 #   each literal of value 0 denotes, and rest leaves it unnamed (each literal one of the two zeros, the text
 #   saying not which). No two of its readings name different values: under rest div(-1.0, 0.0) is
 #   -Infinity in the models where 0.0 is the positive zero and +Infinity where it is the negative one, a

@@ -24,7 +24,9 @@ So the application is t795's, whose readings part the end as at c1531-jsonk-t795
   right side that has no value, kk:t03-applied-rule-blocks's point: {} under applied-blocks, {go}
   under undefined-rhs-does-not-block.
 - rest: each interpretation gives a string or none, so the end differs between models.
-So the strict end is open on t795, and on t03 under syntax. Which infinity the token names
+So the strict end is open on t03, whose point syntax (and rest, where the application has none)
+meets; t795's readings only name the value of the application (or say there is none), so t795 parts
+no strict end ("Naming alone parts nothing", below). Which infinity the token names
 (kk:t144-float-comparisons) parts nothing: under each reading of t795 the answer is the same at every
 infinite value. No datum of the format is read (t141's "what depends on the data of such a format
 alone" does not bear). The registry decides json2string-non-json-term at converted, and the end is

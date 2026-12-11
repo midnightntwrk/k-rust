@@ -31,8 +31,10 @@ What this control tells. Under t144's rest, the text's own column, the token nam
 format and its sign bit is stated by no sentence: KK-WAVE0-S2-FLOAT-INFINITY (mutation
 t144-infinity-sign-rest-taken). A reader that does not read the token's sign (the probe
 t144-infinity-sign-unread, the bit always clear) ends c(false, false, false, false, false).
-The strict end. Since rest leaves the sign bits unstated, the strict end is open on
-kk:t144-float-comparisons, and the default end above follows from the registry's decided reading
+The strict end. rest leaves the sign bits unstated, but the readings of kk:t144-float-comparisons
+only name the values of the applications (or leave them unnamed), so the strict end is the finals
+list as the step writes it, the five sign applications in c, exact ("Naming alone parts nothing",
+below), and the default end above follows from the registry's decided reading
 (row float-infinity-token-order, ends, kcore/open-points.toml).
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.

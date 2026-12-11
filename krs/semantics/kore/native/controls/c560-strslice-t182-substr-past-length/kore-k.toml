@@ -27,8 +27,10 @@
 #   rewrites: the end is {c("abc", "")} (kk:t06-final-configuration).
 #   What this control tells. t182-rest-taken leaves both applications residuals (h2Rest), and its end
 #   {c(sub("abc", 0, 5), sub("abc", 4, 5))} is not {c("abc", "")}.
-#   The strict end. Under rest each value is a string no sentence names, so rest moves the end: the
-#   strict end is open on kk:t182-substr-past-length, and the default end {c("abc", "")} follows from the
+#   The strict end. Under rest each value is a string no sentence names; the readings of
+#   kk:t182-substr-past-length only name the values of the applications (or leave them unnamed), so the
+#   strict end is the finals list as the step writes it, {c(sub("abc", 0, 5), sub("abc", 4, 5))}, exact
+#   ("Naming alone parts nothing", below), and the default end {c("abc", "")} follows from the
 #   registry's decided reading (row substr-end-past-length, characters-in-range, kcore/open-points.toml).
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.

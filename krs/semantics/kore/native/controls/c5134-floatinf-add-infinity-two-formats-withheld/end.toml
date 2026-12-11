@@ -25,7 +25,9 @@ The steps and the strict end. Where op(Infinity, 1.0f) is one Float v the one fi
 none, go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides
 (applied-blocks: no final; undefined-rhs-does-not-block: go). The not-total declaration still bears:
 under t849's unnamed-or-none (some-or-none at infinite-operand) and under t145's no-value and rest the
-application may have no value, so the strict end is open on t144, t849, t145 and t03.
+application may have no value, so the strict end is open on t145 and t03; t144's and t849's readings
+only name the value of the application (or say there is none), so they part no strict end ("Naming
+alone parts nothing", below).
 The default end. Under float-infinity-token-order = ends, float-arith-infinite-operand =
 infinity-limit and float-arith-mixed-formats = some-value, op(Infinity, 1.0f) is one element, an
 infinity of the sign of its infinite term (positive) of a format the text does not name. No token of

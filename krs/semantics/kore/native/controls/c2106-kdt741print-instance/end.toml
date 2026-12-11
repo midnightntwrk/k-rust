@@ -21,8 +21,9 @@ The steps. Where pk{K}(a) is one string, go's rule gives go one successor, c of 
 left side holds a c-term, so it is final (kk:t06-final-configuration). Where it is none, go's right
 side denotes nothing (kk:t10-fn-innermost), and whether go is final is kk:t03-applied-rule-blocks's
 point: under applied-blocks no state is final; under undefined-rhs-does-not-block go is final.
-The strict end. No one end follows from the text, and both points bear: the end is open on
-kk:t741-kreflection-unparsekore and kk:t03-applied-rule-blocks.
+The strict end. No one end follows from the text, and t03 bears: the end is open on
+kk:t03-applied-rule-blocks. kk:t741-kreflection-unparsekore's readings only name the value of pk{K}(a)
+(or say there is none), so it parts no strict end ("Naming alone parts nothing", below).
 The end under the registry's decided defaults. unparsekore-results, t741's own row, is any-member
 (kcore/open-points.toml): pk{K}(a) is one string in every model which no sentence names, the unnamed
 application, written at its instance with its sort argument, pk{K}(a) (../SCHEMA.md 2.3, "A value the
