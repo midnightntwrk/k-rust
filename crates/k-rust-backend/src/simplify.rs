@@ -20036,7 +20036,8 @@ mod short_circuit_reading_tests {
     }
 
     /// `g` is a function not declared `total` whose one equation gives `g(c) = true`, and none
-    /// applies at `d`.
+    /// applies at `d`; `h` is another, `h(c) = true`, and `k(c) = c`, so no equation of `h`
+    /// matches `h(k(c))` before `k(c)` has its value.
     fn deferred_atom_definition() -> BackendDefinition {
         let source = r#"[]
             module MAIN
@@ -20045,6 +20046,8 @@ mod short_circuit_reading_tests {
                 symbol c{}() : SortNat{} [constructor{}(), functional{}()]
                 symbol d{}() : SortNat{} [constructor{}(), functional{}()]
                 symbol g{}(SortNat{}) : SortBool{} [function{}()]
+                symbol h{}(SortNat{}) : SortBool{} [function{}()]
+                symbol k{}(SortNat{}) : SortNat{} [function{}()]
                 hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.andThen")]
                 hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
@@ -20052,6 +20055,8 @@ mod short_circuit_reading_tests {
                 hooked-symbol notBool{}(SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
                 axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortBool{}, R}(g{}(X0:SortNat{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("g-c")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortBool{}, R}(h{}(X0:SortNat{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("h-c")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortNat{}, R}(k{}(X0:SortNat{}), \and{SortNat{}}(c{}(), \top{SortNat{}}()))) [label{}("k-c")]
             endmodule []"#;
         let syntax = parse_definition(source).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
@@ -20063,7 +20068,9 @@ mod short_circuit_reading_tests {
     /// (`ShortCircuitReading::rests_on`), and the predicate simplifier decides the atom after, in
     /// its next pass over the result.
     /// - At `c`, the atom is decided `\top` with no assumption (one equation step, whose
-    ///   instance owes nothing): the operand is defined, and the reading is withdrawn.
+    ///   instance owes nothing): the operand is defined, and the reading is withdrawn. So is the
+    ///   reading on `Defined(h(k(c)))`, which those steps leave open and the evaluation of its
+    ///   ground subject decides.
     /// - At `d`, no equation applies and the evaluation of `g(d)` gives no value: the atom stays
     ///   open, and the reading stays, beside the atom's own.
     /// - At `d` under the known fact `\not(Defined(g(d)))`, the atom is decided `\bottom`:
@@ -20074,12 +20081,13 @@ mod short_circuit_reading_tests {
     fn a_strict_connective_reading_on_a_deferred_atom_is_withdrawn_once_the_atom_is_decided_true()
     {
         let definition = deferred_atom_definition();
-        let read = |argument: &str| {
+        let read_at = |operand: &str| {
             format!(
-                "notBool{{}}(andBool{{}}(B:SortBool{{}}, andThenBool{{}}({}, g{{}}({argument}{{}}()))))",
+                "notBool{{}}(andBool{{}}(B:SortBool{{}}, andThenBool{{}}({}, {operand})))",
                 boolean(false)
             )
         };
+        let read = |argument: &str| read_at(&format!("g{{}}({argument}{{}}())"));
         let held = |source: &str| Predicate::Term(term(&definition, source));
         let and_reading = (Some("BOOL.and".to_owned()), ReadingOutcome::Undecided, None);
         let atom_reading = |outcome| (None, outcome, Some("g".to_owned()));
@@ -20103,6 +20111,16 @@ mod short_circuit_reading_tests {
             (noted, decided.expect("the passes ran"))
         };
         assert_eq!(under(&held(&read("c")), &[]).0, []);
+        // Decided by the evaluation of the ground subject (`ground_value_defined`), the steps of
+        // `crate::deferred` leaving it open.
+        assert_eq!(
+            crate::deferred::decide_defined(&definition, &term(&definition, "h{}(k{}(c{}()))"))
+                .expect("the decision runs")
+                .map(|decision| matches!(decision, DeferredDecision::Open))
+                .ok(),
+            Some(true)
+        );
+        assert_eq!(under(&held(&read_at("h{}(k{}(c{}()))")), &[]).0, []);
         assert_eq!(
             under(&held(&read("d")), &[]).0,
             [and_reading.clone(), atom_reading(ReadingOutcome::Undecided)]

@@ -1161,15 +1161,26 @@ impl State {
         stray
     }
 
-    /// Record what `reading`, noted to the open record, rests on: its atoms where it rests on
-    /// deferred atoms alone, so that it is withdrawn once all of them are decided (and every
-    /// other note of the same reading's too), and pinned otherwise, never to be withdrawn.
+    /// Record what `reading`, noted or merged to the open record, rests on: its atoms where it
+    /// rests on deferred atoms alone, so that it is withdrawn once all of them are decided (and
+    /// every other note of the same reading's too), and pinned otherwise, never to be withdrawn.
+    /// A reading the open record already holds with no entry here (its entry was cleared while
+    /// the record was detached, `without_run_record`) is pinned: what it rested on is unknown.
     fn support(&mut self, reading: &ShortCircuitReading) {
         let index = match self.supports.iter().position(|(kept, _)| kept == reading) {
             Some(index) => index,
             None => {
-                self.supports
-                    .push((reading.clone(), Support::Atoms(Vec::new())));
+                let held = self.run.as_ref().is_some_and(|run| {
+                    run.iter().any(|fact| {
+                        matches!(fact, PathFact::ShortCircuitReading(kept) if **kept == *reading)
+                    })
+                });
+                let support = if held {
+                    Support::Pinned
+                } else {
+                    Support::Atoms(Vec::new())
+                };
+                self.supports.push((reading.clone(), support));
                 self.supports.len() - 1
             }
         };
@@ -1213,6 +1224,24 @@ impl State {
                 !matches!(fact, PathFact::ShortCircuitReading(reading)
                     if withdrawn.contains(reading))
             });
+        }
+    }
+
+    /// Append each of `facts`, an inner record's, to the open record once, each reading's
+    /// support recorded ([`Self::support`]); nothing where no record is open.
+    fn merge_into_run(&mut self, facts: &[PathFact]) {
+        if self.run.is_none() {
+            return;
+        }
+        for fact in facts {
+            if let PathFact::ShortCircuitReading(reading) = fact {
+                self.support(reading);
+            }
+            if let Some(run) = &mut self.run
+                && !run.contains(fact)
+            {
+                run.push(fact.clone());
+            }
         }
     }
 
@@ -1986,13 +2015,7 @@ pub(crate) fn run<T>(action: impl FnOnce() -> T) -> (T, Vec<PathFact>) {
             if let Some(outer) = self.0.take() {
                 with_state(|state| {
                     let inner = std::mem::replace(&mut state.run, outer).unwrap_or_default();
-                    if let Some(outer) = &mut state.run {
-                        for fact in inner {
-                            if !outer.contains(&fact) {
-                                outer.push(fact);
-                            }
-                        }
-                    }
+                    state.merge_into_run(&inner);
                 });
             }
         }
@@ -2002,13 +2025,7 @@ pub(crate) fn run<T>(action: impl FnOnce() -> T) -> (T, Vec<PathFact>) {
             let outer = self.0.take().expect("the record is closed once");
             with_state(|state| {
                 let inner = std::mem::replace(&mut state.run, outer).unwrap_or_default();
-                if let Some(outer) = &mut state.run {
-                    for fact in &inner {
-                        if !outer.contains(fact) {
-                            outer.push(fact.clone());
-                        }
-                    }
-                }
+                state.merge_into_run(&inner);
                 inner
             })
         }
@@ -2073,8 +2090,14 @@ pub(crate) fn merge_run_record(facts: Vec<PathFact>) {
         return;
     }
     with_state(|state| {
-        if let Some(run) = &mut state.run {
+        if state.run.is_some() {
             for fact in facts {
+                if let PathFact::ShortCircuitReading(reading) = &fact {
+                    state.support(reading);
+                }
+                let Some(run) = &mut state.run else {
+                    unreachable!("the record is open")
+                };
                 if !run.contains(&fact) {
                     run.push(fact.clone());
                 }
@@ -2107,6 +2130,65 @@ pub(crate) fn run_segment() -> Option<u64> {
 mod tests {
     use super::*;
     use crate::builtin::ChosenClass;
+
+    /// A reading resting on deferred atoms alone is withdrawn once they are established, and
+    /// not where it was also noted otherwise. A pin survives a detached record
+    /// (`capture_run_record`, which leaves nothing open while it runs): the reading the open
+    /// record holds keeps it, though the support table was cleared meanwhile.
+    #[test]
+    fn a_reading_resting_on_established_atoms_alone_is_withdrawn() {
+        let atom = |value: i64| Term::int(value);
+        let note = |rests_on: Option<Vec<Term>>| {
+            note_short_circuit_reading_at(
+                Some("BOOL.and"),
+                ReadingOutcome::Undecided,
+                &Term::bool(true),
+                ReadingSite {
+                    written: None,
+                    open_atom: None,
+                    rests_on,
+                },
+            );
+        };
+        let listed = |action: &dyn Fn()| {
+            let ((), facts) = run(action);
+            RunRecord::of(&facts).short_circuit_readings.len()
+        };
+        assert_eq!(
+            listed(&|| {
+                note(Some(vec![atom(1)]));
+                establish_defined(&atom(1));
+                note(Some(vec![atom(1)]));
+            }),
+            0
+        );
+        assert_eq!(
+            listed(&|| {
+                note(Some(vec![atom(1)]));
+                note(Some(vec![atom(2)]));
+                establish_defined(&atom(1));
+            }),
+            1
+        );
+        assert_eq!(
+            listed(&|| {
+                note(None);
+                note(Some(vec![atom(1)]));
+                establish_defined(&atom(1));
+            }),
+            1
+        );
+        assert_eq!(
+            listed(&|| {
+                note(None);
+                let ((), inner) = capture_run_record(|| ());
+                merge_run_record(inner);
+                note(Some(vec![atom(1)]));
+                establish_defined(&atom(1));
+            }),
+            1
+        );
+    }
 
     fn fact(hook: &str) -> PathFact {
         PathFact::ChosenValue(ChosenValue::new(Arc::from(hook), ChosenClass::Order))
