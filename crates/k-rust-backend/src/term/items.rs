@@ -882,6 +882,9 @@ pub(crate) struct ItemSummary {
     ceil_free_uses_computed: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
+    /// What fixes the count of the selected applications the item terms hold, joined
+    /// ([`super::TermAttributes::selected_count`]).
+    selected_count: Option<super::WrittenSelectedCount>,
     /// What the constructor-like keys hold together ([`TextSeparation`]); a key that is not
     /// constructor-like gives nothing.
     constructor_like_text: TextSeparation,
@@ -930,6 +933,9 @@ impl ItemSummary {
                     .sum(),
             ),
             symbolic_keys: Count::of(!key.attributes().constructor_like),
+            selected_count: terms.iter().fold(None, |count, term| {
+                super::WrittenSelectedCount::joined(count, term.attributes().selected_count)
+            }),
             constructor_like_text: if key.attributes().constructor_like {
                 TextSeparation::of(key)
             } else {
@@ -1021,6 +1027,12 @@ impl ItemSummary {
         self.symbolic_keys.0
     }
 
+    /// What fixes the count of the selected applications the item terms hold
+    /// ([`super::TermAttributes::selected_count`] of each, joined); `None` where they hold none.
+    pub(crate) fn selected_count(&self) -> Option<super::WrittenSelectedCount> {
+        self.selected_count
+    }
+
     /// Whether the constructor-like `key` is apart by its text, in every reading, from each
     /// constructor-like key of these items that it is not ([`TextSeparation`]: it and they
     /// together hold no sort at both a domain value and a built node, and no node of another
@@ -1073,6 +1085,7 @@ impl Summary for ItemSummary {
             ceil_free_uses_computed: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
+            selected_count: None,
             constructor_like_text: TextSeparation::NONE,
             #[cfg(debug_assertions)]
             sorts: Uniform::identity(),
@@ -1096,6 +1109,10 @@ impl Summary for ItemSummary {
                 .ceil_free_uses_computed
                 .combine(&right.ceil_free_uses_computed),
             k_cells: self.k_cells.combine(&right.k_cells),
+            selected_count: super::WrittenSelectedCount::joined(
+                self.selected_count,
+                right.selected_count,
+            ),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
             constructor_like_text: self.constructor_like_text.with(right.constructor_like_text),
             #[cfg(debug_assertions)]

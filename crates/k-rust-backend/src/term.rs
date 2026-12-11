@@ -2748,6 +2748,12 @@ pub struct TermAttributes {
     text_separation: items::TextSeparation,
     /// See [`may_hold_ruled_overload`]; set only by `Term::allocate`, from the kind.
     may_hold_ruled_overload: bool,
+    /// What fixes the count of the applications in this term of symbols
+    /// kk:t400-ctor-functional's reader's test selects ([`Term::written_selected_count`]): the
+    /// join of [`WrittenSelectedCount::of`] over every application node of the term, `None`
+    /// where none is selected. Set only by `Term::allocate`, from the kind
+    /// ([`selected_count`]).
+    selected_count: Option<WrittenSelectedCount>,
     hash: u64,
 }
 
@@ -2773,6 +2779,7 @@ impl Default for TermAttributes {
             first_conjunct: None,
             text_separation: items::TextSeparation::OPAQUE,
             may_hold_ruled_overload: true,
+            selected_count: None,
             hash: 0,
         }
     }
@@ -4360,23 +4367,65 @@ impl Term {
     /// bound it to, so only an application the rule writes adds a count of its own to the
     /// successor. Every application is read, not the first: each one's count rests on its own
     /// symbol's reading.
+    ///
+    /// The join is stored on every node at its build ([`TermAttributes::selected_count`]), so
+    /// this reads it without a walk.
     #[must_use]
     pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
-        self.selected_count_where(&|_| true)
+        self.attributes().selected_count
     }
 
     /// [`Self::written_selected_count`] of the applications in this term whose symbol `kept`
-    /// holds of.
+    /// holds of: the join of [`WrittenSelectedCount::of`] over them, which the join is
+    /// independent of the order of.
+    ///
+    /// Each subterm's applications that `kept` holds of are among all of its applications, so
+    /// what they add is within its stored join ([`TermAttributes::selected_count`]). The walk
+    /// passes over a subterm whose stored join is `None` (it holds no selected application) or
+    /// adds nothing to the count found so far (each reading it rests on is already counted),
+    /// and stops descending a node once its own join adds nothing, its remaining children's
+    /// being within it: the count is the one the walk of every node finds. A collection's
+    /// children are taken one at a time ([`children_iter`]), so a collection
+    /// whose join is reached by its first items is not listed whole.
     fn selected_count_where(&self, kept: &dyn Fn(&Symbol) -> bool) -> Option<WrittenSelectedCount> {
+        let within = |count: Option<WrittenSelectedCount>, term: &Term| match (
+            count,
+            term.attributes().selected_count,
+        ) {
+            (_, None) => true,
+            (Some(count), Some(held)) => count.or(held) == count,
+            (None, Some(_)) => false,
+        };
         let mut count = None;
-        let mut pending = vec![self];
-        while let Some(term) = pending.pop() {
+        let mut frames: Vec<(&Term, Box<dyn Iterator<Item = &Term> + '_>)> = Vec::new();
+        let enter = |term: &Term, count: &mut Option<WrittenSelectedCount>| {
             if let TermKind::Application { symbol, .. } = term.kind()
                 && kept(symbol)
             {
-                count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
+                *count = WrittenSelectedCount::joined(*count, WrittenSelectedCount::of(symbol));
             }
-            pending.extend(immediate_children(term.kind()));
+        };
+        if within(count, self) {
+            return count;
+        }
+        enter(self, &mut count);
+        frames.push((self, children_iter(self.kind())));
+        while let Some((node, children)) = frames.last_mut() {
+            if within(count, node) {
+                frames.pop();
+                continue;
+            }
+            let next = children.next();
+            match next {
+                Some(child) if within(count, child) => {}
+                Some(child) => {
+                    enter(child, &mut count);
+                    frames.push((child, children_iter(child.kind())));
+                }
+                None => {
+                    frames.pop();
+                }
+            }
         }
         count
     }
@@ -4516,6 +4565,9 @@ impl Term {
                         },
                     );
                     match heads {
+                        // No application is of a head of none: the count is that of no
+                        // application, without reading the term.
+                        Some(heads) if heads.is_empty() => None,
                         Some(heads) => {
                             term.selected_count_where(&|symbol| heads.contains(&symbol.name))
                         }
@@ -5247,6 +5299,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.shape = head::Shape::of(kind);
     attributes.text_separation = items::TextSeparation::of_kind(kind);
     attributes.may_hold_ruled_overload = may_hold_ruled_overload(kind);
+    attributes.selected_count = selected_count(kind);
     attributes.first_conjunct = match kind {
         TermKind::And(left, _) => Some(left.first_conjunct().clone()),
         _ => None,
@@ -5349,6 +5402,30 @@ pub(crate) fn immediate_children(kind: &TermKind) -> Vec<&Term> {
             )
             .collect(),
         TermKind::Set { elements, rest, .. } => elements.iter().chain(rest).collect(),
+    }
+}
+
+/// [`immediate_children`], in its order, taken one at a time rather than listed: a walk that
+/// stops early in a collection reads only the items before it stops.
+fn children_iter(kind: &TermKind) -> Box<dyn Iterator<Item = &Term> + '_> {
+    match kind {
+        TermKind::And(left, right) => Box::new([left, right].into_iter()),
+        TermKind::Application { arguments, .. } => Box::new(arguments.iter()),
+        TermKind::DomainValue { .. } | TermKind::Variable(_) => Box::new(std::iter::empty()),
+        TermKind::Injection { term, .. } => Box::new(std::iter::once(term)),
+        TermKind::Map { entries, rest, .. } => Box::new(
+            entries
+                .iter()
+                .flat_map(|(key, value)| [key, value])
+                .chain(rest),
+        ),
+        TermKind::List { heads, rest, .. } => Box::new(
+            heads.iter().chain(
+                rest.iter()
+                    .flat_map(|(middle, tails)| std::iter::once(middle).chain(tails)),
+            ),
+        ),
+        TermKind::Set { elements, rest, .. } => Box::new(elements.iter().chain(rest)),
     }
 }
 
@@ -5652,6 +5729,49 @@ fn element_value_reading(kind: &TermKind) -> bool {
         |attributes| attributes.element_value_reading,
         items::ItemSummary::has_element_value_reading,
     )
+}
+
+/// The `selected_count` attribute of a node with this kind ([`TermAttributes::selected_count`]):
+/// [`WrittenSelectedCount::of`] of its symbol where it is an application, joined with every
+/// child's stored attribute, a collection's items' read from their summaries
+/// ([`items::ItemSummary::selected_count`]). The children are those [`immediate_children`]
+/// lists, so by induction over the term the attribute is the join over every application node
+/// a walk through [`immediate_children`] reaches. [`WrittenSelectedCount::of`] reads only the
+/// symbol's attributes, which are fixed before any term is built from it (the definition marks
+/// `t400_selected` and its unit laws first), and the term holds its symbol, so the join stored at
+/// the build is the one a later walk would find.
+fn selected_count(kind: &TermKind) -> Option<WrittenSelectedCount> {
+    let joined = WrittenSelectedCount::joined;
+    match kind {
+        TermKind::List { heads, rest, .. } => joined(
+            heads.summary().extra.selected_count(),
+            rest.as_ref().and_then(|(middle, tails)| {
+                joined(
+                    middle.attributes().selected_count,
+                    tails.summary().extra.selected_count(),
+                )
+            }),
+        ),
+        TermKind::Map { entries, rest, .. } => joined(
+            entries.summary().extra.selected_count(),
+            rest.as_ref()
+                .and_then(|rest| rest.attributes().selected_count),
+        ),
+        TermKind::Set { elements, rest, .. } => joined(
+            elements.summary().extra.selected_count(),
+            rest.as_ref()
+                .and_then(|rest| rest.attributes().selected_count),
+        ),
+        _ => {
+            let own = match kind {
+                TermKind::Application { symbol, .. } => WrittenSelectedCount::of(symbol),
+                _ => None,
+            };
+            fold_children(kind, own, |count, child| {
+                joined(count, child.attributes().selected_count)
+            })
+        }
+    }
 }
 
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
@@ -9462,6 +9582,148 @@ pub(crate) mod tests {
             assert_eq!(scope.opened(), None);
             assert_eq!(scope.readings(), Vec::new());
         }
+    }
+
+    /// [`Term::written_selected_count`] by the walk of every node it replaced.
+    fn selected_count_by_every_node(
+        term: &Term,
+        kept: &dyn Fn(&Symbol) -> bool,
+    ) -> Option<WrittenSelectedCount> {
+        let mut count = None;
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && kept(symbol)
+            {
+                count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        count
+    }
+
+    /// The stored join of the selected applications (`TermAttributes::selected_count`) is the
+    /// walk's over every node, and the walk of the applications of some heads, which passes over
+    /// what adds nothing, finds what the walk of every node does: on terms of selected symbols of
+    /// each reading, a unit-law one, unselected ones, and lists, sets and maps holding them, with
+    /// and without a rest, for every selection of heads.
+    #[test]
+    fn selected_counts_are_those_of_the_walk_of_every_node() {
+        let item_sort = Sort::builtin(BuiltinSort::KItem);
+        let selected = |name: &str, arity: usize, functional: bool, unit_law: bool| {
+            let mut symbol = Symbol::constructor(name, vec![item_sort; arity], item_sort);
+            symbol.attributes.t400_selected = true;
+            symbol.attributes.t400_functional = functional;
+            symbol.attributes.one_element_by_unit_law = unit_law;
+            Arc::new(symbol)
+        };
+        let symbols = [
+            selected("a", 0, false, false),
+            selected("f", 1, true, false),
+            selected("g", 2, false, false),
+            selected("u", 0, false, true),
+            Arc::new(Symbol::constructor("p", vec![item_sort; 2], item_sort)),
+        ];
+        let [a, f, g, u, p] = symbols.clone();
+        let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
+            Term::application(symbol.clone(), Vec::new(), arguments)
+        };
+        let one = Term::raw_domain_value(item_sort, "1");
+        let x = Term::variable(Variable::new("X", item_sort));
+        let leaves = [
+            apply(&a, vec![]),
+            apply(&f, vec![one.clone()]),
+            apply(&g, vec![apply(&u, vec![]), x.clone()]),
+            apply(&p, vec![one.clone(), apply(&f, vec![apply(&a, vec![])])]),
+            apply(&p, vec![one.clone(), x.clone()]),
+            one.clone(),
+        ];
+        let set = Arc::new(SetDefinition {
+            symbols: collection_symbols(),
+            element_sort: item_sort,
+            list_sort: "Set".into(),
+            set_kind: crate::term::SetSortKind::Library,
+        });
+        let list = Arc::new(ListDefinition {
+            symbols: collection_symbols(),
+            element_sort: item_sort,
+            list_sort: "List".into(),
+            set_kind: crate::term::SetSortKind::Library,
+        });
+        let map = Arc::new(MapDefinition {
+            symbols: collection_symbols(),
+            key_sort: item_sort,
+            value_sort: item_sort,
+            map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
+        });
+        let mut terms: Vec<Term> = leaves.to_vec();
+        for (index, leaf) in leaves.iter().enumerate() {
+            let other = &leaves[(index + 1) % leaves.len()];
+            let many: Vec<Term> = (0..40)
+                .map(|value| {
+                    let value = Term::raw_domain_value(item_sort, value.to_string());
+                    if value == one {
+                        value
+                    } else {
+                        apply(&p, vec![value, one.clone()])
+                    }
+                })
+                .collect();
+            let mut elements = many.clone();
+            elements.push(leaf.clone());
+            terms.push(Term::set(set.clone(), elements.clone(), None));
+            terms.push(Term::set(
+                set.clone(),
+                elements.clone(),
+                Some(Term::variable(Variable::new("S", item_sort))),
+            ));
+            terms.push(Term::list(list.clone(), elements.clone(), None));
+            terms.push(Term::list(
+                list.clone(),
+                vec![other.clone()],
+                Some((x.clone(), vec![leaf.clone()])),
+            ));
+            let entries: Vec<(Term, Term)> = many
+                .iter()
+                .map(|key| (key.clone(), other.clone()))
+                .chain([(leaf.clone(), one.clone())])
+                .collect();
+            terms.push(Term::map(map.clone(), entries, None));
+            terms.push(apply(
+                &g,
+                vec![leaf.clone(), Term::set(set.clone(), elements, None)],
+            ));
+            terms.push(Term::and(leaf.clone(), other.clone()));
+            terms.push(Term::injection(
+                item_sort,
+                Sort::simple("Other"),
+                leaf.clone(),
+            ));
+        }
+        let mut found = [0_usize; 2];
+        for term in &terms {
+            assert_eq!(
+                term.written_selected_count(),
+                selected_count_by_every_node(term, &|_| true),
+                "{term:?}"
+            );
+            for mask in 0_u32..(1 << symbols.len()) {
+                let heads: Vec<&Name> = (0..symbols.len())
+                    .filter(|index| mask & (1 << index) != 0)
+                    .map(|index| &symbols[index].name)
+                    .collect();
+                let kept = |symbol: &Symbol| heads.contains(&&symbol.name);
+                let walked = selected_count_by_every_node(term, &kept);
+                assert_eq!(
+                    term.selected_count_where(&kept),
+                    walked,
+                    "{term:?} {heads:?}"
+                );
+                found[usize::from(walked.is_some())] += 1;
+            }
+        }
+        assert!(found[0] > 100 && found[1] > 100, "{found:?}");
     }
 
     /// A member set of reading-free literals, other constructor-like terms, reading-pair values
