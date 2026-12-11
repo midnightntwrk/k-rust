@@ -10176,8 +10176,8 @@ module KORE-NATIVE
   // (native/controls/c5972-latent5b-couple-parametric-bound-decides; the hooked-symbol keyword,
   // native/controls/c5973-latent5b-couple-hooked-bound-decides). Alternatives (MUTATIONS.toml):
   // latent5b-couple-symbol-keyword-only, the group formed only at a symbol-keyword declaration, and
-  // latent5b-couple-every-sort-dropped, a group holding everySort joined only where it shares a sort
-  // with the set, each as before LATENT5B.
+  // latent5b-couple-parametric-dropped, the group formed only at a declaration with no sort
+  // parameter, each as before LATENT5B.
   rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))
     => ListItem(collArgsList(sortList(As) ListItem(R)))
     requires As =/=K .KoreSorts andThenBool notBool F in Fu andThenBool notBool F in In

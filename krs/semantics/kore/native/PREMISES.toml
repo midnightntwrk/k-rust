@@ -146,7 +146,7 @@ t423-condnf-unread-sort-dropped = ["ends"]
 closecouple-coupling-dropped = ["collections"]
 sentclass-attr-injection-uncoupled = ["defaults"]
 latent5b-couple-symbol-keyword-only = ["defaults"]
-latent5b-couple-every-sort-dropped = ["defaults"]
+latent5b-couple-parametric-dropped = ["defaults"]
 latent5b-nojunk-base-grounded-dropped = ["ends"]
 latent5b-nojunk-inj-off-relation-dropped = ["ends"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment

@@ -1362,12 +1362,12 @@ misunderstanding = "a symbol's coupling group (rule sentclass-attr-injection-cou
   replace = "sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, false))"
 
 [[mutation]]
-id = "latent5b-couple-every-sort-dropped"
-misunderstanding = "a coupling group holding everySort (a sort-parametric symbol's place written with a sort variable, rule sentclass-attr-injection-couples, kore.k section 5b) is taken to join the gate's closure only where it shares a named sort with it, as if w{X} : X -> W coupled W with no sort the closure names. One symbol per instance carries the declaration's attributes (kk:t396-ctor-attribute-alone (4)), so w{E} is one way and one valued under t396's and kk:t400-ctor-functional's defaults at every sort E, and injects E's carrier into W's. The edit makes injEvery false (rule latent5b-couple-every-sort), so such a group joins only through W, kore.k's reading where the parametric group was formed but intersected alone. native/controls/c5972-latent5b-couple-parametric-bound-decides tells it apart: \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket, and the mutant leaves W out of the closure {T, E}, sets the sentence at W aside, and answers the conditioned list of two finals (as main fbeb2af8c8's kore.k does, kink-flow --baselines-only, does-not-hold): a value the document refutes (c5972 is a ruled ticket-value program)."
+id = "latent5b-couple-parametric-dropped"
+misunderstanding = "a sort-parametric declaration (rule sentclass-attr-injection-couples, kore.k section 5b) is taken to form no coupling group, as if w{X} : X -> W stated no injection. One symbol per instance carries the declaration's attributes (kk:t396-ctor-attribute-alone (4)), so w{E} is one way and one valued under t396's and kk:t400-ctor-functional's defaults at every sort E, and injects E's carrier into W's. The edit asks the declaration to have no sort parameter, kore.k's head before LATENT5B. native/controls/c5972-latent5b-couple-parametric-bound-decides tells it apart: \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket, and the mutant leaves W out of the closure {T, E}, sets the sentence at W aside, and answers the conditioned list of two finals (as main fbeb2af8c8's kore.k does, kink-flow --baselines-only, does-not-hold): a value the document refutes (c5972 is a ruled ticket-value program). The narrower edit making rule latent5b-couple-every-sort false ran past time_ms = 600000 on c5972 (kink-flow run --full, timeout), so it is not listed."
   [[mutation.edit]]
   file = "kore.k"
-  find = "injEvery(G, Ss) => everySort() in G andBool Ss =/=K .Set"
-  replace = "injEvery(G, Ss) => false andBool everySort() in G andBool Ss =/=K .Set"
+  find = "sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))"
+  replace = "sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))"
 
 [[mutation]]
 id = "latent5b-nojunk-base-grounded-dropped"
