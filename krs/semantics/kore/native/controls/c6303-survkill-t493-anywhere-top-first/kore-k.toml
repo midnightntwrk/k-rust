@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6303-survkill-t493-anywhere-top-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5787-anywhere2-t818-root-class-apart's kind of anywhere symbol: k : S -> S
+#   carrying anywhere{}(), functional{}() and injective{}() (neither function nor constructor), its
+#   functional axiom written, no written one-way sentence, and S's no junk listing k; constructors a, b,
+#   e of S and g : S, S -> T, done of T with their facts; k's one anywhere rule k(e) => k(e), written as
+#   \implies(premise X0 in e, \and(\top, \equals(k(X0), k(e)))) with the axiom attribute anywhere{}(); the
+#   rewrite g(X, X) => done. The start is g(k(a), k(b)).
+#   k(a) against k(b). Under kk:t818-kore-anywhere-apart's decided reading congruence-apart, terms are
+#   related only through chains of the anywhere equations' instances ((5), (7)); the one equation relates
+#   k(e) to k(e) and nothing else, so k(a) and k(b), whose arguments a and b are written apart, share no
+#   element. kk:t493-injective-attribute-alone's statement reads the same way: an anywhere equation is "an
+#   \and whose first operand is the \equals", and here the first operand is \top, so k is no same-head
+#   symbol of pattern (b) and injective{}() states its one way under injectivity-unless-equated. Either
+#   way k(a) and k(b) are apart. The premise X0 in e fails at a and at b (written apart), so neither term
+#   is rewritten by k's rule.
+#   The run. g(X, X) needs one element at both places (kk:t17-nonlinear), so it does not meet
+#   g(k(a), k(b)), and the start is final (kk:t06-final-configuration): {g(k(a), k(b))}.
+#   The strict end. Only where neither t493 nor t818 states the apartness (attribute-only or
+#   unique-output at t493 with written-only at t818) does the end become the conditioned list of
+#   kk:t423-unstated-fact-conditional-end, so the strict end is open on both. Under those readings the rule
+#   writes the constructor constant done, so the strict end is also open on the count's ids
+#   (native/tools/countopen.ts, rule 1b).
+#   What this control tells. A reader that takes the \equals under a \top-first \and for an anywhere
+#   equation of k's own head withholds k's one way and leaves the owed step untaken.
+
+[inputs]
+DEF = { "$file" = "c6303-survkill-t493-anywhere-top-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-N1C-T493-ANYWHERE-TOP-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
