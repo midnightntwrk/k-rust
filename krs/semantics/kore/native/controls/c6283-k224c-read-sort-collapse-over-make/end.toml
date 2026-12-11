@@ -15,8 +15,8 @@ The end. No rewrite axiom is written, so Fin is {a}. unwritable(SortL{}, kk:t356
 which main and K224B answer, claims what no model has (OBLIGATIONS.md T3).
 What this control tells. keepsStop's scan reads the read sentences as well as the unread ones (kore.k
 section 7, rule [k224c-kept-read-bears]): a sentence holds in every model whether kore.k reads it or
-not. The mutation k224c-kept-read-aside skips the read sentences, and this control kills it. The
-value {a} is owed, under an expectation waiver in FLOW.toml.
+not. The mutation k224c-kept-read-aside skips the read sentences, and this control kills it. The text is outside the boundary and RULED.toml rules its end
+ticket-value, so the sound ticket kore.k answers holds without a waiver.
 '''
 
 [[end]]

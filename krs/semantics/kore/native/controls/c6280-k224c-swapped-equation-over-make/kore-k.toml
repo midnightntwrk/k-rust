@@ -18,7 +18,8 @@
 #   a fact or a no-junk sentence listing it (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]),
 #   so c's stop is read (readStop) and kore.k answers the writer's unwritten ticket, a sound non-answer.
 #   The mutation k224c-kept-equated-either-side sets the constructor equations aside in that scan, and
-#   this control kills it. The value {a} is owed, under an expectation waiver in FLOW.toml.
+#   this control kills it. The text is unjudged by kompileBoundary, so the value counts in no
+#   N3; an expectation waiver in FLOW.toml records the sound ticket.
 
 [inputs]
 DEF = { "$file" = "c6280-k224c-swapped-equation-over-make.kore" }

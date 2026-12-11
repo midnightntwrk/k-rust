@@ -16,8 +16,8 @@
 #   What this control tells. keepsStop refuses a head where a sentence other than a fact sits at its
 #   result sort (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]: T is among the sentence's
 #   factSorts), so kore.k answers the writer's unwritten ticket. The mutation k224c-kept-sorts-unread
-#   keeps only the test of the sentences applying the head, and this control kills it. The value {a} is
-#   owed, under an expectation waiver in FLOW.toml.
+#   keeps only the test of the sentences applying the head, and this control kills it. The text is outside the boundary and RULED.toml rules its end
+#   ticket-value, so the sound ticket kore.k answers holds without a waiver.
 
 [inputs]
 DEF = { "$file" = "c6281-k224c-sort-collapse-over-make.kore" }

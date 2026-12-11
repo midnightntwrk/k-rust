@@ -2985,8 +2985,8 @@ ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is the start as written: no rewrite axiom is written, and the sibling D = \\dv{SortN{}}(\"x\") may denote nothing, where r(mk(0, k(0)), D) does too (end.toml's argument). kore.k keeps the writer's unwritable end only beside siblings that are one element in every model (sibHolds), so it answers the writer's unwritten ticket. Closes when a state holding an unwritten value beside a held \\dv is written as the start (its unwritten value kept by its application)."
 
 # K224C (DEEPREVIEW V-K224B, a8's brief to lane K224C, 2026-12-11): expectation waivers at the tickets
-# kore.k answers at the controls of V-K224B's counterexamples and their siblings, each a value end kore.k
-# does not compute. At K224B each answered unwritable(..), which some or every model of the text
+# kore.k answers at the controls c6280, c6282 and c6284, each a value end kore.k does not compute
+# (c6281, c6283 and c6285 are outside the boundary, their ticket held by RULED.toml's ticket-value). At K224B each answered unwritable(..), which some or every model of the text
 # refutes (OBLIGATIONS.md T3). Each counts in N3 where owed; kink counts a mutant whose ends do not
 # meet the waived expectation as a kill.
 [[waiver]]
@@ -2997,13 +2997,6 @@ cites = "kk:t356-list-off-range"
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is {a}: a = c(X) states c(X) = a, so c(mk(0, k(0))) is a's element (end.toml's argument). keepsStop refuses c, which a sentence other than a fact applies (keptBears), and kore.k answers the writer's unwritten ticket. Closes when c's equation is matched at an unwritten list by its variable, whichever side it is written on."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6281-k224c-sort-collapse-over-make/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
-reason = "the end is {a}: X = a makes T one element, a's (end.toml's argument). keepsStop refuses c, at whose result sort an unread sentence sits (keptBears), and kore.k answers the writer's unwritten ticket. Closes when a sort's collapse to one written term is read as that term's value."
 
 [[waiver]]
 check = "expectation"
@@ -3013,13 +3006,6 @@ cites = "kk:t405-hook-attribute"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the end is the start as written: the held \\dv D = \\dv{SortN{}}(\"x\") may denote nothing, where range(el(k(D)), 1, 0) and the start do too (end.toml's argument). kore.k reads the item's missing literal fact at the writer (unwrHeld) and answers the missing fact's ticket. Closes when a collection writer's application whose items lack their facts is held as written."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6283-k224c-read-sort-collapse-over-make/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
-reason = "the end is {a}: the read equations g() = a and X = g() make T one element, a's (end.toml's argument). keepsStop refuses c, at whose result sort a read sentence other than a fact sits (keptBears), and kore.k answers the writer's unwritten ticket. Closes as c6281's waiver does."
 
 [[waiver]]
 check = "expectation"
@@ -3029,13 +3015,6 @@ cites = "kk:t356-list-off-range"
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is {r(nil())}: nil's equation makes nil() the empty list, mk(0, k(0))'s value (end.toml's argument). keepsStop refuses r, at whose argument sort a sentence other than a fact sits (keptBears), and kore.k answers the writer's unwritten ticket. Closes when an unwritten value is written by a function whose equation the run evaluates to it."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6285-k224c-supersort-collapse-over-make/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
-cites = "kk:t356-list-off-range"
-ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
-reason = "the end is {a}: X = b at U, above T by a written subsort pair whose injection is one-to-one, leaves T one element, a's (end.toml's argument). keepsStop refuses c, at a sort above whose result sort a sentence sits (keptBears, keptCone), and kore.k answers the writer's unwritten ticket. Closes as c6281's waiver does."
 # SURVKILL (2026-12-12; a8's corrected ruling: a waiver keeps mutation runs judgeable, and a waived ticket
 # at an owed program still counts in N3): expectation waivers at the ticket each new control answers
 # (kink-flow run --baselines-only at e92cab8d9e). kink counts a mutant whose ends do not meet the waived
