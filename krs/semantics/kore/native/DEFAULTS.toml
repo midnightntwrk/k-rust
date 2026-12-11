@@ -1757,8 +1757,8 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # overload-equal's statements, with T407SELF's injectivity at uncovered arguments, at a member of a
 # closed, clean family as the cycle reader's freedom (one way, apart from the injections, the outside
 # constructors and the other members), beside t396's constructors-unless-equated and t710's generated
-# (both rows list it); its controls c4923 and c4924 stop at this row (strict open on t396, t407, t710;
-# default {other}). Section 3b reads a family named by a \top overload axiom's attribute alone
+# (both rows list it); its controls c4923 and c4924 stop at this row (strict open on t396, t407, t710,
+# and at c4924, which writes a covered overload axiom, t197 too (K204); default {other}). Section 3b reads a family named by a \top overload axiom's attribute alone
 # (ovlTopRecord), so these rules decide it too.
 # OVLFIX8: rules [t407-overload-equal-clean-left-inverse-side] and
 # [t407-overload-equal-clean-left-inverse-injective] (a projection read as a left inverse keeps the
