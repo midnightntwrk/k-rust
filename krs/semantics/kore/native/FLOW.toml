@@ -2753,6 +2753,14 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-S2-DV-MATCH"
 reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c403-setvar-rhs-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t411-rewrite-free-set-variable"
+ticket = "KK-SETVAR-RHS"
+reason = "Owed since K177 (a8, 2026-12-11): t02 [ruling.kore] (3) enters every rewrite axiom restricted by \\ceil of its right side, so a => \\and(b, @X) asks nothing where b /\\ @X is empty, and under t411's default model-condition every model steps each element of a to each element of b: the default end is the finals b (end.toml's argument; the [[p3]] record is kept under outside-step). kore.k does not compute a rewrite axiom whose right side has a free set variable (prepareAt's anySetVarRhs, TICKETS KK-SETVAR-RHS) and answers the ticket. A waived ticket still counts in N3 (DECISIONS, go-ahead accounting). The waiver closes when kore.k computes the successors at this form."
+
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
 # ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.
