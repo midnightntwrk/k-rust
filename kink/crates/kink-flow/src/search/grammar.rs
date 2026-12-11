@@ -1099,14 +1099,17 @@ impl Search<'_, '_> {
         evidence: &TestEvidence,
     ) -> Result<crate::compare::Acceptance, String> {
         if let kink_campaign::SideRun::Failed(kind) = &evidence.run {
-            return Err(format!(
-                "the mutant's run alone failed: {}",
-                crate::report::failure_cause_with_detail(
-                    *kind,
-                    self.manifest.budget,
-                    evidence.notes.infrastructure_detail.as_deref(),
-                )
-            ));
+            let cause = crate::report::failure_cause_with_detail(
+                *kind,
+                self.manifest.budget,
+                evidence.notes.infrastructure_detail.as_deref(),
+            );
+            let cause = if *kind == kink_campaign::ExecutionFailureKind::TimeLimit {
+                crate::report::append_timeout_phase(cause, evidence.notes.timeout_phase.as_deref())
+            } else {
+                cause
+            };
+            return Err(format!("the mutant's run alone failed: {cause}"));
         }
         let ends = MutantEnds::alone(program, evidence).ok_or_else(|| {
             "the mutant's run alone is no side: a side timed out or failed, a judgement kink \

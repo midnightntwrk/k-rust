@@ -170,6 +170,13 @@ pub(super) fn executed_entries(
                     entry["short_circuit_readings"] =
                         crate::exclusion::readings_value(&notes.short_circuit_readings);
                 }
+                if matches!(
+                    test.run,
+                    TestRun::Failed(kink_campaign::ExecutionFailureKind::TimeLimit)
+                ) && let Some(phase) = notes.timeout_phase.as_deref()
+                {
+                    entry["timeout_phase"] = json!(phase);
+                }
                 // R3-3: a kill at a mark whose premise a claim the completed request found
                 // contradicted after the point denies (kink-campaign `Outcome::contradicted_later`):
                 // a warning beside the verdict, with the claims the request found.
@@ -255,6 +262,9 @@ fn entry_cause(
                 cause,
                 evidence.notes.infrastructure_detail.as_deref(),
             )
+        }
+        (Some(evidence), TestRun::Failed(kink_campaign::ExecutionFailureKind::TimeLimit)) => {
+            crate::report::append_timeout_phase(cause, evidence.notes.timeout_phase.as_deref())
         }
         _ => cause,
     })

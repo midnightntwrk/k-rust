@@ -316,6 +316,12 @@ fn note_tie(
                 return Err(unwind);
             }
         };
+        if crate::stop::check_cancelled()
+            && let Err(stop) = crate::stop::check()
+        {
+            diagnostics.commit();
+            return Err(stop.into());
+        }
         let EquationAttempt::Applied(value) = outcome else {
             continue;
         };
@@ -1068,6 +1074,9 @@ pub(super) fn scan_term_theory<K: TermTheory>(
     let last = groups.len().saturating_sub(1);
     let applied_instance = Cell::new(0);
     for (position, (_, rules)) in selection.groups().enumerate() {
+        if crate::stop::check_cancelled() {
+            crate::stop::check()?;
+        }
         let set_aside =
             if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block && position < last {
                 SetAsideRequires::Decide
@@ -1802,6 +1811,9 @@ fn scan_alternatives<A, T, N>(
     let mut unused = false;
     let mut not_applicable = None;
     for alternative in alternatives {
+        if crate::stop::check_cancelled() {
+            crate::stop::check()?;
+        }
         // A guard, not `diagnostic::buffer`, whose closure would take a frame of its own on every
         // level of a recursion through an equation's `requires`.
         let buffering = diagnostic::Buffering::start();
@@ -1814,6 +1826,12 @@ fn scan_alternatives<A, T, N>(
                 return Err(unwind);
             }
         };
+        if crate::stop::check_cancelled()
+            && let Err(stop) = crate::stop::check()
+        {
+            diagnostics.commit();
+            return Err(stop.into());
+        }
         match outcome {
             EquationAttempt::Applied(result) => {
                 diagnostics.commit();
