@@ -268,18 +268,18 @@ pub enum UnitShape<'a> {
     NoUnit,
     /// (2)'s form, `c : S, S -> S` with exactly one `unit{}(e())`, `e : -> S`: the law holds.
     Law { unit: &'a str, sort: &'a Sort },
-    /// (2) (i) by its sufficient condition: `c` and `e` declared without sort parameters, `c`
-    /// with exactly one `unit{}(e())` naming a declared `e`, `e` applied with no sort arguments
-    /// and declared with no argument, and no argument sort of `c` is, or is above, `c`'s result
-    /// sort, or none is, or is above, `e`'s. No form of the law is a well-sorted sentence, so the
-    /// attribute states nothing and `c` heads no unit law (k-rust-a8's ruling of 2026-12-11, Q4).
-    /// Also every shape whose `unit{}(e())` attributes all name an `e` declared nowhere: `c(K,
-    /// e())` is then no pattern and no form of the law can be written (k-rust-a8's ruling of
-    /// 2026-12-11 on BOUNDALIAS2).
+    /// (2) (i), by its heading: `c` declared without sort parameters, and at none of its
+    /// `unit{}()` attributes naming a declared symbol two different argument places of `c`, one
+    /// taking the operand (a pattern of `c`'s result sort) and the other the unit. No form of the
+    /// law is a well-sorted sentence, so the attribute states nothing and `c` heads no unit law
+    /// (k-rust-a8's ruling of 2026-12-11, Q4). Also every shape whose `unit{}(e())` attributes all
+    /// name an `e` declared nowhere: `c(K, e())` is then no pattern and no form of the law can be
+    /// written (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2).
     Void,
-    /// Every other shape: (2) (ii), where some form of the law is well sorted but none is (2)'s,
-    /// and the shapes of (i) the condition above does not place (each of operand and unit fits
-    /// some argument, but not one form). The point is open (kore.k's ticket KK-UNIT-SHAPE).
+    /// Every other shape: (2) (ii), where some form of the law is well sorted but none is (2)'s
+    /// (three or more argument places where two of them fit among them), and a declaration with
+    /// sort parameters, which the test above does not read. The point is open (kore.k's ticket
+    /// KK-UNIT-SHAPE).
     Other,
 }
 
@@ -362,25 +362,41 @@ pub(crate) fn unit_shape_of<'a>(
             sort: result_sort,
         };
     }
-    // (2) (i)'s sufficient condition, on the attributes that name a declared symbol: some
-    // argument sort is the sort, or above it.
-    let fits = |sort: &Sort| {
-        argument_sorts
-            .iter()
-            .any(|argument| argument == sort || below(sort, argument))
+    // (2) (i)'s heading, on the attributes that name a declared symbol: at none of them is some
+    // form of the law a well-sorted sentence. A unit law equates `c` applied with its unit at one
+    // argument to the operand at another, so a form needs two different argument places, one that
+    // takes the operand (a pattern of `c`'s result sort) and one that takes the unit; a place of
+    // sort `A` takes a pattern of `A` or, through `inj`, of a sort below `A`. The two may not share
+    // one place: `c : S, W -> S` with `e : S`, `W` neither `S` nor above it, is of (i). A unit whose
+    // sort is not read (an argument that is no `e()`, or `e` declared with sort parameters or
+    // arguments) fits every place, so it decides nothing. At three or more places a form leaves a
+    // third place the entry gives nothing at, and where two places fit the shape stays `Other`.
+    // Until LATENTERR (DEEPREVIEW K182) the test was (i)'s sufficient condition alone, the operand
+    // and the unit each fitting some argument, possibly the same one, at exactly one attribute.
+    let place = |argument: &Sort, sort: Option<&Sort>| {
+        sort.is_none_or(|sort| argument == sort || below(sort, argument))
     };
-    if let ([attribute], true) = (named.as_slice(), sort_parameters_empty)
-        && let Some(e) = unit_named(attribute)
+    let unit_sort = |attribute: &Pattern| {
+        unit_named(attribute)
+            .and_then(&declared)
+            .filter(|unit| unit.sort_parameters_empty && unit.argument_sorts.is_empty())
+            .map(|unit| unit.result_sort)
+    };
+    let two_places = |unit: Option<&Sort>| {
+        argument_sorts.iter().enumerate().any(|(i, operand_place)| {
+            place(operand_place, Some(result_sort))
+                && argument_sorts
+                    .iter()
+                    .enumerate()
+                    .any(|(j, unit_place)| i != j && place(unit_place, unit))
+        })
+    };
+    if sort_parameters_empty
+        && !named
+            .iter()
+            .any(|attribute| two_places(unit_sort(attribute)))
     {
-        // A unit whose sort is not read (declared with sort parameters or arguments) fits, so it
-        // decides nothing.
-        let unit_fits = declared(e).is_none_or(|unit| {
-            !(unit.sort_parameters_empty && unit.argument_sorts.is_empty())
-                || fits(unit.result_sort)
-        });
-        if !(fits(result_sort) && unit_fits) {
-            return UnitShape::Void;
-        }
+        return UnitShape::Void;
     }
     UnitShape::Other
 }

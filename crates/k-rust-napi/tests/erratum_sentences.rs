@@ -82,12 +82,26 @@ fn the_idempotent_set_concatenation_cases_are_reported_at_their_indexes() {
     let definition = parse_definition(ERRATA).unwrap();
     assert_eq!(
         checked_labels(&definition, &found),
-        ["t35", "renamed-with-attributes", "cell-collection"]
+        [
+            "t35",
+            "renamed-with-attributes",
+            "cell-collection",
+            "sort-not-hooked-set",
+            "element-not-at-kitem"
+        ]
     );
-    // The cell Set collection's is t207 (3)'s held-open sentence, the other two t35's erratum.
+    // The cell Set collection's is t207 (3)'s held-open sentence in its first form, the two at a sort
+    // that passes neither t35's test nor the first form's are its second form (LATENTERR, DEEPREVIEW
+    // K184), and the other two are t35's erratum.
     assert_eq!(
         found.iter().map(|found| found.entry).collect::<Vec<_>>(),
-        [SET_CONCAT_OVERLAP, SET_CONCAT_OVERLAP, HELD_OPEN]
+        [
+            SET_CONCAT_OVERLAP,
+            SET_CONCAT_OVERLAP,
+            HELD_OPEN,
+            HELD_OPEN,
+            HELD_OPEN
+        ]
     );
 }
 

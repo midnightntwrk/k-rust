@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c6182-latenterr-t100-unit-one-place-apart-kept
+# (README.md, "Controls"; LATENTERR, DEEPREVIEW K182): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6182-LATENTERR-T100-UNIT-ONE-PLACE-APART-KEPT"
+argument = '''
+The text: sorts T, W and P, no subsort between them. a and e of T, c at (T, W) : T carrying
+unit{}(e()), w of W, check at (T) : P and found of P. No symbol carries constructor{}(), functional{}()
+or injective{}(): every fact is a written sentence. Each symbol has one value at every argument; a and
+e are apart, c is apart from e and from a, check from found; c and check are one way. No junk is
+written at each sort: T's elements are a, e and the c-terms, W's w, P's the check-terms and found. No
+sentence is an equation. The one rewrite axiom r is check(e()) => found. The start is
+check(c(a(), w())), ground.
+No unit law. A unit law equates c applied with its unit at one argument to the operand at another,
+both sides of c's result sort T, and an argument of sort A takes a pattern of A or, through inj, of a
+sort below A (kk:t100-ctor-unit [ruling.kore] (2)). The operand, of sort T, and the unit e(), of sort
+T, fit c's first argument and not its second, of sort W, which is neither T nor above it. So
+c(K:T, e()) puts e() at W and c(e(), K:T) puts K at W: neither is well sorted, no form of the law is
+a well-sorted sentence, and the attribute states nothing (t100 [ruling.kore] (2) (i), its heading;
+the shape is not named among (2) (i)'s examples, which meet its sufficient condition, and is no shape
+of (ii), where some form is well sorted). So c heads no unit law.
+No erratum. kk:t100-ctor-unit [ruling.kore] (4) makes a sentence of its (a)'s or (b)'s form an erratum
+only at a symbol carrying unit{}() of no shape of (2) (i): the errata's ground is the unit law, and at
+c no law stands for a written sentence to contradict. c is the one symbol carrying unit{}(), so the
+three sentences of that form here (e apart from c, written e's application first; c apart from a, c's
+first; c one way, (b)'s form) are no errata but the facts they state, and stay in the theory. No other
+erratum's form occurs (kk:t35-set-concat-overlap (4), kk:t446-cell-collection-nojunk-erratum (1): no
+hook and no injection here).
+The end. r applies where the state's element is in check(e()). check is one way, so check(c(a(), w()))
+and check(e()) meet in check(c(a(), w()) and e()); c(a(), w()) and e() share no element by the written
+sentence that puts e apart from c (at Y0 = a(), Y1 = w()), and check applied to the empty set is
+empty. So r applies at no valuation, and check(c(a(), w())), one element by the written one-value
+sentences of check, c, a and w, is final (kk:t06-final-configuration). No point of an attribute bears:
+no symbol carries an attribute but c's unit{}(), which states nothing here. The end is
+{check(c(a(), w()))}.
+What this control tells. A reader that places a shape in (2) (i) only where the operand or the unit
+fits no argument at all (t100 (2) (i)'s sufficient condition, kore.k's test before LATENTERR; mutation
+t100-unit-form-one-place) reads c as of an open shape: it answers the ticket KK-UNIT-SHAPE where a
+step applies c, and leaves the three sentences at c out as t100's errata, after which nothing states
+c(a(), w()) apart from e(), so whether r applies is unstated. The theory as ruled owes the value above.
+'''
+
+[[end]]
+finals = ["Lblcheck{}(Lblc{}(Lbla{}(), Lblw{}()))"]

@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 704.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 706.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -621,6 +621,8 @@ programs = [
   "native/controls/c5906-krules2-t13-walked-link-one-value/kore-k.toml",
   "native/controls/c5907-krules2-k170-kseq-unnamed-cycle-ground/kore-k.toml",
   "native/controls/c6-t424-6-inside/kore-k.toml",
+  "native/controls/c6182-latenterr-t100-unit-one-place-apart-kept/kore-k.toml",
+  "native/controls/c6183-latenterr-t100-name-at-two-sorts-erratum/kore-k.toml",
   "native/controls/c620-keqite-values/kore-k.toml",
   "native/controls/c621-keqite-else-undefined/kore-k.toml",
   "native/controls/c622-keqite-cond-undefined/kore-k.toml",

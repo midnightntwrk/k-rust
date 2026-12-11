@@ -65,10 +65,10 @@ fn a_cell_collections_idem_axiom_is_not_the_erratum() {
 
 /// The same sentence at a cell Set collection's sort is kk:t207-hook-result-sort [ruling.kore]
 /// (3)'s held-open sentence, its first form, held out of the theory under t207's id. The library
-/// Set sort's is t35's erratum. `held_open` reads the first form only: (3)'s second form, the same
-/// sentence at a `SET.concat` signature passing neither t405 (2)'s test nor the first form's
-/// (`sort-not-hooked-set`, `element-not-at-kitem` here), is held open by t207 too, and is not read
-/// yet.
+/// Set sort's is t35's erratum. (3)'s second form, the same sentence at a `SET.concat` signature
+/// passing neither t405 (2)'s test nor the first form's (`sort-not-hooked-set`,
+/// `element-not-at-kitem` here), is held open by t207 too, under every reading out of the theory
+/// (DEEPREVIEW K184; before LATENTERR `held_open` read the first form only).
 #[test]
 fn a_cell_set_collections_idem_axiom_is_held_open() {
     use k_rust_kore::kore::errata::{Declarations, HeldOpen, held_open};
@@ -77,14 +77,34 @@ fn a_cell_set_collections_idem_axiom_is_held_open() {
     let held = definition.modules[0]
         .sentences
         .iter()
-        .filter(|sentence| held_open(&declarations, sentence).is_some())
-        .map(|sentence| attribute_string(sentence_attributes(sentence), "label").unwrap())
+        .filter_map(|sentence| {
+            let held = held_open(&declarations, sentence)?;
+            Some((
+                attribute_string(sentence_attributes(sentence), "label").unwrap(),
+                held,
+            ))
+        })
         .collect::<Vec<_>>();
-    assert_eq!(held, ["cell-collection"]);
     assert_eq!(
-        HeldOpen::T207CellSetIdempotence.id(),
-        "kk:t207-hook-result-sort"
+        held,
+        [
+            ("cell-collection", HeldOpen::T207CellSetIdempotence),
+            (
+                "sort-not-hooked-set",
+                HeldOpen::T207OtherSignatureIdempotence
+            ),
+            (
+                "element-not-at-kitem",
+                HeldOpen::T207OtherSignatureIdempotence
+            ),
+        ]
     );
+    for held in [
+        HeldOpen::T207CellSetIdempotence,
+        HeldOpen::T207OtherSignatureIdempotence,
+    ] {
+        assert_eq!(held.id(), "kk:t207-hook-result-sort");
+    }
 }
 
 /// At a sort K's text does not state the nilpotence at, the axiom is not the erratum: `f` hooked
@@ -203,6 +223,46 @@ fn one_place_mutations_of_the_t100_form_are_not_the_erratum() {
             .unwrap_or_else(|| panic!("{case} is a case of the fixture"));
         assert_eq!(*erratum, None, "{case}");
     }
+}
+
+/// t100 (4)'s "pairwise different element variables, matched up to their renaming" tells a
+/// variable by its name and its sort: `X0:SortExp{}` and `X0:SortU{}` are two variables
+/// (kk:t750-element-variable [ruling] (1); kk:t418-variable-binding (3)), so a sentence that writes
+/// one name at two sorts is the form under the renaming that gives them two names (DEEPREVIEW
+/// K183; before LATENTERR the test was by name alone, and such a sentence was no erratum). One name
+/// at one sort twice is one variable, and not the form.
+#[test]
+fn a_name_at_two_sorts_is_two_variables_of_the_t100_form() {
+    let text = "[]
+module M
+  sort SortExp{} []
+  sort SortU{} []
+  symbol plus{}(SortExp{}, SortExp{}) : SortExp{} [unit{}(e{}())]
+  symbol e{}() : SortExp{} []
+  symbol d{}(SortU{}) : SortExp{} []
+  symbol c{}(SortExp{}, SortU{}) : SortExp{} [unit{}(u{}())]
+  symbol u{}() : SortU{} []
+  axiom{} \\not{SortExp{}}(\\and{SortExp{}}(plus{}(X0:SortExp{}, X1:SortExp{}), d{}(X0:SortU{}))) [label{}(\"a-name-at-two-sorts\")]
+  axiom{} \\not{SortExp{}}(\\and{SortExp{}}(d{}(X1:SortU{}), plus{}(X0:SortExp{}, X1:SortExp{}))) [label{}(\"a-exchanged-name-at-two-sorts\")]
+  axiom{} \\not{SortExp{}}(\\and{SortExp{}}(plus{}(X0:SortExp{}, X1:SortExp{}), d{}(Y0:SortU{}))) [label{}(\"a-names-apart\")]
+  axiom{} \\not{SortExp{}}(\\and{SortExp{}}(plus{}(X0:SortExp{}, X1:SortExp{}), plus{}(X0:SortExp{}, Y1:SortExp{}))) [label{}(\"a-one-variable-twice\")]
+  axiom{} \\implies{SortExp{}}(\\and{SortExp{}}(c{}(X:SortExp{}, X:SortU{}), c{}(Y:SortExp{}, Y:SortU{})), c{}(\\and{SortExp{}}(X:SortExp{}, Y:SortExp{}), \\and{SortU{}}(X:SortU{}, Y:SortU{}))) [label{}(\"b-name-at-two-sorts\")]
+endmodule []
+";
+    let definition = parse_definition(text).unwrap();
+    assert_eq!(
+        verdicts(&definition),
+        [
+            ("a-name-at-two-sorts".to_owned(), Some(Erratum::T100)),
+            (
+                "a-exchanged-name-at-two-sorts".to_owned(),
+                Some(Erratum::T100)
+            ),
+            ("a-names-apart".to_owned(), Some(Erratum::T100)),
+            ("a-one-variable-twice".to_owned(), None),
+            ("b-name-at-two-sorts".to_owned(), Some(Erratum::T100)),
+        ]
+    );
 }
 
 /// The same declaration declared twice makes no declaration readable, and nothing matches.
@@ -682,7 +742,9 @@ fn t100_errata_are_not_read_at_a_unit_shape_of_2_i() {
         unit_shape(&Declarations::indexed(&unread_unit), "c"),
         Some(UnitShape::Void)
     );
-    // Two unit attributes: no shape the test places, the errata apply.
+    // Two unit attributes at c5152's shape: no argument takes the operand, so neither has a
+    // well-sorted form, (i), and the axioms stand (DEEPREVIEW K182; before LATENTERR the test
+    // read one attribute only, and the errata applied).
     let two = unit_shape_text(
         "symbol c{}(SortU{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}()), unit{}(d{}())]",
         unit,
@@ -690,9 +752,57 @@ fn t100_errata_are_not_read_at_a_unit_shape_of_2_i() {
     );
     assert_eq!(
         unit_shape(&Declarations::indexed(&two), "c"),
+        Some(UnitShape::Void)
+    );
+    assert!(unit_shape_errata(&two).is_empty());
+    // Two unit attributes at c : T, T -> T, one of them e : T, whose form is well sorted there:
+    // not (i), and with two attributes not (2)'s form either, so (ii), the errata apply.
+    let two_one_sorted = unit_shape_text(
+        "symbol c{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(e{}()), unit{}(f{}())]",
+        unit,
+        "symbol f{}() : SortU{} []",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&two_one_sorted), "c"),
         Some(UnitShape::Other)
     );
-    assert_eq!(unit_shape_errata(&two), ["a", "b"]);
+    assert_eq!(unit_shape_errata(&two_one_sorted), ["a", "b"]);
+    // c : T, U -> T with e : T, U unrelated to T: operand and unit each fit the first argument
+    // only, and no two places take them, so (i) (DEEPREVIEW K182: c(K:T, e()) puts e at U and
+    // c(e(), K:T) puts K at U). The axioms stand.
+    let one_place = unit_shape_text(
+        "symbol c{}(SortT{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}())]",
+        unit,
+        "",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&one_place), "c"),
+        Some(UnitShape::Void)
+    );
+    assert!(unit_shape_errata(&one_place).is_empty());
+    // The same with U < T: U is still neither T nor above it, so the second argument takes
+    // neither, (i).
+    let one_place_sub = unit_shape_text(
+        "symbol c{}(SortT{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}())]",
+        unit,
+        "axiom{R} \\top{R}() [subsort{SortU{}, SortT{}}(), label{}(\"s\")]",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&one_place_sub), "c"),
+        Some(UnitShape::Void)
+    );
+    // With T < U the second argument takes both through inj: c(K:T, inj{T, U}(e())) = K:T is
+    // well sorted, (ii), the errata apply.
+    let one_place_super = unit_shape_text(
+        "symbol c{}(SortT{}, SortU{}) : SortT{} [constructor{}(), unit{}(e{}())]",
+        unit,
+        "axiom{R} \\top{R}() [subsort{SortT{}, SortU{}}(), label{}(\"s\")]",
+    );
+    assert_eq!(
+        unit_shape(&Declarations::indexed(&one_place_super), "c"),
+        Some(UnitShape::Other)
+    );
+    assert_eq!(unit_shape_errata(&one_place_super), ["a", "b"]);
     // An e declared nowhere: no sentence applies it, so no form of the law can be written, a
     // (2) (i) shape (k-rust-a8's ruling of 2026-12-11 on BOUNDALIAS2, narrowing K005). The
     // axioms stand.
