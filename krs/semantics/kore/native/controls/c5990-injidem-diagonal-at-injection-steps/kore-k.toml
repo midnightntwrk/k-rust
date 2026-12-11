@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5990-injidem-diagonal-at-injection-steps.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c447-inj-ctor-idem's text, under its own module name. Sorts S and T, the injection inj
+#   with sortInjection{}(), a constant a of S and a constant d of T, each stated to denote one element,
+#   c : T, T -> T carrying idem{}(), the subsort sentence of S < T with the attribute subsort{S, T}(), and
+#   one rewrite axiom r at T, inj{S,T}(a) => d. Write L for inj{S,T}(a). The start is c(L, L), the
+#   diagonal of c at r's left side (K201, DEEPREVIEW V-C059b-1: the value killer c447 no longer is).
+#   The scope. c's attributes hold idem{}(), so the scope test of kk:t401-inj-ctor-distinct
+#   [ruling.kore] (4) does not select c ([ruling] (3); reason (5)): no sentence states that c's terms and
+#   L share no element. d is in t401's scope at S < T (a symbol sentence at T with no attribute, named by
+#   no overload), so d and L share no element (t401 [ruling.kore] (6)).
+#   What idem{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): at c : T, T -> T the
+#   attribute alone adds the conditional law \ceil(c(K, K)) -> c(K, K) = K.
+#   The default end. Under kk:t400-ctor-functional's decided one-value, a is one element (its written
+#   sentence), so L is one element, and c has the one-value fact at every argument (t400's reader selects
+#   c and reads no idem), so c(L, L) has a value, its \ceil holds, and the law gives c(L, L) = L. The start
+#   is L's one element: r applies there and steps it to d's one element. d is apart from L, so no rule
+#   applies to it, and d is final (kk:t06-final-configuration). The finals are [d], with no condition: the
+#   [default_end] below.
+#   The strict end. With t400's point left open, under at-least-one the at-most part of a's sentence is
+#   set aside, so a may be two elements, a = {1, 2}, and c's terms have at least one element at every
+#   argument. c(inj(1), inj(1)) = inj(1) and c(inj(2), inj(2)) = inj(2) by the law, both in L, but
+#   c(inj(1), inj(2)) is some element the theory does not place: in L or not (kk:t423-unstated-fact-
+#   conditional-end (6)(ii)'s kind, whose end (5) is one conditioned list). An element of c(L, L) outside
+#   L is final (no rule applies outside L): c(L, L) cut by L, W1 of ../SCHEMA.md 2.3. An element in L
+#   steps to d's, which is final as above. Such an element exists in every model of either reading: t400's
+#   two readings each give c(x, x) a value at an element x of L (one-value; at-least-one, "at arguments
+#   that each have a value has at least one value"), and the law makes it x. So W2's predicate, \ceil of
+#   the meet of c(L, L) and L, holds in every model, and d is final with no condition. Under one-value the
+#   first final denotes nothing (c(L, L) = L) and the second d. So the strict end is this exact conditioned
+#   list, which holds under both readings, and the default end [d] is more decided
+#   (EXACT_STRICT_DEFAULT): it does not hold under at-least-one where c(inj(1), inj(2)) lies outside L.
+#   What this control tells. A reader that puts c in t401's scope (the mutant t401-idem-unit-in-scope,
+#   which takes t400's reader's test for t401's) states c(L, L) apart from L, so r applies nowhere and its
+#   answer is {c(L, L)}: under one-value that denotes L's element, not d's, a wrong value. kore.k's
+#   answer here is measured, not argued: the strict list with d under W2's predicate (true in every model),
+#   less decided than [d], a precision gap under a FLOW.toml expectation waiver (POSTDOC2).
+
+[inputs]
+DEF = { "$file" = "c5990-injidem-diagonal-at-injection-steps.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5990-INJIDEM-DIAGONAL-AT-INJECTION-STEPS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

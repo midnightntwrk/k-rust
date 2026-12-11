@@ -1,0 +1,16 @@
+[]
+module C5990-INJIDEM-DIAGONAL-AT-INJECTION-STEPS
+  sort SortS{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lbld{}() : SortT{} []
+  symbol Lblc{}(SortT{}, SortT{}) : SortT{} [idem{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) []
+  // the subsort pair S < T
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  // r: inj(a) => d at SortT{}
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), Lbld{}()) []
+endmodule []
