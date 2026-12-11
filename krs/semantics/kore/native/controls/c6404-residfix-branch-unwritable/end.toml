@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c6404-residfix-branch-unwritable (README.md,
+# "Controls"; lane RESIDFIX2, kore.k's rule [t423-branch-fact-ticket]): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6404-RESIDFIX-BRANCH-UNWRITABLE"
+argument = '''
+The text: native/controls/c2507-kdsmall2-unwritable-set-difference's declarations (T is Set's domain
+by its sort hook, its element el at KItem; cat, el and sdiff hooked SET.concat, SET.element and
+SET.difference; k a constructor at KItem; no symbol of the text hooked SET.unit), and from
+native/controls/c1890-condreq-unnamed-literal a function and total symbol p at (N) : B with its
+one-value axiom and no equation, N and B Int's and Bool's domains by their sort hooks. At S the
+constructors go, d and r(T), each term one element, no two sharing one, r one way. Two rewrite
+axioms at S: r1 = go => r(sdiff(cat(el(k(1)), el(k(2))), cat(el(k(1)), el(k(2))))) requires
+p(3) = true (no priority attribute, 50), and r2 = go => d of priority 200. The start is go.
+The value r1 writes. sdiff of a set and itself is the empty set (kk:t503-set-difference-intersection,
+as at c2507), one value, the same in every model, and the text declares no symbol hooked SET.unit,
+the one role that writes it, so no term of the text's own symbols in ../SCHEMA.md 2.3's normal form
+denotes it (k-rust-a8's ruling of 2026-11-30; kk:t794-collection-sort-keys).
+The step at go. p(3) is one element of B no sentence names (kk:t14-total-no-equation's shape, as at
+c1890), so in each model P = \equals(p(3), true) holds or does not, and no sentence says which. Where
+P holds r1 applies (kk:t01-rule-applies) and r2, of a larger number, is not tried
+(kk:t04-rule-priority-owise): go steps to r of the empty set, which no left side meets, a final whose
+value has no writing. Where P does not hold r1 does not apply and r2 does: go steps to d, final. Both
+kinds of model exist (p is unconstrained at 3).
+The end. The finals are r(empty) under P and d under \not P: one conditioned list in every model, but
+its first final has no writing. No end kind of SCHEMA 2.3 states it: finals needs a pattern for every
+final; unwritable(S, E) states that the run reaches the unwritable value in every model, which the
+models where P fails (they end at d) refute; undetermined states that no list holds, but one does;
+and no reading parts the end, so it is not open. So no end is stated for this text, and the ticket
+stands until one is (as at native/controls/c2422-oneticket-hook-in-premise-unread): the silent
+fact's ticket KK-EQ-SILENT, which kore.k answers where a branch's evaluation reaches an unwritable
+or undetermined value (rule [t423-branch-fact-ticket], lane RESIDFIX; likewise
+[t30-kept-unwritable-conditioned] under a dropped residual's \ceil).
+What kore.k reaches. Section 5b splits on r1's requires (W3, [t14-condreq-split]); under P the step's
+right side is evaluated, and the set writer finds the empty set at T with no unit symbol
+(unwrAt, [a8-unwritable-terminal]): unwritable(SortT{}, t503) under the branch's predicate, which
+[t423-branch-fact-ticket] answers as the ticket. Mutation t423-branch-fact-ticket-unread takes the
+branch's unwritable as the run's end, a claim about every model that the models where P fails refute.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

@@ -2745,6 +2745,18 @@ cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770, where kore.k reaches its end since N3S7 (rule t451-nojunk-member-closed), the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6 on a scratch probe of c5770 with KItem's no-junk sentence dropped; kink-flow run --only on c5770 itself, N3S7: undecided-on-selection, short-circuit-reading). A ticket against a value, still no kill"
 
+# RESIDFIX2 (2026-12-11): rule [t423-branch-fact-ticket] answers the silent fact's ticket where an
+# unwritable or undetermined answer is reached at a state under section 5b's conditions. Its control
+# native/controls/c6404-residfix-branch-unwritable reaches it (the mutant's run differs there), but
+# its sound end is that ticket (end.toml: the conditioned list holds an unwritable final, which no
+# end kind of SCHEMA 2.3 writes), and a ticket baseline makes the program unknown for every mutant.
+[[waiver]]
+check = "mutation"
+mutation = "t423-branch-fact-ticket-unread"
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "no value killer by construction: where the rule applies the end by meaning is either one no end kind writes (a conditioned list with an unwritable final, c6404: r of the empty set under p(3) = true, d under its \\not) or, where a branch's undetermined or unwritable holds of every model, the end the mutant answers; so the baseline is the ticket, and kink leaves a ticket baseline unknown for the mutant (kink-flow run --full --program c6404, RESIDFIX2: undecided-on-selection, differs-only-at-tickets). The mutant's unwritable(SortT{}, t503) at c6404 is refuted by the models where p(3) is false. The waiver lapses once SCHEMA 2.3 states an end for such a list, or a control is found where the branch has no model."
+
 # c5786-n1e-t444-unsigned-negative-length-bound (st(\dv{B}("")) => bad at the start
 # st(Int2BytesNoLen(-1, BE, Unsigned)), Int2BytesNoLen hookless, total, with no equation; DEEPREVIEW
 # K145) had an expectation waiver here (ticket KK-WAVE0-S2-DV-MATCH). Since RESID kore.k reads an

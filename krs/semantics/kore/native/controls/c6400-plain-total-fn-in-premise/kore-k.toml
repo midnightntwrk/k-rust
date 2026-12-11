@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6400-plain-total-fn-in-premise.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2422-oneticket-hook-in-premise-unread's, with gt declared a plain
+#   function and total symbol (function{}() and total{}(), no hook attribute, no equation) and the
+#   rewrite axiom go => c(f(2)), c of one argument (RESID-T14-A's two arguments, c(f(2), f(-1)), give the
+#   same shape at each argument and nine finals, at a cost of 2.6M polls against the flow's 2.7M bound).
+#   So: N is Int's domain and B Bool's by their sort hooks; go and every c-term are stated to denote
+#   exactly one element, go apart from every c-term; f at (N) : N carries function{}() and has two
+#   equation axioms, f(X) = 1 where gt(X, 0) = true (e1) and f(X) = 0 where gt(X, 0) = false (e2). The
+#   start is go.
+#   The value. gt(2, 0) is an application of a function and total symbol no equation states: exactly one
+#   element of B, which no sentence names (kk:t465-total-with-function, settled). B is Bool's domain,
+#   whose two elements the literals true and false name (kk:t405-hook-attribute), so in each model
+#   gt(2, 0) is true's element or false's, and no sentence says which. P is \equals(gt(2, 0), true) and Q
+#   is \equals(gt(2, 0), false).
+#   The end, under the registry's decided default one-value (constructor-term-value-count):
+#     - Where P holds, e1 gives f(2) = 1 (kk:t11-eq-applies) and Q fails (true and false are apart), so
+#       go steps to c(1), which no left side meets (go is apart from every c-term): final
+#       (kk:t06-final-configuration).
+#     - Where Q holds, f(2) = 0 and the final is c(0) likewise.
+#   Every model is one of the two, so f(2) always has an equation's value: kk:t13-fn-no-equation's and
+#   kk:t03-applied-rule-blocks's points are not met. The text has models (gt the integers' >, for one).
+#   Written by ../SCHEMA.md 2.3's convention (W3, the premises instantiated at X = 2 and their \not, at
+#   the end's sort): c(1) under P, c(0) under \not P and Q, and c(f(2)) under \not P and \not Q. The third
+#   condition holds in no model, since gt(2, 0) is one of B's two elements, so its final denotes nothing
+#   in every model, and the list is the two-final list {c(1) under P, c(0) under Q} in every model: one
+#   end in every model while which final a model reaches varies (kk:t423-unstated-fact-conditional-end
+#   (5)). The list written below is the one kore.k's split writes: it does not read that P and Q exhaust
+#   B (a precision follow-up, not a soundness one: dropping the empty branch would give the minimal
+#   list).
+#   The strict end. go and c carry no attribute and are declared by symbol sentences, so
+#   kk:t400-ctor-functional's reader's test selects them: under at-least-one the at-most part of their
+#   written one-value axioms is set aside, c(1) may be two elements, and go steps to one of them in one
+#   model and to the other in another, which no pattern list tells apart (t423 (7)'s limit; as at
+#   native/controls/c27-and-silent-first). So the strict end is open on kk:t400-ctor-functional, and the
+#   [default_end] below is under its decided default.
+#   What kore.k reaches. e1's premise reads gt(2, 0) against true, an unnamed value against a literal
+#   ([t14-unnamed-literal-which], silentAnswer), and section 5b splits on it ([t423-eq-premise-split]).
+#   Under P, e2's premise Q is read as failing ([t423-premise-held-literal-apart], lane RESIDFIX: the
+#   branch equates gt(2, 0) with true, apart from false), so the run does not split on Q there; under
+#   \not P it splits on Q. Mutation t423-premise-held-literal-apart-unread leaves Q to the split under P:
+#   the branch assuming P and Q finds f(2) at 1 and 0 and is closed ([t836-branch-no-model-dropped]), and
+#   c(1)'s final gains \not Q, a list equal to this one in every model but spelled otherwise. Before
+#   RESIDFIX that branch's no model ended the whole run nomodel (DEEPREVIEW K227), which the model above
+#   refutes.
+
+[inputs]
+DEF = { "$file" = "c6400-plain-total-fn-in-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6400-PLAIN-TOTAL-FN-IN-PREMISE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")))),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList)))))),`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")))),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }, { cells = { answer = "unsupported(_)" } }]

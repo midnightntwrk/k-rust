@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c6401-residfix-branch-tie-dropped (README.md,
+# "Controls"; lane RESIDFIX, DEEPREVIEW K227): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6401-RESIDFIX-BRANCH-TIE-DROPPED"
+argument = '''
+The text: a sort S with the constants go and c(N) of one argument, each term stated to denote
+exactly one element and go apart from every c-term; N is Int's domain and B Bool's by their sort
+hooks. gt and lt at (N, N) : B carry function{}() and total{}(), with no hook and no equation; f at
+(N) : N carries function{}() and has two equation axioms, f(X) = 1 where gt(X, 0) = true (e1) and
+f(X) = 0 where lt(X, 0) = true (e2). One rewrite axiom, go => c(f(2)). The start is go.
+The values. gt(2, 0) and lt(2, 0) are applications of function and total symbols no equation
+states: each is exactly one element of B, which no sentence names (kk:t465-total-with-function,
+settled), so in each model each is true or false, and no sentence says which. P1 is
+\equals(gt(2, 0), true) and P2 is \equals(lt(2, 0), true).
+P1 and P2 exclude each other in every model: where both hold, e1 and e2 both apply at 2
+(kk:t11-eq-applies) and f(2) is 1 and 0, two apart elements of Int's domain, which no function
+application is. So no model holds both, and the text has models: gt and lt false at (2, 0), say,
+where neither premise holds at 2.
+The end, under the registry's decided defaults rest (function-application-without-equation),
+applied-blocks (rule-blocks-with-undefined-result) and one-value (constructor-term-value-count):
+  - Where P1 holds (so P2 does not), f(2) = 1, go steps to c(1), which no left side meets (go is
+    apart from every c-term), so it is final (kk:t06-final-configuration).
+  - Where P2 holds (so P1 does not), f(2) = 0 and the final is c(0) likewise.
+  - Where neither holds, no equation of f applies at 2: kk:t13-fn-no-equation's point, decided
+    rest, so f(2) is the residual, none or one element. Where none, go's right side has no value and,
+    under applied-blocks, go has no successor and is no final; where one, c(f(2)) is final. So the
+    final there is c(f(2)), its definedness absorbed.
+Written by ../SCHEMA.md 2.3's convention (W3: each premise, instantiated at X = 2, and its \not, at
+the end's sort, the \equals's sides in E1's order): c(1) under P1 and \not P2, c(0) under P2 and
+\not P1, and c(f(2)) under \not P1 and \not P2. The fourth combination, P1 and P2, has no model and
+adds no final. The conditions of the three finals are exclusive and, with the empty fourth, cover
+every model, so the list is one end in every model while which final a model reaches varies
+(kk:t423-unstated-fact-conditional-end (5)). c(1)'s \not P2 and c(0)'s \not P1 are implied by the
+other condition in every model, so the list denotes the same as one without them; this spelling is
+the one the split writes (each split exhaustive, P or its \not).
+The strict end. t13's closure-none (no final where neither premise holds) and t03's
+undefined-rhs-does-not-block (go final where f(2) has none) each move the end. go and c carry no
+attribute and are declared by symbol sentences, so kk:t400-ctor-functional's reader's test selects
+them: under at-least-one the at-most part of their written one-value axioms is set aside, c(1) may be
+two elements, and go steps to one of them in one model and to the other in another, which no pattern
+list tells apart (t423 (7)'s limit), as at native/controls/c27-and-silent-first. So the strict end is
+open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t400-ctor-functional, and the
+[default_end] below is under the three decided defaults.
+What kore.k reaches. Section 5b splits on e1's premise, then on e2's in each branch
+([t423-eq-premise-split]); in the branch assuming P1 and P2 the equation judge finds f(2) at two
+apart values, a no model under the branch's predicates, which closes that branch
+([t836-branch-no-model-dropped], lane RESIDFIX) while the run goes on with the others. Before
+RESIDFIX that no model ended the whole run, nomodel, which the models above refute (DEEPREVIEW K227);
+mutation t836-branch-no-model-ends-run restores it.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '\and{SortS{}}(Lblc{}(\dv{SortN{}}("0")), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \equals{SortB{}, SortS{}}(Lbllt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true")))',
+  '\and{SortS{}}(Lblc{}(\dv{SortN{}}("1")), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lbllt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true")))',
+  '\and{SortS{}}(Lblc{}(Lblf{}(\dv{SortN{}}("2"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lbllt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))))',
+]
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

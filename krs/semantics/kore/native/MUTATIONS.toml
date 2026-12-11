@@ -10727,3 +10727,41 @@ misunderstanding = '''KRULES (kore.k section 16, rule [t454-census-parted-width]
   file = "kore.k"
   find = '''    => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
   replace = '''    => false andBool nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
+
+[[mutation]]
+id = "t836-branch-no-model-ends-run"
+misunderstanding = '''RESIDFIX (kore.k section 5b, rules [t836-branch-no-model-dropped] and [t836-branch-req-no-model-dropped]; DEEPREVIEW K227): a no model the evaluation reaches at a state under section 5b's conditions is taken as the text's, and ends the whole run nomodel. Against the meaning of a split: the state is evaluated under its branch's predicates, so what the evaluation finds holds of the text together with them; two premises over one unnamed value against two apart values exclude each other, so a branch may assume both and have no model while the text has one (kk:t423-unstated-fact-conditional-end (5); kk:t836-written-facts-no-denotation needs the text's own facts). The edit deletes both drop rules and the condNoModel guards on the end rules. Killers: native/controls/c6401-residfix-branch-tie-dropped (gt(2, 0) = true and lt(2, 0) = true assumed together give f(2) the values 1 and 0) and native/controls/c6403-residfix-ctor-premises-exclusive (h(a) = a and h(a) = b, a and b apart): the mutant answers nomodel, a false no model, where each text has models and the end is three conditioned finals. [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires notBool isNeeds(E) andBool notBool reqNoModel(E, K)'''
+  replace = '''requires notBool isNeeds(E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  rule = "t836-branch-no-model-dropped"
+  find = '''requires condNoModel(Sg, E)'''
+  replace = '''requires false andBool condNoModel(Sg, E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  rule = "t836-branch-req-no-model-dropped"
+  find = '''requires condNoModel(Sg, E)'''
+  replace = '''requires false andBool condNoModel(Sg, E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''E =/=K evStop(silentAnswer()) andBool notBool condNoModel(Sg, E)'''
+  replace = '''E =/=K evStop(silentAnswer())'''
+
+[[mutation]]
+id = "t423-premise-held-literal-apart-unread"
+misunderstanding = '''RESIDFIX (kore.k section 7, rule [t423-premise-held-literal-apart]): under a branch predicate \equals(A, L1), an equation premise \equals(A, L2), L2 a literal apart from L1, is left to section 5b's split rather than read as failing. Against the meaning of the predicate: A denotes L1's one element in every model of the branch, and two literals dvMatch reads apart are two elements (kk:t405-hook-attribute (D)), so the premise fails there, and the split's branch assuming both has no model. The edit makes the rule never apply. The mutant's end is equal to the baseline's in every model (the extra branch is closed by [t836-branch-no-model-dropped], and the surviving final carries the redundant \not of the excluded premise), so a kill is by the end's spelling, not by a value. Killer: native/controls/c6400-plain-total-fn-in-premise (f(2) at gt(2, 0) = true and gt(2, 0) = false), where c(1)'s final gains the conjunct \not(gt(2, 0) = false). [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''     andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))'''
+  replace = '''     andBool false andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))'''
+
+[[mutation]]
+id = "t423-branch-fact-ticket-unread"
+misunderstanding = '''RESIDFIX (kore.k section 5b, rule [t423-branch-fact-ticket]): an unwritable or undetermined answer the evaluation reaches at a state under section 5b's conditions is taken as the run's end. Against SCHEMA 2.3's end kinds: unwritable(S, E) states that the run reaches the value in every model, and undetermined that the text's models disagree with no list holding; a branch's answer is about the models of its predicates only, which need be neither all the text's models nor any. The edit makes the rule never apply. Killer: none by construction (native/FLOW.toml's mutation waiver). native/controls/c6404-residfix-branch-unwritable reaches the rule (go => r({1, 2} minus {1, 2}) requires p(3) = true, go => d of 200, no symbol hooked SET.unit): the mutant's run differs there, its unwritable(SortT{}, t503) refuted by the models where p(3) is false (they reach d), but the baseline's sound end is the silent fact's ticket, and kink leaves a ticket baseline unknown. [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires isBranchFact(E) andBool condsHeld(condsOf(Sg))'''
+  replace = '''requires false andBool isBranchFact(E) andBool condsHeld(condsOf(Sg))'''

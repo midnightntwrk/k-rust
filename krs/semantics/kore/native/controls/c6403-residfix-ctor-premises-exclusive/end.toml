@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c6403-residfix-ctor-premises-exclusive (README.md,
+# "Controls"; lane RESIDFIX, DEEPREVIEW K227's counterexample RESID-T14-B): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6403-RESIDFIX-CTOR-PREMISES-EXCLUSIVE"
+argument = '''
+The text: at the one sort S, the constants go, a and b and the terms r(X), each stated to denote
+exactly one element and no two of them sharing one. h at (S) : S carries function{}() and total{}(),
+with no equation; f at (S) : S carries function{}() and has two equation axioms, f(X) = a where
+h(X) = a (e1) and f(X) = b where h(X) = b (e2). One rewrite axiom, go => r(f(a)). The start is go.
+No \dv stands anywhere, so the literal reading of section 7 ([t14-unnamed-literal-which]) is not
+reached.
+The values. h(a) is an application of a function and total symbol no equation states: exactly one
+element of S, which no sentence names (kk:t465-total-with-function, settled), so in each model it is
+a's, b's, or another, and no sentence says which. P1 is \equals(a, h(a)) and P2 is \equals(b, h(a)).
+They exclude each other: a and b are stated apart, and h(a) is one element. The text has models (h
+the identity, say: h(a) = a, f(a) = a, and go steps to r(a)).
+The end, under the registry's decided defaults rest (function-application-without-equation),
+applied-blocks (rule-blocks-with-undefined-result) and one-value (constructor-term-value-count):
+  - Where P1 holds, e1 gives f(a) = a (kk:t11-eq-applies), and e2's premise fails; go steps to r(a),
+    which no left side meets (go is apart from every r-term), so it is final
+    (kk:t06-final-configuration).
+  - Where P2 holds, f(a) = b and the final is r(b) likewise.
+  - Where neither holds, no equation of f applies at a: kk:t13-fn-no-equation's point, decided rest,
+    so f(a) is the residual, none or one element. Where none, go's right side has no value and, under
+    applied-blocks, go has no successor and is no final; where one, r(f(a)) is final. So the final
+    there is r(f(a)), its definedness absorbed.
+Written by ../SCHEMA.md 2.3's convention (W3, each premise instantiated at X = a and its \not, at
+the end's sort, the \equals's sides in E1's order): r(a) under P1 and \not P2, r(b) under P2 and
+\not P1, r(f(a)) under \not P1 and \not P2. The fourth combination has no model and adds no final.
+The three conditions are exclusive and, with the empty fourth, cover every model: one list in every
+model while which final a model reaches varies (kk:t423-unstated-fact-conditional-end (5)). Each
+redundant \not (P1 implies \not P2) is the split's spelling and changes no model's set.
+The strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
+kk:t400-ctor-functional, by native/controls/c6401-residfix-branch-tie-dropped's argument: t13's
+closure-none and t03's undefined-rhs-does-not-block each move the third branch's final, and go, a, b
+and r carry no attribute, so under t400's at-least-one r(a) may be two elements that two models
+reach apart.
+What kore.k reaches. Section 5b splits on e1's premise, then on e2's ([t423-eq-premise-split]); in
+the branch assuming P1 and P2 the equation judge finds f(a) at a and at b, apart, a no model under
+the branch's predicates, which closes that branch ([t836-branch-no-model-dropped], lane RESIDFIX).
+Before RESIDFIX that no model ended the whole run nomodel (DEEPREVIEW K227, RESID-T14-B, measured on
+main e64430d1b9), which the model above refutes; mutation t836-branch-no-model-ends-run restores it.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '\and{SortS{}}(Lblr{}(Lbla{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}()))), \equals{SortS{}, SortS{}}(Lbla{}(), Lblh{}(Lbla{}())))',
+  '\and{SortS{}}(Lblr{}(Lblb{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lbla{}(), Lblh{}(Lbla{}()))), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}())))',
+  '\and{SortS{}}(Lblr{}(Lblf{}(Lbla{}())), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lbla{}(), Lblh{}(Lbla{}()))), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}()))))',
+]
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
