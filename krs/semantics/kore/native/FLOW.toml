@@ -2796,3 +2796,11 @@ reason = "K186: k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) against k2(X, X), plus 
 # shape is native/controls/c5724-feed3-t526-int2mint-width-instance. No waiver: kore.k reads
 # MINT.integer at a width (section 11's msig row, rule t526-int-to-mint-residue) and reaches c5724's
 # end c(5p64) and c5725's c(44p8).
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2136-t332fix-q-at-unnamed-int/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Named residual (a8, 2026-12-11), owed, counts in N3. K186's gate (rule latent5b-hook-equation-bears, route (b)) keeps the ticket where a read sentence of the fact's closure applies a hooked symbol at an argument no sentence names: here dblInt(I) = 2 *Int I. INT.mul's laws bear on the compared fact (g()'s evenness) but do not decide it, so the argued two finals stand and the ticket is sound but less decided. The gate over-approximates t332's overload preimage, which reads that equation at every injected literal. The waiver closes when route (b) is narrowed to equations whose hook laws can decide the compared fact (a t332-preimage-aware test)."
