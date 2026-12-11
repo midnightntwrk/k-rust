@@ -1104,11 +1104,6 @@ impl Search<'_, '_> {
                 self.manifest.budget,
                 evidence.notes.infrastructure_detail.as_deref(),
             );
-            let cause = if *kind == kink_campaign::ExecutionFailureKind::TimeLimit {
-                crate::report::append_timeout_phase(cause, evidence.notes.timeout_phase.as_deref())
-            } else {
-                cause
-            };
             return Err(format!("the mutant's run alone failed: {cause}"));
         }
         let ends = MutantEnds::alone(program, evidence).ok_or_else(|| {
