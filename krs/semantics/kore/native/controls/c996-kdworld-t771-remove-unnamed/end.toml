@@ -53,7 +53,7 @@ This count bears under rest, where the end is {c(rm("f"))}. Under the registry's
 '''
 
 [[end]]
-open = ["kk:t207-hook-result-sort", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t207-hook-result-sort"]
 
 [default_end]
 nomodel = ["kk:t207-hook-result-sort"]
