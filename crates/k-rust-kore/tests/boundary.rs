@@ -410,6 +410,273 @@ fn an_overload_axiom_of_another_pattern_is_unjudged() {
     );
 }
 
+/// Kompile's overload equation with its variables renamed injectively states what it states:
+/// the axiom holds at every valuation, so the names are no part of it. A renaming that is not
+/// injective, or two variables where kompile writes one, states another sentence, not read.
+#[test]
+fn an_overload_equation_is_read_up_to_its_variable_names() {
+    let renamed = "\
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(X:SortS{}), g{}(X:SortS{})) [symbol-overload{}(f{}(), g{}())]";
+    assert_eq!(verdict(renamed), Verdict::Inside);
+    let unlinked = "\
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(X:SortS{}), g{}(Y:SortS{})) [symbol-overload{}(f{}(), g{}())]";
+    let Verdict::Unjudged(reasons) = verdict(unlinked) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![(
+            Some(3),
+            Clause::UnreadAxiom {
+                form: "overload".to_owned()
+            },
+            vec![]
+        )]
+    );
+}
+
+/// native/controls/c446-inj-ctor-overload's text: `\top{R}() [symbol-overload{}(c{}(), e{}())]`.
+/// The pattern states nothing; the attribute names the family (kk:t407-overload-uncovered
+/// [ruling.kore] (2)), which puts c and e out of kk:t401-inj-ctor-distinct's scope
+/// ([ruling.kore] (4)) and covers no argument. No equation links the pair, so c and e apart, and
+/// each apart from inj{S,T}'s image, are t407's point: its decided default is not read, so each is
+/// an overload member fact (Unjudged), whether or not the member carries `constructor{}()`.
+const TOP_OVERLOAD: &str = "\
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol a{}() : SortS{} []
+  symbol c{}() : SortT{} []
+  symbol e{}() : SortT{} []
+  axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, a{}())) []
+  axiom{R} \\exists{R}(Val:SortT{}, \\equals{SortT{}, R}(Val:SortT{}, c{}())) []
+  axiom{R} \\exists{R}(Val:SortT{}, \\equals{SortT{}, R}(Val:SortT{}, e{}())) []
+  axiom{R} \\exists{R}(Val:SortT{}, \\equals{SortT{}, R}(Val:SortT{}, inj{SortS{}, SortT{}}(From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]
+  axiom{} \\rewrites{SortT{}}(inj{SortS{}, SortT{}}(a{}()), e{}()) []";
+
+#[test]
+fn a_top_overload_axiom_is_read_and_leaves_its_members_facts_to_t407() {
+    let Verdict::Unjudged(reasons) = verdict(TOP_OVERLOAD) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(4),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["c", "e"])
+            ),
+            (
+                Some(4),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["c", "inj{SortS{}, SortT{}}"])
+            ),
+            (
+                Some(5),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["e", "inj{SortS{}, SortT{}}"])
+            ),
+        ]
+    );
+}
+
+/// Where the text writes every fact the members' steps rely on, the `\top` overload axiom leaves
+/// none to a reading: inside under every reading of kk:t407-overload-uncovered, since a written
+/// sentence holds under each. (No subsort here: the reader of written facts reads no F2 sentence
+/// at an injection, which is applied at sort arguments, so a member's apartness from an injected
+/// subsort stays t407's point.)
+#[test]
+fn a_top_overload_family_whose_facts_are_written_is_inside() {
+    let body = "\
+  symbol c{}() : SortS{} []
+  symbol e{}() : SortS{} []
+  axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, c{}())) []
+  axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, e{}())) []
+  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]";
+    let Verdict::Unjudged(reasons) = verdict(body) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![(
+            Some(1),
+            Clause::OverloadMemberFact(Fact::Apart),
+            names(&["c", "e"])
+        )]
+    );
+    let written =
+        format!("{body}\n  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(c{{}}(), e{{}}())) []");
+    assert_eq!(verdict(&written), Verdict::Inside);
+}
+
+/// A member with arguments: its one way, unwritten, is t407's point too, with or without
+/// `constructor{}()`; written, the member is inside.
+#[test]
+fn a_top_overload_members_one_way_is_t407s_point() {
+    let body = "\
+  symbol f{}(SortS{}) : SortS{} [functional{}()]
+  symbol g{}(SortS{}) : SortS{} [functional{}()]
+  axiom{R} \\top{R}() [symbol-overload{}(f{}(), g{}())]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(f{}(X:SortS{}), g{}(Y:SortS{}))) []";
+    let Verdict::Unjudged(reasons) = verdict(body) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::OverloadMemberFact(Fact::OneWay),
+                names(&["f"])
+            ),
+            (
+                Some(2),
+                Clause::OverloadMemberFact(Fact::OneWay),
+                names(&["g"])
+            ),
+        ]
+    );
+    let written = format!(
+        "{body}
+  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), f{{}}(Y:SortS{{}})), f{{}}(\\and{{SortS{{}}}}(X:SortS{{}}, Y:SortS{{}}))) []
+  axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(g{{}}(X:SortS{{}}), g{{}}(Y:SortS{{}})), g{{}}(\\and{{SortS{{}}}}(X:SortS{{}}, Y:SortS{{}}))) []"
+    );
+    assert_eq!(verdict(&written), Verdict::Inside);
+}
+
+/// Outside shapes. A `\top` member beside an unmarked symbol of its sort that is no member: no
+/// attribute states that pair apart under any reading (t407's overload-equal states a member apart
+/// from the constructors outside its family that kk:t228-ctor-distinct's scope holds, read here as
+/// those carrying `constructor{}()`), so it is unstated. And the renamed overload equation beside
+/// a written F2 sentence of its pair has no model, as kompile's own spelling does.
+#[test]
+fn a_top_member_beside_an_unmarked_symbol_and_a_renamed_equation_beside_f2_are_outside() {
+    let body = "\
+  symbol c{}() : SortS{} [functional{}()]
+  symbol e{}() : SortS{} [functional{}()]
+  symbol d{}() : SortS{} [functional{}()]
+  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]";
+    let Verdict::Outside(reasons) = verdict(body) else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["c", "d"])
+            ),
+            (
+                Some(2),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["e", "d"])
+            ),
+        ]
+    );
+    let renamed = "\
+  symbol f{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol g{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\equals{SortS{}, R}(f{}(X:SortS{}), g{}(X:SortS{})) [symbol-overload{}(f{}(), g{}())]
+  axiom{} \\not{SortS{}}(\\and{SortS{}}(f{}(X:SortS{}), g{}(Y:SortS{}))) []";
+    assert_eq!(
+        clauses(&reading(renamed).outside),
+        vec![(Some(3), Clause::OverloadVsNoConfusion, names(&["f", "g"]))]
+    );
+}
+
+/// An equation member without `constructor{}()` (kompile's anywhere overloading symbol) beside a
+/// marked constructor of its sort outside the family: t407's overload-equal states them apart, so
+/// unwritten it is an overload member fact (k-rust-a8, 2026-12-12), not unstated; beside an
+/// unmarked non-member, no reading states it.
+#[test]
+fn an_unmarked_equation_member_beside_a_marked_constructor_is_t407s_point() {
+    let body =
+        format!("{OVERLOAD}\n  symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]");
+    let Verdict::Unjudged(reasons) = verdict(&body) else {
+        panic!("unjudged");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["f", "c"])
+            ),
+            (
+                Some(2),
+                Clause::OverloadMemberFact(Fact::Apart),
+                names(&["g", "c"])
+            ),
+        ]
+    );
+    let unmarked = format!("{OVERLOAD}\n  symbol d{{}}() : SortS{{}} [functional{{}}()]");
+    let Verdict::Outside(reasons) = verdict(&unmarked) else {
+        panic!("outside");
+    };
+    assert_eq!(
+        clauses(&reasons),
+        vec![
+            (
+                Some(1),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["f", "d"])
+            ),
+            (
+                Some(2),
+                Clause::UnstatedFact(Fact::Apart),
+                names(&["g", "d"])
+            ),
+        ]
+    );
+}
+
+/// The `\top` overload axioms the checker does not read: an argument with a sort argument, a
+/// function member, members of two result sorts, one symbol named twice, and a second overload
+/// attribute on the axiom (whose members would go unrecorded).
+#[test]
+fn a_top_overload_axiom_of_another_form_is_unread() {
+    let unread = |body: &str| {
+        reading(body)
+            .unjudged
+            .iter()
+            .filter(|reason| {
+                reason.clause
+                    == Clause::UnreadAxiom {
+                        form: "overload".to_owned(),
+                    }
+            })
+            .count()
+    };
+    let declarations = "\
+  sort SortT{} []
+  symbol c{}() : SortS{} [constructor{}(), functional{}()]
+  symbol e{}() : SortS{} [constructor{}(), functional{}()]
+  symbol h{}() : SortS{} [function{}(), functional{}()]
+  symbol t{}() : SortT{} [constructor{}(), functional{}()]";
+    for axiom in [
+        "axiom{R} \\top{R}() [symbol-overload{}(c{SortS{}}(), e{}())]",
+        "axiom{R} \\top{R}() [symbol-overload{}(c{}(), h{}())]",
+        "axiom{R} \\top{R}() [symbol-overload{}(c{}(), t{}())]",
+        "axiom{R} \\top{R}() [symbol-overload{}(c{}(), c{}())]",
+        "axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}()), symbol-overload{}(c{}(), t{}())]",
+    ] {
+        assert_eq!(unread(&format!("{declarations}\n  {axiom}")), 1, "{axiom}");
+    }
+    assert_eq!(
+        unread(&format!(
+            "{declarations}\n  axiom{{R}} \\top{{R}}() [symbol-overload{{}}(c{{}}(), e{{}}())]"
+        )),
+        0
+    );
+}
+
 #[test]
 fn an_overload_axiom_that_is_a_claim_is_passed() {
     let body = "\
