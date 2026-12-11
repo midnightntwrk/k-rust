@@ -7,6 +7,14 @@ use super::*;
 pub struct CompareOptions {
     /// `--only NAME`: compare only these implementations; empty: every one.
     pub only: Vec<String>,
+    /// `--program ID`: compare only these programs of the corpus; empty with `programs_from`
+    /// `None`: every program. The lock is left unwritten; refused with `--locked`.
+    pub programs: Vec<String>,
+    /// `--programs-from FILE`: also compare the programs listed in `FILE` (a saved
+    /// `compare --summary` JSON document when its trimmed text starts with `{`, else a plain-text
+    /// file with one program id per line ignoring blank lines and `#` comments). The lock is left
+    /// unwritten; refused with `--locked`.
+    pub programs_from: Option<PathBuf>,
     /// `--cache DIR`: the result cache of the definition's baseline runs, which also holds the
     /// cached answers of the implementations that declare `identity`.
     pub cache: Option<PathBuf>,
@@ -35,6 +43,15 @@ pub struct CompareOptions {
     /// records and the cache), computing no baseline of the definition and judging nothing
     /// ([`super::fill`]).
     pub fill: bool,
+}
+
+impl CompareOptions {
+    /// Whether the command selects a subset of the corpus's programs (`--program` or
+    /// `--programs-from`).
+    #[must_use]
+    pub const fn selects_programs(&self) -> bool {
+        !self.programs.is_empty() || self.programs_from.is_some()
+    }
 }
 
 /// How a run of an implementation ended, by its own answer.

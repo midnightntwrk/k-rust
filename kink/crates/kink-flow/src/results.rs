@@ -3520,6 +3520,72 @@ pub(crate) fn stored_rows<'r>(
     if absent.is_empty() { Ok(rows) } else { Err(absent) }
 }
 
+/// Like [`stored_rows`], but skips programs without a current stored record instead of failing:
+/// returns a map of program id to its stored [`ProgramRow`] for every program in `programs` whose
+/// current result record is present in `cache`, running no live baselines.
+pub(crate) fn stored_rows_available<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    programs: &[&Program],
+) -> BTreeMap<String, ProgramRow> {
+    let execution = execution_digest(manifest, spec);
+    let store = Store::new(cache);
+    let directory = cache.join("results").join(execution.digest.to_string());
+    let context = ProgramContext {
+        spec_digest: spec_digest(manifest, &spec.loaded.files),
+        execution,
+        build: crate::evaluation::evaluation_identity().ok(),
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify: false,
+    };
+    let mut rows = BTreeMap::new();
+    let mut mismatches = Vec::new();
+    for program in programs {
+        let prepared = if program.rejected.is_some() {
+            None
+        } else {
+            match inputs.read(program) {
+                Err(refusal) => Some(PreparedProgram::Refused(None, refusal)),
+                Ok(case) => {
+                    let digest = program_digest(program, &case);
+                    let (key, path, stored) =
+                        stored_record(manifest, runner.depth(), &context, program, digest);
+                    if stored.is_none() {
+                        continue;
+                    }
+                    Some(PreparedProgram::Ready(Box::new(PreparedReady {
+                        case: Some(case),
+                        digest,
+                        key,
+                        path,
+                        stored,
+                        first: true,
+                        outcome: None,
+                    })))
+                }
+            }
+        };
+        let row = program_row(
+            spec,
+            manifest,
+            inputs,
+            runner,
+            &context,
+            program,
+            &mut mismatches,
+            prepared,
+        );
+        rows.insert(program.id.clone(), row);
+    }
+    rows
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_results_with<'r, 's>(
     spec: &AdmittedSpec,

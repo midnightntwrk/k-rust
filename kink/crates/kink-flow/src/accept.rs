@@ -263,6 +263,8 @@ pub fn command(
     }
     let compare = CompareOptions {
         only: vec![producer.name.clone()],
+        programs: Vec::new(),
+        programs_from: None,
         cache: options.cache.clone(),
         lock: None,
         locked: false,

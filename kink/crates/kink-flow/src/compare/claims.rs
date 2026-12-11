@@ -1455,10 +1455,19 @@ fn judge(
 /// value is the document's `waivers`, one per waiver, `{check: "view", implementation, program,
 /// view, cites, reason, ticket, outcome, verdict}` (`verdict` null where the row has no entry of the
 /// view).
-pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
+pub(super) fn with_waivers(
+    selected: &[&ImplementationSection],
+    rows: &mut [Value],
+    selected_programs: Option<&BTreeSet<&str>>,
+) -> Vec<Value> {
     let mut waivers = Vec::new();
     for implementation in selected {
         for difference in &implementation.differences {
+            if let Some(programs) = selected_programs
+                && !programs.contains(difference.program.as_str())
+            {
+                continue;
+            }
             let row = rows.iter_mut().find(|row| {
                 row["implementation"] == implementation.name.as_str()
                     && row["program"] == difference.program.as_str()
@@ -1507,10 +1516,19 @@ pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Valu
 /// waiver, `{check, program, apart, cites, reason, ticket, outcome, verdict, classes}`, `verdict`
 /// and `classes` (each class's subjects) null where the check has no row on the program (outside
 /// the projection's domain), which is no evidence either way (`not-waived`).
-pub(super) fn check_waivers(checks: &[&CheckSection], checked: &[Value]) -> Vec<Value> {
+pub(super) fn check_waivers(
+    checks: &[&CheckSection],
+    checked: &[Value],
+    selected_programs: Option<&BTreeSet<&str>>,
+) -> Vec<Value> {
     let mut waivers = Vec::new();
     for check in checks {
         for waiver in &check.waivers {
+            if let Some(programs) = selected_programs
+                && !programs.contains(waiver.program.as_str())
+            {
+                continue;
+            }
             let row = checked.iter().find(|row| {
                 row["check"] == check.name.as_str() && row["program"] == waiver.program.as_str()
             });
