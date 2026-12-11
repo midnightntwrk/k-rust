@@ -3761,8 +3761,9 @@ fn adapt_marks(
     // Each mark's own count of undecided answers, as a run's leaves are counted together; and
     // for each mark, its listed leaves' feasibility, counted together as that request's would be.
     // Each mark's is the mark's own analysis ([`AnalysisScope::for_mark`]): bounded by the work
-    // bound per mark and one shared wall-clock deadline across the cell's marks, and a cut of it
-    // leaves that mark, and only it, undecided.
+    // bound per mark and one shared wall-clock deadline across the cell's marks. A work cut of it
+    // leaves that mark, and only it, undecided; a clock cut also ends the cell as a timeout
+    // ([`AnalysisScope::finish_mark`]).
     let feasibility = backend.with_solver(None, |definition, solver| {
         marks
             .iter()
@@ -3785,7 +3786,7 @@ fn adapt_marks(
                         (leaves, listed.get()),
                     ))
                 });
-                let cut = scope.and_then(AnalysisScope::finish);
+                let cut = scope.and_then(AnalysisScope::finish_mark);
                 computed.map(|computed| (computed, cut))
             })
             .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()
@@ -4174,8 +4175,9 @@ impl AnalysisScope {
     /// [`ANALYSIS_POLLS`] per mark and by one shared wall-clock deadline across all marks of the
     /// cell (lazily armed on the first mark as `now + cell_budget`, so marks recorded before the
     /// run timed out can still be judged, while hundreds of marks cannot run unboundedly past
-    /// `time_ms`). Its cut stays in it: it leaves that mark undecided, not the cell. `None`
-    /// outside a cell's scope, where nothing is bounded (a baseline's run).
+    /// `time_ms`). A cut leaves that mark undecided; a clock cut of a mark's deciding judgement
+    /// also ends the cell as a timeout ([`Self::finish_mark`]). `None` outside a cell's scope,
+    /// where nothing is bounded (a baseline's run).
     #[must_use]
     pub fn for_mark() -> Option<Self> {
         let mark = ANALYSIS.with(|current| {
@@ -4219,6 +4221,35 @@ impl AnalysisScope {
     #[must_use]
     pub fn finish(self) -> Option<AnalysisCut> {
         self.cut()
+    }
+
+    /// Closes a mark's scope ([`Self::for_mark`]) whose judgement decides the mark, giving what
+    /// cut an analysis of it, as [`Self::finish`] does. A clock cut is also recorded, with its
+    /// phase, on the scope the mark's was nested in, the cell's: a mark the clock cut is
+    /// undecided for want of time, not for want of a difference, so the cell ends as one its
+    /// clock stopped ([`AnalysisCut::Clock`]), and no verdict of the cell rests on how far the
+    /// marks' analyses got before the deadline. A work cut stays the mark's: the work bound
+    /// counts polls, so it cuts the same analysis wherever it runs.
+    ///
+    /// The marks' deadline is shared by every request of the cell and by the judgement after
+    /// them, armed at the first mark: a mark reached after it has passed is cut at once
+    /// ([`bounded_analysis`]), and so ends the cell as a timeout too.
+    #[must_use]
+    pub fn finish_mark(self) -> Option<AnalysisCut> {
+        let cut = self.cut();
+        let phase = self.cut_phase();
+        drop(self);
+        if cut == Some(AnalysisCut::Clock) {
+            ANALYSIS.with(|current| {
+                if let Some(state) = current.borrow_mut().as_mut() {
+                    state.cut = state.cut.max(cut);
+                    if let Some(phase) = phase {
+                        state.cut_phase.get_or_insert(phase);
+                    }
+                }
+            });
+        }
+        cut
     }
 }
 
@@ -5240,7 +5271,24 @@ mod tests {
             "{:?}",
             second_started.elapsed()
         );
+        // A mark's deciding judgement the clock cut ends the cell as a timeout: `finish_mark`
+        // records the clock cut, with its phase, on the cell's scope.
+        let third_mark = AnalysisScope::for_mark().expect("inside cell scope");
+        bounded_analysis(|| ());
+        assert_eq!(third_mark.finish_mark(), Some(AnalysisCut::Clock));
+        assert_eq!(cell.cut_phase(), Some("mark-analysis"));
         drop(lift);
+        drop(spin);
+        assert_eq!(cell.finish(), Some(AnalysisCut::Clock));
+        assert!(ANALYSIS.with(|current| current.borrow().is_none()));
+
+        // A work cut of a mark stays the mark's.
+        let cell = AnalysisScope::begin(Instant::now() + Duration::from_secs(3600));
+        let spin = Spin;
+        spin_analyses(true);
+        let mark = AnalysisScope::for_mark().expect("inside cell scope");
+        bounded_analysis(|| ());
+        assert_eq!(mark.finish_mark(), Some(AnalysisCut::Work));
         drop(spin);
         assert_eq!(cell.finish(), None);
         assert!(ANALYSIS.with(|current| current.borrow().is_none()));

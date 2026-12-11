@@ -8362,12 +8362,16 @@ impl Runtime {
             // bounded by the work bound per mark and a shared wall-clock budget across marks,
             // whatever the clock did to the request after the point. A cut of it, or of its
             // leaves' feasibility, leaves the mark undecided: neither a kill nor a difference that
-            // ends anything.
+            // ends anything. A clock cut also ends the cell as a timeout
+            // (`AnalysisScope::finish_mark`, [`cut_cell`]), so that no survivor rests on a mark
+            // the clock left undecided.
             let scope = kink_native::execution::AnalysisScope::for_mark();
             let (evidence, _) =
                 self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-            let cut =
-                mark.analysis_cut.is_some() || scope.and_then(|scope| scope.finish()).is_some();
+            let cut = mark.analysis_cut.is_some()
+                || scope
+                    .and_then(kink_native::execution::AnalysisScope::finish_mark)
+                    .is_some();
             let known = if cut {
                 Marked {
                     facts: None,
