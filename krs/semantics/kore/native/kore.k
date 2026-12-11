@@ -27594,7 +27594,12 @@ module KORE-NATIVE
   syntax Bool ::= litRefused(Check) [function, total, symbol(litRefused)]
                 | litStands(Check, List, Check) [function, total, symbol(litStands)]
   rule literalAxioms(.List) => pass
-  rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)
+  // An axiom carrying simplification{}() is a claim and no sentence of the theory (kk:t217-simp-ens
+  // [ruling] (4); kk:t840-axiom-denotes-empty-set (4)), so a literal standing alone there puts no
+  // non-pattern into the theory and t751 (3) does not reach it (t751 (5): a claim is no axiom of its
+  // module's theory); the theory is read from the other sentences (DEEPREVIEW K216, control c6260).
+  rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString `kore'Attrs`(As:KoreAppList)) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)
+    requires notBool hasNamed(attrList(As), #token("simplification", "KoreId"))
   rule literalAxioms(ListItem(_) L) => literalAxioms(L) [owise]
   rule litRefused(partial(T)) => T ==String stringLiteralPattern()
   rule litRefused(_) => false [owise]

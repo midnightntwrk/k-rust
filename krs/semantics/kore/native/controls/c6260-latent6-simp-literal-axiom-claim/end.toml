@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c6260-latent6-simp-literal-axiom-claim (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane LATENT6A, DEEPREVIEW K216); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "LATENT6-K216"
+argument = '''
+The text: c3504's (native/controls/c3504-assocstr-literal-axiom-imported), with simplification{}() on
+LITERAL's one axiom: a module LITERAL whose one sentence is axiom{} "abc" [simplification{}()], its
+pattern the string literal alone; and the requested module, which imports LITERAL, K-shaped: a sort S,
+constructors go and done of S with kompile's one-value, no-confusion and no-junk axioms, and one
+rewrite axiom go => done.
+Validity. The text is valid: a string literal is a <pattern> of the grammar and the axiom an axiom
+sentence, which meets every validity condition (kk:t751-string-literal-pattern (1)-(2)); an attribute
+is no condition of validity; the import names an earlier module, and the requested module's patterns
+are well sorted.
+The theory. The theory of the requested module is made of the declarations and the axioms in scope in
+it (kk:t462-requested-module-absent (2)), and LITERAL's axiom is in scope through the import. But it
+carries simplification{}(): an axiom so marked is a claim about what the main semantics defines,
+outside it and no sentence of the text's theory (kk:t217-simp-ens [ruling] statement and (4); KORE's
+form of it, kk:t840-axiom-denotes-empty-set (4): "A simplification axiom is a claim and no sentence of
+the theory"). So the theory holds no literal. t751 refuses a text "a pattern of whose theory ... is a
+string literal standing alone" (t751 (5)), and (5) itself sets a claim apart: a claim is no axiom of
+its module's theory, so a claim whose pattern is a literal alone puts no non-pattern into the theory
+and (3) does not reach it. What the claim states is not ruled (t751 (5)); the run reads the theory
+only, so it does not bear on the end.
+The run and the count. The theory is c3503's (native/controls/c3503-assocstr-literal-axiom-unimported),
+whose literal is out of scope: go's rule has no condition and applies at go (kk:t01-rule-applies), its
+right side one element under the count's default, so go has the one successor done
+(kk:t02-step-successors); no left side holds done, so it is final (kk:t06-final-configuration). The end
+is {done}, open on done's count at {t397, t400, t493} exactly as c3503's argument gives it (done is the
+same symbol with the same attributes and axioms, and no sentence of this theory bounds it further).
+What this control tells. Refusing naming t751 reads the claim as a sentence of the theory (against
+t217 and t840 (4)); refusing every request of a text whose scope holds a literal axiom of any
+attributes is the same misreading.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lbldone{}()']
