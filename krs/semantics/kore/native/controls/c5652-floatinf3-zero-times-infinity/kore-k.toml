@@ -20,7 +20,8 @@
 #   held-signed-zero and held-positive-zero (the zero held at its exact value), indeterminate-nan (a NaN of
 #   the operands' format whose datum no sentence names) and unnamed-or-none. The registry decides
 #   indeterminate-nan (parameter float-zero-times-infinity).
-#   The steps and the strict end: as at c5648; the strict end is open on t144, t849 and t03.
+#   The steps and the strict end: as at c5648; the strict end is open on t03, and t144's and t849's
+#   readings only name values, so they part no strict end ("Naming alone parts nothing", below).
 #   The default end. Under float-zero-times-infinity = indeterminate-nan and float-infinity-token-order =
 #   ends each application is one element, a NaN of binary64 whose datum no sentence names, written as the
 #   unnamed application, as c4521 writes its NaN; its operands in their one spelling (the number's,

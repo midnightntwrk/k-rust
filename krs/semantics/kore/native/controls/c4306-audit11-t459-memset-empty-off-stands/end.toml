@@ -23,8 +23,9 @@ residual application itself, {c(mset(i2b(2, 0, BE), 3, 0, 0))} (SCHEMA.md 2.3), 
 that differs from the default's. Under no-value at this index the end is {} (go's right side has no
 value), which differs too. c543 reads the memset through bytes2int, where the residual meets another
 hook; here it stands.
-The strict end. t459's readings move the end, so the strict end is open on
-kk:t459-memset-empty-off-range, and the default end follows from the registry's decided reading (row
+The strict end. kk:t459-memset-empty-off-range's readings move the end only by naming the value of
+mset(..) (or saying there is none), so t459 parts no strict end ("Naming alone parts nothing", below);
+the strict end is open on t03 (below), and the default end follows from the registry's decided reading (row
 memset-empty-off-range, description, kcore/open-points.toml).
 t03 in the strict end (CTRLT03b, 2026-12-10; a8's ruling of that day: a strict end's open set names
 every point the answer depends on under some combination of readings of the other open points). go's

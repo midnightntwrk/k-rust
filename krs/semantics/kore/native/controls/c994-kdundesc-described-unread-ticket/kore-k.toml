@@ -20,7 +20,8 @@
 #   The steps. Where pk(a) is one string, go's rule gives go one successor, c of it, one element; no left
 #   side holds a c-term, so it is final (kk:t06-final-configuration). Where it is none, go's right side
 #   denotes nothing (kk:t10-fn-innermost), and whether go is final is kk:t03-applied-rule-blocks's point.
-#   The strict end is open on t741 and t03.
+#   The strict end is open on t03; t741's readings only name the value of pk(a) (or say there is none),
+#   so t741 parts no strict end ("Naming alone parts nothing", below).
 #   The end under the registry's decided defaults. unparsekore-results, t741's own row, is any-member
 #   (kcore/open-points.toml): pk(a) is one string in every model which no sentence names, the unnamed
 #   application pk(a) (../SCHEMA.md 2.3, "A value the text names none of"); go's right side has a value in

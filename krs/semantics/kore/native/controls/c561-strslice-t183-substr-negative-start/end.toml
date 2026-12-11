@@ -28,8 +28,10 @@ applies at go (no requires) and gives c("ab", "", "abc"), a c-term no rule rewri
 {c("ab", "", "abc")} (kk:t06-final-configuration).
 What this control tells. t183-rest-taken leaves the three applications residuals (h2Rest), and its
 end {c(sub("abc", -1, 2), sub("abc", -3, -1), sub("abc", -1, 5))} is not {c("ab", "", "abc")}.
-The strict end. Under rest the three values are strings no sentence names, so the strict end is
-open on kk:t183-substr-negative-start, and the default end above follows from the registry's decided
+The strict end. Under rest the three values are strings no sentence names; the readings of
+kk:t183-substr-negative-start only name the values of the applications (or leave them unnamed), so
+the strict end is the finals list as the step writes it, the three applications in c, exact ("Naming
+alone parts nothing", below), and the default end above follows from the registry's decided
 reading (row substr-negative-start, characters-in-range, kcore/open-points.toml).
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.

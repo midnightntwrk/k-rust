@@ -25,8 +25,9 @@
 #   The steps and the strict end. go's one rewrite axiom is the one step, and c-terms are constructors with
 #   no rule. Where op(Infinityp53x11, Infinityp53x11) is one Float v the one final is c(v); where it is
 #   none, go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides
-#   (applied-blocks: no final; undefined-rhs-does-not-block: go). So the strict end is open on t144, t849
-#   and t03.
+#   (applied-blocks: no final; undefined-rhs-does-not-block: go). So the strict end is open on t03; t144's
+#   and t849's readings only name the value of the application (or say there is none), so they part no
+#   strict end ("Naming alone parts nothing", below).
 #   The default end. Under float-arith-indeterminate = indeterminate-nan and float-infinity-token-order =
 #   ends the application is one element, a NaN of binary64 whose datum no sentence names. No token of one
 #   datum can be written for it, so it stands as the unnamed application, as c4521 writes its NaN of

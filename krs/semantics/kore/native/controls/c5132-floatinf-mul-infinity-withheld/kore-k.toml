@@ -23,7 +23,8 @@
 #   unnamed-or-none, c(v) where op(Infinity, 2.0) is one Float v, and where it is none
 #   kk:t03-applied-rule-blocks decides (applied-blocks: no final; undefined-rhs-does-not-block: go). The
 #   not-total declaration still bears under unnamed-or-none (some-or-none at infinite-operand), so the
-#   strict end is open on t144, t849 and t03.
+#   strict end is open on t03; t144's and t849's readings only name the value of the application (or say
+#   there is none), so they part no strict end ("Naming alone parts nothing", below).
 #   The default end. Under the registry's float-arith-infinite-operand = infinity-limit and
 #   float-infinity-token-order = ends the application is the one element Infinity of binary64, go's right
 #   side has a value, and t03's point does not arise (its default not recorded): {c(Infinityp53x11)}, the

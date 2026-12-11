@@ -26,7 +26,9 @@
 #   so the integer part 3 and the fraction the other 48, and the suffix p53x11: the end is
 #   {c(3.141592653589793115997963468544185161590576171875p53x11)}, the pinned [default_end].
 #   The end under unnamed-or-none: the residual c(ac(-1.0)) of unknown definedness; not the datum.
-#   The strict end: open on kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3).
+#   The strict end: open on t03 (below; ../SCHEMA.md 2.3). The readings of
+#   kk:t824-float-log-tan-asin-acos-operands only name the value of ac(-1.0) (or say there is none), so it
+#   parts no strict end ("Naming alone parts nothing", below).
 #   What kore.k answers. Since FLOATSUP7 the datum, from the host's acosFloat (rule
 #   t824-irrational-nearest-even, lxIn's bound |x| <= 1): on a krust with FLOATEVAL (820506ca93) the
 #   default end; an older krust evaluates no FLOAT.acos and kore.k gives no value there.

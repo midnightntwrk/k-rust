@@ -23,8 +23,9 @@
 #   binary64. Under unnamed-or-none each is, per interpretation, no value or one Float the text does not
 #   name (1565-1570; t849 (1), (4)).
 #   The steps and the strict end: as at c5648. The finals are c(v, w) where each application is one Float;
-#   where either is none, kk:t03-applied-rule-blocks decides. So the strict end is open on t144, t849 and
-#   t03.
+#   where either is none, kk:t03-applied-rule-blocks decides. So the strict end is open on t03; t144's and
+#   t849's readings only name the values of the applications (or say there is none), so they part no
+#   strict end ("Naming alone parts nothing", below).
 #   The default end. Under float-arith-infinite-operand = infinity-limit and float-infinity-token-order =
 #   ends both applications are -Infinity of binary64, go's right side has a value, and t03's point does
 #   not arise: {c(-Infinityp53x11, -Infinityp53x11)}, each value in its one spelling.

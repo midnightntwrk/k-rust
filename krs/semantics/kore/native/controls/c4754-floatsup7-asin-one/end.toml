@@ -25,7 +25,9 @@ I = 884279719003555, J = -49; I * 5^49 = 157079632679489655799898173427209258079
 so the integer part 1 and the fraction the other 49, and the suffix p53x11: the end is
 {c(1.5707963267948965579989817342720925807952880859375p53x11)}, the pinned [default_end].
 The end under unnamed-or-none: the residual c(as(1.0)) of unknown definedness; not the datum.
-The strict end: open on kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3).
+The strict end: open on t03 (below; ../SCHEMA.md 2.3). The readings of
+kk:t824-float-log-tan-asin-acos-operands only name the value of as(1.0) (or say there is none), so it
+parts no strict end ("Naming alone parts nothing", below).
 What kore.k answers. Since FLOATSUP7 the datum, from the host's asinFloat (rule
 t824-irrational-nearest-even, lxIn's bound |x| <= 1): on a krust with FLOATEVAL (820506ca93) the
 default end; an older krust evaluates no FLOAT.asin and kore.k gives no value there.

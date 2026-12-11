@@ -22,8 +22,9 @@ is a residual of unknown definedness; c holds it and nothing reads it, so under 
 final is c of the residual application itself, {c(mset(i2b(2, 0, BE), 0, -1, 0))} (SCHEMA.md 2.3), a
 value by meaning that differs from the default's {}. c540 reads the memset through bytes2int, where
 the residual meets another hook; here it stands.
-The strict end. Both t460's readings and t03's move the end (under undefined-rhs-does-not-block go
-would be final), so the strict end is open on both.
+The strict end. t03's readings move the end (under undefined-rhs-does-not-block go would be final),
+so the strict end is open on t03; t460's readings only name the value of mset(..) (or say there is
+none), so t460 parts no strict end ("Naming alone parts nothing", below).
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). Under the decided

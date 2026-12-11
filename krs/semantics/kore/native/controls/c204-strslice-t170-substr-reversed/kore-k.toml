@@ -24,9 +24,10 @@
 #   {c("")} (kk:t06-final-configuration).
 #   What this control tells. t170-rest-taken leaves sub("abc", 2, 1) a residual of unknown definedness
 #   (h2Rest), and its end {c(sub("abc", 2, 1))} is not {c("")}.
-#   The strict end. Under rest go steps to c of a string no sentence names, not c(""), so the strict end
-#   is open on kk:t170-substr-invalid-indices, and the default end {c("")} follows from the registry's
-#   decided reading (row substr-start-after-end, empty-string, kcore/open-points.toml).
+#   The strict end. Under rest go steps to c of a string no sentence names, not c(""); the readings of
+#   kk:t170-substr-invalid-indices only name the value of sub("abc", 2, 1) (or leave it unnamed), so the
+#   strict end is the finals list as the step writes it, {c(sub("abc", 2, 1))}, exact ("Naming alone parts
+#   nothing", below), and the default end {c("")} follows from the registry's decided reading (row substr-start-after-end, empty-string, kcore/open-points.toml).
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 #   Naming alone parts nothing (Q23SWEEP, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3): the readings of kk:t170-substr-invalid-indices at the point this control meets only name the value of the applications the step writes (or say there is none), where its unnamed reading leaves that value unnamed, and none leaves the text without a model or changes a sentence's form. The list that holds those applications as the step writes them holds in every model of every such reading, so no point of kk:t170-substr-invalid-indices parts the end. The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it states the end under the decided reading, which names the value (EXACT_STRICT_DEFAULT).

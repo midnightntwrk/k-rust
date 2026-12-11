@@ -19,7 +19,8 @@
 #   indeterminate-nan, a NaN of the operands' format whose datum no sentence names ((7), (9)), and
 #   unnamed-or-none. The registry decides indeterminate-nan (parameter float-arith-indeterminate).
 #   infinity-limit is no reading of this point.
-#   The steps and the strict end: as at c5650; the strict end is open on t144, t849 and t03.
+#   The steps and the strict end: as at c5650; the strict end is open on t03, and t144's and t849's
+#   readings only name values, so they part no strict end ("Naming alone parts nothing", below).
 #   The default end. Under float-arith-indeterminate = indeterminate-nan and float-infinity-token-order =
 #   ends each application is one element, a NaN of binary64 whose datum no sentence names, written as the
 #   unnamed application, as c4521 writes its NaN and c5649 its own. Its operands are written in their one
