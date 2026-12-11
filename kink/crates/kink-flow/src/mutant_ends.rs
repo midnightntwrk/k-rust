@@ -237,9 +237,9 @@ pub struct MutantEnds {
     pub across: Across,
     /// The polls of the run: which bounds of polls the record serves ([`RunPolls::serves`]).
     pub polls: RunPolls,
-    /// The run's stuck leaves with work left ([`StuckEnd`]; kink-campaign
-    /// `RunNotes::stuck_leaves`, [`k_work`]): each leaf at which the run has no successor and
-    /// whose `<k>` cell holds something other than `.K`, in the set's order. A stuck leaf whose
+    /// The run's stuck leaves ([`StuckEnd`]; kink-campaign `RunNotes::stuck_leaves`): each leaf
+    /// at which the run has no successor and whose `<k>` cell holds something other than `.K`
+    /// ([`k_work`]), or whose path the bridge left incomplete, in the set's order. A stuck leaf whose
     /// term has no terminal value, or that is diagnosed, is in no end, and its path leaves the
     /// run not [`Self::complete`]; one whose term has a value is also among [`Self::ends`]. In
     /// the record only where non-empty, so a record of no stuck leaf keeps its bytes, and a
@@ -258,6 +258,10 @@ pub struct StuckEnd {
     /// The leaf carries a backend diagnostic that bears on it: k-rust did not decide every step
     /// from it, so that it has no successor is not shown.
     pub diagnosed: bool,
+    /// The bridge left the leaf's path incomplete: the leaf is in no end.
+    pub incomplete: bool,
+    /// [`k_work`] of the leaf's state: whether its `<k>` cell holds work, `None` for no `<k>`.
+    pub k_work: Option<bool>,
 }
 
 impl StuckEnd {
@@ -266,6 +270,8 @@ impl StuckEnd {
             "state": self.state,
             "undefined_step": self.undefined_step,
             "diagnosed": self.diagnosed,
+            "incomplete": self.incomplete,
+            "k_work": self.k_work,
         })
     }
 
@@ -274,6 +280,11 @@ impl StuckEnd {
             state: value.get("state")?.as_str()?.to_owned(),
             undefined_step: value.get("undefined_step")?.as_bool()?,
             diagnosed: value.get("diagnosed")?.as_bool()?,
+            incomplete: value.get("incomplete")?.as_bool()?,
+            k_work: match value.get("k_work")? {
+                Value::Null => None,
+                work => Some(work.as_bool()?),
+            },
         })
     }
 }
@@ -440,11 +451,14 @@ impl MutantEnds {
             stuck_leaves: notes
                 .stuck_leaves
                 .iter()
-                .filter(|leaf| k_work(&leaf.state) == Some(true))
-                .map(|leaf| StuckEnd {
+                .map(|leaf| (leaf, k_work(&leaf.state)))
+                .filter(|(leaf, work)| *work == Some(true) || leaf.incomplete)
+                .map(|(leaf, work)| StuckEnd {
                     state: leaf.state.to_string(),
                     undefined_step: leaf.undefined_step,
                     diagnosed: leaf.diagnosed,
+                    incomplete: leaf.incomplete,
+                    k_work: work,
                 })
                 .collect(),
         })
@@ -458,7 +472,9 @@ impl MutantEnds {
     /// the run's whole set of leaves checks those too.
     #[must_use]
     pub fn stuck(&self) -> bool {
-        self.stuck_leaves.iter().any(|leaf| !leaf.diagnosed)
+        self.stuck_leaves
+            .iter()
+            .any(|leaf| !leaf.diagnosed && leaf.k_work == Some(true))
             && !self.across.same_ticket
             && !self.across.owed_ticket
             && self.across.mutant != Some(NotData::Ticket)
@@ -915,6 +931,7 @@ mod tests {
         StuckLeaf {
             undefined_step: false,
             diagnosed: false,
+            incomplete: false,
             state,
         }
     }
@@ -924,6 +941,8 @@ mod tests {
             state: state.to_string(),
             undefined_step: false,
             diagnosed: false,
+            incomplete: false,
+            k_work: Some(true),
         }
     }
 
@@ -964,7 +983,13 @@ mod tests {
         assert!(record.stuck());
         assert_eq!(
             record.payload()["stuck_leaves"],
-            json!([{"state": working().to_string(), "undefined_step": false, "diagnosed": false}])
+            json!([{
+                "state": working().to_string(),
+                "undefined_step": false,
+                "diagnosed": false,
+                "incomplete": false,
+                "k_work": true,
+            }])
         );
 
         let directory = std::env::temp_dir().join(format!(
@@ -985,6 +1010,8 @@ mod tests {
             "state": config("dotk{}()").to_string(),
             "undefined_step": false,
             "diagnosed": false,
+            "incomplete": false,
+            "k_work": false,
         }]);
         for altered in [altered_end, json!([])] {
             let mut value: Value = serde_json::from_str(&text).unwrap();
@@ -1035,6 +1062,14 @@ mod tests {
         }]);
         let undefined = MutantEnds::of("p", &unknown, &diagnosed).unwrap();
         assert!(undefined.stuck_leaves[0].undefined_step && undefined.stuck());
+        // A leaf in no end is kept whatever its `<k>` holds, and is stuck only with work left.
+        diagnosed.notes.stuck_leaves = BTreeSet::from([StuckLeaf {
+            incomplete: true,
+            ..leaf(config("dotk{}()"))
+        }]);
+        let open = MutantEnds::of("p", &unknown, &diagnosed).unwrap();
+        assert_eq!(open.stuck_leaves[0].k_work, Some(false));
+        assert!(open.stuck_leaves[0].incomplete && !open.stuck());
 
         // A ticket is not stuck, whatever its `<k>` holds.
         for across in [

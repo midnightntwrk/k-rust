@@ -502,6 +502,9 @@ pub struct StuckLeaf {
     /// The leaf carries a backend diagnostic that bears on it (`bridge::diagnosed`): k-rust did
     /// not decide every step from it, so that no rule applies there is not shown.
     pub diagnosed: bool,
+    /// The bridge left the leaf's path incomplete ([`RunNotes::incomplete_leaves`]): its state is
+    /// in no end.
+    pub incomplete: bool,
     /// The leaf's state, as k-rust returned it.
     pub state: Pattern,
 }
@@ -8211,13 +8214,15 @@ impl Runtime {
                             notes.stuck_leaves = execution
                                 .leaves()
                                 .iter()
-                                .filter(|leaf| {
+                                .enumerate()
+                                .filter(|(_, leaf)| {
                                     matches!(leaf.halt, HaltClass::Stuck | HaltClass::Trivial)
                                         && kink_native::bridge::discarded(leaf).is_none()
                                 })
-                                .map(|leaf| StuckLeaf {
+                                .map(|(index, leaf)| StuckLeaf {
                                     undefined_step: leaf.halt == HaltClass::Trivial,
                                     diagnosed: kink_native::bridge::diagnosed(leaf),
+                                    incomplete: notes.incomplete_leaves.contains(&index),
                                     state: leaf.branch.state.clone(),
                                 })
                                 .collect();
