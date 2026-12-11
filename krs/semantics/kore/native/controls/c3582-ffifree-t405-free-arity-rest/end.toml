@@ -12,15 +12,27 @@ The value of fr(a, a). As at c3581, fr is of kk:t405-hook-attribute B's third ki
 hook-at-declared-sort: "At another arity hook-carries carries nothing"). By kk:t405-hook-attribute
 (14), declared a function and not total, it has at most one value, and whether it has one is
 kk:t468-rand-uuid-results's point: under closure-none fr(a, a) has no value, and go's right side
-denotes nothing (kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well;
-under any-member and rest the final holds a value no sentence names. The strict end is open on both.
+denotes nothing (kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well.
+Where fr(a, a) has a value, the shaped text names it. SortK's no-junk sentence,
+\or{SortK{}}(dotk{}(), \bottom{SortK{}}()) (line 24), makes every element of SortK one dotk denotes,
+and dotk denotes exactly one element (line 14), so fr(a, a)'s value is dotk's element. What the text
+leaves open is whether fr(a, a) has a value at all. Unlike c3581's fr, this fr has no total{}(), no
+functional{}() and no functional axiom, so fr(a, a) may be empty: kk:t207-hook-result-sort's
+readings give nothing at this arity, kk:t405-hook-attribute (14) gives at most one value, and
+kk:t468-rand-uuid-results allows none (under rest, each application has no value or one). That is
+why the end is c(fr(a, a)): it denotes c(dotk())'s element where fr(a, a) has a value, and nothing
+where it has none. The strict end is open on t468 and t03.
 The end under the registry's decided defaults, random-and-uuid-results' rest and
 rule-blocks-with-undefined-result's applied-blocks: the application stays a residual of unknown
 definedness (kore.k section 11, KKWORLD, [t405-free-arity-third-kind], then [t468-foreign-rest]), and
 the end is the one final c(fr(a, a)), unconditioned (../SCHEMA.md 2.3, CONDNF), as at
 c2308-libhook-t405-foreign-rest.
 What this control tells. t405-free-arity-carries-taken (the library's value .K carried to every
-arity) gives c(dotk()); that is not the residual. t468-closure-none-taken-foreign (no value) gives go
+arity) gives c(dotk()), unconditioned. Where fr(a, a) has a value, it denotes the same element as
+c(fr(a, a)). Where fr(a, a) has none, which rest allows, go's right side denotes nothing, and under
+applied-blocks go has no successor and is not final. There c(dotk()) names a final that does not
+exist. So this control parts that mutation by fr(a, a)'s possible lack of a value, not by its value
+(DEEPREVIEW V-BYMREV, 2026-12-11). t468-closure-none-taken-foreign (no value) gives go
 no successor under applied-blocks, {}. Before FFIFREE kore.k answered the ticket KK-T207-FFI-FREE-SIG
 here.
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
