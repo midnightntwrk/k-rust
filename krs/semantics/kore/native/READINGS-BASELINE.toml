@@ -502,18 +502,6 @@ strict = false
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t541-decodebytes-ill-formed#no-value" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
 "kk:t541-decodebytes-ill-formed#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
-"kk:t542-decodebytes-partial-code-unit#no-value" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
-"kk:t542-decodebytes-partial-code-unit#rest" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "kill-unrecorded" }
-# MUTCOV (2026-12-03): no mutant is written for this default, and no value killer is possible. Its one
-# alternative, rest, is recorded in native/UNMUTATED.toml: under t802's decided scalar-values-only no
-# String kore.k holds has a surrogate code point (a surrogate escape is no escape of KORE's, chrChar at
-# a surrogate's number has no value, the host's String holds scalar values only), so t543's point has
-# no instance, kore.k has no rule there (kore.k's KDBYTES5 comment), and an edit leaving encodeBytes a
-# residual at a surrogate would read a condition no run meets and survive every program. The gap is
-# the citing rule, which waits on the same instance (UNMUTATED's reopens_if: t802's
-# surrogates-are-characters).
-"kk:t543-encodebytes-surrogate#no-value" = { status = "uncovered", waits_on = "BYTESSLICE", gap = "no-citing-rule" }
-"kk:t543-encodebytes-surrogate#rest" = { status = "recorded-no-mutation" }
 # BASEROWS (2026-12-03), t710 and t711: the behind-ticket reason these rows carried, that the
 # mutants answer KK-WAVE0-S2-NONGROUND at c2090 and c2091, a ticket and no kill, is stale; it held
 # before NONGROUND2. kore.k now builds the end a8 ruled on 2026-11-30 (../SCHEMA.md 2.3, the finals

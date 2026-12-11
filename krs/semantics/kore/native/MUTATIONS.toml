@@ -3015,12 +3015,12 @@ misunderstanding = "BYTES.memset's no value at an empty run inside dest at a val
   replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None'''
 
 [[mutation]]
-id = "t542-decided-no-value-unsorted-taken"
-misunderstanding = "BYTES.decodeBytes's no value at a partial code unit, the registry's decided pick (parameter decodebytes-partial-code-unit, kk:t542-decodebytes-partial-code-unit#no-value), is read as the unsorted no value and kept against a written one-value sentence. Against the model definition under the default assignment (REACH: KCore's reading, checked by k-rust-a8, 2026-12-05, reversing CHRTOTAL2's and CHRREC's yield): the row is a flat reading that leaves dec(\"UTF-16LE\", \"A\") empty, the written sentence makes it exactly one element, no subset is both (introduction-to-matching-logic.tex:704-713, 960-964), so the default end is nomodel(kk:t836-written-facts-no-denotation) (rule t836-decided-no-value-written-no-model); the unsorted no value leaves that clash unread. native/controls/c4256-h2none5-t542-decode-partial-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation) in both modes since KDONEVALNM (the written sentence at dec(\"Latin-1\", .Bytes), which kk:t540-bytes-encoding-unlisted-name, settled, gives no value; kore.k reaches it at the run's decided no value), under the default before (before REACH {c(dec(\"UTF-16LE\", \"A\"))}); taken, {} (measured 2026-12-02: H2NONE5, mac-worker kcompile and krust 48414cea98 krun of one scratch kcompile holding the H2NONE5 rows' edits at branch m-h2none5-2 33f05e9dd9, each killer's text reaching only its own edit (disjoint msDom guards, other hooks); answer.ts --expect: differs, done({}) at each killer)"
+id = "t542-decodebytes-partial-stated-unread"
+misunderstanding = "BYTES.decodeBytes's no value at a partial code unit, which K's text states (kk:t542-decodebytes-partial-code-unit, settled by a8's ruling Q55 (a2), 2026-12-11: the named encodings state decodeBytes' domain, and Bytes of no whole number of code units are the serialization of no String; kk:t405-hook-attribute [ruling] (B)), is read as the unsorted no value, empty whatever the text writes of the symbol's one value. Against kk:t836-written-facts-no-denotation (clause (c), widened by a8's CHRREC ruling of 2026-12-01 to a hook's stated no value): with dec's one-value sentence written, the text has no model. native/controls/c4256-h2none5-t542-decode-partial-written-one-value kills it: nomodel(kk:t836-written-facts-no-denotation) in both modes (the written sentence at dec(\"Latin-1\", .Bytes), which kk:t540-bytes-encoding-unlisted-name, settled, gives no value; kore.k reaches the clash at the run's stated no value at dec(\"UTF-16LE\", \"A\"), rule t836-hook-no-value-no-model); taken, {} (go's rule applied with no successor). POSTQ55 re-sorted it from t542-decided-no-value-unsorted-taken (h2NoneDecided read as h2None, measured 2026-12-02 by H2NONE5: done({}) at c4256 against the no model), when t542 settled; the re-sorted edit is argued, not measured"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided'''
-  replace = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None'''
+  find = '''rule [t542-decodebytes-partial-stated-no-value]: decDom(E, B) => h2NoneStated'''
+  replace = '''rule [t542-decodebytes-partial-stated-no-value]: decDom(E, B) => h2None'''
 
 [[mutation]]
 id = "t532-quarter-turn-unnamed-taken"
@@ -5915,13 +5915,13 @@ misunderstanding = "kk:t541-decodebytes-ill-formed's point is read by rest, a St
   find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2NoneDecided'''
   replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2Rest'''
 
-[[mutation]]
-id = "t542-rest-taken"
-misunderstanding = "kk:t542-decodebytes-partial-code-unit's point (decodeBytes at a UTF-16 or UTF-32 name and a length that is no whole number of code units) is read by rest, the text's column, so the application stays a residual (h2Rest), against the registry's decided departure no-value (decodebytes-partial-code-unit). The edit is at the labelled rule t542-decodebytes-partial-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c752-kdbytes5-t542-decode-partial kills it: {} under the default (UTF-16LE <41>); under rest KK-WAVE0-S2-HOOK-ARG"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided'''
-  replace = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2Rest'''
+# t542-rest-taken is retired (POSTQ55, a8's ruling Q55 (a2), 2026-12-11). It took
+# kk:t542-decodebytes-partial-code-unit's reading rest, which no longer exists: the entry is settled, a
+# trailing partial code unit being outside the domain the named encodings state, so it has no reading
+# to take and is no departure. As an evidence mutant it would cover nothing either: its one recorded
+# kill, at c752, was the ticket KK-WAVE0-S2-HOOK-ARG against {}, and a ticket is never a kill
+# (READINGS-BASELINE.toml, [code_mutant]). The settled no value is guarded by
+# t542-decodebytes-partial-stated-unread (c4256).
 
 [[mutation]]
 id = "t539-utf8-non-shortest-taken"

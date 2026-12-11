@@ -75,11 +75,8 @@ class = "frontend"
 reason = "The start of a run is kore.k's input, not a sentence it reads: K's text says the configuration variables' values are populated by the frontend before execution (kast.md:187-193, quoted in kk:t439-kompiled-start). A case's start.kore is written by k-rust's start builder through the binding (KoreDefinition.kompiledStart, native/tools/start.ts) under initializer-value alone, and kore.k runs from it, so start-counter is discharged where the start is written and is no hypothesis of $READINGS (native/README.md, \"Not in slice 1\"; k-rust-a8's Q1, 2026-11-28). Written by the start builder (kast.md:187-193), not kore.k, and not kompile: kore.k receives the start and does not build it, so it has nothing to take (a8, 2026-11-28)."
 
 # --- no-instance -----------------------------------------------------------------------------
-
-[[exempt]]
-parameter = "encodebytes-surrogate"
-class = "no-instance"
-reason = "Under the decided string-surrogate-code-points (scalar-values-only), the registry row of kk:t802-string-surrogate-characters's point, no String kore.k holds has a surrogate code point, so kk:t543-encodebytes-surrogate's point has no instance and its default no-value (a8's ruling on KCore's rel51, 2026-11-29) needs no choice rule: no case reaches encodeBytes at such a String (native/UNMUTATED.toml's record of kk:t543-encodebytes-surrogate#rest). It reopens where kore.k runs under t802's surrogates-are-characters."
+# None since POSTQ55: encodebytes-surrogate, its one row, left the registry when
+# kk:t543-encodebytes-surrogate settled (a8's ruling Q55 (a2), 2026-12-11).
 
 # --- equivalence -----------------------------------------------------------------------------
 

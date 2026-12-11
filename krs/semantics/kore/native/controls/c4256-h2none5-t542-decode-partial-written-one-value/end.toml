@@ -22,25 +22,26 @@ included (kk:t540-bytes-encoding-unlisted-name, settled, its statement and its t
 decodeBytes("Latin-1", .Bytes)), so dec("Latin-1", .Bytes) is the empty set (t405 [ruling] (B)). No
 subset of T's carrier is both empty and one element, so (2) beside (1) leaves no interpretation of dec
 (tex:704-713): the text has no model whatever its rules and start, and no unsettled entry's reading is
-used. That holds whatever kk:t542-decodebytes-partial-code-unit says of the run's own application at the
-one byte 41, no whole UTF-16 code unit, which does not decide the end.
+used. The run's own application at the one byte 41, no whole UTF-16 code unit, has no value too
+(kk:t542-decodebytes-partial-code-unit, settled by a8's ruling Q55 (a2), 2026-12-11), which gives a
+second route to the same no model and does not change the end.
 Which entries the end names. The no model is kk:t836-written-facts-no-denotation's clause (c) in its
 hook form, the hook's no value beside a written one-value sentence; t836 is named alone. t540 and t405
 supply the premise, the stated absence, and are not named (t836's statement, "Recorded likewise, not
 named"). dec carries no total{}(), so kk:t465-total-with-function does not state the one value. The
 strict end is nomodel(kk:t836-written-facts-no-denotation), and the end under the registry's defaults
-is the same, with no reading recorded: the decided row decodebytes-partial-code-unit is on no
-inclusion-minimal route (KCore's RANK rule: the reading-free route at an unlisted name outranks the
-route through the partial code unit, which needs it).
+is the same, with no reading recorded: both routes are reading-free (before POSTQ55 the route
+through the partial code unit needed the decided row decodebytes-partial-code-unit, and KCore's RANK
+rule put it on no inclusion-minimal route).
 Before KDONEVALNM the strict end was open on t542, and the default end
 nomodel(kk:t836-written-facts-no-denotation) with decodebytes-partial-code-unit recorded no-value: only
 the run's own application was read, and the settled no value at an unlisted name missed.
 What kore.k reads. kore.k meets the clash only at the application the run reaches,
-dec("UTF-16LE", 41): the registry's decided no value there (rule t542-decodebytes-partial-no-value,
-h2NoneDecided) beside the one value from the written sentence, rule
-t836-decided-no-value-written-no-model. The no model is the same, so its answer meets the end; the
-route kore.k takes is the decided one.
-What this control kills. t542-decided-no-value-unsorted-taken: the decided no value read as the
+dec("UTF-16LE", 41): the text's stated no value there (rule t542-decodebytes-partial-stated-no-value,
+h2NoneStated) beside the one value from the written sentence, rule t836-hook-no-value-no-model. The
+no model is the same, so its answer meets the end. (Before POSTQ55 kore.k took the decided route, the
+row's h2NoneDecided and rule t836-decided-no-value-written-no-model.)
+What this control kills. t542-decodebytes-partial-stated-unread: the stated no value read as the
 unsorted one, the application empty with the clash unread, go's rule applied with no successor (the
 decided default applied-blocks), {}, not the no model.
 '''

@@ -23492,16 +23492,16 @@ module KORE-NATIVE
   //     no value, whatever the other argument (kk:t540-bytes-encoding-unlisted-name, settled).
   //   - encodeBytes at a listed name: the host's encodeBytes (kk:t539-bytes-encode-decode-wellformed,
   //     settled, at a String of scalar values). A String holding a surrogate code point,
-  //     kk:t543-encodebytes-surrogate's scope (decided default no-value, a8's ruling on KCore's
-  //     rel51, 2026-11-29: the encoding forms map scalar values only), is no String kore.k holds: a
+  //     kk:t543-encodebytes-surrogate's scope (settled no value, a8's ruling Q55 (a2), 2026-12-11:
+  //     the named encodings state encodeBytes' domain, the Strings of scalar values), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
   //     ticketDv), chrChar at a surrogate's number has no value, never a String value
   //     ([t712-chrchar-surrogate-no-value]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
   //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
-  //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
+  //     only. So t543's statement has no instance here and no rule.
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
-  //     whole number of the scheme's code units (cuSize) is kk:t542-decodebytes-partial-code-unit's
-  //     point, decided default no-value (decodebytes-partial-code-unit). At whole code units, a
+  //     whole number of the scheme's code units (cuSize) is outside the domain the named encodings
+  //     state, no value (kk:t542-decodebytes-partial-code-unit, settled). At whole code units, a
   //     sequence that is ill-formed in the encoding form is kk:t541-decodebytes-ill-formed's point,
   //     decided default no-value (decodebytes-ill-formed-input), and a well-formed one is t539's value,
   //     the host's decodeBytes. kore.k decides which, before any call, by a recogniser of the code
@@ -23538,10 +23538,11 @@ module KORE-NATIVE
   syntax HDom ::= decDom(String, Bytes)   [function, total, symbol(decDom)]
                 | decUnits(String, Bytes) [function, total, symbol(decUnits)]
   rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
-  // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit):
-  // a registry row's decided no value, h2NoneDecided (H2NONE2; REACH, hookNoValueDecBy;
-  // alternative t542-decided-no-value-unsorted-taken), as t541's below.
-  rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided
+  // kk:t542-decodebytes-partial-code-unit, settled (a8's ruling Q55 (a2), 2026-12-11): Bytes of no
+  // whole number of code units are the serialization of no String, outside the domain the named
+  // encodings state, so the text states the absence: h2NoneStated (alternative
+  // t542-decodebytes-partial-stated-unread), as t174's chrChar off the code points.
+  rule [t542-decodebytes-partial-stated-no-value]: decDom(E, B) => h2NoneStated
     requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
   rule decDom(E, B) => decUnits(E, B) requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) ==Int 0
   rule decUnits(E, B) => h2In requires cuSize(E) ==Int 1 andBool u8Ok(B, 0)

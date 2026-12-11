@@ -394,13 +394,6 @@ parameter = "decodebytes-ill-formed-input"
 reading = "kk:t541-decodebytes-ill-formed#no-value"
 labels = ["KORE-NATIVE.t541-decodebytes-ill-formed-no-value"]
 
-# t542: a departure from the text's rest, t542-rest-taken (c752).
-[[default]]
-entry = "kk:t542-decodebytes-partial-code-unit"
-parameter = "decodebytes-partial-code-unit"
-reading = "kk:t542-decodebytes-partial-code-unit#no-value"
-labels = ["KORE-NATIVE.t542-decodebytes-partial-no-value"]
-
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).
 [[default]]
