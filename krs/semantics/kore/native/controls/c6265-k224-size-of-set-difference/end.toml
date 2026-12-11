@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c6265-k224-size-of-set-difference (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6265-K224-SIZE-OF-SET-DIFFERENCE"
+argument = '''
+Lane K224 (DEEPREVIEW K224): SET.size over SET.difference, at a set sort with no unit.
+The text: c2507's, with r at (N) in place of (T), and one symbol added, size at (T) : N hooked SET.size,
+function, functional and total, its one-value sentence written. No symbol of the text is hooked
+SET.unit.
+The start is r(size(sdiff(cat(el(k(1)), el(k(2))), cat(el(k(1)), el(k(2)))))), and no rewrite axiom
+is written.
+The value. The set {k(1), k(2)} minus itself is the empty set (kk:t503-set-difference-intersection, as
+c2507's argument reads it), and SET.size of the empty set is 0 (kk:t34-collection-values [ruling.kore]
+(3): a Set value is a finite set, SET.size the number of its elements). The start denotes r(0) in
+every model.
+The end. The finals {r(0)}. unwritable(SortT{}, kk:t503-set-difference-intersection), kore.k's answer
+before K224, claims a value of T in the end, and there is none (OBLIGATIONS.md T3).
+What this control tells. Since K224 dec reads an unwritable end as the writer's unwritten ticket
+(kore.k section 12, decVal, readStop): kore.k answers KK-WAVE0-S2-COLL-UNWRITTEN under an expectation
+waiver in FLOW.toml; the value {r(0)} is owed.
+The strict end. No rewrite axiom is written, and the start holds k(1) and k(2) twice each below
+SET.difference, whose value turns on whether the two occurrences are one element: the strict end is
+the start held as written, exact, beside a [default_end] of the value (native/tools/countopen.ts,
+rule 2; EXACT_STRICT_DEFAULT, as at c291).
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblsize{}(Lblsdiff{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))))))''']
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lblr{}(\dv{SortN{}}("0"))''']

@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1630; inside 908, outside 446, unjudged 276.
+# Programs: 1635; inside 913, outside 446, unjudged 276.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8606,6 +8606,26 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c6260-latent6-simp-literal-axiom-claim"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6261-k224-size-of-make-zero"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6262-k224-function-of-make-zero"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6263-k224-step-after-make-zero"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6264-k224-size-of-range-empty"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6265-k224-size-of-set-difference"
 verdict = "inside"
 
 [[program]]

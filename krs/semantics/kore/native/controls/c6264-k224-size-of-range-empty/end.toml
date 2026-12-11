@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c6264-k224-size-of-range-empty (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6264-K224-SIZE-OF-RANGE-EMPTY"
+argument = '''
+Lane K224 (DEEPREVIEW K224): LIST.size over a LIST.range cut to no item, at a list sort with no unit.
+The text: c6261's, with mk replaced by rg at (L, N, N) : L hooked LIST.range, function and not total.
+No symbol of the text is hooked LIST.unit or LIST.concat.
+The start is r(size(rg(el(k(0)), 1, 0))), and no rewrite axiom is written.
+The value. el(k(0)) is the list of the one item k(0). range(L, a, b) within the list is the list L
+without its first a and last b items (kk:t356-list-off-range [ruling.kore] (1); 1 + 0 <= 1, so the
+indices are within the list): the empty list. LIST.size is the number of its items
+(kk:t34-collection-values [ruling.kore] (3)): 0. The start denotes r(0) in every model.
+The end. The finals {r(0)}. unwritable(SortL{}, kk:t356-list-off-range (1)), kore.k's answer before
+K224, claims a value of L in the end, and there is none (OBLIGATIONS.md T3).
+What this control tells. Since K224 dec reads an unwritable end as the writer's unwritten ticket
+(kore.k section 12, decVal, readStop): kore.k answers KK-WAVE0-S2-LIST-UNWRITTEN under an expectation
+waiver in FLOW.toml; the value {r(0)} is owed (LIST.range's items read for LIST.size, as itemDec reads
+LIST.make's).
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortN{}}("0"))''']

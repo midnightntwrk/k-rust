@@ -10727,3 +10727,15 @@ misunderstanding = '''KRULES (kore.k section 16, rule [t454-census-parted-width]
   file = "kore.k"
   find = '''    => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
   replace = '''    => false andBool nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled'''
+
+[[mutation]]
+id = "k224-reader-takes-writer-unwritable"
+misunderstanding = '''K224 (kore.k section 12, itemDec, rule [k224-make-items-read]; section 7, readStop, rule [k224-read-unwritable-ticket]; DEEPREVIEW K224, verify/V-SIDE-UNWRITABLE-SIZE): an application that reads an argument whose value a writer states but the sort cannot write answers the writer's unwritable end as its own, and LIST.size reads a LIST.make application through its written value alone. Against ../SCHEMA.md 2.3 and OBLIGATIONS.md T3's unwritable clause (the end holds a value of the sort): r(size(mk(0, k(0)))) is r(0) (kk:t356-list-off-range (1): mk(0, k(0)) is the empty list; kk:t34-collection-values (3): LIST.size is the number of its items), which holds no value of L, so unwritable(SortL{}, kk:t356-list-off-range (1)) claims what no model has. The two edits restore kore.k before K224 at c6261's path: the items read is dropped (dec reads the application through ev, which stops at the unwritten list) and readStop passes the stop. Killed by value at native/controls/c6261-k224-size-of-make-zero (end {r(0)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224-make-items-read]: makeItems(idx(N), V:KorePattern, true, _, _, _, _, _) => decItems(makeList(N, V)) requires 0 <=Int N'''
+  replace = '''  rule [k224-make-items-read]: makeItems(idx(_), _:KorePattern, true, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(_, E))) => evStop(unsupported(unwrittenOf(E)))'''
+  replace = '''  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(S, E))) => evStop(unwritable(S, E))'''

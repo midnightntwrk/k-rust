@@ -9090,7 +9090,7 @@ module KORE-NATIVE
   rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, startVals(P), P)) ... </k>
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
-  rule <k> begun(_, _, _, _, E) => ended(endOfEv(E)) ... </k>
+  rule <k> begun(Cx, Rs, _, P:KorePattern, E) => ended(endOfEv(stateStop(Cx, Rs, ListItem(P), E))) ... </k>
     requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
@@ -9182,8 +9182,39 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, succs(Us), Q, Seen, Fs, FL)
         => rhsUndefAt(rhsSplitOf(Cx, Sg, T, Us), Cx, Rs, Sg, T, Res, I, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) =/=K noRhsSplit
-  rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
+  rule <k> stepAt(Cx, Rs, _, _, Res, I, stepStop(E), _, _, _, _) => ended(endOfEv(stateStop(Cx, Rs, rhsAt(Res, I), E))) ... </k>
     requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer())
+  // K224: an unwritable end at the start or a right side (stateStop). unwritable(S, E) claims a value
+  // of S in the run's end (../SCHEMA.md 2.3; OBLIGATIONS.md T3), so it stands only where the state
+  // that holds the value is final: where a rule may still apply to it, the end is that rule's and need
+  // not hold the value (r(mk(0, k(0))) with r(X) => a ends at a; control c6263-k224-step-after-make-zero).
+  // The state's value is not written, so no rule is matched against it; the state is final where each
+  // pattern Ps it is the value of (the start, or the right side of each rule of the number that
+  // applied) is an application of a constructor F, which holds its arguments' values (evArgsKept), and
+  // the left side of every rewrite rule is an application of another symbol G that a fact of the text
+  // states apart from F (apartWhy): then no element of F(..) is an element of any left side, whatever
+  // F's arguments are, so no rule applies (kk:t06-final-configuration). Anywhere else the end is the
+  // writer's unwritten ticket (readStop), which claims nothing.
+  syntax EvRes ::= stateStop(Ctx, List, List, EvRes) [function, total, symbol(stateStop)]
+  syntax Bool ::= finalTops(Ctx, List, List)          [function, total, symbol(finalTops)]
+                | noRuleAt(Ctx, List, KoreSymbolId)   [function, total, symbol(noRuleAt)]
+                | lhsApart(Ctx, KorePattern, KoreSymbolId) [function, total, symbol(lhsApart)]
+  syntax List ::= rhsAt(List, Int)                    [function, total, symbol(rhsAt)]
+  rule [k224-state-unwritable-final]: stateStop(Cx, Rs, Ps, evStop(unwritable(S, E))) => evStop(unwritable(S, E)) requires finalTops(Cx, Rs, Ps)
+  rule [k224-state-unwritable-ticket]: stateStop(Cx, Rs, Ps, evStop(unwritable(S, E))) => readStop(evStop(unwritable(S, E))) requires notBool finalTops(Cx, Rs, Ps)
+  rule stateStop(_, _, _, X) => X [owise]
+  rule finalTops(_, _, .List) => true
+  rule finalTops(Cx, Rs, ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) Ps)
+    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool noRuleAt(Cx, Rs, F) andBool finalTops(Cx, Rs, Ps)
+  rule finalTops(_, _, _) => false [owise]
+  rule noRuleAt(_, .List, _) => true
+  rule noRuleAt(Cx, ListItem(rl(_, L:KorePattern, _)) Rs, F:KoreSymbolId) => lhsApart(Cx, lhsTerm(L), F) andBool noRuleAt(Cx, Rs, F)
+  rule noRuleAt(_, _, _) => false [owise]
+  rule lhsApart(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), F:KoreSymbolId) => F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
+  rule lhsApart(_, _, _) => false [owise]
+  rule rhsAt(.List, _) => .List
+  rule rhsAt(ListItem(res(J, matched(_), R:KorePattern)) Rs, I) => ListItem(R) rhsAt(Rs, I) requires J ==Int I
+  rule rhsAt(ListItem(_) Rs, I) => rhsAt(Rs, I) [owise]
   // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
   // silentAnswer, section 12): the right side is evaluated once more with the drops marked
   // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
@@ -14229,10 +14260,41 @@ module KORE-NATIVE
                   | "argNone"             [symbol(argNone)]
                   | argStop(EvRes)        [symbol(argStop)]
   syntax EvArgs ::= evArgs(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgs)]
+                  | evArgsKept(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgsKept)]
+                  | evArgsAt(Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgsAt)]
+                  | argRead(EvArgs)                           [function, total, symbol(argRead)]
                   | consArg(EvRes, EvArgs)                    [function, total, symbol(consArg)]
-  rule evArgs(_, _, _, _, .KorePatterns) => argVals(.KorePatterns)
-  rule evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
-    => consArg(ev(Cx, Sg, Stk, Th, P), evArgs(Cx, Sg, Stk, Th, Ps))
+  // K224: an unwritable end where its value leaves its own position. unwritable(S, E) claims that the
+  // run's end holds, in every model, a value of S that the entry E states and the text cannot write
+  // (../SCHEMA.md 2.3; OBLIGATIONS.md T3's unwritable clause). The claim is true where the writer's
+  // value stands in the end: at the start or a right side, and at a constructor's argument there,
+  // since a constructor's application holds its arguments' values (evCtor). An application of any
+  // other symbol computes its own value from its arguments' (a function's equation, a hook), and that
+  // value need not hold them: r(size(mk(0, k(0)))) is r(0) (kk:t356-list-off-range (1),
+  // kk:t34-collection-values (3)) and r(f(mk(0, k(0)))) with f(X) = 0 is r(0), neither holding a
+  // value of L. So where an argument's value is unwritable, the application's answer is the writer's
+  // unwritten ticket (readStop), which claims nothing; a value is due there, which kore.k does not
+  // compute (controls c6261 to c6265). Every argument list ev evaluates for a symbol that is no
+  // constructor is read so (evArgs, argRead); a constructor's are kept (evArgsKept, evArgsAt); dec,
+  // which evaluates a collection hook's collection argument apart from evArgs, reads it too (decVal).
+  // The ticket is the one the writer answered before its unwritable end was ruled (k-rust-a8, 2026-11-30):
+  // KK-WAVE0-S2-LIST-UNWRITTEN at a List writer (t356, t564), KK-T207-FFI-FREE-SIG at FFI.free (t778),
+  // KK-WAVE0-S2-COLL-UNWRITTEN at a Map or Set writer (t501 to t504).
+  rule evArgs(Cx, Sg, Stk, Th, Ps:KorePatterns) => argRead(evArgsKept(Cx, Sg, Stk, Th, Ps))
+  rule evArgsAt(true, Cx, Sg, Stk, Th, Ps:KorePatterns) => evArgsKept(Cx, Sg, Stk, Th, Ps)
+  rule evArgsAt(false, Cx, Sg, Stk, Th, Ps:KorePatterns) => evArgs(Cx, Sg, Stk, Th, Ps)
+  rule argRead(argStop(E)) => argStop(readStop(E))
+  rule argRead(A) => A [owise]
+  syntax EvRes ::= readStop(EvRes) [function, total, symbol(readStop)]
+  syntax String ::= unwrittenOf(String) [function, total, symbol(unwrittenOf)]
+  rule [k224-read-unwritable-ticket]: readStop(evStop(unwritable(_, E))) => evStop(unsupported(unwrittenOf(E)))
+  rule readStop(X) => X [owise]
+  rule unwrittenOf(E) => ticketListUnwritten() requires E ==String "kk:t356-list-off-range (1)" orBool E ==String "kk:t564-list-push"
+  rule unwrittenOf(E) => ticketFreeSig() requires E ==String "kk:t778-ffi-hooks-ffitype"
+  rule unwrittenOf(_) => ticketCollUnwritten() [owise]
+  rule evArgsKept(_, _, _, _, .KorePatterns) => argVals(.KorePatterns)
+  rule evArgsKept(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => consArg(ev(Cx, Sg, Stk, Th, P), evArgsKept(Cx, Sg, Stk, Th, Ps))
   // An empty argument makes the application empty, whatever a sibling answers, but a sibling's no
   // model: that is a fact of the whole text and dominates (CTORPREM2, k-rust-a8's ruling (3)(b) of
   // 2026-12-02; jAnd's ground, section 7's premises). A sibling's ticket beside an empty argument
@@ -16207,10 +16269,10 @@ module KORE-NATIVE
   rule jdg(Cx, Sg, Stk, Th, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ))
     => jOr(jNotAt(Th, P, jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q))
   rule jdg(Cx, Sg, Stk, Th, \equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => sameSets(cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
+    => sameSets(cxFa(Cx), readStop(ev(Cx, Sg, Stk, Th, P)), readStop(ev(Cx, Sg, Stk, Th, Q)))   // K224: a predicate holds no operand's value (readStop, section 7)
   rule jdg(Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
-    => inSetsAt(isElemVar(P), cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
-  rule jdg(Cx, Sg, Stk, Th, \ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => ceilOf(cxFa(Cx), ev(Cx, Sg, Stk, Th, P))
+    => inSetsAt(isElemVar(P), cxFa(Cx), readStop(ev(Cx, Sg, Stk, Th, P)), readStop(ev(Cx, Sg, Stk, Th, Q)))
+  rule jdg(Cx, Sg, Stk, Th, \ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => ceilOf(cxFa(Cx), readStop(ev(Cx, Sg, Stk, Th, P)))
   rule jdg(Cx, Sg, Stk, Th, \floor { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => jdgFloor(isPred(P), Cx, Sg, Stk, Th, S1, S2, P)
   rule jdg(Cx, Sg, Stk, Th, \iff { S:KoreSort } ( P:KorePattern , Q:KorePattern ))
     => jdgIff(isPred(P) andBool isPred(Q), Cx, Sg, Stk, Th, \iff { S } ( P , Q ))
@@ -16256,7 +16318,7 @@ module KORE-NATIVE
   rule [t745-floor-iff-read]: jdgFloor(false, Cx, Sg, Stk, Th, S1:KoreSort, S2:KoreSort, \iff { _:KoreSort } ( A:KorePattern , B:KorePattern ))
     => jdg(Cx, Sg, Stk, Th, \equals { S1 , S2 } ( dropNotNot(A) , dropNotNot(B) ))
   rule jdgFloor(false, Cx, Sg, Stk, Th, S1:KoreSort, S2:KoreSort, P:KorePattern)
-    => floorTerm(Cx, S1, ev(Cx, Sg, Stk, Th, P), \floor { S1 , S2 } ( P )) [owise]
+    => floorTerm(Cx, S1, readStop(ev(Cx, Sg, Stk, Th, P)), \floor { S1 , S2 } ( P )) [owise]
   rule floorTerm(_, _, E, _) => jStop(E) requires notBool isValue(E)
   rule floorTerm(_, _, vals(.List), _) => jFails
   rule floorTerm(Cx, T:KoreSort, vals(ListItem(V:KorePattern)), F:KorePattern)
@@ -16712,7 +16774,7 @@ module KORE-NATIVE
   // symbol's kind applied (evApp). Dispatch by rule, so that each branch is taken alone.
   syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
   rule evAppAt(true, _, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => hookAt(c1Hook(hookOf(cxAt(Cx), F)), Cx, Sg, Stk, Th, F, Ps)   // H1's: hookApp (section 12)
-  rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule evAppAt(false, K:SymKind, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => evApp(K, Cx, Sg, Stk, F, evArgsAt(K ==K ctorKind, Cx, Sg, Stk, Th, Ps))
 
   // A literal of Int, from a decoded text (litOf): its value, or none (no literal of Int).
   syntax IntLit ::= intVal(Int)  [symbol(intVal)]
@@ -24224,7 +24286,9 @@ module KORE-NATIVE
   rule decVal(K, Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => dec(K, Cx, Sg, Stk, Th, V) requires collTermAt(K, Cx, V)
   rule decVal(K, Cx, _, _, _, vals(ListItem(V) Vs)) => decStop(evStop(unsupported(ticketCollArg())))
     requires notBool (Vs ==K .List andBool isKorePattern(V) andBool collTermAt(K, Cx, {V}:>KorePattern))
-  rule decVal(_, _, _, _, _, E) => decStop(E) [owise]
+  // K224: dec reads its pattern's value for a collection hook that computes from it, so an unwritable
+  // end met there is read (readStop, section 7, at evArgs): the writer's unwritten ticket.
+  rule decVal(_, _, _, _, _, E) => decStop(readStop(E)) [owise]
   rule elemDec(collMap, argVals(`kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => decItems(ListItem(pr(K, V)))
   rule elemDec(collSet, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
   rule elemDec(collList, argVals(`kore'Patterns`(E:KorePattern, .KorePatterns))) => decItems(ListItem(E))
@@ -25245,6 +25309,32 @@ module KORE-NATIVE
   rule idxLit(_, dvLitInt(I)) => idx(I)
   rule idxLit(_, dvLitNone) => idxStop(evCollHeld)     // a \dv with no Int literal: the application held, as t815-hook-held
   rule idxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
+  // K224: the items of a LIST.make application, read for a hook that computes from a list's items
+  // alone and never writes the list's term (LIST.size, LIST.sizeMInt, LIST.in; itemDec's first
+  // argument true). makeList(n, v) "creates a list with n elements each holding v"
+  // (kk:t356-list-off-range [ruling.kore] (1)); at n >= 0 its open points, (3) to (6), bear on no
+  // reading, so the value's items are n copies of v in every model, as makeOut states them, whether or
+  // not the sort names the symbols to write the list. Such a hook needs the items and not a writing,
+  // so it answers by value where the sort writes no list: size(mk(0, k(0))) is 0 (kk:t34-collection-values
+  // (3): a List value is a sequence, LIST.size the number of its items). Read only where the
+  // application is LIST.make's as ev reads it (h1Sym, c1Hook and plainHook, as makeAt's dispatch asks),
+  // its arguments each have one value, the length is an Int literal >= 0, and no argument holds a
+  // residual of unknown definedness: at length 0 the items hold no argument, so a reader's own
+  // residual check (itemResids) would not see one, and mk(0, R) denotes nothing where R does
+  // (kk:t30-hooks-strict). Every other application is read by dec, as before. A hook that writes the
+  // list's term (update, range, fill, push) reads it by dec, standTerm rereading the term as dec did.
+  syntax Dec ::= itemDec(Bool, Ctx, Map, List, Map, KorePattern)                    [function, total, symbol(itemDec)]
+               | makeArgsDec(EvArgs, Ctx, Map, List, Map, KorePattern)              [function, total, symbol(makeArgsDec)]
+               | makeItems(IdxOf, KorePattern, Bool, Ctx, Map, List, Map, KorePattern) [function, total, symbol(makeItems)]
+  rule itemDec(true, Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => makeArgsDec(evArgs(Cx, Sg, Stk, Th, Ps), Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps))
+    requires hookOf(cxAt(Cx), G) ==String "LIST.make" andBool h1Sym(cxSy(Cx), cxAt(Cx), G) andBool c1Hook("LIST.make") andBool plainHook(Cx, G)
+  rule itemDec(_, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
+  rule makeArgsDec(argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))), Cx, Sg, Stk, Th, P:KorePattern)
+    => makeItems(idxOf(cxAt(Cx), "LIST.make", N), V, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))) ==K .List, Cx, Sg, Stk, Th, P)
+  rule makeArgsDec(_, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
+  rule [k224-make-items-read]: makeItems(idx(N), V:KorePattern, true, _, _, _, _, _) => decItems(makeList(N, V)) requires 0 <=Int N
+  rule makeItems(_, _, _, Cx, Sg, Stk, Th, P:KorePattern) => dec(collList, Cx, Sg, Stk, Th, P) [owise]
   syntax EvRes ::= listAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)               [function, total, symbol(listAt)]
                  | listBy(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, Dec, EvArgs)         [function, total, symbol(listBy)]
                  | listVal(String, Ctx, Map, List, Map, KoreSymbolId, KorePattern, List, KorePatterns) [function, total, symbol(listVal)]
@@ -25252,7 +25342,7 @@ module KORE-NATIVE
                  | updAt(IdxOf, List, Map, KorePattern, KorePattern)                                   [function, total, symbol(updAt)]
   rule listAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule listAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(L:KorePattern, Ps:KorePatterns))
-    => listBy(H, Cx, Sg, Stk, Th, F, L, dec(collList, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, Ps))
+    => listBy(H, Cx, Sg, Stk, Th, F, L, itemDec(H ==String "LIST.size", Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, Ps))
   rule listAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
   rule listBy(_, _, _, _, _, _, _, _, argNone) => vals(.List)
   rule listBy(_, _, _, _, _, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
@@ -25649,7 +25739,7 @@ module KORE-NATIVE
                  | sizeMIntBy(Map, KoreSort, WidthRd, Dec)                     [function, total, symbol(sizeMIntBy)]   // .., the width R writes (sortWidth, MINTCENSUS), ..
                  | sizeMIntOut(KoreSort, WidthRd, Int)                         [function, total, symbol(sizeMIntOut)]
   rule sizeMIntAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.sizeMInt")))
-  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(Sg, R, sortWidth(cxAt(Cx), R), dec(collList, Cx, Sg, Stk, Th, L))
+  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(Sg, R, sortWidth(cxAt(Cx), R), itemDec(true, Cx, Sg, Stk, Th, L))
   rule sizeMIntAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
   rule sizeMIntBy(_, _, _, decNone) => vals(.List)
   rule sizeMIntBy(_, _, _, decStop(E)) => E
@@ -25663,7 +25753,7 @@ module KORE-NATIVE
                  | inBy(Ctx, Map, KoreSymbolId, Dec, EvArgs)                   [function, total, symbol(inBy)]
   rule inAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.in")))
   rule inAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(E:KorePattern, `kore'Patterns`(L:KorePattern, .KorePatterns)))
-    => inBy(Cx, Sg, F, dec(collList, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(E, .KorePatterns)))
+    => inBy(Cx, Sg, F, itemDec(true, Cx, Sg, Stk, Th, L), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(E, .KorePatterns)))
   rule inAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
   rule inBy(_, _, _, _, argNone) => vals(.List)
   rule inBy(_, _, _, decNone, A:EvArgs) => vals(.List) requires A =/=K argNone
@@ -26179,7 +26269,7 @@ module KORE-NATIVE
   // read of the term, which holds the context, is never an operand a conditional discards.
   rule rmDecVal(_, _, _, _, vals(.List)) => decNone
   rule rmDecVal(Cx, Sg, Stk, Th, vals(ListItem(V:KorePattern))) => rmDecTerm(collTermAt(collRMap, Cx, V), Cx, Sg, Stk, Th, V)
-  rule rmDecVal(_, _, _, _, E) => rmDecStop(E) [owise]
+  rule rmDecVal(_, _, _, _, E) => rmDecStop(readStop(E)) [owise]   // K224: as decVal
   rule rmDecTerm(true, Cx, Sg, Stk, Th, V:KorePattern) => rmDec(Cx, Sg, Stk, Th, V)
   rule rmDecTerm(false, _, _, _, _, _) => decStop(evStop(unsupported(ticketCollArg())))
   rule rmDecStop(vals(_)) => decStop(evStop(unsupported(ticketCollArg())))

@@ -2866,3 +2866,41 @@ program = "native/controls/c5990-injidem-diagonal-at-injection-steps/kore-k.toml
 reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 reason = "precision; K201 (DEEPREVIEW V-C059b-1), c447's text at the start c(L, L), L = inj{S,T}(a): its default end is the finals [d]. Under kk:t400-ctor-functional's decided one-value c(L, L) has a value, so kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s idem law gives c(L, L) = L, r steps it to d, and d is apart from L (kk:t401-inj-ctor-distinct (6)), so final. kore.k answers the conditioned list (c(L, L) cut by L, d under the meet's predicate), measured by kink-flow run --baselines-only at the postdoc branch: true in every model of the defaults but less decided than [d], no wrong value. Closed forward by a reader of t406 (5)'s law at a one-valued diagonal"
+
+# K224 (DEEPREVIEW K224, a8's rulings to lane K224, 2026-12-11): expectation waivers at the writer's
+# unwritten ticket for the four controls whose end is a value kore.k does not compute once an inner
+# writer's unwritable end is read where its value leaves its own position (kore.k section 7, evArgs and
+# readStop; section 12, decVal; section 5, stateStop). Before K224 each answered unwritable(..), a
+# claim no model has (OBLIGATIONS.md T3). Each counts in N3 (owed); kink counts a mutant whose ends do
+# not meet the waived expectation as a kill.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6262-k224-function-of-make-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t356-list-off-range"
+ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
+reason = "the end is {r(0)}: f(X) = 0 at every list X and mk(0, k(0)) is the empty list (t356 (1); end.toml's argument). kore.k reads the argument's unwritable end at f's application (evArgs, readStop) and answers the writer's unwritten ticket. Closes when an application of a function of the text is evaluated at an argument whose value the sort cannot write (its equations matched at the value's items, not at a written term)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6263-k224-step-after-make-zero/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t356-list-off-range"
+ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
+reason = "the end is {a}: the start r(mk(0, k(0))) is r of the empty list (t356 (1)) and r(X) => a applies to it (end.toml's argument). kore.k cannot write the state, so it matches no rule against it, and since r heads a rule's left side the state is not shown final (stateStop): it answers the writer's unwritten ticket. Closes when a state holding an unwritten value is matched against the rules' left sides (the value read at a variable or by its items) and stepped."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6264-k224-size-of-range-empty/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-LIST-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t356-list-off-range"
+ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
+reason = "the end is {r(0)}: range(el(k(0)), 1, 0) is the empty list (t356 (1)) and its size is 0 (kk:t34-collection-values (3); end.toml's argument). kore.k reads LIST.range's unwritable end at dec (decVal, readStop) and answers the writer's unwritten ticket. Closes when LIST.range's items are read for a hook that reads items alone, as itemDec reads LIST.make's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6265-k224-size-of-set-difference/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-COLL-UNWRITTEN\\\"\",\"String\"))" } }] }
+cites = "kk:t503-set-difference-intersection"
+ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
+reason = "the end is {r(0)}: the set {k(1), k(2)} minus itself is the empty set (t503) and its size is 0 (kk:t34-collection-values (3); end.toml's argument). kore.k reads SET.difference's unwritable end at dec (decVal, readStop) and answers the writer's unwritten ticket. Closes when the total MAP and SET writers' items (queryVal's) are read for a hook that reads items alone."
