@@ -2604,6 +2604,7 @@ mod tests {
             .collect::<Vec<_>>();
         let definition = crate::compare::Definition::Ends {
             ends: std::collections::BTreeSet::new(),
+            observable_ends: std::collections::BTreeSet::new(),
             words: std::collections::BTreeSet::new(),
             refused: true,
         };
@@ -2873,6 +2874,7 @@ mod tests {
         .to_vec();
         let definition = crate::compare::Definition::Ends {
             ends: std::collections::BTreeSet::new(),
+            observable_ends: std::collections::BTreeSet::new(),
             words: std::collections::BTreeSet::new(),
             refused: false,
         };
@@ -2948,6 +2950,7 @@ mod tests {
             .to_vec();
         let definition = crate::compare::Definition::Ends {
             ends: std::collections::BTreeSet::new(),
+            observable_ends: std::collections::BTreeSet::new(),
             words: std::collections::BTreeSet::new(),
             refused: false,
         };

@@ -606,8 +606,8 @@ impl KEnds {
             }
         }
         let cells = if left_out {
-            "; the corpus leaves cells out of its ends (cells no projection compares, \
-             unobservable cells), and the class may depend on their content"
+            "; the specification leaves unobservable cells out of its ends, and the class may \
+             depend on their content"
         } else {
             ""
         };
@@ -1111,7 +1111,7 @@ impl crate::admit::AdmittedSpec {
             .ends
             .as_deref()
             .filter(|own| own.declares_incomplete())?;
-        let classes = self.declared_ends(renderer, ends, &self.result.not_compared)?;
+        let classes = self.declared_ends(renderer, ends, &self.result.observable_left_out)?;
         classes.iter().find_map(|class| {
             crate::expect::incomplete_end(class, &|item| own.incomplete(item))
                 .map(|(end, text)| (end.clone(), text.clone()))

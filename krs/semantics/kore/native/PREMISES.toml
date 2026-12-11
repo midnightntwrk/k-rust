@@ -1533,6 +1533,8 @@ k224e-kept-hook-fact-unread = ["hooks", "ml-meaning"]
 # K224F (a8's ruling of 2026-12-12 after V-K224E): keptFree reads the result sort (killed by c6294) and the hook attribute by presence (killed by c6297).
 k224f-kept-free-result-unread = ["hooks", "ml-meaning"]
 k224f-kept-free-hookof = ["hooks", "ml-meaning"]
+# K224G (a8's ruling of 2026-12-12 on V-K224F, K224F-A): constructor{}() at a keptFree symbol is set aside only where every declared symbol of its sort is keptFree and carries it, since t396's default states no junk; killed by c6299.
+k224g-kept-ctor-whole-unread = ["ml-meaning"]
 t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
 t423-branch-fact-ticket-unread = ["silent", "ends"]
