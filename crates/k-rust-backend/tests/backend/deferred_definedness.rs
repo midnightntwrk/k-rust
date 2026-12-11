@@ -2356,10 +2356,16 @@ fn a_ground_discarded_recursion_over_a_finite_list_is_defined() {
     // `all(upto(3))` is `false` where `all(cons(z, cons(z, nil)))` is defined, which is `false`
     // where `all(cons(z, nil))` is, which is `false` where `all(nil)` is, which is `true`: each
     // conjoined atom is a ground subject that evaluates to a value, so `\ceil` holds.
+    //
+    // A list of 20 is decided too: each conjoined atom is evaluated after the evaluation that
+    // conjoined it returned, so the chain is counted in evaluations, not nested past the 8
+    // evaluations that may open one inside another.
     let definition = recursive_discard_definition();
-    let operand = format!("all{{}}(upto{{}}({}))", numeral(3));
-    let (decided, _) = decide(&definition, &operand);
-    assert_eq!(decided, Predicate::True);
+    for length in [3, 20] {
+        let operand = format!("all{{}}(upto{{}}({}))", numeral(length));
+        let (decided, _) = decide(&definition, &operand);
+        assert_eq!(decided, Predicate::True, "{length}");
+    }
 }
 
 #[test]
