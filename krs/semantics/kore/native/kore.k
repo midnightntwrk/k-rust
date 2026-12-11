@@ -1407,7 +1407,8 @@ module KORE-NATIVE
   //     in the order written (\and(\and(A, B), \top) is \and(A, B), as kompile's order was read). For
   //     a reader that reads an \and of two or more operands itself (side, bareRhs).
   // No Set or Map is folded (keysorder.ts): the List is the text's own order, and only its size and
-  // its members are read. andTop (above) is left as it is: its readers read two-operand forms only.
+  // its members are read. andTop (above) reads an \and with exactly one conjunct other than \top as
+  // that conjunct ([readand-and-top-conjunct]); one with two or more stays as written.
   syntax List ::= conjNoTop(KorePattern) [function, total, symbol(conjNoTop)]
                 | dropTops(List)         [function, total, symbol(dropTops)]
   syntax Bool ::= oneConjOk(KorePattern) [function, total, symbol(oneConjOk)]
