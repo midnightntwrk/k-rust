@@ -41,9 +41,11 @@
 #   and the start is no final. The policy meet-closed-family (registry row overload-uncovered-arguments)
 #   picks overload-equal, {g, p} being closed under meets. So the strict end is open on
 #   kk:t407-overload-uncovered, and in default mode the theory has no model. That no model is
-#   kk:t836-written-facts-no-denotation's clause (f), as at its sibling
-#   native/controls/c5144-topside-function-equals-top-whole-sort-nomodel: the written sentences make
-#   inj{Int,Exp}(one()) one set with p(one()) or with p(two()) (above), t407's overload-equal makes it
+#   kk:t836-written-facts-no-denotation's construct, as at its sibling
+#   native/controls/c5144-topside-function-equals-top-whole-sort-nomodel, though not clause (f) to the
+#   letter (a two-element cover where (f) has one set; t836 reasons (3), (4a') and (6i)'s closing
+#   sentence): the written sentences make inj{Int,Exp}(one()) one set with p(one()) or with p(two())
+#   (above), t407's overload-equal makes it
 #   share no element with either (the apartness t836 (6f) admits, on an unsettled entry's point), and
 #   one's written one-value sentence with the subsort sentence gives it an element. t407 supplies the
 #   apartness and t836 rules the construct, so by t836's naming line (an entry whose reading supplies the
