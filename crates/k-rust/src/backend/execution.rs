@@ -3118,6 +3118,11 @@ fn coverage_resting(
 /// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
 /// position, read over the state's term and constraints as KORE patterns, a deferred
 /// definedness atom's excepted (`crate::whole_text::coverage_reads`).
+///
+/// That filter is the coverage read's alone: the no-junk bound's read (`run_met`) still reads
+/// every constraint, a deferred definedness atom's subject included, so an application there
+/// refuses the bound. That can only refuse more than the coverage read's argument requires (an
+/// atom left open carries its own short-circuit reading, which keeps the run undecided).
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
     let mut text = text.clone();
     if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
