@@ -55,7 +55,7 @@ marks part and write no width: {c(5)}) from by-name.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t800-mint-kore-width", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
+open = ["kk:t800-mint-kore-width", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
 
 [default_end]
 undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

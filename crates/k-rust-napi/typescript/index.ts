@@ -4705,12 +4705,14 @@ export interface KoreBoundary {
    * apart, and what kk:t818-kore-anywhere-apart's decided default (congruence-apart) states
    * of evaluated anywhere symbols: the pairs with a constructor or an injected subsort apart
    * by root class, the pairs of one root class the congruence rules, and the symbols whose
-   * one way it rules.
+   * one way it rules; and the overload members' facts kk:t407-overload-uncovered's decided
+   * default states at the families its closure test reads as closed under meets.
    */
   conventions: {
     subsortPairs: number
     apartByT401: number
     t818: { apartByClass: number; apartByCongruence: number; oneWay: number }
+    statedByT407: number
   }
 }
 

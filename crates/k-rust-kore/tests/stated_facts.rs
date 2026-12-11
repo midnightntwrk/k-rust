@@ -107,6 +107,11 @@ fn each_form_and_its_same_sentence_variants_are_read() {
         one_value_at("pair", vec![variable("P"), variable("P")])
     );
     assert_eq!(fact(&definition, "f1-swapped-renamed"), one_value("g"));
+    // An axiom's free variables are read at every valuation, so \forall over the application's
+    // own argument variables states the same sentence (introduction-to-matching-logic.tex:960-964
+    // writes the functional axiom so).
+    assert_eq!(fact(&definition, "f1-forall"), one_value("n"));
+    assert_eq!(fact(&definition, "f1-forall-two"), one_value("h"));
     assert_eq!(fact(&definition, "f1-with-attributes"), one_value("h"));
     let apart = |f: &str, g: &str| Some(StatedFact::Apart(f.to_owned(), g.to_owned()));
     assert_eq!(fact(&definition, "f2"), apart("a", "b"));
@@ -129,7 +134,11 @@ fn weaker_and_unread_variants_state_no_fact() {
         "f1-set-variable",
         "f1-other-variable",
         "f1-undeclared-sort-variable",
-        "f1-forall",
+        "f1-forall-other-variable",
+        "f1-forall-other-sort",
+        "f1-forall-binds-v",
+        "f1-forall-twice",
+        "f2-forall",
         "f2-shared-variable",
         "f2-same-symbol",
         "f2-three-conjuncts",
@@ -314,6 +323,7 @@ fn the_table_reads_a_module_and_its_imports() {
     assert!(!facts.one_value("unread"), "UNREAD is not imported");
     assert!(stated_facts(&definition, "UNREAD").one_value("unread"));
     assert!(!facts.one_value("b") && !facts.one_value("r"));
+    assert!(facts.one_value("n"), "F1 under \\forall");
     assert!(facts.apart("a", "b") && facts.apart("b", "a"));
     assert!(!facts.apart("a", "c"));
     assert_eq!(
