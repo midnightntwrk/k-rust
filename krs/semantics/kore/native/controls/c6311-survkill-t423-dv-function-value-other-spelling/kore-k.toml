@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6311-survkill-t423-dv-function-value-other-spelling.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c30-h0-int-not-literal's (SortN hooked INT.Int, plus hooked INT.add at
+#   (N, N) : N, constructors go and c : N -> S with their facts, the rewrite go => c(plus(1, 7.0)), "7.0" no
+#   literal of Int), plus a total function g of no argument at N (function{}(), total{}(), functional{}(),
+#   its functional axiom written, no hook) and its equation g() = \dv{SortN{}}("\x37.0"), in the
+#   \implies(\top, ..) form. The start is go.
+#   The held \dv. \dv{SortN{}}("\x37.0") and \dv{SortN{}}("7.0") hold one string, so they are one pattern D
+#   (kk:t405-hook-attribute reason (11): decoded identity). K's text gives D no denotation by itself, but
+#   g() is one element (its written functional axiom) and equals D, so D is one element d in every model.
+#   plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, so plus(1, D)
+#   is one element, and c(plus(1, D)) one element, apart from go (written).
+#   The run. go has the one successor c(plus(1, D)) (kk:t02-step-successors); no left side holds a c-term,
+#   so it is final (kk:t06-final-configuration). In every model the finals are what [c(plus(1, 7.0))]
+#   denotes. A model exists (d any integer). The end is that list; the strict end is open on the count of
+#   the final c-term (native/tools/countopen.ts).
+#   Landed as N3 debt (a8, 2026-12-12): an owed witness with no expectation waiver; while kore.k answers a
+#   ticket here it counts in N3 as a ticket at an owed program, a T4 gap queued to a kore.k lane.
+#   What this control tells. A reader that compares a held \dv with a sentence's \dv by spelling finds D
+#   unmentioned and answers undetermined, false by meaning: one finals list denotes Fin in every model.
+
+[inputs]
+DEF = { "$file" = "c6311-survkill-t423-dv-function-value-other-spelling.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "SURV3-T423-DV-FUNCTION-VALUE-OTHER-SPELLING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6313-survkill-t405-no-width-non-function.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c3652-param5-t468-no-width-rest's, with Int2MInt{W} : Int -> SortMInt{W}
+#   declared with its hook MINT.integer alone, neither function{}() nor total{}() nor functional{}(), and no
+#   one-value sentence. SortW writes no width (no numeral after Sort, no nat, no MInt literal at
+#   SortMInt{SortW}). The rewrite go => c(Int2MInt{SortW}(5)); go and c are constructors with their facts.
+#   The start is go.
+#   The application. At SortW, which writes no width, the hook states nothing at the instance under every
+#   route (kk:t823-mint-no-width (4); kk:t405-hook-attribute [ruling.kore] (2), (14)). SortMInt{SortW}'s
+#   carrier is any non-empty set (t823 (5)). Nothing bounds the application's count: no function{}()
+#   (kk:t468-rand-uuid-results (1); t823 (9)), no functional{}() (kk:t397-functional-attribute-alone), a
+#   hooked-symbol, so kk:t400-ctor-functional's test leaves it out, and no sentence.
+#   The run. In a model where Int2MInt{SortW}(5) denotes two elements v1 and v2, the step's successor is
+#   either c(v1) or c(v2) (kk:t02-step-successors [ruling.kore] (3)). Two models alike in every
+#   interpretation, one stepping to c(v1) and one to c(v2), have finals {c(v1)} and {c(v2)}: that is
+#   kk:t423-unstated-fact-conditional-end (7)'s pair, under every reading of kk:t03-applied-rule-blocks (as
+#   argued at native/controls/c30-h0-int-not-literal). So the end is undetermined, strict and default alike:
+#   no default fixes the count.
+#   This program owes no value (its end is undetermined, not finals), so it is not owed and does not count
+#   in N3; a8's ruling lands it with no waiver beside the N3 witnesses.
+#   What this control tells. A reader that passes the parametric gate at a declaration without function{}()
+#   and keeps the application as t468's rest residual answers a finals list, false by meaning.
+
+[inputs]
+DEF = { "$file" = "c6313-survkill-t405-no-width-non-function.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "N1C-T405-NO-WIDTH-NON-FUNCTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]
