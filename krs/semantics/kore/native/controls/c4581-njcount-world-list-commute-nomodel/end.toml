@@ -72,7 +72,7 @@ as recorded. native/controls/c4960-njkill-count-world-apart-nomodel is that rule
 '''
 
 [[end]]
-open = ["kk:t207-hook-result-sort", "kk:t400-ctor-functional", "kk:t789-unification-world-results"]
+open = ["kk:t207-hook-result-sort", "kk:t789-unification-world-results"]
 
 [default_end]
 nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]

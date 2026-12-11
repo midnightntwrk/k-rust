@@ -59,19 +59,16 @@ from the row) the count passes but FN-MEET stays open, the run ends at that tick
 no kill: this control no longer kills that mutant by value (its recorded kill, measured before
 FNMEET, is kept as recorded; no re-run). An unmasked NOJUNK-COUNT killer is
 native/controls/c4960-njkill-count-world-apart-nomodel, at another rule of the count.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the end does not move with kk:t400-ctor-functional (nor kk:t397-functional-attribute-alone, kk:t493-injective-attribute-alone) and the strict end of Th_∅ is the no model this argument derives under one-value: the nomodel end below, the strict end since T400TAIL2, its P3 record under "strict". What the paragraphs above say of an open strict end, of at-least-one setting the at-most part aside, and of a default end, is superseded.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 nomodel = ["kk:t405-hook-attribute", "kk:t475-json-string-conversions", "kk:t798-hookless-library-sort-recognition", "kk:t836-written-facts-no-denotation", "kk:t838-string2json-valid-text-grammar"]
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
-# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# theory has no model under the strict run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
 nomodel = ["kk:t405-hook-attribute", "kk:t475-json-string-conversions", "kk:t798-hookless-library-sort-recognition", "kk:t836-written-facts-no-denotation", "kk:t838-string2json-valid-text-grammar"]
-under = "default"
+under = "strict"
 evidence = "argued"

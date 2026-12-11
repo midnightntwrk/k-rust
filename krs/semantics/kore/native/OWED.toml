@@ -1,8 +1,8 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 738.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 755.
 
-source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states unjudged (K233), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
+source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
   "native/controls/c10-t211-owise-premise/kore-k.toml",
   "native/controls/c100-kerr-t100-no-unit/kore-k.toml",
@@ -509,10 +509,22 @@ programs = [
   "native/controls/c4890-iojunk2-logstring-not-admitted/kore-k.toml",
   "native/controls/c49-h2-int-log2-zero/kore-k.toml",
   "native/controls/c4900-covctrl-bytesowise-get-enum-index/kore-k.toml",
+  "native/controls/c4940-ovlfix-unstated-least-members-written/kore-k.toml",
+  "native/controls/c4941-ovlfix-unstated-least-injection/kore-k.toml",
+  "native/controls/c4942-ovlfix-unstated-general-outside/kore-k.toml",
+  "native/controls/c4943-ovlfix-unstated-general-least-applies/kore-k.toml",
+  "native/controls/c4944-ovlfix-unstated-outside-written/kore-k.toml",
+  "native/controls/c4949-ovlfix-generalunstated-least-members/kore-k.toml",
+  "native/controls/c4950-ovlfix2-unstated-noway-least-injection-apart/kore-k.toml",
+  "native/controls/c4951-ovlfix2-unstated-noway-general-outside-apart/kore-k.toml",
+  "native/controls/c4952-ovlfix2-meetclosed-least-injection-apart/kore-k.toml",
+  "native/controls/c4953-ovlfix2-meetclosed-general-outside-apart/kore-k.toml",
+  "native/controls/c4959-ovlfix5-covered-general-injection-apart/kore-k.toml",
   "native/controls/c5-t424-6-outside/kore-k.toml",
   "native/controls/c50-h2-int-bitrange-pow/kore-k.toml",
   "native/controls/c5010-choicenonint-t716-range-below-string/kore-k.toml",
   "native/controls/c502-floatslice-t90-no-point/kore-k.toml",
+  "native/controls/c5020-ovlfix7-closed-unclean-injection-split/kore-k.toml",
   "native/controls/c503-floatslice-t90-signed-fraction/kore-k.toml",
   "native/controls/c504-floatslice-literal-underflow/kore-k.toml",
   "native/controls/c505-floatslice-t140-inexact-sum/kore-k.toml",
@@ -520,10 +532,13 @@ programs = [
   "native/controls/c507-floatslice-t143-zero-divisor/kore-k.toml",
   "native/controls/c508-floatslice-t143-zero-result-sign/kore-k.toml",
   "native/controls/c509-floatslice-zero-difference-stated/kore-k.toml",
+  "native/controls/c5090-ovlfix8-projection-left-inverse-clean/kore-k.toml",
+  "native/controls/c5093-ovlfix8-projection-initkcell-use-clean/kore-k.toml",
   "native/controls/c510-floatslice-arith-exact/kore-k.toml",
   "native/controls/c5114-port2-rem-total-infinite-dividend/kore-k.toml",
   "native/controls/c5115-port2-rem-total-infinite-divisor/kore-k.toml",
   "native/controls/c512-floatslice-t143-neg-zero/kore-k.toml",
+  "native/controls/c5121-ovlfix8-nojunk-complete-members-listed-apart/kore-k.toml",
   "native/controls/c5130-floatinf-add-infinity-withheld/kore-k.toml",
   "native/controls/c5131-floatinf-sub-infinity-withheld/kore-k.toml",
   "native/controls/c5132-floatinf-mul-infinity-withheld/kore-k.toml",
@@ -531,6 +546,7 @@ programs = [
   "native/controls/c5134-floatinf-add-infinity-two-formats-withheld/kore-k.toml",
   "native/controls/c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml",
   "native/controls/c52-h2-int-pow-negative/kore-k.toml",
+  "native/controls/c5261-owiseuse-owise-sibling-unreached-sort-claim/kore-k.toml",
   "native/controls/c540-bytes3-t460-memset-negative-count/kore-k.toml",
   "native/controls/c541-bytes3-t478-memset-empty-value/kore-k.toml",
   "native/controls/c542-bytes3-t459-memset-empty-end/kore-k.toml",
@@ -665,6 +681,7 @@ programs = [
   "native/controls/c6701-corpusctl-drop-kept-then-dropped/kore-k.toml",
   "native/controls/c6702-corpusctl-final-again-after-split/kore-k.toml",
   "native/controls/c680-sortvar-rule-instance/kore-k.toml",
+  "native/controls/c6803-acread-t31-ediv-min-lemmas-ac/kore-k.toml",
   "native/controls/c681-sortvar-rule-no-instance/kore-k.toml",
   "native/controls/c7-t425-disjoint/kore-k.toml",
   "native/controls/c704-rhs-bottom-inside/kore-k.toml",

@@ -35,4 +35,4 @@ MODULE = "C6309-SURVKILL-T454-GETMINT-TWO-SUFFIX"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t397-functional-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t493-injective-attribute-alone\\\"\",\"String\"))))))))" } }]
+ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")))))" } }]

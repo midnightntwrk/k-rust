@@ -326,12 +326,34 @@ fn the_constructor_attribute_states_no_overload_members_facts() {
   symbol g{}(SortT{}) : SortS{} [constructor{}(), functional{}()]
   axiom{R} \\exists{R}(V:SortS{}, \\equals{SortS{}, R}(V:SortS{}, inj{SortT{}, SortS{}}(X:SortT{}))) [subsort{SortT{}, SortS{}}()]
   axiom{R} \\equals{SortS{}, R}(f{}(inj{SortT{}, SortS{}}(K0:SortT{})), g{}(K0:SortT{})) [symbol-overload{}(f{}(), g{}())]";
+    // f(S) and g(T), T < S, meet at g's tuple: the family is closed under meets, and t407's
+    // overload-equal states a and f apart, a and g apart, and each member one way.
     let reading = reading(body);
     assert!(reading.outside.is_empty(), "{:?}", reading.outside);
+    assert!(
+        !reading
+            .unjudged
+            .iter()
+            .any(|reason| matches!(reason.clause, Clause::OverloadMemberFact(_))),
+        "{:?}",
+        reading.unjudged
+    );
+    assert_eq!(reading.stated_by_t407, 4);
+    // With a third member h(S, …) the arities differ, the test is not read, and the four facts
+    // are the members' facts t407's default may state (as below for every family it reads open).
+    let open = body.replace(
+        "[symbol-overload{}(f{}(), g{}())]",
+        "[symbol-overload{}(f{}(), g{}())]
+  symbol h{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \\top{R}() [symbol-overload{}(h{}(), f{}())]",
+    );
+    let reading = self::reading(&open);
+    assert_eq!(reading.stated_by_t407, 0);
     assert_eq!(
         clauses(&reading.unjudged)
             .into_iter()
             .filter(|(_, clause, _)| matches!(clause, Clause::OverloadMemberFact(_)))
+            .filter(|(_, _, symbols)| !symbols.contains(&"h".to_owned()))
             .collect::<Vec<_>>(),
         vec![
             (
@@ -443,8 +465,9 @@ fn an_overload_equation_is_read_up_to_its_variable_names() {
 /// The pattern states nothing; the attribute names the family (kk:t407-overload-uncovered
 /// [ruling.kore] (2)), which puts c and e out of kk:t401-inj-ctor-distinct's scope
 /// ([ruling.kore] (4)) and covers no argument. No equation links the pair, so c and e apart, and
-/// each apart from inj{S,T}'s image, are t407's point: its decided default is not read, so each is
-/// an overload member fact (Unjudged), whether or not the member carries `constructor{}()`.
+/// each apart from inj{S,T}'s image, are t407's point. The two members are at one tuple with
+/// nothing above it, so the family is closed under meets (K175), and t407's decided default,
+/// overload-equal, states the three facts. The text stays unjudged on its no junk.
 const TOP_OVERLOAD: &str = "\
   sort SortT{} []
   symbol inj{From, To}(From) : To [sortInjection{}()]
@@ -459,12 +482,70 @@ const TOP_OVERLOAD: &str = "\
   axiom{} \\rewrites{SortT{}}(inj{SortS{}, SortT{}}(a{}()), e{}()) []";
 
 #[test]
-fn a_top_overload_axiom_is_read_and_leaves_its_members_facts_to_t407() {
-    let Verdict::Unjudged(reasons) = verdict(TOP_OVERLOAD) else {
+fn a_top_overload_axiom_is_read_and_its_closed_familys_facts_are_t407s() {
+    assert_eq!(verdict(TOP_OVERLOAD), Verdict::Inside);
+    let reading = reading(TOP_OVERLOAD);
+    assert_eq!(reading.stated_by_t407, 3);
+    let Verdict::Unjudged(reasons) = reading.verdict() else {
         panic!("unjudged");
     };
+    assert!(
+        reasons
+            .iter()
+            .all(|reason| reason.clause == Clause::NoJunkUnstated),
+        "{reasons:?}"
+    );
+    // A third member d at T above neither and below neither: two members (c, e) at one tuple
+    // with a member strictly above it would be open, but d is at the same tuple too, so the
+    // three are one tuple with nothing above and the family stays closed. With d at a result sort
+    // U above T, d is strictly above c's and e's tuple, and the test is not read as closed.
+    let above = TOP_OVERLOAD
+        .replace(
+            "  symbol a{}() : SortS{} []",
+            "  sort SortU{} []\n  symbol a{}() : SortS{} []",
+        )
+        .replace(
+            "  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]",
+            "  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]
+  axiom{R} \\exists{R}(Val:SortU{}, \\equals{SortU{}, R}(Val:SortU{}, inj{SortT{}, SortU{}}(From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  symbol d{}() : SortU{} []
+  axiom{R} \\exists{R}(Val:SortU{}, \\equals{SortU{}, R}(Val:SortU{}, d{}())) []
+  axiom{R} \\equals{SortU{}, R}(d{}(), inj{SortT{}, SortU{}}(c{}())) [symbol-overload{}(d{}(), c{}())]",
+        );
+    let reading = self::reading(&above);
+    assert_eq!(reading.stated_by_t407, 0, "{:?}", reading.unjudged);
+    assert!(
+        reading.unjudged.iter().any(|reason| reason.clause
+            == Clause::OverloadMemberFact(Fact::Apart)
+            && reason.symbols == names(&["c", "e"])),
+        "{:?}",
+        reading.unjudged
+    );
+}
+
+/// A family the closure test does not read as closed (here members of two arities) keeps each
+/// fact t407's overload-equal would state an overload member fact (Unjudged).
+#[test]
+fn a_top_overload_family_read_open_leaves_its_members_facts_to_t407() {
+    // c and e at T, and q of two arguments: the arities differ, so the test is not read.
+    let open = TOP_OVERLOAD.replace(
+        "  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]",
+        "  axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]
+  symbol q{}(SortT{}) : SortT{} [functional{}(), injective{}()]
+  axiom{R} \\top{R}() [symbol-overload{}(q{}(), c{}())]
+  axiom{} \\not{SortT{}}(\\and{SortT{}}(q{}(X:SortT{}), c{}())) []
+  axiom{} \\not{SortT{}}(\\and{SortT{}}(q{}(X:SortT{}), e{}())) []",
+    );
+    let reading = reading(&open);
+    assert_eq!(reading.stated_by_t407, 0);
+    let reasons: Vec<_> = clauses(&reading.unjudged)
+        .into_iter()
+        .filter(|(_, clause, symbols)| {
+            matches!(clause, Clause::OverloadMemberFact(_)) && !symbols.contains(&"q".to_owned())
+        })
+        .collect();
     assert_eq!(
-        clauses(&reasons),
+        reasons,
         vec![
             (
                 Some(4),
@@ -487,9 +568,8 @@ fn a_top_overload_axiom_is_read_and_leaves_its_members_facts_to_t407() {
 
 /// Where the text writes every fact the members' steps rely on, the `\top` overload axiom leaves
 /// none to a reading: inside under every reading of kk:t407-overload-uncovered, since a written
-/// sentence holds under each. (No subsort here: the reader of written facts reads no F2 sentence
-/// at an injection, which is applied at sort arguments, so a member's apartness from an injected
-/// subsort stays t407's point.)
+/// sentence holds under each. Unwritten, the fact is stated by t407's decided default at the
+/// closed family, so the text is inside too, by that default.
 #[test]
 fn a_top_overload_family_whose_facts_are_written_is_inside() {
     let body = "\
@@ -498,24 +578,17 @@ fn a_top_overload_family_whose_facts_are_written_is_inside() {
   axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, c{}())) []
   axiom{R} \\exists{R}(Val:SortS{}, \\equals{SortS{}, R}(Val:SortS{}, e{}())) []
   axiom{R} \\top{R}() [symbol-overload{}(c{}(), e{}())]";
-    let Verdict::Unjudged(reasons) = verdict(body) else {
-        panic!("unjudged");
-    };
-    assert_eq!(
-        clauses(&reasons),
-        vec![(
-            Some(1),
-            Clause::OverloadMemberFact(Fact::Apart),
-            names(&["c", "e"])
-        )]
-    );
+    assert_eq!(verdict(body), Verdict::Inside);
+    assert_eq!(reading(body).stated_by_t407, 1);
     let written =
         format!("{body}\n  axiom{{}} \\not{{SortS{{}}}}(\\and{{SortS{{}}}}(c{{}}(), e{{}}())) []");
     assert_eq!(verdict(&written), Verdict::Inside);
+    assert_eq!(reading(&written).stated_by_t407, 0);
 }
 
 /// A member with arguments: its one way, unwritten, is t407's point too, with or without
-/// `constructor{}()`; written, the member is inside.
+/// `constructor{}()`: overload-equal states it at a closed family ("each member injective at
+/// every argument"), here f and g at one tuple; written, it holds under every reading.
 #[test]
 fn a_top_overload_members_one_way_is_t407s_point() {
     let body = "\
@@ -523,24 +596,8 @@ fn a_top_overload_members_one_way_is_t407s_point() {
   symbol g{}(SortS{}) : SortS{} [functional{}()]
   axiom{R} \\top{R}() [symbol-overload{}(f{}(), g{}())]
   axiom{} \\not{SortS{}}(\\and{SortS{}}(f{}(X:SortS{}), g{}(Y:SortS{}))) []";
-    let Verdict::Unjudged(reasons) = verdict(body) else {
-        panic!("unjudged");
-    };
-    assert_eq!(
-        clauses(&reasons),
-        vec![
-            (
-                Some(1),
-                Clause::OverloadMemberFact(Fact::OneWay),
-                names(&["f"])
-            ),
-            (
-                Some(2),
-                Clause::OverloadMemberFact(Fact::OneWay),
-                names(&["g"])
-            ),
-        ]
-    );
+    assert_eq!(verdict(body), Verdict::Inside);
+    assert_eq!(reading(body).stated_by_t407, 2);
     let written = format!(
         "{body}
   axiom{{}} \\implies{{SortS{{}}}}(\\and{{SortS{{}}}}(f{{}}(X:SortS{{}}), f{{}}(Y:SortS{{}})), f{{}}(\\and{{SortS{{}}}}(X:SortS{{}}, Y:SortS{{}}))) []
@@ -591,31 +648,15 @@ fn a_top_member_beside_an_unmarked_symbol_and_a_renamed_equation_beside_f2_are_o
 }
 
 /// An equation member without `constructor{}()` (kompile's anywhere overloading symbol) beside a
-/// marked constructor of its sort outside the family: t407's overload-equal states them apart, so
-/// unwritten it is an overload member fact (k-rust-a8, 2026-12-12), not unstated; beside an
+/// marked constructor of its sort outside the family: t407's overload-equal states them apart, at
+/// the closed family f and g form (one tuple), so the text is inside by that default; beside an
 /// unmarked non-member, no reading states it.
 #[test]
 fn an_unmarked_equation_member_beside_a_marked_constructor_is_t407s_point() {
     let body =
         format!("{OVERLOAD}\n  symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]");
-    let Verdict::Unjudged(reasons) = verdict(&body) else {
-        panic!("unjudged");
-    };
-    assert_eq!(
-        clauses(&reasons),
-        vec![
-            (
-                Some(1),
-                Clause::OverloadMemberFact(Fact::Apart),
-                names(&["f", "c"])
-            ),
-            (
-                Some(2),
-                Clause::OverloadMemberFact(Fact::Apart),
-                names(&["g", "c"])
-            ),
-        ]
-    );
+    assert_eq!(verdict(&body), Verdict::Inside);
+    assert_eq!(reading(&body).stated_by_t407, 2);
     let unmarked = format!("{OVERLOAD}\n  symbol d{{}}() : SortS{{}} [functional{{}}()]");
     let Verdict::Outside(reasons) = verdict(&unmarked) else {
         panic!("outside");
@@ -634,6 +675,180 @@ fn an_unmarked_equation_member_beside_a_marked_constructor_is_t407s_point() {
                 names(&["g", "d"])
             ),
         ]
+    );
+}
+
+/// A text of result sort `SortS{}` with the argument sorts `sorts`, the written subsort pairs
+/// `subsorts` (sub, sup), the members `members` (name, argument sorts), each marked
+/// `constructor{}()` and `functional{}()`, and a `\top` overload axiom for each pair of `pairs`.
+fn closure_text(
+    sorts: &[&str],
+    subsorts: &[(&str, &str)],
+    members: &[(&str, &[&str])],
+    pairs: &[(&str, &str)],
+) -> String {
+    let mut text = String::from("  symbol inj{From, To}(From) : To [sortInjection{}()]\n");
+    for sort in sorts {
+        text.push_str(&format!("  sort {sort}{{}} []\n"));
+    }
+    for (sub, sup) in subsorts {
+        text.push_str(&format!(
+            "  axiom{{R}} \\exists{{R}}(V:{sup}{{}}, \\equals{{{sup}{{}}, R}}(V:{sup}{{}}, inj{{{sub}{{}}, {sup}{{}}}}(X:{sub}{{}}))) [subsort{{{sub}{{}}, {sup}{{}}}}()]\n"
+        ));
+    }
+    for (name, arguments) in members {
+        let arguments: Vec<String> = arguments.iter().map(|sort| format!("{sort}{{}}")).collect();
+        text.push_str(&format!(
+            "  symbol {name}{{}}({}) : SortS{{}} [constructor{{}}(), functional{{}}()]\n",
+            arguments.join(", ")
+        ));
+    }
+    for (f, g) in pairs {
+        text.push_str(&format!(
+            "  axiom{{R}} \\top{{R}}() [symbol-overload{{}}({f}{{}}(), {g}{{}}())]\n"
+        ));
+    }
+    text
+}
+
+/// The overload member facts of `body`'s reading, as (clause, symbols).
+fn member_facts(body: &str) -> Vec<(Clause, Vec<String>)> {
+    clauses(&reading(body).unjudged)
+        .into_iter()
+        .filter(|(_, clause, _)| matches!(clause, Clause::OverloadMemberFact(_)))
+        .map(|(_, clause, symbols)| (clause, symbols))
+        .collect()
+}
+
+/// kk:t407-overload-uncovered's closure test ([default] reason, policy meet-closed-family), on
+/// sorts alone: every two members' sort tuples meet, position by position, at a member's tuple.
+/// The entry's own example, Q(E, E), L(I, E) and R(E, I) with no member at (I, I), is not closed:
+/// L(i, inj(j)) and R(inj(i), j) are both Q(inj(i), inj(j)), so overload-equal-covered-only, which
+/// states nothing, is the pick, and the members' facts stay overload member facts. With M at
+/// (I, I) it is closed, and overload-equal states every member one way and apart.
+#[test]
+fn t407s_closure_test_reads_the_entrys_example() {
+    let open = closure_text(
+        &["SortE", "SortI"],
+        &[("SortI", "SortE")],
+        &[
+            ("Q", &["SortE", "SortE"]),
+            ("L", &["SortI", "SortE"]),
+            ("R", &["SortE", "SortI"]),
+        ],
+        &[("Q", "L"), ("Q", "R")],
+    );
+    let facts = member_facts(&open);
+    assert!(
+        facts.contains(&(Clause::OverloadMemberFact(Fact::Apart), names(&["L", "R"]))),
+        "{facts:?}"
+    );
+    assert!(
+        facts.contains(&(Clause::OverloadMemberFact(Fact::OneWay), names(&["Q"]))),
+        "{facts:?}"
+    );
+    assert_eq!(reading(&open).stated_by_t407, 0);
+    let closed = closure_text(
+        &["SortE", "SortI"],
+        &[("SortI", "SortE")],
+        &[
+            ("Q", &["SortE", "SortE"]),
+            ("L", &["SortI", "SortE"]),
+            ("R", &["SortE", "SortI"]),
+            ("M", &["SortI", "SortI"]),
+        ],
+        &[("Q", "L"), ("Q", "R"), ("L", "M"), ("R", "M")],
+    );
+    assert_eq!(member_facts(&closed), vec![]);
+    assert_eq!(verdict(&closed), Verdict::Inside);
+    // Four one ways and the six pairs of four members.
+    assert_eq!(reading(&closed).stated_by_t407, 10);
+}
+
+/// Incomparable argument sorts with no common lower sort meet nowhere (kk:t401-inj-ctor-distinct
+/// (2)): the pair needs no member, and the family is closed. With a common lower sort the entry
+/// does not say what their meet is (c4925's shape, V and W over U, a member at U): the test is
+/// not read, and the facts stay overload member facts.
+#[test]
+fn t407s_closure_test_at_incomparable_sorts() {
+    let disjoint = closure_text(
+        &["SortE", "SortI", "SortK"],
+        &[("SortI", "SortE"), ("SortK", "SortE")],
+        &[("Q", &["SortE"]), ("P", &["SortI"]), ("N", &["SortK"])],
+        &[("Q", "P"), ("Q", "N")],
+    );
+    assert_eq!(member_facts(&disjoint), vec![]);
+    assert_eq!(verdict(&disjoint), Verdict::Inside);
+    let common_lower = closure_text(
+        &["SortE", "SortV", "SortW", "SortU"],
+        &[
+            ("SortV", "SortE"),
+            ("SortW", "SortE"),
+            ("SortU", "SortV"),
+            ("SortU", "SortW"),
+            ("SortU", "SortE"),
+        ],
+        &[
+            ("Q", &["SortE"]),
+            ("L", &["SortV"]),
+            ("R", &["SortW"]),
+            ("M", &["SortU"]),
+        ],
+        &[("Q", "L"), ("Q", "R"), ("Q", "M"), ("L", "M"), ("R", "M")],
+    );
+    let facts = member_facts(&common_lower);
+    assert!(
+        facts.contains(&(Clause::OverloadMemberFact(Fact::Apart), names(&["L", "R"]))),
+        "{facts:?}"
+    );
+    assert_eq!(reading(&common_lower).stated_by_t407, 0);
+}
+
+/// Members of two families, each closed: overload-equal states a member apart from the members of
+/// its own family and from the constructors outside every family, not from another family's
+/// members, so that pair stays an overload member fact. A family an unread overload axiom names is
+/// not read as closed.
+#[test]
+fn t407s_default_states_nothing_across_families() {
+    let two = closure_text(
+        &[],
+        &[],
+        &[("c1", &[]), ("c2", &[]), ("d1", &[]), ("d2", &[])],
+        &[("c1", "c2"), ("d1", "d2")],
+    );
+    let facts = member_facts(&two);
+    assert_eq!(facts.len(), 4, "{facts:?}");
+    assert!(
+        facts
+            .iter()
+            .all(|(_, symbols)| symbols[0].starts_with('c') && symbols[1].starts_with('d')),
+        "{facts:?}"
+    );
+    assert_eq!(reading(&two).stated_by_t407, 2);
+    let unread = format!(
+        "{}  axiom{{R}} \\top{{R}}() [symbol-overload{{}}(c1{{}}(), c2{{SortS{{}}}}())]\n",
+        closure_text(&[], &[], &[("c1", &[]), ("c2", &[])], &[("c1", "c2")])
+    );
+    assert_eq!(reading(&unread).stated_by_t407, 0);
+}
+
+/// A member a written equation equates with another pattern (beside its overload equations) may
+/// disagree with what overload-equal states of it, which the checker does not read: its family is
+/// not read as closed, and the facts stay overload member facts (c4958's shape).
+#[test]
+fn a_family_with_an_equated_member_is_not_read_as_closed() {
+    let text = closure_text(&[], &[], &[("c1", &[]), ("c2", &[])], &[("c1", "c2")]);
+    assert_eq!(reading(&text).stated_by_t407, 1);
+    let equated = format!("{text}  axiom{{R}} \\equals{{SortS{{}}, R}}(c1{{}}(), c2{{}}()) []\n");
+    let reading = reading(&equated);
+    assert_eq!(reading.stated_by_t407, 0);
+    assert!(
+        reading
+            .unjudged
+            .iter()
+            .any(|reason| reason.clause == Clause::OverloadMemberFact(Fact::Apart)),
+        "{:?}",
+        reading.unjudged
     );
 }
 

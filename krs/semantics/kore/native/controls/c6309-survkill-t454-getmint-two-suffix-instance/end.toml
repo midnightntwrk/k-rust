@@ -31,4 +31,4 @@ gives getMInt{SortW} the reading-(a) value, a T3 defect against this open end.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]

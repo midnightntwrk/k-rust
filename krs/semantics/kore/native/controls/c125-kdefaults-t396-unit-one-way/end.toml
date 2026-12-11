@@ -136,7 +136,7 @@ readings of t400 (above), so that t400 bears is shown at the decided t396 readin
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
 nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]

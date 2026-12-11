@@ -48,3 +48,7 @@ open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 [default_end]
 finals = ['''top{}(s{}(key{}()))''']
 defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
+
+[[count_release]]
+rule = '''\rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}())'''
+reason = "The argument's \"The point.\" paragraph: g's written one way and settled t401 (2) keep s(key) apart from every p-term under every reading, so r never applies where a model is left, and \"The strict end.\": under either distinct the text has no model. fin is in no final of any model; its count parts nothing (K151's joint-bearing ruling)."
