@@ -281,9 +281,10 @@ Usage:
   krs kink fuzz    --package P --definition D [--corpus DIR] [--templates PATH] --template ID
                    (--kill MUTATION | --matched RULE | --fired RULE | --refuted RULE
                    | --cover ITEM | --pattern ID) [kink-flow's fuzz options] [--locked]
-  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock FILE]
-                   [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations
-                   PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]
+  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--program ID]...
+                   [--programs-from FILE] [--lock FILE] [--jobs N|auto [--memory-reserve GIB]]
+                   [--progress] [--cache DIR] [--explain [--mutations PATH]] [--summary DOCUMENT]
+                   [--fill] [--output json|text|verdicts] [--locked]
   krs kink prune   --package P --definition D [--corpus DIR] [--mutations PATH] [--patterns PATH]
                    [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR]
                    [--output json|text] [--locked]
@@ -388,7 +389,7 @@ file unwritten and exits 1 when the run would change its section. coverage keeps
 rewrites it after a run with the manifest's own settings (not under --tier 1 or --depth);
 under --locked such a run leaves it unwritten and exits 1 when it would change it. compare
 keeps the [compare] section (--lock FILE names another), rewritten after a run of every
-implementation (not under --only); under --locked it is left unwritten, a verdict that differs
+implementation and every program (not under --only, --program or --programs-from); under --locked it is left unwritten, a verdict that differs
 from its row exits 1, and a run of an implementation that gave no answer (it failed, or its
 time_ms cancelled it) leaves its rows as recorded, not decided on this host (3). An
 implementation that declares identity has its answers cached in .kink-flow/: the same binary,
@@ -460,10 +461,10 @@ build tooling krs --help does not list), --corpus and --locked are krs's, before
 the verb, and so are the list flags of the Usage lines that name a kink-flow operand (run
 --mutations, query --patterns, fuzz --templates); every other option is the kink-flow
 verb's own. krs kink VERB --help lists the verb's options, kink-flow's included. A usage
-error prints its message, the verb's usage line and where its options are listed. Every
-command that builds the package builds it in process, so krs kink takes no --no-reuse; an
-observer's or a patterns package's definition is restored from its record as a run's is,
-unless KRS_NO_REUSE=1.
+error prints its message, the verb's usage line and where its options are listed. Commands that
+build the package reuse the cached Definition IR (`krs-definition.bin`) when unchanged unless
+`--no-reuse` or `KRS_NO_REUSE=1` is given; an observer's or a patterns package's definition is
+restored from its record as a run's is, unless `KRS_NO_REUSE=1`.
 ";
 
 /// Each verb of `krs kink` with its usage line, as [`KINK_USAGE`] lists it.
@@ -481,8 +482,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "coverage",
         "krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N] \
-         [--verify] [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
-         [--progress] [--cache DIR] [--output json|text|verdicts] [--locked]",
+         [--parser-productions] [--only ID]... [--try SPEC]... [--verify] [--lock FILE] \
+         [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
+         [--output json|summary-json|text|verdicts] [--locked]",
     ),
     (
         "run",
@@ -510,9 +512,10 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     ),
     (
         "compare",
-        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock \
-         FILE] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations \
-         PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]",
+        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--program \
+         ID]... [--programs-from FILE] [--lock FILE] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--explain [--mutations PATH]] [--summary DOCUMENT] [--fill] \
+         [--output json|text|verdicts] [--locked]",
     ),
     (
         "prune",
@@ -2579,13 +2582,7 @@ fn parse_kink_verb(
             continue;
         }
         match name.as_str() {
-            "--no-reuse" => {
-                return Err(kink(
-                    "--no-reuse does not apply to krs kink: every command that builds the \
-                     package builds it in process, and reuses no earlier build"
-                        .into(),
-                ));
-            }
+            "--no-reuse" if inline.is_none() => options.no_reuse = true,
             "--locked" if inline.is_none() => locked = true,
             "--check" if inline.is_none() && verb.as_deref() == Some("emit") => check = true,
             _ if verb.is_none() => {
@@ -2688,6 +2685,13 @@ fn kink_request(
                     .into(),
             ));
         }
+        if options.no_reuse && verb == kink_flow::Verb::Report {
+            return Err(kink(
+                "--no-reuse does not apply to report, which builds nothing and only prints the \
+                 stored run"
+                    .into(),
+            ));
+        }
         // An option the verb does not take is the first thing wrong with the command line, before
         // a missing selection: kink-flow's parser would refuse it only after the package is
         // read.
@@ -2743,6 +2747,7 @@ fn kink_request(
             message_format: options.message_format.unwrap_or_default(),
             corpus,
             locked,
+            no_reuse: options.no_reuse,
             verb,
         }),
         options.measure,
@@ -3224,7 +3229,7 @@ mod tests {
                     "--definition",
                     "d",
                 ][..],
-                "every command that builds the package",
+                "--no-reuse does not apply to report",
             ),
             (
                 &["kink", "run", "--definition", "d"][..],

@@ -43,12 +43,6 @@ answer = "h has at most one value at every argument; f and g carry no function a
 consequence = "A text must write the function attribute exactly as function{}() for its convention to apply."
 value = "not-a-value"
 
-[default]
-parameter = "function-attribute-with-arguments"
-reading = "by-name"
-decided_by = "KCore"
-reason = '''A KORE attribute is a pattern whose head names the hint and whose arguments parameterize it: hook{}("INT.add") is the hook attribute with its operation, and priority{}("50") the priority attribute with its number. KORE leaves what each attribute means to the implementation (kore-syntax.md:223-228), and K gives function one meaning with no parameter: "at most one return value" (manual:540-544). So an argument or sort parameter written to function parameterizes nothing, and what the writer stated by the head function is still that the symbol is a partial function. by-name keeps that statement: f and g have at most one value at every argument, as h has (kk:t811-function-attribute-arguments (3)). exact-pattern would drop the whole statement over a decoration that means nothing, leaving f with unbounded values although its writer declared it a function. The convention that gives function{}() its meaning (kk:t244-eq-many-valued-no-functional) names the attribute as K's frontend means it, by its name. kompile writes only function{}(), so the point arises only in KORE written by hand or by another generator, where the head is the writer's evident intent. The booster and LLVM read the attribute by its name, as evidence only.'''
-
 [[note]]
 implementation = "haskell"
 text = '''Source read (haskell-backend, the copy of release 0.1.155). The kore engine parses function as a Boolean attribute (kore/src/Kore/Attribute/Function.hs: parseBoolAttribute functionId), which requires zero sort parameters and zero arguments (kore/src/Kore/Attribute/Parser.hs:202-267, getZeroParams and getZeroArguments: "expected zero parameters" / "expected zero arguments"), so it refuses a definition that writes function{}("x") or function{SortA{}}(). The booster reads the attribute by its name alone (booster/library/Booster/Definition/Attributes/Reader.hs:163, 292-295, the operator .! tests getAttribute name), so it reads both as function, the reading by-name. The two engines of one backend disagree. Not measured.'''
@@ -60,6 +54,12 @@ text = "Source read (llvm-backend 0.1.140, the pin of K 7.1.337): attributes are
 [[note]]
 implementation = "kompile"
 text = "kompile writes the function attribute of a K production as function{}(), with no sort parameter and no argument (every kompiled text of this catalogue). Whether some K text makes it write one with an argument was not read."
+
+[default]
+parameter = "function-attribute-with-arguments"
+reading = "by-name"
+decided_by = "KCore"
+reason = '''A KORE attribute is a pattern whose head names the hint and whose arguments parameterize it: hook{}("INT.add") is the hook attribute with its operation, and priority{}("50") the priority attribute with its number. KORE leaves what each attribute means to the implementation (kore-syntax.md:223-228), and K gives function one meaning with no parameter: "at most one return value" (manual:540-544). So an argument or sort parameter written to function parameterizes nothing, and what the writer stated by the head function is still that the symbol is a partial function. by-name keeps that statement: f and g have at most one value at every argument, as h has (kk:t811-function-attribute-arguments (3)). exact-pattern would drop the whole statement over a decoration that means nothing, leaving f with unbounded values although its writer declared it a function. The convention that gives function{}() its meaning (kk:t244-eq-many-valued-no-functional) names the attribute as K's frontend means it, by its name. kompile writes only function{}(), so the point arises only in KORE written by hand or by another generator, where the head is the writer's evident intent. The booster and LLVM read the attribute by its name, as evidence only.'''
 
 [rules]
 attribute = ["function"]

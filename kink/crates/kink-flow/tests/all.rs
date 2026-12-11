@@ -102,6 +102,10 @@ mod memo;
 mod modality;
 #[path = "all/mutation.rs"]
 mod mutation;
+#[path = "all/mutation_identity.rs"]
+mod mutation_identity;
+#[path = "all/mutation_insert.rs"]
+mod mutation_insert;
 #[path = "all/observation.rs"]
 mod observation;
 #[path = "all/observation_list_cell.rs"]

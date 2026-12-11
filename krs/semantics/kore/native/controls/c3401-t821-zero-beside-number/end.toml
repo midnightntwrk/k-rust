@@ -27,10 +27,12 @@ kk:t290-float-literal-neg-zero (t821 (5)); but which datum that is, and so how i
 point: under its rest (mutation t290-rest-taken) 0.0f and -0.0f name zeros the text does not name. So
 the strict end is open on kk:t290-float-literal-neg-zero, and {c(0.0f, -0.0f)} is the default end,
 under t290's decided written-sign (row float-zero-literal-sign).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t290-float-literal-neg-zero"
+open = ["kk:t290-float-literal-neg-zero"]
 
 [default_end]
 defaults = { float-zero-literal-sign = "written-sign" }

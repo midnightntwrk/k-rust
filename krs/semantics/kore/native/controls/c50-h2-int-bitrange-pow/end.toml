@@ -58,8 +58,4 @@ settled entries' and need none. No other unsettled entry bears.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['''Lblc{}(\dv{SortN{}}("2"), \dv{SortN{}}("-2"), \dv{SortN{}}("-8"), \dv{SortN{}}("100000000000000000000"))''']

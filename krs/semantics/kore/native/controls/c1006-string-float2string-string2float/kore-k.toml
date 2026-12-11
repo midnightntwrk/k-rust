@@ -27,6 +27,8 @@
 #   {c1(1.5p53x11, 1.0p24x8)}, settled.
 #   What this control tells. The round trip at two formats (a Float2String that drops the suffix gives
 #   c1(1.5, 1.0) or none), and String2Float off the syntax: a mutant giving "abc" a value adds a c2 final.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1006-string-float2string-string2float.kore" }

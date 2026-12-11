@@ -25,6 +25,8 @@
 #   What this control tells. t184-rest-taken (the application left a residual) gives
 #   {c(fch("ab", "b", -1))}; t184-no-value-taken gives go no successor under t03's decided
 #   applied-blocks, {}. Neither is {c(1)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c268-strslice-findchar-neg.kore" }

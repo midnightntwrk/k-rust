@@ -10,8 +10,10 @@ with function{}() and hook{}("INT.add") and no total{}() (:11). go and done each
 (:13, :14), not one element (:16); the one rewrite axiom is go => done (:18), and no sentence applies
 plus. The start is go.
 The theory. plus is kk:t207-hook-result-sort (7)'s point, as at c4462. Under its decided
-hook-carries, plus is INT.add's graph at (L, N) : N, which holds no pair at an element of L (no
-integer), so plus has no value at those arguments. No sentence gives plus a value there:
+hook-carries, INT.add's description is carried to the declared sorts' elements (DEEPREVIEW Q21 (c),
+bccb1b0632), and it names no value at an element of L (no integer) and states no absence there (as
+c4462's argument reads it since ENTRIES5, 2026-12-11; before, this argument read the struck registry
+sentence that the graph holds no pair there). No sentence gives plus a value there:
 function{}() states at most one (the upper bound, as kk:t465-total-with-function reads it), and
 with no total{}() t465's lower bound does not bear; no one-value sentence of plus is
 written. An interpretation in which plus denotes the empty set at each argument with an element of L
@@ -20,9 +22,10 @@ plus is an ordinary function, its value at each argument one element or none) al
 The steps. go steps to done (kk:t02-step-successors's conventions), which has no successor
 (kk:t06-final-configuration). go's right side always has a value, so kk:t03-applied-rule-blocks
 does not part the end. No reading of t207 changes the end, so it is strict: {done}.
-What this control tells. The whole-text check of rule t465-hook-no-value-no-model asks total{}()
-beside function{}(): without the at-least-one there is no clash with the graph's no value, and a
-check that read the hook at a failing signature alone, as a no model, would answer one here.
+What this control tells. A check that read the hook at a failing signature alone as a no model would
+answer one here. Until P3CUT2 kore.k's whole-text rule t465-hook-no-value-no-model asked total{}()
+beside function{}() before reading the hook's no value as a clash; that rule is retired, and since
+DEEPREVIEW Q21 (c) no entry states the no value it read (c4462's argument).
 '''
 
 [[end]]

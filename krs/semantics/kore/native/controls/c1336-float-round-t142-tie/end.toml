@@ -44,10 +44,12 @@ c(1.00000011920928955078125 at p24x8); under rest (t142-rest-taken) the applicat
 residual. down agrees with nearest-even here, so this control does not tell them apart; c1335 does.
 Its reference legs record what the Haskell and LLVM backends give at a tie of roundFloat. A backend
 that gives 1 + 2^-23 rounds ties away from even, or up, not as the decision.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t142-float-inexact-rounding"
+open = ["kk:t142-float-inexact-rounding"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("1.0p24x8"))']

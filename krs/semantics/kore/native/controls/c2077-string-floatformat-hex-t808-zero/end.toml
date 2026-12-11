@@ -33,10 +33,12 @@ t472-floatformat-negative-sign (native/kore.k, FLOATREST, fFmtHexAt, KDFLOATFMT)
 What this control tells. t472-zero-sign-negative-value-taken ends in c("0x0p+0", "0X0P+0"). A kore.k
 that leaves a zero unread under a and A answers KK-WAVE0-S2-FLOAT-POINT-UNREAD; one that reads a zero as
 t797's rest, the unnamed applications.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t472-floatformat-mpfr-precision"
+open = ["kk:t472-floatformat-mpfr-precision"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("0x0p+0"), \dv{SortT{}}("-0X0P+0"))']

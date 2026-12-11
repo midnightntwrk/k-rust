@@ -86,12 +86,6 @@ source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
-[default]
-parameter = "float-root-zero-sign"
-reading = "operand-sign"
-decided_by = "KCore"
-reason = "The root of 0 is 0, so the question at rootFloat(\u00b10.0, N), N >= 1, is only which zero (kk:t819-float-root-off-domain). A zero's sign says on which side of 0 it stands: the literals write it (row float-zero-literal-sign), --Float flips it (row float-neg-zero), and the zero rows of the other operations keep it (rows float-zero-product-sign, float-round-zero-sign). At odd N the root is an odd, increasing function of the reals, so a number just below 0 has its root just below 0. operand-sign keeps that side: rootFloat(-0.0, 3) is -0.0, and 1.0 /Float rootFloat(-0.0, 3) is the infinity 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would give the positive zero there, and so turn the side of a zero over at an operation that keeps every other number's side. At even N no real number below 0 has a root, so the side gives nothing of its own. operand-sign then keeps the one rule, that a root of a zero is that zero, and agrees with IEEE 754's squareRoot, whose root of -0 is -0 (sqrtFloat(-0.0), as the entry's reading names it). IEEE 754's rootn gives +0 at an even N; that is the one place the default parts from a recommendation of that standard, which FLOAT names only generically (kk:t140-float-ieee-references, settled). Neither backend is measured."
-
 [[reading]]
 name = "operand-sign"
 statement = "Of rootFloat at a zero operand and N >= 1 only. The root of a zero is the operand itself: a datum of the operand's format whose value, 0, is its own Nth root, with the side of 0 the operand stands on, which the literals 0.0 and -0.0 write and the sentence of --Float sets (domains.md:1552-1554). So the result is the zero of the operand's sign, at every N >= 1. The other points of the entry are as its reason states them."
@@ -117,3 +111,9 @@ text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md recor
 [[note]]
 implementation = "haskell"
 text = "Unmeasured: crates/k-rust/tests/fixtures/reference/hooks/README.md records no probe of rootFloat or sqrtFloat."
+
+[default]
+parameter = "float-root-zero-sign"
+reading = "operand-sign"
+decided_by = "KCore"
+reason = "The root of 0 is 0, so the question at rootFloat(\u00b10.0, N), N >= 1, is only which zero (kk:t819-float-root-off-domain). A zero's sign says on which side of 0 it stands: the literals write it (row float-zero-literal-sign), --Float flips it (row float-neg-zero), and the zero rows of the other operations keep it (rows float-zero-product-sign, float-round-zero-sign). At odd N the root is an odd, increasing function of the reals, so a number just below 0 has its root just below 0. operand-sign keeps that side: rootFloat(-0.0, 3) is -0.0, and 1.0 /Float rootFloat(-0.0, 3) is the infinity 1.0 /Float -0.0 is (row float-zero-divisor). exact-value-sign would give the positive zero there, and so turn the side of a zero over at an operation that keeps every other number's side. At even N no real number below 0 has a root, so the side gives nothing of its own. operand-sign then keeps the one rule, that a root of a zero is that zero, and agrees with IEEE 754's squareRoot, whose root of -0 is -0 (sqrtFloat(-0.0), as the entry's reading names it). IEEE 754's rootn gives +0 at an even N; that is the one place the default parts from a recommendation of that standard, which FLOAT names only generically (kk:t140-float-ieee-references, settled). Neither backend is measured."

@@ -26,10 +26,12 @@ What this control tells. ==Float is true at one zero twice and at the two zeros 
 zero twice the unnamed zero of the two-zeros point writes max(-0.0, -0.0) and min(0.0f, 0.0f) as
 unnamed applications (mutation t814-one-zero-twice-unnamed-taken). The converse, the two zeros read as
 one datum by ==Float (mutation t814-zero-sign-by-value-taken), is c1562's to tell.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t290-float-literal-neg-zero"
+open = ["kk:t290-float-literal-neg-zero"]
 
 [default_end]
 defaults = { float-zero-literal-sign = "written-sign" }

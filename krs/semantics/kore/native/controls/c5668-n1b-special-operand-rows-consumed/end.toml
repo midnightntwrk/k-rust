@@ -45,10 +45,12 @@ What this control tells. t844-nan-no-value-taken, t847-nan-no-value-taken and
 t848-nan-no-value-taken each give go no successor, {}; t848-log-infinity-rest-taken gives d under
 \ceil(lg(Infinity)). Each is another end. The end holds no application, so a residual of unknown
 definedness is told from the default (the c5655 pattern).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t844-float-root-special-operands", "kk:t847-float-round-special-operands", "kk:t848-float-log-tan-asin-acos-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t844-float-root-special-operands", "kk:t847-float-round-special-operands", "kk:t848-float-log-tan-asin-acos-special-operands"]
 
 [default_end]
 finals = ['Lbld{}()']

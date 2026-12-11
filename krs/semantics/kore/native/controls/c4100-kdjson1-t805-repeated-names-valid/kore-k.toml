@@ -38,6 +38,8 @@
 #   and ends {d}, as does a reader that gives String2JSON no value at any string (the mutation
 #   t475-string2json-every-string-invalid-taken). A reader that names a term (the measured backend's
 #   object with both members, t805's llvm note) ends with c of that term.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4100-kdjson1-t805-repeated-names-valid.kore" }

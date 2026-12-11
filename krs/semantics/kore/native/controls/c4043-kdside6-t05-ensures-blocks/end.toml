@@ -65,12 +65,7 @@ not about injectivity, so the sentence its argument assumed is written, and the 
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblb{}(\dv{SortN{}}("1"))']
-
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ['Lblb{}(\dv{SortN{}}("1"))']

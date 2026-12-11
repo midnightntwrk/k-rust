@@ -34,6 +34,8 @@
 #   unread and every symbol they apply, ite and not among them, answers its ticket: the interim
 #   KK-WAVE0-S2-HOOK-EQ at the start's ite, against this end (measured: kore.k before ITEINST2, main
 #   23ddcadb00, answers that ticket).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1283-iteinst-kequal-equations-at-instance.kore" }

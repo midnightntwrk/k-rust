@@ -32,10 +32,12 @@ reaches d.
 What this control tells. A reader that answers the format's ticket at every operand there (the
 reading before N1B at an infinity) gives no end; a residual of unknown definedness gives d under the
 application's \ceil, apart from {d}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t847-float-round-special-operands", "kk:t03-applied-rule-blocks"]
+open = ["kk:t03-applied-rule-blocks", "kk:t847-float-round-special-operands"]
 
 [default_end]
 finals = ['Lbld{}()']

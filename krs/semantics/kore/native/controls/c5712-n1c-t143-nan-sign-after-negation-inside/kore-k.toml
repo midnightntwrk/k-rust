@@ -44,6 +44,8 @@
 #   open set. The [default_end] is {c(true, sign(neg(NaNp53x11)))}, under the registry's decided readings
 #   (rows float-neg-nan, neg-nan; float-nan-sign-after-negation, rest; constructor-term-value-count,
 #   one-value).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5712-n1c-t143-nan-sign-after-negation-inside.kore" }

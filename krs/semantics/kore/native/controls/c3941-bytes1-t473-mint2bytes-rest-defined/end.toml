@@ -58,8 +58,4 @@ default (a8's existence ruling as worded at 2026-12-01 23:50); HOURSLAND2 follow
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lbld{}()']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

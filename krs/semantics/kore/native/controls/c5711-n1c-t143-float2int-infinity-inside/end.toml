@@ -34,6 +34,8 @@ float-to-int-non-finite's decision: under its departing column no-value (mutatio
 t143-float2int-non-finite-no-value-taken) f2i(-Infinity) has no value while its functional axiom
 states one, so the text has no model. The [default_end] is {c(f2i(-Infinityp53x11))}, under the
 registry's decided readings (rows float-neg-infinity, neg-infinity; float-to-int-non-finite, rest).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

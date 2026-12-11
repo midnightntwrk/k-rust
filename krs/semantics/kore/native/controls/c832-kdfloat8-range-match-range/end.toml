@@ -32,10 +32,12 @@ binary32's precision (measured at 2^128; these two literals are unmeasured), whi
 (mutation t90-out-of-range-finite-outside-format-taken: no step from d(1.0e39f), the end
 {d(1.0e39f)}); the reading rest (mutation t90-out-of-range-literal-rest-taken) answers
 KK-WAVE0-S2-FLOAT-RANGE.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ["Lble{}()"]

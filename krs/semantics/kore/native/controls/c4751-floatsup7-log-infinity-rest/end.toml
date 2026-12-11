@@ -47,8 +47,8 @@ c5667-n1b-declaration-silences-consumed.
 '''
 
 [[end]]
-open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t144-float-comparisons"]
+open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks", "kk:t144-float-comparisons"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-log-infinity = "infinity-limit", constructor-term-value-count = "one-value", float-infinity-token-order = "ends" }
+defaults = { float-log-infinity = "infinity-limit", float-infinity-token-order = "ends" }

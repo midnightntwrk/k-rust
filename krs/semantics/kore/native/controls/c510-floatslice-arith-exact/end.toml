@@ -45,8 +45,4 @@ apart.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblc{}(\dv{SortF{}}("3.75p53x11"), \dv{SortF{}}("-2.5p53x11"), \dv{SortF{}}("1.5p24x8"), \dv{SortF{}}("0.25p53x11"))']

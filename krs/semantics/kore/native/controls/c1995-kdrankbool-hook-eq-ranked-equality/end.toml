@@ -34,6 +34,8 @@ there under f's number too: it is one axiom (hbRankOf). hook-eq-equality-rank-bl
 reads that equality as written, f's number dropped: h's sentence is decided false at (true, false),
 and the run answers nomodel(kk:t340-hook-eq-values) where the text has a model. hook-eq-false-rank-
 blind, which drops the number everywhere, gives the same no model.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

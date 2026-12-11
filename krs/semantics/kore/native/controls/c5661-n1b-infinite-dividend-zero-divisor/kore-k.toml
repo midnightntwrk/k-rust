@@ -36,6 +36,8 @@
 #   What this control tells. t143-infinite-dividend-rest-taken (the residual) gives c of the two
 #   applications under their \ceil; t143-infinite-dividend-sign-dividend-taken (the dividend's sign kept,
 #   the divisor's zero read as no side) gives c(-Infinity, Infinity). Each is another end.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5661-n1b-infinite-dividend-zero-divisor.kore" }

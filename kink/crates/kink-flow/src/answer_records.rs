@@ -117,8 +117,11 @@ struct Directory {
 /// The record directories of the selected implementations that declare `answers`.
 pub(crate) struct Records {
     mode: RecordMode,
-    /// Every program of the flow, in corpus order.
+    /// Every program of the flow (or the selected subset), in corpus order.
     programs: Vec<String>,
+    /// True when the command runs a subset of the corpus's programs (`--program` /
+    /// `--programs-from`), so unselected programs' committed records must not be flagged stale.
+    partial_programs: bool,
     directories: BTreeMap<String, Directory>,
     written: Vec<Value>,
     missing: Vec<Value>,
@@ -157,12 +160,21 @@ impl Records {
         Self {
             mode,
             programs,
+            partial_programs: false,
             directories,
             written: Vec::new(),
             missing: Vec::new(),
             unwritten: Vec::new(),
             moved: Vec::new(),
         }
+    }
+
+    /// Mark whether this run covers only a subset of the corpus's programs: when `partial` is
+    /// true, `stale` is left `null` so unselected programs' committed records are never reported
+    /// stale.
+    pub(crate) const fn with_partial_programs(mut self, partial: bool) -> Self {
+        self.partial_programs = partial;
+        self
     }
 
     /// Name `implementation`'s backend calls memoized (`calls`), `identity` the digest of its
@@ -412,7 +424,7 @@ impl Records {
                     .map(move |program| json!({"implementation": implementation, "program": program}))
             })
             .collect::<Vec<_>>();
-        let stale = undecided.is_empty().then(|| {
+        let stale = (!self.partial_programs && undecided.is_empty()).then(|| {
             self.directories
                 .iter()
                 .flat_map(|(implementation, directory)| {

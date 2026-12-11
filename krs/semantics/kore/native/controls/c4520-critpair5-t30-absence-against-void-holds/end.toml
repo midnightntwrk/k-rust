@@ -46,6 +46,8 @@ What this control is for. It reaches the holds rule at both of its disjuncts, th
 its critical pairs with the fails rules, and states the answer there; it was written beside the
 holds rule's tautological guard (CRITPAIR5), which must leave this end unchanged. No mutant is
 recorded against it.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

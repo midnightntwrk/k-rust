@@ -22,6 +22,8 @@
 #   instance. The element of b is not in r's left side (a and b share no element, stated), so by the
 #   closure it has no successor and is final (kk:t06-final-configuration). The end is {Lblb{}()}, as at
 #   c1-t409-alone.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c36-h0b-priority-empty.kore" }

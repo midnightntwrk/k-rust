@@ -30,6 +30,8 @@
 #   What this control tells. A reader that took the requested module's own sentences alone would have
 #   no declaration of S, go or done, and the start would not be a pattern of its theory; one that read
 #   the imported axioms but not their rule would leave go final. Either leaves this end.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5640-n2gap-import-imported-rule.kore" }

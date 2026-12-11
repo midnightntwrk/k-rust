@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c652-setvar-lhs-negative.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -29,10 +30,14 @@
 #   union over the valuations is its set at @X = {}, where \not(@X) is \top; r is read as
 #   \and(a, \top) => b, the rule a => b, and the end is {b}. Before SINGLESA4 kore.k answered the
 #   construct ticket unsupported("KK-SETVAR-LHS") here, under an expectation waiver in
-#   native/FLOW.toml. Taken outside the step (t411's outside-step) r gives no step and a is
-#   final; read with @X as one element variable x, the left side a less x holds a's element at every x
+#   native/FLOW.toml. Taken outside the step (t411's outside-step) r is no rule of the step but still
+#   holds, so (i)'s required step stands, and the closure at SortS{}, formed over no rule, denies it: the
+#   text has no model under that reading (k-rust-a8's Q46, 2026-12-11); read with @X as one element variable x, the left side a less x holds a's element at every x
 #   other than a's and so gives the same {b}, which this control does not tell from the default.
 #   The end: {b}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+#   The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds no model where r is no rule of the step, as at c187-setvar-rule), joins the open set, as ENDCHECK converted c118 and c187.
 
 [inputs]
 DEF = { "$file" = "c652-setvar-lhs-negative.kore" }

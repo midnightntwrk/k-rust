@@ -22,6 +22,8 @@ injective and _5 is not _, so d(_5) and d(_) share no element; no axiom applies 
 What this control tells. A reading under which tokens of different texts may be one KVar (_5
 matching _) makes e a final, {e} or {d(_5), e}; one under which the token x denotes no element gives
 go no successor.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

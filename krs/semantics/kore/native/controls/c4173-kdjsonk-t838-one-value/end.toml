@@ -20,6 +20,8 @@ The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), ea
 (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
 What this control tells. A reader that takes a text's first value and leaves what follows unread (the
 mutation t838-2-one-value-prefix-taken) gives s2j(W) a value and ends {c(s2j(V)), c(s2j(W)), d}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

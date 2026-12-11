@@ -41,6 +41,8 @@
 #   What this control tells. Its reference legs record what the Haskell and LLVM backends give at
 #   minValueFloat(53, -1). A backend that gives some Float there takes some-value or rest, not the
 #   decision.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1330-float-minvalue-t442-negative-field.kore" }

@@ -30,6 +30,8 @@
 #   one (mutation t296-undescribed-none-unread), gives b2m(1) no value and go no successor under
 #   applied-blocks, {}. kore.k today reads MINT.bytes2MInt as HOOK-UNDESCRIBED's (undClass undMInt, rule
 #   t296-undescribed-unnamed); its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-BYTES2MINT is retired.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1105-mintundesc-t473-bytes2mint.kore" }

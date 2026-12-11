@@ -44,6 +44,8 @@
 #   kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
 #   The malformed program n16 expected refused(colFrames) of the same pattern; nothing makes the text invalid, so an executor that does not match several frames answers
 #   unsupported with a ticket, never refused (kk:t38-collection-patterns [ruling.kore] (4)).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c278-n16-map-two-frames.kore" }

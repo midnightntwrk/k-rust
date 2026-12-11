@@ -27,6 +27,8 @@ every class, every class reaching a model. Combined as one reading's interpretat
 [t409-unstated-ends] combines an equation's classes), the end is that common end, the same in every
 model of the text: {Lblb{}()}. This is the near miss of c185, where the classes' ends differ and the
 request is refused: a combination that compared successors rather than ends would refuse here too.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

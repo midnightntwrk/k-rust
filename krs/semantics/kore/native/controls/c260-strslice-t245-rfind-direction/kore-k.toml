@@ -28,6 +28,8 @@
 #   value is 2 and the [default_end] is {c(2)}, under rfind-direction at at-or-before.
 #   What this control tells. t245-direction-at-or-after-taken takes the last position at least 3: {c(-1)},
 #   not {c(2)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c260-strslice-t245-rfind-direction.kore" }

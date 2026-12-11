@@ -38,6 +38,8 @@
 #   2026-11-30): its matcher reads the overload axiom with dblInt's equation, finds no i with 2 *Int i = 3,
 #   and reads terms-only from Exp's no-junk axiom (kore.k section 3b, ovlInvRecord; section 4, rule
 #   [t332-terms-only]). KK-WAVE0-L3-UNSTATED, its answer before, is gone, and so is its FLOW.toml waiver.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1940-kdv2-t332-odd-terms-only.kore" }

@@ -1,0 +1,58 @@
+# The end the native kore.k must give the control c5874-strictsweep3-t537-above-range-held (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5874-STRICTSWEEP3-T537-ABOVE-RANGE-HELD"
+argument = '''
+Lane STRICTSWEEP3: a witness of kk:t537-rat2float-nearest's point above-range with no step, so that no
+count parts the end (c4524-floatsup4-t537-rat2float-above-range witnessed it until a8's joint-bearing
+ruling of 2026-12-11 took t537 out of its open set; its step writes the c-term, and its strict end
+stays open on the count).
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); r2f declared with
+hook{}("FLOAT.rat2float") at (N, N, N, N) : F, function{}() and no total{}(), as K's text declares
+#Rat2Float at (numerator, denominator, precision, exponent bits) (rat.md:226); a constructor c of one
+argument at F, K-shaped (its one-value, one-to-one and no-junk axioms); and no rewrite axiom. The start
+is c(r2f(2^128, 1, 24, 8)), the integers \dv's of N, 2^128 written in full. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): F is Float's domain and N Int's by their sort hooks.
+No rule applies, so in every model the finals are exactly the states the start denotes
+(kk:t06-final-configuration).
+The value. Rat2Float's equations give the hook its value at the rational's numerator, denominator and
+the format's fields (rat.md:227-228), and kk:t827-rat2float-nonpositive-denominator (settled) reads a
+pair at a nonzero denominator as their quotient, so the rational is 2^128 at binary32 (24, 8). Its
+magnitude is past binary32's threshold, MAX plus half a unit in its last place, 2^128 - 2^103: t537's
+point above-range. Its readings part there: overflow-to-infinity gives the infinity of the rational's
+sign, and nearest-finite gives binary32's MAX, 340282346638528859811704183484516925440.
+The default-mode end. The registry decides overflow-to-infinity (parameter rat2float-above-range), so
+r2f(2^128, 1, 24, 8) is binary32's positive infinity. That the token Infinityf names it is
+kk:t144-float-comparisons's point float-infinity-token-order, decided ends (a8's ruling Q25,
+2026-12-11, at c4524). The end is {c(Infinityf)}, the [default_end] below, the token written in its
+one spelling Infinityp24x8.
+The strict end (DEEPREVIEW Q23 (a); ../SCHEMA.md 2.3, "Which list an assignment gives"). No sentence
+names the value: "nearest" (rat.md:73-75) parts at and above the threshold (t537 (4)). Th_∅ names no
+value, and the most decided list it fixes is [c(r2f(2^128, 1, 24, 8))], the start held as written,
+which denotes the finals in every model under every reading. A final that holds an application
+carries its definedness pointwise (k-rust-a8's EXISTLOSS correction), so the list holds also where
+r2f is declared not total. So no point of t537 or of t144 parts the end, and the strict end is that
+list, exact.
+c is the one counted symbol (native/tools/countopen.ts): no step writes it, and the start holds it at
+the top, below no function, so neither rule 1 nor rule 2 asks its count.
+The two ends differ by meaning (EXACT_STRICT_DEFAULT). Under nearest-finite r2f(2^128, 1, 24, 8) is
+MAX, a finite value, and the strict list then denotes c(MAX), which c(Infinityf) is not, c being
+one-to-one.
+The default end rests on each key its defaults names:
+- rat2float-above-range: under nearest-finite the end is {c(MAX)} in every model, so {c(Infinityf)}
+  fails.
+- float-infinity-token-order: under t144's rest the token Infinityf names a value that the
+  interpretation gives, in some model a finite one, while overflow-to-infinity gives the infinity, so
+  {c(Infinityf)} fails there (Q25).
+So the control witnesses both points (n1/README.md, "N1: open points met", clause 3).
+What this control tells. A kore.k that saturates at MAX (the mutant
+t537-above-range-nearest-finite-taken) ends at c(MAX), not at c(Infinityf).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblr2f{}(\dv{SortN{}}("340282366920938463463374607431768211456"), \dv{SortN{}}("1"), \dv{SortN{}}("24"), \dv{SortN{}}("8")))']
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"))']
+defaults = { rat2float-above-range = "overflow-to-infinity", float-infinity-token-order = "ends" }

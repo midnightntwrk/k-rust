@@ -29,10 +29,12 @@ rpl("ab", "", "x", 1) is "xab" and rpl("ab", "", "x", 2) is "xaxb". The [default
 {c("xab", "xaxb")}, under replace-empty-needle at description.
 What this control tells. t186-equation-taken gives {c("xab", "xxab")}, not {c("xab", "xaxb")}.
 t186-not-past-length-taken and t186-rest-taken agree with description at k <= n: c563 kills them.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t186-replace-empty-needle"
+open = ["kk:t186-replace-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("xab"), \dv{SortT{}}("xaxb"))']

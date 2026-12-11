@@ -47,16 +47,17 @@ every k, so each operation has a value at every argument. So no application here
 each hook gives its operation's value, one element (kk:t405-hook-attribute (A)).
 The spelling of the end. Each MInt value is written "<unsigned>p8". 0p8, 1p8 and 125p8 have top bit 0
 and are spelled reading-free (t427 (2)). 250p8, 128p8, 251p8, 255p8, 254p8 and 253p8 have
-2^7 <= v < 2^8: under one account of what a literal's "value" is (the signed one) no machine integer
-of 8 bits has it, and t427 (9) says that entry does not rule such a literal, so no settled sentence
-spells these six values as a \dv. The registry's decided default for t427's point (parameter
-mint-literal-out-of-range, default residue, kcore/open-points.toml) states that it also settles
-these half-range literals uniformly: each is the machine integer whose unsigned value is v modulo
-2^8, here v itself, the value named above; and the mutations t427-no-value-taken and t427-rest-taken
-(native/MUTATIONS.toml) take another reading of t427 at a literal "out of range under some reading
-of value", which a half-range literal is. So the strict end is open on kk:t427-mint-literal-width,
-and the end under the default is the one written in [default_end]. The values themselves are
-settled by t497, t499 and t500: only their spelling as a \dv leans on t427's default.
+2^7 <= v < 2^8, half-range literals, which t427 (9) leaves to another entry. kk:t810-mint-carrier
+(settled, d2fe22cba4) names each: "A literal vpN with -2^(N-1) <= v < 2^N names the one machine
+integer of N bits whose signed or unsigned reading is v". So under every reading of t427 each of the
+six is the machine integer whose unsigned reading is v, the value named above, and none is at t427's
+point (its (5): v < -2^(N-1) or v >= 2^N). No literal of the text, the start or the end is at that
+point, so t427 does not bear, and the strict end names it nowhere (DEEPREVIEW K105, C024-01; N1WIT,
+2026-12-11). Until N1WIT this control named t427 in a strict open set and rested a default end on
+mint-literal-out-of-range = residue, on the registry row's reason ("That also settles the half-range
+literals"), which predates t810. The mutations t427-no-value-taken and t427-rest-taken still move
+this end: kore.k's rule t427-mint-literal-residue reads half-range literals too, so a mutant of it
+misreads t810 here, not t427.
 The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 by the apart axiom, so it is final (kk:t06-final-configuration).
@@ -65,11 +66,8 @@ applied on the host, and kore.k reaches this end. It kills the probes t499-mint-
 residue only where the integer is in range: the unnamed applications at the second and third places),
 t500-ashr-logical-probe-taken (125p8 against 253p8) and t497-not-as-negation-probe-taken (251p8
 against 250p8).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 '''
 
 [[end]]
-open = "kk:t427-mint-literal-width"
-
-[default_end]
 finals = ['Lblc{}(\dv{SortM{SortEight{}}}("250p8"), \dv{SortM{SortEight{}}}("128p8"), \dv{SortM{SortEight{}}}("0p8"), \dv{SortM{SortEight{}}}("251p8"), \dv{SortM{SortEight{}}}("1p8"), \dv{SortM{SortEight{}}}("255p8"), \dv{SortM{SortEight{}}}("254p8"), \dv{SortM{SortEight{}}}("253p8"), \dv{SortM{SortEight{}}}("125p8"))']
-defaults = { mint-literal-out-of-range = "residue" }

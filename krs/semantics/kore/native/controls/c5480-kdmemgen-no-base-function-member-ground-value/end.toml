@@ -45,9 +45,14 @@ Where the readings part.
 So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears"): the end is
 open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"). Under the decided defaults
 (constructors-unless-equated, generated) the theory has no model, the meeting of t710's generated
-statement with a non-empty carrier: nomodel("kk:t710-ctor-terms-finite"), KCore's form for t710's
-no-base no model, which names t710 alone and records t396's reading among the defaults, as at
-native/controls/c5413-parprobe-no-base-var-result-nomodel.
+statement with a non-empty carrier: nomodel({kk:t396-ctor-attribute-alone,
+kk:t710-ctor-terms-finite}), as at native/controls/c5413-parprobe-no-base-var-result-nomodel. Both
+entries are named: the route uses t396's no junk under constructors-unless-equated and t710's
+generated reading of it, neither of which gives the no model alone (t710 [ruling.kore] (3),
+"together with"), and t396's readings part that no junk, so it is named beside t710, its reading
+recorded among the defaults and the strict end open on it (../SCHEMA.md 2.3, the nomodel row, "as
+each entry named rules"; kk:t836-written-facts-no-denotation's naming line by role; K097, which
+corrects the earlier set {t710}, a "KCore's form" naming t710 alone that no entry states).
 The contrast. native/controls/c5323-probec3-no-base-member-ground-value is this text with g and m
 carrying no function{}(): there they are generators, g is a base, and the end is {go} under every
 reading. Here only function{}() parts the two, and it takes g and m out of the no junk.
@@ -65,13 +70,13 @@ t396-nojunk-member-function-counted restores it, and this control kills it by va
 open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 under = "default"
 evidence = "argued"

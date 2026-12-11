@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6294-k224f-bool-oneway-collapse-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224F (DEEPREVIEW V-K224E, K224E-A, its probe q1; k-rust-a8's ruling of 2026-12-12): q1 with
+#   c6291's step. N with INT.Int's sort hook, B with BOOL.Bool's, L with LIST.List's, its element el at
+#   (SortKItem{}) by hook LIST.element, and mk at (N, KItem) : L by hook LIST.make, function and not
+#   total. k at N -> KItem, c at L -> T, a at T, u and v at T -> B, go at U and d at T -> U carry no
+#   attribute; each of them, and el, has its written one-value sentence; u and v each have their one-way
+#   sentence, and u is apart from v: \not(\and(u(X0), v(Y0))). go is apart from every d-term. The one
+#   rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+#   The value. B is {true, false} (kk:t405-hook-attribute [ruling.kore] (3): the two literals apart and no
+#   other element). Fix x0 in T. u(x0) and v(x0) are not empty (their one-value sentences) and are disjoint
+#   (the apartness), so in a two-element carrier u(x0) = {p} and v(x0) = {q}, p not q. For any x in T,
+#   u(x) is not empty and disjoint from v(x0) = {q}, so u(x) = {p}; u's one-way sentence at X0 := x,
+#   Y0 := x0 has left side {p}, so u(x /\ x0) is not empty, and u of the empty set is empty: x = x0. T has
+#   one element, and c(mk(0, k(0))) = a. Only the at-least parts of the one-value sentences are read, so
+#   this holds under both readings of kk:t400-ctor-functional. A model exists: T = {a} with c constant a,
+#   u constant true, v constant false, KItem the terms k(n), L the finite sequences over KItem with el and
+#   mk by their hooks, U = {go, d(a)}.
+#   The end. go's rule applies at go, the start, and d(c(mk(0, k(0)))) = d(a) is its one successor; no
+#   rule applies at d(a), since go is apart from every d-term (kk:t06-final-configuration). So the end is
+#   {d(a)}, which d(a) writes. unwritable(SortL{}, kk:t356-list-off-range (1)) claims a value of L in the
+#   end, which no model has (OBLIGATIONS.md T3).
+#   What this control tells. u and v are unhooked, but their result sort B is hooked, so they are no
+#   keptFree symbols (kore.k section 7, rule [k224f-kept-plain], the matrix's row R2): their one-way and
+#   apartness sentences, and their default one value, bear where they meet c's component. The mutation
+#   k224f-kept-free-result-unread reads keptFree without the result sort and answers unwritable here.
+
+[inputs]
+DEF = { "$file" = "c6294-k224f-bool-oneway-collapse-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6294-K224F-BOOL-ONEWAY-COLLAPSE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

@@ -28,6 +28,8 @@
 #   aborts here, t805's llvm note and (6)) gives s2j(S) no value and ends {d}, as does the mutation
 #   t475-string2json-every-string-invalid-taken; a reader that names a term (an infinity, a Float literal)
 #   ends with c of it.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4102-kdjson1-t805-past-binary64-valid.kore" }

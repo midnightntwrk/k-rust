@@ -1,0 +1,25 @@
+[]
+module C5884-T419-ALIAS-LEFT-SORT-PARAMS-HELD
+  sort SortS{} []
+  sort SortR{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortS{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  // the alias g is declared g{V}(V) : V, and its sentence's left side is g{V}(X:V), the alias at its declared parameters
+  alias Lblg{V}(V) : V where Lblg{V}(X:V) := X:V []
+  // go steps to r(g{S}(a))
+  axiom{} \rewrites{SortR{}} (Lblgo{}(), Lblr{}(Lblg{SortS{}}(Lbla{}()))) []
+  // r(a) steps to done
+  axiom{} \rewrites{SortR{}} (Lblr{}(Lbla{}()), Lbldone{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lblr{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblr{}(K0:SortS{}))) [functional{}()]
+  axiom{} \implies{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortS{}), Lblr{}(Y0:SortS{})), Lblr{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortS{}), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lbldone{}())) [functional{}()]
+  axiom{} \or{SortR{}}(Lblgo{}(), \exists{SortR{}}(X0:SortS{}, Lblr{}(X0:SortS{})), Lbldone{}(), \bottom{SortR{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

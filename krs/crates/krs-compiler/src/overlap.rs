@@ -399,6 +399,7 @@ impl SortGraph {
                         attribute,
                         ProductionAttribute::Function { .. }
                             | ProductionAttribute::Hook { .. }
+                            | ProductionAttribute::TokenHook { .. }
                             | ProductionAttribute::RawHook { .. }
                             | ProductionAttribute::ProjectHook { .. }
                             | ProductionAttribute::Memo { .. }

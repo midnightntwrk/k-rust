@@ -41,6 +41,8 @@
 #   kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part alone, so c(1, 2)
 #   may denote two elements, and no pattern list gives the finals in every model; t400 joins the open
 #   set. Under one-value, the registry's decided default, the default end is {c(1, 2)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5702-n1c-t733-count-overlap-inside.kore" }

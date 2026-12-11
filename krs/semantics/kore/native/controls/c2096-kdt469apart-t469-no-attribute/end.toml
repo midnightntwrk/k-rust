@@ -12,9 +12,11 @@ The values. The hook gives elem the operation K's text states (kk:t405-hook-attr
 range, so by kk:t469-rangemap-element-choice-writings (1) m1 is the range map binding the key 0 to 1
 and m2 the one binding 0 to 2. They bind one key to two different values (1 and 2, two Int values
 injected one to one into KItem, kk:t399-inj-coherence-convention (3)), so they are two different
-range maps in every model. The attribute injective is not written, and is not needed: at r|-> the
-registry's default injectivity-unless-equated (row rangemap-element-injective) has it state nothing
-beyond the hook convention's equations, and this is one of their consequences.
+range maps in every model. The attribute injective is not written, and is not needed: this is a
+consequence of the hook convention's equations, under every reading of t469's point
+injective-attribute (the registry's default injectivity-unless-equated, row
+rangemap-element-injective, states r|->'s injectivity at every argument where the attribute is
+written, T469R5).
 The end. g(X, X) holds an element of S only where both arguments are one element X denotes
 (kk:t17-nonlinear), and m1 and m2 are two, so the rule does not apply, no other rule exists, and the
 start is final (kk:t06-final-configuration): the end is {g(m1, m2)}, settled, as c1784's.

@@ -34,11 +34,13 @@ kk:t171-substr-empty-range. The count of c("") (as at c205; a8's t400 parting te
 alone, so c("") may denote two elements, and no pattern list gives the finals in every model; t400
 joins the open set. Under the registry's decided readings (rows substr-empty-range-inside,
 empty-range; constructor-term-value-count, one-value) the default end is {c("")}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t171-substr-empty-range", "kk:t400-ctor-functional"]
+open = ["kk:t171-substr-empty-range"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}(""))']
-defaults = { substr-empty-range-inside = "empty-range", constructor-term-value-count = "one-value" }
+defaults = { substr-empty-range-inside = "empty-range" }

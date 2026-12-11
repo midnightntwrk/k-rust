@@ -45,10 +45,12 @@ x[y / x] is x and (lambda z . x)[y / x] lambda z . x; under position-rest
 differ at x[y / x], so its value is one term no sentence names, the unnamed application; under the
 misreading that substitutes under a binder of the substituted variable's own name (probe
 t476-bound-replaced) (lambda x . x)[y / x] is lambda x . y.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t476-substitution-capture-aware"
+open = ["kk:t476-substitution-capture-aware"]
 
 [default_end]
 defaults = { substitution-variable-position = "variable-last" }

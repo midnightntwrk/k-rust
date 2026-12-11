@@ -29,11 +29,6 @@ argument = "rest leaves the choice of kk:t443-hookless-token-beyond-regex#no-val
 reopens_if = "as kk:t443-hookless-token-beyond-regex#no-value's: kore.k reads a token sort's lexical syntax; rest is then an edit of the same flag at the other strings, giving the missing fact's answer."
 
 [[unmutated]]
-reading = "kk:t543-encodebytes-surrogate#rest"
-argument = "rest is of encodeBytes at a String holding a surrogate code point, each interpretation giving its own Bytes or none there, against the decided default no-value (a8's ruling on KCore's rel51, 2026-11-29: the encoding forms map scalar values only, and encodeBytes is not total). Under the decided default scalar-values-only of kk:t802-string-surrogate-characters's point (registry row string-surrogate-code-points, kcore/open-points.toml) no String holds a surrogate, so t543's point has no instance and no case can kill a mutant of it: kore.k reads BYTES.encodeBytes (KDBYTES5, the host's at a listed name), but no String it holds has a surrogate, a surrogate escape in a KORE literal being no escape it reads (decodeLit, ticketDv) and chrChar at a surrogate's number having no value, never a String value (rule t712-chrchar-surrogate-no-value, t712's no-value, an alias of t802's scalar-values-only). An edit of kore.k's encodeBytes rule to leave the application a residual at a surrogate would read a condition no run meets, so it would survive every case and could never fail where the reading comes to matter; and the default no-value takes no rule of its own for the same reason. The instances come only with t802's surrogates-are-characters, the row's own mutant, under which a String literal with a surrogate escape denotes a String holding one: that mutant is what would give t543 instances."
-reopens_if = "kore.k is run under (or comes to read) t802's surrogates-are-characters, so that a String holding a surrogate code point reaches encodeBytes; no-value is then a rule of kore.k at such a String, and rest an edit of it, killed against t543's default no-value."
-
-[[unmutated]]
 reading = "kk:t803-json-sort-subsort-only#rest"
 # Approved by a8, under the owner's delegation of 2026-11-30 (containment exemptions are a8's to judge by a fixed test:
 # one reading the weakest, every other only adding sentences, models equal, covering mutant killed by value, measured).

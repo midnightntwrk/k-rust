@@ -29,10 +29,12 @@ KK-WAVE0-S2-REPLACEAT-END).
 The strict end. Since letter and rest move the end, the strict end is open on
 kk:t178-replaceat-end-bound, and the default end {c(258, 2)} follows from the registry's decided
 reading (row replaceat-end-bound, description, kcore/open-points.toml).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t178-replaceat-end-bound"
+open = ["kk:t178-replaceat-end-bound"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("258"), \dv{SortN{}}("2"))']

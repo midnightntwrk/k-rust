@@ -1,0 +1,36 @@
+[]
+module N1C-KDINJSTEP-EMPTY-FRAME-CONDITIONED
+  sort SortS{} []
+  // KItem is Int's domain by its sort hook, and so is N; their names say nothing
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // T is List's domain by its sort hook, its element symbol declared at (KItem)
+  hooked-sort SortT{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol Lblk{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // h is marked neither function nor constructor, at the hooked sort N: one value by functional{}(); no sentence or attribute states it one to one
+  symbol Lblh{}(SortT{}) : SortN{} [functional{}()]
+  hooked-symbol Lblunit{}() : SortT{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // d, every k-term, e-term and h-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblh{}(K0:SortT{}))) [functional{}()]
+  // k and e are one to one, and d, the k-terms and the e-terms pairwise share no element
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}} (X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lble{}(X0:SortT{}), Lble{}(Y0:SortT{})), Lble{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lblk{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lble{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk{}(X0:SortN{}), Lble{}(Y0:SortT{}))) [constructor{}()]
+  // k(h(ListItem(X) F)) steps to e(F): the frame F sits below h, which no fact makes one to one
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lblh{}(Lblconcat{}(Lblelem{}(X:SortKItem{}), F:SortT{}))), Lble{}(F:SortT{})) []
+  // e of a list of at least one item steps to d; e of the empty list is final
+  axiom{} \rewrites{SortS{}} (Lble{}(Lblconcat{}(Lblelem{}(Y:SortKItem{}), G:SortT{})), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblconcat{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lbld{}(), \exists{SortS{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \exists{SortS{}}(X0V2:SortT{}, Lble{}(X0V2:SortT{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

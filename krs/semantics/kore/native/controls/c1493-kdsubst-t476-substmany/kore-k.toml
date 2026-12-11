@@ -19,6 +19,8 @@
 #   lambda y . app(z, y). Each value is one element, and nothing applies to c-terms.
 #   What this control tells. Under the misreading that substitutes under a binder of the key's own name
 #   (probe t476-bound-replaced) the second value is lambda y . app(z, z).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1493-kdsubst-t476-substmany.kore" }

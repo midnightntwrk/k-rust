@@ -34,6 +34,8 @@
 #   kk:t448-replaceat-empty-off-range and kk:t03-applied-rule-blocks, and the [default_end] {c([0, 0])} is
 #   the end under the registry's decided reading description (row replaceat-empty-off-range), under which
 #   rat(..) has a value and t03's point is not met.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4202-audit9-t448-replaceat-empty-stands.kore" }

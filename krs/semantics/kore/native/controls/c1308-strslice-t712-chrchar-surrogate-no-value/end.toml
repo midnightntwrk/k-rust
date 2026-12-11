@@ -53,6 +53,8 @@ the String of U+FFFD) gives {c(s), d}, s the String of
 the one character U+FFFD, not {d}. surrogates-are-characters has no mutant: kore.k's Strings are the
 host's (native/UNMUTATED.toml, kk:t802-string-surrogate-characters#surrogates-are-characters). A reader
 that lets (1), applied with no result, block (2) at its own priority gives {}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

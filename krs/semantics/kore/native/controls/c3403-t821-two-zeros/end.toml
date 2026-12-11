@@ -16,7 +16,10 @@ application are of different formats under every reading of t290, so they are tw
 0, and the result is one of them, which the text does not name, nor its format: max(0.0, 0.0f) is a
 zero of binary64 or of binary32, the text naming neither, and so is min(-0.0f, 0.0), whatever the
 signs. maxFloat and minFloat are functions, so each application is one datum of the two, the text
-naming none (../SCHEMA.md 2.2, 2.3), and c of them is one element, final
+naming none (../SCHEMA.md 2.2, 2.3); in this KORE text, where max and min are function{}() and not
+total{}(), the hook convention carries that as the disjunction of the application's equalities to its
+two operands, one element (kk:t405-hook-attribute [ruling.kore] (2), a value K's text states to be
+one of named data; a8, 2026-12-11, Q19). c of them is one element, final
 (kk:t06-final-configuration): the end holds the applications themselves, each operand in its one
 spelling.
 What this control tells. A reader that takes the first operand (mutation
@@ -28,10 +31,12 @@ are, and so how they are written, is t290's point: under its rest (mutation t290
 literals name zeros the text does not name. So the strict end is open on
 kk:t290-float-literal-neg-zero, and the end above is the default end, under t290's decided
 written-sign (row float-zero-literal-sign).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t290-float-literal-neg-zero"
+open = ["kk:t290-float-literal-neg-zero"]
 
 [default_end]
 defaults = { float-zero-literal-sign = "written-sign" }

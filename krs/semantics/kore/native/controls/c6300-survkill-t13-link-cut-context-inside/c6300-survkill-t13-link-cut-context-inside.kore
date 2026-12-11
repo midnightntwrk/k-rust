@@ -1,0 +1,33 @@
+[]
+module N1C-T13-LINK-CUT-CONTEXT
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // f, a function whose one value is written (its functional axiom below); g, a function with no one-value fact
+  symbol Lblf{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  // go, d, a, every c-term and every f-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) [functional{}()]
+  // f(a) = c(g(a)): f's one equation, g's application under the context c
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(Lblg{}(X0:SortS{})), \top{SortS{}} ()))) []
+  // g(a) = f(a): g's one equation, a bare right side applying f back at a
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblg{}(X0:SortS{}), \and{SortS{}} (Lblf{}(X0:SortS{}), \top{SortS{}} ()))) []
+  // go steps to c of f at a; every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf{}(Lbla{}()))) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortS{}), Lbld{}()) []
+  // the constructors' no-confusion, c's injectivity and S's no-junk, as kompile writes them
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbla{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbld{}(), Lbla{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbld{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortS{}), Lblc{}(Y0:SortS{})), Lblc{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), Lbla{}(), \exists{SortS{}}(X0:SortS{}, Lblc{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

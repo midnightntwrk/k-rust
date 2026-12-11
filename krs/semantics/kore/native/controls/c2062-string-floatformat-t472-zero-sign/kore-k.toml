@@ -37,6 +37,8 @@
 #   What this control tells. t472-zero-sign-negative-value-taken ends in c("0.0000000000000000e+00",
 #   "0.0000000000000000E+00"); t472-input-precision-rest-taken in c of the applications (neg(0.0) written as
 #   the negative zero's datum); t472-exponent-digits-minimal-taken with each exponent "+0".
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2062-string-floatformat-t472-zero-sign.kore" }

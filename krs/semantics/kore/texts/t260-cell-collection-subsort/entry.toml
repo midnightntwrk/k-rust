@@ -118,12 +118,6 @@ value = "not-a-value"
 implementation = "kcore"
 text = "KCore reads apart (designs/CC-0-cell-collections.md D1: the reader leaves the pair out of subsorts by the sorts' names, Parse.isCellCollPair, and classifies the subsort and no-junk sentences unread, UnreadReason.cellCollectionInjection); Γ holds Cons-Dist of the two injections into KItem, and with the subsort sentence and the triangle at the three sorts has no model (KCore.TieE1Starinit.cellcoll_subsort_refuted, test/TieE1StarinitCellColl.lean, on e1-starinit). KCore's registry has since decided the default one-cell-collection (parameter cell-below-its-collection)."
 
-[default]
-parameter = "cell-below-its-collection"
-reading = "one-cell-collection"
-decided_by = "KCore"
-reason = '''The manual writes a cell where its collection stands to mean that collection holding the one instance: (.Bag => <list> I </list>) adds one <list> to the collection under <lists>, and the map form adds one <map> at its key (user_manual.md:1076-1077, 1109-1110; kk:t260-cell-collection-subsort (1)). The kompiled subsort of XCell into XCellSet is that same writing at the KORE level, so inj{XCell, XCellSet}(c) is the collection of the one instance c (for a Map collection, the binding of c's key to c), which is what a K user writing a cell at a collection's place expects. apart would make a cell written there stand for no collection, against the manual's own introduction rules; the compiler's no-junk sentence at the collection sort, which the empty collection and every collection of two instances fail, is set aside as kk:t446-cell-collection-nojunk-erratum.'''
-
 [[observe]]
 file = "kore.txt"
 contains = "[subsort{SortXCell{}, SortXCellSet{}}()]"
@@ -135,6 +129,12 @@ contains = "inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \\bottom{SortXC
 [[observe]]
 file = "kore.txt"
 contains = "LblXCellSetItem{}(Lbl'-LT-'x'-GT-'{}(VarI:SortInt{}))"
+
+[default]
+parameter = "cell-below-its-collection"
+reading = "one-cell-collection"
+decided_by = "KCore"
+reason = '''The manual writes a cell where its collection stands to mean that collection holding the one instance: (.Bag => <list> I </list>) adds one <list> to the collection under <lists>, and the map form adds one <map> at its key (user_manual.md:1076-1077, 1109-1110; kk:t260-cell-collection-subsort (1)). The kompiled subsort of XCell into XCellSet is that same writing at the KORE level, so inj{XCell, XCellSet}(c) is the collection of the one instance c (for a Map collection, the binding of c's key to c), which is what a K user writing a cell at a collection's place expects. apart would make a cell written there stand for no collection, against the manual's own introduction rules; the compiler's no-junk sentence at the collection sort, which the empty collection and every collection of two instances fail, is set aside as kk:t446-cell-collection-nojunk-erratum.'''
 
 [rules]
 attribute = ["subsort"]

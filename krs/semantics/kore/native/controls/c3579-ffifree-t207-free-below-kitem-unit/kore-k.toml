@@ -33,6 +33,13 @@
 #   What this control tells. t207-free-below-kitem-rest-taken, rest's reading at (7) (an element of K or
 #   none per interpretation), gives the residual c(fr(a)); that is not .K. Before FFIFREE kore.k answered
 #   the ticket KK-T207-FFI-FREE-SIG here.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   The [default_end]'s defaults (lane STRICTSWEEP3; a8's ruling of 2026-12-11: a defaults key is one the
+#   default end rests on, as at c1532). Under hook-carries fr(a) is .K, so go's rule has a right side with
+#   a value and t03's point is not met: the default end does not rest on
+#   rule-blocks-with-undefined-result, which leaves the defaults. t03 stays in the strict open set, since
+#   it parts the end under t207's rest.
 
 [inputs]
 DEF = { "$file" = "c3579-ffifree-t207-free-below-kitem-unit.kore" }

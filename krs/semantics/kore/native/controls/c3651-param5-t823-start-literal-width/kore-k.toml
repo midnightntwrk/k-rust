@@ -26,6 +26,8 @@
 #   What this control tells. A census of the literals that does not read the start (or reads no literal)
 #   takes SortEight to write no width, and gives c of the unnamed application bw{SortEight}(5p8) in place
 #   of c(8) (mutant t823-literal-width-unread-taken).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c3651-param5-t823-start-literal-width.kore" }

@@ -600,7 +600,7 @@ paths = [
   '^krs/crates/krs-unparse/(src/|Cargo\.toml$)',
   '^krs/semantics/kore/native/(check-documents|parse-cases)\.sh$',
   '^krs/semantics/kore/native/(controls|tools|n3)/',
-  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|STAMPS|kompiled)\.toml$',
+  '^krs/semantics/kore/native/(MUTATIONS|PREMISES|STAMPS|TRAILERS-EXEMPT|kompiled)\.toml$',
   # STAMPS.toml's Rust dependents outside @krust.
   '^crates/k-rust-kore/tests/errata\.rs$',
   '^krs/semantics/kore/native/kore(-syntax)?\.k$',

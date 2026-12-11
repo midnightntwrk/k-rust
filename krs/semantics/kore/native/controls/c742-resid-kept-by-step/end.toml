@@ -65,10 +65,10 @@ the e-term at the datum there too).
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
+open = ["kk:t03-applied-rule-blocks", "kk:t843-float-root-inexact"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", float-root-inexact-rounding = "nearest-even" }
+defaults = { float-root-inexact-rounding = "nearest-even" }
 finals = ['Lble{}(\dv{SortF{}}("1.4142135623730951454746218587388284504413604736328125p53x11"))']
 
 [[end]]

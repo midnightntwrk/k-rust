@@ -21,6 +21,8 @@
 #   What this control tells. A reader that accepts a comma after an object's last member (the mutation
 #   t838-5-object-trailing-comma-taken) gives s2j(T) a value and ends {c(s2j(V)), c(s2j(T)), d}; one that
 #   refuses an empty object or an array inside a member gives no value at s2j(V).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4172-kdjsonk-t838-object-commas.kore" }

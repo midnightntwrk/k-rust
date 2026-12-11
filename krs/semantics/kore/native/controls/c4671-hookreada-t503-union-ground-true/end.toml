@@ -35,6 +35,8 @@ What this control kills. hookreada-set-union-as-concat (MUTATIONS.toml) reads un
 concatenation, with no value at two sets with an item in common: the second sentence's left side then
 has none while elem(1) has one, and the text is taken to have no model,
 nomodel(kk:t35-set-concat-overlap), where it has the two finals.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

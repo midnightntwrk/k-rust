@@ -20,6 +20,8 @@ r is in no left side, c-terms and r being apart: it is final (kk:t06-final-confi
 The end: {r}. The probe lhs-top-matches-nothing, which reads \top at a term position as holding no
 element, leaves c(b) final and ends {c(b)}. Before KDSIDE kore.k answered the side-form ticket
 KK-WAVE0-S2-SIDE at r1's \top.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

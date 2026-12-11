@@ -37,11 +37,7 @@ confirmed here, only kept from a value.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = [
   '''\and{SortS{}}(Lbld{}(Lblk{}()), \not{SortS{}}(Lbld{}(Lblm{}())))''',
   '''\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbld{}(Lblk{}()), Lbld{}(Lblm{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value" }

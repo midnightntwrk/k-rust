@@ -51,11 +51,11 @@ reads h as a function symbol.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
 
 [default_end]
 finals = [
   '\and{SortS{}}(Lblb{}(), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}())))',
   '\and{SortS{}}(Lblk{}(Lbla{}()), \not{SortS{}}(Lbld{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}()))))',
 ]
-defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

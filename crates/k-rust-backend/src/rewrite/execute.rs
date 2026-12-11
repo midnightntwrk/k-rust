@@ -897,7 +897,7 @@ impl<'a> Execution<'a> {
             measure::bump(Counter::RewriteSteps);
             let mut step_timer = timeout_controller.begin_step();
             self.arrival = None;
-            let expanded = self.expand(state);
+            let expanded = stop::in_phase(stop::StopPhase::Rewriting, || self.expand(state));
             // A terminal rule's marks are told once the expansion that asked them returns, before
             // anything else (`probe`, "Marks").
             self.tell_deferred_marks();

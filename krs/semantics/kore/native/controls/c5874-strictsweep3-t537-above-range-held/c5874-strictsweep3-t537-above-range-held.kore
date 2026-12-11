@@ -1,0 +1,15 @@
+[]
+module C5874-STRICTSWEEP3-T537-ABOVE-RANGE-HELD
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // #Rat2Float, by its hook attribute, a function not total at (numerator, denominator, precision, exponent bits), as K's text declares it (rat.md:226)
+  hooked-symbol Lblr2f{}(SortN{}, SortN{}, SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.rat2float")]
+  // every c-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  // no rewrite axiom: the start is held
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

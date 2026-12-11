@@ -44,6 +44,8 @@
 #   residual. down agrees with nearest-even here, so this control does not tell them apart; c1335 does.
 #   Its reference legs record what the Haskell and LLVM backends give at a tie of roundFloat. A backend
 #   that gives 1 + 2^-23 rounds ties away from even, or up, not as the decision.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1336-float-round-t142-tie.kore" }

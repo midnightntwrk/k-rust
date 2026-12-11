@@ -39,6 +39,8 @@
 #   What this control tells. A no-value reading (floatFormat having no value where no sentence names the
 #   string), which no sentence carries (t797 (2)), gives go no successor under applied-blocks, {}; a mutant naming a string there (a
 #   host's "1" or "1p0") gives c of that string.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1007-string-floatformat-binary.kore" }

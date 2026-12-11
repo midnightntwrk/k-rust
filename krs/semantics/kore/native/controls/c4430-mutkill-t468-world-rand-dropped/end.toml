@@ -62,8 +62,8 @@ this end. Reading no value (t468-closure-none-taken-world) gives {}.
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblrand{}(\dv{SortN{}}("5"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

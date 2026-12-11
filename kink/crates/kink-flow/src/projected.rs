@@ -1706,6 +1706,7 @@ mod tests {
             undefined_steps: false,
             complete: true,
             across: Across::default(),
+            stuck_leaves: Vec::new(),
             polls: RunPolls {
                 count: 10,
                 bound: 100,
@@ -1899,6 +1900,7 @@ mod tests {
             undefined_steps: false,
             complete: false,
             across: Across::default(),
+            stuck_leaves: Vec::new(),
             polls: RunPolls {
                 count: 11_000,
                 bound: 11_000,
@@ -1986,6 +1988,7 @@ mod tests {
             undefined_steps: false,
             complete: true,
             across: Across::default(),
+            stuck_leaves: Vec::new(),
             polls: RunPolls {
                 count: 10,
                 bound: 100,
@@ -2170,6 +2173,7 @@ mod tests {
             undefined_steps: false,
             complete: true,
             across: Across::default(),
+            stuck_leaves: Vec::new(),
             polls: RunPolls {
                 count: 10,
                 bound: 100,
@@ -2285,6 +2289,7 @@ mod tests {
             undefined_steps: true,
             complete: true,
             across: Across::default(),
+            stuck_leaves: Vec::new(),
             polls: RunPolls {
                 count: 10,
                 bound: 100,
@@ -2528,6 +2533,7 @@ mod tests {
             ],
             stop_ends: vec![0],
             one_sided_ends: Vec::new(),
+            stuck_leaves: Vec::new(),
             undefined_steps: false,
             complete: true,
             across: Across::default(),

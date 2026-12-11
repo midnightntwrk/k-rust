@@ -31,6 +31,8 @@
 #   below c, which here is one way, so their conflict fails e1 at every valuation and the value is e2's.
 #   An edit that took every conflict of argument patterns as undecided would answer a ticket here, not
 #   {e(0)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5591-eqtwice-args-twice-below-ctor.kore" }

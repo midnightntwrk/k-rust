@@ -38,8 +38,4 @@ Under one-value, the registry's decided default, the end is {c(8p8)}, the [defau
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblc{}(\dv{SortM{SortEight{}}}("8p8"))''']

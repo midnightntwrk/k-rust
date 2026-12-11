@@ -366,31 +366,54 @@ fn equation_head(rule: &RuleSentence) -> Option<&SymbolId> {
     }
 }
 
-/// The functions only claims apply, `C \ R`:
-///
-/// - `R`, what a run can apply, holds every symbol applied anywhere in a production of the
-///   program-syntax module (a program may write it), in the configuration's initializer, in a
-///   context alias, and in every rule sentence that is neither a claim nor an equation, and is
-///   closed under equations: when `F` is in `R`, every symbol applied anywhere in an equation
-///   whose left-hand root is `F`, patterns and conditions included, is in `R`;
-/// - `C` holds every symbol applied in a claim, closed the same way.
-///
-/// `R` over-approximates what the definition applies in a run, so a function outside it is
-/// applied by no initializer term, no program syntax and no sentence any run can fire: within
-/// the definition, only claims apply it. A run's input is outside that reach, since a typed
-/// input may apply any function, which is why the mark says only what the claims do. A
-/// definition with a `raw_k!` sentence has none, since its opaque text may apply anything.
+/// The function an equation or function-headed simplification defines: the declared production at
+/// the root of its left-hand side.
+fn equation_or_simplification_head(rule: &RuleSentence) -> Option<&SymbolId> {
+    if !matches!(
+        rule.kind(),
+        SentenceKind::Equation | SentenceKind::Simplification
+    ) {
+        return None;
+    }
+    let RuleBodyRef::Term(rewrite) = rule.relational_body() else {
+        return None;
+    };
+    match rewrite.from().kind() {
+        DefinitionTermKind::Application {
+            application: ApplicationRef::Declared(symbol),
+            ..
+        } => Some(symbol),
+        _ => None,
+    }
+}
+
+/// The symbols reachable from `definition`'s executable roots: program-syntax productions,
+/// configuration initializers and variable defaults, context aliases, non-claim rules outside
+/// `ModuleRole::Spec` (other than equations and function-headed simplifications, which are
+/// followed only when their head symbol is reachable), and (when `include_ends` is true)
+/// declared-end productions (`ProductionAttribute::End`), closed under equations and
+/// function-headed simplifications. Returns `None` when a non-spec module contains a `raw_k!`
+/// sentence, whose opaque text may apply any symbol.
 #[must_use]
-pub(crate) fn claim_helpers(definition: &DefinitionIr) -> BTreeSet<SymbolId> {
+pub(crate) fn reachable_symbols(
+    definition: &DefinitionIr,
+    include_ends: bool,
+) -> Option<BTreeSet<SymbolId>> {
     let mut equations = BTreeMap::<&SymbolId, Vec<&RuleSentence>>::new();
     let mut reachable = BTreeSet::new();
-    let mut claimed = BTreeSet::new();
     for module in definition.modules() {
+        if module.role() == ModuleRole::Spec {
+            continue;
+        }
         for sentence in module.sentences() {
             match sentence {
-                DefinitionSentence::Raw(_) => return BTreeSet::new(),
+                DefinitionSentence::Raw(_) => return None,
                 DefinitionSentence::Production(production)
-                    if module.role() == ModuleRole::ProgramSyntax =>
+                    if module.role() == ModuleRole::ProgramSyntax
+                        || (include_ends
+                            && production.attributes().iter().any(|attribute| {
+                                matches!(attribute, ProductionAttribute::End { .. })
+                            })) =>
                 {
                     reachable.insert(production.symbol().id().clone());
                 }
@@ -418,24 +441,58 @@ pub(crate) fn claim_helpers(definition: &DefinitionIr) -> BTreeSet<SymbolId> {
                     }
                 }
                 DefinitionSentence::Rule(rule) => {
-                    if let Some(head) = equation_head(rule) {
+                    if let Some(head) = equation_or_simplification_head(rule) {
                         equations.entry(head).or_default().push(rule);
                         continue;
                     }
-                    let into = if rule.kind() == SentenceKind::Claim {
-                        &mut claimed
-                    } else {
-                        &mut reachable
-                    };
-                    for term in crate::capability::sentence_terms(rule) {
-                        applied(term, into);
+                    if rule.kind() != SentenceKind::Claim {
+                        for term in crate::capability::sentence_terms(rule) {
+                            applied(term, &mut reachable);
+                        }
                     }
                 }
                 _ => {}
             }
         }
     }
-    let reachable = closed(reachable, &equations);
+    Some(closed(reachable, &equations))
+}
+
+/// The functions only claims apply, `C \ R`:
+///
+/// - `R`, what a run can apply, holds every symbol applied anywhere in a production of the
+///   program-syntax module (a program may write it), in the configuration's initializer, in a
+///   context alias, and in every executable rule sentence outside `ModuleRole::Spec`, and is
+///   closed under equations and function-headed simplifications: when `F` is in `R`, every symbol
+///   applied anywhere in an equation or simplification whose left-hand root is `F`, patterns and
+///   conditions included, is in `R`;
+/// - `C` holds every symbol applied in a claim, closed the same way.
+///
+/// `R` over-approximates what the definition applies in a run, so a function outside it is
+/// applied by no initializer term, no program syntax and no sentence any run can fire: within
+/// the definition, only claims apply it. A run's input is outside that reach, since a typed
+/// input may apply any function, which is why the mark says only what the claims do. A
+/// definition with a `raw_k!` sentence has none, since its opaque text may apply anything.
+#[must_use]
+pub(crate) fn claim_helpers(definition: &DefinitionIr) -> BTreeSet<SymbolId> {
+    let Some(reachable) = reachable_symbols(definition, false) else {
+        return BTreeSet::new();
+    };
+    let mut equations = BTreeMap::<&SymbolId, Vec<&RuleSentence>>::new();
+    let mut claimed = BTreeSet::new();
+    for module in definition.modules() {
+        for sentence in module.sentences() {
+            if let DefinitionSentence::Rule(rule) = sentence {
+                if let Some(head) = equation_or_simplification_head(rule) {
+                    equations.entry(head).or_default().push(rule);
+                } else if rule.kind() == SentenceKind::Claim {
+                    for term in crate::capability::sentence_terms(rule) {
+                        applied(term, &mut claimed);
+                    }
+                }
+            }
+        }
+    }
     closed(claimed, &equations)
         .difference(&reachable)
         .cloned()

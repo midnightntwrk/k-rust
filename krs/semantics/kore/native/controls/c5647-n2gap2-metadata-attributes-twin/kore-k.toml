@@ -26,6 +26,8 @@
 #   (kk:t405-hook-attribute [ruling.kore] (2) and (3)). So go's one successor is c(3)
 #   (kk:t02-step-successors). No left side holds it, so it is final (kk:t06-final-configuration).
 #   The end: the one final c(3).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5647-n2gap2-metadata-attributes-twin.kore" }

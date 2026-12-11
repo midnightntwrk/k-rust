@@ -48,10 +48,6 @@ b(2, elem(1)) is final (C1). No other unsettled entry bears, as in c1904.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblb{}(\dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("1")))''',
 ]

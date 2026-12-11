@@ -44,6 +44,12 @@
 #   denotation where r's terms denote one element each, as under the registry's decided defaults of
 #   kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the end
 #   the expectation judges.
+#   The count does not part this end (DEEPREVIEW Q23 (a); lane STRICTSWEEP2, 2026-12-11; native/tools/countopen.ts,
+#   rule 2). The BYTES hooks read domain values only, and r, the one counted symbol, stands at the top,
+#   below no function, so no value turns on how many elements an r-term denotes: an application denotes
+#   the union of its values at its arguments' elements, and the finals below denote the start's states
+#   under every reading. They are the strict end, exact, and the default-mode end as well. This settles
+#   ticket E5-SCHEMA-EXACT-STRICT-DEFAULT, which the paragraph above names.
 
 [inputs]
 DEF = { "$file" = "c4866-kundech-bytes-concat-length-reverse-substr-update.kore" }

@@ -33,10 +33,12 @@ What this control tells. The reading rest (mutation t90-out-of-range-literal-res
 KK-WAVE0-S2-FLOAT-RANGE at the match; LLVM's finite value outside the format (mutation
 t90-out-of-range-finite-outside-format-taken) tells 10^400 from 10^401, {d(1.0e400)}. A reader that
 drops the literal's sign would match -1.0e400 too, {e, f}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ["Lble{}()"]

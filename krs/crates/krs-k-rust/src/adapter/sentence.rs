@@ -311,6 +311,7 @@ impl Adapter<'_> {
             // ([`Self::production`]).
             DefinitionProductionAttribute::Documentation { .. }
             | DefinitionProductionAttribute::Assumed { .. }
+            | DefinitionProductionAttribute::Underspecified { .. }
             | DefinitionProductionAttribute::End { .. } => {}
             DefinitionProductionAttribute::Function { .. } => {
                 attributes.insert("function", json!(""));
@@ -319,6 +320,9 @@ impl Adapter<'_> {
                 attributes.insert("total", json!(""));
             }
             DefinitionProductionAttribute::Hook { operation, .. } => {
+                attributes.insert("hook", json!(operation.spec().k_hook));
+            }
+            DefinitionProductionAttribute::TokenHook { operation, .. } => {
                 attributes.insert("hook", json!(operation.spec().k_hook));
             }
             DefinitionProductionAttribute::Alias { recursive, .. } => {
@@ -421,7 +425,6 @@ impl Adapter<'_> {
             }
             DefinitionProductionAttribute::Internal { .. }
             | DefinitionProductionAttribute::Program { .. }
-            | DefinitionProductionAttribute::Underspecified { .. }
             | DefinitionProductionAttribute::SkippedOperand { .. } => {
                 unreachable!("Definition IR validation rejects Semantic-only attributes")
             }

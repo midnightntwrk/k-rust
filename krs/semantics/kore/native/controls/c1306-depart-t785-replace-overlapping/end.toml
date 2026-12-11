@@ -40,6 +40,8 @@ not carry (kk:t785-replace-overlap (9) and its notes): "b" is "aaa" with no set 
 replaced in place ("ba" at 0, "ab" at 1, no string at both), and it comes from strings.cpp:284-328
 counting overlapping matches to size the result while its copy consumes each replaced occurrence
 whole, a mismatch inside one function, not a reading. The L2 leg could not apply. {c("ba")} stands.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

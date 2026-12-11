@@ -23,6 +23,8 @@
 #   The end: {c}. A reader that read \iff{Int}(A, B) as \implies{Int}(A, B), the complement of [A] joined
 #   with [B], would have the whole carrier at an empty [A], the \floor would hold, r1 would apply and the
 #   end would be {b}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4040-kdside3-t745-floor-iff-strict.kore" }

@@ -38,8 +38,8 @@ is {c("")}.
 '''
 
 [[end]]
-open = ["kk:t171-substr-empty-range", "kk:t400-ctor-functional"]
+open = ["kk:t171-substr-empty-range"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}(""))']
-defaults = { substr-empty-range-inside = "empty-range", constructor-term-value-count = "one-value" }
+defaults = { substr-empty-range-inside = "empty-range" }

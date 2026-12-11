@@ -806,6 +806,7 @@ pub(crate) fn untried_step<T>(enter: impl FnOnce() -> T) -> Option<T> {
 /// The isolation of [`untried_application`] and [`untried_step`] around `enter`, which also
 /// counts in no run's polls (`stop::off_the_run_count`).
 fn untried_isolated<T>(enter: impl FnOnce() -> T) -> T {
+    let _phase = crate::stop::enter_phase(crate::stop::StopPhase::ConditionRecording);
     super::suspend(|| {
         k_rust_kore::measure::without_counting(|| {
             crate::diagnostic::discarded(|| {

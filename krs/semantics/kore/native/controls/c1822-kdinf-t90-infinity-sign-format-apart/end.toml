@@ -31,8 +31,9 @@ one datum. -1.0e401 names binary64's negative infinity, which signFloat, a funct
 positive one (1532-1536): the second axiom does not apply. 1.0e39f names binary32's positive
 infinity, of another format, which precisionFloat and exponentBitsFloat, functions, tell from any
 datum of binary64 (1511, 1519): the third does not apply. 1.0e401 names binary64's positive infinity
-(the reading's consequence: two such literals of one sign and format are one element, and each is
-==K the Infinity literal of its sign and format), so the fourth applies. g is a constructor and no left
+(the reading's consequence: two such literals of one sign and format are one element; whether each is
+also the Infinity token's datum is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11, and the end does not
+turn on it), so the fourth applies. g is a constructor and no left
 side; the end is {g}.
 Under the reading rest: each literal names one datum of its format per interpretation, none named,
 and s2f("1.0e400") is the datum 1.0e400 names there, so it has a value and go steps to d of it. 1.0e39f
@@ -51,10 +52,12 @@ format is not. A kore.k that drops the sign there matches -1.0e401 too, {e, g}; 
 format matches 1.0e39f too, {f, g}; one that leaves the infinity against a past-range literal
 undecided answers a ticket; one that keeps a finite value outside the format (t90's
 finite-outside-format) tells 10^400 from 10^401 and ends at the d-term.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ["Lblg{}()"]

@@ -28,17 +28,19 @@ e2's restriction fails at (s, t), so e2 states nothing there; at every other pai
 every sentence. So go steps to e(0)'s element in M1 and to e(1)'s in M2, two elements an apart axiom
 does not part but the hook's integers do (0 and 1 are two integers, e one element each): the finals
 differ across models. Every e-term is final.
-The default end. Under constructor-term-value-count's decided default one-value the finals in every
-model are the elements of e(g(c(0), c(5))), whose value is 1 exactly where c(0) and c(5) share their
-element, and 0 elsewhere; no list of terms is the end, [e(0)] failing in M2. ../SCHEMA.md 2.3 has no
-end shape for a final conditioned on c's one-way fact, so the end is stated as the interim
-unsupported("KK-WAVE0-L3-UNSTATED"), the missing one-way fact's ticket, which claims no finals (as
-native/controls/c5551-eqoneway-owise-exists-below-not-one-way's interim). Never {e(0)}.
-The strict end. Under kk:t400-ctor-functional's at-least-one the at-most parts of the one-value axioms
-are set aside and the finals vary across models while every pattern without \next, \rewrites or \mu
-denotes one set (as at native/controls/c742-resid-kept-by-step), so t400's readings part the end: open
-on t400. No other point bears: g has a value at (s, t) in every model (e1's or e2's), so
-kk:t13-fn-no-equation and kk:t03-applied-rule-blocks's points are not met.
+The end (ENDFIX). c's one-value axiom is written, so each c-term is one element in every model, and no
+reading of kk:t400-ctor-functional opens that count (T400-END reversed, a8 2026-12-12: a reading
+deletes no written sentence). Let P be \ceil(\and(c(0), c(5))): s and t are one element exactly where
+P holds. e1's premise asks some X with s and t both c(X)'s element, which is
+\ceil(\exists X:N. \and(c(X), c(0), c(5))). That predicate is P in every model of this text, though not
+by the normal form: X = 0 witnesses it where s = t, and where it holds s and t are c(X)'s one element.
+So g(s, t) = 1 where P holds and 0 elsewhere (e2), and in every model the finals are exactly the
+elements of the list [e(0) under \not P, e(1) under P]: M1 meets e(0)'s branch and M2 meets e(1)'s
+(the conditioned end of kk:t423-unstated-fact-conditional-end (5), W2's predicate). No other point
+bears: g has a value at (s, t) in every model (e1's or e2's), so kk:t13-fn-no-equation and
+kk:t03-applied-rule-blocks's points are not met. The strict end is that list, exact, and no
+[default_end] stands beside it. The earlier record was open on t400 with the ticket
+KK-WAVE0-L3-UNSTATED as its default end, and a ticket is never an end. Never {e(0)} and never {e(1)}.
 What this control tells. The wrong value {e(0)}, which kore.k answered here before EQTWICE (measured
 on the kcompile of 4b729dd316, EQONEWAY beside INJSTEP, whose section 7 is main's at f01dba0a99), comes
 from reading X's two bindings, 0 below c in the first argument pattern and 5 below c in the second, as
@@ -46,14 +48,14 @@ a conflict at every valuation, without asking c's one-way fact (kore.k section 7
 matched twice at two apart values failed the premise). Since EQTWICE kore.k answers the ticket (kore.k
 section 7, rule [eqtwice-args-loose]: X's two bindings are each below c, which no fact makes one way,
 so the conflict is the missing fact's undecided answer, and the walk stops at e1's number before e2 is
-tried). It kills the mutation eqtwice-args-loose-dropped (the conflict fails e1, e2 applies: {e(0)}).
+tried). It kills the mutation eqtwice-args-loose-dropped (the conflict fails e1, e2 applies: {e(0)}), whose answer is not the end. Since ENDFIX kore.k's ticket is not the end either;
+the control is not owed, so no waiver stands.
 native/controls/c5591-eqtwice-args-twice-below-ctor is this text with c a constructor, whose end is the
 value {e(0)}.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"0\")), \\not{SortS{}}(\\ceil{SortS{}, SortS{}}(\\and{SortS{}}(Lblc{}(\\dv{SortN{}}(\"0\")), Lblc{}(\\dv{SortN{}}(\"5\"))))))",
+  "\\and{SortS{}}(Lble{}(\\dv{SortN{}}(\"1\")), \\ceil{SortS{}, SortS{}}(\\and{SortS{}}(Lblc{}(\\dv{SortN{}}(\"0\")), Lblc{}(\\dv{SortN{}}(\"5\")))))",
+]

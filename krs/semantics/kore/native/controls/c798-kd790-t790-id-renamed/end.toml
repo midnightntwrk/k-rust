@@ -64,10 +64,10 @@ value, so this control no longer tells t495's rest from described.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
+open = ["kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
 
 [default_end]
 finals = [
   '''Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))''',
 ]
-defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value" }
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

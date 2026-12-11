@@ -46,8 +46,8 @@ registry's decided default, the default end is {c("xaxbx")}.
 '''
 
 [[end]]
-open = ["kk:t176-count-empty-needle", "kk:t186-replace-empty-needle", "kk:t400-ctor-functional"]
+open = ["kk:t176-count-empty-needle", "kk:t186-replace-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("xaxbx"))']
-defaults = { count-empty-needle = "description", replace-empty-needle = "description", constructor-term-value-count = "one-value" }
+defaults = { count-empty-needle = "description", replace-empty-needle = "description" }

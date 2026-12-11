@@ -48,6 +48,10 @@ pub(super) struct Filling<'a> {
     pub(super) cases: &'a CaseRoot,
     /// The cache directory, whose answer cache a fill reads and writes.
     pub(super) cache: &'a Path,
+    /// Where `--progress` prints.
+    pub(super) progress: crate::progress::Sink<'a>,
+    /// The `programs_selected` object when `--program` or `--programs-from` narrowed the run.
+    pub(super) selected_programs: Option<&'a Value>,
 }
 
 /// `compare --fill` on `manifest` with the front end's `vocabulary`: the document and its exit
@@ -60,6 +64,16 @@ pub fn command(
     options: &CompareOptions,
     vocabulary: Option<&dyn Vocabulary>,
 ) -> (Value, u8) {
+    command_with_progress(manifest, options, vocabulary, None)
+}
+
+/// [`command`], reporting progress lines through `progress` when given.
+pub fn command_with_progress(
+    manifest: &FlowManifest,
+    options: &CompareOptions,
+    vocabulary: Option<&dyn Vocabulary>,
+    progress: crate::progress::Sink<'_>,
+) -> (Value, u8) {
     let options = CompareOptions {
         fill: true,
         ..options.clone()
@@ -70,6 +84,7 @@ pub fn command(
         vocabulary,
         Subjects::Corpus(RecordMode::Write),
         &mut Vec::new(),
+        progress,
     );
     if document["schema"] == FILL_SCHEMA {
         let status = fill_status(&document);
@@ -239,6 +254,8 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
         root,
         cases,
         cache,
+        progress,
+        selected_programs,
     } = *filling;
     // The checks of a compare of the whole flow, which decide who it asks whatever the
     // definition's runs give.
@@ -297,8 +314,22 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
     // Each program's typed inputs, read once.
     let mut typed_of: Vec<Option<Result<Value, NotCompared>>> =
         manifest.programs.iter().map(|_| None).collect();
+    let total_programs = manifest.programs.len();
     for &pass in passes {
-        for (index, program) in manifest.programs.iter().enumerate() {
+        let judge_started = Instant::now();
+        let queued_for_heartbeat = (pass == Pass::Judge && runs.ahead())
+            .then(|| runs.queued_count())
+            .filter(|&queued| queued > 0);
+        let counter = queued_for_heartbeat.and_then(|_| runs.progress_counter());
+        let heartbeat_line = queued_for_heartbeat.and(progress);
+        let heartbeat_queued = queued_for_heartbeat.unwrap_or(0);
+        crate::search::progress::with_compare_heartbeat(
+            heartbeat_line,
+            heartbeat_queued,
+            judge_started,
+            &|| counter.as_ref().map_or((0, 0), super::jobs::ProgressCounter::counts),
+            || {
+                for (index, program) in manifest.programs.iter().enumerate() {
             for (position, ((declared_implementation, identity), domains)) in
                 selected.iter().zip(&identities).zip(domains).enumerate()
             {
@@ -525,9 +556,32 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     })),
                 }
             }
+            if pass == Pass::Judge {
+                crate::search::progress::compare_done(
+                    progress,
+                    index + 1,
+                    total_programs,
+                    &program.id,
+                    judge_started.elapsed(),
+                );
+            }
+        }
+            },
+        );
+        if pass == Pass::Queue {
+            crate::progress::say(
+                progress,
+                crate::progress::Line::CompareQueued {
+                    queued: runs.queued_count(),
+                    ceiling: runs.ceiling(),
+                },
+            );
         }
     }
     drop(runs);
+    if let Some(selected_programs) = selected_programs {
+        document[crate::search::PROGRAMS_SELECTED] = selected_programs.clone();
+    }
     document["implementations"] = json!(
         selected
             .iter()

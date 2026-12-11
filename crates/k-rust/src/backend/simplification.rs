@@ -38,6 +38,24 @@ pub struct Simplified<T> {
     pub readings: Vec<open_point::ParameterReading>,
 }
 
+/// The failure a simplification in a reading mode reports where it took no reading of a
+/// parameter a step depends on (`RequestAnswer::Open`: strict mode, or an undecided parameter),
+/// naming `points`: no simplified form is the answer there ([`Backend::simplify_kore_reading`]).
+pub fn open_halt_message(points: open_point::OpenPoints) -> String {
+    match points.single() {
+        Some(point) => format!(
+            "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
+            parameter = point.parameter_name()
+        ),
+        None if points.is_joint() => format!(
+            "the simplification stopped at a step needing a reading of every one of {points}, taking no reading of any (open-point halt open({points}))"
+        ),
+        None => format!(
+            "the simplification stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
+        ),
+    }
+}
+
 /// [`simplify_admitted`] collecting the readings its work takes outside every scope.
 fn simplify_admitted_reading(
     definition: &BackendDefinition,
@@ -293,18 +311,34 @@ impl Backend {
         let _proof = EvaluationScope::enter(EvaluationMode::Proof);
         let definition = self.definition_of(module)?;
         let associated = definition.associated_collections(syntax);
-        self.with_solver_on(definition, &[&associated], |definition, solver| {
+        self.simplify_associated_reading(definition, &associated, admission, mode, Ok)
+    }
+
+    /// [`Self::simplify_kore_reading`] in `definition`, of `syntax` with its builtin collections
+    /// associated, inside the caller's proof scope, with `finish` turning the answer into the
+    /// operation's result inside the operation, on the stack it runs on.
+    pub(crate) fn simplify_associated_reading<T>(
+        &mut self,
+        definition: Arc<BackendDefinition>,
+        syntax: &KorePattern,
+        admission: Admission,
+        mode: ReadingMode,
+        finish: impl FnOnce(RequestAnswer<KorePattern>) -> Result<T, BackendError>,
+    ) -> Result<T, BackendError> {
+        self.with_solver_on(definition, &[syntax], |definition, solver| {
             // The reading scope opens where the work runs, on the operation's stack.
-            let literals = request_literals(definition, &[&associated], &[]);
-            match open_point::read_request(mode, definition, &literals, || {
-                simplify_admitted(definition, &associated, admission, solver)
-            }) {
-                RequestAnswer::Open(point) => Ok(RequestAnswer::Open(point)),
-                RequestAnswer::Answered { value, readings } => Ok(RequestAnswer::Answered {
-                    value: value?,
-                    readings,
-                }),
-            }
+            let literals = request_literals(definition, &[syntax], &[]);
+            finish(
+                match open_point::read_request(mode, definition, &literals, || {
+                    simplify_admitted(definition, syntax, admission, solver)
+                }) {
+                    RequestAnswer::Open(point) => RequestAnswer::Open(point),
+                    RequestAnswer::Answered { value, readings } => RequestAnswer::Answered {
+                        value: value?,
+                        readings,
+                    },
+                },
+            )
         })
     }
 
@@ -683,6 +717,97 @@ mod tests {
         assert_eq!(library.value, one);
         assert_eq!(library.readings, Vec::new());
         assert_eq!(json.get("readings"), None, "{json}");
+    }
+
+    /// `u` a constructor of `SortU`, which kk:t400-ctor-functional's reader's test selects, in
+    /// the shape kcompile writes a K production (`constructor{}()`, `functional{}()`,
+    /// `injective{}()`, its F1 sentence), compared with `KEQUAL.eq` as a one-item `K` sequence,
+    /// as kore.k's `undescribedHook(H)` compares `undClass(H)` with `undNone`.
+    const SELECTED_CONSTRUCTOR_DEFINITION: &str = r#"[]
+        module MAIN
+            hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+            sort SortKItem{} []
+            sort SortK{} []
+            sort SortU{} []
+            symbol inj{From, To}(From) : To [sortInjection{}()]
+            symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+            symbol kseq{}(SortKItem{}, SortK{}) : SortK{}
+                [constructor{}(), functional{}(), injective{}()]
+            symbol u{}() : SortU{} [constructor{}(), functional{}(), injective{}()]
+            hooked-symbol eqK{}(SortK{}, SortK{}) : SortBool{}
+                [function{}(), total{}(), hook{}("KEQUAL.eq")]
+            axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}()))
+                [functional{}()]
+            axiom{R} \exists{R}(Val:SortK{},
+                \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{})))
+                [functional{}()]
+            axiom{R} \exists{R}(Val:SortU{}, \equals{SortU{}, R}(Val:SortU{}, u{}()))
+                [functional{}()]
+            axiom{R} \exists{R}(Val:SortKItem{},
+                \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortU{}, SortKItem{}}(From:SortU{})))
+                [subsort{SortU{}, SortKItem{}}()]
+        endmodule []"#;
+
+    /// The binding's `simplify` in a reading mode the request names. `u ==K u` is `true` only
+    /// where `u` denotes one element, kk:t400-ctor-functional's `one-value` (with kk:t397's
+    /// `functional-axiom` beside it): the plain simplification, in no scope, withholds it and
+    /// leaves the comparison as it is (ruling a8 (3'); ruling (b), 2026-12-04); `default` takes
+    /// the reading and lists it beside `true`; `strict` takes none and fails naming the count's
+    /// point. A plain simplification after the default one still withholds: no answer the
+    /// default scope took serves work in no scope.
+    #[test]
+    fn a_simplification_in_a_reading_mode_answers_a_self_comparison_resting_on_a_reading() {
+        let mut backend = Backend::new(
+            SELECTED_CONSTRUCTOR_DEFINITION,
+            "MAIN",
+            BackendOptions::DEFAULT,
+        )
+        .expect("the definition loads");
+        let item = r#"kseq{}(inj{SortU{}, SortKItem{}}(u{}()), dotk{}())"#;
+        let comparison =
+            parse_pattern(&format!("eqK{{}}({item}, {item})")).expect("the pattern parses");
+        let request =
+            |mode: Option<crate::backend::ReadingModeArg>| crate::backend::SimplifyRequest {
+                reading_mode: mode,
+                ..crate::backend::SimplifyRequest::new(comparison.clone())
+            };
+        let state = |pattern: &KorePattern| -> serde_json::Value {
+            crate::backend::encode_pattern(pattern).expect("the pattern encodes")
+        };
+        let read = |text: String| -> serde_json::Value {
+            serde_json::from_str(&text).expect("the answer is JSON")
+        };
+        let one_value = serde_json::json!(
+            {"parameter": "constructor-term-value-count", "reading": "one-value"}
+        );
+
+        let plain = read(backend.simplify_json(request(None)).expect("it simplifies"));
+        assert_eq!(plain["state"], state(&comparison), "{plain}");
+        assert_eq!(plain.get("readings"), None, "{plain}");
+
+        let default = read(
+            backend
+                .simplify_json(request(Some(crate::backend::ReadingModeArg::Default)))
+                .expect("it simplifies"),
+        );
+        assert_eq!(
+            default["state"],
+            state(&parse_pattern(r#"\dv{SortBool{}}("true")"#).expect("the value parses")),
+            "{default}"
+        );
+        let listed = default["readings"].as_array().cloned().unwrap_or_default();
+        assert!(listed.contains(&one_value), "{default}");
+
+        let strict = backend
+            .simplify_json(request(Some(crate::backend::ReadingModeArg::Strict)))
+            .expect_err("a strict simplification takes no reading of the count");
+        assert!(
+            strict.to_string().contains("constructor-term-value-count"),
+            "{strict}"
+        );
+
+        let again = read(backend.simplify_json(request(None)).expect("it simplifies"));
+        assert_eq!(again["state"], state(&comparison), "{again}");
     }
 
     /// The functions of a configuration of [`HELD_DEFINITION`].

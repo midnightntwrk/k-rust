@@ -41,6 +41,15 @@ t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set la
 end rests on its default, above): with no competitor at go, t03's readings part the end on whether
 go is final ({} or {go}), which kk:t06-final-configuration's statement leaves to t03. So the strict
 end is open on t03 beside t476, and [default_end] takes t03's decided default applied-blocks.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). Under the decided
+readings the rule's right side has no value, so the [default_end] {} holds no c term, and the count's
+readings leave it {}: an application at an argument with no value denotes nothing, whatever c's
+element count. The default end does not rest on functional-attribute-meaning or
+constructor-term-value-count, which leave its defaults. Under a reading named above at
+which the right side has a value, the step writes a c term into the final, and c's written
+one-value sentence fixes its count there too, so the count parts no end and is in no strict open set.
 '''
 
 [[end]]

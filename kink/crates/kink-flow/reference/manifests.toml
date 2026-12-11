@@ -533,8 +533,8 @@ zz_unknown = 1
 [[table]]
 file = "MUTATIONS.toml"
 path = "mutation[]"
-meaning = "A mutation: the misreading it stands for, whether it is expected to be killed or pending on a ticket, and its edits."
-keys = ["id", "misunderstanding", "note", "expect", "pending", "edit"]
+meaning = "A mutation: the misreading it stands for, whether it is expected to be killed or pending on a ticket, its edits and the sentences it declares it inserts."
+keys = ["id", "misunderstanding", "note", "expect", "pending", "edit", "insert"]
 refused_at = "mutation \"m\".zz_unknown"
 probe = '''
 [[mutation]]
@@ -552,6 +552,19 @@ probe = '''
 [[mutation]]
 id = "m"
 pending = { zz_unknown = 1 }
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[].insert[]"
+meaning = "A declared insertion: K text the mutation adds at the end of a module (kink-flow README, \"Declared insertions\")."
+keys = ["file", "module", "text"]
+refused_at = "mutation \"m\".insert[0].zz_unknown"
+probe = '''
+[[mutation]]
+id = "m"
+[[mutation.insert]]
+zz_unknown = 1
 '''
 
 [[table]]

@@ -477,10 +477,10 @@ mod tests {
             assert!(!is_known_row(name), "{name}");
         }
         // Moved: BYTES.decodeBytes named the pending row decode-bytes-undecodable; the Bytes that
-        // encode no String are the points of kk:t541-decodebytes-ill-formed and
-        // kk:t542-decodebytes-partial-code-unit at every declaration, registry rows read at the
-        // evaluator, so no site classifies the hook outside-domain and the row is gone
-        // (cause: DECPART).
+        // encode no String are the point of kk:t541-decodebytes-ill-formed at every declaration,
+        // a registry row read at the evaluator, or have no value in every model
+        // (kk:t542-decodebytes-partial-code-unit, settled), so no site classifies the hook
+        // outside-domain and the row is gone (cause: DECPART).
         assert_eq!(
             chosen_row("BYTES.decodeBytes", ChosenClass::OutsideDomain),
             None

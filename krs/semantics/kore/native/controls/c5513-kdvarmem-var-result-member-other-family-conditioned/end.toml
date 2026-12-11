@@ -48,10 +48,6 @@ FLOW.toml): a pin that the ticket fires at a member hidden by cycResIs alone.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
   '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(Lblz{}(), inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',

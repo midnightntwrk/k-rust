@@ -905,7 +905,7 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
         &[],
         &[
             "unknown key \"other\"",
-            "module, argument, end, default_end, module_absent and p3",
+            "module, argument, end, default_end, module_absent, p3 and count_release",
         ],
     );
     // A `[[p3]]` record (a no-model claim with its evidence) states no end: the reader skips it.
@@ -916,6 +916,17 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
         ),
         control(
             "module = \"M\"\nargument = \"a\"\n[[end]]\nnomodel = [\"kk:t1-a\"]\n",
+            &[]
+        ),
+    );
+    // A `[[count_release]]` record (a rule argued to apply in no model) states no end either.
+    assert_eq!(
+        control(
+            "module = \"M\"\nargument = \"a\"\n[[end]]\nopen = [\"kk:t1-a\"]\n[[count_release]]\nrule = \"r\"\nreason = \"x\"\n",
+            &[],
+        ),
+        control(
+            "module = \"M\"\nargument = \"a\"\n[[end]]\nopen = [\"kk:t1-a\"]\n",
             &[]
         ),
     );

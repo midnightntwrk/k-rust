@@ -26,8 +26,4 @@ and the strict end is open on t400. Under one-value, the registry's decided defa
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =["inj{SortS{}, SortT{}}(Lblb{}())"]

@@ -25,10 +25,12 @@ KK-WAVE0-S2-HOOK-LIT (mutation t90-literal-forms-prose-form-taken).
 The strict end. The readings part at L, so the strict end is open on kk:t90-float-literal-forms, and
 the default end above follows from the registry's decided reading (row float-literal-forms,
 either-form-value's pick productions, kcore/open-points.toml).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 defaults = { float-literal-forms = "productions" }

@@ -17,16 +17,20 @@ kk:t465-total-with-function (settled, form means, its class with functional{}() 
 present or not) rules that such a symbol has exactly one value at every argument, and that no
 sentence names it beyond what the text writes. functional{}() on h is kk:t397-functional-attribute-alone's
 point: under its functional-axiom it states the same one value, and under its stated-laws-only it
-states nothing, so h(c) is one element under both readings, and t397 does not part the end. So h(c)
-is exactly one element, which no sentence names: kk:t14-total-no-equation's shape, the silent point
-(../SCHEMA.md 2.3, "A value the text names none of"). The no-junk sentence bounds it to one of a, b
-and c and picks none.
-The end. No rule applies to any state, so the start, one state in every model, is final
+states nothing, so h has one value at each element under both readings, and t397 does not part it.
+So h(c), at an element c denotes, is exactly one element, which no sentence names:
+kk:t14-total-no-equation's shape, the silent point (../SCHEMA.md 2.3, "A value the text names none
+of"). The no-junk sentence bounds it to one of a, b and c and picks none. That c is one element rests
+on readings: its written one-value axiom states it under kk:t400-ctor-functional's one-value, but
+under its at-least-one the axiom's at-most part is an erratum (its [ruling.kore] (1)); c's
+functional{}() states nothing under t397's stated-laws-only, nor its injective{}() under
+kk:t493-injective-attribute-alone's readings but unique-output. So c, and with it h(c), may denote
+several elements, and the end below does not rest on which.
+The end. No rule applies to any state, so every state the start denotes is final
 (kk:t06-final-configuration). Nothing inspects which element h(c) is, so the end holds the
-application itself, which denotes that element in every model: finals [Lblh{}(Lblc{}())]. No open
-point parts it: t465 is settled and its one value stands under every reading of t397, and the
-constants' one value is written (and stated again by functional{}() under any reading of t397 and
-kk:t400-ctor-functional), so the end is strict.
+application itself, the start pattern, which in every model denotes exactly those states, however
+many elements c and h(c) denote: finals [Lblh{}(Lblc{}())]. No open point parts it: the final
+pattern is the start pattern under every assignment of readings, so the end is strict.
 What this control tells. It is c4070 with functional{}() on h: a reader that sends h's one value
 to t397's point once functional{}() is declared, and opens the end on t397, answers an open end
 where the end is strict.

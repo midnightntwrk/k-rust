@@ -66,10 +66,6 @@ re-measured at CUTVAR), now answers the kind of end this control states.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))))',
   '\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblg{}(Lblb{}())), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblf{}(Lblc{}())), \exists{SortS{}}(X:SortS{}, Lblh{}(X:SortS{}))))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblb{}()), Lblg{}(Lblf{}(Lblc{}())))))',

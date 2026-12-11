@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c6298-k224f-hooked-lookup-oneway-collapse-over-make
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6298-K224F-HOOKED-LOOKUP-ONEWAY-COLLAPSE-OVER-MAKE"
+argument = '''
+Lane K224F (k-rust-a8's ruling of 2026-12-12 after V-K224E): c6291 with mk's one-way sentence dropped,
+M a sort hooked MAP.Map with its element me by hook MAP.element, and lk declared at (M, KItem) : KItem
+with function{}() and hook{}("MAP.lookup"), MAP.lookup's library signature (cSigOf: a map and an item
+to an item), its result sort KItem a plain sort (no hook, no domain values, nothing below it). lk
+carries its one-way sentence \implies(\and(lk(M1, X1), lk(M2, X2)), lk(\and(M1, M2), \and(X1, X2))).
+k, c, a, g, go and d carry no attribute; each of them, and el, has its written one-value sentence; g
+has its one-way sentence; go is apart from every d-term. The start is go, and the one rewrite axiom
+go => d(c(mk(0, k(0)))).
+The value. Take any model and x, y, v in KItem. M is MAP.Map's carrier, the finite maps over KItem
+(t405 (2)), so it holds m1 = {x |-> v} and m2 = {y |-> v}, and lk is MAP.lookup's operation there
+(t405 (2)): lk(m1, x) = v = lk(m2, y). lk's one-way sentence at M1 := m1, X1 := x, M2 := m2, X2 := y
+has left side {v}, not empty, so lk(m1 /\ m2, x /\ y) is not empty; lk of the empty set is empty, so
+x /\ y is not empty: x = y, and KItem has one element. Then g(c(w)) and g(a) are that element, w the
+empty list mk(0, k(0)) (kk:t356-list-off-range [ruling.kore] (1)), and g's one-way sentence at
+X0 := c(w), Y0 := a gives c(w) /\ a not empty: c(w) = a. A model exists: KItem = {*}, T = {a} with c
+constant a and g constant *, M = {{}, {* |-> *}} with lk({* |-> *}, *) = * and lk({}, *) empty (lk is
+one to one where it is defined), L the finite sequences over {*}, mk(n, *) = *^n at n >= 0 and empty
+below, U = {go, d(a)}.
+The end. go's rule applies at go, the start, and d(c(mk(0, k(0)))) = d(a) is its one successor; no
+rule applies at d(a), since go is apart from every d-term (kk:t06-final-configuration). So the end is
+{d(a)}, which d(a) writes. unwritable(SortL{}, kk:t356-list-off-range (1)) claims a value of L in the
+end, which no model has (OBLIGATIONS.md T3).
+What this control tells. lk is hooked, so it is no keptFree symbol (kore.k section 7, rule
+[k224f-kept-free], the matrix's rows R5 and R6), and its one-way sentence bears where it meets c's
+component, though lk's result sort KItem is plain: the result-sort test alone does not refuse it.
+The mutation k224e-kept-hook-fact-unread drops the hook test from keptFree, sets lk's one-way
+sentence aside, and answers unwritable here.
+'''
+
+[[end]]
+finals = ['''Lbld{}(Lbla{}())''']

@@ -25,11 +25,14 @@ under the reading, whatever the start: the no model of the law against the facts
 kk:t100-ctor-unit (its (3)'s principle, a settled entry; ../SCHEMA.md 2.3, `nomodel`, which stands
 under the reading's hypothesis), and the end is nomodel("kk:t100-ctor-unit").
 Under injectivity-unless-equated (the registry's default, parameter
-injective-function-symbol-meaning, KCore's rel53) the attribute states k's no confusion "except
-where a sentence of the theory heads an equation with the symbol; there it states nothing beyond
-those sentences", the sentences "written or added by a convention" (the reading's statement). The
-unit law is such a sentence: added by t100's convention, no claim, k(K, e()) on its left. So k's
-injectivity is stated nowhere, and the reading states no value. The theory has a model: carrier
+injective-function-symbol-meaning, KCore's rel53), as rule 5 fixes it (k-rust-a8, 2026-12-09, as revised
+after Q23: at a unit cell the t100 repair withholds the facts, t801's among them), the
+attribute states k's no confusion except at rule 5's named patterns. k is a unit cell, pattern (a):
+it carries unit{}(e()) and t100's convention adds its unit law, which equates k's terms at different
+arguments. So k's injectivity is stated nowhere, and the reading states no value. (Rule 5, a8
+2026-12-11, DEEPREVIEW K024 R006a-03: before, this paragraph quoted the withdrawn criterion, "except
+where a sentence of the theory heads an equation with the symbol", k heading the unit law's left
+side; k being a unit cell, the conclusion is the same.) The theory has a model: carrier
 {0, 1}, e = a = {0}, b = {1}, k(0, y) = {y}, k(x, 0) = {x} and k(1, 1) = {0}, which meets the law,
 k's bound, the one-value axioms and the apart axiom. Under injective-gloss the attribute adds
 nothing to function{}(), and under unique-output it states k's one value at every argument, which

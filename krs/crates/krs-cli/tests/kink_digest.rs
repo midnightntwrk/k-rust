@@ -273,3 +273,81 @@ fn a_raw_sha256_cell_is_compared_and_its_mutated_input_is_killed() {
     assert_eq!(digest["status"], "killed", "{row:#}");
     assert_eq!(row["status"], "killed", "{row:#}");
 }
+
+/// `krs kink` reuses `DefinitionCache` (`krs-definition.bin`) across verbs on unchanged Rust
+/// sources, reuses it on warm `krs kink run` once `JudgeCache` is populated, persists the compiled
+/// baseline under `.kink-flow/memo/baseline/`, and invalidates `DefinitionCache` when a `.rs` file
+/// changes.
+#[test]
+fn krs_kink_reuses_definition_cache_and_invalidates_on_source_edit() {
+    let package = Package::new("krs-cli-kink-def-cache", "k::bytes!(b\"abc\")");
+    let run_counted = |verb: &str, tag: &str| -> (Value, Value) {
+        let counters = package.directory.path().join(format!("counters-{tag}.json"));
+        let mut process = krs_command!();
+        fixture_build_env(&mut process, package.target.path());
+        let output = process
+            .current_dir(package.directory.path())
+            .args(["kink", verb])
+            .args(["--package", package.name, "--definition", "main"])
+            .arg("--counters")
+            .arg(&counters)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "krs kink {verb} ({tag}) failed:\nstdout:\n{}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+        let doc = if verb == "emit" {
+            Value::Null
+        } else {
+            json_of(&output)
+        };
+        let counts: Value = serde_json::from_slice(&fs::read(&counters).unwrap()).unwrap();
+        (doc, counts)
+    };
+
+    // 1. Cold `krs kink emit` populates `DefinitionCache`.
+    let (_, c1) = run_counted("emit", "emit-cold");
+    assert_eq!(c1["counters"]["definition.reused"], 0, "{c1:#}");
+
+    // 2. Subsequent `krs kink check` reuses `DefinitionCache` without re-collecting/re-lowering.
+    let (_, c2) = run_counted("check", "check-warm");
+    assert_eq!(c2["counters"]["definition.reused"], 1, "{c2:#}");
+
+    // 3. Add a mutation and run cold `krs kink run`: misses `JudgeCache` (so lazy retained
+    //    lowering runs once) and writes both `JudgeCache` and `.kink-flow/memo/baseline/<spec>.bin`.
+    package.write(
+        "kink/mutations/sample.toml",
+        "[[mutation]]\nid = \"abd\"\nmisunderstanding = \"abd\"\n\n  [[mutation.edit]]\n  \
+         rule = \"sample\"\n  find = \"b\\\"abc\\\"\"\n  replace = \"b\\\"abd\\\"\"\n",
+    );
+    let (run1, c3) = run_counted("run", "run-cold");
+    assert_eq!(run1["mutations"][0]["status"], "killed", "{run1:#}");
+    assert_eq!(c3["counters"]["definition.reused"], 0, "{c3:#}");
+    let baseline_dir = package
+        .directory
+        .path()
+        .join("kink/.kink-flow/memo/baseline");
+    let baseline_files = fs::read_dir(&baseline_dir)
+        .unwrap_or_else(|e| panic!("missing {}: {e}", baseline_dir.display()))
+        .count();
+    assert_eq!(baseline_files, 1, "expected 1 persisted baseline memo");
+
+    // 4. Warm `krs kink run` hits `DefinitionCache`, `JudgeCache`, and the baseline memo.
+    let (run2, c4) = run_counted("run", "run-warm");
+    assert_eq!(run2["mutations"][0]["status"], "killed", "{run2:#}");
+    assert_eq!(c4["counters"]["definition.reused"], 1, "{c4:#}");
+
+    // 5. Editing `src/lib.rs` invalidates `DefinitionCache`.
+    let mut source = package.read("src/lib.rs");
+    source.push_str("\n// touch rust source to invalidate definition cache\n");
+    package.write("src/lib.rs", &source);
+    let (_, c5) = run_counted("check", "check-after-edit");
+    assert_eq!(c5["counters"]["definition.reused"], 0, "{c5:#}");
+
+    // 6. A second `krs kink check` hits `DefinitionCache` again.
+    let (_, c6) = run_counted("check", "check-warm-again");
+    assert_eq!(c6["counters"]["definition.reused"], 1, "{c6:#}");
+}

@@ -68,6 +68,8 @@
 #   the sentences do decide but that is no literal, as run(inj(dblInt(g()))), whose argument is
 #   inj(2 *Int g()), does not reach the match: kore.k answers KK-WAVE0-S2-HOOK-ARG at INT.mul's
 #   non-literal operand first (measured the same day), so no control pins the split there.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2136-t332fix-q-at-unnamed-int.kore" }

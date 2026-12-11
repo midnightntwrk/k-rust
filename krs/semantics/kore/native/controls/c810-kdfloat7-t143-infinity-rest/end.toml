@@ -43,8 +43,8 @@ registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t400-ctor-functional"]
+open = ["kk:t143-float-special-operands"]
 
 [default_end]
-defaults = { float-neg-infinity = "neg-infinity", float-abs-infinity = "abs-infinity", constructor-term-value-count = "one-value" }
+defaults = { float-neg-infinity = "neg-infinity", float-abs-infinity = "abs-infinity" }
 finals =['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("Infinityp24x8"))']

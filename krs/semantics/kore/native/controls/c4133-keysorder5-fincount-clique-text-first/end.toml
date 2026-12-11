@@ -15,9 +15,12 @@ element; and six apart sentences \not(\and(x, y)), \not(\and(y, z)), \not(\and(x
 The carrier. kk:t405-hook-attribute's D (settled): B is the two values true and false, and no other.
 No model. x, y and z each denote one element of B, pairwise different by the written apart
 sentences: three different elements of a carrier of two, so the theory has no model. Every fact read
-is written; the equations h() = h() withhold kk:t396-ctor-attribute-alone's default apartness
-(constructors-unless-equated), and no reading of t396 adds an equation or removes a written sentence,
-so no open point bears. The end is nomodel("kk:t405-hook-attribute"), as at c2190 and c4132: a
+is written. Under kk:t396-ctor-attribute-alone's default constructors-unless-equated, as rule 5 fixes
+it (k-rust-a8, 2026-12-09, Q23), the six carry constructor{}() alone and none is a unit cell or a law
+cell, so the default states them pairwise apart too, beside the written equations h() = h(); that adds
+apartness to a theory that has no model already, and no reading of t396 adds an equation or removes a
+written sentence, so no open point bears. (Rule 5, a8 2026-12-11, DEEPREVIEW K024 R002-09: before, this
+said the equations h() = h() withhold the default apartness, by the withdrawn left-side criterion.) The end is nomodel("kk:t405-hook-attribute"), as at c2190 and c4132: a
 declaration order changes no sentence, so the two texts have one end.
 What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel) finds {x, y,
 z}: nomodel("kk:t405-hook-attribute"). Kore.k before KEYSORDER5 grew a set from each head in turn
@@ -26,6 +29,9 @@ over the heads in keys_list's order of the symbol map, an order no entry fixes
 KK-NOMODEL-FINITE-APART, as at c4132 (measured by krust 48414cea98 krun of kore.k at a0f0827c7a and
 answer.ts --expect, KEYSORDER5). Since KEYSORDER5 the count is the largest set of pairwise apart
 heads, found by an exhaustive search over the heads in the text's order, the same for every order.
+This paragraph is of KEYSORDER5, when the equations withheld the default apartness by the old
+criterion; under rule 5 the default states the six pairwise apart, and kore.k computes no such count
+since P3CUT2 (as at c4132).
 '''
 
 [[end]]

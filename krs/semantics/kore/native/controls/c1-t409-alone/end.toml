@@ -28,8 +28,4 @@ constructor-term-value-count), the end is {Lblb{}()}, the [default_end] below.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =["Lblb{}()"]

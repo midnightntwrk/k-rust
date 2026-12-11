@@ -37,10 +37,12 @@ total hook outside FLOAT over an unnamed argument (rule t296-hook-arg-unnamed, w
 t296-hook-arg-unnamed-unread other controls kill). The reading rest at t90 (mutation
 t90-out-of-range-literal-rest-taken) gives the unnamed c(not(sign(1.0e39f))); a hook that does not
 read the literal as the infinity it names keeps its ticket, KK-WAVE0-S2-FLOAT-RANGE.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"))']

@@ -24,6 +24,8 @@ term no left side matches, final (kk:t06-final-configuration). The end is {c(s2j
 What this control tells. A reader that takes U+00A0 as whitespace (the mutation
 t838-3-nbsp-whitespace-taken) gives s2j(N) a value and ends {c(s2j(V)), c(s2j(N)), d}; one that refuses
 a whitespace code point of the four gives {d} or {c(s2j(N)), d}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

@@ -24,6 +24,8 @@
 #   stands here, and the end is {Lble{}()}.
 #   What this control tells. The readings part at the point, so a reading that opens wherever the
 #   value at the point differs, rather than the ends, answers open here.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c8-t425-ends-agree.kore" }

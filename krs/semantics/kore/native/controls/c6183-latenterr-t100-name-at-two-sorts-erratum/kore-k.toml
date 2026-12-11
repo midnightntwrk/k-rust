@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6183-latenterr-t100-name-at-two-sorts-erratum.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c98-kerr-t100-unit-step's symbols .E, x and plus : (Exp, Exp) : Exp carrying
+#   unit{}(.E()), d : (U) : Exp and u of U, U a second sort. No symbol carries constructor{}() or any
+#   attribute but plus's unit{}(). Each symbol has one value at every argument; .E and x are apart, d is
+#   apart from each of them, and d is one way (d carries no unit{}(), so these are facts). No junk is
+#   written at each sort: Exp's elements are .E, the plus-terms, x and the d-terms, U's u. One further
+#   sentence S is \not(\and(plus(X0:Exp, X1:Exp), d(X0:U))). The one rewrite axiom is x => .E, the
+#   start plus(x, .E).
+#   The unit law. plus : Exp, Exp -> Exp carries unit{}(.E()), .E of no argument and of sort Exp: (2)'s
+#   form, so the theory holds plus(K, .E) = K and plus(.E, K) = K (kk:t100-ctor-unit [ruling.kore] (2)).
+#   S is an erratum. Two occurrences are one variable exactly where they have one name and one sort
+#   (kk:t750-element-variable [ruling] (1)): X0:Exp and X0:U are two variables, which no binder encloses
+#   and which fail no condition (kk:t418-variable-binding (3)). So S's variables, X0:Exp, X1:Exp and
+#   X0:U, are pairwise different element variables, and the renaming of X0:Exp, X1:Exp and X0:U to X1,
+#   X2 and Y1 gives (4)(a)'s written form: axiom{}, unconditional, \not{Exp}(\and{Exp}(c(X1, X2),
+#   d(Y1))), c's application first, c = plus carrying unit{}(.E()) at (2)'s form (no shape of (2) (i)),
+#   d any symbol, no sort argument at either application. t100 (4) matches its form "up to the renaming"
+#   of its variables, so S is of (a)'s form and an erratum: the theory read leaves it out. It is false
+#   beside the law: plus(d(u), .E) is d(u), so plus's terms and d's share an element.
+#   The theory: the one-value sentences, the facts above, the no-junk sentences and the law; a model of
+#   it: U the one element u, and Exp .E with the binary trees built by plus from x and d(u), where
+#   plus(t, .E) = plus(.E, t) = t and .E, x and d(u) are three elements.
+#   The step. The start plus(x, .E) denotes x by the law, one element by x's one-value sentence. x => .E's
+#   left side x matches it, and its right side .E is one element: x steps to .E
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)). At .E the left side x does not match: .E and x
+#   are apart by a written fact. So .E is final (kk:t06-final-configuration), and the finals are {.E}.
+#   Under kk:t400-ctor-functional's at-least-one reading .E's one-value sentence bounds it from below
+#   only; the unit laws bound it from above as at c98-kerr-t100-unit-step (with .E = {e1, e2},
+#   plus(e1, e2) is within {e2} and within {e1}, so empty), so .E is one element under either reading.
+#   No unsettled entry bears.
+#   What this control tells. A reader that tells t100 (4)'s variables apart by name alone (kore.k before
+#   LATENTERR; mutation t100-erratum-vars-by-name) finds X0 twice, reads S as no erratum and keeps it, as
+#   a sentence it does not read (section 3's facts tell variables by name too), so a step that applies
+#   plus or d answers a ticket; the theory as ruled owes the value above.
+
+[inputs]
+DEF = { "$file" = "c6183-latenterr-t100-name-at-two-sorts-erratum.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6183-LATENTERR-T100-NAME-AT-TWO-SORTS-ERRATUM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbl'Stop'E\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

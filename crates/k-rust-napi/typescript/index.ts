@@ -1910,7 +1910,7 @@ export interface SearchResult {
   picks?: KrustPick[]
 }
 
-/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope), the conditions the pattern rests on. */
+/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope, or in the request's `readingMode`), the conditions the pattern rests on. */
 export interface SimplifyResult {
   state: Kore
   /** Every reading of an open parameter the simplification took; absent when none. */
@@ -2027,6 +2027,20 @@ export interface PatternOptions {
   state: Kore
   moduleName?: string
   schemaVersion?: number
+}
+
+/**
+ * The options of `simplify`: a pattern's, and the reading mode the simplification answers in.
+ * Absent, the simplification is a plain one, which opens no reading scope: a decision resting on
+ * a reading of an open parameter is withheld (left unevaluated), except where work in no scope is
+ * answered as a default-mode run (hook-at-declared-sort), whose readings `readings` lists. Named,
+ * it is a request in that mode, as `krust kore simplify` answers one: `default` takes a decided
+ * parameter's default where a step depends on one and lists every reading taken, the definition's
+ * load readings included; where it takes no reading of a parameter a step depends on (`strict`,
+ * or an undecided parameter), `simplify` throws naming that open point.
+ */
+export interface SimplifyOptions extends PatternOptions {
+  readingMode?: ReadingMode
 }
 
 export interface ImplicationOptions {
@@ -3193,7 +3207,7 @@ export class Backend {
     ) as PathPatternSearchResult
   }
 
-  simplify(options: PatternOptions): SimplifyResult {
+  simplify(options: SimplifyOptions): SimplifyResult {
     return JSON.parse(this.#native.simplify(JSON.stringify(options))) as SimplifyResult
   }
 
@@ -3550,8 +3564,11 @@ export class KoreDefinition {
  * `bottom` (`\bottom` at the end's sort), `disjunction` (an `\or` at the end's sort),
  * `notTermOrConjunction`, `conjunctionSort` (an `\and` at another sort, given as `found`),
  * `noState`, `severalStates` (term operands at `first` and `operand`), `notCondition` (an
- * operand neither a term nor a condition) and `conditionSort` (a condition at another sort).
- * `operand` is the operand's position in the final's `\and`, from 0, where the kind names one.
+ * operand neither a term nor a condition), `conditionSort` (a condition at another sort),
+ * `binderSort` (a binder of the final's `\exists` prefix at another sort, given as `found`),
+ * and `binderNotInState` (a prefix binder whose variable the state, the final's term part, does
+ * not read: a variable a condition alone reads is bound inside its `\ceil`). `operand` is the operand's position in the final's `\and` (under its prefix), from 0,
+ * where the kind names one.
  */
 export interface KoreEndShapeViolation {
   index: number
@@ -3564,6 +3581,8 @@ export interface KoreEndShapeViolation {
     | 'severalStates'
     | 'notCondition'
     | 'conditionSort'
+    | 'binderSort'
+    | 'binderNotInState'
   operand: number | null
   first: number | null
   found: KoreSort | null
@@ -3574,7 +3593,9 @@ export interface KoreEndShapeViolation {
  * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
  * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
  * conditions, each a predicate at `sort` or `\not{sort}` of a term or of `\exists{sort}` binders
- * over a term, classified by kind, never by position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * over a term, classified by kind, never by position; or either of those under `\exists{sort}`
+ * binders, each binding a variable the state reads (a8, 2026-12-12, ENDFIX and ENDFIX2: the union
+ * over the binders' valuations; a variable a condition alone reads is bound inside its `\ceil`). Only the sorts a connective or predicate writes are compared; whether the end is
  * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
  * Throws where a final is no pattern or `sort` no sort.
  */
@@ -4637,9 +4658,15 @@ export interface KoreBoundaryReason {
   /**
    * Outside clauses: `unstated-fact` (a fact a ground step relies on is neither written nor
    * stated by an attribute under its decided default), `equated-constructor` (an equation
-   * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`.
+   * equates a symbol whose `constructor{}()` states its no confusion), `overload-vs-no-confusion`,
+   * `recursive-alias-applied` (an axiom applies an alias reached again from its own right side,
+   * kk:t481-recursive-alias; symbols: the alias).
    * Unjudged clauses (a limit of the checker, never outside): `unread-axiom`,
-   * `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
+   * `alias-expansion-unread` (an axiom's alias expansion stops at a construct it does not read;
+   * symbols: the alias, then the construct), `fact-in-unread-axiom`, `one-value-at-some-instances`, `law-on-constructor`,
+   * `unit-shape-open` (a unit attribute at a declaration of a shape kk:t100-ctor-unit (2) leaves open),
+   * `variant-beside-unit-law` (kk:t833's parametric variant beside its symbol's unit law; symbols: the law's symbol),
+   * `overload-member-fact` (an overload member's fact no written sentence states; kk:t407 may),
    * `no-junk-unstated` (symbols: the sort, then its symbols without `constructor{}()`),
    * `no-junk-omits-constructor`, `injection-not-unique`, `subsort-axiom-not-injection`,
    * `injection-off-relation` (symbols: the injection and its two sorts), `subsort-cycle`,
@@ -4652,7 +4679,7 @@ export interface KoreBoundaryReason {
   /** For `unstated-fact`, `fact-in-unread-axiom` and `evaluated-fact-unstated`: the fact; else `null`. */
   fact: 'one-value' | 'one-way' | 'apart' | null
   /**
-   * For `unread-axiom`: its form, `overload`, `unmarked-equation`, `named-silence`, or the
+   * For `unread-axiom`: its form, `overload`, `unmarked-equation`, or the
    * connective at its top followed by its spine equation's left connective
    * (`implies>equals(ceil)`); else `null`.
    */
@@ -4672,8 +4699,8 @@ export interface KoreBoundary {
   /** Listed whatever the verdict, also when it is outside. */
   unjudged: KoreBoundaryReason[]
   /**
-   * Each sentence set aside as a repair: a registered erratum (t35, t100, t446) by its catalogue
-   * id, or `t493-same-head-anywhere`, an anywhere equation whose sides one anywhere symbol heads.
+   * Each sentence set aside as a repair: a registered erratum (t35, t100, t446), matched as the
+   * sentence's aliases expand it, by its catalogue id, or `t493-same-head-anywhere`, an anywhere equation whose sides one anywhere symbol heads.
    */
   repairs: { module: string; sentence: number; entry: string }[]
   /** The modules reached from the main module, in the order the text writes them. */
@@ -4685,12 +4712,14 @@ export interface KoreBoundary {
    * apart, and what kk:t818-kore-anywhere-apart's decided default (congruence-apart) states
    * of evaluated anywhere symbols: the pairs with a constructor or an injected subsort apart
    * by root class, the pairs of one root class the congruence rules, and the symbols whose
-   * one way it rules.
+   * one way it rules; and the overload members' facts kk:t407-overload-uncovered's decided
+   * default states at the families its closure test reads as closed under meets.
    */
   conventions: {
     subsortPairs: number
     apartByT401: number
     t818: { apartByClass: number; apartByCongruence: number; oneWay: number }
+    statedByT407: number
   }
 }
 

@@ -37,6 +37,8 @@
 #   What this control tells. t472-input-precision-rest-taken ends in c of the two applications;
 #   t472-exponent-digits-minimal-taken in c("1.5000000000000000e+0", "1.00000000e+0"). A reader that takes
 #   C's missing precision 6 at e, which t472 (4)(b) overrides, gives "1.500000e+00" and "1.000000e+00".
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2061-string-floatformat-t472-own-precision.kore" }

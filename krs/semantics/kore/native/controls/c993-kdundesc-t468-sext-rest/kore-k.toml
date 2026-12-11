@@ -43,6 +43,8 @@
 #   native/controls/c4082-param7-t468-bytes-getmint-no-width. [default_end] takes t03's decided default
 #   applied-blocks (registry parameter rule-blocks-with-undefined-result) beside rest, and its finals are
 #   unchanged.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c993-kdundesc-t468-sext-rest.kore" }

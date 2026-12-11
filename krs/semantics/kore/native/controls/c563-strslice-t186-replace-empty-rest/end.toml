@@ -30,10 +30,12 @@ rpl("", "", "x", 1) is "x". kk:t03-applied-rule-blocks's point is not met. The [
 What this control tells. t186-equation-taken gives {c("xxxab", "x")}, t186-not-past-length-taken
 {c("xaxb", "")} and t186-rest-taken (the former policy: rest at k > n) the two residuals; none is
 {c("xaxbx", "x")}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t186-replace-empty-needle"
+open = ["kk:t186-replace-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("xaxbx"), \dv{SortT{}}("x"))']

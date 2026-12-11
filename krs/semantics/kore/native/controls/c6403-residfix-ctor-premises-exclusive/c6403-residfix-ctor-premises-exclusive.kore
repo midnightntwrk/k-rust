@@ -1,0 +1,29 @@
+[]
+module C6403-RESIDFIX-CTOR-PREMISES-EXCLUSIVE
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblr{}(SortS{}) : SortS{} []
+  // h: a plain function and total symbol with no equation; f: a function with two conditional equations
+  symbol Lblh{}(SortS{}) : SortS{} [function{}(), total{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // go, a, b and every r-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortS{}))) []
+  // no two of go, a, b and the r-terms share an element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortS{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblr{}(X0:SortS{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblr{}(X0:SortS{}))) []
+  // f(X) = a where h(X) = a
+  axiom{R} \implies{R} (\equals{SortS{}, R} (Lblh{}(X:SortS{}), Lbla{}()), \equals{SortS{}, R} (Lblf{}(X:SortS{}), Lbla{}())) []
+  // f(X) = b where h(X) = b
+  axiom{R} \implies{R} (\equals{SortS{}, R} (Lblh{}(X:SortS{}), Lblb{}()), \equals{SortS{}, R} (Lblf{}(X:SortS{}), Lblb{}())) []
+  // go steps to r(f(a))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblf{}(Lbla{}()))) []
+endmodule []

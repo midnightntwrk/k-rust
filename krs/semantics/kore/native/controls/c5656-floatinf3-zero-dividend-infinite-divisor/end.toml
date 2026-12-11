@@ -29,10 +29,12 @@ What this control tells. c5653 has no zero dividend; this one pins the zero divi
 (t849-infinite-divisor-signed-zero). limit-positive-zero gives 0.0 at the first and second arguments
 (t849-infinite-divisor-positive-zero-taken); a gate that reads the dividend's sign alone gives 0.0 at
 the first and -0.0 at the third; each is a value against the default's.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t144-float-comparisons", "kk:t290-float-literal-neg-zero", "kk:t849-float-arith-infinite-operand", "kk:t03-applied-rule-blocks"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t290-float-literal-neg-zero", "kk:t849-float-arith-infinite-operand"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-0.0p53x11"), \dv{SortF{}}("-0.0p53x11"), \dv{SortF{}}("0.0p53x11"))']

@@ -41,10 +41,9 @@ What this control tells. A reader that names only the no model of the theory wit
 as kore.k did before ERRPARAM2 (it read whether the variant is needed, not whether its fact
 suffices), gives nomodel({kk:t100-ctor-unit}) (mutation errparam2-t833-mixed-t100-only); this end's
 Set tells it apart: a different decided nomodel id Set is a different value (a8, 2026-12-01).
-What kore.k computes. nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant} (ERRPARAM2:
-rules t100-unit-no-model-ids and t833-mixed-union, the variant's apart pair a step of the meeting (a)
-of NOMODEL's check, plus apart from x, x valued), short of this end's t836 (a precision waiver in
-native/FLOW.toml, ticket KK-NOMODEL-CONVENTION-T836-UNNAMED).
+What kore.k computes. kore.k decides no model existence since P3CUT2, which deleted NOMODEL's
+check and the rules that named this no model's ids (t100-unit-no-model-ids, t833-mixed-union): the
+end is P3's, held by its [[p3]] record (RULED.toml, p3).
 '''
 
 [[end]]

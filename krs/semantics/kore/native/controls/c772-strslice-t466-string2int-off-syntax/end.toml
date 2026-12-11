@@ -35,6 +35,17 @@ rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 What this control tells. A String2Int with some value at "abc" (a probe, no reading of t466 (10)) is a
 value no sentence names, which kore.k does not carry; a kore.k that left the point open answers a
 ticket. Neither is {}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The count, released (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11; native/tools/countopen.ts,
+rule 1b), superseding the count's paragraph above. The text's one rewrite axiom writes c at an
+argument that has no value under every reading: no open point but t03 bears, so none gives it one, and
+an application at an argument with no value denotes nothing, whatever c's element count. t03's
+readings give {} or the start as written, and neither holds a term the step writes. So no assignment
+puts a c term in a final: kk:t397-functional-attribute-alone, kk:t400-ctor-functional and
+kk:t493-injective-attribute-alone move the end under none, and the strict end is open on
+kk:t03-applied-rule-blocks alone. The [default_end] {} does not rest on functional-attribute-meaning or
+constructor-term-value-count, which leave its defaults.
 '''
 
 [[end]]

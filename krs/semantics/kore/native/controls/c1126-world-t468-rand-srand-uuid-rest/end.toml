@@ -48,6 +48,8 @@ whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-confi
 statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
 model where an application has no value the finals are {} or {go}. The strict end is open on t03
 beside the point above, and [default_end] takes t03's decided default applied-blocks.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

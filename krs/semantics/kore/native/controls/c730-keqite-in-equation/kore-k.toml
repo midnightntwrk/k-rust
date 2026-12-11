@@ -35,6 +35,8 @@
 #   hook-in-equation-unread, whose ite edit applies ite only where no equation is being evaluated,
 #   answers KK-EQ-S1 here, which is not this end. Every literal and every hook other than ite stands in the rewrite axiom, outside the
 #   equation, so that edit alone makes the difference.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c730-keqite-in-equation.kore" }

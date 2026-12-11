@@ -1,0 +1,22 @@
+[]
+module C5905-KRULES2-T207-WORLD-OFF-SORT-NONE
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  // R, a plain sort of the text's own: no attribute, no constructor, no sort below or above it
+  sort SortR{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // g is IO.getc, by its hook, a function and not total, at (N) : R, not K's signature (Int) : IOInt
+  hooked-symbol Lblg{}(SortN{}) : SortR{} [function{}(), hook{}("IO.getc")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortR{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortR{}))) []
+  // go steps to c of g at 5
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblg{}(\dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortR{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortR{}), Lblc{}(Y0:SortR{})), Lblc{}(\and{SortR{}}(X0:SortR{}, Y0:SortR{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortR{}, Lblc{}(X0:SortR{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

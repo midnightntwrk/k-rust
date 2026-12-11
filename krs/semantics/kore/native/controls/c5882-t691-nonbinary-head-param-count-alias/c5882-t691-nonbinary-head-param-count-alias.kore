@@ -1,0 +1,30 @@
+[]
+module C5882-T691-NONBINARY-HEAD-PARAM-COUNT-ALIAS
+  sort SortS{} []
+  sort SortR{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblu{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortS{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortR{} [constructor{}(), functional{}(), injective{}()]
+  // k is declared of result sort R, and its right side a is of sort S
+  alias Lblk{}() : SortR{} where Lblk{}() := Lbla{}() []
+  // go steps to r of the chain of u over the one operand a, u declared with one argument and no sort
+  // parameter, its head written with one sort argument
+  axiom{} \rewrites{SortR{}} (Lblgo{}(), Lblr{}(\left-assoc{} (Lblu{SortS{}}(Lbla{}())))) []
+  // r(a) steps to done
+  axiom{} \rewrites{SortR{}} (Lblr{}(Lbla{}()), Lbldone{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblu{}(K0:SortS{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblu{}(X0:SortS{}), Lblu{}(Y0:SortS{})), Lblu{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblu{}(Y0:SortS{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lblr{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lblr{}(K0:SortS{}))) [functional{}()]
+  axiom{} \implies{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortS{}), Lblr{}(Y0:SortS{})), Lblr{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortR{}}(\and{SortR{}}(Lblr{}(X0:SortS{}), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortR{}, \equals{SortR{}, R}(Val:SortR{}, Lbldone{}())) [functional{}()]
+  axiom{} \or{SortR{}}(Lblgo{}(), \exists{SortR{}}(X0:SortS{}, Lblr{}(X0:SortS{})), Lbldone{}(), \bottom{SortR{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lbla{}(), \exists{SortS{}}(X0:SortS{}, Lblu{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

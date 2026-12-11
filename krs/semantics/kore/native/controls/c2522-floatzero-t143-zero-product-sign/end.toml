@@ -26,6 +26,8 @@ The strict end. The readings of t143's point give different ends (above), and so
 kk:t143-float-special-operands and kk:t290-float-literal-neg-zero, and {c(-0.0, -0.0, 0.0f)} is the
 default end, under the registry's decided readings: t143's operand-signs (row
 float-zero-product-sign) and t290's written-sign (row float-zero-literal-sign).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

@@ -37,8 +37,8 @@ default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t290-float-literal-neg-zero", "kk:t400-ctor-functional"]
+open = ["kk:t290-float-literal-neg-zero"]
 
 [default_end]
 finals = ['Lbld{}(\dv{SortF{}}("-0.0p53x11"), \dv{SortB{}}("true"))']
-defaults = { float-zero-literal-sign = "written-sign", constructor-term-value-count = "one-value" }
+defaults = { float-zero-literal-sign = "written-sign" }

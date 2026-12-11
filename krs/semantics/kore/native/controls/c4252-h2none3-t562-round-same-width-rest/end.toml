@@ -36,8 +36,8 @@ misreading to that reader) answers {d} (branch m-h2none5-2): killed by value (MU
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortM{Sort8{}}, SortS{}}(Lblrsame{}(\dv{SortM{Sort8{}}}("5p8"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

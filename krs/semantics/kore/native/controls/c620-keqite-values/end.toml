@@ -26,6 +26,8 @@ one-value axiom.
 The step. go is go's left side, so go steps to c(1, 2) and to no other (kk:t02-step-successors); no
 c-term is go's element by the apart axiom, so c(1, 2) is final (kk:t06-final-configuration).
 The end: the finals pattern c(\dv{N}("1"), \dv{N}("2")). No unsettled entry bears.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

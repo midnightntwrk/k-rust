@@ -13,7 +13,7 @@ status = "unsettled"
 reason = '''
 (1) kast.md says set variables begin with @, refer to a set of values, and are generally used when writing simplification rules (kast.md:182-185). No K sentence says what a rewrite rule written with one states, and the manual's account of a rule's transition matches its left side against the current term, giving a substitution (user_manual.md:1166-1173), which presupposes variables bound to the term's parts.
 (2) kompile accepts the text and writes the first rule as a rewrite axiom whose left and right sides hold the free set variable @VarX ([ruling.kore]). As an axiom it holds at every set @X can denote (kk:t02-step-successors [ruling.kore] (2)), so it gives a(n) a successor in b(n) at @X = {n}. The closure's disjunct for it would bind @X existentially, which KORE has no binder for; so the closure at the configuration's sort has no stated form, nor the guard of the rule of priority 60, which this axiom precedes (number 50).
-(3) The readings, as kk:t02-step-successors names them: model-condition (a step is still an instance at some valuation, set variables included, and the closure holds as a condition on the models that no sentence writes) and outside-step (K writes set variables for simplifications, kast.md:182-185, so such an axiom is no rule of K's step, and the step at its sort is not fixed).'''
+(3) The readings, as kk:t02-step-successors names them: model-condition (a step is still an instance at some valuation, set variables included, and the closure holds as a condition on the models that no sentence writes) and outside-step (K writes set variables for simplifications, kast.md:182-185, so such an axiom is no rule of K's step; the step closure at its sort is formed over K's rules there, the others, while the axiom still holds, so where its instances require a step those rules do not give, as on this text, the reading has no model: k-rust-a8's Q46, 2026-12-11, from kk:t02-step-successors (2)).'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -31,7 +31,7 @@ quote = "Overall, the transition represented by such a rule is from a state `LHS
 [ruling.kore]
 statement = '''kompile writes the first rule as \rewrites{SortGeneratedTopCell{}}(\and(<generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(a(@VarX:SortInt{})), _DotVar1)), _DotVar0), \top), \and(<generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(b(@VarX:SortInt{})), _DotVar1)), _DotVar0), \top)) with no priority attribute (the kompiled text cached in the kk-kompiled cache at k-7.1.337-4a46d1231473/b8eacc16e9c08dd55a4c87bc7fab75499c31b46e1b76075f6659aebaf6bcc4a4/definition.kore; listed through k-rust-kore), and the second as a rewrite axiom with priority{}("60"). The exact form of the point: a rewrite axiom one of whose free variables is a set variable (kore-syntax.md:195-200: \exists binds element variables; \mu and \nu bind set variables as fixed points). At its sort S, under kk:t02-step-successors's conventions:
 - model-condition: the closure at S holds of the models as the condition that every step at S is an instance of a restricted axiom at some valuation, set variables included; no sentence states it. Here a(n) has the successor b(n) (the instance @X = {n}), and the closure admits b(m) for every m, a(n) being an element of a({n, m}): the successors of a(n) are b(n) and possibly others b(m). The axiom of 60 is guarded by the first's App at some valuation, which holds every a(n): it gives no step.
-- outside-step: the axiom is no rule of K's step and enters neither (1) nor (2); the step at S is not fixed by the text, and no successor of a(n) is stated.
+- outside-step: the axiom is no rule of K's step and enters neither (1) nor (2), but it still holds at every valuation, so at @X = {n} it requires a(n) to have a successor in b(n). t02 (2)'s closure at S is formed over K's rules at S, here the rule of 60, which steps no a(n) to a b(n). It denies that successor, so the text has no model under this reading (k-rust-a8's Q46, 2026-12-11).
 What stays open, by t02 (2): the closure at S and the guard of each axiom of S of a larger number than this one.'''
 
 [[ruling.kore.basis]]
@@ -49,8 +49,8 @@ value = "not-a-value"
 [[reading]]
 name = "outside-step"
 statement = "A rewrite axiom with a free set variable is no rule of K's step: K writes set variables for simplifications."
-answer = "The axiom gives no step; the step at the sort is not fixed by the text, and no successor of a(n) is stated."
-consequence = "A reader refuses to fix the step at that sort, or names this reading."
+answer = "The axiom gives no step but still holds, so it requires a(n) to have the successor b(n). The closure at the sort, formed over the other rules, denies it: the text has no model."
+consequence = "The text has no model under this reading, wherever the axiom's instances require a step that the sort's other rules do not give."
 value = "not-a-value"
 
 [[note]]

@@ -42,10 +42,6 @@ mutation t527-hooked-text-named), would end at c of that String, a choice no sen
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
 finals = [
   '''Lblc{}(Lbln2s{}(\dv{SortN{}}("7")))''',
 ]
-defaults = { constructor-term-value-count = "one-value" }

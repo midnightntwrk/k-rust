@@ -7,8 +7,8 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 # kink's lints, written per crate as k-rust's own crates do (the workspace table is KRS's).
-# `deny`, not `forbid`, for one audited exception: `heap::release_freed`'s call of glibc's
-# `malloc_trim` (RUNMEM), the only `unsafe` in the crate, allowed on that function alone.
+# `deny`, not `forbid`, for audited OS/allocator FFI exceptions (`heap::release_freed`,
+# macOS `compare::jobs::host_memory` / `jobs::process_resident_kib`, and `main.rs` jemalloc conf).
 [lints.rust]
 unsafe_code = "deny"
 

@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6900-t493probe-anywhere-equation-second.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6901-t493probe-anywhere-equation-first's, with the operands of k's one
+#   anywhere sentence swapped: \implies(premise X0 in a, \and(\ceil(a), \equals(k(X0), k(b)))), with the
+#   axiom attribute anywhere{}() and no simplification attribute. k : S -> S carries anywhere{}(),
+#   functional{}() and injective{}() (neither function nor constructor); a and b are constructors of S,
+#   written apart; g(X, X) => done. The start is g(k(a), k(b)).
+#   What the sentence states. As at c6901: at X0 := a the conclusion holds, and a conjunction holds only
+#   where each operand does, so every model of the written sentences makes k(a) and k(b) one element
+#   (\and is commutative in every model: the order of its operands states nothing).
+#   k's injectivity. kk:t493-injective-attribute-alone's statement, as amended by k-rust-a8 on
+#   2026-12-12 after this control (T493PROBE), defines an anywhere equation's \and as one "of which some
+#   conjunct is the \equals, the other conjuncts being any patterns", read as the set of its conjuncts.
+#   Here the conjuncts are \ceil(a) and the \equals k(X0) = k(b), so the sentence is an anywhere
+#   equation, k heads both sides (the right side read up to \and(_, \top)) and carries anywhere{}():
+#   rule 5's pattern (b), as at c6901. Under the default injectivity-unless-equated the attribute states
+#   nothing of k, and kk:t818-kore-anywhere-apart's congruence-apart relates k(a) to k(b) through this
+#   equation's instance. The text has c6901's model: the term algebra over a, b, g, done with k(a) and
+#   k(b) identified.
+#   The run. In every model k(a) and k(b) are one element v, so g(k(a), k(b)) is g(v, v), which g(X, X)
+#   meets (kk:t17-nonlinear), and the start steps to done, final (kk:t06-final-configuration): {done}.
+#   The strict end. {done} holds in every model of the written sentences alone, so every reading of every
+#   point keeps it (under t493's injectivity-axiom the text has none, where any list holds vacuously):
+#   {done}, strict and default, c6901's end.
+#   Before the amendment the statement read only an \and whose first operand is the \equals, so this
+#   text's k was no pattern (b) symbol and the default end was no model (kk:t836-written-facts-no-denotation
+#   (g)), against c6901's {done} for a text with the same models (DECISIONS.md, K-DET).
+#   What kore.k answers (measured at T493PROBE, kink-flow run --baselines-only at b39e9207c2):
+#   unsupported(KK-EQ-OFF-FORM), here and at c6901 alike: no equation reader takes a conclusion
+#   \and(\equals(..), \ceil(..)) in either order, so the application of k, which the sentence applies,
+#   answers the unread-sentence ticket (cxUnread) before k's one way is asked; waived in FLOW.toml as at
+#   c6901.
+
+[inputs]
+DEF = { "$file" = "c6900-t493probe-anywhere-equation-second.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6900-T493PROBE-ANYWHERE-EQUATION-SECOND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

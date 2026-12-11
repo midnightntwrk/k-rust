@@ -40,7 +40,14 @@ So the readings part, two points bearing (../SCHEMA.md 2.3, "Where a point bears
 open("kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"), as at
 native/controls/c2198-finfollow-no-base-plain-sort, whose one sort T has the same lack of a base.
 Under the decided defaults (constructors-unless-equated, generated) the theory has no model:
-nomodel("kk:t710-ctor-terms-finite").
+nomodel({kk:t396-ctor-attribute-alone, kk:t710-ctor-terms-finite}). Both entries are named: the
+written no-junk sentences give only the one-step property (t710 [ruling.kore] (2)), so the route uses
+t396's no junk under constructors-unless-equated and t710's generated reading of it, neither of which
+gives the no model alone (t710 [ruling.kore] (3), "together with"), and t396's readings part that no
+junk, so it is named beside t710, its reading recorded among the defaults and the strict end open on
+it (../SCHEMA.md 2.3, the nomodel row, "as each entry named rules";
+kk:t836-written-facts-no-denotation's naming line by role; K097, which corrects the earlier set
+{t710}).
 What kore.k answers. Its check of a sort all of whose constructors take it (finNoBase, rule
 t710-generated-no-base) reads one sort; here each of A's and B's constructors takes the other sort,
 so it does not decide the no model. At the whole-text check A's sentence is at B (gb takes A) and B's
@@ -53,20 +60,20 @@ same reason. kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, an interim ticket, not th
 waiver).
 What this control kills. The mutation njnest-family-joint-base-dropped (MUTATIONS.toml) counts every
 member's sort as taken: it admits A's and B's members, the whole-text check passes, and the run
-answers done, a value where the end is nomodel("kk:t710-ctor-terms-finite").
+answers done, a value where the end is nomodel({t396, t710}).
 '''
 
 [[end]]
 open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 under = "default"
 evidence = "argued"

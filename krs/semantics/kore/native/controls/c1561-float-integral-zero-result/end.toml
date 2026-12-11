@@ -59,8 +59,4 @@ ticket at eq.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5p53x11")), Lblceil{}(\dv{SortF{}}("-0.5p24x8")), \dv{SortB{}}("true"))']

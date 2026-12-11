@@ -51,6 +51,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use petgraph::{algo::kosaraju_scc, graph::DiGraph};
+use rustc_hash::FxHashMap;
 
 use k_rust_kore::measure::{self, Algorithm};
 
@@ -67,11 +68,36 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
     if term.attributes().variables.is_disjoint(substitution) {
         return term.clone();
     }
+    let mut visited = 0usize;
+    let mut memo: Option<FxHashMap<usize, Term>> = None;
+    substitute_memo(term, substitution, &mut visited, &mut memo)
+}
 
-    match term.kind() {
+/// Simultaneous substitution with lazy DAG memoization: small terms avoid allocating a hash map,
+/// while large shared DAGs (for example repeated subterms from a duplicating rule) stay linear in
+/// distinct reachable nodes rather than exponential in tree paths.
+fn substitute_memo(
+    term: &Term,
+    substitution: &Substitution,
+    visited: &mut usize,
+    memo: &mut Option<FxHashMap<usize, Term>>,
+) -> Term {
+    if term.attributes().variables.is_disjoint(substitution) {
+        return term.clone();
+    }
+    let address = term.node_address();
+    if let Some(cached) = memo.as_ref().and_then(|map| map.get(&address)) {
+        return cached.clone();
+    }
+    *visited += 1;
+    if *visited == 64 && memo.is_none() {
+        *memo = Some(FxHashMap::default());
+    }
+
+    let result = match term.kind() {
         TermKind::And(left, right) => Term::and(
-            substitute(left, substitution),
-            substitute(right, substitution),
+            substitute_memo(left, substitution, visited, memo),
+            substitute_memo(right, substitution, visited, memo),
         ),
         TermKind::Application {
             symbol,
@@ -82,7 +108,7 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
             *sort_arguments,
             arguments
                 .iter()
-                .map(|argument| substitute(argument, substitution))
+                .map(|argument| substitute_memo(argument, substitution, visited, memo))
                 .collect(),
         ),
         TermKind::DomainValue { .. } => term.clone(),
@@ -94,7 +120,11 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
             source,
             target,
             term,
-        } => Term::injection(*source, *target, substitute(term, substitution)),
+        } => Term::injection(
+            *source,
+            *target,
+            substitute_memo(term, substitution, visited, memo),
+        ),
         // Only the entries that mention a bound variable change: the tree is entered where the
         // variables of a subtree (its group summary) meet the substitution, and an entry whose key
         // changes is moved to its place (`Items::rebuild_where`), so the work is that of the
@@ -103,26 +133,25 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
             definition,
             entries,
             rest,
-        } => {
-            Term::map_of_items(
-                definition.clone(),
-                entries.rebuild_where(
-                    |summary| !crate::term::variables::disjoint(&summary.group, substitution),
-                    // Within an admitted subtree, `substitute` itself returns a term that
-                    // mentions no bound variable at once, and such an entry is kept.
-                    |_| true,
-                    |(key, value)| {
-                        let (new_key, new_value) = (
-                            substitute(key, substitution),
-                            substitute(value, substitution),
-                        );
-                        (!new_key.ptr_eq(key) || !new_value.ptr_eq(value))
-                            .then_some((new_key, new_value))
-                    },
-                ),
-                rest.as_ref().map(|term| substitute(term, substitution)),
-            )
-        }
+        } => Term::map_of_items(
+            definition.clone(),
+            entries.rebuild_where(
+                |summary| !crate::term::variables::disjoint(&summary.group, substitution),
+                // Within an admitted subtree, `substitute_memo` itself returns a term that
+                // mentions no bound variable at once, and such an entry is kept.
+                |_| true,
+                |(key, value)| {
+                    let (new_key, new_value) = (
+                        substitute_memo(key, substitution, visited, memo),
+                        substitute_memo(value, substitution, visited, memo),
+                    );
+                    (!new_key.ptr_eq(key) || !new_value.ptr_eq(value))
+                        .then_some((new_key, new_value))
+                },
+            ),
+            rest.as_ref()
+                .map(|term| substitute_memo(term, substitution, visited, memo)),
+        ),
         // As for a map, but by position: only the items that mention a bound variable are
         // reached, and each is replaced where it stands (`Items::map_where`); a middle that
         // becomes a list is joined in.
@@ -131,22 +160,27 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
             heads,
             rest,
         } => {
-            let items = |items: &crate::term::Items<Term>| {
-                items.map_where(
+            let new_heads = heads.map_where(
+                |summary| !crate::term::variables::disjoint(&summary.group, substitution),
+                |_| true,
+                |item| {
+                    let new_item = substitute_memo(item, substitution, visited, memo);
+                    (!new_item.ptr_eq(item)).then_some(new_item)
+                },
+            );
+            let new_rest = rest.as_ref().map(|(middle, tails)| {
+                let new_middle = substitute_memo(middle, substitution, visited, memo);
+                let new_tails = tails.map_where(
                     |summary| !crate::term::variables::disjoint(&summary.group, substitution),
                     |_| true,
                     |item| {
-                        let new_item = substitute(item, substitution);
+                        let new_item = substitute_memo(item, substitution, visited, memo);
                         (!new_item.ptr_eq(item)).then_some(new_item)
                     },
-                )
-            };
-            Term::list_of_items(
-                definition.clone(),
-                items(heads),
-                rest.as_ref()
-                    .map(|(middle, tails)| (substitute(middle, substitution), items(tails))),
-            )
+                );
+                (new_middle, new_tails)
+            });
+            Term::list_of_items(definition.clone(), new_heads, new_rest)
         }
         // As for a map: only the elements that mention a bound variable are reached, and one
         // that changes is moved to its place.
@@ -160,13 +194,18 @@ pub fn substitute(term: &Term, substitution: &Substitution) -> Term {
                 |summary| !crate::term::variables::disjoint(&summary.group, substitution),
                 |_| true,
                 |element| {
-                    let new_element = substitute(element, substitution);
+                    let new_element = substitute_memo(element, substitution, visited, memo);
                     (!new_element.ptr_eq(element)).then_some(new_element)
                 },
             ),
-            rest.as_ref().map(|term| substitute(term, substitution)),
+            rest.as_ref()
+                .map(|term| substitute_memo(term, substitution, visited, memo)),
         ),
+    };
+    if let Some(map) = memo.as_mut() {
+        map.insert(address, result.clone());
     }
+    result
 }
 
 /// Compose substitutions so new bindings take priority and saturate old values.
@@ -950,6 +989,40 @@ mod tests {
 
         assert!(substitution.is_empty());
         assert_eq!(remaining, constraints);
+    }
+
+    #[test]
+    fn shared_dag_substitution_stays_linear_instead_of_exponential() {
+        let sort = Sort::simple("SortS");
+        let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+        let mut dag = Term::variable(Variable::new("X", sort));
+        // 40-level binary DAG: 41 unique nodes, 2^40 (~10^12) tree paths.
+        for _ in 0..40 {
+            dag = Term::application(Arc::clone(&pair), Vec::new(), vec![dag.clone(), dag]);
+        }
+        let replacement = Term::raw_domain_value(sort, "42");
+        let substitution = Substitution::from([(Variable::new("X", sort), replacement.clone())]);
+        let started = std::time::Instant::now();
+        let substituted = substitute(&dag, &substitution);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(1),
+            "DAG substitution took {:?}",
+            started.elapsed()
+        );
+        // Verify structure by walking down the left spine to depth 40: outer levels share the
+        // memoized `Arc`, and every level has identical left/right children.
+        let mut cursor = &substituted;
+        for depth in 0..40 {
+            let TermKind::Application { arguments, .. } = cursor.kind() else {
+                panic!("expected application");
+            };
+            if depth < 20 {
+                assert!(arguments[0].ptr_eq(&arguments[1]), "depth {depth}");
+            }
+            assert_eq!(arguments[0], arguments[1]);
+            cursor = &arguments[0];
+        }
+        assert_eq!(cursor, &replacement);
     }
 }
 

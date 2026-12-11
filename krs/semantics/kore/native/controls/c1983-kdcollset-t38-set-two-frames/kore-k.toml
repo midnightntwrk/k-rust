@@ -34,6 +34,8 @@
 #   unit and elem are one element each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their
 #   written sentences, a and b by their written sentences, and every right side has a value. The end is the
 #   same in every model.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1983-kdcollset-t38-set-two-frames.kore" }

@@ -44,11 +44,13 @@ c-term may denote two elements and no pattern list gives the finals in every mod
 open set. The [default_end] is {c(true, sign(neg(NaNp53x11)))}, under the registry's decided readings
 (rows float-neg-nan, neg-nan; float-nan-sign-after-negation, rest; constructor-term-value-count,
 one-value).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t400-ctor-functional"]
+open = ["kk:t143-float-special-operands"]
 
 [default_end]
-defaults = { float-neg-nan = "neg-nan", float-nan-sign-after-negation = "rest", constructor-term-value-count = "one-value" }
+defaults = { float-neg-nan = "neg-nan", float-nan-sign-after-negation = "rest" }
 finals = ['Lblc{}(\dv{SortB{}}("true"), Lblsign{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))))']

@@ -49,10 +49,6 @@ finals.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5p53x11"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("0.0"))))',
   '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5p53x11"))), Lblc{}(\dv{SortF{}}("0.0")))))',

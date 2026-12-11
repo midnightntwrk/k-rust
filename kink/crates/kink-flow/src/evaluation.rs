@@ -256,7 +256,7 @@ mod tests {
     const INPUT_ONLY: [(&str, &str, &[&str]); 1] = [(
         "src/compare/summary.rs",
         "compare::summary::",
-        &["src/cli.rs", "src/search/session.rs"],
+        &["src/cli.rs", "src/compare/command.rs", "src/search/session.rs"],
     )];
 
     /// Every presentation file is one of [`SILENT`] or [`INPUT_ONLY`], and has its shape: a
@@ -473,6 +473,7 @@ mod tests {
             misunderstanding: "a test".to_owned(),
             expect: None,
             edits: Vec::new(),
+            insertions: Vec::new(),
         };
         let result = ResultProjection {
             state: StateProjection::WholeTerm,
@@ -495,6 +496,10 @@ mod tests {
             (
                 "resolution",
                 crate::memo::resolution_key(spec, identity, budget, &mutation),
+            ),
+            (
+                "baseline",
+                crate::memo::baseline_key(spec, identity, budget),
             ),
             ("census", crate::memo::census_key(spec, identity, budget)),
             (

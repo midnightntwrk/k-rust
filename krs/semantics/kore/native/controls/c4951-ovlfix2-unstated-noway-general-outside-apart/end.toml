@@ -38,10 +38,22 @@ What kore.k reached before OVLFIX2: the conditioned finals list. Two gaps led th
 the pair p, s as not decided (Int and Key, neither below the other), so the family was not read
 meet-closed; and ovlOutside excluded g, which heads the family's overload axioms (equatedSym), though
 those are its only equations.
+The count of fin (T400SWEEP, 2026-12-12, re-checked against c4950-ovlfix2-unstated-noway-least-injection-apart
+as BLINDRULE corrected it; countopen.ts rule 1b, which this control, not owed, was not swept by).
+Under overload-equal-covered-only r applies in some models (above), and its right side fin is then in
+a final. kk:t400-ctor-functional's test selects fin ([ruling.kore] (3)), and no one-value sentence of
+fin is written (the binding's statedFactAxioms reads none), so fin's at most one element is stated by
+t400's one-value or by kk:t397-functional-attribute-alone's functional-axiom, and by no other reading:
+under at-least-one and stated-laws-only together fin may denote two elements, and r's step reaches
+one of them in one model and both in another, so no list gives the finals in every model (a8's t400
+parting test 3(a), 2026-11-30). fin carries no injective{}(), so kk:t493-injective-attribute-alone is
+not met. That parting needs overload-equal-covered-only, a reading no default takes, so the
+[default_end] records neither count parameter (DEFREC, as at c4950). The strict end is open on
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional as well.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''top{}(c{}())''']

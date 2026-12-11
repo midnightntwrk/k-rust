@@ -44,8 +44,8 @@ open set. Under one-value, the registry's decided default, the default end is th
 '''
 
 [[end]]
-open = ["kk:t775-kreflection-world", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t775-kreflection-world", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lblc{}(Lblkd{}())']
-defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

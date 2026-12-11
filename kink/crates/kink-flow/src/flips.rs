@@ -286,6 +286,7 @@ impl DerivedEntry {
                 misunderstanding: String::new(),
                 expect: None,
                 edits: edits.clone(),
+                insertions: Vec::new(),
             }),
             Judged::Refused { .. } => None,
         }

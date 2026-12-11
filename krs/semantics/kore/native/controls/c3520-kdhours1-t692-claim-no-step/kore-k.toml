@@ -16,6 +16,8 @@
 #   What this control tells. Reading the claim as a rewrite axiom gives go a second successor d, final
 #   too, and the end {c, d}; unlike c1042 no second claim makes that reading's theory have no model, so
 #   the two readings part by a value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c3520-kdhours1-t692-claim-no-step.kore" }

@@ -24,6 +24,8 @@
 #   have the empty set, which is not the whole of Int's carrier (every carrier has an element,
 #   kk:t782-unification-world): the \floor would fail, r1 would not apply, r2 would step go(0) to c and
 #   the end would be {c}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4041-side4-t745-floor-iff-both-empty.kore" }

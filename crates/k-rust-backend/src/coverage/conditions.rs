@@ -706,6 +706,7 @@ impl Evaluation<'_> {
         requires: &[Predicate],
         record_polls: u64,
     ) -> (Vec<ConditionNode>, bool) {
+        let _phase = crate::stop::enter_phase(crate::stop::StopPhase::ConditionRecording);
         super::isolated(record_polls, || {
             requires
                 .iter()

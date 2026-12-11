@@ -1,0 +1,46 @@
+[]
+module C5801-N1WIT-T829-MARKS-WIDTH-SIGNED
+  sort SortS{} []
+  // Int, and MInt at a sort parameter, by their sort hooks, as kompile 7.1.337 writes them
+  // (cases/c1341-mint-result-width, definition.kompile-7.1.337-haskell.kore:5554)
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  hooked-sort SortMInt{SortS0} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // the width sort of MInt{64}, whose name and nat both write 64, as kompile writes it (c1341's text, 7446)
+  sort Sort64{} [nat{}("64")]
+  // Int2MInt and MInt2Signed, MINT.integer and MINT.svalue by their hooks, declared at {Width} as the
+  // library declares them (domains.md:2923, 2926; c1341's text, 6667-6680 and 6757-6769, without the
+  // location attributes)
+  hooked-symbol LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(SortInt{}) : SortMInt{SortWidth} [function{}(), functional{}(), hook{}("MINT.integer"), smt-hook{}("int2bv"), total{}()]
+  hooked-symbol LblMInt2Signed'LParUndsRParUnds'MINT'Unds'Int'Unds'MInt{SortWidth}(SortMInt{SortWidth}) : SortInt{} [function{}(), functional{}(), hook{}("MINT.svalue"), total{}()]
+  axiom{SortWidth, R} \exists{R} (Val:SortMInt{SortWidth}, \equals{SortMInt{SortWidth}, R} (Val:SortMInt{SortWidth}, LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{SortWidth}(K0:SortInt{}))) [functional{}()]
+  axiom{SortWidth, R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblMInt2Signed'LParUndsRParUnds'MINT'Unds'Int'Unds'MInt{SortWidth}(K0:SortMInt{SortWidth}))) [functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbox{}(SortMInt{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblh{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblbox{}(K0:SortMInt{Sort64{}}))) [functional{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblbox{}(X0:SortMInt{Sort64{}}), Lblbox{}(Y0:SortMInt{Sort64{}})), Lblbox{}(\and{SortMInt{Sort64{}}} (X0:SortMInt{Sort64{}}, Y0:SortMInt{Sort64{}}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblbox{}(X0:SortMInt{Sort64{}}), Lblc{}(Y0:SortInt{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblbox{}(X0:SortMInt{Sort64{}}), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblbox{}(X0:SortMInt{Sort64{}}), Lblh{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortInt{}), Lblgo{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortInt{}), Lblh{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblh{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortMInt{Sort64{}}, Lblbox{}(X0:SortMInt{Sort64{}})), \exists{SortS{}} (X0:SortInt{}, Lblc{}(X0:SortInt{})), Lblgo{}(), Lblh{}(), \bottom{SortS{}}()) [constructor{}()]
+  // rule go => c(MInt2Signed(Int2MInt(255))), at MInt{64}, in kompile's form of a rewrite axiom
+  // (c1341's kore.txt:243-248, without the cells)
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblgo{}(), \top{SortS{}}()),
+      \and{SortS{}} (Lblc{}(LblMInt2Signed'LParUndsRParUnds'MINT'Unds'Int'Unds'MInt{Sort64{}}(LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}}(\dv{SortInt{}}("255")))), \top{SortS{}}()))
+  []
+  // rule h => box(#token("5p8", "MInt{64}")), the rule K 7.1.337's kompile writes as
+  // \dv{SortMInt{Sort64{}}}("5p8") (DEEPREVIEW Q5, n1/README.md, NO-CONSTRUCT)
+  axiom{} \rewrites{SortS{}} (
+      \and{SortS{}} (Lblh{}(), \top{SortS{}}()),
+      \and{SortS{}} (Lblbox{}(\dv{SortMInt{Sort64{}}}("5p8")), \top{SortS{}}()))
+  []
+endmodule []

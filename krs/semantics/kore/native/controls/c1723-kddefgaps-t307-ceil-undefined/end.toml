@@ -20,6 +20,8 @@ kk:t307-req-predicate-at-bool (t307 (4): gc(0) steps to other under both). r1 do
 (kk:t01-rule-applies [ruling]); r2, tried where no rule of a smaller number applies
 (kk:t08-priority-order), steps go(0) to c, final (kk:t06-final-configuration).
 The end: {c}, under both readings of t307, so no decision bears.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

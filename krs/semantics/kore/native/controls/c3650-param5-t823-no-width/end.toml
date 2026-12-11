@@ -66,8 +66,4 @@ successor, {}.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")), LblroundMInt{SortW{}, Sort8{}}(\dv{SortMInt{Sort8{}}}("5p8")), LblroundMInt{Sort8{}, SortW{}}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5"))), LblbitwidthMInt{SortW{}}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5"))))']

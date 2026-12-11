@@ -22,10 +22,20 @@ element, so the union over the valuations is a's set, and q is guarded at a.
 The step. a's successors are r's alone: b (the one element of b's set at every valuation). b is
 final (kk:t06-final-configuration): neither left side holds it, a and b being stated apart.
 The end: {Lblb{}()}. This tests that the set variable's rule is a competitor as well as a rule: the
-mutation t411-outside-step-taken, r no rule of the step, leaves q unguarded at a and ends {c}; a
-reading that took r's left side as empty (no valuation holding a) would end {c} too.
+mutation t411-outside-step-taken, r no rule of the step, leaves q unguarded at a and answers {c}; a
+reading that took r's left side as empty (no valuation holding a) would end {c} too. Under t411's
+reading outside-step, r is no rule of the step but still holds at every valuation, so at
+@X = {a's element} it requires a to have a successor in b. The closure at SortS{} is formed over q
+alone, which steps a to c only, so it denies that successor: the text has no model under that reading
+(k-rust-a8's Q46, 2026-12-11).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rewrite-free-set-variable's entry kk:t411-rewrite-free-set-variable, whose readings part the end (the argument above finds no model where r is no rule of the step), joins the open set, as ENDCHECK converted c118 and c187.
 '''
 
 [[end]]
-defaults = {rewrite-free-set-variable = "model-condition"}
+open = ["kk:t411-rewrite-free-set-variable"]
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { rewrite-free-set-variable = "model-condition" }

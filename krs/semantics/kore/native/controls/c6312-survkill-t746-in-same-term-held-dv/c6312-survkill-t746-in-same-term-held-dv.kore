@@ -1,0 +1,14 @@
+[]
+module N1C-T746-IN-SAME-TERM-HELD-DV
+  sort SortS{} []
+  // N is Int's domain by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblok{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to ok where \dv{N}("7.0") denotes an element; "7.0" is no literal of Int
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \in{SortN{}, SortS{}} (\dv{SortN{}}("7.0"), \dv{SortN{}}("7.0"))), Lblok{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblok{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblok{}())) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lblok{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

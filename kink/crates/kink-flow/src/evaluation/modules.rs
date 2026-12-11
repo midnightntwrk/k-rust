@@ -43,8 +43,8 @@
 //! - `src/main.rs` is outcome: it declares kink-flow's own front end, which decides the
 //!   identity's form (`crate::evaluation`, "Front ends");
 //! - `src/heap.rs` (giving freed memory back to the kernel) and `src/compare/summary.rs` (a
-//!   pure function of a saved compare document, whose `selected_programs` only chooses which
-//!   programs a command runs, each keyed on its own) are presentation;
+//!   pure function of a saved compare document, whose `selected_programs` / `programs_from_file`
+//!   only choose which programs a command runs, each keyed on its own) are presentation;
 //! - `src/compare/serve.rs` (2026-12-05) is outcome: it hands the record path a row's status,
 //!   stdout and stderr, which it decodes from the server's `{"row": ..}` line, and it decides
 //!   that a row is `timeout`, or lost and asked again of `command`. The record path reads those

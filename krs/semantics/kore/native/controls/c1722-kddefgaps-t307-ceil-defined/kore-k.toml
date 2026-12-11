@@ -27,6 +27,8 @@
 #   [default]; parameter requires-predicate-at-bool), the definedness reading of #Ceil: r1's requires
 #   holds where 1 /Int X has a value, at X = 1, and the end is {b}. Before KDDEFGAPS kore.k answered the
 #   side-form ticket KK-WAVE0-S2-SIDE at r1's requires.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1722-kddefgaps-t307-ceil-defined.kore" }

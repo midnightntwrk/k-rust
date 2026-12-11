@@ -1,0 +1,59 @@
+[]
+module C6801-ACREAD-T340-KEQ-GROUND-FALSE-AC
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblquot{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R}
+    \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{})))
+    []
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblgo{}())) []
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}())) []
+  axiom{}
+    \implies{SortK{}}(
+      \and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})),
+      kseq{}(
+        \and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}),
+        \and{SortK{}}(X1:SortK{}, Y1:SortK{})
+      )
+    )
+    []
+  axiom{R}
+    \implies{R}(
+      \top{R}(),
+      \equals{SortB{}, R}(
+        Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())),
+        \and{SortB{}}(\top{SortB{}}(), \dv{SortB{}}("true"))
+      )
+    )
+    []
+  axiom{R}
+    \implies{R}(
+      \top{R}(),
+      \equals{SortN{}, R}(
+        Lblquot{}(\dv{SortN{}}("3"), \dv{SortN{}}("0")),
+        \and{SortN{}}(\top{SortN{}}(), \dv{SortN{}}("3"))
+      )
+    )
+    []
+  axiom{}
+    \rewrites{SortS{}}(
+      Lblgo{}(),
+      Lblc{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lbla{}(), dotk{}())))
+    )
+    []
+endmodule []

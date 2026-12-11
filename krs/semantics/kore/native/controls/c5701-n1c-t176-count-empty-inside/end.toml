@@ -38,11 +38,13 @@ The count of c(3) (as at c207; a8's t400 parting test 3(a) and 5, 2026-11-30). U
 kk:t400-ctor-functional's at-least-one c's functional axiom keeps its at-least part alone, so c(3) may
 denote two elements, and no pattern list gives the finals in every model; t400 joins the open set.
 Under one-value, the registry's decided default, the default end is {c(3)}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t176-count-empty-needle", "kk:t400-ctor-functional"]
+open = ["kk:t176-count-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("3"))']
-defaults = { count-empty-needle = "description", constructor-term-value-count = "one-value" }
+defaults = { count-empty-needle = "description" }

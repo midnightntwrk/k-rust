@@ -943,6 +943,13 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// every model, and an `\or` with a diagonal or a fixed argument is still no listing and gives
 /// no domain; so the domains kink's walk now reads more often are premises of the text, and a
 /// conclusion resting on one is sound. Both re-pinned.
+/// Then, over 5ea9f4b728: `ceil_term_walk`, which now runs in `StopPhase::Definedness` (a
+/// diagnostic phase tag) and skips a node it has already walked (by `Term::node_address`).
+/// `ceil_term_node`'s predicates and children are a function of the node, the definition and
+/// the walk's `at_ceil_free` alone, so a repeated node adds only predicates its first visit
+/// added, which `deduplicate` (first occurrence kept) removed anyway: the first visits keep their
+/// order, and the walk's result is the same list. The path facts a repeated visit noted again
+/// are equal to ones already stamped. kink concludes the same; re-pinned.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1253,7 +1260,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_walk",
-                "f1a06025acc2aed5f4b89a4d01d6928b260b2aeb17c0d1ae57c18c3dc4aedc20"
+                "963f6331269a2a11ad9e32dd5d92c56631295eaf30d633eb29ce4f1e09a5d23b"
             ),
             // ACNOMODEL-2 (529a569e04): a Map or Set key pair not shown apart, one key applying an
             // unhooked symbol with an algebraic law, now stops the walk (DeferredOutcome::

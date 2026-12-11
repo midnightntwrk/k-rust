@@ -19,8 +19,14 @@ What this control tells. The other side of the point from c821 (I > L, not I < 0
 gives {} (no value, go's rule blocking under t03's decided default applied-blocks), and
 t448-rest-taken KK-EQ-SILENT at the c-term's step (a residual of unknown definedness, ../SCHEMA.md
 2.3, "A value the text names none of"). Neither is {d}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: replaceat-empty-off-range's entry kk:t448-replaceat-empty-off-range, whose readings part the end (the argument above finds {} under letter and no list under rest), joins the open set, as ENDCHECK converted c118 and c187.
 '''
 
 [[end]]
-defaults = {replaceat-empty-off-range = "description"}
+open = ["kk:t448-replaceat-empty-off-range"]
+
+[default_end]
 finals = ["Lbld{}()"]
+defaults = { replaceat-empty-off-range = "description" }

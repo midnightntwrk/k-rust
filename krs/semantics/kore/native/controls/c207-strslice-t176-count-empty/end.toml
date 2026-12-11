@@ -52,8 +52,8 @@ t03's point is not met, and the [default_end] is unchanged.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t176-count-empty-needle", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t176-count-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("3"))']
-defaults = { count-empty-needle = "description", constructor-term-value-count = "one-value" }
+defaults = { count-empty-needle = "description" }

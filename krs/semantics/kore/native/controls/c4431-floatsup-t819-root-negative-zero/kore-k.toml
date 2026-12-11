@@ -22,6 +22,8 @@
 #   What kore.k answers: rule t819-root-zero-operand-sign (FLOATSUP), the operand itself, {c(-0.0p53x11)}.
 #   What this control tells. Under t819-exact-value-sign-taken kore.k gives {c(0.0p53x11)}: another value,
 #   so the control kills it by value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4431-floatsup-t819-root-negative-zero.kore" }

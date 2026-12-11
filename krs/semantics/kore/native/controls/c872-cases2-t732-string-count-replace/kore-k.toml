@@ -38,6 +38,8 @@
 #   overlapping count (kk:t733-string-count-overlap), the empty needle of countAllOccurrences and
 #   replaceAll (kk:t176-count-empty-needle) and replaceFirst("", "", R) (t732 (9)), so the end is the same
 #   in every model, and no ticket is answered.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c872-cases2-t732-string-count-replace.kore" }

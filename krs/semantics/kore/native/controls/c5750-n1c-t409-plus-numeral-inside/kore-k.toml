@@ -31,6 +31,8 @@
 #   axiom stands for its at-least part alone, so b may denote two elements, and no pattern list gives the
 #   finals in every model. So the strict end is open on kk:t409-priority-not-numeral and on t400, and
 #   {b} is the default-mode end under the policy (its pick as-integer at "+5") and t400's one-value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5750-n1c-t409-plus-numeral-inside.kore" }

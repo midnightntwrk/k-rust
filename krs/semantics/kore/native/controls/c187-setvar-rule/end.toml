@@ -31,10 +31,12 @@ as an axiom and requires a's element, met with {a's element}, to have a successo
 relation meets both, and the text has no model (row rewrite-free-set-variable's reason). That end is
 not {b}, so the strict end is open on kk:t411-rewrite-free-set-variable, and {b} is the
 [default_end] under the registry's decided reading model-condition (row rewrite-free-set-variable).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t411-rewrite-free-set-variable"
+open = ["kk:t411-rewrite-free-set-variable"]
 
 [default_end]
 defaults = { rewrite-free-set-variable = "model-condition" }

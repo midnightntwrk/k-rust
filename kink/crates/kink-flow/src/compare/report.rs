@@ -1161,9 +1161,11 @@ pub fn text(document: &Value) -> Result<String, String> {
                 .and_then(Value::as_array)
                 .map_or(0, Vec::len)
         };
-        // Stale is known only where every program's request was built.
+        // Stale is known only where every program's request was built on the full corpus.
         let stale = if records.get("stale").is_some_and(Value::is_array) {
             format!("{} stale", count("stale"))
+        } else if count("stale_undecided") == 0 {
+            "stale undecided (program selection)".to_owned()
         } else {
             format!(
                 "stale undecided ({} requests not built)",

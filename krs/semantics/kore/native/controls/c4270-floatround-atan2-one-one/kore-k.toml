@@ -28,6 +28,8 @@
 #   t532-irrational-angle-nearest-even, the host's atan2Float(1.0, 1.0) at binary64, the pinned [default_end]
 #   (no waiver). What this control tells: under t532-irrational-angle-rest-taken the
 #   residual above, a value of another kind than the datum, so the control kills it by value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4270-floatround-atan2-one-one.kore" }

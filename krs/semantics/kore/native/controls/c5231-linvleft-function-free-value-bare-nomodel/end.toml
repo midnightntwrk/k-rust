@@ -29,7 +29,14 @@ overload-equal p(x) shares no element with inj{Int,Exp}(v), while the written te
 inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
 overload-equal-covered-only the end is the finals fin. The policy meet-closed-family (registry row
 overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
-is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+is open on kk:t407-overload-uncovered, and in default mode the theory has no model. That no model is
+kk:t836-written-facts-no-denotation's clause (f), as at c5230: the written sentences make p(i) and
+inj{Int,Exp}(one()) one set (Exp one element, above), t407's overload-equal makes them share no
+element (the apartness t836 (6f) admits, on an unsettled entry's point), and p's written one-value
+sentence gives p(i) an element. t407 supplies the apartness and t836 rules the construct, so by
+t836's naming line (an entry whose reading supplies the apartness is named beside t836, in the
+default end where it is unsettled, its reading recorded among the defaults) the default end and its
+[[p3]] record name both (K097, which corrects the earlier set {t407}). No other entry
 separates two elements of Exp here (c5230's argument: g and p are members, the one injection into Exp
 is from one sort, no constructor outside the family at Exp; c2 is T's one constructor, no injection
 enters T, kk:t396 makes c2 injective as its written one way does, and f is no constructor). In no
@@ -47,13 +54,13 @@ injection pair is the ticket KK-OVL-UNCOVERED.
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 defaults = { overload-uncovered-arguments = "overload-equal" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 under = "default"
 evidence = "argued"

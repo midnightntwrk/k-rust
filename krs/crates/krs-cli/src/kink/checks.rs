@@ -52,10 +52,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use kink_flow::{
-    FlowManifest, InvalidMutation, InvalidReason, MutationCheck as FlowCheck, MutationList,
-    ResolvedMutation, check::Finding,
-};
+use kink_flow::{InvalidMutation, InvalidReason, ResolvedMutation, check::Finding};
 use krs_compiler::{
     DEFINITION_ARTIFACT, EditContainer, InsertedNodeRef, KEdit, LoweredDefinition, MutantTheory,
     MutationVerdict, Rederivation, RetainedLowering, SentenceJudgement, SentenceVerdict,
@@ -540,7 +537,7 @@ struct KrsRefusal {
 
 /// Everything the front end says of one resolved mutation.
 #[derive(Debug, Default)]
-struct Judged {
+pub(crate) struct Judged {
     refusals: Vec<KrsRefusal>,
     warnings: Vec<Finding>,
     edits: Vec<Value>,
@@ -786,6 +783,13 @@ impl JudgeCache {
         });
         let name = digest_parts(&[key.to_string().as_bytes()]);
         Some((name, key))
+    }
+
+    /// Read a cached judgement for `resolved`, if present and matching the current build,
+    /// emission, and resolved edits.
+    pub(crate) fn read_cached(&self, resolved: &ResolvedMutation) -> Option<Judged> {
+        let (name, key) = self.key(resolved)?;
+        self.read(&name, &key, resolved)
     }
 
     fn read(&self, name: &str, key: &Value, resolved: &ResolvedMutation) -> Option<Judged> {
@@ -1105,60 +1109,6 @@ impl<'a> KrsChecks<'a> {
         self
     }
 
-    /// `check --mutations`: add each resolved row's findings and its `krs` value.
-    pub(crate) fn annotate_check(&self, check: &mut FlowCheck) {
-        for row in &mut check.rows {
-            let Ok(resolved) = &row.resolution else {
-                continue;
-            };
-            let judged = self.judge(resolved);
-            for refusal in judged.ordered() {
-                row.findings.push(Finding::refused(
-                    refusal.reason,
-                    refusal.edit.map(|index| resolved.edits[index].edit),
-                    refusal.edit.map(|index| resolved.edits[index].at.clone()),
-                    refusal.detail.clone(),
-                    Some(refusal.next.to_owned()),
-                ));
-            }
-            row.findings.extend(judged.warnings.iter().cloned());
-            row.extra.insert("krs".into(), judged.value());
-        }
-    }
-
-    /// `run` and a `fuzz` kill job: the mutations of `list` that `run` runs and the front end
-    /// refuses, by id, each with its first refusal by edit order. A mutation that does not
-    /// resolve is left to kink-flow, which refuses it with its own reason.
-    ///
-    /// Only the mutations the command runs are judged: a refusal decides only what a mutation
-    /// runs, and each judgement runs KRS's admission checks on a whole theory, which `run --only`
-    /// and a kill job, the inner loop of fixing one mutation, would otherwise repeat for every
-    /// mutation of the list. On a full run kink-flow counts what every mutation of the list targets
-    /// in the run's `untargeted_rules` by its own resolution, whether the front end judged or
-    /// refused it, so the count does not depend on which mutations are judged. Under `run --only`
-    /// kink-flow resolves only the selected mutations (kink-only-resolve) and reports the rules it
-    /// did not resolve as not checked, so the count there covers the selection alone.
-    pub(crate) fn refusals(
-        &self,
-        manifest: &FlowManifest,
-        list: &MutationList,
-        run: &RunList<'_>,
-    ) -> BTreeMap<String, InvalidMutation> {
-        let source = kink_flow::admit::corpus_source(manifest);
-        let Ok(loaded) = kink_corpus::resolver::load_source(&source) else {
-            // kink-flow refuses a specification it cannot load, for every mutation.
-            return BTreeMap::new();
-        };
-        list.mutations
-            .iter()
-            .filter(|mutation| run.runs(&mutation.id))
-            .filter_map(|mutation| {
-                let resolved = kink_flow::resolve(manifest, &loaded, mutation).ok()?;
-                Some((mutation.id.clone(), self.refusal(&resolved)?))
-            })
-            .collect()
-    }
-
     /// The front end's first refusal of `resolved`, by edit order, as a run gives it: its
     /// reason, next step and detail, the detail counting the other refusals; `None` when the
     /// front end admits the mutation. Like the judgement, the refusal is a function of the
@@ -1166,28 +1116,59 @@ impl<'a> KrsChecks<'a> {
     /// that would carry the checkout's paths.
     pub(crate) fn refusal(&self, resolved: &ResolvedMutation) -> Option<InvalidMutation> {
         let judged = self.judge(resolved);
-        let ordered = judged.ordered();
-        let first = ordered.first()?;
-        let more = ordered.len() - 1;
-        let detail = if more == 0 {
-            first.detail.clone()
-        } else {
-            let edits = if more == 1 { "edit" } else { "edits" };
-            format!(
-                "{} (and {more} more refused {edits}, which `krs kink check` reports)",
-                first.detail
-            )
-        };
-        Some(InvalidMutation {
-            edit: first.edit.map(|index| resolved.edits[index].edit),
-            reason: InvalidReason::External {
-                name: first.reason,
-                next: first.next,
-            },
-            detail,
-        })
+        first_refusal(&judged, resolved)
     }
+}
 
+/// Apply a front-end [`Judged`] result to a `check --mutations` row.
+pub(crate) fn apply_judged_to_row(
+    row: &mut kink_flow::check::MutationCheckRow,
+    judged: &Judged,
+) {
+    let Ok(resolved) = &row.resolution else {
+        return;
+    };
+    for refusal in judged.ordered() {
+        row.findings.push(Finding::refused(
+            refusal.reason,
+            refusal.edit.map(|index| resolved.edits[index].edit),
+            refusal.edit.map(|index| resolved.edits[index].at.clone()),
+            refusal.detail.clone(),
+            Some(refusal.next.to_owned()),
+        ));
+    }
+    row.findings.extend(judged.warnings.iter().cloned());
+    row.extra.insert("krs".into(), judged.value());
+}
+
+/// Extract the front end's first refusal of `resolved`, by edit order, from a [`Judged`] result.
+pub(crate) fn first_refusal(
+    judged: &Judged,
+    resolved: &ResolvedMutation,
+) -> Option<InvalidMutation> {
+    let ordered = judged.ordered();
+    let first = ordered.first()?;
+    let more = ordered.len() - 1;
+    let detail = if more == 0 {
+        first.detail.clone()
+    } else {
+        let edits = if more == 1 { "edit" } else { "edits" };
+        format!(
+            "{} (and {more} more refused {edits}, which `krs kink check` reports)",
+            first.detail
+        )
+    };
+    Some(InvalidMutation {
+        edit: first.edit.map(|index| resolved.edits[index].edit),
+        reason: InvalidReason::External {
+            name: first.reason,
+            next: first.next,
+        },
+        detail,
+    })
+}
+
+impl<'a> KrsChecks<'a> {
     /// The Rust construct the node `key` renders, whose authored range is `authored`
     /// ([`Positions::span`]); `None` names no emitted node, so `authored` is its own construct.
     fn rust(&self, key: Option<&SourceMapKey>, authored: &SourceRange) -> RustSpan {
@@ -1263,7 +1244,7 @@ impl<'a> KrsChecks<'a> {
 
     /// Everything the front end says of `resolved`, from the judge cache when it holds the
     /// judgement ([`JudgeCache`]).
-    fn judge(&self, resolved: &ResolvedMutation) -> Judged {
+    pub(crate) fn judge(&self, resolved: &ResolvedMutation) -> Judged {
         let Some((cache, (name, key))) = self
             .cache
             .as_ref()
@@ -2098,7 +2079,7 @@ pub(crate) struct RunList<'c> {
 
 impl RunList<'_> {
     /// Whether the command runs the mutation `id`.
-    fn runs(&self, id: &str) -> bool {
+    pub(crate) fn runs(&self, id: &str) -> bool {
         self.only.is_empty() || self.only.iter().any(|only| only == id)
     }
 }

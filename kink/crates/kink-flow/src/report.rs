@@ -553,6 +553,12 @@ pub fn render(document: &Value) -> String {
         .expect("JSON values encode")
 }
 
+/// Like [`render`], annotating an owned `document` in place without deep-cloning the JSON DOM.
+pub fn render_owned(mut document: Value) -> String {
+    crate::determination::annotate(&mut document);
+    serde_json::to_string_pretty(&document).expect("JSON values encode")
+}
+
 /// One edited rule of a mutation: `{module, index, file, label, start_line, end_line, edits,
 /// before, after}`; `after` is null for a deleted rule. An edited grammar declaration (PJ-34) has
 /// `kind: "grammar"` besides: `module` and `index` name the item its edits address, `label` the
@@ -779,6 +785,11 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
             "nothing to do for the selection: every selected program agreed, and the run asked \
              nothing of the corpus (a program left out may kill it); run without --program and \
              --programs-from for its verdict"
+        }
+        crate::search::NOT_KILLED_BY_CANDIDATES => {
+            "write a killer, or record why none exists: no program of the mutation's candidate \
+             list (candidates) kills it, and the run asked nothing of the corpus (a program left \
+             out may kill it)"
         }
         crate::search::UNDECIDED_ON_SELECTION => {
             "nothing to do for the selection's verdict: no selected program killed it and some \
@@ -1856,7 +1867,9 @@ pub fn implied_expectation(
             WaiverOutcome::NotWaived,
         ),
         // A run on a selection of programs asked nothing of the corpus: nothing to account for.
-        crate::search::NOT_KILLED_ON_SELECTION | crate::search::UNDECIDED_ON_SELECTION => {
+        crate::search::NOT_KILLED_ON_SELECTION
+        | crate::search::NOT_KILLED_BY_CANDIDATES
+        | crate::search::UNDECIDED_ON_SELECTION => {
             return Value::Null;
         }
         _ if waiver.is_none() => return Value::Null,
@@ -1902,6 +1915,7 @@ fn status_expectation(row: &Value, expect: crate::Expect) -> Value {
     // a kill, but nothing confirms or refutes the expectation otherwise (agreeing or undecided
     // cells alike), and it is not checked.
     if status == crate::search::NOT_KILLED_ON_SELECTION
+        || status == crate::search::NOT_KILLED_BY_CANDIDATES
         || status == crate::search::UNDECIDED_ON_SELECTION
     {
         return Value::Null;

@@ -59,8 +59,8 @@ as its own `defaults`, the earlier shape).
 '''
 
 [[end]]
-open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+open = ["kk:t427-mint-literal-width"]
 
 [default_end]
-defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }
+defaults = { mint-literal-out-of-range = "residue" }
 finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("8p8"), \dv{SortN{}}("255"), \dv{SortN{}}("-1"), \dv{SortN{}}("8"), \dv{SortB{}}("true"), \dv{SortM{SortEight{}}}("28p8"), \dv{SortM{SortEight{}}}("44p8"))''']

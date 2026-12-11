@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c6210-kdjsonk-t475-ctor-text-subsort (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file, from [default_end].
+module = "C6210-KDJSONK-T475-CTOR-TEXT-SUBSORT"
+argument = '''
+The text: c1532-jsonk-object-value-ticket's declarations, with two additions to JSON-SYNTAX's sorts:
+a constructor of the text's own at JSONKey (syntax JSONKey ::= "key", the symbol key with its
+one-value axiom and JSONKey's no-junk axiom widened to it), and a subsort production into JSONs from
+a sort with a constructor of its own (syntax Bar ::= bar(), syntax JSONs ::= Bar, as at
+c6199-kdjsonk-t475-jsons-subsort-string2json). One rewrite axiom: go => c(j2s(null)).
+What j2s(null) is. The text declares a constructor production of result sort JSONKey, so it has
+"extended the syntax of the `JSON` sort with their own constructors" (json.md:35-36):
+kk:t475-json-string-conversions's statement, "Of a text that declares a constructor production of
+result sort JSON, JSONs or JSONKey, which the assumption of json.md:35-36 sets aside, this entry
+states nothing of either hook". Its scope is the constructor alone, with no condition on the text's
+subsorts. The subsort into JSONs is kk:t803-json-sort-subsort-only (6)'s unruled case, but that point
+cannot bear here: read as no extension, the text is still extended by key; read as one, it is
+extended twice. Either way 35-37's assumption fails, and 35-37 is the one sentence that states a
+value of JSON2String (t803 (5); t475 (2), (5)).
+So no sentence states a value at j2s(null). JSON2String is declared a function and not total
+(json.md:43), so the application has at most one value, and whether it has one is
+kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)):
+- closure-none: none; go's rule applies with a right side that has no value, {} under
+  applied-blocks (kk:t03-applied-rule-blocks).
+- any-member: one string: {c(j2s(null))}.
+- rest: one string or none in each interpretation, the application kept where nothing inspects it.
+The registry decides random-and-uuid-results at rest, and the end is go's one successor, the
+application kept, as at c1126-world-t468-rand-srand-uuid-rest: {c(j2s(null))}, the [default_end]
+below. The strict end is open on t468, and on t03.
+Before DEEPREVIEW K208 (R046b-01) kore.k answered the ticket KK-WAVE0-S2-JSON-ARG here: it tested
+the unruled subsort before the text's own constructor. A ticket is never an end.
+What this control tells. A reader that lets an unruled subsort ticket a text its own constructor
+already sets aside gives the ticket (the mutation t475-ctor-text-subsort-ticket-taken).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
+
+[default_end]
+finals = ['Lblc{}(Lblj2s{}(LblJSONnull{}()))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

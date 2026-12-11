@@ -39,8 +39,8 @@ the strict block carried the pick as its own `defaults`, the earlier shape).
 '''
 
 [[end]]
-open = ["kk:t409-priority-not-numeral", "kk:t400-ctor-functional"]
+open = ["kk:t409-priority-not-numeral"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { priority-not-a-numeral = "as-integer", constructor-term-value-count = "one-value" }
+defaults = { priority-not-a-numeral = "as-integer" }

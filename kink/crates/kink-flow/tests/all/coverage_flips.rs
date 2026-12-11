@@ -316,6 +316,14 @@ fn an_undecodable_coverage_lock_refuses_the_command() {
     }
 }
 
+/// The flips of `H` and `I`.
+fn h_and_i(rules: &Value) -> DerivedList {
+    DerivedList {
+        entries: vec![h_flip(rules), i_flip(rules)],
+        ..DerivedList::default()
+    }
+}
+
 mod kink_tier {
     use super::*;
 
@@ -870,14 +878,6 @@ mod kink_tier {
             );
             assert!(fuzzed["template"].is_null(), "{fuzzed:#}");
             assert_eq!(fuzzed["job"]["flip"], false, "{fuzzed:#}");
-        }
-    }
-
-    /// The flips of `H` and `I`.
-    fn h_and_i(rules: &Value) -> DerivedList {
-        DerivedList {
-            entries: vec![h_flip(rules), i_flip(rules)],
-            ..DerivedList::default()
         }
     }
 
@@ -1849,4 +1849,263 @@ fn coverage_pending_tracks_consistency_open_flips_and_fails_on_stale_lapse_or_re
             );
         }
     }
+}
+
+/// `--output summary-json` compacts per-item witness arrays into `*_count` integers across all
+/// families and open targets while preserving structured counts, flip statuses/killers, targets,
+/// and `lock`, and `render_owned` matches `render` byte-for-byte.
+#[test]
+fn summary_json_compacts_witnesses_and_preserves_structure() {
+    let dir = guards("summary-json");
+    let rules = baseline(&dir);
+    let list = h_and_i(&rules);
+    let (full, status) = coverage(&dir, &[], Derived::Flips(&list));
+    assert_eq!(status, EXIT_YES, "{full:#}");
+    assert_eq!(
+        kink_flow::report::render(&full),
+        kink_flow::report::render_owned(full.clone()),
+        "render_owned must match render byte-for-byte"
+    );
+
+    // Parse `--output summary-json` via FlowCommand to verify CLI wiring too, and ensure other
+    // verbs reject it cleanly.
+    let parsed = kink_flow::FlowCommand::parse(
+        "coverage",
+        kink_flow::CommandFiles::default(),
+        &["--output".into(), "summary-json".into()],
+    )
+    .expect("coverage accepts --output summary-json");
+    assert_eq!(parsed.output(), kink_flow::OutputFormat::SummaryJson);
+    for other_verb in ["run", "compare", "prune", "report", "accept"] {
+        assert!(
+            kink_flow::FlowCommand::parse(
+                other_verb,
+                kink_flow::CommandFiles::default(),
+                &["--output".into(), "summary-json".into()],
+            )
+            .is_err(),
+            "{other_verb} must reject --output summary-json"
+        );
+    }
+
+    let mut compact = full.clone();
+    kink_flow::coverage::compact(&mut compact);
+    assert_eq!(compact["summary"], full["summary"]);
+    assert_eq!(compact["lock"], full["lock"]);
+
+    // Rules family: program-ID arrays replaced by counts, heavy witness fields removed.
+    for (full_item, compact_item) in full["families"]["rules"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(compact["families"]["rules"]["items"].as_array().unwrap())
+    {
+        assert_eq!(compact_item["id"], full_item["id"]);
+        assert_eq!(compact_item["status"], full_item["status"]);
+        assert!(compact_item.get("matched_by").is_none());
+        assert!(compact_item.get("fired_by").is_none());
+        assert!(compact_item.get("guard").is_none());
+        assert!(compact_item.get("binders").is_none());
+        assert!(compact_item.get("uncounted").is_none());
+        assert!(compact_item.get("touched_only_by").is_none());
+        assert_eq!(
+            compact_item["matched_by_count"],
+            json!(full_item["matched_by"].as_array().unwrap().len())
+        );
+        assert_eq!(
+            compact_item["fired_by_count"],
+            json!(full_item["fired_by"].as_array().unwrap().len())
+        );
+    }
+
+    // Requirements family: `covered_by`, `entered_by`, `undecided_by`, `truncated_by` -> counts.
+    for (full_item, compact_item) in full["families"]["requirements"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(
+            compact["families"]["requirements"]["items"]
+                .as_array()
+                .unwrap(),
+        )
+    {
+        assert!(compact_item.get("covered_by").is_none());
+        assert!(compact_item.get("entered_by").is_none());
+        assert!(compact_item.get("undecided_by").is_none());
+        assert!(compact_item.get("truncated_by").is_none());
+        assert!(compact_item.get("witness").is_none());
+        assert!(compact_item.get("touched_only_by").is_none());
+        assert_eq!(
+            compact_item["covered_by_count"],
+            json!(full_item["covered_by"].as_array().unwrap().len())
+        );
+        if let Some(entered) = full_item["entered_by"].as_array() {
+            assert_eq!(compact_item["entered_by_count"], json!(entered.len()));
+        }
+    }
+
+    // Syntax family: `binders` dropped, `reached_by` -> `reached_by_count`, `TOUCHES` removed.
+    assert!(compact["families"]["syntax"].get("binders").is_none());
+    for (full_item, compact_item) in full["families"]["syntax"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(compact["families"]["syntax"]["items"].as_array().unwrap())
+    {
+        assert!(compact_item.get("reached_by").is_none());
+        assert!(compact_item.get("inspected_by").is_none());
+        assert!(compact_item.get("operand_of").is_none());
+        assert!(compact_item.get("built_by").is_none());
+        assert!(compact_item.get("uncounted").is_none());
+        assert_eq!(
+            compact_item["reached_by_count"],
+            json!(full_item["reached_by"].as_array().unwrap().len())
+        );
+    }
+
+    // Flips family: statuses & killers preserved, occurrence `reached_by` -> `reached_by_count`.
+    for (full_item, compact_item) in full["families"]["flips"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(compact["families"]["flips"]["items"].as_array().unwrap())
+    {
+        assert_eq!(compact_item["id"], full_item["id"]);
+        assert_eq!(compact_item["status"], full_item["status"]);
+        assert_eq!(compact_item["killer"], full_item["killer"]);
+        for (full_occ, compact_occ) in full_item["occurrences"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(compact_item["occurrences"].as_array().unwrap())
+        {
+            assert!(compact_occ.get("reached_by").is_none());
+            assert!(compact_occ.get("true_by").is_none());
+            assert!(compact_occ.get("false_by").is_none());
+            assert!(compact_occ.get("undecided_by").is_none());
+            assert_eq!(
+                compact_occ["reached_by_count"],
+                json!(full_occ["reached_by"].as_array().unwrap().len())
+            );
+        }
+    }
+
+    // Targets: `programs` -> `programs_count`, keeping item/family/text.
+    for (full_t, compact_t) in full["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(compact["targets"].as_array().unwrap())
+    {
+        assert_eq!(compact_t["family"], full_t["family"]);
+        assert_eq!(compact_t["item"], full_t["item"]);
+        assert_eq!(compact_t["text"], full_t["text"]);
+        assert!(compact_t.get("programs").is_none());
+        assert_eq!(
+            compact_t["programs_count"],
+            json!(full_t["programs"].as_array().unwrap().len())
+        );
+    }
+}
+
+/// `coverage --only <flip>` and `--try <spec>` filter flips before preparing/running, try the
+/// hinted program first (reporting `killer_source = "try"`), skip unselected `[[coverage.pending]]`
+/// markers without false `missing` errors, leave `kink.lock` unwritten (`reason = "only"`), and
+/// refuse invalid option combinations cleanly.
+#[test]
+fn coverage_only_and_try_target_selected_flips_without_writing_lock() {
+    let dir = guards("only-try");
+    let rules = baseline(&dir);
+    let list = h_and_i(&rules);
+    let lock = dir.join("kink.lock");
+    let lock_arg = lock.to_str().unwrap();
+
+    // Add a `scope = "compare"` program (with a minimal `[[implementation]]` so the manifest
+    // admits `scope = "compare"`) and an unselected `[[coverage.pending]]` entry for `I`.
+    let flow_path = dir.join("FLOW.toml");
+    let original_flow = fs::read_to_string(&flow_path).unwrap();
+    fs::write(
+        &flow_path,
+        format!(
+            "{original_flow}\n\
+             [[projection]]\nname = \"end\"\ncompare = [\"k\"]\n\n\
+             [[implementation]]\nname = \"dummy\"\ngiven = \"inputs\"\ncommand = [\"true\"]\n\
+             views = [{{ projection = \"end\" }}]\n\n\
+             [[program]]\nid = \"cmp-only\"\ntext = \"write\"\nscope = \"compare\"\n\n\
+             [[coverage.pending]]\nflip = \"{I}\"\nticket = \"KR-UNSELECTED\"\n\
+             reason = \"unselected flip pending marker must not fail --only\"\n"
+        ),
+    )
+    .unwrap();
+
+    // Seed a sentinel lock file; `--only` must leave it untouched byte-for-byte.
+    let sentinel = format!(
+        "schema = \"kink-flow-verdicts\"\n\n[coverage]\n\n\
+         [[coverage.flip]]\nid = \"{H}\"\nstatus = \"distinguished\"\nkiller = \"irq\"\n"
+    );
+    fs::write(&lock, &sentinel).unwrap();
+
+    // 1. `--only H --try idle --lock kink.lock`: runs only `H` (not `I`), kills with `idle`
+    //    (`killer_source = "try"`), does not flag unselected `[[coverage.pending]]`, and leaves
+    //    `kink.lock` untouched (`reason = "only"`).
+    let (targeted, status) = coverage(
+        &dir,
+        &["--only", H, "--try", "idle", "--lock", lock_arg],
+        Derived::Flips(&list),
+    );
+    assert_eq!(status, EXIT_YES, "{targeted:#}");
+    let items = targeted["families"]["flips"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{targeted:#}");
+    assert_eq!(items[0]["id"], H);
+    assert_eq!(items[0]["status"], "distinguished");
+    assert_eq!(items[0]["killer"], "idle");
+    assert_eq!(items[0]["killer_source"], "try");
+    assert_eq!(targeted["families"]["flips"]["only"], json!([H]));
+    assert_eq!(
+        (&targeted["lock"]["status"], &targeted["lock"]["reason"]),
+        (&json!("not-written"), &json!("only"))
+    );
+    assert_eq!(fs::read_to_string(&lock).unwrap(), sentinel);
+    assert_eq!(
+        targeted["families"]["flips"]["pending"]["not_pending"],
+        json!([]),
+        "unselected pending marker must be skipped under --only: {targeted:#}"
+    );
+
+    // 2. `--try FLIP=PROG` naming a `scope = "compare"` program is refused cleanly.
+    let (bad_scope, status) = coverage(
+        &dir,
+        &["--only", H, "--try", &format!("{H}=cmp-only")],
+        Derived::Flips(&list),
+    );
+    assert_eq!(status, EXIT_UNASKED, "{bad_scope:#}");
+    assert_eq!(bad_scope["spec"]["reason"], "invalid-options");
+    assert!(
+        bad_scope["spec"]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("scope = \"compare\""),
+        "{bad_scope:#}"
+    );
+
+    // 3. `--only` naming an unknown flip id is refused cleanly.
+    let (bad_flip, status) = coverage(&dir, &["--only", "no-such-flip"], Derived::Flips(&list));
+    assert_eq!(status, EXIT_UNASKED, "{bad_flip:#}");
+    assert_eq!(bad_flip["spec"]["reason"], "unknown-flip");
+
+    // 4. CLI parse conflicts refused cleanly.
+    let parse = |args: &[&str]| {
+        kink_flow::FlowCommand::parse(
+            "coverage",
+            kink_flow::CommandFiles::default(),
+            &args.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>(),
+        )
+    };
+    assert!(parse(&["--only", H, "--tier", "1"]).is_err());
+    assert!(parse(&["--only", H, "--lock", lock_arg, "--locked"]).is_err());
+    assert!(parse(&["--try", "idle"]).is_err());
+    assert!(parse(&["--try", &format!("{H}=idle"), "--verify"]).is_err());
+    assert!(parse(&["--try", &format!("{H}=idle"), "--tier", "1"]).is_err());
+    assert!(parse(&["--try", &format!("{H}=idle"), "--lock", lock_arg, "--locked"]).is_err());
+    assert!(parse(&["--try", &format!("{H}=idle"), "--try", &format!("{H}=irq")]).is_err());
 }

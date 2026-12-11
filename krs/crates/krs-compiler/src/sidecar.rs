@@ -20,8 +20,10 @@ const SOURCE_SCHEMA_VERSION: u32 = 4;
 ///
 /// The two sidecars are versioned apart: each file states the encoding of its own rows, so a
 /// change of one does not move the bytes of the other.
-/// Version 5 states each function's totality on its row ([`SymbolMapEntry::totality`]).
-/// A version 4 file has no such field, and reading its absence as "not a function" would be
+/// Version 5 states each function's totality on its row ([`SymbolMapEntry::totality`]) and, as an
+/// optional field omitted when absent, the reason of any `underspecified` total function
+/// ([`SymbolMapEntry::underspecified`]).
+/// A version 4 file has no totality field, and reading its absence as "not a function" would be
 /// false, so a reader of this version refuses it.
 const SYMBOL_SCHEMA_VERSION: u32 = 5;
 
@@ -88,6 +90,10 @@ pub struct SymbolMapEntry {
     /// What the definition states about a function's totality; absent on every other row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     totality: Option<crate::Totality>,
+    /// The author's reason when the function is explicitly marked `underspecified = ".."`; absent
+    /// on every other row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    underspecified: Option<String>,
 }
 
 impl SymbolMapEntry {
@@ -123,6 +129,13 @@ impl SymbolMapEntry {
     pub const fn totality(&self) -> Option<&crate::Totality> {
         self.totality.as_ref()
     }
+
+    /// Returns the author's reason when this row names a function marked
+    /// `underspecified = ".."`; `None` on every other row.
+    #[must_use]
+    pub fn underspecified(&self) -> Option<&str> {
+        self.underspecified.as_deref()
+    }
 }
 
 /// Canonically ordered, target-neutral symbol sidecar.
@@ -151,6 +164,7 @@ impl SymbolMap {
                     source_map_key: module.origin().key().clone(),
                     symbol_kind: None,
                     totality: None,
+                    underspecified: None,
                 },
             )?;
             for sentence in module.sentences() {
@@ -164,6 +178,7 @@ impl SymbolMap {
                             source_map_key: sentence.origin().key().clone(),
                             symbol_kind: Some(SymbolKind::Sort),
                             totality: None,
+                            underspecified: None,
                         },
                     )?,
                     DefinitionSentence::Production(sentence) => push_symbol(
@@ -175,6 +190,8 @@ impl SymbolMap {
                             source_map_key: sentence.origin().key().clone(),
                             symbol_kind: Some(SymbolKind::Production),
                             totality: crate::Totality::of(sentence),
+                            underspecified: crate::underspecified_reason(sentence)
+                                .map(str::to_owned),
                         },
                     )?,
                     DefinitionSentence::Configuration(configuration) => {
@@ -193,6 +210,7 @@ impl SymbolMap {
                             source_map_key: sentence.origin().key().clone(),
                             symbol_kind: None,
                             totality: None,
+                            underspecified: None,
                         },
                     )?,
                     DefinitionSentence::ContextAlias(sentence) => push_symbol(
@@ -204,6 +222,7 @@ impl SymbolMap {
                             source_map_key: sentence.name_origin().key().clone(),
                             symbol_kind: None,
                             totality: None,
+                            underspecified: None,
                         },
                     )?,
                     DefinitionSentence::Subsort(_)
@@ -1001,6 +1020,7 @@ fn push_fixed_cell_symbols(
                 source_map_key: cell.origin().key().clone(),
                 symbol_kind: Some(SymbolKind::Cell),
                 totality: None,
+                underspecified: None,
             },
         )?;
         if let FixedCellContent::Children { children } = cell.content() {
@@ -1494,6 +1514,15 @@ mod reader_tests {
         let plain = row(None);
         let map = serde_json::from_value::<SymbolMap>(plain.clone()).unwrap();
         assert_eq!(map.entries()[0].totality(), None);
+        assert_eq!(map.entries()[0].underspecified(), None);
         assert_eq!(serde_json::to_value(&map).unwrap(), plain);
+
+        // An underspecified total function row carries `underspecified` independently of `totality`.
+        let mut with_underspec = row(Some(serde_json::json!({"state": "checked"})));
+        with_underspec["entries"][0]["underspecified"] = serde_json::json!("partial domain");
+        let map = serde_json::from_value::<SymbolMap>(with_underspec.clone()).unwrap();
+        assert_eq!(map.entries()[0].totality(), Some(&crate::Totality::Checked));
+        assert_eq!(map.entries()[0].underspecified(), Some("partial domain"));
+        assert_eq!(serde_json::to_value(&map).unwrap(), with_underspec);
     }
 }

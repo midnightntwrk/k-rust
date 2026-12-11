@@ -31,10 +31,12 @@ The end under the registry's decided default can-evaluate-to-true (kk:t307-req-p
 [default]; parameter requires-predicate-at-bool): a requires holds where true is among the values it
 denotes, so r1's holds at X = 1 and the end is {b}. Before KDDEFGAPS kore.k answered the side-form
 ticket KK-WAVE0-S2-SIDE at r1's requires.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t307-req-predicate-at-bool"
+open = ["kk:t307-req-predicate-at-bool"]
 
 [default_end]
 finals = ["Lblb{}()"]

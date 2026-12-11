@@ -59,8 +59,8 @@ model of the law supports; one that reads SET.concat as idempotent answers r(1),
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone"]
 
 [default_end]
 finals = []
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

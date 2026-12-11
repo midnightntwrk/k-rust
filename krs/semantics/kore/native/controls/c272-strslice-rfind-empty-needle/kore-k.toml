@@ -24,6 +24,8 @@
 #   STRSLICE, rfindDom, rfindDir, [t245-direction-at-or-before]).
 #   What this control tells. t245-direction-at-or-after-taken takes the last position at least 1, which
 #   is the last position in "ab" where "" occurs, 2 by the length point: {c(2)}, not {c(1)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c272-strslice-rfind-empty-needle.kore" }

@@ -24,6 +24,7 @@
 //! - [`invariant`] decides whether an invariant over configuration cells excludes an obligation
 //!   of a rewrite rule at the rule's left-hand side, trusting only the solver's `Unsat`.
 //!
+pub mod baseline_codec;
 pub mod bridge;
 pub mod census;
 pub mod consistency;
@@ -46,6 +47,7 @@ pub mod step_events;
 mod support;
 mod validator;
 
+pub use baseline_codec::{decode_compiled_artifacts, encode_compiled_artifacts};
 pub use census::{
     CensusClass, CensusError, CensusFinding, CensusVerdict, DeclarationCensus, InertDeclaration,
     declaration_census,

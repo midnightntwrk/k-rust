@@ -44,6 +44,8 @@ its instances mr8to64, mr8to256, mr64to256, mr256to8 and mr256to64 (mintRoundAt)
 KK-WAVE0-S2-MINT-HOST-WIDTH, or a truncation that keeps a bit at or above the result's width, would
 part from this end. Every operand has top bit 0, so a sign extension and a zero extension agree here;
 c2152 holds that distinction.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

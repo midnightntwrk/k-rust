@@ -44,10 +44,12 @@ What this control tells. Under t466's reading uppercase (the mutant
 t466-base2string-letter-case-uppercase-taken) the first two are "FF" and "A"; a Base2String with no
 value at a negative integer ends {}; a numeral with leading zeros (the probe) moves the fourth; a
 kore.k that waited on the host inside the domain answers a ticket.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t466-string-int-conversions-off-syntax"
+open = ["kk:t466-string-int-conversions-off-syntax"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("ff"), \dv{SortT{}}("a"), \dv{SortT{}}("-101"), \dv{SortT{}}("0"), \dv{SortT{}}("-12"), \dv{SortT{}}("0"))']

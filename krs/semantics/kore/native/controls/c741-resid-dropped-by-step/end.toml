@@ -63,10 +63,10 @@ nearest datum under that reading too, {d}).
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t843-float-root-inexact"]
+open = ["kk:t03-applied-rule-blocks", "kk:t843-float-root-inexact"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", float-root-inexact-rounding = "nearest-even" }
+defaults = { float-root-inexact-rounding = "nearest-even" }
 finals = ['Lbld{}()']
 
 [[end]]

@@ -39,10 +39,12 @@ Spelling (N3EQ3, a8's ruling of 2026-12-10, DECISIONS.md: one spelling per eleme
 token Infinity in its one spelling, [-]Infinity and the format's pNxM (Infinityp53x11 for the text's
 Infinity, no suffix being binary64, domains.md:1484-1490): the same element
 (t90-infinity-token-spellings-one), a printing change, not a value change.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons"]
+open = ["kk:t144-float-comparisons", "kk:t809-float-rem-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("3.0p53x11")))']

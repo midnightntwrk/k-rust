@@ -30,6 +30,8 @@
 #   What this control tells. Under the misreading that does not prevent the capture (probe
 #   t476-capture-not-prevented) the value is lambda y . y; under variable-first
 #   (t476-kvar-position-variable-first-taken) y is the KVar, bound in lambda y . x, and the value is lambda y . x.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1491-kdsubst-t476-capture.kore" }

@@ -9,8 +9,10 @@
 #   r(b) => done. No sentence declares the sort U; the head is written with one sort argument, as many
 #   as cat's declaration has parameters.
 #   What the chain stands for. \left-assoc{}(cat(P1)) stands for its operand P1 (kk:t691-assoc-chain
-#   (1)(e)), and by k-rust-a8's ruling (b) on KDT691K a head whose sort arguments name an undeclared sort
-#   is judged as the bare application cat{U}(b) is, by the validity conditions on that application.
+#   (1)(e)), and the head as written is still read by conditions 1a, 2 and 3 (kk:t691-assoc-chain (2): 1b
+#   is read of the chain, which at one operand has no application, and 1a, 2 and 3 of the written head),
+#   so a head whose sort arguments name an undeclared sort is judged as the bare application cat{U}(b) is,
+#   by those conditions.
 #   Validity. The application cat{U}(b) names the sort U, which has no declaration in the module's scope,
 #   so it fails pattern condition 3 (kk:t417-undeclared-use). The text fails no condition that kore.k
 #   decides before it: no name is declared twice, cat's sort variable X is in its sentence's list and

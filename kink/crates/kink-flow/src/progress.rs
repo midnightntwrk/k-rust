@@ -213,6 +213,26 @@ pub enum Line<'a> {
         /// Its id.
         id: &'a str,
     },
+    /// `compare` or `compare --fill` starts.
+    CompareStarts {
+        /// Selected implementations.
+        implementations: usize,
+        /// Selected programs.
+        programs: usize,
+        /// True under `--fill`.
+        fill: bool,
+    },
+    /// `compare`: admitting the specification.
+    CompareAdmitting,
+    /// `compare`: preparing the baseline runner.
+    ComparePreparingBaselineRunner,
+    /// `compare --jobs`: queued live runs of implementations.
+    CompareQueued {
+        /// Queued live runs.
+        queued: usize,
+        /// Maximum runs in flight.
+        ceiling: usize,
+    },
 }
 
 /// Prints `line` to `sink`, when there is one and the line's facts tell something.
@@ -261,7 +281,8 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
         | Line::BubbleParses { live: 0, .. }
         | Line::PreparingInputs { count: 0, .. }
         | Line::CoveragePreparingFlips { obligations: 0 }
-        | Line::CoverageFlipsResolving { count: 0 } => return,
+        | Line::CoverageFlipsResolving { count: 0 }
+        | Line::CompareQueued { queued: 0, .. } => return,
         Line::SettledFromMemo {
             from_memo,
             considered,
@@ -417,6 +438,32 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
         Line::AdmitCandidate { place, count, id } => format!(
             "admit: candidate {} of {count}, `{id}`: its cells of the list's mutations",
             place + 1,
+        ),
+        Line::CompareStarts {
+            implementations,
+            programs,
+            fill: true,
+        } => format!(
+            "compare --fill: {} on {}",
+            plural(implementations, "implementation"),
+            plural(programs, "program"),
+        ),
+        Line::CompareStarts {
+            implementations,
+            programs,
+            fill: false,
+        } => format!(
+            "compare: {} on {}",
+            plural(implementations, "implementation"),
+            plural(programs, "program"),
+        ),
+        Line::CompareAdmitting => "compare: admitting the specification".to_owned(),
+        Line::ComparePreparingBaselineRunner => {
+            "compare: preparing the baseline runner".to_owned()
+        }
+        Line::CompareQueued { queued, ceiling } => format!(
+            "compare: {} queued, up to {ceiling} at once",
+            plural(queued, "run"),
         ),
     };
     sink(&text);

@@ -56,7 +56,7 @@ What this control tells. The mutant t829-literal-width-taken takes literal-width
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
+open = ["kk:t815-dv-outside-domain", "kk:t829-mint-literal-suffix-against-marks"]
 
 [default_end]
 undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

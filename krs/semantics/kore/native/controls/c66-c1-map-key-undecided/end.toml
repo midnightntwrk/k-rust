@@ -52,10 +52,10 @@ t423-meet-key-ask and t423-meet-split).
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = [
   '''\and{SortS{}}(Lblc{}(Lbla{}()), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

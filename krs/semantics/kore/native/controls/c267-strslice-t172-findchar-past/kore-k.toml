@@ -24,6 +24,8 @@
 #   What this control tells. A reader that answers a ticket at the length, as kore.k did while the length
 #   was read as kk:t172-find-out-of-range's point (KK-WAVE0-S2-FIND-PAST, now retired), does not end at
 #   {c(-1)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c267-strslice-t172-findchar-past.kore" }

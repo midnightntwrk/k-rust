@@ -218,6 +218,7 @@ impl DerivedFlip {
             misunderstanding: String::new(),
             expect: None,
             edits: self.edits.clone(),
+            insertions: Vec::new(),
         }
     }
 

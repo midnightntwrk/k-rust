@@ -1,0 +1,21 @@
+[]
+module C5870-STRICTSWEEP3-T143-ABS-NAN-HELD
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // absFloat, by its hook attribute, a function and total, as K's text declares it (domains.md:1608)
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every abs-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblabs{}(K0:SortF{}))) [functional{}()]
+  // isNaN, by its hook attribute, a function and total, as K's text declares it (domains.md:1544)
+  hooked-symbol LblisNaN{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.isNaN"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every isNaN-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, LblisNaN{}(K0:SortF{}))) [functional{}()]
+  // every c-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no rewrite axiom: the start is held
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -35,6 +35,11 @@
 #   The strict end is that open set, and the default end {b} follows from the registry's decided
 #   readings (rows equation-owise-beside-priority, least-candidate's pick priority-attribute, and
 #   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
+#   The [default_end]'s defaults (lane STRICTSWEEP3; a8's ruling of 2026-12-11: a defaults key is one the
+#   default end rests on, as at c1532). Under priority-attribute f(a) is b, so d's rule has a right side
+#   with a value and t03's point is not met: the end is {b} under either reading of t03, and
+#   rule-blocks-with-undefined-result leaves the defaults. t03 stays in the strict open set, since it
+#   parts the end under priority-owise.
 
 [inputs]
 DEF = { "$file" = "c19-two-open-points.kore" }

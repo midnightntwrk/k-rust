@@ -1,0 +1,19 @@
+[]
+module C5973-LATENT5B-COUPLE-HOOKED-BOUND-DECIDES
+  sort SortT{} []
+  sort SortE{} []
+  sort SortW{} []
+  symbol Lbla{}() : SortE{} []
+  symbol Lblb{}() : SortE{} []
+  // w : E -> W, declared with the hooked-symbol keyword, a constructor and functional by its attributes alone: no sentence of w is written
+  hooked-symbol Lblw{}(SortE{}) : SortW{} [constructor{}(), functional{}()]
+  symbol Lblst{}(SortE{}) : SortT{} []
+  symbol Lbldone{}() : SortT{} []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblst{}(K0:SortE{}))) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbldone{}())) []
+  // W has at most one element
+  axiom{} \forall{SortW{}} (X:SortW{}, \forall{SortW{}} (Y:SortW{}, \equals{SortW{}, SortW{}} (X:SortW{}, Y:SortW{}))) []
+  axiom{} \rewrites{SortT{}} (Lblst{}(Lbla{}()), Lbldone{}()) []
+endmodule []

@@ -1,0 +1,29 @@
+[]
+module C6800-ACREAD-T340-BITRANGE-GROUND-FALSE-AC
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblbits{}(SortN{}, SortN{}, SortN{}) : SortN{}
+  [function{}(), hook{}("INT.bitRange")]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R}
+    \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortN{})))
+    [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblgo{}())) []
+  axiom{R}
+    \implies{R}(
+      \top{R}(),
+      \equals{SortN{}, R}(
+        Lblbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")),
+        \and{SortN{}}(\top{SortN{}}(), \dv{SortN{}}("3"))
+      )
+    )
+    []
+  axiom{}
+    \rewrites{SortS{}}(
+      Lblgo{}(),
+      Lblc{}(Lblbits{}(\dv{SortN{}}("13"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))
+    )
+    []
+endmodule []

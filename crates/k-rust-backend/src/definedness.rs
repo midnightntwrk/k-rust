@@ -3001,39 +3001,45 @@ fn ceil_term_walk(
     term: &Term,
     at_ceil_free: AtCeilFree,
 ) -> Result<Vec<Predicate>, DeferredOutcome> {
-    let mut predicates = Vec::new();
-    let mut children = Vec::new();
-    let mut work = vec![Pending::Term(term)];
-    while let Some(pending) = work.pop() {
-        let term = match pending {
-            Pending::Term(term) => term,
-            Pending::Obligations(obligations) => {
-                predicates.extend(obligations);
+    crate::stop::in_phase(crate::stop::StopPhase::Definedness, || {
+        let mut predicates = Vec::new();
+        let mut children = Vec::new();
+        let mut seen = FxHashSet::default();
+        let mut work = vec![Pending::Term(term)];
+        while let Some(pending) = work.pop() {
+            let term = match pending {
+                Pending::Term(term) => term,
+                Pending::Obligations(obligations) => {
+                    predicates.extend(obligations);
+                    continue;
+                }
+            };
+            if !seen.insert(term.node_address()) {
                 continue;
             }
-        };
-        #[cfg(test)]
-        WALKED_TERMS.set(WALKED_TERMS.get() + 1);
-        if at_ceil_free == AtCeilFree::Skip && term.ceil_free() {
-            #[cfg(debug_assertions)]
-            check_ceil_free(definition, term);
-            continue;
+            #[cfg(test)]
+            WALKED_TERMS.set(WALKED_TERMS.get() + 1);
+            if at_ceil_free == AtCeilFree::Skip && term.ceil_free() {
+                #[cfg(debug_assertions)]
+                check_ceil_free(definition, term);
+                continue;
+            }
+            let after = ceil_term_node(
+                definition,
+                term,
+                at_ceil_free,
+                &mut predicates,
+                &mut children,
+            )?;
+            if !after.is_empty() {
+                work.push(Pending::Obligations(after));
+            }
+            // Reversed, so that the first child is the next entry taken.
+            work.extend(children.drain(..).rev().map(Pending::Term));
         }
-        let after = ceil_term_node(
-            definition,
-            term,
-            at_ceil_free,
-            &mut predicates,
-            &mut children,
-        )?;
-        if !after.is_empty() {
-            work.push(Pending::Obligations(after));
-        }
-        // Reversed, so that the first child is the next entry taken.
-        work.extend(children.drain(..).rev().map(Pending::Term));
-    }
-    deduplicate(&mut predicates);
-    Ok(predicates)
+        deduplicate(&mut predicates);
+        Ok(predicates)
+    })
 }
 
 /// Debug builds: verify the `ceil_free` shortcut on `term`, a subterm [`ceil_term_walk`] skips.

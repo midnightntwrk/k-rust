@@ -4327,6 +4327,9 @@ fn match_pattern_with_variables(
                 complete,
                 bounded,
             } = match_collection_ways_in_definition(definition, substitution.clone(), &remainder);
+            if crate::stop::check_cancelled() {
+                crate::stop::check()?;
+            }
             if !complete {
                 undecided = Some(if bounded {
                     PatternMatchError::PlacementBound {

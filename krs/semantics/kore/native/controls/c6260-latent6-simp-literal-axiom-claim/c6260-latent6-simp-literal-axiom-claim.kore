@@ -1,0 +1,15 @@
+[]
+module LITERAL
+  axiom{} "abc" [simplification{}()]
+endmodule []
+module LATENT6-K216
+  import LITERAL []
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbldone{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbldone{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

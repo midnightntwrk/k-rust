@@ -95,6 +95,8 @@ initKCell and initGeneratedCounterCell (applied inside initGeneratedTopCell's eq
 own onto forms: KK-WHOLETEXT-NOJUNK-COUNT at those two sentences) and the family's strict count
 refused all three, and kore.k answered unsupported("KK-WHOLETEXT-NOJUNK-ALONE"). kore.k answers this
 end (measured at NJINIT 0f247e3fcf, krust 75ce2b3a34, answer.ts --expect: equal).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

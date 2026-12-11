@@ -1,0 +1,58 @@
+# The end the native kore.k must give the control c6802-acread-t836-c-functional-attribute-ac (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it. Written by hand (lane K231, ACREAD); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6802-ACREAD-T836-C-FUNCTIONAL-ATTRIBUTE-AC"
+argument = '''
+The text: native/controls/c4464-singlesb2-t836-c-functional-attribute's, with each sentence replaced by the napi binding's
+orderConnectiveOperands of itself (lane SPECVAL's metamorphic pilot, its ac variant) and the module
+renamed: the operands of every \and and \or are flattened and put in one order, and nothing else
+changes. \and and \or are associative and commutative and \top is \and's unit (the meet of sets,
+introduction-to-matching-logic.tex:732-736), so every sentence denotes what the original's does and
+the two texts state one theory. The end is therefore the original's, its [[end]] and [[p3]] blocks
+copied verbatim; the original's argument follows, its line numbers and operand orders those of the
+original's text. What this control guards: a reader that reads a conjunction by an operand's place
+(kore.k's ACREAD, conjNoTop) answers here what the original does not. It kills no mutation by value:
+the mutant's answer (a vacuously sound value, an accepted ticket, or a run past kink's work budget)
+is one this document accepts or no answer at all (MUTATIONS.toml acread-hb-term-trailing-top-only).
+The original's argument:
+The text (a bare line number is a line of c4464-singlesb2-t836-c-functional-attribute.kore),
+hand-written, with no K-shaping: at the one sort SortS{}, a constant a and a unary k, with no
+attribute (:4, :5); f, unary, with function{}() and functional{}() (:7). :9 is a's one-value
+sentence (introduction-to-matching-logic.tex:960-964). :11 is f(X0) = \and(\bottom, \top) where X0
+is in a, with no mark. No sentence of the text states f's one value; no rewrite axiom. The start is
+k(f(a)).
+At f(a). :11 is f's only equation, so it applies at a's element unrestricted
+(kk:t12-eq-priority-owise [ruling.kore]), and its right side denotes nothing by its own form
+(kk:t128-eq-rhs-bottom): f(a) is the empty set. f carries function{}(), so kk:t400-ctor-functional's
+test leaves it out, and its one value rests on functional{}() alone: kk:t397-functional-attribute-alone's
+point (basis (d) of k-rust-a8's existence ruling of 2026-12-01 23:50).
+The default end. Under t397's decided default functional-axiom the attribute states f's one value at
+every argument, so f(a) is exactly one element and the empty set: no set is both, and the text has no
+model. k-rust-a8's ruling (4) of 2026-12-02: kk:t836-written-facts-no-denotation's clause (c) (its
+reason (6)) is named where the one-value fact rests only on functional{}() under t397, the reading
+recorded; so the [default_end] is the no model of the one id t836, with t397's reading among its
+defaults.
+The strict end. Under t397's other reading the attribute states no value count, nothing gives f(a)
+an element, so f(a) is empty in every model, k(f(a)) denotes nothing, and the end is no finals:
+the two readings give different ends, so the strict end is open on t397 (../SCHEMA.md 2.3). No other
+point bears: a's one value is written, and k, a and f are read by no other unsettled entry here.
+What the mutation t836-empty-beside-functional-one-value-unnamed (the rule
+t836-empty-beside-functional-attribute answering false) answers here: the interim ticket
+KK-EQ-NO-MODEL, the no model left unnamed (measured, SINGLESB2), which is no kill; it survives and
+needs a killer with a named no model beside this one.
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { functional-attribute-meaning = "functional-axiom" }
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
+# theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
+# this file's argument (CONTROLS_ARGUE_THEIR_END).
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "default"
+evidence = "argued"

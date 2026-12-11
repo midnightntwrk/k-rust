@@ -32,10 +32,12 @@ the default end, under congruence-apart, is the start.
 What this control tells. kore.k reads the anywhere equation (rule t818-anywhere-equation-read) and
 records f apart from a and b by root class (rule t818-root-class-apart); mutation
 t818-written-only-taken records no pair. c, inside f's root class, is not asked here.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t818-kore-anywhere-apart"
+open = ["kk:t818-kore-anywhere-apart"]
 
 [default_end]
 finals = ['Lblst{}(Lblf{}(Lblb{}()))']

@@ -323,6 +323,24 @@ impl NativeValidator {
         &self.baseline
     }
 
+    /// Seed the in-memory baseline compile memo from persisted [`CompiledKoreArtifacts`]
+    /// loaded by a caller's cache, skipping [`Self::compile_baseline_uncached`].
+    ///
+    /// Returns `true` if the memo was seeded (had not yet been compiled or seeded).
+    pub fn seed_compiled_baseline(&self, artifacts: CompiledKoreArtifacts) -> bool {
+        let loaded = self.baseline.loaded();
+        let validated = ValidatedDefinition {
+            definition: loaded.definition().clone(),
+            artifacts,
+            options: self.options.clone(),
+            hooks: self.hooks.clone(),
+            origins: None,
+            parsed_kore: KoreCache::default(),
+            normalized_kore: KoreCache::default(),
+        };
+        self.compiled_baseline.set(Ok(Arc::new(validated))).is_ok()
+    }
+
     /// Compiles the unpatched baseline, once per validator.
     ///
     /// The first call compiles; every later call, on this validator or on a clone made

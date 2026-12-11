@@ -1,7 +1,7 @@
 id = "t542-decodebytes-partial-code-unit"
 kind = "text"
 family = "strings"
-subject = '''decodeBytes(String, Bytes) (BYTES.decodeBytes, function and not total) at one of the four 16- and 32-bit encodings domains.md names, UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE, and Bytes whose length is no multiple of the code unit's size, 2 or 4 bytes, so that they serialize no code unit sequence: here decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>). The standard's schemes are defined over whole code units and its pages read say nothing of a byte count that is no whole number of them: one open point (no-value, rest). Read in the Unicode Standard, Version 18.0 (pin unicode-18.0.0) alone; the cross-version check is not done.'''
+subject = '''decodeBytes(String, Bytes) (BYTES.decodeBytes, function and not total) at one of the four 16- and 32-bit encodings domains.md names, UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE, and Bytes whose length is no multiple of the code unit's size, 2 or 4 bytes, so that they serialize no code unit sequence: here decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>). The named encodings state decodeBytes' domain, and these Bytes fall outside it: no value. Read in the Unicode Standard, Version 18.0 (pin unicode-18.0.0) alone; the cross-version check is not done.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t539-bytes-encode-decode-wellformed"]
 
 [text]
@@ -9,19 +9,32 @@ declaration = { source = "builtin-module", locator = "k-distribution/include/kfr
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
 hook = ["BYTES.decodeBytes"]
+statement = '''Let E be one of "UTF-16LE", "UTF-16BE", "UTF-32LE" and "UTF-32BE", and B Bytes whose length is no multiple of E's code unit size, 2 bytes at a UTF-16 name and 4 at a UTF-32 name. decodeBytes(E, B) has no value: decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>) denote nothing. Settled for the Unicode Standard, Version 18.0, the one version read; the cross-version check is not done, and nothing here is claimed of another version.'''
+points = [
+  { at = 'decodeBytes("UTF-16LE", <41>)', value = "no value" },
+  { at = 'decodeBytes("UTF-16BE", <00 41 00>)', value = "no value" },
+  { at = 'decodeBytes("UTF-32LE", <41 00 00 00 41>)', value = "no value" },
+]
 reason = '''
 A bare line number is a line of domains.md; "manual" is user_manual.md. <00 41 00> names the Bytes of those bytes, as in kk:t539-bytes-encode-decode-wellformed. external_quote[N] is a passage of the pin unicode-18.0.0, transcribed from the PDF and unverified by tool.
-What every reading shares.
-(1) The sentences. "You can encode/decode between Bytes and String using" the five names (2012), and decodeBytes declared function and not total (2015): at most one value at each argument (manual:540-544), and at least one is not stated. The value is stated by reference to the Unicode Standard's encodings (kk:t539-bytes-encode-decode-wellformed (3)), read in Version 18.0 alone: the cross-version check is not done, and a version read later that speaks to the point makes it a version point (SCHEMA.md 2.2, "A value stated by reference").
+What K's text says.
+(1) The sentences. "You can encode/decode between Bytes and String using" the five names (2012), and decodeBytes declared function and not total (2015): at most one value at each argument (manual:540-544), and at least one is not stated. The value is stated by reference to the Unicode Standard's encodings (kk:t539-bytes-encode-decode-wellformed (3)), read in Version 18.0 alone: the cross-version check is not done, and a version read later that speaks to the point otherwise makes it a version point (SCHEMA.md 2.2, "A value stated by reference").
 (2) The inputs of the point. UTF-16 has 16-bit code units and UTF-32 32-bit ones (external_quote[0]). UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE each serialize a code unit sequence of their form as a byte sequence in one byte order (external_quote[1], [2], [3], [4]): every byte sequence they give holds two bytes per UTF-16 code unit, or four per UTF-32 code unit. A Bytes of odd length at a UTF-16 name, or of a length no multiple of 4 at a UTF-32 name, is the serialization of no code unit sequence, well-formed or ill-formed: <41> at UTF-16LE is half a code unit; <00 41 00> at UTF-16BE is the code unit 0041 and one byte more; <41 00 00 00 41> at UTF-32LE is 00000041 and one byte more. UTF-8, whose code unit is the byte (external_quote[0]), has no such input.
 (3) The standard's ill-formedness and its conversion practices are said of code unit sequences: a sequence that purports to be in an encoding form is ill-formed if it does not follow the form's specification (external_quote[5]), and the substitution of maximal subparts works at offsets in a code unit sequence (external_quote[6]). A trailing byte at a UTF-16 or UTF-32 scheme is no code unit of the form. So neither C10 nor 3.9.6, kk:t541-decodebytes-ill-formed's ground, speaks of it, and no passage of the pages read speaks of a byte sequence that is no whole number of code units.
-What the text does not determine.
-(4) So at these Bytes the definitions K's sentence refers to give no String, and no passage read says how decoding behaves. decodeBytes is not total ((1)), which leaves room for an argument with no value and names none. So at these Bytes the text says nothing, the shape of kk:t525-float-bounds-no-positive-datum (4)'s silence. no-value, that the Bytes are not what the named encoding gives for any String and so decoding them using it finds none, is a candidate no sentence states: no sentence of K's text or of the pages read writes it, as K's text writes #False where it means no value (1233-1234). Nor does 2012 state a domain of the contents: it lists the encodings, a domain of the encoding argument (kk:t540-bytes-encoding-unlisted-name (2)), and says nothing of which Bytes may be decoded. Read as placing every Bytes that E gives for no String outside the domain, it would settle no value here, and it would settle kk:t541-decodebytes-ill-formed's point alike, against the substitution practice the standard describes there; this entry does not read it so, and that is its step most open to reversal. So the text does not choose, and rest leaves the choice to each interpretation.
-(5) Not readings. Replacing the trailing bytes by U+FFFD is the substitution practice carried to a unit it is not defined at ((3)): no passage read states it, and it is one interpretation among rest's. Decoding the whole code units and dropping the rest is no sense the text carries either; it is again among rest's. Section 5.22, "U+FFFD Substitution in Conversion", named at page 179, is not read and may speak of it; until it is read this stays the point's state for the pages read.
-(6) Not ruled here: whole code units that are ill-formed (kk:t541-decodebytes-ill-formed), which a Bytes with a trailing partial unit may also hold before it; an unlisted name (kk:t540-bytes-encoding-unlisted-name). A declaration quoted alone: the entry has no [ruling.kore].
-(7) Coverage: as kk:t539-bytes-encode-decode-wellformed (9).'''
+(4) A domain stated by reference (a8's ruling Q55 (a2), 2026-12-11). 2012 names UTF-16LE, UTF-16BE, UTF-32LE and UTF-32BE, the Unicode Standard's encoding schemes (kk:t539-bytes-encode-decode-wellformed (3)), and a named encoding standard carries its own definition of what it encodes and of what is well-formed: a scheme serializes a code unit sequence of its form ((2)), and the sequences of a form are those of the scalar values it maps (kk:t539-bytes-encode-decode-wellformed (4), (5)). So the sentence states decodeBytes' domain by reference: the Bytes that are E's serialization of some String. This is how domains.md:1738's parenthetical states chrChar's domain, a character being a string containing a single code point (kk:t174-chr-off-range (4), (5)). Bytes of no whole number of E's code units serialize no code unit sequence ((2)), so they are the serialization of no String, and they fall outside the domain. No #False or #Bottom is written there. So the prelude's note on the functions that are not total speaks: they "are not defined on all possible input values" (14-15), which reads as no value at an input outside a stated domain (kk:t174-chr-off-range (3)). The note's "the behavior is undefined" and "may crash" (16-17) loosen what an implementation must do and ground no reading of their own (the same (3)). So decodeBytes(E, B) has no value at these Bytes, the three points included.
+(5) Why kk:t541-decodebytes-ill-formed's point stays open and this one does not. At whole code units that are ill-formed in E's form, the standard itself permits either an error or a conversion that goes on with U+FFFD substitution, and recommends maximal subparts as a practice without requiring it (kk:t541-decodebytes-ill-formed (4)). The referenced text does not decide there. That latitude is said of code unit sequences ((3)): an error or a substitution at an offset in one. Bytes with a trailing partial unit are no code unit sequence, and the trailing bytes are no part of one, so the referenced text describes no conversion of them, and the domain of (4) alone speaks. Where such Bytes also hold ill-formed whole code units before the trailing bytes, they are still outside the domain by their length, and so have no value whatever t541's point is read as.
+(6) Not values. Replacing the trailing bytes by U+FFFD carries the substitution practice to a unit it is not defined at ((3), (5)), and decoding the whole code units and dropping the rest decodes <41 00 41> at UTF-16LE as if it were <41 00>. Each gives a String that B is not the serialization of, which is outside (4)'s domain: each is a probe, no reading.
+(7) The steps most open to reversal. Section 5.22, "U+FFFD Substitution in Conversion", named at page 179, is not read. If it defined a substitution for a trailing partial code unit, the standard would permit a value here as it does at kk:t541-decodebytes-ill-formed's point, and this entry would reopen as that one is. A version read later that speaks to the point otherwise makes it a version point ((1)).
+(8) Not ruled here: whole code units that are ill-formed (kk:t541-decodebytes-ill-formed); an unlisted name (kk:t540-bytes-encoding-unlisted-name). A declaration quoted alone: the entry has no [ruling.kore].
+(9) Coverage: as kk:t539-bytes-encode-decode-wellformed (9).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
 
 [[ruling.basis]]
 source = "domains"
@@ -84,23 +97,3 @@ pin = "unicode-18.0.0"
 locator = "177 D93a"
 text = "D93a Unconvertible offset: An offset in a code unit sequence for which no code unit subsequence starting at that offset is well-formed."
 verified = false
-
-[[reading]]
-name = "no-value"
-statement = "At Bytes whose length is no whole number of the named UTF-16 or UTF-32 scheme's code units, decodeBytes(E, B) has no value: B is the serialization of no code unit sequence, so decoding it using E finds no String, and decodeBytes is not total."
-answer = 'decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>) denote nothing.'
-consequence = "A rule whose right side holds such an application has no successor there, and an equation whose requires holds it does not apply."
-value = "none"
-
-[[reading]]
-name = "rest"
-statement = "The text does not choose: in each interpretation decodeBytes(E, B) at such Bytes takes some String or none, as that interpretation gives; the text holds of it only what holds under every choice."
-answer = 'decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>) are each what the interpretation gives: a String, or none.'
-consequence = "A consumer may not compute it: at such Bytes a value it computes is one interpretation's, not the text's."
-value = "some-or-none"
-
-[default]
-parameter = "decodebytes-partial-code-unit"
-reading = "no-value"
-decided_by = "KCore"
-reason = '''At a UTF-16 or UTF-32 name, Bytes whose length is no whole number of code units serialize no code unit sequence at all (kk:t542-decodebytes-partial-code-unit (2)), so they encode no String, and no sentence says more there ((4)), the text's column being rest. By what decoding is for this is row decodebytes-ill-formed-input's case: decodeBytes is not total (domains.md:2015) and has no value where the Bytes encode no String, so that it has a value exactly at the encodings of Strings. Dropping the trailing bytes or replacing them would give a String the Bytes do not encode, so that dropping would decode <41 00 41> at UTF-16LE as if it were <41 00>. Haskell gives #Bottom at all five inputs, <41 00 41> included (crates/k-rust/tests/fixtures/reference/hooks, evidence-bytes10-cases, PROBE10 cases 48-52), agreeing evidence.'''

@@ -885,6 +885,10 @@ pub(super) fn applied_function(
                 ),
             })
         }
+        DescriptorApplicationRef::Token(operation) => Applied::Function(format!(
+            "the builtin function `token::{}`",
+            operation.spec().rust_name
+        )),
         // A predicate is no term; the term walker refuses it in a pattern.
         DescriptorApplicationRef::Ml(_) => Applied::Constructor,
     }

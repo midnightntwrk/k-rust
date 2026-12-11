@@ -24,6 +24,8 @@
 #   What this control kills. t193-hook-eq-int-sentence-refused-taken (MUTATIONS.toml) takes every
 #   sentence of a total INT hook's own, read against the hook, as stating a second value: it answers
 #   nomodel(kk:t340-hook-eq-values) where the text has the model above and the end c(5).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c3420-hookeq1-t193-int-ground-true.kore" }

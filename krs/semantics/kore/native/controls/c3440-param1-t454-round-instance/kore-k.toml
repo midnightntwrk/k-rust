@@ -44,6 +44,8 @@
 #   the instances not read, kore.k would answer KK-WAVE0-S2-PARAM (before PARAM1); a same-width round
 #   read as the identity, a value t562 (4) does not name, gives 5p8 at the fourth place (mutant
 #   t562-round-same-width-identity-taken).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c3440-param1-t454-round-instance.kore" }

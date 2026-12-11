@@ -5,7 +5,7 @@ use std::fmt;
 use crate::{
     BuiltinOperation, BuiltinSort, ExplicitSymbol, HookOperation, ItemKind, ListOperation,
     MapOperation, ModuleId, PackageId, ProductionFieldId, ProductionGroupId, SemanticId,
-    SetOperation, Sha256Digest, SourceMapKey, StableItemId, TermMapOperation,
+    SetOperation, Sha256Digest, SourceMapKey, StableItemId, TermMapOperation, TokenOperation,
 };
 
 impl fmt::Display for ItemKind {
@@ -106,6 +106,12 @@ impl fmt::Display for ListOperation {
 }
 
 impl fmt::Display for SetOperation {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.spec().description)
+    }
+}
+
+impl fmt::Display for TokenOperation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.spec().description)
     }

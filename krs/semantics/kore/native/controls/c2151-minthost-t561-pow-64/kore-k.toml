@@ -29,6 +29,8 @@
 #   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
 #   A power computed only in range (t561 (7)'s probe) gives no value or a ticket at the third and fourth
 #   places; a power that leaves 0 to the 0 without a value differs at the fifth.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2151-minthost-t561-pow-64.kore" }

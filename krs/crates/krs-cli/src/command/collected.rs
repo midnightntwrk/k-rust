@@ -32,10 +32,6 @@ pub struct CollectedDefinition {
     pub bundle: DescriptorBundle,
     warnings: Vec<DiagnosticEnvelope>,
     plan: CollectorPlan,
-    /// The Cargo metadata the plan was made from: the target directory and the workspace's lock
-    /// file a hook module is built with (`Self::hook_modules`).
-    #[cfg(feature = "kink")]
-    metadata: crate::CargoMetadata,
     profile: Option<krs_ir::RawKProfile>,
 }
 
@@ -139,10 +135,36 @@ pub fn collect_descriptors(
     .collect(&mut Measurement::disabled())
 }
 
+/// How [`PlannedCollection::emit_k_for_kink`] retains semantic/lowering artifacts for mutation
+/// checks and flip discovery.
+#[cfg(feature = "kink")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum RetainMode {
+    /// Never retain: use `DefinitionCache` (`krs-definition.bin`) when valid.
+    Never,
+    /// Use `DefinitionCache` when valid (returning the built collector for lazy retained fallback
+    /// on a `JudgeCache` miss); on a `DefinitionCache` miss, perform a single retained lowering
+    /// directly so cold runs never run the frontend twice.
+    OnMiss,
+    /// Always perform a retained lowering (and populate `DefinitionCache`).
+    Always,
+}
+
+/// The generated collector directory and built executable produced during a `krs kink` build,
+/// retained so a lazy `JudgeCache` miss can re-run the collector without regenerating or
+/// rebuilding it.
+#[cfg(feature = "kink")]
+pub(crate) struct BuiltCollector {
+    pub(crate) directory: PathBuf,
+    pub(crate) executable: PathBuf,
+}
+
 /// A definition's collector, planned but not yet built: the first half of
 /// [`collect_descriptors`], which reads Cargo metadata and plans the collector, and builds and
 /// runs nothing.
 pub(crate) struct PlannedCollection {
+    #[cfg(feature = "kink")]
+    request: CommandRequest,
     metadata: crate::CargoMetadata,
     plan: CollectorPlan,
     target_directory: Option<PathBuf>,
@@ -162,19 +184,21 @@ pub(crate) fn plan_collection(
     let metadata = measurement.timings.try_span("cargo.metadata.input", |_| {
         cargo_metadata_in(&request.manifest_path, target_directory)
     })?;
-    let request = &super::composed_request(request, &metadata)?;
+    let composed = super::composed_request(request, &metadata)?;
     let plan = plan_collector(
-        request,
-        &request.dependencies,
+        &composed,
+        &composed.dependencies,
         &metadata,
         &mut measurement.timings,
     )?;
     *sources = DiagnosticSources::from_plan(&plan);
     Ok(PlannedCollection {
+        profile: composed.profile,
+        #[cfg(feature = "kink")]
+        request: composed.into_owned(),
         metadata,
         plan,
         target_directory: target_directory.map(Path::to_path_buf),
-        profile: request.profile,
     })
 }
 
@@ -224,10 +248,222 @@ impl PlannedCollection {
             bundle,
             warnings: collected.warnings,
             plan: self.plan,
-            #[cfg(feature = "kink")]
-            metadata: self.metadata,
             profile: self.profile,
         })
+    }
+
+    /// Emit an [`EmittedDefinition`] (and optional hook modules) from a cached or freshly lowered
+    /// definition whose `source_map` has already been decoded.
+    #[cfg(feature = "kink")]
+    fn emit_from_run_definition(
+        &self,
+        run_def: &super::definition_cache::RunDefinition,
+        source_map: &SourceMap,
+        measurement: &mut Measurement,
+        build_hooks: bool,
+    ) -> Result<(EmittedDefinition, Vec<super::hooks_build::HookModule>), CommandError> {
+        let warnings = run_def.warnings().clone();
+        let ir = run_def.definition();
+        let parts = measurement
+            .timings
+            .try_span("emit_k.emit", |_| {
+                Ok::<_, CommandError>(krs_compiler::emit_k_from_parts(ir, source_map)?)
+            })
+            .map_err(|error| error.warned(warnings.clone()))?;
+        let rules = measurement.timings.span("emit_k.rules", |_| {
+            emitted_rules(
+                ir,
+                parts.spec.as_ref().and_then(|spec| spec.generated_module()),
+                &DiagnosticSources::from_plan(&self.plan),
+            )
+        });
+        let emitted = EmittedDefinition {
+            definition: parts.source,
+            spec: parts.spec.map(|spec| spec.source().to_owned()),
+            ir: ir.clone(),
+            warnings,
+            rules,
+            source_map: parts.source_map,
+        };
+        let hooks = if build_hooks {
+            super::hooks_build::build_hook_modules(
+                &self.plan,
+                &emitted.ir,
+                &self.metadata,
+                measurement,
+            )?
+        } else {
+            Vec::new()
+        };
+        Ok((emitted, hooks))
+    }
+
+    /// Resolve the planned definition for `krs kink` using `DefinitionCache`
+    /// (`krs-definition.bin`) according to `mode`, emitting K and optionally building hook
+    /// modules. Returns `(emitted, kept_lowering, hook_modules, lazy_collector)`.
+    #[cfg(feature = "kink")]
+    pub(crate) fn emit_k_for_kink(
+        &self,
+        measurement: &mut Measurement,
+        build_hooks: bool,
+        mode: RetainMode,
+    ) -> Result<
+        (
+            EmittedDefinition,
+            Option<(
+                krs_compiler::RetainedLowering,
+                krs_compiler::LoweredDefinition,
+            )>,
+            Vec<super::hooks_build::HookModule>,
+            Option<BuiltCollector>,
+        ),
+        CommandError,
+    > {
+        let target_directory = self.target_directory.as_deref();
+        let collector_directory = generate_collector(&self.metadata, &self.plan, measurement)?;
+        let executable = build_collector_measured(
+            &collector_directory,
+            &self.plan,
+            target_directory,
+            measurement,
+        )?;
+        let cache = super::definition_cache::DefinitionCache::new(
+            &collector_directory,
+            &executable,
+            &self.request,
+        );
+        if mode != RetainMode::Always && super::reuses(&self.request) {
+            let started = std::time::Instant::now();
+            if let Some(run_def) = cache.restore(&mut measurement.counters)
+                && let Some(source_map) = run_def.source_map()
+            {
+                measurement
+                    .timings
+                    .record("definition.reuse", started.elapsed().as_secs_f64(), 0);
+                measurement.counters.set("definition.reused", 1u64);
+                let (emitted, hooks) =
+                    self.emit_from_run_definition(&run_def, source_map, measurement, build_hooks)?;
+                let lazy = (mode == RetainMode::OnMiss).then_some(BuiltCollector {
+                    directory: collector_directory,
+                    executable,
+                });
+                return Ok((emitted, None, hooks, lazy));
+            }
+        }
+        if mode == RetainMode::Never {
+            measurement.counters.set("definition.reused", 0u64);
+            let collected = run_collector(
+                &collector_directory,
+                &executable,
+                &self.metadata,
+                Some(&self.plan),
+                measurement,
+            )?;
+            let prepared = super::prepare(
+                collected.stdout,
+                collected.warnings,
+                &self.plan,
+                self.profile,
+                false,
+                measurement,
+            )?;
+            let (run_def, lowered) = {
+                let Measurement { timings, counters } = measurement;
+                timings.span("definition.keep", |_| {
+                    super::definition_cache::RunDefinition::new(
+                        prepared,
+                        collected.read_set,
+                        counters,
+                    )
+                })
+            };
+            if let Some(lowered) = lowered {
+                cache.store(&run_def, lowered);
+            }
+            let source_map = run_def
+                .source_map()
+                .expect("freshly constructed RunDefinition holds its source map");
+            let (emitted, hooks) =
+                self.emit_from_run_definition(&run_def, source_map, measurement, build_hooks)?;
+            return Ok((emitted, None, hooks, None));
+        }
+        let (retained, hooks) = self.emit_k_retained_from_collector(
+            &collector_directory,
+            &executable,
+            measurement,
+            build_hooks,
+            true,
+        )?;
+        Ok((
+            retained.emitted,
+            Some((retained.retained, retained.lowered)),
+            hooks,
+            None,
+        ))
+    }
+
+    /// Run an already-built collector, lower with retained semantic/lowering artifacts, emit K,
+    /// and optionally store `DefinitionCache` (`krs-definition.bin`).
+    #[cfg(feature = "kink")]
+    pub(crate) fn emit_k_retained_from_collector(
+        &self,
+        collector_directory: &Path,
+        executable: &Path,
+        measurement: &mut Measurement,
+        build_hooks: bool,
+        store_cache: bool,
+    ) -> Result<(RetainedEmission, Vec<super::hooks_build::HookModule>), CommandError> {
+        measurement.counters.set("definition.reused", 0u64);
+        let collected = run_collector(
+            collector_directory,
+            executable,
+            &self.metadata,
+            Some(&self.plan),
+            measurement,
+        )?;
+        let bundle_bytes = collected.stdout.len();
+        let bundle = measurement.timings.try_span("protocol.decode", |_| {
+            DescriptorBundle::from_collector_protocol(&collected.stdout)
+                .map_err(CommandError::DescriptorProtocol)
+        })?;
+        super::counters::count_bundle(&mut measurement.counters, &bundle, bundle_bytes);
+        let collected_def = CollectedDefinition {
+            bundle: bundle.clone(),
+            warnings: collected.warnings,
+            plan: self.plan.clone(),
+            profile: self.profile,
+        };
+        let retained = collected_def.emit_k_retained_measured(bundle, measurement)?;
+        if store_cache {
+            // Populate `krs-definition.bin` with the pre-emission source map so subsequent
+            // non-retained `krs kink` / `krs run` invocations reuse it directly.
+            let cache = super::definition_cache::DefinitionCache::new(
+                collector_directory,
+                executable,
+                &self.request,
+            );
+            let (run_def, lowered) = super::definition_cache::RunDefinition::from_parts(
+                retained.emitted.warnings.clone(),
+                retained.lowered.definition().clone(),
+                retained.lowered.source_map().clone(),
+                collected.read_set,
+                &measurement.counters,
+            );
+            if let Some(lowered) = lowered {
+                cache.store(&run_def, lowered);
+            }
+        }
+        let hooks = if build_hooks {
+            super::hooks_build::build_hook_modules(
+                &self.plan,
+                &retained.emitted.ir,
+                &self.metadata,
+                measurement,
+            )?
+        } else {
+            Vec::new()
+        };
+        Ok((retained, hooks))
     }
 }
 
@@ -399,26 +635,6 @@ impl CollectedDefinition {
             rules,
             source_map: emitted.source_map().clone(),
         })
-    }
-
-    /// The hook modules that compute the project hooks of `definition`, this definition's
-    /// lowering (an [`EmittedDefinition::ir`]), built from the hooks crates of the plan's facets
-    /// by the function `krs run`, `search`, `prove` and `check` build them with
-    /// (`hooks_build::build_hook_modules`): the same toolchain, recipe and stripping, so the same
-    /// bytes, and so the identity `krs prove` reports. One per namespace whose entries the
-    /// definition uses, in namespace order; none for a definition without a project hook.
-    ///
-    /// # Errors
-    ///
-    /// Fails as those commands fail to build a module: a hooks crate that does not serve an
-    /// entry, a toolchain other than the pinned one, a failed build.
-    #[cfg(feature = "kink")]
-    pub(crate) fn hook_modules(
-        &self,
-        definition: &DefinitionIr,
-        measurement: &mut Measurement,
-    ) -> Result<Vec<super::hooks_build::HookModule>, CommandError> {
-        super::hooks_build::build_hook_modules(&self.plan, definition, &self.metadata, measurement)
     }
 
     /// Lower `bundle` and judge it as `krs check` without `--backend` does: `emit-k`'s emission,

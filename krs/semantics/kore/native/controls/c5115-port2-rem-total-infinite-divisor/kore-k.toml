@@ -33,6 +33,8 @@
 #   that only t144's ends and t809's reading give together (what FLOATROWS-3 made krust record), and a
 #   reader that reads the total declaration's silence (t296) at the token, ahead of t809's row, answers the
 #   unnamed application where the default end is c(-5.0): a different value.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5115-port2-rem-total-infinite-divisor.kore" }

@@ -1,0 +1,19 @@
+[]
+module C5960-SENTCLASS-ATTR-INJ-BOUND-DECIDES
+  sort SortT{} []
+  sort SortE{} []
+  sort SortW{} []
+  symbol Lbla{}() : SortE{} []
+  symbol Lblb{}() : SortE{} []
+  // w : E -> W, a constructor by its attribute alone: no sentence of w is written
+  symbol Lblw{}(SortE{}) : SortW{} [constructor{}()]
+  symbol Lblst{}(SortE{}) : SortT{} []
+  symbol Lbldone{}() : SortT{} []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblst{}(K0:SortE{}))) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbldone{}())) []
+  // W has at most one element
+  axiom{} \forall{SortW{}} (X:SortW{}, \forall{SortW{}} (Y:SortW{}, \equals{SortW{}, SortW{}} (X:SortW{}, Y:SortW{}))) []
+  axiom{} \rewrites{SortT{}} (Lblst{}(Lbla{}()), Lbldone{}()) []
+endmodule []

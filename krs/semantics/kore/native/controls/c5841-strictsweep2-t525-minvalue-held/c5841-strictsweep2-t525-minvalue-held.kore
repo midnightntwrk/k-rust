@@ -1,0 +1,15 @@
+[]
+module C5841-STRICTSWEEP2-T525-MINVALUE-HELD
+  sort SortS{} []
+  // N is Int's domain and F Float's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // mv is FLOAT.minValue, by its hook: function, not total, as K's text declares minValueFloat (domains.md:1626)
+  hooked-symbol Lblmv{}(SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.minValue")]
+  // every c-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  // no rewrite axiom: the start is held
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

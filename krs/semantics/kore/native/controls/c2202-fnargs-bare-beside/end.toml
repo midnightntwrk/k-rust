@@ -44,8 +44,4 @@ function twice (attrNames); FNARGS's |Set holds it once.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
 finals = ['\and{SortS{}}(Lblh{}(Lbla{}()), \not{SortS{}}(Lbld{}()))']
-defaults = { constructor-term-value-count = "one-value" }

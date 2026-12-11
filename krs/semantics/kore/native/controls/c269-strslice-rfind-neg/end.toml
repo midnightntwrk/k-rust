@@ -30,10 +30,12 @@ What this control tells. t494-below-zero-rest-taken (the application left a resi
 {c(rfnd("ab", "b", -1))}; t494-below-zero-below-zero-no-value-taken gives go no successor under
 t03's decided applied-blocks, {}; t494-below-zero-bound-at-or-after-taken (every position at or
 after -1, the last occurrence of "b" in "ab") gives {c(1)}. None is {c(-1)}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t494-rfind-out-of-range"
+open = ["kk:t494-rfind-out-of-range"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("-1"))']

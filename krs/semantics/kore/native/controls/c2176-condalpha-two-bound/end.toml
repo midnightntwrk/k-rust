@@ -55,10 +55,6 @@ strict end is open on it. In default mode the end is the two finals, the [defaul
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortS{}}(Lbla{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lbla{}()), \exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblk{}(X:SortS{}, Y:SortS{}))))))''',
   '''\and{SortS{}}(Lblb{}(), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lbla{}()), \exists{SortS{}}(X:SortS{}, \exists{SortS{}}(Y:SortS{}, Lblk{}(X:SortS{}, Y:SortS{})))))))''',

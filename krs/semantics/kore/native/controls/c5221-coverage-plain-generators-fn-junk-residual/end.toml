@@ -53,8 +53,8 @@ the residual's symbols as bearing, rule [t423-condnf-unread]; the firing rule is
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
 
 [default_end]
 finals = ['\and{SortP{}}(Lblf{}(Lblh{}()), \not{SortP{}}(Lblgo{}()))']
-defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -461,6 +461,7 @@ fn refused_row(set: &GrammarSet, refusal: InvalidMutation) -> GeneratedRow {
             misunderstanding: set.misunderstanding.clone().unwrap_or_default(),
             expect: None,
             edits: Vec::new(),
+            insertions: Vec::new(),
         },
         resolution: Err(refusal),
         generated: json!({
@@ -505,6 +506,7 @@ fn generated_row(
         },
         expect: None,
         edits: Vec::new(),
+        insertions: Vec::new(),
     };
     let generated = json!({
         "set": set.id,
@@ -1087,6 +1089,7 @@ mod tests {
                         misunderstanding: String::new(),
                         expect: None,
                         edits: Vec::new(),
+                        insertions: Vec::new(),
                     },
                     resolution: Err(InvalidMutation {
                         edit: None,

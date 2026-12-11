@@ -29,6 +29,8 @@
 #   The end: the one final c(3).
 #   What this control tells. A reader that took no-evaluators to leave f with no value, or with an
 #   unnamed one beside e, would answer c(f(2)) or no final instead of c(3).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5641-n2gap-no-evaluators-equation.kore" }

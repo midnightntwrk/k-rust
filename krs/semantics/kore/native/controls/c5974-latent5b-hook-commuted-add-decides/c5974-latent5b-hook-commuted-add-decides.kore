@@ -1,0 +1,29 @@
+[]
+module C5974-LATENT5B-HOOK-COMMUTED-ADD-DECIDES
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblk2{}(SortN{}, SortN{}) : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  // f2i is FLOAT.float2int at the sorts K's text declares Float2Int (domains.md:1662), total
+  hooked-symbol Lblf2i{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.float2int")]
+  // plus is INT.add, total
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  // the functional axioms kompile writes for a symbol declared total
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblf2i{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, Lblplus{}(K0:SortN{}, K1:SortN{}))) []
+  // go, every k2-term and done denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk2{}(K0:SortN{}, K1:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  // go, k2-terms and done are pairwise apart; k2 is one-way
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblk2{}(X0:SortN{}, X1:SortN{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblk2{}(X0:SortN{}, X1:SortN{}), Lbldone{}())) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblk2{}(X0:SortN{}, X1:SortN{}), Lblk2{}(Y0:SortN{}, Y1:SortN{})), Lblk2{}(\and{SortN{}} (X0:SortN{}, Y0:SortN{}), \and{SortN{}} (X1:SortN{}, Y1:SortN{}))) []
+  // go steps to k2 of Float2Int(NaN) + 2 and 2 + Float2Int(NaN); a k2 of two equal integers steps to done
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblk2{}(Lblplus{}(Lblf2i{}(\dv{SortF{}}("NaN")), \dv{SortN{}}("2")), Lblplus{}(\dv{SortN{}}("2"), Lblf2i{}(\dv{SortF{}}("NaN"))))) []
+  axiom{} \rewrites{SortS{}} (Lblk2{}(X:SortN{}, X:SortN{}), Lbldone{}()) []
+endmodule []

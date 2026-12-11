@@ -36,6 +36,8 @@ No unsettled entry bears: the end is that one final in every model.
 What this control tells. A reading of #log's returnsUnit as stating .K (the step t524 rejects) gives
 c of .K at the first argument; the reading "no value where none is stated", which t296 rejects, gives
 go no successor, {}. Kept apart from IO.log and IO.traceTerm, where .K is stated.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

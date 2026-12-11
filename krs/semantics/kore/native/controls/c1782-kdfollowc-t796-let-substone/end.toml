@@ -43,10 +43,12 @@ middle x is not replaced: {c(let x = x in x)}. Under position-rest
 (t796-kvar-position-position-rest-taken) the two choices give let x = y in x and let x = x in x,
 which differ, so the value is one term no sentence names, the unnamed application:
 {c((let x = x in x)[y / x])}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t796-binder-middle-nonterminals"
+open = ["kk:t796-binder-middle-nonterminals"]
 
 [default_end]
 defaults = { binder-middle-variable-position = "variable-last" }

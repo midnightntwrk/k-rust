@@ -1,0 +1,24 @@
+[]
+module C5904-KRULES-T35-SET-CONCAT-SHARED-WRITTEN-ONE-VALUE
+  sort SortS{} []
+  sort SortKItem{} []
+  // C is a Set sort by its sort hook, its element el at KItem
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblr{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // the collection symbols by their hooks; their names say nothing. cat is function and not total, as K's text declares _Set_, and carries no idem{}()
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // every r-term and a denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) [functional{}()]
+  // cat denotes exactly one element at every two arguments (written here; K's text writes none)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblcat{}(K0:SortC{}, K1:SortC{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortC{}), Lblr{}(Y0:SortC{})), Lblr{}(\and{SortC{}}(X0:SortC{}, Y0:SortC{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, Lblnil{}())) [functional{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortC{}, Lblr{}(X0:SortC{})), \bottom{SortS{}}()) [constructor{}()]
+  // no rewrite axiom: the start is r(cat(el(a), el(a)))
+endmodule []

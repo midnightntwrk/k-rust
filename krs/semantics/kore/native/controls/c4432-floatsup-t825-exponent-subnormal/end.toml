@@ -22,10 +22,12 @@ The end per reading. Under exponent and exponent-emin {c(-1022)}; under exponent
 What kore.k answers: rule t825-exponent-subnormal-emin (FLOATSUP), {c(-1022)}.
 What this control tells. Under t825-field-taken kore.k gives {c(0)} and under
 t825-exponent-leading-bit-taken {c(-1074)}: other values, so the control kills both by value.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t825-float-exponent-subnormal", "kk:t728-float-exponent"]
+open = ["kk:t728-float-exponent", "kk:t825-float-exponent-subnormal"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortI{}}("-1022"))']

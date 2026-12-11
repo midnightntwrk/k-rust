@@ -28,6 +28,8 @@
 #   of items, is a list of items of the restricted KItem, and it has no silent point, so no condition on its
 #   applications. So kore.k ends at the value. A reader without the push row, or one that leaves S out of R,
 #   answers the ticket here.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4572-multisort-list-push-value.kore" }

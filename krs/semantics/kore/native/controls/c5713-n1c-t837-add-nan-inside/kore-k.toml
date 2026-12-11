@@ -27,6 +27,8 @@
 #   that no rule rewrites (kk:t06-final-configuration).
 #   What this control tells. Under t837-arith-nan-no-value-taken, {}; under t837-arith-declaration-taken
 #   (the declaration's reading, add not total) the final d is conditioned on add(NaN, 1.0) being defined.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5713-n1c-t837-add-nan-inside.kore" }

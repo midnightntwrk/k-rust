@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c822-kddefcite-t448-replaceat-empty-past.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -18,6 +19,9 @@
 #   gives {} (no value, go's rule blocking under t03's decided default applied-blocks), and
 #   t448-rest-taken KK-EQ-SILENT at the c-term's step (a residual of unknown definedness, ../SCHEMA.md
 #   2.3, "A value the text names none of"). Neither is {d}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+#   The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: replaceat-empty-off-range's entry kk:t448-replaceat-empty-off-range, whose readings part the end (the argument above finds {} under letter and no list under rest), joins the open set, as ENDCHECK converted c118 and c187.
 
 [inputs]
 DEF = { "$file" = "c822-kddefcite-t448-replaceat-empty-past.kore" }

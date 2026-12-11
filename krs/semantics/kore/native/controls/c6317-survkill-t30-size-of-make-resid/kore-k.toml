@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6317-survkill-t30-size-of-make-resid.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortN hooked INT.Int; SortL hooked LIST.List with its element symbol el at KItem, and no
+#   symbol of the text hooked LIST.unit or LIST.concat, so the empty list has no writing in the text's value
+#   symbols; constructors go and r of S, a, b, c of KItem, with their one-value, apartness, injectivity and
+#   no-junk axioms; f : KItem -> KItem a function with one equation, f(a) = b (premise X0 in a), none at c;
+#   mk : N, KItem -> L hooked LIST.make, declared function and not total, as K's text declares makeList.
+#   size : L -> N hooked LIST.size, total and functional; r : N -> S; the rewrite go => r(size(mk(0, f(c)))).
+#   The start is go. It is native/controls/c6316-survkill-t30-make-resid-held's run below LIST.size, the
+#   nested shape, and native/controls/c790-resid-dropped-by-list-size's end form.
+#   The values. f(c) is a residual of unknown definedness under kk:t13-fn-no-equation's decided reading rest.
+#   Where it has a value, mk(0, f(c)) is the list of no item (kk:t356-list-off-range (1)) and its size is 0
+#   (LIST.size); where it has none, mk(0, f(c)) and so size(..) denote nothing (kk:t30-hooks-strict).
+#   The run. Where f(c) has a value, go has the one successor r(0), final (kk:t06-final-configuration);
+#   where it has none, under kk:t03-applied-rule-blocks's decided reading applied-blocks, Fin is empty. So
+#   the end is c790's form, r(0) under \ceil(f(c)). The strict end is open on t03, t13 and the count of the
+#   final r-term, as at c790.
+#   Landed as N3 debt (a8, 2026-12-12): an owed witness with no expectation waiver; while kore.k answers a
+#   ticket here it counts in N3 as a ticket at an owed program, a T4 gap queued to a kore.k lane.
+#   This text also meets lane K224's fix (size over a list whose inner writer stops); its verdict here is
+#   the baseline at main.
+#   What this control tells. A reader that passes the writer's unwritable stop through the residual answers
+#   unwritable at SortL, where Fin holds no SortL value.
+
+[inputs]
+DEF = { "$file" = "c6317-survkill-t30-size-of-make-resid.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-T30-SIZE-OF-MAKE-RESID"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

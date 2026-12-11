@@ -455,6 +455,55 @@ pub(crate) fn with_baseline_heartbeat<R>(
     with_heartbeat_of(line, &text, work)
 }
 
+/// `compare --progress`'s line as each program finishes judging (or filling): `done` of `count`
+/// programs done, the program's id, rate per hour, and estimated time remaining
+/// (``compare 3 of 20 done, `t3`, 120.0/h, ETA 8m 30s``). Without a line, nothing.
+pub(crate) fn compare_done(
+    line: Option<Line<'_>>,
+    done: usize,
+    count: usize,
+    id: &str,
+    elapsed: Duration,
+) {
+    let Some(line) = line else {
+        return;
+    };
+    let seconds = elapsed.as_secs_f64();
+    #[allow(clippy::cast_precision_loss)]
+    let per_second = if seconds > 0.0 {
+        done as f64 / seconds
+    } else {
+        0.0
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let eta = estimate(count.saturating_sub(done) as f64, per_second);
+    line(&format!(
+        "compare {done} of {count} done, `{id}`, {:.1}/h, ETA {eta}",
+        per_second * 3600.0,
+    ));
+}
+
+/// `work`, the `compare --jobs` judging (or filling) pass, with a heartbeat printed to `line`
+/// every [`HEARTBEAT`] while queued runs execute in the background so a slow early row never
+/// leaves stderr silent: `counts` returns `(in_flight, finished)`. Without a line, `work` alone.
+pub(crate) fn with_compare_heartbeat<R>(
+    line: Option<Line<'_>>,
+    queued: usize,
+    started: Instant,
+    counts: &(dyn Fn() -> (usize, usize) + Sync),
+    work: impl FnOnce() -> R,
+) -> R {
+    let text = || {
+        let (running, finished) = counts();
+        let done = finished.min(queued);
+        format!(
+            "compare: {done} of {queued} queued runs done, {running} running, {} elapsed",
+            span(started.elapsed().as_secs()),
+        )
+    };
+    with_heartbeat_of(line, &text, work)
+}
+
 /// `work`, with the line `text` gives at each beat printed to `line` every [`HEARTBEAT`] while
 /// it runs; without a line, `work` alone. `text` is asked at each beat, so it may read counts
 /// the work moves.

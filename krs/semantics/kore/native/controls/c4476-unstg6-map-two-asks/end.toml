@@ -44,10 +44,10 @@ mutation unstg6-meet-key-asks-ticket restores the ticket.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = [
   '''\and{SortS{}}(Lblc{}(Lbla{}()), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}()))), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lbld{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

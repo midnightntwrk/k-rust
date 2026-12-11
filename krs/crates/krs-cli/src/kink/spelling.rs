@@ -158,6 +158,7 @@ mod tests {
             message_format: MessageFormat::Human,
             corpus: corpus.map(PathBuf::from),
             locked: false,
+            no_reuse: false,
             verb: KinkVerb::Emit { check: false },
         }
     }

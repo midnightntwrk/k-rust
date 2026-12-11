@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6267-k224b-held-dv-make-zero-written.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224B (DEEPREVIEW V-K224, K224R-A's inherited form): LIST.make's value at n = 0 where the
+#   element argument may denote nothing, at a sort whose symbols write every list.
+#   The text: c6266's, with nil at () : L hooked LIST.unit and cat at (L, L) : L hooked LIST.concat
+#   added, each function, functional and total with its one-value sentence written, and L's sort
+#   attributes naming them. The start is r(size(mk(0, k(D)))), D = \dv{SortN{}}("x"), and no rewrite
+#   axiom is written.
+#   D. "x" decodes to no Int literal, so kk:t405-hook-attribute (11) gives D no denotation, and no
+#   sentence of the text constrains it: in some model D denotes nothing.
+#   The value. A symbol's interpretation is extended to sets pointwise, so an application to the empty
+#   set is the empty set. In a model where D denotes nothing, k(D), mk(0, k(D)) (kk:t30-hooks-strict),
+#   size(..) and the start denote nothing, and Fin is empty. Where D denotes an element, mk(0, k(D)) is
+#   the empty list (kk:t356-list-off-range [ruling.kore] (1)) and Fin is {r(0)}. So the empty list nil()
+#   is no value of mk(0, k(D)) in every model, and {r(0)} is no end (OBLIGATIONS.md T3).
+#   The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model: the
+#   finals list holding the start as written (kk:t423-unstated-fact-conditional-end (5), as at
+#   native/controls/c245-collslice-list-index-lit).
+#   What this control tells. Before K224B, makeBy (kore.k section 12) wrote mk(0, V) as the empty list
+#   whatever V's facts, reading only a residual's mark, and size read it as 0. makeFacts now answers the
+#   missing fact's answer where the value does not hold V. The mutation k224b-make-value-facts-unread
+#   drops that test, and this control kills it by value. The value is owed, under an expectation waiver
+#   in FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c6267-k224b-held-dv-make-zero-written.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6267-K224B-HELD-DV-MAKE-ZERO-WRITTEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsize\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblmk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

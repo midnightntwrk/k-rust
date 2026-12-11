@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c6903-acread2-t493-premise-equation-second (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane ACREAD2, K-DET pair for sameHeadBy, kk:t493 as amended at T493PROBE);
+# it has no catalogue entry. Its twin, the same theory, is
+# native/controls/c6902-acread2-t493-premise-equation-first. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C6903-ACREAD2-T493-PREMISE-EQUATION-SECOND"
+argument = '''
+The text: native/controls/c6902-acread2-t493-premise-equation-first's, with the operands of the
+conclusion's \and exchanged: k's one anywhere sentence is \implies(premise X0 in a, \and(\top,
+\equals(k(X0), k(b)))), with the axiom attribute anywhere{}() and no simplification attribute.
+What the sentence states. As at c6902: \and is commutative in every model, so the order of its
+operands states nothing, and \and(\top, φ) holds exactly where φ does. Every model of the written
+sentences makes k(a) and k(b) one element.
+k's injectivity. kk:t493-injective-attribute-alone's statement, as amended (k-rust-a8, 2026-12-12,
+T493PROBE), reads the \and as the set of its conjuncts, flattened and with \top dropped, and an
+anywhere equation's \and is one of which some conjunct is the \equals. Here the one conjunct other
+than \top is the \equals k(X0) = k(b), k heads both sides and carries anywhere{}(): rule 5's pattern
+(b), as at c6902. So under the default injectivity-unless-equated injective{}() states nothing of
+k, t818's congruence-apart states no apartness of k(a) and k(b) (the equation's instance relates
+them), and the text has c6902's model.
+The run and the ends: c6902's. g(k(a), k(b)) is g(v, v) in every model, it steps to done, and done
+is final: {done}, strict and default (the strict end as at c6902: {done} holds in every model of
+the written sentences alone).
+What this control tells, beside c6902. The two texts state one theory (K-DET). A reader that takes
+the \equals only as the \and's first operand (kore.k's sameHeadEqn before ACREAD2, rule
+[t493-same-head-first-operand]; the mutation t493-same-head-conjunct-first-only) leaves k out of
+pattern (b) here and only here, so that k's injectivity contradicts the written k(a) = k(b) and the
+two texts have different default ends (this one no model). kore.k does not tell them apart by its
+answer: under that reader it still evaluates k(a) to k(b) by the equation and answers {done}, which
+holds vacuously where the theory has no model (measured, ACREAD2: the mutation is not killed here).
+So the pair witnesses determinacy of the answer, not of the reader.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

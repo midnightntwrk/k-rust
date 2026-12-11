@@ -185,7 +185,7 @@ pub use staged::{
 pub(crate) use store::*;
 pub use vocabulary::*;
 
-use crate::admit::{InputFiles, admit_spec, case_root};
+use crate::admit::{InputFiles, case_root};
 use crate::answer_records::{AnswerSource, RecordMode, Records};
 use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;

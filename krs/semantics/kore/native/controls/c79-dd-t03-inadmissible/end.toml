@@ -19,9 +19,12 @@ An id of no row of native/READINGS.toml is refused with the same ticket (READING
 '''
 
 [[end]]
-defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
-finals = []
+open = "kk:t03-applied-rule-blocks"
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#applied-blocks", "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 unsupported = "KK-READINGS-INADMISSIBLE"
+
+[default_end]
+finals = []
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}

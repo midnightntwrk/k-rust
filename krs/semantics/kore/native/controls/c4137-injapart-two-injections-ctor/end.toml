@@ -53,10 +53,6 @@ Under one-value, the registry's decided default, the end is the two conditioned 
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortT{}}(inj2{SortS{}, SortT{}}(Lbla{}()), \not{SortT{}}(Lbld{}()))''',
   '''\and{SortT{}}(Lblc{}(), \ceil{SortT{}, SortT{}}(\and{SortT{}}(Lbld{}(), inj2{SortS{}, SortT{}}(Lbla{}()))))''',

@@ -47,8 +47,4 @@ conditioned list, a wrong end (MUTATIONS.toml c10reads-nojunk-onepoint-self).
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['Lbla{}()']
-defaults = { constructor-term-value-count = "one-value" }

@@ -33,6 +33,8 @@
 #   ipZeroDivisor): t145-zero-divisor-infinity-ticket-taken restores that guard and gives no end. A
 #   residual of unknown definedness (t145-infinity-pair-rest-taken) gives d under the application's
 #   \ceil, apart from {d}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5665-n1b-infinite-dividend-two-formats.kore" }

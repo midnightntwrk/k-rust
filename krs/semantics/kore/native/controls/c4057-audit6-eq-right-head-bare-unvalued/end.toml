@@ -30,6 +30,8 @@ residual end. Unlike c4056's e50, whose right side is kompile's \and(g(X), \top)
 application, so the mutant's addEquality holds the equality. Measured (AUDIT6, krust 48414cea98 krun
 of the mutant's own kcompile on the desktop, answer.ts --expect): kore.k gives this end, the mutant
 the finals {r(c)}, a value that differs by meaning: the control kills it.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

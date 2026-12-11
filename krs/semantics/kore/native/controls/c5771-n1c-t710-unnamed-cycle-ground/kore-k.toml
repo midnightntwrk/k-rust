@@ -39,6 +39,8 @@
 #   s(f()) as an unnamed value inspected and answered KK-EQ-SILENT. The mutation
 #   t710-unnamed-value-cycle-unread, the cycle unread at a ground term, gives an end that differs from
 #   {other}, so this control kills it (kink-flow run --full, N3S4).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5771-n1c-t710-unnamed-cycle-ground.kore" }

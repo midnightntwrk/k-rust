@@ -5,7 +5,7 @@ use krs_ir::{
     CollectionResultSort, Descriptor, DescriptorApplicationRef, DescriptorApplicationReference,
     DescriptorIndex, DescriptorPayload, DescriptorTerm, GeneratedOperation, ListNotation,
     ListOperation, OperationSort, ProductionFieldId, ProtocolCellContent, ProvenanceKey,
-    SemanticId, SetOperation, SortTestKind, StableItemId,
+    SemanticId, SetOperation, SortTestKind, StableItemId, TokenOperation,
 };
 use krs_ir_levels::{
     ListOperands, MapEntry, MapOperands, SemanticSortRef, SemanticTerm, SemanticVariable,
@@ -1264,7 +1264,9 @@ impl StructuredTermBuilder<'_> {
             return Ok(None);
         };
         if let Some(ascribed) = ascribed {
-            let read_at = self.sorted_by_position(value).then_some(ascribed);
+            let read_at = (self.sorted_by_position(value)
+                || Self::ascribed_token_from_string(value))
+            .then_some(ascribed);
             if let Some(sort) = read_at {
                 self.locals.value_sorts.insert(key.clone(), sort.clone());
             }
@@ -1284,6 +1286,24 @@ impl StructuredTermBuilder<'_> {
             self.locals.unsorted.insert(key.clone());
         }
         Ok(Some((name.clone(), named.unwrap_or_else(|| key.clone()))))
+    }
+
+    /// Whether `value` denotes an unannotated `token::from_string(..)` whose target token sort
+    /// comes from an explicit `let x: T = ...` type ascription without routing un-ascribed
+    /// `let` bindings into list-bracket diagnostics.
+    fn ascribed_token_from_string(value: &DescriptorTerm) -> bool {
+        let denoted = denotation(value);
+        matches!(
+            denoted.term,
+            DescriptorTerm::Application {
+                reference,
+                instance,
+                ..
+            } if matches!(
+                reference.application,
+                DescriptorApplicationRef::Token(TokenOperation::FromString)
+            ) && instance.is_empty()
+        )
     }
 
     /// Whether `value` has no sort of its own, so that the position it is read at decides what
@@ -2022,6 +2042,16 @@ impl StructuredTermBuilder<'_> {
                     reference,
                     *method,
                     arguments,
+                    expected_sort,
+                    subject,
+                );
+            }
+            DescriptorApplicationRef::Token(operation) => {
+                return self.infer_token_operation(
+                    reference,
+                    *operation,
+                    arguments,
+                    instance,
                     expected_sort,
                     subject,
                 );
@@ -3169,7 +3199,8 @@ impl StructuredTermBuilder<'_> {
             | DescriptorApplicationRef::Builtin(_)
             | DescriptorApplicationRef::Ml(_)
             | DescriptorApplicationRef::Operator(_)
-            | DescriptorApplicationRef::ListNotation(_) => false,
+            | DescriptorApplicationRef::ListNotation(_)
+            | DescriptorApplicationRef::Token(_) => false,
             // A method is the call of its domain's operation once its
             // receiver chooses the domain.
             DescriptorApplicationRef::CollectionMethod(method) => self
@@ -3327,6 +3358,16 @@ impl StructuredTermBuilder<'_> {
                     expected_sort,
                     subject,
                     head,
+                );
+            }
+            DescriptorApplicationRef::Token(operation) => {
+                return self.lower_token_operation(
+                    reference,
+                    *operation,
+                    arguments,
+                    instance,
+                    expected_sort,
+                    subject,
                 );
             }
         };
@@ -4384,8 +4425,10 @@ impl StructuredTermBuilder<'_> {
         })
     }
 
-    /// A turbofish names an instance only on a parametric production
-    /// (KF-027); one on a builtin operation or a fixed production is an error.
+    /// A turbofish names an instance on a parametric production (KF-027) or
+    /// the target sort of a token conversion (`token::from_string::<T>` /
+    /// `token::to_string::<T>`); one on any other builtin or fixed production
+    /// is an error.
     fn reject_misplaced_turbofish(
         &self,
         reference: &DescriptorApplicationReference,
@@ -4399,6 +4442,7 @@ impl StructuredTermBuilder<'_> {
                 .catalog
                 .get(id)
                 .is_some_and(|signature| !signature.parameters.is_empty()),
+            DescriptorApplicationRef::Token(_) => true,
             _ => false,
         };
         if parametric {
@@ -4409,6 +4453,293 @@ impl StructuredTermBuilder<'_> {
             "this application is not a parametric production, so it takes no turbofish; remove it"
                 .to_owned(),
         ))
+    }
+
+    /// Whether `sort` is an unhooked `[token]` sort: `BuiltinSort::Id` or a
+    /// declared user sort with at least one definition-module `#[k::token]`
+    /// production (excluding `#[k::spec_module]`-only token productions, which
+    /// have no domain values in the compiled definition).
+    fn is_unhooked_token_sort(&self, sort: &SemanticSortRef) -> bool {
+        match sort {
+            SemanticSortRef::Builtin(BuiltinSort::Id) => true,
+            SemanticSortRef::Declared(_) => self.catalog.values().any(|signature| {
+                signature.token && !signature.in_spec_module && signature.result_sort == *sort
+            }),
+            _ => false,
+        }
+    }
+
+    /// Whether any unhooked `[token]` sort is a subsort of `sort` (including
+    /// `KItem` / `KResult` supersorts).
+    fn has_token_subsort(&self, sort: &SemanticSortRef) -> bool {
+        if *sort == self.k_item_sort {
+            return true;
+        }
+        if semantic_is_subsort(
+            &SemanticSortRef::Builtin(BuiltinSort::Id),
+            sort,
+            self.sort_parents,
+        ) {
+            return true;
+        }
+        self.catalog.values().any(|signature| {
+            signature.token
+                && !signature.in_spec_module
+                && semantic_is_subsort(&signature.result_sort, sort, self.sort_parents)
+        })
+    }
+
+    fn invalid_token_conversion_sort(
+        &self,
+        key: &ProvenanceKey,
+        reason: String,
+    ) -> DescriptorLoweringError {
+        DescriptorLoweringError::InvalidTokenSort {
+            item: Box::new(self.descriptor.id().clone()),
+            reason,
+            range: self
+                .descriptor
+                .provenance()
+                .origin_for(key)
+                .and_then(krs_ir::OriginStack::exact_authored_range)
+                .map(Box::new),
+        }
+    }
+
+    /// Whether `sort` has any strict subsort in the definition's sort hierarchy.
+    fn has_strict_subsort(&self, sort: &SemanticSortRef) -> bool {
+        self.sort_parents
+            .iter()
+            .any(|(sub, _)| sub != sort && semantic_is_subsort(sub, sort, self.sort_parents))
+    }
+
+    /// Validates that `sort` is an unhooked `[token]` sort (`Id` or a user
+    /// `#[k::token]` sort), matching `kink-native`'s `natural_token_hook`, and
+    /// that `token::to_string` is not applied to a token sort with strict
+    /// subsorts (where injected subsort values are not direct domain values).
+    fn require_token_sort(
+        &self,
+        key: &ProvenanceKey,
+        sort: &SemanticSortRef,
+        operation: TokenOperation,
+    ) -> Result<(), DescriptorLoweringError> {
+        if self.is_unhooked_token_sort(sort) {
+            if operation == TokenOperation::ToString && self.has_strict_subsort(sort) {
+                let name = super::overload::sort_name(sort);
+                return Err(self.invalid_token_conversion_sort(
+                    key,
+                    format!(
+                        "`token::to_string` is not total on token sort `{name}` because `{name}` has subsorts; injected subsort values are not direct domain values of `{name}`"
+                    ),
+                ));
+            }
+            return Ok(());
+        }
+        let op_name = format!("token::{}", operation.spec().rust_name);
+        let reason = match sort {
+            SemanticSortRef::Builtin(builtin) => format!(
+                "`{op_name}` requires an unhooked `[token]` sort (`Id` or a `#[k::token]` struct), not builtin sort `{}`",
+                builtin.k_name()
+            ),
+            SemanticSortRef::Parameter(parameter) => format!(
+                "`{op_name}` requires a concrete unhooked `[token]` sort, not sort parameter `{parameter}`"
+            ),
+            SemanticSortRef::Declared(_) => {
+                let name = super::overload::sort_name(sort);
+                format!(
+                    "`{op_name}` requires an unhooked `[token]` sort, but `{name}` is not a token sort; declare its tokens with `#[k::token(..)]` on a `struct {name}(String);`"
+                )
+            }
+            SemanticSortRef::Cell(_)
+            | SemanticSortRef::LeafCell(_)
+            | SemanticSortRef::CellCollection(_) => format!(
+                "`{op_name}` requires an unhooked `[token]` sort, not generated cell sort `{}`",
+                super::overload::sort_name(sort)
+            ),
+        };
+        Err(self.invalid_token_conversion_sort(key, reason))
+    }
+
+    fn token_argument<'a>(
+        &self,
+        operation: TokenOperation,
+        arguments: &'a krs_ir::Arguments<krs_ir::DescriptorStage>,
+    ) -> Result<&'a DescriptorTerm, DescriptorLoweringError> {
+        if arguments.is_named() || arguments.len() != 1 {
+            return Err(self.invalid_term(format!(
+                "`token::{}` expects 1 positional argument",
+                operation.spec().rust_name
+            )));
+        }
+        let Some(krs_ir::TermArgumentRef::Positional { value }) = arguments.iter().next() else {
+            return Err(self.invalid_term(format!(
+                "`token::{}` expects 1 positional argument",
+                operation.spec().rust_name
+            )));
+        };
+        Ok(value)
+    }
+
+    fn token_turbofish(
+        &self,
+        operation: TokenOperation,
+        instance: &[krs_ir::DescriptorSortReference],
+    ) -> Result<Option<SemanticSortRef>, DescriptorLoweringError> {
+        if instance.is_empty() {
+            return Ok(None);
+        }
+        if instance.len() > 1 {
+            return Err(self.parametric_instance_error(
+                &instance[1].key,
+                format!(
+                    "`token::{}` takes at most 1 sort argument, the target token sort, not {}",
+                    operation.spec().rust_name,
+                    instance.len()
+                ),
+            ));
+        }
+        let explicit = &instance[0];
+        let sort = semantic_sort_ref(&explicit.sort);
+        self.require_token_sort(&explicit.key, &sort, operation)?;
+        Ok(Some(sort))
+    }
+
+    fn resolve_token_from_string_sort(
+        &self,
+        reference: &DescriptorApplicationReference,
+        instance: &[krs_ir::DescriptorSortReference],
+        expected_sort: Option<&SemanticSortRef>,
+    ) -> Result<SemanticSortRef, DescriptorLoweringError> {
+        if let Some(explicit) = self.token_turbofish(TokenOperation::FromString, instance)? {
+            return Ok(explicit);
+        }
+        match expected_sort {
+            Some(expected) if self.is_unhooked_token_sort(expected) => Ok(expected.clone()),
+            Some(expected) if self.has_token_subsort(expected) => {
+                Err(self.invalid_token_conversion_sort(
+                    &reference.key,
+                    format!(
+                        "cannot infer a unique token sort for `token::from_string` from expected sort `{}`; specify the target token sort with `token::from_string::<T>(..)`",
+                        super::overload::sort_name(expected)
+                    ),
+                ))
+            }
+            Some(expected) => {
+                self.require_token_sort(&reference.key, expected, TokenOperation::FromString)?;
+                unreachable!("non-token sort is rejected above")
+            }
+            None => Err(self.invalid_token_conversion_sort(
+                &reference.key,
+                "cannot infer the target token sort for `token::from_string` without an expected token sort; specify it with `token::from_string::<T>(..)`"
+                    .to_owned(),
+            )),
+        }
+    }
+
+    fn infer_token_operation(
+        &mut self,
+        reference: &DescriptorApplicationReference,
+        operation: TokenOperation,
+        arguments: &krs_ir::Arguments<krs_ir::DescriptorStage>,
+        instance: &[krs_ir::DescriptorSortReference],
+        expected_sort: Option<&SemanticSortRef>,
+        subject: bool,
+    ) -> Result<(), DescriptorLoweringError> {
+        let argument = self.token_argument(operation, arguments)?;
+        match operation {
+            TokenOperation::ToString => {
+                let explicit = self.token_turbofish(operation, instance)?;
+                let string_sort = SemanticSortRef::Builtin(BuiltinSort::String);
+                self.admit(
+                    &reference.key,
+                    || super::collection_types::application_spelling(&reference.application),
+                    &string_sort,
+                    expected_sort,
+                    |expected| {
+                        format!(
+                            "application result sort {string_sort} is not admissible at sort {expected}"
+                        )
+                    },
+                )?;
+                self.infer(argument, explicit.as_ref(), subject)?;
+            }
+            TokenOperation::FromString => {
+                let target =
+                    self.resolve_token_from_string_sort(reference, instance, expected_sort)?;
+                self.admit(
+                    &reference.key,
+                    || super::collection_types::application_spelling(&reference.application),
+                    &target,
+                    expected_sort,
+                    |expected| {
+                        format!(
+                            "application result sort {target} is not admissible at sort {expected}"
+                        )
+                    },
+                )?;
+                let string_sort = SemanticSortRef::Builtin(BuiltinSort::String);
+                self.infer(argument, Some(&string_sort), subject)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn lower_token_operation(
+        &mut self,
+        reference: &DescriptorApplicationReference,
+        operation: TokenOperation,
+        arguments: &krs_ir::Arguments<krs_ir::DescriptorStage>,
+        instance: &[krs_ir::DescriptorSortReference],
+        expected_sort: Option<&SemanticSortRef>,
+        subject: bool,
+    ) -> Result<SemanticTerm, DescriptorLoweringError> {
+        let argument = self.token_argument(operation, arguments)?;
+        match operation {
+            TokenOperation::ToString => {
+                let explicit = self.token_turbofish(operation, instance)?;
+                let lowered = self.lower(argument, explicit.as_ref(), subject)?;
+                let token_sort = if let Some(sort) = explicit {
+                    if *lowered.sort() != sort {
+                        return Err(self.invalid_token_conversion_sort(
+                            &reference.key,
+                            format!(
+                                "`token::to_string::<{}>` requires an operand of exact sort `{}`, not `{}`",
+                                super::overload::sort_name(&sort),
+                                super::overload::sort_name(&sort),
+                                super::overload::sort_name(lowered.sort()),
+                            ),
+                        ));
+                    }
+                    sort
+                } else {
+                    let inferred = lowered.sort().clone();
+                    self.require_token_sort(&reference.key, &inferred, operation)?;
+                    inferred
+                };
+                Ok(SemanticTerm::application(
+                    semantic_origin(self.descriptor, reference.key.clone(), "term-token-to-string")?,
+                    SemanticSortRef::Builtin(BuiltinSort::String),
+                    ApplicationRef::Generated(GeneratedOperation::TokenToString(token_sort)),
+                    vec![lowered],
+                ))
+            }
+            TokenOperation::FromString => {
+                let target =
+                    self.resolve_token_from_string_sort(reference, instance, expected_sort)?;
+                let string_sort = SemanticSortRef::Builtin(BuiltinSort::String);
+                let lowered = self.lower(argument, Some(&string_sort), subject)?;
+                Ok(SemanticTerm::application(
+                    semantic_origin(
+                        self.descriptor,
+                        reference.key.clone(),
+                        "term-token-from-string",
+                    )?,
+                    target.clone(),
+                    ApplicationRef::Generated(GeneratedOperation::TokenFromString(target)),
+                    vec![lowered],
+                ))
+            }
+        }
     }
 
     /// The turbofish of a parametric application as semantic sorts, checked
@@ -5140,6 +5471,7 @@ fn builtin_production_signature(operation: BuiltinOperation) -> Option<Productio
             })
             .collect::<Option<_>>()?,
         token: false,
+        in_spec_module: false,
         parameters: Vec::new(),
         cons_list_empty: None,
         anywhere: Vec::new(),

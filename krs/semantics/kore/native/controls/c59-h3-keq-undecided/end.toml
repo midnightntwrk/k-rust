@@ -49,11 +49,7 @@ answered KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
 finals = [
   '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("true")), \ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lble{}())))''',
   '''\and{SortS{}}(Lblc{}(\dv{SortB{}}("false")), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lble{}()))))''',
 ]
-defaults = { constructor-term-value-count = "one-value" }

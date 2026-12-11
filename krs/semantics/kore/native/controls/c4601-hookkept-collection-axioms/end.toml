@@ -50,8 +50,4 @@ for a functional axiom of a hooked symbol) names what c58, c95 and c100 still la
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lbldone{}()''']

@@ -24,8 +24,11 @@ So XM is a cell collection's sort, and xunit, xbind and xconcat are its unit, el
 concatenation ((5), "The convention at a sort S that passes"): the values of XM are the finite maps
 from keys of I to instances of XCell (kk:t34-collection-values at XM).
 The keys and values. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart
-(kk:t405-hook-attribute [ruling.kore] (3) and D; reason (11)). x(2) and x(1) are one element each by
-functional{}() (kk:t397-functional-attribute-alone's decided default functional-axiom, as at c230).
+(kk:t405-hook-attribute [ruling.kore] (3) and D; reason (11)). x(2) and x(1) have at least one
+element each under every reading (kk:t400-ctor-functional reason (2)); that each is exactly one is
+stated by functional{}() under kk:t397-functional-attribute-alone's functional-axiom (its decided
+default, as at c230) or by t400's one-value, and the end below does not rest on it (The end): the
+pairs are kept apart by their keys, not by their values.
 The value. xbind(2, x(2)) and xbind(1, x(1)) are the maps of one pair each; their keys are apart, so
 (5) states their concatenation as the map of both pairs, {1 |-> x(1), 2 |-> x(2)}, as MAP.concat's
 value at maps with no key in common (kk:t36-map-concat's point, a key in common, is not met). No
@@ -34,6 +37,11 @@ collections sharing an instance, and a hook of the other domain or another signa
 the text has. xs, a constructor, applied to that value is one value, and no axiom applies to it: the
 one state reachable is final (kk:t06-final-configuration), and the end is one final, the start's
 value.
+The end. It holds under every assignment of readings, not only where x(2) and x(1) are one element
+each: the text writes no axiom, so in every model every state the start denotes is final, and the
+final below, the start's value in normal form, denotes exactly those states (kk:t34-collection-values
+[ruling.kore] (2)(b)), however many elements x(2) and x(1) denote. So no reading parts the end, and
+it is strict.
 The written form. Two terms of the same pairs denote one map, whatever their order
 (kk:t34-collection-values [ruling.kore] (2)(b)), so the final is written in ../SCHEMA.md 2.3's normal
 form of a collection, which applies at XM by (5)'s reader's test, the one statement of that test that

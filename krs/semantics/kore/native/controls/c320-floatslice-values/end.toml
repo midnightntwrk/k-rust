@@ -64,8 +64,4 @@ literals and hooks' values and need none.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("1500.0p53x11"), \dv{SortF{}}("0.5p24x8"), \dv{SortF{}}("0.125p53x11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortN{}}("24"), \dv{SortN{}}("11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"))']

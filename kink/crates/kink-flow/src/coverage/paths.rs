@@ -492,6 +492,7 @@ pub(super) fn derive(
     waived: &BTreeMap<String, Value>,
     open: &std::collections::BTreeSet<String>,
     named: &BTreeSet<String>,
+    truncate: bool,
 ) -> Derived {
     let none = Derived {
         counts: None,
@@ -720,11 +721,18 @@ pub(super) fn derive(
             "fuzz": null,
         }));
     }
-    let truncated = super::truncate(items, targets, named, &listing);
-    let targets = truncated.targets;
+    let (targets, unlisted, prior) = if truncate {
+        let truncated = super::truncate(items, targets, named, &listing);
+        (truncated.targets, truncated.unlisted, truncated.prior)
+    } else {
+        let prior = listing["unlisted_frontier"]
+            .as_u64()
+            .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        (targets, prior, prior)
+    };
     // The frontier items this derivation counted, those it left out included, and those an
     // earlier one left out.
-    let frontier_count = frontier_count + truncated.prior;
+    let frontier_count = frontier_count + prior;
     let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
     // The universe: the graph's paths, counted, and the front end's joint field values, listed.
     let mut universe = super::universe_lengths(&family_lengths);
@@ -758,7 +766,7 @@ pub(super) fn derive(
     let field_value_count = field_values["obligations"].as_u64().unwrap_or(0);
     paths["obligations"] = json!((obligations as u64).saturating_sub(field_value_count));
     let listed = items.len();
-    family["listing"]["unlisted_frontier"] = json!(truncated.unlisted);
+    family["listing"]["unlisted_frontier"] = json!(unlisted);
     family["listing"]["listed"] = json!(listed);
     super::listing_warning(family, "syntax paths", "path");
     family["obligations"] = json!(obligations);
@@ -769,7 +777,7 @@ pub(super) fn derive(
         "unreached": obligations.saturating_sub(covered_count + waived_count),
         "waived": waived_count,
         "frontier": frontier_count,
-        "unlisted_frontier": truncated.unlisted,
+        "unlisted_frontier": unlisted,
         "by_length": lengths,
         "paths": paths,
         "field_values": field_values,
@@ -781,6 +789,6 @@ pub(super) fn derive(
             Some((covered_count, obligations))
         },
         targets,
-        unlisted: truncated.unlisted,
+        unlisted,
     }
 }

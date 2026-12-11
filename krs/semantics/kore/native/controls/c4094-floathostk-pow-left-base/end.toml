@@ -22,6 +22,8 @@ What this control tells. A reader that takes the right operand for the base (the
 names as most open) gives c(9.0, 8.0, 0.0625): mutation t535-right-operand-base-taken. The third pair
 is a power at an exponent that is no integer, whose datum kore.k finds by its exactness test
 (fPowRt, the square root of 4 taken in integers) before the host is asked.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

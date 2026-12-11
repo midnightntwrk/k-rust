@@ -56,8 +56,4 @@ until RULINGS2 that ticket stood here as the end).
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['\and{SortS{}}(Lblf{SortS{}}(Lbla{}()), \not{SortS{}}(Lbla{}()))', '\and{SortS{}}(Lblb{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblf{SortS{}}(Lbla{}()))))']
-defaults = { constructor-term-value-count = "one-value" }

@@ -1,27 +1,38 @@
 id = "t543-encodebytes-surrogate"
 kind = "text"
 family = "strings"
-subject = '''encodeBytes(String, String) (BYTES.encodeBytes, function and not total) at one of the five encodings domains.md names and a String holding a surrogate code point, U+D800 to U+DFFF, in an interpretation where a String holds one (kk:t802-string-surrogate-characters's point): here encodeBytes("UTF-8", "\uD800"), encodeBytes("UTF-16LE", "A\uDC00") and encodeBytes("UTF-32BE", "\uD800"). The Unicode encoding forms map scalar values only, and a surrogate is none: one open point (no-value, rest). Read in the Unicode Standard, Version 18.0 (pin unicode-18.0.0) alone; the cross-version check is not done.'''
-rests_on = ["kk:t405-hook-attribute", "kk:t539-bytes-encode-decode-wellformed", "kk:t802-string-surrogate-characters"]
+subject = '''encodeBytes(String, String) (BYTES.encodeBytes, function and not total) at one of the five encodings domains.md names and a String holding a surrogate code point, U+D800 to U+DFFF, in an interpretation where a String holds one (kk:t802-string-surrogate-characters's point): here encodeBytes("UTF-8", "\uD800"), encodeBytes("UTF-16LE", "A\uDC00") and encodeBytes("UTF-32BE", "\uD800"). The Unicode encoding forms map scalar values only, and a surrogate is none: the named encodings state encodeBytes' domain, and such a String falls outside it: no value. Read in the Unicode Standard, Version 18.0 (pin unicode-18.0.0) alone; the cross-version check is not done.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t539-bytes-encode-decode-wellformed"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2016 (K 7.1.337)", quote = "syntax Bytes ::= encodeBytes ( encoding: String , contents: String ) [function, hook(BYTES.encodeBytes)]" }
 kompile = "not-run"
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "hook-value"
 hook = ["BYTES.encodeBytes"]
+statement = '''Let E be one of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE" and "UTF-32BE", and S a String holding a surrogate code point, U+D800 to U+DFFF, in an interpretation where a String holds one. encodeBytes(E, S) has no value: encodeBytes("UTF-8", "\uD800"), encodeBytes("UTF-16LE", "A\uDC00") and encodeBytes("UTF-32BE", "\uD800") denote nothing, where those Strings exist. Where no String holds a surrogate code point the statement has no instance. Settled for the Unicode Standard, Version 18.0, the one version read; the cross-version check is not done, and nothing here is claimed of another version.'''
+points = [
+  { at = 'encodeBytes("UTF-8", "\uD800"), where that String exists', value = "no value" },
+  { at = 'encodeBytes("UTF-16LE", "A\uDC00"), where that String exists', value = "no value" },
+  { at = 'encodeBytes("UTF-32BE", "\uD800"), where that String exists', value = "no value" },
+]
 reason = '''
 A bare line number is a line of domains.md; "manual" is user_manual.md. external_quote[N] is a passage of the pin unicode-18.0.0, transcribed from the PDF and unverified by tool.
-What every reading shares.
+What K's text says.
 (1) The sentences. "You can encode/decode between Bytes and String using" the five names (2012), and encodeBytes declared function and not total (2016): at most one value at each argument (manual:540-544), and at least one is not stated. The value is stated by reference to the Unicode Standard's encodings (kk:t539-bytes-encode-decode-wellformed (3)), read in Version 18.0 alone: the cross-version check is not done, and a version read later that speaks to the point otherwise makes it a version point (SCHEMA.md 2.2, "A value stated by reference").
-(2) Where the point stands. A String is a finite sequence of code points (kk:t405-hook-attribute D); whether the surrogate code points are among its characters no sentence says (kk:t802-string-surrogate-characters): K's escapes reach them, "\U followed by eight hexadecimal characters indicates a code point between 0x000000 and 0x10ffff" (1702-1703), as do the four-digit \u escapes (1700-1701), and K's text does not say that "\uD800" denotes a String. This entry speaks only of the interpretations where a String holds a surrogate code point; where none does, it has no instance. That open point is t802's, read there, and is not reopened here.
+(2) Where the point stands. A String is a finite sequence of code points (kk:t405-hook-attribute D); whether the surrogate code points are among its characters no sentence says (kk:t802-string-surrogate-characters): K's escapes reach them, "\U followed by eight hexadecimal characters indicates a code point between 0x000000 and 0x10ffff" (1702-1703), as do the four-digit \u escapes (1700-1701), and K's text does not say that "\uD800" denotes a String. This entry speaks only of the interpretations where a String holds a surrogate code point; where none does, it has no instance. That open point is t802's, read there, and is not reopened here. The statement holds under every reading of it: where a String holds a surrogate, by (4); where none does, it has no instance. So the entry does not rest on t802 (SCHEMA.md 2.2, `rests_on`).
 (3) What the standard states of a surrogate. A scalar value is any code point but the surrogates (external_quote[0]). An encoding form maps each scalar value to a code unit sequence; the requirement that every scalar value be mapped "does not extend to high-surrogate and low-surrogate code points, which are excluded by definition from the set of Unicode scalar values" (external_quote[1]). The code units that would stand for a surrogate are ill-formed in each form: UTF-32 code units D800..DFFF (external_quote[2]), isolated UTF-16 code units D800..DFFF (external_quote[3]), and any UTF-8 byte sequence that would map to U+D800..U+DFFF (external_quote[4]); and a process that generates a code unit sequence purporting to be in an encoding form "shall not emit ill-formed code unit sequences" (external_quote[5], C9). So the encodings K names give no Bytes for a String holding a surrogate: no code unit sequence of any form is the surrogate's, and the one its numeric value would suggest is ill-formed and may not be emitted.
-What the text does not determine.
-(4) So at such a String the sentence names no Bytes, and encodeBytes is not total ((1)), which leaves room for an argument with no value and names none. So at such a String the text says nothing, the shape of kk:t525-float-bounds-no-positive-datum (4)'s silence. no-value, that encoding the String using E finds no Bytes, is a candidate no sentence states: no sentence of K's text or of the pages read writes it, as K's text writes #False where it means no value (1233-1234), and 2012 states a domain of the encoding argument only (kk:t540-bytes-encoding-unlisted-name (2)), not of the String. So the text does not choose, and rest leaves the choice to each interpretation.
-(5) Not readings. Emitting the surrogate's own code units (the bytes <ED A0 80> at UTF-8, the code unit D800 at UTF-16, 0000D800 at UTF-32) is emitting an ill-formed sequence, which C9 forbids (external_quote[5]). Replacing the surrogate by U+FFFD is the standard's substitution practice, which is defined at an unconvertible offset in a code unit sequence (external_quote[6]); a String is a sequence of code points (kk:t405-hook-attribute D), not a code unit sequence of any form, so the practice names no step here, and it is one interpretation among rest's.
+(4) A domain stated by reference (a8's ruling Q55 (a2), 2026-12-11). 2012 names the five encodings, the Unicode Standard's encoding forms and schemes (kk:t539-bytes-encode-decode-wellformed (3)), and a named encoding standard carries its own definition of what it encodes: the forms map the scalar values ((3)). So the sentence states encodeBytes' domain by reference: the Strings of scalar values, each of which E encodes (kk:t539-bytes-encode-decode-wellformed (4)). This is how domains.md:1738's parenthetical states chrChar's domain, a character being a string containing a single code point (kk:t174-chr-off-range (4), (5)). A String holding a surrogate code point holds a code point that is no scalar value, so it falls outside the domain. No #False or #Bottom is written there. So the prelude's note on the functions that are not total speaks: they "are not defined on all possible input values" (14-15), which reads as no value at an input outside a stated domain (kk:t174-chr-off-range (3)). The note's "the behavior is undefined" and "may crash" (16-17) loosen what an implementation must do and ground no reading of their own (the same (3)). So encodeBytes(E, S) has no value at such a String, the three points included.
+(5) Not values. Emitting the surrogate's own code units (the bytes <ED A0 80> at UTF-8, the code unit D800 at UTF-16, 0000D800 at UTF-32) is emitting an ill-formed sequence, which C9 forbids (external_quote[5]). Replacing the surrogate by U+FFFD carries the standard's substitution practice to a place it is not defined at: the practice is defined at an unconvertible offset in a code unit sequence (external_quote[6]), and a String is a sequence of code points (kk:t405-hook-attribute D), not a code unit sequence of any form. It gives the Bytes of another String. So the conversion latitude that keeps kk:t541-decodebytes-ill-formed's point open, which is said of ill-formed code unit sequences, does not reach here. Each is a probe, no reading.
 (6) Not ruled here: whether a String holds a surrogate (kk:t802-string-surrogate-characters); decodeBytes, which gives scalar values only at well-formed input (kk:t539-bytes-encode-decode-wellformed (5)) and so never a surrogate there; an unlisted name (kk:t540-bytes-encoding-unlisted-name). A declaration quoted alone: the entry has no [ruling.kore].
 (7) Coverage: as kk:t539-bytes-encode-decode-wellformed (9).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
 
 [[ruling.basis]]
 source = "domains"
@@ -90,23 +101,3 @@ pin = "unicode-18.0.0"
 locator = "177 D93a"
 text = "D93a Unconvertible offset: An offset in a code unit sequence for which no code unit subsequence starting at that offset is well-formed."
 verified = false
-
-[[reading]]
-name = "no-value"
-statement = "At a String holding a surrogate code point, encodeBytes(E, S) has no value: the encoding forms map scalar values only, the surrogate's code units are ill-formed and may not be emitted (C9), so encoding S using E finds no Bytes, and encodeBytes is not total."
-answer = 'encodeBytes("UTF-8", "\uD800"), encodeBytes("UTF-16LE", "A\uDC00") and encodeBytes("UTF-32BE", "\uD800") denote nothing, where those Strings exist.'
-consequence = "A rule whose right side holds such an application has no successor there, and an equation whose requires holds it does not apply."
-value = "none"
-
-[[reading]]
-name = "rest"
-statement = "The text does not choose: in each interpretation encodeBytes(E, S) at a String holding a surrogate takes some Bytes or none, as that interpretation gives; the text holds of it only what holds under every choice."
-answer = 'encodeBytes("UTF-8", "\uD800"), encodeBytes("UTF-16LE", "A\uDC00") and encodeBytes("UTF-32BE", "\uD800") are each what the interpretation gives: a Bytes, or none.'
-consequence = "A consumer may not compute it: at such a String a value it computes is one interpretation's, not the text's."
-value = "some-or-none"
-
-[default]
-parameter = "encodebytes-surrogate"
-reading = "no-value"
-decided_by = "KCore"
-reason = '''encodeBytes(E, S) is the bytes the named encoding gives for S (domains.md:2012), and the Unicode encoding forms map scalar values only, so at a String holding a surrogate code point they give none (kk:t543-encodebytes-surrogate (3)). encodeBytes is not total (2016), so there it has no value. This is decodeBytes' answer in the other direction (decodebytes-ill-formed-input, decodebytes-partial-code-unit): a value exists in each direction exactly where the encoding relates a String and Bytes, and bytes that are not UTF-8 never pass as "UTF-8". The point has instances only under string-surrogate-code-points' mutant, since its default scalar-values-only gives no String a surrogate.'''

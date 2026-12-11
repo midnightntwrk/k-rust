@@ -12,7 +12,8 @@ plus and x (:16, 24, 30); the four no-confusion axioms (:18, 20, 26, 28); Exp's 
 It is native/controls/c98-kerr-t100-unit-step's text with kompile's marks restored: c97 and c98 take
 the marks away so that kk:t396-ctor-attribute-alone's point is at no symbol, and this control keeps
 them, so that the point is met where it bears in kompiled KORE, at a constructor with unit and no
-assoc whose written no-confusion axioms are errata (t396's [default] reason, last sentence). One
+assoc whose written no-confusion axioms are errata (t396's [default] reason, the sentence before its
+last, on what kompile writes; its last sentence is rule 5's withdrawal of the left-side criterion). One
 rewrite axiom, x => .E, of number 50. The start is plus(x, .E).
 The errata. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
 (4)'s forms are read at plus: :28 is (a) (plus's application first, d = x), :18 is (a) with the
@@ -41,10 +42,16 @@ kk:t493-injective-attribute-alone (its scope, (9): a symbol that carries injecti
 function{}()). At .E and x, nullary, injectivity is true in every model (t493 (7), last sentence), and
 their distinctness is written (:20); so the two points part only at plus.
 Under constructors-unless-equated and injectivity-unless-equated (the registry's defaults, parameters
-constructor-attribute-meaning since KCore's rel53 and injective-attribute-meaning since rel44b). The
-unit law is a sentence a convention adds, no claim, with plus on its left side (plus(K, .E) = K), so
-plus heads an equation: neither reading states plus's injectivity, nor plus apart from .E or x. .E and
-x head no equation; their facts are those :20 already writes. The theory is then c98's, and has t100
+constructor-attribute-meaning since KCore's rel53 and injective-attribute-meaning since rel44b). plus
+is a unit cell, rule 5's pattern (a) (k-rust-a8, 2026-12-09, Q23; t396's reading statement): it
+carries unit{}(.E()) and t100's convention adds its unit law (above), which equates plus's terms at
+different arguments; pattern (a) withholds t396's facts and t493's alike (rule 5 as revised after Q23:
+at a unit cell the t100 repair withholds both facts, not only constructor{}()'s), so neither reading states plus's
+injectivity, nor plus apart from .E or x. .E and x carry no unit{}(), assoc{}(), comm{}() or idem{}(),
+so neither is a unit cell or a law cell; what the readings state of them, the two apart and each one
+way, :20 already writes and their arity gives (t493 (7)). (Rule 5, a8 2026-12-11, DEEPREVIEW K024
+C001-02: before, this paragraph withheld plus's facts because plus heads the unit law's left side,
+the withdrawn criterion; plus being a unit cell, the conclusion is the same.) The theory is then c98's, and has t100
 [ruling.kore] (5)'s model (.E, x and the binary trees built by plus from x, with plus(t, .E) = plus(.E,
 t) = t; injective{}() and constructor{}() state nothing there beyond the sentences). The step, as at
 c98: the start plus(x, .E) denotes x by the law, one element (:30). x => .E's left side x matches it,

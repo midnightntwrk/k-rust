@@ -576,7 +576,7 @@ The decoder uses `from_utf8(...).ok()`, `String::from_utf16(&units).ok()` or `ch
 
 **Haskell takes no-value.** Even with a complete U+0041 before the trailing byte, the whole decode evaluated to `#Bottom`. All four strict decoders use the same exception-to-bottom handler. [InternalBytes.hs 283–293][p10-hdec] · [Cases 48–52](evidence-bytes10-cases.haskell.out#L82)
 
-**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. (Since DECPART, 2026-12-05, not re-recorded here: these read the registry row `decodebytes-partial-code-unit` and a default-mode run records its `no-value`, with no warning, and a strict run stops there.) [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
+**krust takes no-value in default execution.** The same five programs returned bottom with the `decode-bytes-undecodable` warning. Both decoders test `if !remainder.is_empty() { return None; }` before decoding the whole units. (Since DECPART, 2026-12-05, not re-recorded here: these read the registry row `decodebytes-partial-code-unit` and a default-mode run records its `no-value`, with no warning, and a strict run stops there. Since POSTQ55, a8's ruling Q55 (a2), the entry is settled and the row gone: these give `\bottom` with no reading in both modes.) [bytes.rs 675–679][p10-r16] · [bytes.rs 700–704][p10-r32] · [Cases 48–52](evidence-bytes10-cases.krust.out#L84)
 
 ### t543 · encodeBytes on a String holding a surrogate
 

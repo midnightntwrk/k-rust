@@ -334,4 +334,62 @@ mod kink_tier {
             serde_json::json!(["nine", "big"])
         );
     }
+
+    /// A program judged by its ruling (`[ruled]`) is killed by the determinacy slot too
+    /// (DEEPREVIEW Q3, a8's ruling of 2026-12-11; README "Programs judged by their ruling"):
+    /// `big` is a case whose document states its baseline's end, listed in `RULED.toml`, and
+    /// `tie`'s run on it reads an open value, so its end slots have no side and the document
+    /// judges no answer, yet the run's answer rests on the host: a kill by `big`, under
+    /// first-kill and `--full`, never `ruled_undecided`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_ruled_program_is_killed_by_the_determinacy_slot() {
+        let manifest = fixture("ruled", true);
+        let dir = manifest.parent().unwrap();
+        let text = fs::read_to_string(&manifest).unwrap();
+        let big = "\n[[program]]\nid = \"big\"\ntext = \"start(255)\"\n";
+        assert!(text.contains(big));
+        fs::write(
+            &manifest,
+            text.replace(big, "\n[[program]]\ncases = \"cases/*.toml\"\n")
+                + "\n[ruled]\nprograms = \"RULED.toml\"\n",
+        )
+        .unwrap();
+        fs::create_dir_all(dir.join("cases")).unwrap();
+        fs::write(
+            dir.join("cases/big.toml"),
+            "[inputs]\nPGM = \"start(255)\"\n\n[expect]\nends = [\"<k> str(\\\"255\\\") </k>\"]\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("RULED.toml"),
+            "source = \"a unit test's ruling\"\nprograms = [\"cases/big.toml\"]\n",
+        )
+        .unwrap();
+        let big = serde_json::json!("cases/big.toml");
+        for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+            let document = run(
+                &manifest,
+                &RunOptions {
+                    schedule,
+                    ..serial()
+                },
+            );
+            assert_eq!(document["ruled"]["ruled"], 1, "{document:#}");
+            let tie = row(&document, "tie");
+            assert_eq!(
+                (&tie["status"], &tie["killer"]),
+                (&serde_json::json!("killed"), &big),
+                "{tie:#}"
+            );
+            assert!(tie.get("ruled_undecided").is_none(), "{tie:#}");
+            assert_eq!(
+                entry(tie, "cases/big.toml")["slots"]["determinacy"]["outcome"],
+                "distinguish",
+                "{tie:#}"
+            );
+            // `decimal-again` changes no answer: the ruled program agrees, and the row survives.
+            assert_eq!(row(&document, "decimal-again")["status"], "survived");
+        }
+    }
 }

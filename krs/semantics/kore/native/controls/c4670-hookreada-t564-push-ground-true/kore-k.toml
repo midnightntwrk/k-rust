@@ -29,6 +29,8 @@
 #   What this control kills. hookreada-list-push-at-back (MUTATIONS.toml) puts K after L's items: the first
 #   sentence's left side is then the list 2, 1, two values of one application, and the text is taken to have
 #   no model, nomodel(kk:t340-hook-eq-values), where it has the final b(1, elem(2)).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4670-hookreada-t564-push-ground-true.kore" }

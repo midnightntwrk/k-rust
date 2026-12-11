@@ -44,6 +44,8 @@
 #   p24x8). up agrees with nearest-even here (0.1's nearer neighbour is the larger one), so this control
 #   does not tell them apart. Its reference legs record what the Haskell and LLVM backends give at
 #   roundFloat(0.1, 24, 8). A backend that gives the smaller neighbour takes down, not the decision.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1335-float-round-t142-inexact.kore" }

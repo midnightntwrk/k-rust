@@ -27,6 +27,8 @@ t34-hook-eq-list-size counting every item) and finds it true, so it is dropped.
 What this control kills. t34-list-size-items-once-taken (MUTATIONS.toml) counts a list's distinct items,
 so size(concat(elem(1), elem(1))) is 1 there, the sentence is false of the hooks, and the text is taken
 to have no model, nomodel(kk:t340-hook-eq-values), where it has the final b(1, elem(2)).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

@@ -494,6 +494,21 @@ pub struct TestEvidence {
 /// (the steps that exclude it as `short-circuit-reading`), its count of undecided solver answers,
 /// and whether a leaf of it contradicts a claim. Empty for a run that failed or timed out, and
 /// for a run reused from a baseline session on a load with a definition-level exclusion.
+/// A leaf of a run at which it has no successor ([`RunNotes::stuck_leaves`]).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct StuckLeaf {
+    /// The leaf's halt is `Trivial` (an undefined step), not `Stuck` (no rule applies).
+    pub undefined_step: bool,
+    /// The leaf carries a backend diagnostic that bears on it (`bridge::diagnosed`): k-rust did
+    /// not decide every step from it, so that no rule applies there is not shown.
+    pub diagnosed: bool,
+    /// The bridge left the leaf's path incomplete ([`RunNotes::incomplete_leaves`]): its state is
+    /// in no end.
+    pub incomplete: bool,
+    /// The leaf's state, as k-rust returned it.
+    pub state: Pattern,
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RunNotes {
     /// k-rust's `contradictedClaims` list of the run, the records of its definition's load
@@ -555,6 +570,16 @@ pub struct RunNotes {
     /// edited function only when every such leaf holds one, [`LeafCensus::leaf_open`]). It decides
     /// no status here.
     pub incomplete_leaves: BTreeSet<usize>,
+    /// The run's leaves at which it has no successor ([`StuckLeaf`]), as k-rust returned them:
+    /// each leaf whose halt is `Stuck` (no rule applies to any instance of its state) or
+    /// `Trivial` (an undefined step: its successor is no element, so its pre-step configuration
+    /// is an end as a stuck one is), that the bridge does not discard (`bridge::discarded`),
+    /// whether or not its path is complete. A leaf whose term has no terminal value, or that
+    /// carries a diagnostic, leaves its path incomplete and is in no end
+    /// ([`TestEvidence::ends`]), so this is the only record of where such a run stopped. Empty
+    /// for a run that failed, timed out, was excluded or was not judged. Evidence for a reader
+    /// (kink-flow's mutant ends); it decides no status here.
+    pub stuck_leaves: BTreeSet<StuckLeaf>,
     /// Why the run's stop condition ([`Stop::with_when`]) left it no evidence
     /// ([`ExecutionFailureKind::StopCondition`]): the last arrival the condition was left
     /// undecided at, with its reason, or the condition's refusal. `None` for every other run.
@@ -564,6 +589,11 @@ pub struct RunNotes {
     /// `BackendError`, `BridgeFailure` or `SegmentRefused`). Diagnostic only — never enters any
     /// comparison, fold, status, score, digest or cache key. `None` for every other run.
     pub infrastructure_detail: Option<String>,
+    /// Coarse backend phase active when a run or post-run analysis timed out
+    /// ([`ExecutionFailureKind::TimeLimit`]), for example `"z3"`, `"matching"`, `"simplification"`,
+    /// `"rewriting"`, or `"mark-analysis"`. Diagnostic only — never enters any comparison, fold,
+    /// status, score, digest or cache key. `None` when not timed out or when unknown.
+    pub timeout_phase: Option<String>,
     /// What the run observed of its channels, under an observation declaration
     /// ([`RunOptions::observe`], [`crate::observation`]): a baseline's record, which every
     /// mutant's run of the test is compared with, or a mutant's comparison with it and, on the
@@ -3040,7 +3070,10 @@ pub fn run_mutant_alone(
             // The cell's run and its analyses end by its run's deadline, each analysis within its
             // work bound ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
             let deadline = Instant::now() + campaign.budget.time;
-            let analysis = kink_native::execution::AnalysisScope::begin(deadline);
+            let analysis = kink_native::execution::AnalysisScope::begin_with_budget(
+                deadline,
+                campaign.budget.time,
+            );
             let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
@@ -3072,8 +3105,9 @@ pub fn run_mutant_alone(
                 &mut Vec::new(),
             );
             mutant.one_sided_ends = BTreeSet::new();
+            let cut_phase = analysis.cut_phase();
             if let Some(cut) = analysis.finish() {
-                cut_cell(&mut mutant, cut);
+                cut_cell(&mut mutant, cut, cut_phase);
             }
             mutant
         })
@@ -5551,7 +5585,10 @@ fn run_tests_sharing(
         // deadline, the cell's start plus the time budget, each analysis within its work bound
         // ([`cut_cell`]).
         let deadline = Instant::now() + campaign.budget.time;
-        let analysis = kink_native::execution::AnalysisScope::begin(deadline);
+        let analysis = kink_native::execution::AnalysisScope::begin_with_budget(
+                deadline,
+                campaign.budget.time,
+            );
         let (mut mutant, cache) = match &cached {
             Some(cached) => (
                 cached.evidence.clone(),
@@ -5637,7 +5674,7 @@ fn run_tests_sharing(
                             continue;
                         }
                         if let Some(cut) = analysis.cut() {
-                            cut_cell(&mut made, cut);
+                            cut_cell(&mut made, cut, analysis.cut_phase());
                             cache.one_sided.clear();
                         }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
@@ -5738,8 +5775,9 @@ fn run_tests_sharing(
             &mut mutant,
             &mut one_sided,
         );
+        let cut_phase = analysis.cut_phase();
         if let Some(cut) = analysis.finish() {
-            cut_cell(&mut mutant, cut);
+            cut_cell(&mut mutant, cut, cut_phase);
             one_sided.clear();
         }
         // CF-16: the kept one-sided terminals, for a reader of the kill (kink-flow `evidence`).
@@ -5817,7 +5855,11 @@ fn run_tests_sharing(
 /// [`ExecutionFailureKind::AnalysisBound`]. What the cut analyses answered is dropped with the
 /// ends and payloads they read, since an analysis a stop ended need not give its own answer; so
 /// the cell is never a kill or an agreement on it.
-fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCut) {
+fn cut_cell(
+    evidence: &mut TestEvidence,
+    cut: kink_native::execution::AnalysisCut,
+    cut_phase: Option<&str>,
+) {
     evidence.run = SideRun::Failed(match cut {
         kink_native::execution::AnalysisCut::Clock => ExecutionFailureKind::TimeLimit,
         kink_native::execution::AnalysisCut::Work => ExecutionFailureKind::AnalysisBound,
@@ -5839,6 +5881,9 @@ fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCu
     if decided_mark(&notes) {
         evidence.notes.observation = notes.observation;
         evidence.notes.outcome = notes.outcome;
+    }
+    if cut == kink_native::execution::AnalysisCut::Clock {
+        evidence.notes.timeout_phase = notes.timeout_phase.or_else(|| cut_phase.map(str::to_owned));
     }
 }
 
@@ -7428,7 +7473,8 @@ impl Runtime {
         // there kills, [`Runtime::scout`]), the last request then having no time left, the chain
         // went furthest at the previous request, and is that request stopped by the clock at its
         // end: timed out, keeping its marks as they were judged, each in its own scope (kink-native
-        // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
+        // `AnalysisScope::for_mark`, which carries its own shared wall-clock budget rather than
+        // inheriting the run's already-expired deadline: the facts at a mark are
         // known at its point, so a kill there holds whatever later ends the request), with no
         // later claim known, as a request that did not complete has none.
         let mut latches = 0;
@@ -7972,8 +8018,10 @@ impl Runtime {
                 across: Vec::new(),
                 unjudged: false,
                 incomplete_leaves: BTreeSet::new(),
+                stuck_leaves: BTreeSet::new(),
                 stop_condition: None,
                 infrastructure_detail: None,
+                timeout_phase: None,
                 observation: None,
                 polls: Some(execution.polls()),
                 max_polls: executed.cache.max_polls,
@@ -8017,6 +8065,7 @@ impl Runtime {
                 SideRun::Failed(kind)
             }
             Ok(execution) if execution.timed_out() => {
+                notes.timeout_phase = execution.timeout_phase().map(str::to_owned);
                 SideRun::Failed(ExecutionFailureKind::TimeLimit)
             }
             // A path that ended at an arrival the stop's condition left undecided: whether that
@@ -8160,6 +8209,21 @@ impl Runtime {
                                 .filter_map(|path| {
                                     let key = path.path_key.as_ref()?;
                                     keys.iter().position(|other| other == key)
+                                })
+                                .collect();
+                            notes.stuck_leaves = execution
+                                .leaves()
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, leaf)| {
+                                    matches!(leaf.halt, HaltClass::Stuck | HaltClass::Trivial)
+                                        && kink_native::bridge::discarded(leaf).is_none()
+                                })
+                                .map(|(index, leaf)| StuckLeaf {
+                                    undefined_step: leaf.halt == HaltClass::Trivial,
+                                    diagnosed: kink_native::bridge::diagnosed(leaf),
+                                    incomplete: notes.incomplete_leaves.contains(&index),
+                                    state: leaf.branch.state.clone(),
                                 })
                                 .collect();
                             // Each leaf's readings by its key, which names its paths.
@@ -8336,14 +8400,19 @@ impl Runtime {
         let mut judged = Vec::with_capacity(executed.marks.len());
         for mark in &executed.marks {
             // The mark's judgement is its own analysis (kink-native `AnalysisScope::for_mark`):
-            // bounded by the work bound alone, whatever the clock did to the request after the
-            // point. A cut of it, or of its leaves' feasibility, leaves the mark undecided:
-            // neither a kill nor a difference that ends anything.
+            // bounded by the work bound per mark and a shared wall-clock budget across marks,
+            // whatever the clock did to the request after the point. A cut of it, or of its
+            // leaves' feasibility, leaves the mark undecided: neither a kill nor a difference that
+            // ends anything. A clock cut also ends the cell as a timeout
+            // (`AnalysisScope::finish_mark`, [`cut_cell`]), so that no survivor rests on a mark
+            // the clock left undecided.
             let scope = kink_native::execution::AnalysisScope::for_mark();
             let (evidence, _) =
                 self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-            let cut =
-                mark.analysis_cut.is_some() || scope.and_then(|scope| scope.finish()).is_some();
+            let cut = mark.analysis_cut.is_some()
+                || scope
+                    .and_then(kink_native::execution::AnalysisScope::finish_mark)
+                    .is_some();
             let known = if cut {
                 Marked {
                     facts: None,
@@ -12438,8 +12507,10 @@ mod tests {
                 across: _,
                 unjudged: _,
                 incomplete_leaves: _,
+                stuck_leaves: _,
                 stop_condition: _,
                 infrastructure_detail: _,
+                timeout_phase: _,
                 observation: _,
                 polls: _,
                 max_polls: _,
@@ -12471,6 +12542,7 @@ mod tests {
                 "notes.infrastructure_detail",
                 x.infrastructure_detail == y.infrastructure_detail,
             );
+            field("notes.timeout_phase", x.timeout_phase == y.timeout_phase);
             field(
                 "notes.contradicted_claims",
                 x.contradicted_claims == y.contradicted_claims,
@@ -13989,173 +14061,171 @@ mod tests {
                 },
             );
         }
+    }
 
-        #[test]
-        fn infrastructure_detail_captures_adapter_bridge_and_segment_refusals() {
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::Backend(
-                    "short-circuit failure".into()
-                )),
-                "backend error: short-circuit failure"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::Backend("   ".into())),
-                "backend error"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::InvalidState(
-                    "ill-sorted".into()
-                )),
-                "invalid initial state: ill-sorted"
-            );
-            assert_eq!(
-                adapter_failure_detail(&ExecutionAdapterFailure::UninhabitedVariable(
-                    k_rust::kore::ast::Variable {
-                        kind: k_rust::kore::ast::VariableKind::Element,
-                        name: "VarX".into(),
-                        sort: k_rust::kore::ast::Sort::Application {
-                            name: "SortInt".into(),
-                            arguments: Vec::new(),
-                        },
-                    }
-                )),
-                "uninhabited variable: VarX:SortInt{}"
-            );
-            assert!(
-                adapter_failure_detail(&ExecutionAdapterFailure::SolverProfileMismatch)
-                    .contains("solver profile mismatch")
-            );
-            let refused = SegmentRefused {
-                size: 4 * 1024 * 1024,
-            };
-            let bridge_msg = bridge_failure_detail(&BridgeFailure::HostStackRefused(refused));
-            assert!(
-                bridge_msg.contains("4194304"),
-                "expected byte count in bridge refusal detail: {bridge_msg}"
-            );
-            assert_eq!(
-                bridge_failure_detail(&BridgeFailure::NoLeaves),
-                "execution returned no leaves"
-            );
-            assert_eq!(
-                bridge_failure_detail(&BridgeFailure::UndecodableState(String::new())),
-                "undecodable leaf state"
-            );
+    #[test]
+    fn infrastructure_detail_captures_adapter_bridge_and_segment_refusals() {
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::Backend(
+                "short-circuit failure".into()
+            )),
+            "backend error: short-circuit failure"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::Backend("   ".into())),
+            "backend error"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::InvalidState("ill-sorted".into())),
+            "invalid initial state: ill-sorted"
+        );
+        assert_eq!(
+            adapter_failure_detail(&ExecutionAdapterFailure::UninhabitedVariable(
+                k_rust::kore::ast::Variable {
+                    kind: k_rust::kore::ast::VariableKind::Element,
+                    name: "VarX".into(),
+                    sort: k_rust::kore::ast::Sort::Application {
+                        name: "SortInt".into(),
+                        arguments: Vec::new(),
+                    },
+                }
+            )),
+            "uninhabited variable: VarX:SortInt{}"
+        );
+        assert!(
+            adapter_failure_detail(&ExecutionAdapterFailure::SolverProfileMismatch)
+                .contains("solver profile mismatch")
+        );
+        let refused = SegmentRefused {
+            size: 4 * 1024 * 1024,
+        };
+        let bridge_msg = bridge_failure_detail(&BridgeFailure::HostStackRefused(refused));
+        assert!(
+            bridge_msg.contains("4194304"),
+            "expected byte count in bridge refusal detail: {bridge_msg}"
+        );
+        assert_eq!(
+            bridge_failure_detail(&BridgeFailure::NoLeaves),
+            "execution returned no leaves"
+        );
+        assert_eq!(
+            bridge_failure_detail(&BridgeFailure::UndecodableState(String::new())),
+            "undecodable leaf state"
+        );
 
-            // `record_infrastructure_detail` preserves primary failure detail rather than
-            // overwriting it when a follow-up cross-judgement also fails.
-            let mut combined_notes = RunNotes {
-                infrastructure_detail: Some("backend error: primary failure".into()),
+        // `record_infrastructure_detail` preserves primary failure detail rather than
+        // overwriting it when a follow-up cross-judgement also fails.
+        let mut combined_notes = RunNotes {
+            infrastructure_detail: Some("backend error: primary failure".into()),
+            ..RunNotes::default()
+        };
+        record_infrastructure_detail(
+            &mut combined_notes,
+            "judging baseline ends under mutant: stack refused",
+        );
+        assert_eq!(
+            combined_notes.infrastructure_detail.as_deref(),
+            Some(
+                "backend error: primary failure; judging baseline ends under mutant: stack refused"
+            )
+        );
+
+        // `admit` classifies a baseline `ExecutionFailureKind::Infrastructure` as
+        // `BaselineAdmission::Error`, and `baseline_infrastructure_failure` surfaces the
+        // detail under `CampaignFailureKind::BaselineError`.
+        let test = TestCase {
+            id: "t".into(),
+            initial_state: input_test_support::app("Lblinit", vec![]),
+            oracles: vec![],
+            start_readings: Vec::new(),
+        };
+        let baseline_failed = TestEvidence {
+            test_id: "t".into(),
+            run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
+            notes: RunNotes {
+                infrastructure_detail: Some("backend error: baseline stack refused".into()),
                 ..RunNotes::default()
-            };
-            record_infrastructure_detail(
-                &mut combined_notes,
-                "judging baseline ends under mutant: stack refused",
-            );
-            assert_eq!(
-                combined_notes.infrastructure_detail.as_deref(),
-                Some(
-                    "backend error: primary failure; judging baseline ends under mutant: stack refused"
-                )
-            );
-
-            // `admit` classifies a baseline `ExecutionFailureKind::Infrastructure` as
-            // `BaselineAdmission::Error`, and `baseline_infrastructure_failure` surfaces the
-            // detail under `CampaignFailureKind::BaselineError`.
-            let test = TestCase {
-                id: "t".into(),
-                initial_state: input_test_support::app("Lblinit", vec![]),
-                oracles: vec![],
-                start_readings: Vec::new(),
-            };
-            let baseline_failed = TestEvidence {
-                test_id: "t".into(),
-                run: SideRun::Failed(ExecutionFailureKind::Infrastructure),
-                notes: RunNotes {
-                    infrastructure_detail: Some("backend error: baseline stack refused".into()),
-                    ..RunNotes::default()
-                },
-                ends: BTreeSet::new(),
-                undefined_steps: false,
-                one_sided_ends: BTreeSet::new(),
-                stop_ends: BTreeSet::new(),
-                end_readings: BTreeMap::new(),
-                payloads: BTreeMap::new(),
-            };
-            let admission = admit(
-                std::slice::from_ref(&test),
+            },
+            ends: BTreeSet::new(),
+            undefined_steps: false,
+            one_sided_ends: BTreeSet::new(),
+            stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
+            payloads: BTreeMap::new(),
+        };
+        let admission = admit(
+            std::slice::from_ref(&test),
+            std::slice::from_ref(&baseline_failed),
+        );
+        assert_eq!(admission, BaselineAdmission::Error);
+        let failure =
+            baseline_infrastructure_failure(admission, std::slice::from_ref(&baseline_failed))
+                .expect("baseline Infrastructure failure must surface its detail");
+        assert_eq!(failure.kind(), CampaignFailureKind::BaselineError);
+        assert_eq!(
+            failure.to_string(),
+            "BaselineError: the baseline run of test t failed with an infrastructure error: backend error: baseline stack refused"
+        );
+        assert!(
+            baseline_infrastructure_failure(
+                BaselineAdmission::OracleFailed,
                 std::slice::from_ref(&baseline_failed),
-            );
-            assert_eq!(admission, BaselineAdmission::Error);
-            let failure =
-                baseline_infrastructure_failure(admission, std::slice::from_ref(&baseline_failed))
-                    .expect("baseline Infrastructure failure must surface its detail");
-            assert_eq!(failure.kind(), CampaignFailureKind::BaselineError);
-            assert_eq!(
-                failure.to_string(),
-                "BaselineError: the baseline run of test t failed with an infrastructure error: backend error: baseline stack refused"
-            );
-            assert!(
-                baseline_infrastructure_failure(
-                    BaselineAdmission::OracleFailed,
-                    std::slice::from_ref(&baseline_failed),
-                )
-                .is_none()
-            );
-            assert_eq!(
-                baseline_error("selecting module `M`: boom").kind(),
-                CampaignFailureKind::BaselineError
-            );
-            assert!(
-                baseline_error("selecting module `M`: boom")
-                    .to_string()
-                    .ends_with(": selecting module `M`: boom")
-            );
-            assert_eq!(
-                baseline_error("   ").to_string(),
-                "BaselineError: baseline admission did not produce trustworthy evidence"
-            );
+            )
+            .is_none()
+        );
+        assert_eq!(
+            baseline_error("selecting module `M`: boom").kind(),
+            CampaignFailureKind::BaselineError
+        );
+        assert!(
+            baseline_error("selecting module `M`: boom")
+                .to_string()
+                .ends_with(": selecting module `M`: boom")
+        );
+        assert_eq!(
+            baseline_error("   ").to_string(),
+            "BaselineError: baseline admission did not produce trustworthy evidence"
+        );
 
-            // `replace_patterns` records `SegmentRefused` detail on `RunNotes`.
-            let mut evidence = TestEvidence {
-                test_id: "t".into(),
-                run: SideRun::Sides { sides: vec![] },
-                notes: RunNotes::default(),
-                ends: BTreeSet::new(),
-                undefined_steps: false,
-                one_sided_ends: BTreeSet::new(),
-                stop_ends: BTreeSet::new(),
-                end_readings: BTreeMap::new(),
-                payloads: BTreeMap::new(),
-            };
-            let failed_patterns = StepSides {
-                sides: Err(refused),
-                smt_unknowns: 0,
-                unjudged: false,
-            };
-            replace_patterns(&test, &mut evidence, Some(&failed_patterns));
-            assert_eq!(
-                evidence.run,
-                SideRun::Failed(ExecutionFailureKind::Infrastructure)
-            );
-            let detail = evidence
-                .notes
-                .infrastructure_detail
-                .as_deref()
-                .expect("replace_patterns must record infrastructure_detail");
-            assert!(
-                detail.contains("judging pattern slots") && detail.contains("4194304"),
-                "unexpected detail: {detail}"
-            );
+        // `replace_patterns` records `SegmentRefused` detail on `RunNotes`.
+        let mut evidence = TestEvidence {
+            test_id: "t".into(),
+            run: SideRun::Sides { sides: vec![] },
+            notes: RunNotes::default(),
+            ends: BTreeSet::new(),
+            undefined_steps: false,
+            one_sided_ends: BTreeSet::new(),
+            stop_ends: BTreeSet::new(),
+            end_readings: BTreeMap::new(),
+            payloads: BTreeMap::new(),
+        };
+        let failed_patterns = StepSides {
+            sides: Err(refused),
+            smt_unknowns: 0,
+            unjudged: false,
+        };
+        replace_patterns(&test, &mut evidence, Some(&failed_patterns));
+        assert_eq!(
+            evidence.run,
+            SideRun::Failed(ExecutionFailureKind::Infrastructure)
+        );
+        let detail = evidence
+            .notes
+            .infrastructure_detail
+            .as_deref()
+            .expect("replace_patterns must record infrastructure_detail");
+        assert!(
+            detail.contains("judging pattern slots") && detail.contains("4194304"),
+            "unexpected detail: {detail}"
+        );
 
-            // Diagnostic-only guarantee: `CampaignReport::baseline_row` ignores
-            // `notes.infrastructure_detail`.
-            let mut without_detail = evidence.clone();
-            without_detail.notes.infrastructure_detail = None;
-            assert_eq!(
-                crate::CampaignReport::baseline_row(&evidence),
-                crate::CampaignReport::baseline_row(&without_detail)
-            );
-        }
+        // Diagnostic-only guarantee: `CampaignReport::baseline_row` ignores
+        // `notes.infrastructure_detail`.
+        let mut without_detail = evidence.clone();
+        without_detail.notes.infrastructure_detail = None;
+        assert_eq!(
+            crate::CampaignReport::baseline_row(&evidence),
+            crate::CampaignReport::baseline_row(&without_detail)
+        );
     }
 }

@@ -29,8 +29,4 @@ sentence names the sum.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblk{}(Lblplus{}(Lblc{}(), Lbld{}()))']

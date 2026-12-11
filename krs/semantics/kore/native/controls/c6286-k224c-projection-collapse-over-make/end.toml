@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c6286-k224c-projection-collapse-over-make (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6286-K224C-PROJECTION-COLLAPSE-OVER-MAKE"
+argument = '''
+Lane K224C (DEEPREVIEW V-K224C, counterexample K224C-A, measured): c at L -> T, a at T, h at T -> Q
+and q at Q, each with its written one-value sentence, h with its one-way sentence
+\implies(\and(h(X0), h(Y0)), h(\and(X0, Y0))), and \equals{SortQ{}, R}(X:SortQ{}, q()). k and el
+carry their facts as in c5901; no no-junk sentence is written. The start is c(mk(0, k(0))), and no
+rewrite axiom is written.
+The value. X = q holds at every valuation, so Q is {q} in every model. mk(0, k(0)) is the empty list,
+one element of L (kk:t356-list-off-range [ruling.kore] (1)); c(mk(0, k(0))) and a are each one
+element of T by their one-value sentences, and h is one-valued, so h(c(mk(0, k(0)))) and h(a) are
+both q. At X0 := c(mk(0, k(0))) and Y0 := a h's one-way sentence's left side is {q}, so
+h(c(mk(0, k(0))) /\ a) is not empty; h of the empty set is empty, so c(mk(0, k(0))) /\ a is not
+empty, and the two are one element. A model exists (T = {a}, Q = {q}, c and h constant).
+The end. No rewrite axiom is written, so Fin is {a}, which a writes. unwritable(SortL{},
+kk:t356-list-off-range (1)), which main and 61495aff9c answer, claims what no model has
+(OBLIGATIONS.md T3).
+What this control tells. keepsStop reads every sentence with a sort in the connected component of
+c's sorts in the sort graph (kore.k section 7, rule [k224c-kept-component]): h joins T to Q, and
+X = q sits at Q. The mutation k224c-kept-component-unread reads c's own sorts alone, and this
+control kills it. Its twin c6287 (no X = q) keeps unwritable.
+'''
+
+[[end]]
+finals = ['''Lbla{}()''']

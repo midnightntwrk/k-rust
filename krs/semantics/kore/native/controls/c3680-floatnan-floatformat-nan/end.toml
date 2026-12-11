@@ -29,10 +29,12 @@ What this control tells. Before lanes CLOSE3 and FLOATNAN kore.k answered KK-WAV
 Under t90-nan-literal-sign-floatformat-rest-taken, c of the two unnamed applications. (kore.k writes
 the sign at floatFormat by its own rule, not through signFloat, so t90's negative-nan and rest mutants
 at signFloat do not reach this control.)
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t90-float-literal-forms"
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("nan"), \dv{SortT{}}("NAN"))']

@@ -38,14 +38,103 @@ use std::{
     cell::{Cell, RefCell},
     fmt,
     sync::{
-        Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
     },
 };
 
 pub use k_rust_hooks::Exhausted;
 
 use crate::{smt::SmtSolver, timeout::StepTimeoutMode};
+
+/// Coarse execution phase active on the current thread when a wall-clock cancellation fires.
+/// Diagnostic only: never enters hashes, caches, lockfiles, or semantic outcomes.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum StopPhase {
+    Rewriting,
+    Matching,
+    Simplification,
+    Definedness,
+    ConditionRecording,
+    Z3,
+    MarkAnalysis,
+}
+
+impl StopPhase {
+    /// Stable lowercase identifier for diagnostic output.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Rewriting => "rewriting",
+            Self::Matching => "matching",
+            Self::Simplification => "simplification",
+            Self::Definedness => "definedness",
+            Self::ConditionRecording => "condition-recording",
+            Self::Z3 => "z3",
+            Self::MarkAnalysis => "mark-analysis",
+        }
+    }
+
+    const fn to_code(self) -> u8 {
+        match self {
+            Self::Rewriting => 1,
+            Self::Matching => 2,
+            Self::Simplification => 3,
+            Self::Definedness => 4,
+            Self::ConditionRecording => 5,
+            Self::Z3 => 6,
+            Self::MarkAnalysis => 7,
+        }
+    }
+
+    const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::Rewriting),
+            2 => Some(Self::Matching),
+            3 => Some(Self::Simplification),
+            4 => Some(Self::Definedness),
+            5 => Some(Self::ConditionRecording),
+            6 => Some(Self::Z3),
+            7 => Some(Self::MarkAnalysis),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for StopPhase {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+thread_local! {
+    /// Active coarse phase on this thread ([`in_phase`]).
+    static CURRENT_PHASE: Cell<Option<StopPhase>> = const { Cell::new(None) };
+}
+
+/// RAII guard restoring the previous thread-local [`StopPhase`] on drop.
+#[must_use = "hold the guard for the duration of the phase"]
+pub struct PhaseGuard(Option<StopPhase>);
+
+impl Drop for PhaseGuard {
+    fn drop(&mut self) {
+        CURRENT_PHASE.set(self.0);
+    }
+}
+
+/// Marks `phase` as the active coarse phase on this thread until the returned guard is dropped.
+#[inline]
+pub fn enter_phase(phase: StopPhase) -> PhaseGuard {
+    PhaseGuard(CURRENT_PHASE.replace(Some(phase)))
+}
+
+/// Runs `work` while marking `phase` as the active coarse phase on this thread, restoring the
+/// enclosing phase on return or unwind.
+#[inline]
+pub fn in_phase<T>(phase: StopPhase, work: impl FnOnce() -> T) -> T {
+    let _guard = enter_phase(phase);
+    work()
+}
 
 /// Why a computation stopped. Deliberately not `#[non_exhaustive]`: every consumer decides every
 /// cause, and adding one is a breaking change.
@@ -543,6 +632,7 @@ impl Registry {
             return Some(StopCause::SolverPrelude(failure.clone()));
         }
         if self.request_cancelled() {
+            self.record_current_phase();
             return Some(StopCause::Cancelled);
         }
         if let Some(refused) = self.run.as_ref().and_then(RunPolls::spend) {
@@ -599,6 +689,12 @@ impl Registry {
             .as_ref()
             .is_some_and(CancellationToken::is_cancelled)
     }
+
+    fn record_current_phase(&self) {
+        if let (Some(token), Some(phase)) = (&self.request, CURRENT_PHASE.get()) {
+            token.record_phase(phase);
+        }
+    }
 }
 
 /// The one cooperative interruption point. Loop heads, hook loops and solver retries call it.
@@ -615,6 +711,23 @@ pub fn check() -> Result<(), Stop> {
 #[must_use]
 pub fn request_cancelled() -> bool {
     REGISTRY.with(|registry| registry.borrow().request_cancelled())
+}
+
+/// Checks whether this thread's request token has been cancelled without spending `RunPolls` or
+/// `PollBudget`. When cancelled, records the active [`StopPhase`] on the token (if none was
+/// recorded yet) and returns `true`.
+#[inline]
+#[must_use]
+pub fn check_cancelled() -> bool {
+    REGISTRY.with(|registry| {
+        let registry = registry.borrow();
+        if registry.request_cancelled() {
+            registry.record_current_phase();
+            true
+        } else {
+            false
+        }
+    })
 }
 
 /// Spend `work` polls of the enclosing [`with_poll_budget`] scope's budget at once, or all that
@@ -945,9 +1058,41 @@ fn on_new_segment_within<R, E: From<Stop>>(
     }
 }
 
+type CancelHookEntry = (u64, Option<StopPhase>, Box<dyn Fn() + Send + 'static>);
+
+#[derive(Default)]
+struct CancellationState {
+    cancelled: AtomicBool,
+    stop_phase: AtomicU8,
+    #[cfg_attr(not(feature = "z3"), allow(dead_code))]
+    next_id: AtomicU64,
+    hooks: Mutex<Vec<CancelHookEntry>>,
+}
+
+impl CancellationState {
+    fn record_phase(&self, phase: StopPhase) {
+        let _ = self.stop_phase.compare_exchange(
+            0,
+            phase.to_code(),
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        );
+    }
+}
+
 /// A cheaply clonable signal used to cancel one in-process backend request.
-#[derive(Clone, Debug, Default)]
-pub struct CancellationToken(Arc<AtomicBool>);
+#[derive(Clone, Default)]
+pub struct CancellationToken(Arc<CancellationState>);
+
+impl fmt::Debug for CancellationToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("CancellationToken")
+            .field("cancelled", &self.is_cancelled())
+            .field("stop_phase", &self.stop_phase())
+            .finish()
+    }
+}
 
 impl CancellationToken {
     pub fn new() -> Self {
@@ -955,11 +1100,35 @@ impl CancellationToken {
     }
 
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+        self.0.cancelled.store(true, Ordering::Release);
+        // Invoke registered interrupt hooks while holding the lock so `CancelHookGuard::drop`
+        // cannot drop the underlying resource (for example a Z3 `Context`) concurrently with its
+        // interrupt callback.
+        let mut hooks = self
+            .0
+            .hooks
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (_, phase, hook) in hooks.drain(..) {
+            if let Some(phase) = phase {
+                self.0.record_phase(phase);
+            }
+            hook();
+        }
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.cancelled.load(Ordering::Acquire)
+    }
+
+    /// The first coarse execution phase observed when this token cancelled, if any.
+    #[must_use]
+    pub fn stop_phase(&self) -> Option<StopPhase> {
+        StopPhase::from_code(self.0.stop_phase.load(Ordering::Acquire))
+    }
+
+    fn record_phase(&self, phase: StopPhase) {
+        self.0.record_phase(phase);
     }
 
     /// Install this token as the request token for `action`; restores the previous one on exit,
@@ -969,6 +1138,64 @@ impl CancellationToken {
             REGISTRY.with(|registry| registry.borrow_mut().request.replace(self.clone()));
         let _restore = RequestGuard(previous);
         action()
+    }
+}
+
+/// Unregisters a cancel hook installed via [`register_cancel_hook`] on drop, synchronizing with
+/// any concurrent [`CancellationToken::cancel`] call before returning.
+#[cfg_attr(not(feature = "z3"), allow(dead_code))]
+#[must_use = "hold the guard until the interruptible resource finishes"]
+pub(crate) struct CancelHookGuard {
+    state: Option<(Arc<CancellationState>, u64)>,
+}
+
+impl Drop for CancelHookGuard {
+    fn drop(&mut self) {
+        if let Some((state, id)) = self.state.take() {
+            let mut hooks = state
+                .hooks
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(position) = hooks.iter().position(|(entry_id, _, _)| *entry_id == id) {
+                let _ = hooks.swap_remove(position);
+            }
+        }
+    }
+}
+
+/// Registers a thread-safe interrupt `hook` on the current thread's active [`CancellationToken`],
+/// if any. If the token is already cancelled, `hook` is invoked immediately and a no-op guard is
+/// returned. Dropping the returned guard unregisters `hook` under the token's lock before the
+/// caller drops the resource `hook` interrupts.
+///
+/// The hook must be non-blocking and must not acquire any backend locks or touch `REGISTRY`.
+#[cfg_attr(not(feature = "z3"), allow(dead_code))]
+pub(crate) fn register_cancel_hook(
+    phase: Option<StopPhase>,
+    hook: impl Fn() + Send + 'static,
+) -> CancelHookGuard {
+    let token = REGISTRY.with(|registry| registry.borrow().request.clone());
+    let Some(token) = token else {
+        return CancelHookGuard { state: None };
+    };
+    let effective_phase = phase.or_else(|| CURRENT_PHASE.get());
+    let mut hooks = token
+        .0
+        .hooks
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if token.0.cancelled.load(Ordering::Acquire) {
+        if let Some(phase) = effective_phase {
+            token.0.record_phase(phase);
+        }
+        hook();
+        return CancelHookGuard { state: None };
+    }
+    let id = token.0.next_id.fetch_add(1, Ordering::Relaxed);
+    hooks.push((id, effective_phase, Box::new(hook)));
+    drop(hooks);
+    CancelHookGuard {
+        state: Some((Arc::clone(&token.0), id)),
     }
 }
 
@@ -2556,6 +2783,60 @@ mod tests {
         });
         assert!(!own.any(), "{own:?}");
         assert!(!budget.any(), "{budget:?}");
+        assert!(registry_is_empty());
+    }
+
+    #[test]
+    fn cancel_hook_fires_once_on_cancel_and_immediately_when_already_cancelled() {
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let token = CancellationToken::new();
+        token.scope(|| {
+            let hits_a = Arc::clone(&hits);
+            let guard = register_cancel_hook(Some(StopPhase::Z3), move || {
+                hits_a.fetch_add(1, Ordering::Relaxed);
+            });
+            assert_eq!(hits.load(Ordering::Relaxed), 0);
+            token.cancel();
+            assert_eq!(hits.load(Ordering::Relaxed), 1);
+            assert_eq!(token.stop_phase(), Some(StopPhase::Z3));
+            // Cancelling again does not re-fire already-drained hooks.
+            token.cancel();
+            assert_eq!(hits.load(Ordering::Relaxed), 1);
+            drop(guard);
+
+            // Registering on an already-cancelled token fires immediately and keeps first phase.
+            let hits_b = Arc::clone(&hits);
+            let guard2 = register_cancel_hook(Some(StopPhase::Matching), move || {
+                hits_b.fetch_add(1, Ordering::Relaxed);
+            });
+            assert_eq!(hits.load(Ordering::Relaxed), 2);
+            assert_eq!(token.stop_phase(), Some(StopPhase::Z3));
+            drop(guard2);
+        });
+        assert!(registry_is_empty());
+    }
+
+    #[test]
+    fn cancel_hook_unregisters_on_drop_and_check_cancelled_spends_no_polls() {
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let token = CancellationToken::new();
+        let ((), used) = counting_run_polls(Some(10), || {
+            token.scope(|| {
+                in_phase(StopPhase::Matching, || {
+                    let hits_a = Arc::clone(&hits);
+                    let guard = register_cancel_hook(None, move || {
+                        hits_a.fetch_add(1, Ordering::Relaxed);
+                    });
+                    assert!(!check_cancelled());
+                    drop(guard);
+                    token.cancel();
+                    assert_eq!(hits.load(Ordering::Relaxed), 0);
+                    assert!(check_cancelled());
+                });
+            });
+        });
+        assert_eq!(used, 0);
+        assert_eq!(token.stop_phase(), Some(StopPhase::Matching));
         assert!(registry_is_empty());
     }
 }

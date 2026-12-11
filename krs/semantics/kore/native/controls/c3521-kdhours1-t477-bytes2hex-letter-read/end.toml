@@ -53,8 +53,4 @@ t296-declared-none-unread). c309 is the text without bh's axiom: t468's point, i
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lbld{}()']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

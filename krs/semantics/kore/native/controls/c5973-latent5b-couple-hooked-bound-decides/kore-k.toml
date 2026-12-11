@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5973-latent5b-couple-hooked-bound-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c5960-sentclass-attr-inj-bound-decides's, with w declared by the
+#   hooked-symbol keyword and carrying constructor{}() and functional{}(), no hook{}() attribute and no
+#   written sentence: w : E -> W. Sorts T, E and W; constants a and b at E, st : E -> T and done : T, each
+#   with its written one-value axiom and no attribute; the sentence \forall X:W. \forall Y:W. X = Y; the
+#   rewrite axiom st(a) => done at T. The start is st(b).
+#   The theory under the decided defaults. w heads the left side of no equation, so
+#   kk:t396-ctor-attribute-alone's default constructors-unless-equated states w's one way from the
+#   attribute as the declaration carries it; the keyword states no fact and removes none.
+#   kk:t397-functional-attribute-alone's default functional-axiom states that a term of w has exactly one
+#   value at every argument. The written sentence holds where it denotes the whole carrier, so W has
+#   exactly one element (carriers are not empty). For any two elements x and y of E, w(x) and w(y) are
+#   each that one element, so they meet, and by w's one way x and y are one element. So a and b denote one
+#   element, st(b) is st(a), the rewrite axiom applies (kk:t02-step-successors), and done is final. A
+#   model: E = {v}, W = {w(v)}, T = {st(v), done}. The default end is {done}.
+#   The strict end. Without t396's one way or t397's one value, w constrains nothing of E: E may have two
+#   elements, a and b apart, and st(b) is then final. The end differs between those readings, so the
+#   strict end is open on both entries.
+#   Why it is a LATENT5B control. Rule [sentclass-attr-injection-couples] as kore.k at main fbeb2af8c8
+#   writes it forms a coupling group only for a declaration written with the symbol keyword, so W never
+#   joins the closure {T, E}, the sentence at W is set aside ([t423-condnf-unread]), and kore.k splits and
+#   answers the conditioned list of st(b) and done (kink-flow --baselines-only, does-not-hold). With the
+#   group keyed on the two facts alone, whatever the keyword, W is in the closure, the sentence at W bears,
+#   and kore.k keeps the ticket, an answer the boundary accepts outside it.
+
+[inputs]
+DEF = { "$file" = "c5973-latent5b-couple-hooked-bound-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5973-LATENT5B-COUPLE-HOOKED-BOUND-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

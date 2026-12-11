@@ -1,0 +1,47 @@
+[]
+module C5970-LATENT5B-NOJUNK-JOINT-CUT-DECIDES
+  sort SortA{} []
+  sort SortB{} []
+  sort SortP{} []
+  sort SortQ{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  // f : B -> A and g : A -> B, each other's sort's only generator
+  symbol Lblf{}(SortB{}) : SortA{} []
+  symbol Lblg{}(SortA{}) : SortB{} []
+  // d and e measure A's and B's elements; pos tests an integer
+  symbol Lbld{}(SortA{}) : SortInt{} [function{}()]
+  symbol Lble{}(SortB{}) : SortInt{} [function{}()]
+  symbol Lblpos{}(SortInt{}) : SortBool{} [function{}()]
+  symbol Lblc{}() : SortP{} []
+  symbol Lblk{}() : SortP{} []
+  symbol Lblt{}(SortP{}) : SortQ{} []
+  symbol Lblu{}() : SortQ{} []
+  hooked-symbol Lbl'Plus'Int{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.add")]
+  hooked-symbol Lbl'GeInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.ge")]
+  // every symbol of the text's own sorts denotes exactly one element
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lblf{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblg{}(K0:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbld{}(K0:SortA{}))) []
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lble{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lblpos{}(K0:SortInt{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblk{}())) []
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblt{}(K0:SortP{}))) []
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblu{}())) []
+  // t is one-way, and t-terms and u are apart
+  axiom{} \implies{SortQ{}} (\and{SortQ{}} (Lblt{}(X0:SortP{}), Lblt{}(Y0:SortP{})), Lblt{}(\and{SortP{}} (X0:SortP{}, Y0:SortP{}))) []
+  axiom{} \not{SortQ{}} (\and{SortQ{}} (Lblt{}(X0:SortP{}), Lblu{}())) []
+  // no junk at A and at B, each through the other sort alone
+  axiom{} \or{SortA{}} (\exists{SortA{}} (Y:SortB{}, Lblf{}(Y:SortB{})), \bottom{SortA{}}()) []
+  axiom{} \or{SortB{}} (\exists{SortB{}} (X:SortA{}, Lblg{}(X:SortA{})), \bottom{SortB{}}()) []
+  // d(f(Y)) = e(Y) + 1
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortA{}, R} (X0:SortA{}, Lblf{}(VarY:SortB{})), \top{R}())), \equals{SortInt{}, R} (Lbld{}(X0:SortA{}), \and{SortInt{}} (Lbl'Plus'Int{}(Lble{}(VarY:SortB{}), \dv{SortInt{}}("1")), \top{SortInt{}}()))) []
+  // e(g(X)) = d(X) + 1
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, Lblg{}(VarX:SortA{})), \top{R}())), \equals{SortInt{}, R} (Lble{}(X0:SortB{}), \and{SortInt{}} (Lbl'Plus'Int{}(Lbld{}(VarX:SortA{}), \dv{SortInt{}}("1")), \top{SortInt{}}()))) []
+  // pos(N) = N >=Int 0
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarN:SortInt{}), \top{R}())), \equals{SortBool{}, R} (Lblpos{}(X0:SortInt{}), \and{SortBool{}} (Lbl'GeInt{}(VarN:SortInt{}, \dv{SortInt{}}("0")), \top{SortBool{}}()))) []
+  // where c and k are apart, d is never negative
+  axiom{R} \implies{R} (\not{R} (\equals{SortP{}, R} (Lblc{}(), Lblk{}())), \equals{SortBool{}, R} (Lblpos{}(Lbld{}(X:SortA{})), \dv{SortBool{}}("true"))) []
+  axiom{} \rewrites{SortQ{}} (Lblt{}(Lblk{}()), Lblu{}()) []
+endmodule []

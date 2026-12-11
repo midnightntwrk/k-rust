@@ -42,17 +42,20 @@ pub(crate) const LEAF_CELL_SORT: &str = "the sort of a leaf cell";
 pub(crate) const CELL_COLLECTION_SORT: &str = "the sort of a cell collection";
 
 pub use artifacts::*;
-pub use assumptions::{AssumedTotal, Totality, assumed_totals};
+pub use assumptions::{
+    AssumedTotal, Totality, UnderspecifiedFunction, assumed_totals, underspecified_functions,
+    underspecified_reason,
+};
 pub use coverage::coverage_warnings;
 pub use edit_origin::{
     AuthoredNodeRef, EditContainer, EditJudgement, InsertedNodeRef, JudgeError, KEdit,
     MutationVerdict, OutsideChange, SentenceJudgement, SentenceVerdict, judge_edits,
 };
 pub use emit::{
-    DeclaredCellType, EmitError, EmittedK, EmittedPattern, EmittedPatternStep, EmittedSpec,
-    PatternSource, PatternVariable, SentenceSource, SentenceSources, declared_cell_types,
-    definition_module_imports, definition_sentence_source, emit_k, emit_patterns,
-    smt_only_function_warnings, trusted_claim_warnings,
+    DeclaredCellType, EmitError, EmittedK, EmittedKParts, EmittedPattern, EmittedPatternStep,
+    EmittedSpec, PatternSource, PatternVariable, SentenceSource, SentenceSources,
+    declared_cell_types, definition_module_imports, definition_sentence_source, emit_k,
+    emit_k_from_parts, emit_patterns, smt_only_function_warnings, trusted_claim_warnings,
 };
 pub use ends::{DeclaredEnd, ENDS_SCHEMA, EndSymbol, declared_ends, ends_json};
 pub use error::{AnalysisError, AnalysisErrorKind};

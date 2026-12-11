@@ -2276,6 +2276,9 @@ fn consequent_obligations(
         destination.existentials(),
         &destination.pattern().constraints,
     );
+    if crate::stop::check_cancelled() {
+        crate::stop::check()?;
+    }
     let origin = if remainder.is_empty() {
         Origin::ConsequentCondition
     } else {

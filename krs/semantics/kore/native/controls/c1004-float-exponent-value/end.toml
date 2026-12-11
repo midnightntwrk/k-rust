@@ -27,10 +27,12 @@ is t728's open point, open("kk:t728-float-exponent") (../SCHEMA.md 2.3, `open`).
 In default mode the registry's float-exponent-value is decided exponent, and the end is
 {c(0, -1, 0)}, the [default_end] below. The field mutant gives c(1023, 1022, 127); the pair 1.0, 1.0f
 also tells a reading that depends on the format from one that does not.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t728-float-exponent"
+open = ["kk:t728-float-exponent"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("0"), \dv{SortN{}}("-1"), \dv{SortN{}}("0"))']

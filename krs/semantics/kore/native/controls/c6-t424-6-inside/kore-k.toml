@@ -81,6 +81,8 @@
 #   (the mutation owise-200-not-a-candidate-beside-two, t424's priority-attribute at this site): without
 #   200 r's least candidate is still 40, and the end {Lblb{}()}; c121-kdprio-owise-above-two, whose
 #   stated numbers lie above 200, tells it.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c6-t424-6-inside.kore" }

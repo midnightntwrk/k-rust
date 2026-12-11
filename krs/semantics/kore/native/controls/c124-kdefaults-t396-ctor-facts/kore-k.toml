@@ -20,11 +20,17 @@
 #   1011-1027): a and b build no common element, and k is injective. So k(a) and k(b) share no element:
 #   their meet is in k(a and b), and a and b meet in no element, so k of it is empty. No rule applies at
 #   k(b), which is final (kk:t06-final-configuration). The same holds under every reading of t396 here:
-#   no sentence of the theory equates terms of a, b or k, and there the attribute states injectivity
-#   and distinctness under every reading (t396 reason (4), "Where no sentence stands against it, it
-#   holds"), constructors-unless-equated (the registry's default since KCore's rel53) among them: it
-#   withholds both facts only of a symbol that heads the left side of a no-claim equation, and none
-#   here does (the one-value axioms bind their other side by \exists and give no value). A model: the
+#   no sentence of the theory equates terms of a, b or k (the one-value axioms bind their other side by
+#   \exists and give no value), and there the attribute states injectivity and distinctness under every
+#   reading (t396 reason (4), "Where no sentence stands against it, it holds"),
+#   constructors-unless-equated (the registry's default since KCore's rel53) among them: as rule 5 fixes
+#   it (k-rust-a8, 2026-12-09, Q23; the entry's reading statement), it withholds both facts only at a
+#   unit cell (a symbol with unit{}() under kk:t100-ctor-unit's repair, pattern (a)) or a law cell (a
+#   symbol whose assoc{}(), comm{}() or idem{}() gives it a law, or whose unit{}() is of another shape,
+#   pattern (c)), and a, b and k carry constructor{}() alone, so none is either. (Rule 5, a8 2026-12-11,
+#   DEEPREVIEW K024 C001-02: before, this sentence gave the withdrawn criterion, a symbol heading the
+#   left side of a no-claim equation, as the default's ground; none here heads one, so the end is the
+#   same.) A model: the
 #   ground terms a, b, k(a), k(b), k(k(a)), ... as distinct elements, each term its own element.
 #   The strict run. kore.k computes the decided default in every run (KDEFAULTS): ctorApart gives a and
 #   b apart and ctorOneWay gives k one way (kore.k section 3, rules t396-apart and t396-one-way). The end
@@ -34,7 +40,8 @@
 #   run is the same, and the end is the finals k(b) (until rel53 the block's hypothesis was
 #   constructors-for-sort, the default then).
 #   No -taken mutation of t396 changes this end: t396-constructors-for-sort-taken parts from the default
-#   only at a constructor that heads an equation, and none here does. The control
+#   only at a unit cell or a law cell, where the mutant states the facts the default withholds, and
+#   none here is either (above). The control
 #   pins the default: an edit that leaves either fact unstated at a constructor{}() symbol does not
 #   answer the finals k(b) here (KK-WAVE0-L3-UNSTATED when this was written; since KDC26's same-head
 #   split, a conditioned list as at c86-kplain-one-way-unstated, by argument, not measured).

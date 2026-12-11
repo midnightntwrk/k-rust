@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c5841-strictsweep2-t525-minvalue-held (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5841-STRICTSWEEP2-T525-MINVALUE-HELD"
+argument = '''
+Lane STRICTSWEEP2: a witness of kk:t525-float-bounds-no-positive-datum's two points with no step, so
+that no count parts the end (c1333-float-minvalue-t525-p1x1 witnessed them until DEEPREVIEW Q23 (a),
+K096, took t525 out of its open set; its step writes the c-term, and its strict end stays open on the
+count).
+The text: a sort N declared with hook{}("INT.Int") and a sort F with hook{}("FLOAT.Float"); mv declared
+with hook{}("FLOAT.minValue") at (N, N) : F, function{}() and no total{}(), as K's text declares
+minValueFloat (domains.md:1626); a constructor c of one argument at F, K-shaped (its one-value,
+one-to-one and no-junk axioms); and no rewrite axiom. The start is c(mv(1, 1)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): N is Int's domain and F Float's by their sort hooks,
+and mv passes t405 (2)'s test at the sorts K's text states FLOAT.minValue at, (Int, Int) : Float.
+No rule applies, so in every model the finals are exactly the states the start denotes
+(kk:t06-final-configuration).
+The fields 1 and 1 are positive, so kk:t442-float-nonpositive-format-field's point does not arise:
+they specify p1x1 (t525 (2); kk:t141-float-thin-formats).
+The default-mode end. Under t525's ieee-encoding (parameter float-thin-format-finite-data, the
+registry's decided default) p1x1's finite data are its two zeros (t525 (3)), so no Float is the
+smallest positive finite value the sentence of minValueFloat describes (domains.md:1603-1604): t525's
+point min-no-positive-datum. Under its decided no-value (parameter float-min-value-off-domain)
+mv(1, 1) has no value, so c of it denotes nothing (kk:t10-fn-innermost (2)), and the start denotes no
+state: the end is {}, the [default_end] below.
+The strict end (DEEPREVIEW Q23 (a); ../SCHEMA.md 2.3, "Which list an assignment gives"). The start as
+written, c(mv(1, 1)), denotes the finals in every model under every reading: a final that holds an
+application carries its definedness pointwise (k-rust-a8's EXISTLOSS correction), so where mv(1, 1)
+has no value the pattern denotes nothing, as the finals are none. Under some-value and rest, and under
+thin-format-finite-data's rest (where p1x1 may have a smallest positive datum, which mv(1, 1) then is),
+mv(1, 1) is a Float no sentence names, or none per interpretation: Th_∅ names no value, and the most
+decided list it fixes is [c(mv(1, 1))]. So no point of t525 parts the end; the strict end is that
+list, exact.
+c is the one counted symbol (native/tools/countopen.ts): no step writes it, and the start holds it at
+the top, below no function, so neither rule 1 nor rule 2 asks its count.
+The two ends differ by meaning (EXACT_STRICT_DEFAULT): the default end is {} at both decisions, and
+the strict list denotes a state in each model where mv(1, 1) has a value, which some-value gives in
+every model and thin-format-finite-data's rest in some. The default end rests on each decision: under
+some-value, or under rest at either point, the end {} fails in some model. So the control witnesses
+both of t525's points (n1/README.md, "N1: open points met", clause 3).
+What this control tells. A kore.k that gives mv(1, 1) a value at p1x1 (the mutants
+t525-min-no-positive-datum-some-value-taken and t525-min-no-positive-datum-rest-taken) ends at c of
+it, not at {}.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblmv{}(\dv{SortN{}}("1"), \dv{SortN{}}("1")))']
+
+[default_end]
+finals = []
+defaults = { float-min-value-off-domain = "no-value", float-thin-format-finite-data = "ieee-encoding" }

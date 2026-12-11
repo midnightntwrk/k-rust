@@ -28,8 +28,16 @@ share none unless they are one member, each at arguments no more specific overlo
 written text makes every p(i) g(inj{Key,Exp}(key()))'s element: under that reading the text has no
 model. Under overload-equal-covered-only nothing is stated of g's term there against p's, every model
 is one of the written text's, and the end is the finals fin. So the strict end is open on
-kk:t407-overload-uncovered, and in default mode the theory has no model. In no reading is the start
-the end.
+kk:t407-overload-uncovered, and in default mode the theory has no model. That no model is
+kk:t836-written-facts-no-denotation's clause (f), as at its siblings: the written equation makes
+p(i) and g(inj{Key,Exp}(key())) one set, g's written one-value sentence gives it an element, and
+t407's overload-equal makes them share none. Its one minimal route also uses kk:t401-inj-ctor-distinct
+(2)'s apartness of inj{Key,Exp}(key()) from every inj{Int,Exp}(y), which is what leaves g's argument
+uncovered. By t836's naming line (an entry whose convention or reading supplies an apartness the no
+model uses is named beside t836: a settled one, as t401, wherever it is used, and t407, unsettled, in
+the default end with its reading recorded among the defaults) the default end and its [[p3]] record
+name {t401, t407, t836} (K198, a sibling REVSWEEP's sweep missed; the earlier set was {t407}). In no
+reading is the start the end.
 What kore.k reached before OVLFIX5 (main at 1727f5ae43, krust 75ce2b3a34): the finals
 top(g(inj{Key,Exp}(key()))), a value no reading gives. Rule [t407-overload-equal-uncovered] read the
 P-pattern against the Q-term apart at a meet-closed family without asking whether another sentence
@@ -44,13 +52,13 @@ finals here, a kill by value.
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t401-inj-ctor-distinct", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 defaults = { overload-uncovered-arguments = "overload-equal" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t407-overload-uncovered"]
+nomodel = ["kk:t401-inj-ctor-distinct", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 under = "default"
 evidence = "argued"

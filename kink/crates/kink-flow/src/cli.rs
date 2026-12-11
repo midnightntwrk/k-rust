@@ -27,7 +27,7 @@
 //! kink-flow itself runs every command with [`FrontEnd::default`].
 
 use crate::{
-    admit::{FlowAdmission, admit_spec},
+    admit::FlowAdmission,
     check::{CorpusCoverage, Finding, MutationCheck, check_mutations, corpus_coverage},
     coverage::{CoverageOptions, Tier},
     flips::Derived,
@@ -37,9 +37,9 @@ use crate::{
     mutation::{InvalidMutation, MutationList},
     pattern::PatternList,
     query::{QueryOptions, pattern_list_refused},
-    report::{ReportOptions, render},
+    report::{ReportOptions, render_owned},
     results::cache_directory,
-    search::{RunMode, RunOptions, TryKiller, mutation_list_refused},
+    search::{Candidates, RunMode, RunOptions, TryKiller, mutation_list_refused},
 };
 use kink_campaign::ScheduleMode;
 use kink_corpus::cli::DEFINITION_STACK_BYTES;
@@ -85,11 +85,13 @@ macro_rules! usage_line {
          [--stack-stops N] [--open-stops N] [--assume-joined NAME]... [--one-path] [--cache DIR] \
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
-         ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
-         [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow compare FLOW.toml \
+         ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--program ID]... \
+         [--programs-from FILE] [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--explain [--mutations MUTATIONS]] \
+         [--output json|text|verdicts] | kink-flow compare FLOW.toml \
          --summary DOCUMENT [--output json|text] | kink-flow compare FLOW.toml --fill [--only \
-         NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text] | \
+         NAME]... [--program ID]... [--programs-from FILE] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--output json|text] | \
          kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
@@ -227,7 +229,7 @@ pub fn execute(args: Vec<OsString>) -> u8 {
         Err(message) => return usage(&message, Some(verb)),
     };
     let output = command.output();
-    let (document, status) = if flows.is_empty() {
+    let (mut document, status) = if flows.is_empty() {
         let progress = |line: &str| eprintln!("kink-flow: {line}");
         let front = FrontEnd {
             progress: command
@@ -284,7 +286,11 @@ pub fn execute(args: Vec<OsString>) -> u8 {
         eprintln!("kink-flow: {line}");
     }
     let text = match output {
-        OutputFormat::Json => format!("{}\n", render(&document)),
+        OutputFormat::Json => format!("{}\n", render_owned(document)),
+        OutputFormat::SummaryJson => {
+            crate::coverage::compact(&mut document);
+            format!("{}\n", render_owned(document))
+        }
         OutputFormat::Text => match text(&document) {
             Ok(text) => text,
             Err(message) => {
@@ -696,6 +702,18 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
         "also compute the tier-1 parser_productions coverage family (overrides [coverage] \
          parser_productions; the lock is left unwritten)",
     ),
+    option(
+        "--only ID",
+        "run only this condition flip id (repeatable; leaves the lock unwritten; refused with \
+         --tier 1 or --locked)",
+    ),
+    option(
+        "--try SPEC",
+        "try a program first on a condition flip without hand-editing kink.lock (repeatable): \
+         `PROG` (with a single `--only ID`) or `FLIP=PROG`; if it kills, that program is the \
+         killer (with `killer_source` `\"try\"`), otherwise the normal search runs (falling back \
+         to any recorded killer in kink.lock); refused with `--tier 1`, `--locked`, and `--verify`",
+    ),
     VERIFY,
     option(
         "--lock FILE",
@@ -730,9 +748,9 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
     ),
     CACHE,
     option(
-        "--output json|text|verdicts",
-        "print the JSON document (default), a summary with one line per open target, or the \
-         deterministic verdicts rendering",
+        "--output json|summary-json|text|verdicts",
+        "print the JSON document (default), compact JSON omitting per-item program-ID arrays, a \
+         summary with one line per open target, or the deterministic verdicts rendering",
     ),
 ];
 
@@ -772,6 +790,19 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "--programs-from SUMMARY",
         "with --full: also run the mutants on each program a saved compare --summary document \
          lists under its unexplained and open differences, the cells compare --explain lacks",
+    ),
+    option(
+        "--candidates FILE",
+        "with --full and --no-sweep: run each mutation FILE lists (its [[mutation]] tables, each \
+         an id and its candidates, program ids) on its own candidates alone, after one admission \
+         and the baselines of every listed program; a mutation none of them kills is \
+         not-killed-by-candidates (undecided-on-selection where a run did not decide), and the \
+         lock is read, never written; refused with --only, --program, --programs-from, --try, \
+         --from, --locked, --verify and --baselines-only",
+    ),
+    option(
+        "--no-sweep",
+        "with --candidates: run no program a mutation's list leaves out",
     ),
     option(
         "--poll-floor corpus|N",
@@ -950,8 +981,21 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          unwritten)",
     ),
     option(
+        "--program ID",
+        "compare only this program of the corpus (repeatable; accepts verification and \
+         scope = \"compare\" programs; the lock is left unwritten; refused with --locked)",
+    ),
+    option(
+        "--programs-from FILE",
+        "also compare the programs listed in FILE: a saved compare --summary JSON document (its \
+         unexplained and open differences) when trimmed content starts with `{`, or a plain-text \
+         file with one program id per line (ignoring blank lines and `#` comments); the lock is \
+         left unwritten; refused with --locked",
+    ),
+    option(
         "--lock FILE",
-        "the corpus record: rewrite its [compare] section after a run of every implementation",
+        "the corpus record: rewrite its [compare] section after a run of every implementation \
+         and every program",
     ),
     option(
         "--locked",
@@ -971,6 +1015,11 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
         "--memory-reserve GIB",
         "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
          (default: a tenth of the host's total)",
+    ),
+    option(
+        "--progress",
+        "print a line on stderr as each phase starts and as each program is compared (also \
+         without the flag when stderr is a terminal)",
     ),
     option(
         "--cache DIR",
@@ -1239,11 +1288,13 @@ impl Verb {
                  [--no-filter]"
             }
             Self::Compare => {
-                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
-                 [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
+                "compare FLOW.toml [--only NAME]... [--program ID]... [--programs-from FILE] \
+                 [--lock FILE [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--progress] \
+                 [--cache DIR] [--explain [--mutations MUTATIONS]] \
                  [--output json|text|verdicts] | kink-flow compare FLOW.toml --summary DOCUMENT \
                  [--output json|text] | kink-flow compare FLOW.toml --fill [--only NAME]... \
-                 [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]"
+                 [--program ID]... [--programs-from FILE] [--jobs N|auto [--memory-reserve GIB]] \
+                 [--progress] [--cache DIR] [--output json|text]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -1535,6 +1586,9 @@ pub enum OutputFormat {
     /// The JSON document.
     #[default]
     Json,
+    /// Compact machine-readable JSON of a `coverage` document omitting per-item program-ID arrays
+    /// ([`crate::coverage::compact`]).
+    SummaryJson,
     /// The deterministic rendering of a `coverage` or `run` document ([`crate::verdicts`]).
     Verdicts,
     /// The summary of a `coverage` document for a reader ([`crate::coverage::text`]).
@@ -1607,6 +1661,8 @@ pub enum FlowCommand {
     Compare {
         options: crate::compare::CompareOptions,
         output: OutputFormat,
+        /// `--progress`, as `run`'s.
+        progress: bool,
     },
     Prune {
         /// The mutation list; `None` (a front end's layout with none) skips the family.
@@ -1665,7 +1721,17 @@ impl FlowCommand {
                     if !mutations.exists() {
                         return Err(not_found(&mutations));
                     }
-                    only_listed(&mutations, &options.only)?;
+                    only_listed(&mutations, &options.only).map_err(|error| {
+                        // The ids are the candidate list's, not the command line's.
+                        match &options.candidates {
+                            Some(listed) => error.replacen(
+                                "--only",
+                                &format!("--candidates {} lists", listed.path.display()),
+                                1,
+                            ),
+                            None => error,
+                        }
+                    })?;
                     mutations
                 };
                 Ok(Self::Run {
@@ -1766,11 +1832,15 @@ impl FlowCommand {
                 Ok(Self::Fuzz { templates, request })
             }
             Verb::Compare => {
-                let (options, output) = compare_options(options)?;
+                let (options, output, progress) = compare_options(options)?;
                 if let Some(path) = options.summary.as_ref().filter(|path| !path.is_file()) {
                     return Err(not_file(path));
                 }
-                Ok(Self::Compare { options, output })
+                Ok(Self::Compare {
+                    options,
+                    output,
+                    progress,
+                })
             }
             Verb::Prune => {
                 if let Some(list) = files.mutations.as_ref().filter(|list| !list.exists()) {
@@ -1905,16 +1975,19 @@ impl FlowCommand {
     }
 
     /// Whether a command line prints the command's progress on stderr ([`FrontEnd::progress`]):
-    /// a `coverage`, `run`, `prune` or `admit` given `--progress`, or one whose stderr is a
-    /// terminal, where someone watches a run that can take minutes. A run whose stderr is read by
-    /// a program (a CI step, an agent, a recorded output) reports progress only when asked, so
-    /// what it reads stays the refusals and notes alone.
+    /// a `coverage`, `run`, `compare` (without `--summary`), `prune` or `admit` given
+    /// `--progress`, or one whose stderr is a terminal, where someone watches a run that can take
+    /// minutes. A run whose stderr is read by a program (a CI step, an agent, a recorded output)
+    /// reports progress only when asked, so what it reads stays the refusals and notes alone.
     #[must_use]
     pub fn shows_progress(&self) -> bool {
         match self {
             Self::Coverage { progress, .. }
             | Self::Run { progress, .. }
             | Self::Prune { progress, .. } => *progress || std::io::stderr().is_terminal(),
+            Self::Compare {
+                options, progress, ..
+            } => options.summary.is_none() && (*progress || std::io::stderr().is_terminal()),
             Self::Admit(options) => options.progress || std::io::stderr().is_terminal(),
             _ => false,
         }
@@ -2117,6 +2190,18 @@ pub fn run_command(
                     front.pattern_sources(),
                     cache,
                 ),
+                FlowCommand::Compare { options, .. } if options.selects_programs() => {
+                    match crate::compare::program_selection(manifest, options) {
+                        Ok(Some(ids)) => crate::domain::resolve_for_ids(
+                            manifest,
+                            &ids,
+                            front.pattern_sources(),
+                            cache,
+                            None,
+                        ),
+                        Ok(None) | Err(_) => Ok(None),
+                    }
+                }
                 _ => crate::domain::resolve(manifest, front.pattern_sources(), cache),
             };
             match result {
@@ -2244,20 +2329,24 @@ pub fn run_command(
         FlowCommand::Fuzz { templates, request } => {
             fuzz_command(manifest, templates, request, front)
         }
-        FlowCommand::Compare { options, .. } if options.fill => crate::compare::fill::command(
-            manifest,
-            options,
-            front
-                .implementations
-                .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
-        ),
-        FlowCommand::Compare { options, .. } => {
-            let document = crate::compare::command(
+        FlowCommand::Compare { options, .. } if options.fill => {
+            crate::compare::fill::command_with_progress(
                 manifest,
                 options,
                 front
                     .implementations
                     .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+                front.progress,
+            )
+        }
+        FlowCommand::Compare { options, .. } => {
+            let document = crate::compare::command_with_progress(
+                manifest,
+                options,
+                front
+                    .implementations
+                    .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+                front.progress,
             );
             let status = crate::compare::compare_status(&document);
             (document, status)
@@ -2964,17 +3053,30 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
         listed(Verb::Coverage, arg)?;
         match arg.as_str() {
             "--output" if output.is_none() => {
-                let value = args.next().ok_or("--output needs json, text or verdicts")?;
+                let value = args
+                    .next()
+                    .ok_or("--output needs json, summary-json, text or verdicts")?;
                 output = Some(match value.as_str() {
                     "json" => OutputFormat::Json,
+                    "summary-json" => OutputFormat::SummaryJson,
                     "text" => OutputFormat::Text,
                     "verdicts" => OutputFormat::Verdicts,
                     _ => {
                         return Err(format!(
-                            "--output {value:?}: expected json, text or verdicts"
+                            "--output {value:?}: expected json, summary-json, text or verdicts"
                         ));
                     }
                 });
+            }
+            "--only" => {
+                let id = args.next().ok_or("--only needs a flip id")?;
+                if !options.only.contains(id) {
+                    options.only.push(id.clone());
+                }
+            }
+            "--try" => {
+                let spec = args.next().ok_or("--try needs PROG or FLIP=PROG")?;
+                options.try_killers.push(parse_try_killer(spec)?);
             }
             "--tier" if tier.is_none() => {
                 let value = args.next().ok_or("--tier needs 1 or 2")?;
@@ -3060,6 +3162,9 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
             );
         }
     }
+    if let Some(conflict) = crate::coverage::coverage_options_conflict(&options) {
+        return Err(conflict);
+    }
     Ok((options, output.unwrap_or_default(), progress))
 }
 
@@ -3084,8 +3189,51 @@ fn only_listed(mutations: &Path, only: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `run --candidates FILE`'s list, read once every other option is ([`Candidates::read`]): it
+/// is a selection of programs per mutation, so it takes `--full` and `--no-sweep` (no program off
+/// a mutation's list runs on it) and no other choice of mutations, programs or killers.
+fn candidates_options(
+    path: &Path,
+    options: &RunOptions,
+    mode: RunMode,
+    no_sweep: bool,
+) -> Result<Candidates, String> {
+    let conflict = [
+        (mode != RunMode::Search, "--verify or --baselines-only"),
+        (!options.only.is_empty(), "--only"),
+        (!options.try_killers.is_empty(), "--try"),
+        (!options.programs.is_empty(), "--program"),
+        (options.programs_from.is_some(), "--programs-from"),
+        (!options.from.is_empty(), "--from"),
+        (options.locked, "--locked"),
+    ]
+    .into_iter()
+    .find_map(|(given, option)| given.then_some(option));
+    if let Some(option) = conflict {
+        return Err(format!(
+            "--candidates chooses each mutation's programs and the mutations run: drop {option}"
+        ));
+    }
+    if options.schedule != ScheduleMode::Full {
+        return Err(
+            "--candidates selects the cells of run --full, each mutation's own: give --full"
+                .to_owned(),
+        );
+    }
+    if !no_sweep {
+        return Err(
+            "--candidates runs each mutation on its list and never sweeps the corpus: give \
+             --no-sweep"
+                .to_owned(),
+        );
+    }
+    Candidates::read(path)
+}
+
 fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bool), String> {
     let mut options = RunOptions::default();
+    let mut candidates: Option<PathBuf> = None;
+    let mut no_sweep = false;
     let mut mode = RunMode::Search;
     let mut progress = false;
     let mut output = None;
@@ -3169,11 +3317,30 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
             "--poll-floor" if options.poll_floor.is_none() => {
                 options.poll_floor = Some(poll_floor_value(args.next())?);
             }
+            "--candidates" if candidates.is_none() => {
+                let file = args.next().ok_or("--candidates needs a file")?;
+                candidates = Some(PathBuf::from(file));
+            }
+            "--no-sweep" if !no_sweep => no_sweep = true,
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if let Some(path) = candidates {
+        options.candidates = Some(candidates_options(&path, &options, mode, no_sweep)?);
+        // The listed mutations are the run's: as `--only`, so a grammar set's id selects its rows.
+        options.only = options
+            .candidates
+            .iter()
+            .flat_map(|listed| listed.rows.keys().cloned())
+            .collect();
+    } else if no_sweep {
+        return Err(
+            "--no-sweep runs each mutation on its candidate list alone: give --candidates FILE"
+                .to_owned(),
+        );
     }
     // The floor of a run of the whole corpus is the corpus's, and its rows are the lock's, so
     // only a selection's floor is the option's to set.
@@ -3347,9 +3514,10 @@ fn query_options(args: &[String]) -> Result<QueryOptions, String> {
 
 fn compare_options(
     args: &[String],
-) -> Result<(crate::compare::CompareOptions, OutputFormat), String> {
+) -> Result<(crate::compare::CompareOptions, OutputFormat, bool), String> {
     let mut options = crate::compare::CompareOptions::default();
     let mut output = None;
+    let mut progress = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         listed(Verb::Compare, arg)?;
@@ -3360,6 +3528,17 @@ fn compare_options(
                     options.only.push(name.clone());
                 }
             }
+            "--program" => {
+                let id = args.next().ok_or("--program needs a program id")?;
+                if !options.programs.contains(id) {
+                    options.programs.push(id.clone());
+                }
+            }
+            "--programs-from" if options.programs_from.is_none() => {
+                let file = args.next().ok_or("--programs-from needs a file")?;
+                options.programs_from = Some(PathBuf::from(file));
+            }
+            "--progress" if !progress => progress = true,
             "--cache" if options.cache.is_none() => {
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
@@ -3405,6 +3584,9 @@ fn compare_options(
     if options.summary.is_some() {
         let run = [
             ("--only", !options.only.is_empty()),
+            ("--program", !options.programs.is_empty()),
+            ("--programs-from", options.programs_from.is_some()),
+            ("--progress", progress),
             ("--locked", options.locked),
             ("--jobs", options.jobs.is_some()),
             ("--cache", options.cache.is_some()),
@@ -3450,6 +3632,13 @@ fn compare_options(
             );
         }
     }
+    if options.locked && options.selects_programs() {
+        return Err(
+            "--locked compares the run with its lock, and a compare on a selection of programs \
+             writes no lock: drop --locked or the selection"
+                .to_owned(),
+        );
+    }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
     }
@@ -3461,7 +3650,10 @@ fn compare_options(
             "--memory-reserve is the memory --jobs keeps free between runs: give --jobs".to_owned(),
         );
     }
-    Ok((options, output.unwrap_or_default()))
+    if let Some(path) = &options.programs_from {
+        crate::compare::summary::programs_from_file(path)?;
+    }
+    Ok((options, output.unwrap_or_default(), progress))
 }
 
 /// `--jobs N|auto` (`compare`, `run`): a positive integer, or the host's available parallelism.
@@ -4153,7 +4345,18 @@ pub fn check_corpus_mutations(
     // A list whose expectations name a projection the flow does not declare is refused, as `run`
     // refuses it.
     let list = list.and_then(|list| list.check_flow(manifest).map(|()| list));
-    let (record, admitted) = admit_spec(manifest);
+    let cache_dir = crate::results::cache_directory(manifest, cache);
+    let mut admission_mismatches = Vec::new();
+    let (record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache_dir,
+            read_only: true,
+            verify: false,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
         return CorpusMutationCheck {
             admission: FlowAdmission {
@@ -4631,7 +4834,10 @@ mod tests {
     fn value(name: &str) -> &'static str {
         match name {
             "cost|corpus" => "cost",
-            "json|verdicts" | "json|text|verdicts" | "json|text" => "json",
+            "json|verdicts"
+            | "json|text|verdicts"
+            | "json|summary-json|text|verdicts"
+            | "json|text" => "json",
             "1|2" => "1",
             "N" | "W" | "S" | "T" => "1",
             _ => "value",
@@ -4843,7 +5049,7 @@ mod tests {
         let parse = |args: &[&str]| {
             compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
         };
-        let (options, output) = parse(&[
+        let (options, output, progress) = parse(&[
             "--summary",
             "c.json",
             "--lock",
@@ -4854,8 +5060,12 @@ mod tests {
         .unwrap();
         assert_eq!(options.summary, Some(PathBuf::from("c.json")));
         assert_eq!(output, OutputFormat::Text);
+        assert!(!progress);
         for run in [
             &["--only", "a"][..],
+            &["--program", "p1"],
+            &["--programs-from", "list.txt"],
+            &["--progress"],
             &["--locked", "--lock", "kink.lock"],
             &["--jobs", "2"],
             &["--cache", "dir"],
@@ -5036,5 +5246,86 @@ mod tests {
             parse(&["--compile-workers", "0"]).err().as_deref(),
             Some("--compile-workers \"0\": expected a positive integer")
         );
+    }
+
+    /// `compare` accepts repeatable `--program ID`, `--programs-from FILE`, and `--progress`,
+    /// refuses `--locked` with a selection, and reports `shows_progress()` (suppressed under
+    /// `--summary`).
+    #[test]
+    fn compare_parses_program_selection_and_progress() {
+        let dir = std::env::temp_dir().join(format!(
+            "kink-flow-compare-cli-opts-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("programs.txt");
+        std::fs::write(&list, "# comment\n\np2\np1\np2\n").unwrap();
+        let list_arg = list.display().to_string();
+
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (options, output, progress) = parse(&[
+            "--program",
+            "p1",
+            "--program",
+            "p2",
+            "--program",
+            "p1",
+            "--programs-from",
+            &list_arg,
+            "--lock",
+            "kink.lock",
+            "--progress",
+            "--output",
+            "text",
+        ])
+        .unwrap();
+        assert_eq!(options.programs, ["p1", "p2"]);
+        assert_eq!(options.programs_from, Some(list.clone()));
+        assert!(options.selects_programs());
+        assert_eq!(output, OutputFormat::Text);
+        assert!(progress);
+
+        let command = FlowCommand::parse(
+            "compare",
+            CommandFiles::default(),
+            &["--program".to_owned(), "p1".to_owned(), "--progress".to_owned()],
+        )
+        .unwrap();
+        assert!(command.shows_progress());
+
+        let summary_file = dir.join("compare.json");
+        std::fs::write(&summary_file, "{}").unwrap();
+        let summary_command = FlowCommand::parse(
+            "compare",
+            CommandFiles::default(),
+            &["--summary".to_owned(), summary_file.display().to_string()],
+        )
+        .unwrap();
+        assert!(!summary_command.shows_progress());
+
+        let locked_err = parse(&["--program", "p1", "--lock", "kink.lock", "--locked"])
+            .unwrap_err();
+        assert!(
+            locked_err.contains("--locked") && locked_err.contains("selection"),
+            "{locked_err}"
+        );
+        let fill_ok = parse(&["--fill", "--program", "p1", "--progress"]).unwrap();
+        assert!(fill_ok.0.fill);
+        assert_eq!(fill_ok.0.programs, ["p1"]);
+        assert!(fill_ok.2);
+
+        let missing = [
+            "--programs-from".to_owned(),
+            "/nonexistent/programs.txt".to_owned(),
+        ];
+        assert!(
+            FlowCommand::parse("compare", CommandFiles::default(), &missing)
+                .unwrap_err()
+                .contains("cannot read it")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

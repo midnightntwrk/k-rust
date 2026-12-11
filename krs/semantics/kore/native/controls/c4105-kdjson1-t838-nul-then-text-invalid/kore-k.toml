@@ -29,6 +29,8 @@
 #   NUL-terminated text (the measured backend's sense, its column nul-terminated-parse) reads only null, a
 #   JSON text, gives s2j(S) a value and ends {c(s2j(S)), d}, as does the mutation
 #   t475-string2json-every-string-valid-taken; c1304's "NaN" does not tell that reader from the text.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4105-kdjson1-t838-nul-then-text-invalid.kore" }

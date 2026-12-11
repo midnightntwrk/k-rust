@@ -21,6 +21,8 @@ The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), ea
 What this control tells. A reader that skips a leading byte order mark (the mutation
 t838-4-bom-whitespace-taken, U+FEFF read as whitespace) gives s2j(B) a value and ends
 {c(s2j(V)), c(s2j(B)), d}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

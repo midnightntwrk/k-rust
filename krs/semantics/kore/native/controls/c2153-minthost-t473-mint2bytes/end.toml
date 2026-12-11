@@ -31,6 +31,8 @@ steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no 
 by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
 A little-endian order gives 2, 0, 0, 0 at the second to fifth places; a shortest-length Bytes (two
 bytes, as Int2Bytes leaves leading zero bytes out) gives 2 at the first and no value at the others.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

@@ -73,8 +73,4 @@ pattern). This supersedes the set {t397, t400} named above; the default end does
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lbldone{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("5"), Lbllelem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7"))))']

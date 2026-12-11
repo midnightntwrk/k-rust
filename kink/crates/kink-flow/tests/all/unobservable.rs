@@ -1895,6 +1895,7 @@ fn forge_ends(path: &Path, value: &Value) {
         undefined_steps: !value["undefined_steps"].as_bool().unwrap(),
         complete: value["complete"].as_bool().unwrap(),
         across: kink_flow::mutant_ends::Across::default(),
+        stuck_leaves: Vec::new(),
         polls: kink_flow::outcomes::RunPolls {
             count: value["polls"]["count"].as_u64().unwrap(),
             bound: value["polls"]["bound"].as_u64().unwrap(),

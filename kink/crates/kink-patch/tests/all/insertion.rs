@@ -178,7 +178,8 @@ fn a_sentence_over_a_grown_sort_is_withdrawn_whatever_it_names() {
 /// redefined, so the prelude's hooked and `concrete` equations are unsupported and the mutant is
 /// refused: a constructor of a prelude sort (Int), a constructor of Flag, whose values the
 /// definition puts into the prelude's `IOError` (`syntax IOError ::= Flag`), a production that
-/// redeclares a baseline symbol (`depth`), and one that is no constructor (a `function`).
+/// redeclares a baseline symbol (`depth`), and a hooked function (no fresh function: a hook
+/// fixes its values, `a_fresh_function_without_a_claim_is_read` reads one without).
 #[test]
 fn an_insertion_the_growth_does_not_read_is_refused() {
     let baseline = baseline();
@@ -186,11 +187,14 @@ fn an_insertion_the_growth_does_not_read_is_refused() {
     function
         .attributes_mut()
         .set(AttributeKey::Function, Value::String(String::new()));
+    function
+        .attributes_mut()
+        .set(AttributeKey::Hook, Value::String("INT.add".to_owned()));
     for (what, sentence) in [
         ("a constructor of Int", constructor("seven", "Int", &[])),
         ("a constructor of Flag", constructor("off", "Flag", &[])),
         ("a redeclared symbol", constructor("depth", "Val", &[])),
-        ("a function", function),
+        ("a hooked function", function),
     ] {
         let withdrawal = withdraw(&baseline, &insert(SYNTAX, sentence));
         assert!(!withdrawal.trusted(), "{what}");
@@ -202,6 +206,40 @@ fn an_insertion_the_growth_does_not_read_is_refused() {
             "{what}: {:?}",
             withdrawal.unsupported
         );
+    }
+}
+
+/// A fresh function with no claim (kink-patch `fresh_function`) adds no value to any sort, its
+/// application denoting at most one element of its sort's carrier, which no-junk builds from the
+/// constructors alone, even of a prelude sort (Int): the mutant keeps every baseline claim.
+#[test]
+fn a_fresh_function_without_a_claim_is_read() {
+    let baseline = baseline();
+    for sort in ["Val", "Int"] {
+        let mut function = constructor("fresh", sort, &["Int"]);
+        function
+            .attributes_mut()
+            .set(AttributeKey::Function, Value::String(String::new()));
+        let withdrawal = withdraw(&baseline, &insert(SYNTAX, function));
+        assert!(withdrawal.trusted(), "{sort}: {:?}", withdrawal.unsupported);
+        assert!(withdrawal.withdrawn.is_empty(), "{sort}: {:?}", withdrawal.withdrawn);
+    }
+}
+
+/// A fresh function into a sort the baseline lacks (`syntax Junk ::= junk(Int) [function]`) is
+/// not read as one: its production declares Junk, k-rust states no no-junk axiom for a sort
+/// without generators, and Junk's injection into `KItem` is an alternative of `KItem`'s, so `KItem`
+/// and `K` may gain values. The insertion fails closed, and the mutant is refused.
+#[test]
+fn a_fresh_function_into_a_new_sort_is_refused() {
+    let baseline = baseline();
+    let mut function = constructor("junk", "Junk", &["Int"]);
+    function
+        .attributes_mut()
+        .set(AttributeKey::Function, Value::String(String::new()));
+    for module in [SYNTAX, MAIN] {
+        let withdrawal = withdraw(&baseline, &insert(module, function.clone()));
+        assert!(!withdrawal.trusted(), "{module}: {:?}", withdrawal.withdrawn);
     }
 }
 

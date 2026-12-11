@@ -44,6 +44,8 @@
 #   finite-outside-format) tells 10^400 from 10^401, {d(...)}; one that drops the string's sign or the
 #   literal's matches -1.0e400 too, {e, f}. It is c1590's question asked through s2f, so a String2Float
 #   that reads its string by another reader than the literal's shows here.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1821-s2f-t470-string2float-above-range.kore" }

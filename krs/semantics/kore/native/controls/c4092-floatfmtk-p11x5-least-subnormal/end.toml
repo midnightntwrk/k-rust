@@ -49,8 +49,4 @@ ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the fo
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblc{}(\dv{SortF{}}("0.000000059604644775390625p11x5"))']

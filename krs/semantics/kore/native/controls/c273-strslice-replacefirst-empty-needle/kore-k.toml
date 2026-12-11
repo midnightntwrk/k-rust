@@ -20,6 +20,8 @@
 #   c("xab"), a c-term no rule rewrites: the end is {c("xab")} (kk:t06-final-configuration).
 #   What this control tells. The equations' prefix taken at a not-found -1 gives {c("ab")}; a host
 #   replaceFirst asked at the empty needle gives what the host gives, not a value derived here.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c273-strslice-replacefirst-empty-needle.kore" }

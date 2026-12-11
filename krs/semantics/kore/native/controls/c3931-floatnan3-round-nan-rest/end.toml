@@ -35,8 +35,8 @@ t847-nan-no-value-taken go has no successor, {}, apart from this end.
 '''
 
 [[end]]
-open = ["kk:t847-float-round-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t847-float-round-special-operands", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-round-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }
+defaults = { float-round-nan-operand = "nan-propagates" }

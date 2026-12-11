@@ -44,10 +44,12 @@ rf(0.1, 24, 8) itself; under down (t142-down-taken) the end is c(0.0999999940395
 p24x8). up agrees with nearest-even here (0.1's nearer neighbour is the larger one), so this control
 does not tell them apart. Its reference legs record what the Haskell and LLVM backends give at
 roundFloat(0.1, 24, 8). A backend that gives the smaller neighbour takes down, not the decision.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t142-float-inexact-rounding"
+open = ["kk:t142-float-inexact-rounding"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("0.100000001490116119384765625p24x8"))']

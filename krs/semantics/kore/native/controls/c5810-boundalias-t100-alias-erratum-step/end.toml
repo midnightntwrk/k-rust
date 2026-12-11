@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c5810-boundalias-t100-alias-erratum-step (README.md,
+# "Controls"; BOUNDALIAS): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5810-BOUNDALIAS-T100-ALIAS-ERRATUM-STEP"
+argument = '''
+The text: native/controls/c98-kerr-t100-unit-step's, with the alias al{}(Y:Exp) := x() declared and
+its (4)(a) sentence at x written through it: axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), al(x()))) in
+place of \not{Exp}(\and{Exp}(plus(X0, X1), x())). The sort Exp; .E and x at () : Exp and plus at
+(Exp, Exp) : Exp, plus declared with unit{}(Lbl'Stop'E{}()); the one-value axioms of .E, plus and x;
+the no-confusion axioms of .E and plus (conjuncts exchanged), of .E and x, the injectivity axiom of
+plus and the alias-spelled axiom; Exp's no-junk axiom; the rewrite axiom x => .E. The start is
+plus(x, .E). The alias sentence meets definition condition 4 (kore-syntax.md:310-314, as
+kk:t419-alias-sentence reason (1) quotes it): its left side's one variable Y is of the declared
+argument sort, and its right side x() is valid, of the declared result sort, with no free variable;
+the condition does not ask the right side to use Y.
+The errata. plus's declaration carries unit{}(e()) with e = .E, so kk:t100-ctor-unit [ruling.kore]
+(4)'s forms are read at plus. (4) as the owner's ruling of 2026-12-01 states it (commit 00dc47dfde,
+via k-rust-a8): an alias application in the sentence is read as what it denotes, its right side with
+its arguments in place of its variables (kk:t480-alias-sort-instance (2)), so the sentence compared
+with the form is the one its aliases expand to, and a sentence that expands to the form is of it,
+whether or not it spells it with an alias. al's right side is x() with no variable, so al(x())
+denotes x(), and the alias-spelled axiom expands to axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), x())):
+unconditional, no sort parameter, plus's application first at the different element variables X0 and
+X1, and x applied at no argument, (4)(a)'s form. So it is an erratum, as are the exchanged (a) at .E
+and the (b) sentence; the three are left out of the theory by t100's id. The no-confusion axiom of .E
+and x is of no form (neither carries unit{}()) and stays, a fact: .E and x are apart.
+The unit law. plus is c : S, S -> S with S = Exp, declared by a symbol sentence with no sort
+parameter, carrying exactly one unit attribute, unit{}(.E()), .E a symbol of no argument and result
+Exp: t100 [ruling.kore] (2)'s convention adds plus(K, .E) = K and plus(.E, K) = K.
+The model. t100 [ruling.kore] (5): without the errata the written sentences and the convention have
+a model (.E, x and the binary trees built by plus from x, with plus(t, .E) = plus(.E, t) = t), as at
+c97 and c98; the rewrite axiom adds x's step.
+The step. The start plus(x, .E) denotes x by the law, one element (x's one-value axiom). x => .E's
+left side x matches it, and its right side .E is one element: it steps to .E
+(kk:t02-step-successors [ruling.kore] (2) and (3)). At .E the left side x does not match: .E and x
+are apart by the written fact. So .E is final (kk:t06-final-configuration), and the finals are {.E},
+c98's end. No unsettled entry bears: neither kk:t228-ctor-distinct (4)'s open point nor
+kk:t396-ctor-attribute-alone's is met, and kk:t400-ctor-functional's readings do not part the end, as
+at c98: under at-least-one the unit laws still force .E to one element.
+What it tells apart. Read as written, before any alias is expanded (k-rust-a8's ruling of 2026-11-27,
+which 00dc47dfde supersedes; mutation judge-filter-before-expand), the axiom applies al at the ground
+argument x(), no variable, so it is of no form of (4) and stays: read through al it states every
+plus-term apart from x, which the unit law at K = x contradicts (plus(x, .E) is x's one element and
+a plus-term), so that reading leaves the text no model. kore.k computes no model's absence (P3), so
+the mutant's ground run still answers {.E}: it differs from kore.k's in the theory it holds, the
+axiom kept in <stated>, and kink's whole-term comparison kills it here (BOUNDALIAS, measured: kink-flow
+run --full --only judge-filter-before-expand; the answer projection agrees). The text is inside the
+boundary only where the boundary checker matches the errata as their aliases expand them
+(BOUNDALIAS): as written the axiom is one of a form the checker does not read, and the text was
+unjudged.
+'''
+
+[[end]]
+finals = ['''Lbl'Stop'E{}()''']

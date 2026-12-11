@@ -56,6 +56,8 @@
 #   residual under unnamed-or-none) are told by the block below only; t522-far-degree-rounded-one is told
 #   by neither, 1.0p53x11 being the default's own value at root(2.0, 2^70): a far root not near 1, such as
 #   root(3.0, 54), is owed.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1564-float-root-exact-inexact.kore" }

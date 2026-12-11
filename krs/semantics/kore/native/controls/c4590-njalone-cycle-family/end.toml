@@ -25,6 +25,8 @@ WTBASE2's depth-one exemption needs the other sentence to have no other unread s
 which neither has, so before NJALONE the end was KK-WHOLETEXT-NOJUNK-ALONE. The family argument
 (rule wtfam-nojunk-alone-family) restricts A, B and S together to the least fixpoint of their
 generators, non-empty by the free bases na, nb and go.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

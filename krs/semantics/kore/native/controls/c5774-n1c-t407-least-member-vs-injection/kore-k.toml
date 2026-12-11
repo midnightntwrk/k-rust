@@ -34,6 +34,8 @@
 #   overload-covered-arguments' decided reading is overload-equal. The default end is the start, final.
 #   What this control tells. Under overload-equal-covered-only the start's subject may be p(one) and the
 #   rule may apply; the default names the start final.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5774-n1c-t407-least-member-vs-injection.kore" }

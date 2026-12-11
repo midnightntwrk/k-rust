@@ -19,7 +19,10 @@ hooked sort (k-rust-a8's ruling of 2026-11-30): the readings add their sentences
 The facts. s is one way (no confusion with itself) and z and s are apart (no confusion of two
 constructors) under every reading of kk:t396-ctor-attribute-alone: constructors-for-sort and
 no-confusion state both at every symbol that carries the attribute; constructors-unless-equated (the
-registry's default) withholds them only at a symbol that heads an equation, and none does here;
+registry's default), as rule 5 fixes it (k-rust-a8, 2026-12-09, Q23), withholds them only at a unit
+cell or a law cell, and z and s carry constructor{}() alone, so neither is one (before rule 5 this
+read "only at a symbol that heads an equation", the withdrawn criterion; a8 2026-12-11, DEEPREVIEW
+K024 R002-09);
 stated-laws-only withholds them only where a sentence equates the symbol's terms with another side,
 and no sentence does. z's term and every s-term have an element: the written one-value sentences
 state one value, and under kk:t400-ctor-functional's at-least-one their at-least part stands (t400

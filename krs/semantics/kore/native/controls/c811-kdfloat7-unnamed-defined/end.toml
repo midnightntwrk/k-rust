@@ -48,11 +48,11 @@ no defaults (expect.ts, END_DEFAULTS), so it keeps {d}.
 '''
 
 [[end]]
-open = ["kk:t145-float-arith-two-formats", "kk:t400-ctor-functional"]
+open = ["kk:t145-float-arith-two-formats"]
 
 [default_end]
 finals = ["Lbld{}()"]
-defaults = { float-arith-mixed-formats = "some-value", constructor-term-value-count = "one-value" }
+defaults = { float-arith-mixed-formats = "some-value" }
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]

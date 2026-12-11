@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6291-k224e-hooked-oneway-collapse-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224E (DEEPREVIEW V-K224D, K224D-A, its probe p3; k-rust-a8's ruling of 2026-12-12): N with
+#   INT.Int's sort hook, L with LIST.List's, its element el at (SortKItem{}) by hook LIST.element, and mk
+#   at (N, KItem) : L by hook LIST.make, function and not total. k at N -> KItem, c at L -> T, a at T,
+#   g at T -> KItem, go at U and d at T -> U carry no attribute; each of them, and el, has its written
+#   one-value sentence; g has its one-way sentence, and so does mk:
+#   \implies(\and(mk(N1, X1), mk(N2, X2)), mk(\and(N1, N2), \and(X1, X2))). go is apart from every
+#   d-term. The one rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+#   The value. mk(0, v) is the empty list at every element v of KItem: makeList(n, v) creates a list with
+#   n elements each holding v (kk:t356-list-off-range [ruling.kore] (1)), and the symbol convention holds
+#   mk(0, v) = w, one element, at each such v (kk:t405-hook-attribute [ruling.kore] (2); a8's ruling of
+#   2026-12-12 reads it so at a LIST sort with no unit declared). Take x, y in KItem: at N1 := N2 := 0,
+#   X1 := x, X2 := y mk's one-way sentence's left side is {w}, not empty, so mk(0, x /\ y) is not empty,
+#   and mk of the empty set is empty: x = y, and KItem has one element. Then g(c(w)) and g(a) are that
+#   element, and g's one-way sentence at X0 := c(w), Y0 := a gives c(w) /\ a not empty: c(w) = a. A model
+#   exists: KItem = {*}, T = {a} with c constant a, U = {go, d(a)}, L the finite sequences over {*},
+#   mk(n, *) = *^n at n >= 0 and empty below.
+#   The end. go's rule applies at go, the start, and d(c(mk(0, k(0)))) = d(a) is its one successor; no
+#   rule applies at d(a), since go is apart from every d-term (kk:t06-final-configuration). So the end is
+#   {d(a)}, which d(a) writes. unwritable(SortL{}, kk:t356-list-off-range (1)) claims a value of L in the
+#   end, which no model has (OBLIGATIONS.md T3).
+#   What this control tells. mk is hooked, so its one-way sentence is no fact of the model of the free
+#   part (hook carriers with free unhooked constructors) and bears where it meets c's component (kore.k
+#   section 7, keptHookFree, rule [k224e-kept-hook-fact]). The mutation k224e-kept-hook-fact-unread sets
+#   hooked facts aside by form again and answers unwritable here.
+
+[inputs]
+DEF = { "$file" = "c6291-k224e-hooked-oneway-collapse-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6291-K224E-HOOKED-ONEWAY-COLLAPSE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

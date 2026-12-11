@@ -44,6 +44,8 @@ The end: the one final c(3), the same as c5647's.
 What this control tells. A reader that refused or ticketed any of the six keys, read klabel as a
 symbol's identity, read memo or smt-lemma as changing a value, or read colors or format on a rule as a
 condition of the step, would leave this end, or give one different from c5647's.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

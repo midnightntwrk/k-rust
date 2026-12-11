@@ -16,17 +16,17 @@
 #   whether c's terms and d share an element, which no written sentence states. Both carry
 #   constructor{}(): it is kk:t396-ctor-attribute-alone's point.
 #   The default end. Under t396's default constructors-unless-equated the attribute states neither of
-#   c's facts where a sentence of the theory heads an equation with c, written or added by a
-#   convention; (5)'s law is such a sentence, as the unit law is (kk:t100-ctor-unit [ruling.kore] (2)),
-#   so the sentences alone say whether c's terms share an element with d's (k-rust-a8's ruling of
+#   c's facts at rule 5's named patterns (k-rust-a8, 2026-12-09, Q23); c, declared with comm{}(), is
+#   a law cell, pattern (c), whose law (5)'s convention adds, as a unit cell's law is the unit law
+#   (kk:t100-ctor-unit [ruling.kore] (2)), so the sentences alone say whether c's terms share an element with d's (k-rust-a8's ruling of
 #   2026-12-04, CONVLAW: a comm constructor against another constructor is undecided under the
 #   default). They do not. In the model {d, z} with c(x, y) = d at every x and y, c is commutative, d
 #   and z are apart, every element is d's or z's (no junk, and every element the value of a finite term
 #   of the generators: kk:t710-ctor-terms-finite's generated), and c(d, d) is d, which steps to z. In
 #   the free commutative magma over {d, z} (the finite unordered binary trees with leaves d and z, c the
 #   tree of two subtrees) the law and the same facts hold, and c(d, d), a tree of two leaves, is not d:
-#   no rule applies and it is final. z is apart from d (both constructors that head no equation, t396's
-#   default), so z is final, with no cut. So the theory is fixed and does not decide whether c(d, d)'s
+#   no rule applies and it is final. z is apart from d (both constructors that are no unit cell or
+#   law cell, t396's default), so z is final, with no cut. So the theory is fixed and does not decide whether c(d, d)'s
 #   element is d's: kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, whose end (5) is one
 #   conditioned list (../SCHEMA.md 2.3, W1 and W2): where c(d, d) shares no element with d, c(d, d) cut
 #   by d is final; where it is d's element (W2's predicate), it steps to z, final. These two finals are

@@ -37,6 +37,8 @@
 #   ff(NaNf, "%RG")) rather than these finals. A reader that writes a negative NaN ends c("-nan",
 #   "-NAN"); one that writes C's nan(n-char-sequence) form, or one case at both conversions, gives other
 #   strings.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2346-close3-t90-floatformat-nan.kore" }

@@ -25,6 +25,8 @@ is c56's.
 The value and the step are c56's: \dv{N}("7") and \dv{N}("07") are one element, the two sequences one
 element, eqk of them true, and go steps to c(true), which is final.
 The end: the finals pattern c(\dv{B}("true")), c56's. No unsettled entry bears.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

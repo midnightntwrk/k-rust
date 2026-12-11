@@ -56,8 +56,8 @@ decided default, the default end is {c}, below.
 '''
 
 [[end]]
-open = ["kk:t407-overload-uncovered", "kk:t400-ctor-functional"]
+open = ["kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ["Lblc{}()"]
-defaults = { overload-uncovered-arguments = "overload-equal-covered-only", constructor-term-value-count = "one-value" }
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }

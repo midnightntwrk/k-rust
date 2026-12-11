@@ -26,8 +26,12 @@
 #   \and(g(X), \top), which denotes what g(X) does; before READAND addEquality read no application there
 #   and the mutant gave this end (AUDIT5). Since READAND it holds g(X) = f(X0) under X0 is X, whose X0
 #   g's argument does not bind, and answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust 48414cea98
-#   krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill. The control
-#   pins kore.k's residual end and kills nothing.
+#   krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill by value. The control
+#   pins kore.k's residual end; since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+#   kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+#   (not run since Q30; DEEPREVIEW K079).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4056-audit5-eq-right-head-unvalued.kore" }

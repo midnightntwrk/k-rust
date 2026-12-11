@@ -29,6 +29,8 @@
 #   (t849-infinite-divisor-signed-zero). limit-positive-zero gives 0.0 at the first and second arguments
 #   (t849-infinite-divisor-positive-zero-taken); a gate that reads the dividend's sign alone gives 0.0 at
 #   the first and -0.0 at the third; each is a value against the default's.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5656-floatinf3-zero-dividend-infinite-divisor.kore" }

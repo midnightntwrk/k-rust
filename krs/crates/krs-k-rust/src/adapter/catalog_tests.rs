@@ -20,7 +20,7 @@ use k_rust::{
 };
 use krs_ir::{
     BuiltinOperation, BuiltinSort, CollectionOperandSort, CollectionOperationSpec,
-    CollectionResultSort, ListOperation, MapOperation, OperationSort, SetOperation,
+    CollectionResultSort, ListOperation, MapOperation, OperationSort, SetOperation, TokenOperation,
 };
 
 use crate::{
@@ -39,6 +39,7 @@ const CATALOG_MODULES: &[&str] = &[
     "BYTES",
     "COLLECTIONS",
     "FLOAT",
+    "ID",
     "INT",
     "K-EQUAL",
     "K-IO",
@@ -228,6 +229,25 @@ fn every_catalog_row_matches_the_pinned_native_prelude() {
     for operation in SetOperation::ALL {
         require_collection(&prelude, operation.spec());
     }
+    for operation in TokenOperation::ALL {
+        let spec = operation.spec();
+        let (result, arguments) = match operation {
+            TokenOperation::ToString => ("String", vec!["Id".to_owned()]),
+            TokenOperation::FromString => ("Id", vec!["String".to_owned()]),
+        };
+        prelude.require(
+            spec.id_k_label,
+            Some(spec.k_hook),
+            spec.id_k_module,
+            result,
+            &arguments,
+        );
+        assert!(
+            CATALOG_MODULES.contains(&spec.id_k_module),
+            "{operation:?} names module {} that the evaluation test does not import",
+            spec.id_k_module
+        );
+    }
     for sort in BuiltinSort::ALL {
         if let Some(module) = sort.spec().k_module {
             assert!(
@@ -396,6 +416,9 @@ fn builtin_arguments(operation: BuiltinOperation) -> Vec<String> {
         Op::StringOrd => vec![string("A")],
         Op::StringFromInt => vec![int(-42)],
         Op::StringToInt => vec![string("42")],
+        Op::StringReplaceAll => vec![string("abab"), string("ab"), string("x")],
+        Op::StringToIntBase => vec![string("101"), int(2)],
+        Op::StringFromIntBase => vec![int(5), int(2)],
         Op::BytesFromString => vec![string("hi")],
         Op::KEqualEq | Op::KEqualNe => vec![sequence(1), sequence(2)],
         Op::KEqualIte => vec![boolean(false), int(1), int(2)],
@@ -535,6 +558,14 @@ fn one_ground_application_of_every_exposed_operation_evaluates_natively() {
         let label = operation.spec().k_label;
         cases.push((label, true, apply(label, &set_arguments(operation))));
     }
+    for operation in TokenOperation::ALL {
+        let label = operation.spec().id_k_label;
+        let arguments = match operation {
+            TokenOperation::ToString => vec!["\\dv{SortId{}}(\"foo\")".to_owned()],
+            TokenOperation::FromString => vec![string("foo")],
+        };
+        cases.push((label, true, apply(label, &arguments)));
+    }
     for (label, functional, pattern) in cases {
         let result = backend
             .execute_kore(ExecuteRequest::new(parse_pattern(&pattern).unwrap()))
@@ -568,6 +599,63 @@ fn one_ground_application_of_every_exposed_operation_evaluates_natively() {
                 "{label} remained unevaluated: {rendered}"
             );
         }
+    }
+}
+
+#[test]
+fn token_and_new_string_operations_evaluate_natively() {
+    let (kore, main) = evaluation_kore();
+    let mut backend = NativeBackend::new(&kore, &main, BackendOptions::default()).unwrap();
+    let cases = [
+        (
+            BuiltinOperation::StringReplaceAll.spec().k_label,
+            apply(
+                BuiltinOperation::StringReplaceAll.spec().k_label,
+                &builtin_arguments(BuiltinOperation::StringReplaceAll),
+            ),
+            "\"xx\"",
+        ),
+        (
+            BuiltinOperation::StringToIntBase.spec().k_label,
+            apply(
+                BuiltinOperation::StringToIntBase.spec().k_label,
+                &builtin_arguments(BuiltinOperation::StringToIntBase),
+            ),
+            "\"5\"",
+        ),
+        (
+            BuiltinOperation::StringFromIntBase.spec().k_label,
+            apply(
+                BuiltinOperation::StringFromIntBase.spec().k_label,
+                &builtin_arguments(BuiltinOperation::StringFromIntBase),
+            ),
+            "\"101\"",
+        ),
+        (
+            TokenOperation::ToString.spec().id_k_label,
+            apply(
+                TokenOperation::ToString.spec().id_k_label,
+                &["\\dv{SortId{}}(\"foo\")".to_owned()],
+            ),
+            "\"foo\"",
+        ),
+        (
+            TokenOperation::FromString.spec().id_k_label,
+            apply(TokenOperation::FromString.spec().id_k_label, &[string("foo")]),
+            "\"foo\"",
+        ),
+    ];
+    for (label, pattern, expected_fragment) in cases {
+        let result = backend
+            .execute_kore(ExecuteRequest::new(parse_pattern(&pattern).unwrap()))
+            .unwrap_or_else(|error| panic!("{label}: {error}"));
+        assert_eq!(result.leaves.len(), 1, "{label}: {result:#?}");
+        let rendered = serde_json::to_string(&result.leaves[0].state).unwrap();
+        assert!(!rendered.contains("\"Bottom\""), "{label} is undefined: {rendered}");
+        assert!(
+            rendered.contains(expected_fragment),
+            "{label}: expected {expected_fragment} in {rendered}"
+        );
     }
 }
 

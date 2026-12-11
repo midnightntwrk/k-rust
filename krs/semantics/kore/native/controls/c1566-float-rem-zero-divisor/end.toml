@@ -27,13 +27,22 @@ t536-zero-divisor-unchecked) takes the application for one inside the ruled doma
 remainder is not zero (fRemExact: no quotient by a zero is a number) and no quotient is halfway
 (fRemTieQ), so since FLOATSUP5 it asks the host for 5.0 %Float 0.0 (rule t536-rem-non-tie-host); the
 host's NaN reaches kore.k's writer, which carries no NaN datum (floatDvBy:
-KK-WAVE0-S2-FLOAT-NAN), in place of the value: a ticket, no kill by meaning (derived, not measured;
-the mutant stays a survivor, its argument on the end list).
+KK-WAVE0-S2-FLOAT-NAN), in place of the value: a ticket, no kill by value (derived, not measured; the
+mutant stays a survivor by value, its argument on the end list), but since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The [default_end]'s defaults (lane STRICTSWEEP3; a8's ruling of 2026-12-11: a defaults key is one the
+default end rests on, as at c1532). Under zero-divisor-nan rem(5.0, 0.0) is a NaN of binary64, so
+go's rule has a right side with a value and t03's point is not met: the default end does not rest on
+rule-blocks-with-undefined-result, which leaves the defaults. t03 stays in the strict open set, since
+it parts the end under zero-divisor-no-value.
 '''
 
 [[end]]
-open = ["kk:t809-float-rem-special-operands", "kk:t03-applied-rule-blocks"]
+open = ["kk:t03-applied-rule-blocks", "kk:t809-float-rem-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(Lblrem{}(\dv{SortF{}}("5.0p53x11"), \dv{SortF{}}("0.0p53x11")))']
-defaults = { float-rem-zero-divisor = "zero-divisor-nan", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { float-rem-zero-divisor = "zero-divisor-nan" }

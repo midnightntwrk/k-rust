@@ -48,6 +48,8 @@ guard the other and one of b and c would not be reached. It kills no mutation: u
 t410-priority-larger-taken r2 has 120 and r3 130, the same order as 100 and 110, and the end is the
 same; only the pairing (120, 110), r2 at its largest beside r3 at its least, ends in
 {Lblc{}(), Lble{}()}, and that pairing is no reading of the text (t410 (4b)).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

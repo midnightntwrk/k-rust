@@ -28,6 +28,8 @@ point of kk:t03-applied-rule-blocks is met. The end is {c1}, unconditioned.
 What this control tells. Reading \iff as anything but the biconditional at these operands, \forall as
 other than the intersection over M_T, or \floor as other than totality loses c1 or adds c2 to the
 finals.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

@@ -2,7 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
-# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) and open(_) are accepted beside the recorded end.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); sign, isNaN and
@@ -21,8 +21,9 @@
 #   literal's sign bit, whether it is a NaN, or its negation: each is the unnamed application, the end
 #   {c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f))}.
 #   Under the reading overflow-to-infinity 1.0e39f names binary32's positive infinity and -1.0e309
-#   binary64's negative infinity, each with its rational's sign, and each the datum the Infinity token of
-#   its sign and format writes (the reading's consequence). An infinity is no NaN and the positive one's
+#   binary64's negative infinity, each with its rational's sign (whether each is the datum the Infinity
+#   token of its sign and format writes is kk:t144-float-comparisons's point, a8's ruling Q25, 2026-12-11; the end
+#   does not turn on it). An infinity is no NaN and the positive one's
 #   sign bit is clear (domains.md:1532-1544), values the reading names itself, whichever value
 #   kk:t144-float-comparisons's readings give the tokens: sign(1.0e39f) is false and isNaN(-1.0e309)
 #   false. neg(1.0e39f) is kk:t143-float-special-operands's point neg-infinity: under its reading
@@ -51,4 +52,4 @@ MODULE = "C834-KDFLOAT9-RANGE-TOTAL-UNNAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }, { cells = { answer = "open(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }, { cells = { answer = "unsupported(_)" } }]

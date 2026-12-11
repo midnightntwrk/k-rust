@@ -37,6 +37,8 @@
 #   t296-hook-arg-unnamed-unread other controls kill). The reading rest at t90 (mutation
 #   t90-out-of-range-literal-rest-taken) gives the unnamed c(not(sign(1.0e39f))); a hook that does not
 #   read the literal as the infinity it names keeps its ticket, KK-WAVE0-S2-FLOAT-RANGE.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c952-kdunnamed-not-of-range-sign.kore" }

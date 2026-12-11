@@ -528,14 +528,19 @@ impl std::fmt::Display for MixedInstances {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ImportPolicy {
     /// Imports for the source-text printer.
-    /// Each sort found in a declaration or term annotation must select its syntax module unless a visited builtin operation uses that sort, in which case it must select its full module.
+    /// Each sort found in a declaration or term annotation must select its syntax module unless a
+    /// visited builtin operation uses that sort, or a rule/equation carries a Boolean
+    /// `requires`/`ensures` condition (`IrCondition::Bool`, which upgrades `Bool` to `BOOL` so
+    /// condition-flip negation `notBool (...)` parses in that module), in which case it must
+    /// select its full module.
     /// Every visited builtin or collection operation must add its catalog `k_module`; its other signature sorts must only upgrade already required sorts.
     /// Configurations must not imply a Map import, and claim `ensures` terms must not contribute requirements.
     SourceText,
     /// Imports for the native frontend.
     /// Sorts and operations select modules exactly as for [`Self::SourceText`], so the
     /// native definition holds the sentences Java K kompiles from the emitted K: a sort
-    /// that only occurs imports its syntax module, never its full module.
+    /// that only occurs (without a Boolean rule condition or builtin operation) imports its
+    /// syntax module, never its full module.
     /// Every configuration must require Map because frontend expansion lowers external variables through `Map:lookup`,
     /// as Java K's configuration expansion does for the emitted K.
     /// Claim `ensures` terms must contribute requirements.
@@ -639,6 +644,9 @@ pub fn configuration_symbols(configuration: &crate::ConfigurationSentence) -> BT
     requirements.fixed_cells(configuration.cells());
     for variable in configuration.variables() {
         requirements.sort(variable.sort());
+        if let Some(default) = variable.default() {
+            requirements.term(default);
+        }
     }
     requirements.initializer(configuration.initializer());
     requirements.declared
@@ -695,6 +703,9 @@ fn module_requirements(module: &DefinitionModule, policy: ImportPolicy) -> Built
                 requirements.fixed_cells(configuration.cells());
                 for variable in configuration.variables() {
                     requirements.sort(variable.sort());
+                    if let Some(default) = variable.default() {
+                        requirements.term(default);
+                    }
                 }
                 requirements.initializer(configuration.initializer());
             }
@@ -783,6 +794,9 @@ impl BuiltinRequirements {
             })
             .collect::<BTreeSet<_>>();
         imports.extend(self.modules);
+        if imports.contains("ID") {
+            imports.remove("ID-SYNTAX");
+        }
         if self.ml {
             imports.insert(ML_SYNTAX_MODULE);
         }
@@ -822,7 +836,16 @@ impl BuiltinRequirements {
 
     fn condition(&mut self, condition: &crate::DefinitionCondition) {
         match condition {
-            crate::IrCondition::Bool(condition) => self.term(condition.term()),
+            crate::IrCondition::Bool(condition) => {
+                // Any Boolean `requires`/`ensures` condition puts the module in K's Boolean
+                // guard language (`notBool`, `andBool`, `orBool` — needed by condition flips and
+                // guard mutations even when the guard only calls non-`BOOL` predicates such as
+                // `SET.in`). `ImportPolicy::ProgramSyntax` ignores `operations`, so parser
+                // modules never import `BOOL`.
+                self.sorts.insert(BuiltinSort::Bool);
+                self.operations.insert(BuiltinSort::Bool);
+                self.term(condition.term());
+            }
             crate::IrCondition::Predicate(predicate) => self.predicate(predicate),
         }
     }
@@ -861,6 +884,10 @@ impl BuiltinRequirements {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Exhaustive single-pass walk over DefinitionTermKind to collect every prelude module requirement."
+    )]
     fn term(&mut self, term: &DefinitionTerm) {
         self.sort(term.sort());
         match term.kind() {
@@ -887,9 +914,31 @@ impl BuiltinRequirements {
                     );
                 }
                 // K generates `isS` and `project:S` with the sort itself, so
-                // only the sort's declaration must be visible.
+                // only the sort's declaration must be visible. `Id2String` and
+                // `String2Id` live in K's prelude `ID` module.
                 if let ApplicationRef::Generated(operation) = application {
                     self.sort(operation.sort());
+                    match operation {
+                        krs_ir::GeneratedOperation::TokenToString(
+                            DefinitionSortRef::Builtin(BuiltinSort::Id),
+                        ) => {
+                            self.modules
+                                .insert(krs_ir::TokenOperation::ToString.spec().id_k_module);
+                            self.operations.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::String);
+                        }
+                        krs_ir::GeneratedOperation::TokenFromString(
+                            DefinitionSortRef::Builtin(BuiltinSort::Id),
+                        ) => {
+                            self.modules
+                                .insert(krs_ir::TokenOperation::FromString.spec().id_k_module);
+                            self.operations.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::Id);
+                            self.sorts.insert(BuiltinSort::String);
+                        }
+                        _ => {}
+                    }
                 }
                 for argument in arguments {
                     self.term(argument);
@@ -1518,6 +1567,68 @@ mod tests {
             builtin_imports(&syntax, ImportPolicy::ProgramSyntax),
             BTreeSet::from([SORT_K_MODULE])
         );
+    }
+
+    #[test]
+    fn boolean_requires_imports_bool_even_without_bool_operators() {
+        // A guarded equation whose `requires` only calls `SET.in` (no `BOOL` operators like
+        // `notBool`/`andBool`/`orBool`) must still import `BOOL` (not `BOOL-SYNTAX`) in semantics
+        // modules so condition-flip negation (`notBool (...)`) parses cleanly, while a rule
+        // mentioning `Bool` without a Boolean condition keeps `BOOL-SYNTAX`.
+        let set_in = DefinitionTerm::set(
+            origin("set-in"),
+            DefinitionSortRef::Builtin(BuiltinSort::Bool),
+            crate::SetOperands::Contains {
+                element: DefinitionTerm::variable(
+                    origin("elem"),
+                    DefinitionSortRef::Builtin(BuiltinSort::Int),
+                    semantic_id("x"),
+                ),
+                set: DefinitionTerm::variable(
+                    origin("set"),
+                    DefinitionSortRef::Builtin(BuiltinSort::Set),
+                    semantic_id("s"),
+                ),
+            },
+        );
+        let guarded = term_rule(
+            DefinitionTerm::variable(
+                origin("lhs"),
+                DefinitionSortRef::Builtin(BuiltinSort::Int),
+                semantic_id("x"),
+            ),
+            SentenceKind::Equation,
+        )
+        .with_requires(Some(crate::DefinitionCondition::Bool(
+            crate::DefinitionRuleCondition::new(origin("req"), set_in),
+        )))
+        .expect("valid requires condition");
+        let module = import_module(vec![DefinitionSentence::Rule(guarded)]);
+        for policy in [ImportPolicy::SourceText, ImportPolicy::NativeFrontend] {
+            let imports = builtin_imports(&module, policy);
+            assert!(imports.contains("BOOL"), "{policy:?}: {imports:?}");
+            assert!(!imports.contains("BOOL-SYNTAX"), "{policy:?}: {imports:?}");
+        }
+        // ProgramSyntax modules never import `BOOL`.
+        let syntax = module.into_program_syntax(krs_ir::IntLiterals::Signed);
+        let syntax_imports = builtin_imports(&syntax, ImportPolicy::ProgramSyntax);
+        assert!(syntax_imports.contains("BOOL-SYNTAX"), "{syntax_imports:?}");
+        assert!(!syntax_imports.contains("BOOL"), "{syntax_imports:?}");
+
+        // Without a Boolean condition, mentioning `Bool` alone still uses `BOOL-SYNTAX`.
+        let unguarded = import_module(vec![DefinitionSentence::Rule(term_rule(
+            DefinitionTerm::variable(
+                origin("flag"),
+                DefinitionSortRef::Builtin(BuiltinSort::Bool),
+                semantic_id("b"),
+            ),
+            SentenceKind::Equation,
+        ))]);
+        for policy in [ImportPolicy::SourceText, ImportPolicy::NativeFrontend] {
+            let imports = builtin_imports(&unguarded, policy);
+            assert!(imports.contains("BOOL-SYNTAX"), "{policy:?}: {imports:?}");
+            assert!(!imports.contains("BOOL"), "{policy:?}: {imports:?}");
+        }
     }
 
     #[test]

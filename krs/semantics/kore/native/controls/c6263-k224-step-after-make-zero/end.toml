@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c6263-k224-step-after-make-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6263-K224-STEP-AFTER-MAKE-ZERO"
+argument = '''
+Lane K224 (DEEPREVIEW K224): an unwritable value in a state that a rule still steps.
+The text: c5901's, with one constructor a : S added (its one-value, no-confusion and no-junk sentences
+written, a apart from r) and one rewrite axiom, r(X) => a at every X of L. No symbol of the text is
+hooked LIST.unit or LIST.concat.
+The start is r(mk(0, k(0))).
+The value. mk(0, k(0)) is the empty list (kk:t356-list-off-range [ruling.kore] (1)), so the start is
+r(empty), one element of S in every model. The rule's left side r(X) holds it at X the empty list, so
+the rule applies, and its successor is a. No rule applies to a (r and a are apart).
+The end. The finals {a}. The end holds no element of L, so unwritable(SortL{}, ..), kore.k's answer
+before K224 (the start's evaluation stopped at the unwritten list and the run ended there), claims what
+no model has (OBLIGATIONS.md T3): the state holding the value is not final (kk:t06-final-configuration).
+What this control tells. Since K224 a start or right side whose value is unwritable ends unwritable only
+where no rewrite rule can apply to it (kore.k section 5, stateStop: its pattern a constructor's
+application apart from every rule's left side head); here r heads the left side, so kore.k answers the
+writer's unwritten ticket KK-WAVE0-S2-LIST-UNWRITTEN under an expectation waiver in FLOW.toml; the
+value {a} is owed (the match of r(X) at an unwritten list).
+The strict end. The step writes a, a constructor declared functional and injective, so the end turns on
+a() being one element: kk:t400-ctor-functional, kk:t397-functional-attribute-alone and
+kk:t493-injective-attribute-alone part it together (native/tools/countopen.ts, rule 1); under the
+decided defaults the end is {a}.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['''Lbla{}()''']

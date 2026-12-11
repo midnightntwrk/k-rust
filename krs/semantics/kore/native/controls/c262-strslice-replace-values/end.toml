@@ -41,6 +41,8 @@ occurrences replaced in place). The L2 leg leaves rpf and rpa unevaluated: the H
 registers no evaluator for STRING.replaceFirst or STRING.replaceAll (kore/src/Kore/Builtin/String.hs:
 423-439; booster builtins BOOL, INT, KEQUAL, LIST, MAP only), so on a hand-written text it claims no
 value, and a missing evaluator is no evidence (a8, 2026-11-28). The end stands.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

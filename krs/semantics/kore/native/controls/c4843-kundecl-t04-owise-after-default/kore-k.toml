@@ -24,6 +24,8 @@
 #   What this control tells. Read without owise's number, both rules at 50, f(x) would have the two
 #   successors r1 and r2, and the end would be {r1, r2}: the end {r1} is owise's 200 at work, as t04's
 #   a(3) steps to c(3) alone and not to b(3).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4843-kundecl-t04-owise-after-default.kore" }

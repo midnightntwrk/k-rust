@@ -39,8 +39,14 @@ What this control tells. c38-t424-ends-differ and the entry's own text hold N be
 policy picks priority-attribute; this control holds N above 200, where it picks priority-owise. A
 run that took priority-attribute here (the mutation t424-priority-attribute-taken) ends in
 {Lblc{}()}.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
+The strict block stated `defaults` beside its finals, the earlier shape (README.md, "A control's default-mode end"); STRICTSWEEP moves them to [default_end], where an open strict end names the entry of each parameter its default end rests on: rule-owise-beside-priority's entry kk:t424-rewrite-owise-beside-another-priority, whose readings part the end (the argument above finds that its readings give two ends), joins the open set, as ENDCHECK converted c118 and c187.
 '''
 
 [[end]]
-defaults = {rule-owise-beside-priority = "priority-owise"}
+open = ["kk:t424-rewrite-owise-beside-another-priority"]
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { rule-owise-beside-priority = "priority-owise" }

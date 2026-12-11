@@ -3405,21 +3405,19 @@ fn control_default_finals(control: &str) -> Vec<String> {
         .collect()
 }
 
-/// The finals a default-mode run of the native control `control` ends in, by `end.toml`: its
-/// `[[end]]`'s where the end is decided, else, where the end is open on a reading, the finals it
-/// states under the registry's decided defaults (`[default_end]`).
+/// The finals a default-mode run of the native control `control` ends in, by `end.toml`: the
+/// finals it states under the registry's decided defaults (`[default_end]`), beside an open strict
+/// end or an exact one they differ from (DEEPREVIEW Q23 (a), SCHEMA 2.3's EXACT_STRICT_DEFAULT),
+/// else its `[[end]]`'s, the strict end being the default-mode end as well.
 fn control_default_mode_finals(control: &str) -> Vec<String> {
     let end: toml::Table =
         fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
             .unwrap()
             .parse()
             .unwrap();
-    end["end"].as_array().unwrap()[0]
-        .get("finals")
-        .or_else(|| {
-            end.get("default_end")
-                .and_then(|default| default.get("finals"))
-        })
+    end.get("default_end")
+        .and_then(|default| default.get("finals"))
+        .or_else(|| end["end"].as_array().unwrap()[0].get("finals"))
         .unwrap_or_else(|| panic!("{control}: no finals a default-mode run ends in"))
         .as_array()
         .unwrap()
@@ -3683,9 +3681,10 @@ fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() 
     );
 }
 
-/// The finals end.toml states for `control` in `mode`: the one `[[end]]`'s where it states
-/// finals (both modes), else `[default_end]`'s in the default mode; `None` where the end is open
-/// in that mode.
+/// The finals end.toml states for `control` in `mode`: in the default mode `[default_end]`'s
+/// where it states one (beside an open strict end, or an exact one it differs from, DEEPREVIEW
+/// Q23 (a)), else the one `[[end]]`'s where it states finals; `None` where the end is open in
+/// that mode.
 fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
     let end: toml::Table =
         fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
@@ -3702,10 +3701,11 @@ fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
                 .collect()
         })
     };
-    finals(&end["end"].as_array().unwrap()[0]).or_else(|| match mode {
-        ReadingModeArg::Default => end.get("default_end").and_then(finals),
-        _ => None,
-    })
+    let strict = || finals(&end["end"].as_array().unwrap()[0]);
+    match mode {
+        ReadingModeArg::Default => end.get("default_end").and_then(finals).or_else(strict),
+        _ => strict(),
+    }
 }
 
 /// The entries end.toml's one `[[end]]` states `control`'s strict end open on (its `open`, a
@@ -4434,7 +4434,11 @@ fn final_term(final_: &Pattern) -> String {
 ///   sound, and coarser than `[default_end]`, since krust's matcher does not read that `ch(M)` is
 ///   one of `M`'s keys (pinned as it stands, so that reading it shows here).
 ///
-/// A strict run stops at rangemap-choice-which-key, the strict end being open on the row.
+/// A strict run stops at rangemap-choice-which-key. end.toml's strict end is no longer open on the
+/// row at c1415 (DEEPREVIEW Q23 (a), a8, 2026-12-11): every reading's models are models of the
+/// unnamed list, so the strict end is that list, `[default_end]`'s before; krust's strict run,
+/// frozen, still stops (lane STRICTFORM's report). The others stay open, on the row and on the
+/// count of the term a step writes (STRICTSWEEP's rule 1).
 ///
 /// Moved: c1415's, c2130's, c2131's and c2133's default runs answered `t(0)` or `p(0, 20)`, and
 /// c2182's `c(false)`, by krust's pick `least-first`, the least key, a value models of `rest`
@@ -4492,7 +4496,8 @@ fn t716_rangemap_choice_controls_keep_the_unnamed_choice() {
             other => panic!("{control} strict: {other:?}"),
         }
         assert!(
-            control_open_entries(control).contains(&"kk:t716-rangemap-choice-which-key".to_owned()),
+            control_open_entries(control).contains(&"kk:t716-rangemap-choice-which-key".to_owned())
+                || control_end_in(control, ReadingModeArg::Strict).as_ref() == Some(&expected),
             "{control}"
         );
     }

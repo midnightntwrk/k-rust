@@ -29,8 +29,7 @@ No other entry's reading is met under either hypothesis.
 '''
 
 [[end]]
-defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
-finals = []
+open = "kk:t03-applied-rule-blocks"
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#applied-blocks"]
@@ -39,3 +38,7 @@ finals = []
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ["Lbld{}()"]
+
+[default_end]
+finals = []
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}

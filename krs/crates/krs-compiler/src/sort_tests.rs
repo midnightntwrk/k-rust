@@ -116,7 +116,9 @@ fn trivial(
         GeneratedOperation::SortPredicate(DefinitionSortRef::Builtin(BuiltinSort::KSequence)) => {
             Some("`k::is!(K, ..)` is always true: every term has sort `K`".to_owned())
         }
-        GeneratedOperation::SortPredicate(_) => None,
+        GeneratedOperation::SortPredicate(_)
+        | GeneratedOperation::TokenToString(_)
+        | GeneratedOperation::TokenFromString(_) => None,
         GeneratedOperation::SortProjection(target) => {
             is_subsort(operand.sort(), target, parents).then(|| {
                 format!(

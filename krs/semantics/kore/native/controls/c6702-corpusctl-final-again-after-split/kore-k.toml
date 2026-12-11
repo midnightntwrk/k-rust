@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6702-corpusctl-final-again-after-split.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the sort SortS{}, the constants go, a, b, j, m, z, fin, c and d, each with
+#   constructor{}() and functional{}(); N and B Int's and Bool's domains by their sort hooks; from
+#   native/controls/c6404-residfix-branch-unwritable, p : (N) : B with function{}(), total{}() and
+#   functional{}() and its one-value axiom, and no equation. The rewrite axioms, none with a priority
+#   attribute (50) but the last: go => a, go => b, a => fin, b => j, b => m, b => z, j => fin,
+#   z => fin, r1 = \and(m, P) => c with P = \equals(p(3), true), and r2 = m => d of priority 200. The
+#   start is go.
+#   The symbols' facts. functional{}() states one value of each constant under
+#   kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}() makes the
+#   constants of SortS pairwise apart under kk:t396-ctor-attribute-alone's decided default
+#   constructors-unless-equated, no sentence equating them. p(3) is one element of B no sentence names
+#   (kk:t14-total-no-equation's shape, as at c6404 and native/controls/c1890-condreq-unnamed-literal):
+#   in each model P holds or does not, both kinds of model exist, and no sentence says which.
+#   The steps. Each rule whose left side holds the state applies (kk:t01-rule-applies) and rules of one
+#   priority do not block each other (kk:t04-rule-priority-owise): go steps to a and to b, a to fin, b to
+#   j, m and z, and j and z each to fin. At m, where P holds r1 applies and r2, of a larger number, is not
+#   tried: m steps to c; where P does not hold r1 does not apply and r2 does: m steps to d. No left side
+#   holds fin, c or d (each is apart from every left side's constant), so each is final where reached
+#   (kk:t06-final-configuration); go, a, b, j, m and z each step, so none is final.
+#   The end. In every model fin is reached (from a, from j and from z, the same element each time) and is
+#   final; c is reached and final exactly in the models where P holds, and d exactly in those where it
+#   does not. So under the defaults one list holds in every model: fin, c under P, and d under \not P
+#   (kk:t423-unstated-fact-conditional-end (5); ../SCHEMA.md 2.3, CONDNF). fin holds in every model and
+#   carries no condition; the two conditions are exclusive and exhaustive.
+#   The count (native/tools/countopen.ts, rule 1). kk:t400-ctor-functional's reader's test selects the
+#   constants a rewrite axiom's right side writes. Under the readings of
+#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional that state no at-most bound, fin may
+#   denote two elements and a step that writes it reaches one in one model and both in another, so no
+#   pattern list gives the finals in every model: the strict end is open on t397 and t400. Under the
+#   registry's decided defaults (functional-attribute-meaning = functional-axiom,
+#   constructor-term-value-count = one-value) the argument above holds, and its end is the
+#   [default_end] below.
+#   What this control tells (lane CORPUSCTL, CORPUSGAP's target (d), mutation
+#   setaudit-condnf-final-concat). The search reaches fin from a and explores it, a final under no
+#   condition, before its first split, at m; j or z, beside m in b's successors, is still queued then.
+#   At the first split kore.k keeps as seen only the states queued (condSeen: an explored term is not
+#   kept), so the queued j or z steps to fin again as a state under no condition, which is explored once
+#   more and reaches the final fin a second time (rule t423-condnf-final). kore.k adds it to the finals
+#   by |Set, which reads one fin. The concatenation the mutation restores is of two Sets holding one
+#   item, which has no value (kk:t35-set-concat-overlap): the mutant's run has no end where kore.k's has
+#   the list above. b's three successors put m between j and z, so whichever order the successors are
+#   queued in, one of j and z waits behind m.
+
+[inputs]
+DEF = { "$file" = "c6702-corpusctl-final-again-after-split.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6702-CORPUSCTL-FINAL-AGAIN-AFTER-SPLIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblfin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Equals`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

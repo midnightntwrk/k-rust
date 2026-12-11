@@ -43,8 +43,14 @@ stated (t710 (5)) and the finals e stand, as they do under one-step.
 So t396's and t710's points bear, and t400's does not (the finals e under one-step at either of its
 readings, above; no model under generated at either): the strict end is open on t396 and t710. In
 default mode (constructors-unless-equated, generated) the theory has no model: the [default_end] is
-nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement meets the non-empty
-carrier (kore.k section 3, rule t710-generated-no-base, before any step). Until FINFOLLOW2 the end
+nomodel({kk:t396-ctor-attribute-alone, kk:t710-ctor-terms-finite}). Both entries are named: the one
+route to it uses t396's no junk, which constructors-unless-equated states, and t710's generated
+reading of it, and neither gives the no model alone (t710 [ruling.kore] (3): finiteness is stated
+only by t396's reading "together with" t710's generated); t396's readings part that no junk
+(stated-laws-only states none), so t396 is named beside t710 in the default end, its reading
+recorded among the defaults, with the strict end open on it (../SCHEMA.md 2.3, the nomodel row, "as
+each entry named rules"; kk:t836-written-facts-no-denotation's naming line by role; K097, which
+corrects the earlier set {t710}). Until FINFOLLOW2 the end
 was the strict finals e, read under one-step.
 '''
 
@@ -52,13 +58,13 @@ was the strict finals e, read under one-step.
 open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 under = "default"
 evidence = "argued"

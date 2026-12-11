@@ -34,8 +34,4 @@ reduced modulo 2^N from the argument itself. Here they differ: the mutant c1-int
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortMInt{Sort8{}}}("44p8"))''']

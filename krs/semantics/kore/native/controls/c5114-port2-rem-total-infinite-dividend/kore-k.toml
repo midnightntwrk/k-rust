@@ -38,6 +38,8 @@
 #   token Infinity in its one spelling, [-]Infinity and the format's pNxM (Infinityp53x11 for the text's
 #   Infinity, no suffix being binary64, domains.md:1484-1490): the same element
 #   (t90-infinity-token-spellings-one), a printing change, not a value change.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5114-port2-rem-total-infinite-dividend.kore" }

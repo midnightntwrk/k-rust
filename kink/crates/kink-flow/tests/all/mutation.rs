@@ -1147,6 +1147,9 @@ fn every_reason_is_produced_or_listed_as_defensive() {
         // (a_generated_grammar_set_is_refused_in_a_krs_flow_and_on_an_id_collision).
         GrammarSetNotJudged,
         GrammarSetIdCollision,
+        // MUTADD: produced by tests/all/mutation_insert.rs.
+        InsertionRefused,
+        InsertionNotNew,
     ];
     let all = produced
         .iter()
@@ -1215,7 +1218,9 @@ fn every_reason_is_produced_or_listed_as_defensive() {
             | UnreadDeclaration
             | GrammarNotRun
             | GrammarSetNotJudged
-            | GrammarSetIdCollision => {}
+            | GrammarSetIdCollision
+            | InsertionRefused
+            | InsertionNotNew => {}
             // A front end's reason (CF-40): kink-flow never constructs it, so no test here
             // produces it and `ALL` does not list it.
             External { .. } => {}

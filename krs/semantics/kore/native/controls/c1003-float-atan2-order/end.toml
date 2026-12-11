@@ -37,10 +37,12 @@ datum it cannot compute, and the mutant answers KK-WAVE0-S2-FLOAT-POINT-UNREAD h
 measured): a ticket either way, no kill by meaning. Since FLOATSUP (2026-12-03) kore.k computes the
 rounded quarter turn at binary64, and this control kills it by value: the mutant answers {c(false)}
 (measured, scratch mutant m-fsup3-1 725e0eb8ab); c3937-floatnan3-atan2-quarter-turn-total kills it too.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t532-float-atan2"
+open = ["kk:t532-float-atan2"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"))']

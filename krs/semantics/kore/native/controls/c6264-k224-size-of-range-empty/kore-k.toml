@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6264-k224-size-of-range-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224 (DEEPREVIEW K224): LIST.size over a LIST.range cut to no item, at a list sort with no unit.
+#   The text: c6261's, with mk replaced by rg at (L, N, N) : L hooked LIST.range, function and not total.
+#   No symbol of the text is hooked LIST.unit or LIST.concat.
+#   The start is r(size(rg(el(k(0)), 1, 0))), and no rewrite axiom is written.
+#   The value. el(k(0)) is the list of the one item k(0). range(L, a, b) within the list is the list L
+#   without its first a and last b items (kk:t356-list-off-range [ruling.kore] (1); 1 + 0 <= 1, so the
+#   indices are within the list): the empty list. LIST.size is the number of its items
+#   (kk:t34-collection-values [ruling.kore] (3)): 0. The start denotes r(0) in every model.
+#   The end. The finals {r(0)}. unwritable(SortL{}, kk:t356-list-off-range (1)), kore.k's answer before
+#   K224, claims a value of L in the end, and there is none (OBLIGATIONS.md T3).
+#   What this control tells. Since K224 dec reads an unwritable end as the writer's unwritten ticket
+#   (kore.k section 12, decVal, readStop): kore.k answers KK-WAVE0-S2-LIST-UNWRITTEN under an expectation
+#   waiver in FLOW.toml; the value {r(0)} is owed (LIST.range's items read for LIST.size, as itemDec reads
+#   LIST.make's).
+
+[inputs]
+DEF = { "$file" = "c6264-k224-size-of-range-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6264-K224-SIZE-OF-RANGE-EMPTY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

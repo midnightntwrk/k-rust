@@ -28,6 +28,15 @@ its reading maximal-subparts dec has a value and go steps to a c-term. Both poin
 the strict end is open on both, as c751-kdbytes5-t541-decode-ill-formed's, and the default end {}
 follows from the registry's decided readings (rows decodebytes-ill-formed-input, no-value, and
 rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). Under the decided
+readings the rule's right side has no value, so the [default_end] {} holds no c term, and the count's
+readings leave it {}: an application at an argument with no value denotes nothing, whatever c's
+element count. The default end does not rest on functional-attribute-meaning or
+constructor-term-value-count, which leave its defaults. Under a reading named above at
+which the right side has a value, the step writes a c term into the final, and c's written
+one-value sentence fixes its count there too, so the count parts no end and is in no strict open set.
 '''
 
 [[end]]

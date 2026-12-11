@@ -149,7 +149,6 @@
 //! `[query]` section records each obligation, which only `query` reads.
 
 use crate::{
-    admit::admit_spec,
     clock::Kept,
     digest::ExecutionDigest,
     evidence::EndReader,
@@ -741,12 +740,26 @@ fn query_unnamed(
     } else {
         manifest
     };
-    let (mut record, admitted) = admit_spec(manifest);
+    let cache = cache_directory(manifest, options.cache.as_deref());
+    let mut admission_mismatches = Vec::new();
+    let (mut record, admitted) = crate::admit::admit_spec_cached(
+        manifest,
+        Some(crate::admit::AdmissionCache {
+            cache: &cache,
+            read_only: false,
+            verify: options.verify,
+        }),
+        crate::memo::MemoUse::On,
+        &mut admission_mismatches,
+    );
     let Some((spec, mut inputs)) = admitted else {
-        return (refused_document(&record), false);
+        let mut doc = refused_document(&record);
+        if !admission_mismatches.is_empty() {
+            doc["mismatches"] = json!(admission_mismatches);
+        }
+        return (doc, false);
     };
     let mut inputs = inputs.session(&spec);
-    let cache = cache_directory(manifest, options.cache.as_deref());
     let runner = match BaselineRunner::new(&spec, manifest) {
         Ok(runner) => runner,
         Err(e) => {
@@ -816,7 +829,8 @@ fn query_unnamed(
     let store = Store::new(&cache);
     let spec_digest = update.spec_digest;
     let execution = update.execution;
-    let mut mismatches = update.mismatches.clone();
+    let mut mismatches = admission_mismatches;
+    mismatches.extend(update.mismatches.iter().cloned());
     let mut accounting = json!({"from_cache": 0, "records_written": 0});
     let mut patterns = Vec::new();
     let mut rows = Vec::new();

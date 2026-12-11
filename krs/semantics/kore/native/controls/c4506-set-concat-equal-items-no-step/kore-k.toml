@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4506-set-concat-equal-items-no-step.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and KItem, plain, and T declared with hook{}("SET.Set"), its element symbol elem
@@ -32,8 +33,14 @@
 #     (kk:t06-final-configuration; ../SCHEMA.md 2.3): the end is {};
 #   - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule stands at S, so a is
 #     final: the end is {a}.
-#   kore.k computes t03's decided default (parameter rule-blocks-with-undefined-result, default
-#   applied-blocks), so the strict end is {}, done of the empty set, as at c119-kdefaults-t208-no-value.
+#   The two readings give {} and {a}, so t03's point parts the end, and the strict end, the end of the
+#   theory with no open point decided (../SCHEMA.md 2.3, "Which list an assignment gives"), is open on
+#   kk:t03-applied-rule-blocks alone. kore.k computes t03's decided default in every run (parameter
+#   rule-blocks-with-undefined-result, default applied-blocks; DEFAULTS.toml), so the [default_end] below
+#   is {}, done of the empty set, and the document is written from it, as at
+#   c181-tie-empty-beside-empty and c201-strslice-t174-chr-no-value. (BLINDRULE, 2026-12-12: the strict
+#   block stated {} under defaults before, the form of END_DEFAULTS, which reads as the default-mode end
+#   and not as the strict one; native/README.md, "A control's default-mode end".)
 #   What this control guards. The end is computed pointwise at a, and no rewrite axiom bears on whether the
 #   text has a model. A kore.k that read the rule's valueless right side as a constraint on f, and so
 #   answered no model or refused the text, would miss this end; so would one that gave the rule a step.

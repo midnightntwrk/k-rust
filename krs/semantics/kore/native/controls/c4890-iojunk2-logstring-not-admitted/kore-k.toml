@@ -28,6 +28,8 @@
 #   no settled entry states. A rule that re-chose lg's unnamed value within the generators' image, as
 #   NJCOUNT does for the hooks rule njcount-kept-hook keeps, would reach {d}; no such rule takes
 #   IO.logString now.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4890-iojunk2-logstring-not-admitted.kore" }

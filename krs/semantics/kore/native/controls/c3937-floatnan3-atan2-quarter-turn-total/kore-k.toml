@@ -38,6 +38,8 @@
 #   (the mutant t532-irrational-angle-rest-taken, owed with FLOATROUND's routing). Until FLOATROUND
 #   routes the quarter turn to nearest-even, kore.k reaches {c(at2(1.0, 0.0))} here, under an expectation
 #   waiver (FLOW.toml).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c3937-floatnan3-atan2-quarter-turn-total.kore" }

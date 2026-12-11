@@ -35,10 +35,12 @@ What this control tells. A rounding that takes a tie up writes "1.00195312" as "
 truncates agrees here and is told by no value of this control. A reader that drops the exponent's sign
 or a negative value's minus sign gives other strings. t472-input-precision-rest-taken and
 t472-exponent-digits-minimal-taken change it too, as at c2061.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t472-floatformat-mpfr-precision"
+open = ["kk:t472-floatformat-mpfr-precision"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("1.00195312E+00"), \dv{SortT{}}("-6.2500000000000000e-02"))']

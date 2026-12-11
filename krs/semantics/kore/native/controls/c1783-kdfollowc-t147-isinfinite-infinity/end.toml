@@ -50,6 +50,8 @@ the comparisons answer KK-WAVE0-S2-FLOAT-INFINITY, and the run with them. A read
 token's precision or exponent from another format, or compared it against the finite values of a
 format other than its own, would meet M of that format; the extended order still puts the tokens
 beyond it, so the end tells only the token order, not the format.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]

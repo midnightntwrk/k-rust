@@ -21,6 +21,8 @@
 #   t838-6-fraction-digit-optional-taken) adds c(s2j(P)); one that lets an exponent have no digit
 #   (t838-6-exponent-digit-optional-taken) adds c(s2j(X)); one that reads only a lowercase e loses
 #   c(s2j(V)).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c4175-kdjsonk-t838-fraction-exponent.kore" }

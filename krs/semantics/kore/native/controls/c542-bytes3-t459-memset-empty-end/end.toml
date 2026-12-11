@@ -31,10 +31,12 @@ What this control tells. Under no-value at this index the end is {} (t459-no-val
 differs from {c(258)}. Under rest mset(..) is a residual of unknown definedness, which b2i reads here,
 and t459-rest-taken answers a ticket (KK-WAVE0-S2-BYTES-ENUM); the value kill is at
 c4305-audit11-t459-memset-empty-end-stands, where c holds the residual as it is.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t459-memset-empty-off-range"
+open = ["kk:t459-memset-empty-off-range"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("258"))']

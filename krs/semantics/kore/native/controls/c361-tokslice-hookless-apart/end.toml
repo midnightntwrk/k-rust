@@ -25,5 +25,8 @@ one-element fact alone.
 '''
 
 [[end]]
-defaults = { hookless-token-literal = "distinct-elements" }
+open = "kk:t440-hookless-token-dv"
+
+[default_end]
 finals = ['''\dv{SortK{}}("k2")''']
+defaults = { hookless-token-literal = "distinct-elements" }

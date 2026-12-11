@@ -15,7 +15,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ast::{Definition, Module, Pattern, Sentence, Sort, Variable, VariableKind};
-use super::errata::{Declarations, matching_in, unit_no_confusion_under_sort_parameters};
+use super::errata::{
+    Declarations, expanded_axiom, matching_in, unit_no_confusion_under_sort_parameters,
+};
 use super::query::{attribute, sentence_attributes};
 use super::silence::Silence;
 
@@ -73,8 +75,19 @@ pub enum StatedFact {
 /// shared between F2's operands, a set variable, a symbol applied with sort arguments (F2,
 /// F3), or at sort arguments that name a sort variable the axiom does not declare (F1). Three
 /// equivalent spellings are not read either, a named limit of this reader: F2 written as
-/// `\implies(\and(f(X̄), g(Ȳ)), \bottom)`, an `\and` of more than two operands, a form inside
-/// `\forall`.
+/// `\implies(\and(f(X̄), g(Ȳ)), \bottom)`, an `\and` of more than two operands, F2 or F3
+/// inside `\forall`.
+///
+/// F1 is read under a prefix of `\forall` binders, `\forall X_i1. .. \forall X_ik. \exists V. ..`,
+/// where each binder is an element variable that is one of the application's arguments `Xi`
+/// (name and sort) and no two binders are one variable. An axiom holds in a model where it
+/// denotes the whole carrier at every valuation of its free variables (tex:769-786), and
+/// `\forall X. P`, which is `\not(\exists X. \not(P))` (tex:685), denotes the whole carrier at a
+/// valuation exactly where `P` does at every value of `X` (tex:737-741), so binding a free
+/// variable of the axiom by `\forall` states the same sentence; the text's own functional
+/// axiom is written so, "\forall x . \exists y . f(x) = y" (tex:960-964). A binder that is not one of the
+/// arguments (a variable the body does not hold, or `V` itself) is a variant this reader does not
+/// read.
 ///
 /// The sentence's attributes are not part of the match, with two exceptions. A sentence
 /// carrying `simplification{}()` is a claim, no sentence of the theory
@@ -118,6 +131,28 @@ pub fn passed_silence(declarations: &Declarations<'_>, sentence: &Sentence) -> O
     .then_some(Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS)
 }
 
+/// The fact a sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`] states, read as
+/// its aliases expand it: kk:t833-erratum-parametric-variant (settled) rules such a sentence, an
+/// axiom whose sort variables its pattern does not use, a fact of the text, its pattern read as
+/// written ((2), (3)), so its F2 or F3 form states the apartness or one way it writes. `None` for
+/// every other sentence. [`stated_fact`] does not read it, for the readers that still pass it
+/// (the backend's load, whose run answers unsupported there: DEEPREVIEW K035); the boundary
+/// checker reads it with this.
+#[must_use]
+pub fn variant_fact(declarations: &Declarations<'_>, sentence: &Sentence) -> Option<StatedFact> {
+    passed_silence(declarations, sentence)?;
+    let expanded = expanded_axiom(declarations, sentence);
+    let Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    } = expanded.as_ref().unwrap_or(sentence)
+    else {
+        return None;
+    };
+    form(declarations, parameters, pattern)
+}
+
 fn form(
     declarations: &Declarations<'_>,
     parameters: &[String],
@@ -125,38 +160,25 @@ fn form(
 ) -> Option<StatedFact> {
     match pattern {
         Pattern::Exists { variable, body, .. } => {
-            let Pattern::Equals { left, right, .. } = body.as_ref() else {
+            one_value_form(declarations, parameters, variable, body).map(|(fact, _)| fact)
+        }
+        Pattern::Forall { .. } => {
+            let mut binders = Vec::new();
+            let mut inner = pattern;
+            while let Pattern::Forall { variable, body, .. } = inner {
+                binders.push(variable.as_ref());
+                inner = body;
+            }
+            let Pattern::Exists { variable, body, .. } = inner else {
                 return None;
             };
-            let application = match (left.as_ref(), right.as_ref()) {
-                (Pattern::Variable(bound), application)
-                | (application, Pattern::Variable(bound))
-                    if bound == variable.as_ref() && bound.kind == VariableKind::Element =>
-                {
-                    application
-                }
-                _ => return None,
-            };
-            let VariableApplication {
-                symbol,
-                arguments: xs,
-                instance,
-            } = match plain_application(declarations, application) {
-                Some((symbol, arguments)) => VariableApplication {
-                    symbol,
-                    arguments,
-                    instance: None,
-                },
-                None => instance_application(declarations, parameters, application)?,
-            };
-            let mut seen = BTreeSet::from([variable.name.as_str()]);
-            all_new(&mut seen, &xs).then(|| match instance {
-                None => StatedFact::OneValue(symbol.to_owned()),
-                Some(sort_arguments) => StatedFact::OneValueAt {
-                    symbol: symbol.to_owned(),
-                    sort_arguments: sort_arguments.to_vec(),
-                },
-            })
+            let (fact, xs) = one_value_form(declarations, parameters, variable, body)?;
+            let mut seen = BTreeSet::new();
+            (binders
+                .iter()
+                .all(|binder| binder.kind == VariableKind::Element && xs.contains(binder))
+                && all_new(&mut seen, &binders))
+            .then_some(fact)
         }
         Pattern::Not { argument, .. } => {
             let [left, right] = two_conjuncts(argument)?;
@@ -192,6 +214,50 @@ fn form(
         }
         _ => None,
     }
+}
+
+/// Form F1's body, `\equals(V, f(X̄))` under the `\exists` binding `variable` (V), as
+/// [`form`] reads it: the fact, and the element variables `X̄` the application takes.
+fn one_value_form<'p>(
+    declarations: &Declarations<'_>,
+    parameters: &[String],
+    variable: &'p Variable,
+    body: &'p Pattern,
+) -> Option<(StatedFact, Vec<&'p Variable>)> {
+    let Pattern::Equals { left, right, .. } = body else {
+        return None;
+    };
+    let application = match (left.as_ref(), right.as_ref()) {
+        (Pattern::Variable(bound), application) | (application, Pattern::Variable(bound))
+            if bound == variable && bound.kind == VariableKind::Element =>
+        {
+            application
+        }
+        _ => return None,
+    };
+    let VariableApplication {
+        symbol,
+        arguments: xs,
+        instance,
+    } = match plain_application(declarations, application) {
+        Some((symbol, arguments)) => VariableApplication {
+            symbol,
+            arguments,
+            instance: None,
+        },
+        None => instance_application(declarations, parameters, application)?,
+    };
+    let mut seen = BTreeSet::from([variable.name.as_str()]);
+    all_new(&mut seen, &xs).then(|| {
+        let fact = match instance {
+            None => StatedFact::OneValue(symbol.to_owned()),
+            Some(sort_arguments) => StatedFact::OneValueAt {
+                symbol: symbol.to_owned(),
+                sort_arguments: sort_arguments.to_vec(),
+            },
+        };
+        (fact, xs)
+    })
 }
 
 /// The symbol `sentence` states one way of at every instance, when it is form F3 written at a
@@ -506,7 +572,7 @@ impl StatedFacts {
             .collect()
     }
 
-    fn record(&mut self, fact: StatedFact) {
+    pub(crate) fn record(&mut self, fact: StatedFact) {
         match fact {
             StatedFact::OneValue(symbol) => {
                 self.one_value.insert(symbol);

@@ -36,10 +36,6 @@ name = "2. variable bindings (kk:t418)"
 first_line = 586
 
 [[section]]
-name = "2b. a chain of no operand (kk:t691)"
-first_line = 643
-
-[[section]]
 name = "3. imports (kk:t415)"
 first_line = 676
 
@@ -102,6 +98,10 @@ first_line = 2242
 [[section]]
 name = "2a. set variables in a rule's sides (SETVARSLICE)"
 first_line = 2361
+
+[[section]]
+name = "2b. a right side's variable its left side lacks (N3S2)"
+first_line = 2524
 
 [[section]]
 name = "3. the facts the text writes"

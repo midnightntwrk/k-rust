@@ -54,7 +54,9 @@ const DEFINITION: &str = r#"
     hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
     hooked-symbol listSize{}(SortList{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
     hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.and")]
+    hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.andThen")]
     hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.or")]
+    hooked-symbol orElseBool{}(SortBool{}, SortBool{}) : SortBool{} [function{}(), total{}(), hook{}("BOOL.orElse")]
     symbol p{}(SortInt{}) : SortBool{} [function{}()]
     symbol q{}(SortInt{}) : SortBool{} [function{}()]
     symbol r{}(SortInt{}) : SortBool{} [function{}()]
@@ -1922,6 +1924,130 @@ fn hooked_collection_sizes_are_at_least_zero() {
             ]
         ));
     }
+}
+
+/// Nested disjunctive connectives (`orElseBool`, `orBool`, negated `andThenBool`/`andBool`, and
+/// nested `\or`) flatten recursively up to `DISJUNCT_CASES`, and each disjunctive branch expands
+/// its nested conjunctions (`with_conjunction_operands`), refuting 3-way `orElseBool` chains and
+/// DNF integer range guards solver-free while staying sound when a branch is satisfiable.
+#[test]
+fn nested_disjunctive_chains_and_dnf_range_guards_refute_soundly() {
+    let definition = definition();
+    let d = &definition;
+    let truth =
+        |text: &str| Predicate::Equals(term(d, text), term(d, r#"\dv{SortBool{}}("true")"#));
+    let falsity =
+        |text: &str| Predicate::Equals(term(d, text), term(d, r#"\dv{SortBool{}}("false")"#));
+    let c = "C:SortInt{}";
+    let ge = |v: &str, k: &str| format!("geInt{{}}({v}, {})", int(k));
+    let le = |v: &str, k: &str| format!("leInt{{}}({v}, {})", int(k));
+    let eq = |v: &str, k: &str| format!("eqInt{{}}({v}, {})", int(k));
+    let ne = |v: &str, k: &str| format!("neInt{{}}({v}, {})", int(k));
+    let and_then = |l: &str, r: &str| format!("andThenBool{{}}({l}, {r})");
+    let or_else = |l: &str, r: &str| format!("orElseBool{{}}({l}, {r})");
+    let not = |x: &str| format!("notBool{{}}({x})");
+
+    // 1. 3-way left-nested `orElseBool` chain disjoint from `48 <= C <= 57`:
+    //    `((C == 45 orElseBool C == 58) orElseBool C == 95)` vs `C >= 48 && C <= 57`.
+    let digit_range = truth(&and_then(&ge(c, "48"), &le(c, "57")));
+    let three_way_or_else = truth(&or_else(&or_else(&eq(c, "45"), &eq(c, "58")), &eq(c, "95")));
+    assert!(contradictory(d, &[digit_range.clone(), three_way_or_else]));
+
+    // Soundness check: when one of the 3 disjuncts lies inside `[48, 57]` (e.g. 50), must NOT
+    // refute.
+    let overlapping_three_way =
+        truth(&or_else(&or_else(&eq(c, "45"), &eq(c, "50")), &eq(c, "95")));
+    assert!(!contradictory(
+        d,
+        &[digit_range.clone(), overlapping_three_way]
+    ));
+
+    // 2. Negated 3-way `andThenBool` chain (De Morgan disjunction):
+    //    `notBool ((C =/= 45 andThenBool C =/= 58) andThenBool C =/= 95)` vs `48 <= C <= 57`.
+    let negated_three_way_and_then = truth(&not(&and_then(
+        &and_then(&ne(c, "45"), &ne(c, "58")),
+        &ne(c, "95"),
+    )));
+    assert!(contradictory(
+        d,
+        &[digit_range.clone(), negated_three_way_and_then]
+    ));
+    let false_three_way_and_then = falsity(&and_then(
+        &and_then(&ne(c, "45"), &ne(c, "58")),
+        &ne(c, "95"),
+    ));
+    assert!(contradictory(
+        d,
+        &[digit_range.clone(), false_three_way_and_then]
+    ));
+    // Satisfiable negative control for negated `andThenBool` (50 lies inside `[48, 57]`).
+    let overlapping_negated_and_then = truth(&not(&and_then(
+        &and_then(&ne(c, "45"), &ne(c, "50")),
+        &ne(c, "95"),
+    )));
+    assert!(!contradictory(
+        d,
+        &[digit_range.clone(), overlapping_negated_and_then]
+    ));
+
+    // 3. 3-way DNF integer range guards (exercises both deep flattening and per-branch
+    //    `with_conjunction_operands`):
+    //    `((48 <= C && C <= 57) || (65 <= C && C <= 90)) || (10 <= C && C <= 20)` vs `97 <= C <= 122`.
+    let dnf_ranges = truth(&or_else(
+        &or_else(
+            &and_then(&ge(c, "48"), &le(c, "57")),
+            &and_then(&ge(c, "65"), &le(c, "90")),
+        ),
+        &and_then(&ge(c, "10"), &le(c, "20")),
+    ));
+    let lower_alpha = truth(&and_then(&ge(c, "97"), &le(c, "122")));
+    assert!(contradictory(d, &[dnf_ranges.clone(), lower_alpha]));
+
+    // Overlapping DNF range (`[85, 100]` overlaps `[65, 90]`) must NOT refute.
+    let overlap_alpha = truth(&and_then(&ge(c, "85"), &le(c, "100")));
+    assert!(!contradictory(d, &[dnf_ranges, overlap_alpha]));
+
+    // 4. Nested ML `\or` (`Predicate::Or`) flattens recursively and refutes cleanly, while an
+    //    overlapping nested `\or` stays satisfiable and an empty `\or` refutes as `\bottom`.
+    let nested_ml_or = Predicate::Or(
+        vec![
+            Predicate::Or(vec![truth(&eq(c, "45")), truth(&eq(c, "58"))].into()),
+            truth(&eq(c, "95")),
+        ]
+        .into(),
+    );
+    assert!(contradictory(d, &[digit_range.clone(), nested_ml_or]));
+    let overlapping_ml_or = Predicate::Or(
+        vec![
+            Predicate::Or(vec![truth(&eq(c, "45")), truth(&eq(c, "50"))].into()),
+            truth(&eq(c, "95")),
+        ]
+        .into(),
+    );
+    assert!(!contradictory(d, &[digit_range.clone(), overlapping_ml_or]));
+    assert!(contradictory(d, &[digit_range, Predicate::Or(vec![].into())]));
+
+    // 5. Boundary & cap monotonicity: 16-way chain hits `DISJUNCT_CASES` (16) and refutes;
+    //    17-way chain exceeds `DISJUNCT_CASES` and fails closed without panicking; and a 2-way
+    //    outer disjunction `seventeen || (C == 50)` beside `\not(seventeen)` and `C >= 100`
+    //    still refutes on the 1-level pass without destroying `seventeen`.
+    let mut sixteen = eq(c, "0");
+    for k in 1..16 {
+        sixteen = or_else(&sixteen, &eq(c, &k.to_string()));
+    }
+    let seventeen = or_else(&sixteen, &eq(c, "16"));
+    let above = required(d, "geInt", c, &int("100"), true);
+    assert!(contradictory(d, &[above.clone(), truth(&sixteen)]));
+    assert!(!contradictory(d, &[above.clone(), truth(&seventeen)]));
+    let outer = truth(&or_else(&seventeen, &eq(c, "50")));
+    assert!(contradictory(
+        d,
+        &[
+            above,
+            Predicate::Not(std::sync::Arc::new(truth(&seventeen))),
+            outer,
+        ]
+    ));
 }
 
 /// V7: merging the operands of a negative equality into one class refutes satisfiable

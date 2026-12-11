@@ -2042,6 +2042,11 @@ fn recover_by_split(
             )
         })));
     }
+    if crate::stop::check_cancelled()
+        && let Err(stop) = crate::stop::check()
+    {
+        return Some(Err(stop));
+    }
     None
 }
 
@@ -2071,7 +2076,7 @@ fn recover_by_unification(
     ) {
         return Ok(recovered);
     }
-    match recover_general_unification(
+    let general = recover_general_unification(
         definition,
         rule,
         pattern,
@@ -2079,7 +2084,11 @@ fn recover_by_unification(
         &remainder,
         fresh_counter,
         context.one_state(),
-    ) {
+    );
+    if crate::stop::check_cancelled() {
+        crate::stop::check()?;
+    }
+    match general {
         GeneralUnificationRecovery::Unified {
             mut solutions,
             instance_head,

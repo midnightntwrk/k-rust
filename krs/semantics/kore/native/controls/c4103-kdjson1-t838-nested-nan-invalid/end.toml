@@ -28,6 +28,8 @@ What this control tells. A reader that checks only the top level of a text, taki
 a number inside an array or object (a lenient parser's extension, which RFC 8259 permits a parser and
 t475 (6) weighs as no evidence on json.md's domain), gives s2j(S) a value and ends {c(s2j(S)), d}, as
 does the mutation t475-string2json-every-string-valid-taken.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

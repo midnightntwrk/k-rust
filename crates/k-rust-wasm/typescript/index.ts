@@ -1815,7 +1815,7 @@ export interface SearchResult {
   readings?: ParameterReading[]
 }
 
-/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope), the conditions the pattern rests on. */
+/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope, or in the request's `readingMode`), the conditions the pattern rests on. */
 export interface SimplifyResult {
   state: Kore
   /** Every reading of an open parameter the simplification took; absent when none. */
@@ -1932,6 +1932,20 @@ export interface PatternOptions {
   state: Kore
   moduleName?: string
   schemaVersion?: number
+}
+
+/**
+ * The options of `simplify`: a pattern's, and the reading mode the simplification answers in.
+ * Absent, the simplification is a plain one, which opens no reading scope: a decision resting on
+ * a reading of an open parameter is withheld (left unevaluated), except where work in no scope is
+ * answered as a default-mode run (hook-at-declared-sort), whose readings `readings` lists. Named,
+ * it is a request in that mode, as `krust kore simplify` answers one: `default` takes a decided
+ * parameter's default where a step depends on one and lists every reading taken, the definition's
+ * load readings included; where it takes no reading of a parameter a step depends on (`strict`,
+ * or an undecided parameter), `simplify` throws naming that open point.
+ */
+export interface SimplifyOptions extends PatternOptions {
+  readingMode?: ReadingMode
 }
 
 export interface ImplicationOptions {
@@ -3016,7 +3030,7 @@ export class Backend {
     ) as PathPatternSearchResult
   }
 
-  simplify(options: PatternOptions): SimplifyResult {
+  simplify(options: SimplifyOptions): SimplifyResult {
     return JSON.parse(this.#wasm.simplify(JSON.stringify(options))) as SimplifyResult
   }
 

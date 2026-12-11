@@ -34,6 +34,8 @@
 #   alone, so c("") may denote two elements, and no pattern list gives the finals in every model; t400
 #   joins the open set. Under the registry's decided readings (rows substr-empty-range-inside,
 #   empty-range; constructor-term-value-count, one-value) the default end is {c("")}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5700-n1c-t171-substr-empty-inside.kore" }

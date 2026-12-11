@@ -32,6 +32,8 @@
 #   and -2^-149 for L and -L (and 2^53 + 2 for c322's 2^53 + 1);
 #   a reader that builds the zero of a midway literal without its written sign (mutation
 #   t90-midway-zero-sign-dropped) writes 0.0f for -L.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c2520-floatzero-t90-midway-even.kore" }

@@ -26,8 +26,4 @@ nomodel(kk:t836-written-facts-no-denotation), at a text with a model whose end i
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ["Lblq{}()"]
-defaults = { constructor-term-value-count = "one-value" }

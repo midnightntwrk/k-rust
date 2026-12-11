@@ -1455,10 +1455,19 @@ fn judge(
 /// value is the document's `waivers`, one per waiver, `{check: "view", implementation, program,
 /// view, cites, reason, ticket, outcome, verdict}` (`verdict` null where the row has no entry of the
 /// view).
-pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
+pub(super) fn with_waivers(
+    selected: &[&ImplementationSection],
+    rows: &mut [Value],
+    selected_programs: Option<&BTreeSet<&str>>,
+) -> Vec<Value> {
     let mut waivers = Vec::new();
     for implementation in selected {
         for difference in &implementation.differences {
+            if let Some(programs) = selected_programs
+                && !programs.contains(difference.program.as_str())
+            {
+                continue;
+            }
             let row = rows.iter_mut().find(|row| {
                 row["implementation"] == implementation.name.as_str()
                     && row["program"] == difference.program.as_str()
@@ -1507,10 +1516,19 @@ pub(super) fn with_waivers(selected: &[&ImplementationSection], rows: &mut [Valu
 /// waiver, `{check, program, apart, cites, reason, ticket, outcome, verdict, classes}`, `verdict`
 /// and `classes` (each class's subjects) null where the check has no row on the program (outside
 /// the projection's domain), which is no evidence either way (`not-waived`).
-pub(super) fn check_waivers(checks: &[&CheckSection], checked: &[Value]) -> Vec<Value> {
+pub(super) fn check_waivers(
+    checks: &[&CheckSection],
+    checked: &[Value],
+    selected_programs: Option<&BTreeSet<&str>>,
+) -> Vec<Value> {
     let mut waivers = Vec::new();
     for check in checks {
         for waiver in &check.waivers {
+            if let Some(programs) = selected_programs
+                && !programs.contains(waiver.program.as_str())
+            {
+                continue;
+            }
             let row = checked.iter().find(|row| {
                 row["check"] == check.name.as_str() && row["program"] == waiver.program.as_str()
             });
@@ -1622,6 +1640,7 @@ pub fn check_rows(document: &Value) -> Vec<Value> {
             json!({
                 "check": row["check"],
                 "program": row["program"],
+                "required": row["required"] == true,
                 "verdict": if row["verdict"] == WaiverOutcome::Waived.as_str() {
                     json!("does-not-hold")
                 } else {
@@ -1730,7 +1749,9 @@ pub(super) fn kept_checks(
                 .map(Value::Array)
                 .collect::<Vec<_>>();
             if restricted == live["classes"].as_array().cloned().unwrap_or_default() {
-                kept.clone()
+                let mut kept = kept.clone();
+                kept["required"] = live["required"].clone();
+                kept
             } else {
                 live
             }
@@ -1740,8 +1761,8 @@ pub(super) fn kept_checks(
 
 /// Each check row a run gives (`document`, after [`super::keep`]) that differs from the one
 /// `recorded` holds, or that it does not hold: `{check, program, recorded, now}`, each side
-/// `{verdict, classes, incomplete, reason}` (`recorded` null for a row the section does not
-/// hold), in the document's order. The lock's `check_changes`, which `--locked --only`
+/// `{required, verdict, classes, incomplete, reason}` (`recorded` null for a row the section does
+/// not hold), in the document's order. The lock's `check_changes`, which `--locked --only`
 /// (comparing the rows it selected, not the whole section) decides by: a check is evaluated only
 /// where all its implementation subjects are selected, so every live row is one it selected.
 #[must_use]
@@ -1749,6 +1770,7 @@ pub fn check_changes(recorded: Option<&toml::Table>, document: &Value) -> Vec<Va
     let recorded = recorded_checks(recorded);
     let compared = |row: &Value| {
         json!({
+            "required": row["required"],
             "verdict": row["verdict"],
             "classes": row["classes"],
             "incomplete": row["incomplete"],
@@ -1829,12 +1851,27 @@ pub fn check_change_lines(path: &str, lock: &Value) -> Vec<String> {
             .into_iter()
             .flatten()
             .map(|change| {
+                let show_required = change["recorded"].is_object()
+                    && change["recorded"]["required"] != change["now"]["required"];
+                let suffix = |side: &Value| {
+                    if !show_required || !side.is_object() {
+                        ""
+                    } else {
+                        match side["required"].as_bool() {
+                            Some(true) => " (required)",
+                            Some(false) => " (report-only)",
+                            None => " (required unset)",
+                        }
+                    }
+                };
                 format!(
-                    "{path}: {} {}: check recorded {}, now {}",
+                    "{path}: {} {}: check recorded {}{}, now {}{}",
                     change["check"].as_str().unwrap_or("?"),
                     change["program"].as_str().unwrap_or("?"),
                     determination_text(&change["recorded"]),
-                    determination_text(&change["now"])
+                    suffix(&change["recorded"]),
+                    determination_text(&change["now"]),
+                    suffix(&change["now"]),
                 )
             }),
     );

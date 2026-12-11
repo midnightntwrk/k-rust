@@ -34,6 +34,8 @@
 #   its column reject-large-count) gives the application no value and go no successor under t03's
 #   applied-blocks, {}; one that leaves it a residual, as the dropped row's rest did, gives
 #   {c(rep("a", "a", "b", 2^64))}. Neither is {c("b")}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1305-depart-t534-replace-large-count.kore" }

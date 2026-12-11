@@ -427,6 +427,10 @@ impl Search<'_, '_> {
         // The killer the row names, once a call or the records give it (its status decides
         // whether it is one).
         let mut killer = None;
+        // Programs already executed live in Tier 2 (preferred killers) that did not kill: kept
+        // out of the canonical call's `live_order` so they are never run twice, and folded into
+        // Step 5 alongside any subsequent canonical call.
+        let mut tried_live = BTreeSet::<usize>::new();
         // Tier 2: each preferred killer (`--try` hint first, then lock's recorded killer) that
         // is a program of O with no valid record, alone in order, stopping at the first kill
         // (live or already cached in `cached_kills`) or mutant-scope failure.
@@ -436,7 +440,7 @@ impl Search<'_, '_> {
                 source = SOURCE_OUTCOME_CACHE;
                 break;
             }
-            if known(k) {
+            if known(k) || tried_live.contains(&k) {
                 continue;
             }
             if pruned_set.contains(&k) {
@@ -463,6 +467,7 @@ impl Search<'_, '_> {
                 (wall_ms, Ok(live)) => {
                     let status = live.mutant.report.status;
                     let mutant_failed = live.mutant.plan.mutant_failure.is_some();
+                    tried_live.insert(k);
                     calls.push((vec![k], json!(status_name(status)), wall_ms));
                     self.set_witnesses(&mut row, &order, &live, &mut witness);
                     if search_order.is_none() {
@@ -503,16 +508,17 @@ impl Search<'_, '_> {
                 .last()
                 .is_none_or(|(_, run, ..)| run.plan.mutant_failure.is_none())
         {
-            // The canonical call: every program of O with no valid record (the recorded killer
-            // included), cut before the first cached kill in C when C is known (a saving only:
-            // the killer is the earlier in C of the call's first kill and that cached kill).
+            // The canonical call: every program of O with no valid record (and not already
+            // executed live in Tier 2), cut before the first cached kill in C when C is known (a
+            // saving only: the killer is the earlier in C of the call's first kill and that cached
+            // kill).
             let first_cached = search_order
                 .as_ref()
                 .and_then(|c| c.iter().position(|p| cached_kills.contains(p)));
             let live_order = order
                 .iter()
                 .copied()
-                .filter(|c| !known(*c) && !pruned_set.contains(c))
+                .filter(|c| !known(*c) && !pruned_set.contains(c) && !tried_live.contains(c))
                 .filter(|c| match (&search_order, first_cached) {
                     (Some(search), Some(cut)) => search[..cut].contains(c),
                     _ => true,
@@ -597,16 +603,43 @@ impl Search<'_, '_> {
                 }
             }
         }
-        // Step 5: the status of the assembled plan.
-        let last_ref = runs.last();
+        // Step 5: the status of the assembled plan. Since Tier 2's non-killing programs are
+        // excluded from the canonical call's `live_order`, merge all live runs (when the last run
+        // did not hit a mutant-scope failure) so every live test outcome (including Tier 2
+        // timeouts, unknowns, or errors) enters the folded report.
+        let last_failure = runs.last().and_then(|(_, run, ..)| run.plan.mutant_failure);
+        let merged_live: Option<(Vec<usize>, MutantPlan)> = match runs.last() {
+            None => None,
+            Some((last_order, last, ..)) if last_failure.is_some() || runs.len() == 1 => {
+                Some((last_order.clone(), last.plan.clone()))
+            }
+            Some((_, last, ..)) => {
+                let mut plan = last.plan.clone();
+                plan.tests = runs
+                    .iter()
+                    .flat_map(|(_, run, ..)| run.plan.tests.iter().cloned())
+                    .collect();
+                plan.inconsistent_pairs = runs
+                    .iter()
+                    .flat_map(|(_, run, ..)| run.plan.inconsistent_pairs.iter().cloned())
+                    .collect();
+                let combined_order = runs
+                    .iter()
+                    .flat_map(|(run_order, ..)| run_order.iter().copied())
+                    .collect::<Vec<_>>();
+                Some((combined_order, plan))
+            }
+        };
         let report = match self.assemble_with_pruned(
             &agree,
             &pruned_list,
-            last_ref.map(|(last_order, last, ..)| (last_order.as_slice(), &last.plan)),
+            merged_live
+                .as_ref()
+                .map(|(live_order, plan)| (live_order.as_slice(), plan)),
         ) {
             Ok(report) => report,
             Err(failure) => {
-                let last_order = last_ref.map_or(&[][..], |(o, ..)| o.as_slice());
+                let live_order = merged_live.as_ref().map_or(&[][..], |(o, _)| o.as_slice());
                 let error = CorpusError {
                     reason: "outcome-conflict".into(),
                     detail: format!(
@@ -617,14 +650,13 @@ impl Search<'_, '_> {
                             .iter()
                             .map(|(c, _)| self.candidates[*c].id)
                             .collect::<Vec<_>>(),
-                        self.ids(last_order),
+                        self.ids(live_order),
                         self.spelling.command(Verb::Run)
                     ),
                 };
                 return Some(self.corpus_error(row, error, &calls, executed));
             }
         };
-        let last_failure = runs.last().and_then(|(_, run, ..)| run.plan.mutant_failure);
         // The waived phase, once no counting program killed a mutant that ran
         // ([`Search::waived_kill`]): the fold is the counting programs' plan then the waived
         // programs' tests whose difference the ruling refutes too.
@@ -638,11 +670,11 @@ impl Search<'_, '_> {
             None
         };
         let report = match waived.as_ref().filter(|phase| phase.folds()) {
-            Some(phase) => match runs.last() {
-                Some((last_order, last, ..)) => {
-                    let mut plan = last.plan.clone();
+            Some(phase) => match merged_live.as_ref() {
+                Some((live_order, live_plan)) => {
+                    let mut plan = live_plan.clone();
                     plan.tests.extend(phase.plan.tests.iter().cloned());
-                    let order = last_order
+                    let order = live_order
                         .iter()
                         .chain(&phase.kept)
                         .copied()

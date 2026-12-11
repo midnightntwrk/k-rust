@@ -29,8 +29,12 @@ successor (kk:t03-applied-rule-blocks (2)).
 The strict end. go's successors are c(s2j(V)) and d (kk:t02-step-successors), each a constructor term
 no left side matches, final (kk:t06-final-configuration). The end is {c(s2j(V)), d}, settled.
 What this control tells. A reader that sets String2JSON aside in a subsort-only text (the mutation
-t803-string2json-subsort-only-aside-taken) answers the ticket KK-WAVE0-S2-JSON-ARG, which is no kill
-by value (READINGS-BASELINE.toml [code_mutant]); a reader that ignores the domain gives s2j(T) a value.
+t803-string2json-subsort-only-aside-taken) answers the ticket KK-WAVE0-S2-JSON-ARG, no kill
+by value (READINGS-BASELINE.toml [code_mutant]), but since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a
+kill, and this control is owed (OWED.toml), so it kills the mutant where its baseline gives this end
+(not run since Q30; DEEPREVIEW K079); a reader that ignores the domain gives s2j(T) a value.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below, which states the finals the strict block stated before, verbatim; the default end does not move.
 '''
 
 [[end]]

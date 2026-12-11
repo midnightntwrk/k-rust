@@ -82,8 +82,4 @@ application is an element the interpretation gives or none, does a reader that g
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
 finals = ['''Lblc{}(Lblj2s{}(LblJSONnull{}()), Lblj2s{}(LblJSONList{}(LblJSONs{}(inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")), LblJSONs{}(inj{SortString{}, SortJSON{}}(\dv{SortString{}}("a")), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}())))), Lblj2s{}(LblJSONObject{}(LblJSONs{}(LblJSONEntry{}(inj{SortString{}, SortJSONKey{}}(\dv{SortString{}}("k")), inj{SortBool{}, SortJSON{}}(\dv{SortBool{}}("true"))), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()))))''']

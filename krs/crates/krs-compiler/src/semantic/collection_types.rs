@@ -1735,7 +1735,9 @@ impl<'a> Walker<'a> {
                     }
                 }
             }
-            DescriptorApplicationRef::Ml(_) | DescriptorApplicationRef::Operator(_) => {
+            DescriptorApplicationRef::Ml(_)
+            | DescriptorApplicationRef::Operator(_)
+            | DescriptorApplicationRef::Token(_) => {
                 for value in values {
                     self.walk(value, None, subject)?;
                 }
@@ -2706,6 +2708,7 @@ pub(super) fn application_spelling(application: &DescriptorApplicationRef) -> St
         DescriptorApplicationRef::Map(operation) => marker(operation.facade_marker()),
         DescriptorApplicationRef::List(operation) => marker(operation.facade_marker()),
         DescriptorApplicationRef::Set(operation) => marker(operation.facade_marker()),
+        DescriptorApplicationRef::Token(operation) => marker(operation.facade_marker()),
         DescriptorApplicationRef::Builtin(operation) => operation.to_string(),
         DescriptorApplicationRef::Operator(operator) => return operator_spelling(*operator),
         DescriptorApplicationRef::CollectionMethod(method) => {

@@ -29,8 +29,4 @@ the text's {k(5)}.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lblk{}(\dv{SortN{}}("5"))']

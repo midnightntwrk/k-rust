@@ -18,9 +18,10 @@
 #   and b2i with hook{}("BYTES.bytes2int") at (B, E, G) : N, both function and total (domains.md:2082,
 #   2083); the one-value axioms of go, of every c-term and of the four constants; the apart axiom
 #   \not(\and(go, c(X0, .., X15))); and the rewrite axiom go => c(..) of sixteen applications of b2i, the
-#   points of kk:t721-bytes2int-nonempty in the entry's order, each Bytes built by i2b. No sort or symbol
-#   name is read; the four constants are read by their symbol attribute (HOOK-PLAN.md 6.2 (c),
-#   BYTESSLICE's interim reading).
+#   points of kk:t721-bytes2int-nonempty in the entry's order, each Bytes built by i2b. No sort name is
+#   read; the four constants are read by their ids (kk:t790-hook-constant-recognition's decided by-id),
+#   and their symbol attributes name the same constants, so the end does not rest on which of the two
+#   marks names the constant.
 #   The Bytes. Each Bytes of t721's points is built by Int2Bytes, a choice of this control and not a
 #   necessity: kk:t405-hook-attribute (12) states a Bytes \dv's value since its re-read of 2026-11-30, one
 #   byte per decoded code point, and kore.k reads such a \dv since G11 (rule t405-bytes-dv-read).
@@ -68,6 +69,16 @@
 #   whatever their count they are of the same three points, so they add no other. The count is asked at the end, where the
 #   c-term is final (C1); i2b's and b2i's values are the hooks' and need none. No other unsettled entry
 #   bears.
+#   The hook at a plain sort (K099, DEEPREVIEW V-R042a-1). The text declares BYTES.int2bytes and BYTES.bytes2int with their order or sign argument at the plain sorts SortE{} and SortG{}, not the sorts
+#   Endianness and Signedness at which K's text states the hook: kk:t798-hookless-library-sort-recognition [ruling.kore] (4) makes that
+#   signature kk:t207-hook-result-sort (7)'s point. The symbol has one value at each argument (a written one-value
+#   sentence, or its function{}() and total{}() attributes, or functional{}()), so under t207's
+#   rest each application is one element of the declared sort that no sentence names, and under its
+#   decided hook-carries the hook's operation names it. The [default_end] writes that value, so it rests
+#   on hook-carries, and its defaults name hook-at-declared-sort. t207 does not join the strict open set:
+#   it only names that value and parts no end (../SCHEMA.md 2.3, "Naming alone parts
+#   nothing"; Q23 (a)).
+#   Exact strict end (Q23SWEEP2, a8 2026-12-12). c's count is fixed by its written one-value sentence (T400-END reversed, a8 2026-12-12), so kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone part no end here. As argued above, the hook's symbol has one value at each argument, unnamed under kk:t207-hook-result-sort's rest and named under its decided hook-carries, so kk:t207-hook-result-sort parts no end (../SCHEMA.md 2.3, "Naming alone parts nothing"): the list that holds the applications as the step writes them holds in every model of every reading. The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it states the end under the decided readings, which name the values (EXACT_STRICT_DEFAULT); it no longer names functional-attribute-meaning or constructor-term-value-count, on which it does not rest. What the paragraphs above say of an open strict end is superseded.
 
 [inputs]
 DEF = { "$file" = "c873-cases2-t721-bytes2int-nonempty.kore" }

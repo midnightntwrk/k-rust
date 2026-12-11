@@ -37,6 +37,12 @@ class under its decided converted (rule t834-json2string-object-non-entry-conver
 What this control tells. A reader that reads { 1 } as having no JSON2String value (t834's syntax,
 the mutation t834-syntax-taken) gives {} under applied-blocks; one that names a string for it (the object without its item, or the
 array [ 1 ]) names a String no sentence names.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+The [default_end]'s defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). Under
+converted, j2s({ 1 }) has a value, so go's rule has a right side with a value and t03's point is not
+met: the default end does not rest on rule-blocks-with-undefined-result, which leaves its defaults.
+t03 stays in the strict open set, since it parts the end under syntax.
 '''
 
 [[end]]
@@ -46,4 +52,4 @@ open = ["kk:t03-applied-rule-blocks", "kk:t834-json2string-object-non-entry"]
 finals = [
   '''Lblc{}(Lblj2s{}(LblJSONObject{}(LblJSONs{}(inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()))))''',
 ]
-defaults = { json2string-object-non-entry = "converted", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { json2string-object-non-entry = "converted" }

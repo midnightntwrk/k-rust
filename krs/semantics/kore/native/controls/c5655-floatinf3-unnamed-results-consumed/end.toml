@@ -36,10 +36,12 @@ residual of unknown definedness answers d under that application's \ceil, apart 
 t849-indeterminate-rest-taken (unnamed-or-none at indeterminate) and t145-infinity-pair-rest-taken (t145's
 rest at an infinity pair), which c5649, c5651 and c5134 cannot tell from the default, their ends holding
 the application itself (whose definedness the pattern already carries).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand", "kk:t145-float-arith-two-formats", "kk:t03-applied-rule-blocks"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t145-float-arith-two-formats", "kk:t849-float-arith-infinite-operand"]
 
 [default_end]
 finals = ['Lbld{}()']

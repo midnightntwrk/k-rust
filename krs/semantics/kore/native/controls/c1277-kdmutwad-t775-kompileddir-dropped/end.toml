@@ -54,8 +54,8 @@ the registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t775-kreflection-world", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t775-kreflection-world", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblkd{}()))']
-defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { kreflection-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

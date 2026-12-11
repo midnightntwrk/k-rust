@@ -72,8 +72,8 @@ end taken under one-value.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))']
-defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

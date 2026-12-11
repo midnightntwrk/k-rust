@@ -55,10 +55,6 @@ change, not a value change.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("NaNp53x11"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("1.0"))))',
   '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblfloor{}(\dv{SortF{}}("NaNp53x11"))), Lblc{}(\dv{SortF{}}("1.0")))))',

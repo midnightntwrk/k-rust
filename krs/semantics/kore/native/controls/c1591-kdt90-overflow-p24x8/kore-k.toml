@@ -28,6 +28,8 @@
 #   What this control tells. The reading rest (mutation t90-out-of-range-literal-rest-taken) answers
 #   KK-WAVE0-S2-FLOAT-RANGE; LLVM's finite value outside the format (mutation
 #   t90-out-of-range-finite-outside-format-taken) tells 2^128 from 10^39, {d(2^128 at p24x8)}.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1591-kdt90-overflow-p24x8.kore" }

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c6451-n3zero2-overload-form-other-symbol (README.md,
+# "Controls"; N3ZERO2, V-N3ZERO-GATE's ovlEqAxiom clause): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6312-N3ZERO2-OVERLOAD-FORM-OTHER-SYMBOL"
+argument = '''
+The text: c2136-t332fix-q-at-unnamed-int's (kk:t332-ovl-fun-lhs-int's narrow case with a total g at
+() : Int that no equation names, its one-value fact written; the rewrite axioms (1) run(dblExp(V)) =>
+done(0) and (2) run(W) => done(1) with owise{}(); start T = run(inj{Int, Exp}(g()))), with a total
+function w at (Int) : Exp, its one-value fact written, the axiom dblExp(w(K0)) = w(dblInt(K0)), the
+overload axiom's form at w in place of inj{Int, Exp}, and w's equation w(0) = inj{Int, Exp}(g()).
+The step. dblInt(0) = 2 *Int 0 = 0 by dblInt's equation (kk:t11-eq-applies; kk:t237-hook-eq-owed), so the
+axiom at K0 = 0 states dblExp(w(0)) = w(0), and w's equation states w(0) = inj(g()): so
+dblExp(w(0)) = inj(g()) in every model, and T = run(dblExp(w(0))) is within \exists V. run(dblExp(V)).
+No reading of kk:t332-ovl-fun-lhs-int enters: the witness is w(0), whatever Exp holds. (1) applies at T
+in every model (kk:t02-step-successors; (2) is tried only where (1) does not, kk:t04-rule-priority-owise),
+and T steps to done(0), apart from every run-term (the written \not of done and run), so it is final
+(kk:t06-final-configuration). The text has a model: g() = 0 and w(k) = inj(0) at every k, Exp the
+injected integers. The fact is decided, so no split is the end (kk:t423-unstated-fact-conditional-end
+(6)(ii)): the end is the bare finals [done(0)].
+What kore.k answers. The match of run(dblExp(V)) against T is the general rule's (inj(g()) is no injected
+literal), and section 5b's hook gate keeps the ticket on dblInt's equation (route (b)): (b') sets it aside
+only where every read sentence applying dblInt is its equation, an instance of the overload axiom at the
+record's own injection and sorts, or a one-value sentence (rule [n3zero2-ovl-axiom-instance]), and the
+axiom at w is none. A reader that took the form at w as an instance (the mutation
+n3zero2-ovl-axiom-any-symbol) splits on g()'s evenness, a fact the text decides. The ticket is sound
+(an expectation waiver in FLOW.toml); the boundary leaves the program unjudged (native/BOUNDARY.toml:
+an evaluated fact unstated, dblExp against inj), so it is not owed.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults the argument above holds, and its end is the [default_end] below.
+'''
+
+[[end]]
+finals = ['Lbldone{}(\dv{SortInt{}}("0"))']

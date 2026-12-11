@@ -45,6 +45,8 @@
 #   t848-nan-no-value-taken each give go no successor, {}; t848-log-infinity-rest-taken gives d under
 #   \ceil(lg(Infinity)). Each is another end. The end holds no application, so a residual of unknown
 #   definedness is told from the default (the c5655 pattern).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c5668-n1b-special-operand-rows-consumed.kore" }

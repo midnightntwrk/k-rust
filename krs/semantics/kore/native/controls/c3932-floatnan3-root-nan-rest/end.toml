@@ -32,8 +32,8 @@ NaN at N <= 0, killed at c5667-n1b-declaration-silences-consumed.
 '''
 
 [[end]]
-open = ["kk:t844-float-root-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t844-float-root-special-operands", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lbld{}()']
-defaults = { float-root-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }
+defaults = { float-root-nan-operand = "nan-propagates" }

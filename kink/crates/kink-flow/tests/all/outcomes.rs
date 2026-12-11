@@ -134,6 +134,7 @@ fn search_mode(manifest: &Path, mutations: &Path, only: &[&str], mode: RunMode) 
             programs_from: None,
             try_killers: Vec::new(),
             poll_floor: None,
+            candidates: None,
             jobs: None,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
@@ -2347,10 +2348,11 @@ endmodule
             status_only(&document),
             vec![("add-swaps-operands".into(), "survived".into())]
         );
-        // `sub` never reaches the add rule: agreement pruning proves it agrees with no run.
+        // `add` was already executed live in Tier 2 (and did not kill), so the canonical call
+        // skips it instead of running it twice; `sub` never reaches the add rule (pruned).
         assert_eq!(
             calls(&document, "add-swaps-operands"),
-            vec![strings(&["add"]), strings(&["add", "nested", "inline"])]
+            vec![strings(&["add"]), strings(&["nested", "inline"])]
         );
         assert_eq!(
             executed(&document, "add-swaps-operands"),

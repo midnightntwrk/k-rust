@@ -37,10 +37,12 @@ above and 2^-2098 below. A reader that cuts the literal's decimal exponent at 10
 format's own (FLOATFMT-K: fClassL).
 kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
 ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
 '''
 
 [[end]]
-open = "kk:t728-float-exponent"
+open = ["kk:t728-float-exponent"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("1328"), \dv{SortN{}}("-1333"))']

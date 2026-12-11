@@ -3615,6 +3615,41 @@ impl<'i> Lift<'i> {
                         base,
                     );
                 }
+                if arguments.len() == 1 {
+                    if name == krs_ir::TokenOperation::ToString.spec().id_k_label {
+                        return self.generated(
+                            GeneratedOperation::TokenToString(SemanticSortRef::Builtin(
+                                krs_ir::BuiltinSort::Id,
+                            )),
+                            &arguments[0],
+                            guide,
+                            position,
+                            base,
+                        );
+                    }
+                    if name == krs_ir::TokenOperation::FromString.spec().id_k_label {
+                        return self.generated(
+                            GeneratedOperation::TokenFromString(SemanticSortRef::Builtin(
+                                krs_ir::BuiltinSort::Id,
+                            )),
+                            &arguments[0],
+                            guide,
+                            position,
+                            base,
+                        );
+                    }
+                    if let Some((operation, sort)) = self.index.token_conversion(name) {
+                        let generated = match operation {
+                            krs_ir::TokenOperation::ToString => {
+                                GeneratedOperation::TokenToString(sort.clone())
+                            }
+                            krs_ir::TokenOperation::FromString => {
+                                GeneratedOperation::TokenFromString(sort.clone())
+                            }
+                        };
+                        return self.generated(generated, &arguments[0], guide, position, base);
+                    }
+                }
                 if let Some(operation) = BuiltinOperation::ALL.into_iter().find(|operation| {
                     operation.spec().k_label == name
                         && operation.spec().argument_sorts.len() == arguments.len()
@@ -3852,9 +3887,15 @@ impl<'i> Lift<'i> {
         base: &NodeOrigin,
     ) -> Result<SemanticTerm, LiftRefusal> {
         if position != Position::Value {
-            return Err(LiftRefusal::NotAdmitted(
-                "a sort test or projection in a pattern".into(),
-            ));
+            let description = match operation {
+                GeneratedOperation::SortPredicate(_) | GeneratedOperation::SortProjection(_) => {
+                    "a sort test or projection in a pattern"
+                }
+                GeneratedOperation::TokenToString(_) | GeneratedOperation::TokenFromString(_) => {
+                    "a token conversion in a pattern"
+                }
+            };
+            return Err(LiftRefusal::NotAdmitted(description.into()));
         }
         let same = guide.and_then(|guide| match guide.kind() {
             IrTermKind::Application {
@@ -3864,39 +3905,64 @@ impl<'i> Lift<'i> {
             } if *own == operation && arguments.len() == 1 => Some((guide, &arguments[0])),
             _ => None,
         });
-        // The operand of a sort operation renders a projected lookup without its projection.
-        let lifted = match operand.unannotated() {
-            Term::Apply { label, arguments } => {
-                let guide_operand = same.map(|(_, operand)| operand);
-                let expected = guide_operand
-                    .map(SemanticTerm::sort)
-                    .cloned()
-                    .or_else(|| self.index.sort("KItem").cloned());
-                match self.collection(
-                    operand,
-                    &label.name,
-                    arguments,
-                    guide_operand,
-                    Position::Value,
-                    expected.as_ref(),
-                    base,
-                )? {
-                    Some(lifted) => lifted,
-                    None => self.term(operand, guide_operand, Position::Value, None)?,
+        let lifted = if matches!(
+            operation,
+            GeneratedOperation::SortPredicate(_) | GeneratedOperation::SortProjection(_)
+        ) {
+            // The operand of a sort operation renders a projected lookup without its projection.
+            match operand.unannotated() {
+                Term::Apply { label, arguments } => {
+                    let guide_operand = same.map(|(_, operand)| operand);
+                    let expected = guide_operand
+                        .map(SemanticTerm::sort)
+                        .cloned()
+                        .or_else(|| self.index.sort("KItem").cloned());
+                    match self.collection(
+                        operand,
+                        &label.name,
+                        arguments,
+                        guide_operand,
+                        Position::Value,
+                        expected.as_ref(),
+                        base,
+                    )? {
+                        Some(lifted) => lifted,
+                        None => self.term(operand, guide_operand, Position::Value, None)?,
+                    }
                 }
+                _ => self.term(
+                    operand,
+                    same.map(|(_, operand)| operand),
+                    Position::Value,
+                    None,
+                )?,
             }
-            _ => self.term(
+        } else {
+            let expected = match &operation {
+                GeneratedOperation::TokenToString(sort) => Some(sort.clone()),
+                GeneratedOperation::TokenFromString(_) => {
+                    Some(SemanticSortRef::Builtin(krs_ir::BuiltinSort::String))
+                }
+                GeneratedOperation::SortPredicate(_) | GeneratedOperation::SortProjection(_) => {
+                    unreachable!()
+                }
+            };
+            self.term(
                 operand,
                 same.map(|(_, operand)| operand),
                 Position::Value,
-                None,
-            )?,
+                expected.as_ref(),
+            )?
         };
         let sort = match &operation {
             GeneratedOperation::SortPredicate(_) => {
                 SemanticSortRef::Builtin(krs_ir::BuiltinSort::Bool)
             }
-            GeneratedOperation::SortProjection(sort) => sort.clone(),
+            GeneratedOperation::SortProjection(sort)
+            | GeneratedOperation::TokenFromString(sort) => sort.clone(),
+            GeneratedOperation::TokenToString(_) => {
+                SemanticSortRef::Builtin(krs_ir::BuiltinSort::String)
+            }
         };
         let origin = match same {
             Some((guide, _)) => guide.origin().clone(),
