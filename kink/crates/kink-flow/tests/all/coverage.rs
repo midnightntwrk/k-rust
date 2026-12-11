@@ -2543,8 +2543,10 @@ endmodule
         // v29 (R1-UNDEF-REVERT), because an undefined step's pre-step configuration is an end of
         // the record, judged as data (t02 [ruling.kore] (3)). v32, because a record's coverage
         // holds `tie_matched`, `tie_matched_unmapped`, `definedness_trusted`, and
-        // `has_short_circuit_readings` for sound agreement pruning.
-        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v32");
+        // `has_short_circuit_readings` for sound agreement pruning. v33, because a narrowed
+        // specification's comparable result record also keeps `observable_ends` (blanking only
+        // unobservable cells) so declared-end classification does not depend on `compare`.
+        assert_eq!(RESULT_SCHEMA_VERSION, "kink-flow/result/v33");
         record["key"]["schema_version"] = json!("kink-flow/result/v1");
         fs::write(&path, record.to_string()).unwrap();
         let (recomputed, status) = run(&manifest, false);
