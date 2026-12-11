@@ -33,8 +33,8 @@ Infinity may name a finite datum such as 2.0, and then rm(-5.0, Infinity) is -1.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t809-float-rem-special-operands"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t809-float-rem-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-5.0p53x11"))']
-defaults = { float-rem-infinite-divisor = "infinite-divisor-dividend", float-infinity-token-order = "ends",functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-rem-infinite-divisor = "infinite-divisor-dividend", float-infinity-token-order = "ends" }

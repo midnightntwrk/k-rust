@@ -53,10 +53,6 @@ conditioned list.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))''',
   '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))''',

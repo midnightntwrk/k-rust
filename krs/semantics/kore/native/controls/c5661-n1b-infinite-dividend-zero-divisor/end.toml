@@ -46,8 +46,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t290-float-literal-neg-zero", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t290-float-literal-neg-zero"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
-defaults = { float-zero-divisor = "per-case", float-infinity-token-order = "ends", float-zero-literal-sign = "written-sign", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-zero-divisor = "per-case", float-infinity-token-order = "ends", float-zero-literal-sign = "written-sign" }

@@ -52,8 +52,8 @@ as at c2310. Under one-value, the registry's decided default, the default end is
 '''
 
 [[end]]
-open = ["kk:t851-io-log-string-not-total", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t851-io-log-string-not-total", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortK{}, SortS{}}(Lbllg{}(\dv{SortString{}}("A"))))']
-defaults = { log-string-not-total-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { log-string-not-total-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

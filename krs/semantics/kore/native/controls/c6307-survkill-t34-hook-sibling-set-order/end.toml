@@ -26,8 +26,4 @@ keeps e2 against the hook and answers no model at a text that has one.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lblok{}()']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

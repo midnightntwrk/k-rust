@@ -66,10 +66,6 @@ each mutant's ticket here is a kill and the retirement's basis is gone; restorin
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("3"), \dv{SortKItem{}}("4")))''',
   '''Lblb{}(\dv{SortKItem{}}("3"), Lblelem{}(\dv{SortKItem{}}("1"), \dv{SortKItem{}}("2")))''',

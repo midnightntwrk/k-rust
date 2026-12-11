@@ -47,8 +47,4 @@ side apart from it, answers the start final {START}: a value no model fixes, a w
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['\and{SortP{}}(Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}()))), \not{SortP{}}(Lblcheck{}(Lbla{}())))', '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Lbla{}()), Lblcheck{}(Lblc{}(inj{SortT{}, SortU{}}(Lbla{}()), inj{SortT{}, SortU{}}(Lble{}()))))))']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

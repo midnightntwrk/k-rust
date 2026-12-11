@@ -30,8 +30,8 @@ The strict block stated `defaults` beside its finals, the earlier shape (README.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t448-replaceat-empty-off-range", "kk:t493-injective-attribute-alone"]
+open = ["kk:t448-replaceat-empty-off-range"]
 
 [default_end]
 finals = ["Lbld{}()"]
-defaults = { replaceat-empty-off-range = "description", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { replaceat-empty-off-range = "description" }

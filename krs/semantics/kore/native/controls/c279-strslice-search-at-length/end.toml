@@ -55,8 +55,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t245-rfind-direction", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t245-rfind-direction"]
 
 [default_end]
-defaults = { rfind-direction = "at-or-before", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rfind-direction = "at-or-before" }
 finals = ['Lblc{}(\dv{SortN{}}("2"), \dv{SortN{}}("2"))']

@@ -43,8 +43,4 @@ the strict end is open on t400. In default mode the end is g(f(c)), the [default
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
 finals = ['''Lblg{}(Lblf{}(Lblc{}()))''']
-defaults = { constructor-term-value-count = "one-value" }

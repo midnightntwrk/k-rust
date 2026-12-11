@@ -35,8 +35,4 @@ the registry's decided default, the end is that one final, the [default_end] bel
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))''']

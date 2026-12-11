@@ -40,8 +40,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t476-substitution-capture-aware", "kk:t493-injective-attribute-alone"]
+open = ["kk:t476-substitution-capture-aware"]
 
 [default_end]
-defaults = { substitution-variable-position = "variable-last", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { substitution-variable-position = "variable-last" }
 finals = ['Lblc{}(Lblsubst{SortExp{}}(inj{SortVal{}, SortExp{}}(Lbllambda{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")))), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x"))))']

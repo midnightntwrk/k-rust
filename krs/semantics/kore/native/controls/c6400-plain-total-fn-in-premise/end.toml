@@ -50,12 +50,8 @@ refutes.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = [
   '\and{SortS{}}(Lblc{}(\dv{SortN{}}("0")), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("false")))',
   '\and{SortS{}}(Lblc{}(\dv{SortN{}}("1")), \equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true")))',
   '\and{SortS{}}(Lblc{}(Lblf{}(\dv{SortN{}}("2"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("false"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))))',
 ]
-defaults = { constructor-term-value-count = "one-value" }

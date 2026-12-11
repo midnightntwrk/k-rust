@@ -76,8 +76,8 @@ side leaves c against a undecided and gives a conditioned list: a precision gap.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone"]
 
 [default_end]
 finals = ['Lblfound{}()']
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

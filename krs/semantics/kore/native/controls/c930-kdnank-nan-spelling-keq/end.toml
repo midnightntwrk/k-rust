@@ -58,8 +58,8 @@ registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t90-float-literal-forms", "kk:t400-ctor-functional"]
+open = ["kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))']
-defaults = { float-nan-literal-identity = "one-positive-nan", constructor-term-value-count = "one-value" }
+defaults = { float-nan-literal-identity = "one-positive-nan" }

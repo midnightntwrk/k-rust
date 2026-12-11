@@ -93,8 +93,8 @@ the finals there under stated-laws-only, at-least-one and a reading of t493 othe
 '''
 
 [[end]]
-open = ["kk:t260-cell-collection-subsort", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t260-cell-collection-subsort"]
 
 [default_end]
-defaults = { cell-below-its-collection = "one-cell-collection", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { cell-below-its-collection = "one-cell-collection" }
 finals = ['Lblok{}()']

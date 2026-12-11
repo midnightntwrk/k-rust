@@ -51,7 +51,7 @@ mutation t836-branch-no-model-ends-run restores it.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
 
 [default_end]
 finals = [
@@ -59,4 +59,4 @@ finals = [
   '\and{SortS{}}(Lblc{}(\dv{SortN{}}("1")), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lbllt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true")))',
   '\and{SortS{}}(Lblc{}(Lblf{}(\dv{SortN{}}("2"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblgt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lbllt{}(\dv{SortN{}}("2"), \dv{SortN{}}("0")), \dv{SortB{}}("true"))))',
 ]
-defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

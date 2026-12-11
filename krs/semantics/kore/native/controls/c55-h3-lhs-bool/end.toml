@@ -28,8 +28,4 @@ the end is {no}, the [default_end] below.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblno{}()''']

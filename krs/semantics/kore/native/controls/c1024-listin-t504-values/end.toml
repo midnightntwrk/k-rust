@@ -49,8 +49,4 @@ from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-finals = ['''Lblq{}(Lblli{}(Lblk{}(\dv{SortN{}}("2")), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2"))))), Lblli{}(Lblk{}(\dv{SortN{}}("1")), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("1"))))), \dv{SortB{}}("false"), \dv{SortB{}}("false"))''']
-
-[default_end]
 finals = ['Lblq{}(\dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"))']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

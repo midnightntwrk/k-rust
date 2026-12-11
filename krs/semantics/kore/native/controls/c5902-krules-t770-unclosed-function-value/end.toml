@@ -53,7 +53,7 @@ and untaken).
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t770-io-result-error-sorts"]
+open = ["kk:t770-io-result-error-sorts"]
 
 [default_end]
 finals = [
@@ -62,4 +62,4 @@ finals = [
   '\and{SortS{}}(Lbla{}(), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblst{}(Lblf{}()), \exists{SortS{}}(VarAlpha0:SortInt{}, Lblst{}(inj{SortInt{}, SortIOInt{}}(VarAlpha0:SortInt{})))))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblst{}(Lblf{}()), \exists{SortS{}}(VarAlpha1:SortIOError{}, Lblst{}(inj{SortIOError{}, SortIOInt{}}(VarAlpha1:SortIOError{}))))))',
   '\and{SortS{}}(Lblst{}(Lblf{}()), \not{SortS{}}(\exists{SortS{}}(VarAlpha0:SortIOError{}, Lblst{}(inj{SortIOError{}, SortIOInt{}}(VarAlpha0:SortIOError{})))), \not{SortS{}}(\exists{SortS{}}(VarAlpha1:SortInt{}, Lblst{}(inj{SortInt{}, SortIOInt{}}(VarAlpha1:SortInt{})))))',
 ]
-defaults = { io-result-sort-membership = "inclusive", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { io-result-sort-membership = "inclusive" }

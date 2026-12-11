@@ -24,8 +24,8 @@ anywhere{}() withholds the pair (f, a) and leaves the owed apartness step untake
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t818-kore-anywhere-apart"]
+open = ["kk:t818-kore-anywhere-apart"]
 
 [default_end]
 finals = ['Lblst{}(Lblf{}(Lblb{}()))']
-defaults = { kore-anywhere-apart = "congruence-apart", constructor-term-value-count = "one-value" }
+defaults = { kore-anywhere-apart = "congruence-apart" }

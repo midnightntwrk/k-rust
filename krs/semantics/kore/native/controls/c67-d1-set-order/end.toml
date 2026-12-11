@@ -57,8 +57,4 @@ final, the [default_end] below.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblr{}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("10"))), Lblel{}(Lblk{}(\dv{SortN{}}("9")))))''']

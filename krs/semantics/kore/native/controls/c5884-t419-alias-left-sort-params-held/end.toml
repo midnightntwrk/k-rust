@@ -40,8 +40,4 @@ variable in the left side, would refuse this text naming kk:t419-alias-sentence.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =["Lbldone{}()"]

@@ -44,7 +44,7 @@ main e64430d1b9), which the model above refutes; mutation t836-branch-no-model-e
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
 
 [default_end]
 finals = [
@@ -52,4 +52,4 @@ finals = [
   '\and{SortS{}}(Lblr{}(Lblb{}()), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lbla{}(), Lblh{}(Lbla{}()))), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}())))',
   '\and{SortS{}}(Lblr{}(Lblf{}(Lbla{}())), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lbla{}(), Lblh{}(Lbla{}()))), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lbla{}()))))',
 ]
-defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

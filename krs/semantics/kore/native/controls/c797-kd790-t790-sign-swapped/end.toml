@@ -45,8 +45,8 @@ is {c(-2)}.
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t400-ctor-functional"]
+open = ["kk:t790-hook-constant-recognition"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("-2"))']
-defaults = { hook-constant-recognition = "by-id", constructor-term-value-count = "one-value" }
+defaults = { hook-constant-recognition = "by-id" }

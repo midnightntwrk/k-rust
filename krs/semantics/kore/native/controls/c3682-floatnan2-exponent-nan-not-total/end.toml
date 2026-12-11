@@ -56,8 +56,8 @@ change, not a value change.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblexpo{}(\dv{SortF{}}("NaNp53x11"))))']
-defaults = { rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

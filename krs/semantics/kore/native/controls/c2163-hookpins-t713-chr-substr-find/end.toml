@@ -79,8 +79,4 @@ point is inside its hook's described domain, and no ticket is answered.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ["Lblc{}(\\dv{SortT{}}(\"a\"), \\dv{SortT{}}(\"\\u0100\"), \\dv{SortT{}}(\"b\"), \\dv{SortT{}}(\"abc\"), \\dv{SortN{}}(\"2\"), \\dv{SortN{}}(\"2\"), \\dv{SortN{}}(\"-1\"))"]

@@ -32,8 +32,8 @@ ticket, an answer the boundary accepts outside it.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone"]
 
 [default_end]
 finals = ['Lbldone{}()']
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

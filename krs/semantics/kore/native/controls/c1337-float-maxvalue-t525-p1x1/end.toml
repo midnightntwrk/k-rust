@@ -68,8 +68,4 @@ text leaves unnamed, a value within (5)'s, and one that gives no value departs f
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(Lblmx{}(\dv{SortN{}}("1"), \dv{SortN{}}("1")))', 'Lbld{}()']

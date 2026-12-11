@@ -41,8 +41,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t181-pad-at-least", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t181-pad-at-least"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("5"), \dv{SortN{}}("327680"), \dv{SortN{}}("258"), \dv{SortN{}}("3"))']
-defaults = { bytes-pad-added-length = "fewest", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { bytes-pad-added-length = "fewest" }
