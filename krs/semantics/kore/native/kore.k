@@ -14088,14 +14088,39 @@ module KORE-NATIVE
   // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
   // carrying function and no hook attribute. A term the step and the start read applies these and
   // the symbols ctorSym reads (section 2).
+  // Also (N3ZERO, DEEPREVIEW K212) a symbol whose every hook attribute holds no string, hook{}(),
+  // declared without sort parameters (the hooked-symbol keyword or not) and carrying function{}() and
+  // total{}() (stringlessTotal). t405's symbol convention is keyed on the attribute's string
+  // (kk:t405-hook-attribute [ruling.kore] (1), (2)); hook{}() holds none, so it names no hook and adds
+  // no sentence, and the keyword adds none either (t405 (1)'s bridge reads attributes, not keywords; the
+  // bridge of rule [t465-bridge-attributes-signature]). What constrains the application is then what
+  // constrains any function symbol's: the sentences of the text, read by its equations, and its
+  // attributes, among them kk:t465-total-with-function's one value (its widened class: "whatever else
+  // the declaration carries"; t405 reason (14): "Declared total, it has exactly one value, which no
+  // sentence names"). That is fnSym's reading, so the symbol is one (controls
+  // c34-h0b-hook-no-name, c2422-oneticket-hook-in-premise-unread). Not here, and still the gate's
+  // ticket: a function{}() symbol so hooked that is not total (whether it has a value is
+  // kk:t468-rand-uuid-results's point at a hook), hook{}("") (a string, foreignHook's), two hook
+  // attributes that differ, and the hooked-symbol keyword with no hook attribute.
+  // Alternative (MUTATIONS.toml): n3zero-stringless-hook-unread, the attribute read as a hook kore.k
+  // does not read, as before N3ZERO.
   syntax Bool ::= fnSym(Map, Map, KoreSymbolId)          [function, total, symbol(fnSym)]
                 | fnTerm(Map, Map, KorePattern, Bool)     [function, total, symbol(fnTerm)]   // variables allowed
                 | fnTerms(Map, Map, KorePatterns, Bool)   [function, total, symbol(fnTerms)]
   rule fnSym(Sy, At, F:KoreSymbolId)
-    => isPlainSym(Sy:Map [ F ] orDefault F)
-       andBool fnAttr(At, F)
-       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+    => (isPlainSym(Sy:Map [ F ] orDefault F)
+        andBool fnAttr(At, F)
+        andBool notBool symHasNamed(At, F, #token("hook", "KoreId")))
+       orBool stringlessTotal(Sy, At, F)
     requires F in_keys(Sy)
+  syntax Bool ::= stringlessTotal(Map, Map, KoreSymbolId) [function, total, symbol(stringlessTotal)]
+                | hookNoString(List)                    [function, total, symbol(hookNoString)]   // F's attributes
+  rule [n3zero-stringless-hook-total]: stringlessTotal(Sy, At, F:KoreSymbolId)
+    => symHasNamed(At, F, #token("hook", "KoreId")) andBool hookNoString(attrsAt(At, F)) andBool totalFunction(Sy, At, F)
+  rule hookNoString(.List) => true
+  rule hookNoString(ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L)
+    => (N =/=K #token("hook", "KoreId") orBool Ps ==K .KorePatterns) andBool hookNoString(L)
+  rule hookNoString(ListItem(_) L) => hookNoString(L) [owise]
   rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
@@ -20795,7 +20820,9 @@ module KORE-NATIVE
   // has the string itself: "" (no hook attribute, one that holds no string, or two that differ:
   // hookOf) names no hook at all, and a string with a backslash is not decoded here (section 10), so
   // the name its escapes write is not known and it keeps the gate's ticket, as every hook string with
-  // an escape does.
+  // an escape does. A hook attribute that holds no string names no hook either; on a function{}() and
+  // total{}() symbol without sort parameters it is read as no hook at all (fnSym, rule
+  // [n3zero-stringless-hook-total], section 7), not here.
   rule [t405-foreign-hook]: undClassBy(true) => undForeign
   rule undClassBy(false) => undNone
   syntax Bool ::= foreignHook(String) [function, total, symbol(foreignHook)]

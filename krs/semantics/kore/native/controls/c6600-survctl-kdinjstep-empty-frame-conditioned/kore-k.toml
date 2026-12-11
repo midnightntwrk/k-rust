@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6600-survctl-kdinjstep-empty-frame-conditioned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort's, with a constructor
+#   constant d of S (its one-value axiom, apart from every k-term and every e-term, and in S's no-junk
+#   axiom) and a second rewrite e(ListItem(Y) G) => d. SortKItem and SortN are hooked INT.Int, SortT
+#   LIST.List with its unit, element and concat symbols; k : N -> S and e : T -> S are constructors with
+#   their one-value, injectivity, apartness and no-junk axioms; h : T -> N is declared with functional{}()
+#   alone (neither function nor constructor) and its functional axiom written; the first rewrite is
+#   k(h(concat(elem(X), F))) => e(F). The start s is k(h(concat(elem(1), elem(2)))). The sort names say
+#   nothing: Int and List by their sort hooks (kk:t405-hook-attribute).
+#   What the text states of h. h(L) is one element of N at every list L (its written functional axiom).
+#   No sentence states h one to one: it carries neither constructor{}() nor injective{}(), so neither
+#   kk:t396-ctor-attribute-alone nor kk:t493-injective-attribute-alone speaks of it, and no injectivity
+#   axiom is written.
+#   The first step. By kk:t02-step-successors (1) and (2) each rewrite holds at every valuation of its
+#   variables, and k is one to one, so s steps to e(F) at exactly the lists F for which some X gives
+#   h(concat(elem(X), F)) = h(concat(elem(1), elem(2))). F = elem(2) (at X = 1) is one in every model, so s
+#   always has a successor and is never final.
+#   The second step. e(F) at a list F of at least one item is an instance of e(ListItem(Y) G) (Y its first
+#   item, G the rest), so it steps to d. e(unit) is no such instance (e is one to one, and the empty list
+#   is no list of one item or more, by LIST's hooks), and it is no k-term (k-terms and e-terms are apart),
+#   so no rule applies to it and it is final (kk:t06-final-configuration). d is final too: d is apart from
+#   every k-term and every e-term, so it is an instance of neither left side.
+#   The finals, in every model. d, reached from s through e(elem(2)). And e(unit) exactly where some X
+#   gives h(elem(X)) = h(concat(elem(1), elem(2))), i.e. where s meets the left side's instance at the
+#   empty frame, \exists X. k(h(concat(elem(X), unit))), which LIST's laws write k(h(elem(X)))
+#   (kk:t34-collection-values (2)(b)). That is one finals list, the same in every model: d, and e(unit)
+#   under the predicate \ceil(\and(s, \exists X. k(h(elem(X))))), W2's spelling of the match taken
+#   (kk:t423-unstated-fact-conditional-end (5); ../../SCHEMA.md 2.3, "The writing convention"). Its
+#   denotation varies, as the conditioned end's does: M1, h one to one (Int and List as their hooks fix
+#   them, h any injection of lists into Int), satisfies every sentence and gives {d}, the predicate false;
+#   M2, h constant, satisfies every sentence (h is used only through its one value) and gives
+#   {d, e(unit)}, the predicate true. Every term of the run has its value (the list operations are total
+#   by their hooks), so kk:t03-applied-rule-blocks's point is not met.
+#   The count. d and the e-terms are constructor terms a rewrite axiom's right side writes, so the end
+#   turns on each being one element, which kk:t397-functional-attribute-alone, kk:t400-ctor-functional and
+#   kk:t493-injective-attribute-alone state only together (native/tools/countopen.ts, rule 1). The strict
+#   end is open on them; under the registry's decided defaults the end is the list above.
+#   What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
+#   as if h were one way, steps s to e(elem(2)) alone and answers {d}, M1's finals, false in M2 where
+#   e(unit) is final too (a T3 defect). The frame is what the edit kdinjstep-frames-off-path leaves
+#   unwalked. Unlike c6301, whose finals vary over every list and so have no end of SCHEMA 2.3's shape,
+#   the second rewrite folds every non-empty frame into d, so the end here is a written finals list.
+
+[inputs]
+DEF = { "$file" = "c6600-survctl-kdinjstep-empty-frame-conditioned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "N1C-KDINJSTEP-EMPTY-FRAME-CONDITIONED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
