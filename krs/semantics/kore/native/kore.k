@@ -1378,6 +1378,48 @@ module KORE-NATIVE
   rule isEquality(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
   rule isEquality(_) => false [owise]
 
+  // A conjunction read up to its laws (ACREAD, K231). \and is associative and commutative and
+  // \top{S} is its unit (the meet of sets: introduction-to-matching-logic.tex:732-736), so a
+  // conjunction denotes, at every valuation, the meet of its flattened operands other than \top,
+  // whatever their order and nesting. A reader of a form kompile writes in one order (an equation's
+  // right side \and{S}(T, \top{S}()), its premise \and(Req, \and(\in(X1, V1), .. \top))) reads the
+  // conjunction it is given by that set of conjuncts, never by an operand's place: two texts whose
+  // sentences differ only in the order or the nesting of an \and's operands state the same theory,
+  // and every reader below gives them one reading (lane SPECVAL's metamorphic pilot found c4682,
+  // c4685, c4464 and c4608 read in one order only: hbTerm, rhsNothing, plLemma).
+  //   conjNoTop(P): P's conjuncts (conjOf: an \and's operands, flattened, in the order written; any
+  //     other pattern its own one conjunct) with every \top dropped. Its order is the text's, and no
+  //     reader of it decides by that order: each asks how many there are, or looks a conjunct up by
+  //     the variable it binds (plInsFor).
+  //   oneConjOk(P): exactly one conjunct is left, so P denotes what that one does; oneConj(P) is it.
+  //     A reader reads P through oneConj only where oneConjOk holds, so it never meets an \and again.
+  //   topless(P): P with every \top operand of an \and dropped, the rest kept as written: one left is
+  //     read so again (\and(\top, \and(T, \top)) is T), none is \top{S}(), two or more are their \and
+  //     in the order written (\and(\and(A, B), \top) is \and(A, B), as kompile's order was read). For
+  //     a reader that reads an \and of two or more operands itself (side, bareRhs).
+  // No Set or Map is folded (keysorder.ts): the List is the text's own order, and only its size and
+  // its members are read. andTop (above) is left as it is: its readers read two-operand forms only.
+  syntax List ::= conjNoTop(KorePattern) [function, total, symbol(conjNoTop)]
+                | dropTops(List)         [function, total, symbol(dropTops)]
+  syntax Bool ::= oneConjOk(KorePattern) [function, total, symbol(oneConjOk)]
+  syntax KorePattern ::= oneConj(KorePattern) [function, total, symbol(oneConj)]
+                       | oneConjOf(KorePattern, List) [function, total, symbol(oneConjOf)]
+  rule conjNoTop(P:KorePattern) => dropTops(conjOf(P))
+  rule dropTops(.List) => .List
+  rule [acread-drop-top]: dropTops(ListItem(\top { _:KoreSort } ( )) L) => dropTops(L)
+  rule dropTops(ListItem(P) L) => ListItem(P) dropTops(L) [owise]
+  rule oneConjOk(P:KorePattern) => `sizeList`(conjNoTop(P)) ==Int 1
+  rule oneConj(P:KorePattern) => oneConjOf(P, conjNoTop(P))
+  rule oneConjOf(_, ListItem(Q:KorePattern)) => Q
+  rule oneConjOf(P:KorePattern, _) => P [owise]
+  syntax KorePattern ::= topless(KorePattern) [function, total, symbol(topless)]
+                       | toplessOf(KoreSort, List) [function, total, symbol(toplessOf)]
+  rule topless(\and { S:KoreSort } ( Ps:KorePatterns )) => toplessOf(S, dropTops(patList(Ps)))
+  rule topless(P:KorePattern) => P [owise]
+  rule toplessOf(S:KoreSort, .List) => \top { S } ( )
+  rule toplessOf(_, ListItem(P:KorePattern)) => topless(P)
+  rule toplessOf(S:KoreSort, L:List) => \and { S } ( toPats(L) ) [owise]
+
   syntax List ::= attrList(KoreAppList) [function, total, symbol(attrList)]
                 | rulesOf(List)         [function, symbol(rulesOf)]   // a List of axiom sentences
                 | statedOf(List)        [function, symbol(statedOf)]
@@ -3029,8 +3071,8 @@ module KORE-NATIVE
   // left side that applies one (kk:t222-rule-lhs-fun-rejected and kk:t361-rule-lhs-ceil-fn-rejected
   // are K-level entries with no KORE text), so such a rule stays unsupported (ticketFnLhs).
   syntax KorePattern ::= side(KorePattern) [function, total, symbol(side)]
-  rule side(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
-  rule side(P:KorePattern) => P [owise]
+  // \and{S}(P, \top{S}()) in either order or nesting is P (ACREAD, topless above).
+  rule [acread-side]: side(P:KorePattern) => topless(P)
 
   // A rule's requires (KDREQ). kompile writes a rule P => R requires e as the rewrite axiom whose
   // left side is \and{S}(P, \equals{SortBool{}, S}(e, \dv{SortBool{}}("true"))) (kk:t01-rule-applies
@@ -5294,6 +5336,7 @@ module KORE-NATIVE
   // P's literal factor as written, 0 included (dvLitNone where P's equations are not of the form):
   // read by invFactor, which keeps a non-zero one (litFactor).
   syntax DvLit ::= invLit(Map, List, List)                   [function, total, symbol(invLit)]      // attributes, P's equations, P's equalities
+                 | invLitBy(Map, KorePattern, List, List)    [function, total, symbol(invLitBy)]    // attributes, X, the premise's conjuncts, the right side's
                  | mulLit(Map, KorePattern, KorePattern)     [function, total, symbol(mulLit)]
   syntax Bool ::= ovlGenIn(List, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlGenIn)]
                 | genQ(KorePattern, KoreSymbolId, KoreSort)                    [function, total, symbol(genQ)]
@@ -5314,14 +5357,18 @@ module KORE-NATIVE
   // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
   // and the right side \and(M, \top), M the product of Y and a literal.
   rule invFactor(At, E, Eq) => litFactor(invLit(At, E, Eq))
-  rule invLit(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
-                   \and { _:KoreSort } ( `kore'Patterns`(\top { _:KoreSort } ( ), `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(
-                     \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X2:KoreId, S3:KoreSort) , `kore'ElemVar`(Y:KoreId, S4:KoreSort) ),
-                     `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), .KorePatterns)) ),
-                   \and { _:KoreSort } ( `kore'Patterns`(M:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), _)), Eq)
-    => mulLit(At, M, `kore'ElemVar`(Y, S))
-    requires Eq ==K .List andBool X ==K X2 andBool S ==K S3 andBool S ==K S4 andBool domainSort(At, S, "INT.Int")
+  // Both read as their conjuncts (ACREAD, conjNoTop), whatever their order and nesting: the premise's
+  // one conjunct \in(X, Y), the right side's one conjunct M.
+  rule [acread-inverse-factor]: invLit(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
+                   \and { R:KoreSort } ( Ps:KorePatterns ), Q:KorePattern, _)), Eq)
+    => invLitBy(At, `kore'ElemVar`(X, S), conjNoTop(\and { R } ( Ps )), conjNoTop(Q))
+    requires Eq ==K .List andBool domainSort(At, S, "INT.Int")
   rule invLit(_, _, _) => dvLitNone [owise]
+  rule invLitBy(At, `kore'ElemVar`(X:KoreId, S:KoreSort),
+                ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X2:KoreId, S3:KoreSort) , `kore'ElemVar`(Y:KoreId, S4:KoreSort) )), ListItem(M:KorePattern))
+    => mulLit(At, M, `kore'ElemVar`(Y, S))
+    requires X ==K X2 andBool S ==K S3 andBool S ==K S4
+  rule invLitBy(_, _, _, _) => dvLitNone [owise]
   rule mulLit(At, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), `kore'Patterns`(Y:KorePattern, .KorePatterns))), Y2:KorePattern)
     => litOf(At, S, L)
     requires hookOf(At, F) ==String "INT.mul" andBool Y ==K Y2
@@ -11407,7 +11454,10 @@ module KORE-NATIVE
   rule ccEqnOf(_, _) => ccBad [owise]
   rule ccSenOf(_, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => ccEqnOf(A, B)
   rule ccSenOf(_, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) )) => ccEqnOf(A, B)
-  rule ccSenOf(_, \implies { _:KoreSort } ( \top { _:KoreSort } ( ) , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ) )) => ccEqnOf(A, B)
+  // the conclusion \and(\equals(A, B), \top) in either order or nesting (ACREAD, conjNoTop)
+  rule [acread-cc-sentence]: ccSenOf(Fa, \implies { R:KoreSort } ( \top { R2:KoreSort } ( ) , \and { S:KoreSort } ( Ps:KorePatterns ) ))
+    => ccSenOf(Fa, \implies { R } ( \top { R2 } ( ) , oneConj(\and { S } ( Ps )) ))
+    requires oneConjOk(\and { S } ( Ps )) andBool isEquality(oneConj(\and { S } ( Ps )))
   rule ccSenOf(Fa, \forall { _:KoreSort } ( X:KoreElemVar , \implies { _:KoreSort } ( \equals { _:KoreSort , _:KoreSort } ( X , C:KorePattern ) ,
                      \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ) ))
     => ccEqnOf(subst(ccPut(.Map, X, C), A), subst(ccPut(.Map, X, C), B))
@@ -15590,7 +15640,9 @@ module KORE-NATIVE
   rule [t836-empty-beside-written-one-value]: emptyOneBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))
   rule emptyOneBy(false) => vals(.List)
   rule rhsNothing(\bottom { _:KoreSort } ( )) => true
-  rule rhsNothing(\and { _:KoreSort } ( `kore'Patterns`(\bottom { _:KoreSort } ( ), `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => true
+  // \and(\bottom, \top) in either order or nesting (ACREAD, conjNoTop)
+  rule [acread-rhs-nothing]: rhsNothing(\and { S:KoreSort } ( Ps:KorePatterns )) => rhsNothing(oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule rhsNothing(_) => false [owise]
   rule anyRhsNothing(.List) => false
   rule anyRhsNothing(ListItem(mem(_, Q:KorePattern)) Ms) => rhsNothing(Q) orBool anyRhsNothing(Ms)
@@ -16016,8 +16068,7 @@ module KORE-NATIVE
   // The right side without an ensures of \top, and whether it is exactly an application of a
   // function symbol whose arguments' values make an application on the stack.
   syntax KorePattern ::= bareRhs(KorePattern) [function, total, symbol(bareRhs)]
-  rule bareRhs(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
-  rule bareRhs(P:KorePattern) => P [owise]
+  rule [acread-bare-rhs]: bareRhs(P:KorePattern) => topless(P)   // ACREAD: a \top in either order or nesting
   syntax EvArgs ::= evArgsOf(Ctx, Map, List, Map, KorePattern) [function, total, symbol(evArgsOf)]
   rule evArgsOf(Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => evArgs(Cx, Sg, Stk, Th, Ps)
     requires fnSym(cxSy(Cx), cxAt(Cx), G)
@@ -17706,7 +17757,8 @@ module KORE-NATIVE
   rule hpDeg(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hpLit(hbLit(litOf(At, S, L)))
   rule hpDeg(At, Sy, V, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
     => hpDegApp(#if hbHookSym(Sy, At, G) #then hookOf(At, G) #else "" #fi, hpDeg(At, Sy, V, A), hpDeg(At, Sy, V, B))
-  rule hpDeg(At, Sy, V, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hpDeg(At, Sy, V, T)
+  rule [acread-hp-degree]: hpDeg(At, Sy, V, \and { S:KoreSort } ( Ps:KorePatterns )) => hpDeg(At, Sy, V, oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule hpDeg(_, _, _, _) => -1 [owise]
   rule hpLit(hInt(_)) => 0
   rule hpLit(_) => -1 [owise]
@@ -17978,7 +18030,9 @@ module KORE-NATIVE
   rule hbTerm(_, _, Rho, `kore'ElemVar`(X:KoreId, S:KoreSort)) => hbVar(Rho, `kore'ElemVar`(X, S))
   rule hbTerm(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => hbLit(litOf(At, S, L))
   rule hbTerm(At, Sy, Rho, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hbApp(hbHookSym(Sy, At, G), hookOf(At, G), hbTerms(At, Sy, Rho, Ps))
-  rule hbTerm(At, Sy, Rho, \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => hbTerm(At, Sy, Rho, T)
+  // a right side \and(T, \top) in either order or nesting is T (ACREAD, conjNoTop)
+  rule [acread-hb-term]: hbTerm(At, Sy, Rho, \and { S:KoreSort } ( Ps:KorePatterns )) => hbTerm(At, Sy, Rho, oneConj(\and { S } ( Ps )))
+    requires oneConjOk(\and { S } ( Ps ))
   rule hbTerm(_, _, _, _) => hNone [owise]
   rule hbVar(Rho, V:KorePattern) => {Rho:Map [ V ]}:>HVal requires V in_keys(Rho)
   rule hbVar(Rho, V:KorePattern) => hNone requires notBool V in_keys(Rho)
@@ -18508,11 +18562,15 @@ module KORE-NATIVE
   syntax Map ::= plKeep(Map, Map, Map, Map)        [function, total, symbol(plKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
                | plDrop(Map, Set, List)            [function, total, symbol(plDrop)]   // .., the numbers proven, the keys
   syntax List ::= plDropL(List, Set)               [function, total, symbol(plDropL)]
-                | plBinds(KorePattern, List, List) [function, total, symbol(plBinds)]  // the \in conjuncts, the Xi left, the Vi so far
+                | plBindsC(List, List, List)       [function, total, symbol(plBindsC)]  // the premise's conjuncts, the Xi left, the Vi so far
+                | plBindsBy(List, List, List, List) [function, total, symbol(plBindsBy)] // the Vi plInsFor found, ..
+                | plInsFor(List, KorePattern)      [function, total, symbol(plInsFor)]  // the conjuncts, an Xi
+                | plRest(List, List)               [function, total, symbol(plRest)]    // the conjuncts, the Xi
   syntax Set ::= plProven(Map, Map, Map, List)     [function, total, symbol(plProven)] // attributes, symbols, the equation axioms, the keys left
                | plProvenAt(Map, Map, List)        [function, total, symbol(plProvenAt)]
   syntax Bool ::= plLemma(Map, Map, EqAx)          [function, total, symbol(plLemma)]
                 | plLemmaBy(Map, Map, KoreSymbolId, List, KorePattern, KorePattern) [function, total, symbol(plLemmaBy)]   // .., F, the Vi, Req, T
+                | plLemmaReq(Map, Map, KoreSymbolId, List, List, KoreSort, KorePattern) [function, total, symbol(plLemmaReq)] // .., F, the Vi, the conjuncts left, the premise's sort, T
                 | plTab(String, Int, String, String) [function, total, symbol(plTab)]   // F's hook, its arity, Req's skeleton, T's
                 | plSigOk(Map, Map, KoreSymbolId)  [function, total, symbol(plSigOk)]
                 | plDistinct(List)                 [function, total, symbol(plDistinct)]
@@ -18530,25 +18588,38 @@ module KORE-NATIVE
   rule plProvenAt(At, Sy, ListItem(eqn(I:Int, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As:List)) L)
     => #if plLemma(At, Sy, eqn(I, F, Ts, P, Q, As)) #then SetItem(I) #else .Set #fi |Set plProvenAt(At, Sy, L)
   rule plProvenAt(At, Sy, ListItem(_) L) => plProvenAt(At, Sy, L) [owise]
-  // The form: F(X1..Xn), the Xi distinct element variables; the premise \and(Req, Bs), Bs binding each
-  // Xi in order to a Vi; the right side \and(T, \top); F at its hook's signature.
-  rule plLemma(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns,
-                           \and { _:KoreSort } ( `kore'Patterns`(Req:KorePattern, `kore'Patterns`(Bs:KorePattern, .KorePatterns)) ),
-                           \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), _))
-    => plLemmaBy(At, Sy, F, plBinds(Bs, patList(Ts), .List), Req, T)
+  // The form: F(X1..Xn), the Xi distinct element variables; the premise a conjunction of Req and, for
+  // each Xi, one \in(Xi, Vi); the right side \and(T, \top); F at its hook's signature. Both are read
+  // as their conjuncts (ACREAD, conjNoTop), whatever their order and nesting: each Vi is looked up by
+  // its Xi (plInsFor), Req is the one conjunct left besides the Xi's \in (\top where none is left;
+  // a conjunction of two or more is no form of the table), and T the right side's one conjunct.
+  rule [acread-library-lemma]: plLemma(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns, \and { R:KoreSort } ( Ps:KorePatterns ), Q:KorePattern, _))
+    => plLemmaReq(At, Sy, F, plBindsC(conjNoTop(\and { R } ( Ps )), patList(Ts), .List),
+                  plRest(conjNoTop(\and { R } ( Ps )), patList(Ts)), R, oneConj(Q))
+    requires oneConjOk(Q)
   rule plLemma(_, _, _) => false [owise]
+  rule plLemmaReq(At, Sy, F:KoreSymbolId, Vs:List, .List, R:KoreSort, T:KorePattern) => plLemmaBy(At, Sy, F, Vs, \top { R } ( ), T)
+  rule plLemmaReq(At, Sy, F:KoreSymbolId, Vs:List, ListItem(Req:KorePattern), _, T:KorePattern) => plLemmaBy(At, Sy, F, Vs, Req, T)
+  rule plLemmaReq(_, _, _, _, _, _, _) => false [owise]
+  // The Vi in the Xi's order, each the one \in(Xi, Vi) conjunct of Cs (an element variable); the empty
+  // List where an Xi has none or more than one, or is no element variable.
+  rule plBindsC(_, .List, Vs) => Vs
+  rule plBindsC(Cs, ListItem(X:KorePattern) Xs, Vs) => plBindsBy(plInsFor(Cs, X), Cs, Xs, Vs)
+  rule plBindsBy(ListItem(V:KorePattern), Cs, Xs, Vs) => plBindsC(Cs, Xs, Vs ListItem(V))
+  rule plBindsBy(_, _, _, _) => .List [owise]
+  rule plInsFor(.List, _) => .List
+  rule plInsFor(ListItem(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S2:KoreSort) )) Cs, X2:KorePattern)
+    => #if X2 ==K `kore'ElemVar`(X, S) #then ListItem(`kore'ElemVar`(V, S2)) #else .List #fi plInsFor(Cs, X2)
+  rule plInsFor(ListItem(_) Cs, X2:KorePattern) => plInsFor(Cs, X2) [owise]
+  // The conjuncts of Cs other than an \in binding one of the Xs to an element variable.
+  rule plRest(.List, _) => .List
+  rule plRest(ListItem(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S3:KoreSort) )) Cs, Xs:List)
+    => #if `kore'ElemVar`(X, S) in Xs #then .List #else ListItem(\in { S1 , S2 } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(V, S3) )) #fi plRest(Cs, Xs)
+  rule plRest(ListItem(C) Cs, Xs:List) => ListItem(C) plRest(Cs, Xs) [owise]
   rule plLemmaBy(At, Sy, F:KoreSymbolId, Vs:List, Req:KorePattern, T:KorePattern)
     => `sizeList`(Vs) >Int 0 andThenBool plDistinct(Vs) andThenBool plSigOk(Sy, At, F)
        andThenBool plTab(hookOf(At, F), `sizeList`(Vs), plSk(At, Sy, Vs, Req), plSk(At, Sy, Vs, T))
-  // Bs: \and(\in(X1, V1), \and(.., \and(\in(Xn, Vn), \top))), the Xi the arguments in order, each Vi an
-  // element variable; the Vi in order, or the empty List where Bs is of another form (no entry has
-  // arity 0, so the empty List fails plLemmaBy).
-  rule plBinds(\top { _:KoreSort } ( ), .List, Vs) => Vs
-  rule plBinds(\and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S2:KoreSort) ),
-                                     `kore'Patterns`(Bs:KorePattern, .KorePatterns)) ),
-               ListItem(X2:KorePattern) Xs, Vs)
-    => #if X2 ==K `kore'ElemVar`(X, S) #then plBinds(Bs, Xs, Vs ListItem(`kore'ElemVar`(V, S2))) #else .List #fi
-  rule plBinds(_, _, _) => .List [owise]
+  // (No entry has arity 0, so the empty List plBindsC gives where an Xi is unbound fails plLemmaBy.)
   // the Vi pairwise distinct, so each is read at every element of its sort independently
   rule plDistinct(.List) => true
   rule plDistinct(ListItem(V) L) => notBool V in L andBool plDistinct(L)

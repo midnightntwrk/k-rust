@@ -1,0 +1,14 @@
+[]
+module C6802-ACREAD-T836-C-FUNCTIONAL-ATTRIBUTE-AC
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) []
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \top{R}(), \in{SortS{}, R}(X0:SortS{}, Lbla{}())),
+      \equals{SortS{}, R}(Lblf{}(X0:SortS{}), \and{SortS{}}(\top{SortS{}}(), \bottom{SortS{}}()))
+    )
+    []
+endmodule []
