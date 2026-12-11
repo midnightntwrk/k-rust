@@ -450,18 +450,21 @@ unstated = ["c21-t409-equation", "c185-t409-rule-orders-differ"]
 # rule with each occurrence a fresh element variable (rule [t411-model-condition-positive]).
 # SINGLESA4: where every occurrence in the left side is the operand of a \not reached from its root
 # through \and alone and the right side holds none, the left side at the empty valuation, each
-# \not(@X) as \top (rule [t411-model-condition-negative]). Other places answer KK-SETVAR-RHS or
+# \not(@X) as \top (rule [t411-model-condition-negative]). RESID: where the set variable only passes
+# beside the right side, L => \and(Q, @X), and L holds none, the rule L => Q (rule
+# [t411-model-condition-rhs]). Other places answer KK-SETVAR-RHS or
 # KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken
 # (killed by native/controls/c187-setvar-rule and c400-setvar-lhs-guard),
 # t411-outside-step-taken-positive (killed by c404-setvar-lhs-under-symbol and
 # c653-setvar-lhs-symbol-guard) and t411-outside-step-taken-negative (killed by
-# c652-setvar-lhs-negative); regression mutant t411-set-variable-occurrences-linked (c404,
-# c653). Controls: c187, c400, c401, c404, c652, c653.
+# c652-setvar-lhs-negative) and t411-outside-step-taken-rhs-conjunct (killed by
+# c403-setvar-rhs-only); regression mutant t411-set-variable-occurrences-linked (c404,
+# c653). Controls: c187, c400, c401, c403, c404, c652, c653.
 [[default]]
 entry = "kk:t411-rewrite-free-set-variable"
 parameter = "rewrite-free-set-variable"
 reading = "kk:t411-rewrite-free-set-variable#model-condition"
-labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive", "KORE-NATIVE.t411-model-condition-negative"]
+labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive", "KORE-NATIVE.t411-model-condition-negative", "KORE-NATIVE.t411-model-condition-rhs"]
 
 # KDALSET (kore.k section 15): an alias reached again in its own expansion stands for no pattern, so
 # an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies

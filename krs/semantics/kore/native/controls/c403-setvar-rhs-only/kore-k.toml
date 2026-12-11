@@ -53,10 +53,12 @@
 #   b, so that two models may reach different elements; native/tools/countopen.ts's rule 1 names that
 #   case, and lists this control in its EXEMPT with this reason.) Under outside-step the text has no
 #   model whatever the counts, since the closure denies every step.
-#   What kore.k computes. Its reading of set variables (kore.k section 2a) takes a rule whose set
-#   variable only passes beside the left side; a set variable free in a right side is not read, and
-#   the answer is the construct ticket unsupported("KK-SETVAR-RHS") (prepareAt, setVarTicket;
-#   native/TICKETS.toml). That is no value, and the finals b are owed until kore.k reads this form.
+#   What kore.k computes. Since RESID its reading of set variables (kore.k section 2a, rule
+#   [t411-model-condition-rhs]) reads a right side \and(Q, @X), with no free set variable in Q or in
+#   the left side, as the rule L => Q, by the argument above: restricted by \ceil of its right side the
+#   axiom steps each element of its restricted left side to every element of Q's set, which is the
+#   step of L => Q wherever Q has one element. Here that is the rule a => b, and the answer is the
+#   finals b. From K177 until RESID it answered the construct ticket unsupported("KK-SETVAR-RHS").
 
 [inputs]
 DEF = { "$file" = "c403-setvar-rhs-only.kore" }

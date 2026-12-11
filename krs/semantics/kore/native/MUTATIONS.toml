@@ -738,6 +738,16 @@ misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is 
   replace = '''rule [t411-rhs-undetermined]: setVarEnd(So, Sy, At, St, Hs, Rs, P) => done(SetItem(P))'''
 
 [[mutation]]
+id = "t411-outside-step-taken-rhs-conjunct"
+misunderstanding = "kk:t411-rewrite-free-set-variable's reading outside-step is taken at a right side \\and{S}(Q, @X) whose other conjunct and left side hold no free set variable: the rewrite axiom is no rule of K's step and gives no step (against the registry's decided default model-condition, parameter rewrite-free-set-variable: the axiom is a rule of the step, a step an instance of it at some valuation; entered restricted by \\ceil of its right side, kk:t02-step-successors [ruling.kore] (3), it asks nothing at a valuation apart from Q's set and, at each one-element valuation within it, a successor in that element, so every element of its restricted left side steps to every element of Q's set; RESID, kore.k section 2a). The edit is rule [t411-model-condition-rhs], which drops the axiom. native/controls/c403-setvar-rhs-only kills it (r = a => \\and(b, @X) alone, start a: the default ends {b}; taken, a has no rule and ends {a})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t411-model-condition-rhs]: setVarRule(nrule(N:Num, L:KorePattern, \and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) )))
+    => ListItem(nrule(N, L, Q))'''
+  replace = '''rule [t411-model-condition-rhs]: setVarRule(nrule(_:Num, L:KorePattern, \and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) )))
+    => .List'''
+
+[[mutation]]
 id = "t411-set-variable-occurrences-linked"
 misunderstanding = "a set variable named more than once in a rule's left side is read as one element at every occurrence, as an element variable is: c(@X, @X) holds only c(x, x). Against it, a set variable denotes a set of elements (kast.md:182-185; kk:t91-set-variable-lemmas reason (1)), an application to sets is the union of its applications to one element of each, so each occurrence takes its own element of the set (c(@X, @X) holds c(a, b) at {a, b}; kk:t129-setvar-owise reason (2), at an equation); under the decided default model-condition (parameter rewrite-free-set-variable) the left side's union over the valuations is the left side with each occurrence its own fresh element variable (KDALSET, kore.k section 2a). A regression mutant, not a reading: no entry reads the occurrences as linked. The edit keeps the fresh-name counter where it is, so every occurrence of every set variable of the left side gets one name. native/controls/c404-setvar-lhs-under-symbol kills it (start c(a, b), a and b apart: the default ends {b}; linked, r's left side c(x, x) meets c(a, b) only at a repeated variable bound to two apart terms, so r gives no step to b, and the answer is no longer {b}), as does c653-setvar-lhs-symbol-guard (the same left side beside q = c(X, Y) => e at 60: not {b} either)"
   [[mutation.edit]]
