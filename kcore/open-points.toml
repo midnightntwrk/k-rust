@@ -1288,30 +1288,6 @@ status = "decided"
 lean = '''Agrees under BytesConvLaws.decodeInvalid. The parameter has no value at an ill-formed sequence in any of the five named encodings.'''
 
 [[parameter]]
-name = "decodebytes-partial-code-unit"
-entry = "kk:t542-decodebytes-partial-code-unit"
-default = "no-value"
-kind = "depart"
-reason = '''At a UTF-16 or UTF-32 name, Bytes whose length is no whole number of code units serialize no code unit sequence at all (kk:t542-decodebytes-partial-code-unit (2)), so they encode no String, and no sentence says more there ((4)), the text's column being rest. By what decoding is for this is row decodebytes-ill-formed-input's case: decodeBytes is not total (domains.md:2015) and has no value where the Bytes encode no String, so that it has a value exactly at the encodings of Strings. Dropping the trailing bytes or replacing them would give a String the Bytes do not encode, so that dropping would decode <41 00 41> at UTF-16LE as if it were <41 00>. Haskell gives #Bottom at all five inputs, <41 00 41> included (crates/k-rust/tests/fixtures/reference/hooks, evidence-bytes10-cases, PROBE10 cases 48-52), agreeing evidence.'''
-status = "decided"
-lean = '''Agrees under BytesConvLaws.decodeInvalid. The parameter has no value at a trailing partial UTF-16 or UTF-32 code unit in either byte order.'''
-columns = [
-  { source = "text", outcome = "rest: no stated value at a trailing partial code unit", relation = "departs", mutant = "rest", evidence = "krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml:21" },
-  { source = "haskell", outcome = "no-value", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:577" },
-  { source = "krust", outcome = "no-value", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:579" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-]
-
-[[parameter]]
-name = "encodebytes-surrogate"
-entry = "kk:t543-encodebytes-surrogate"
-default = "no-value"
-reason = '''encodeBytes(E, S) is the bytes the named encoding gives for S (domains.md:2012), and the Unicode encoding forms map scalar values only, so at a String holding a surrogate code point they give none (kk:t543-encodebytes-surrogate (3)). encodeBytes is not total (2016), so there it has no value. This is decodeBytes' answer in the other direction (decodebytes-ill-formed-input, decodebytes-partial-code-unit): a value exists in each direction exactly where the encoding relates a String and Bytes, and bytes that are not UTF-8 never pass as "UTF-8". The point has instances only under string-surrogate-code-points' mutant, since its default scalar-values-only gives no String a surrogate.'''
-status = "decided"
-lean = '''Weaker than the default: encodeBytes is a library parameter (Hooks.lean:20-23, Builtins.lean), so at a surrogate-holding String each interpretation gives its own Bytes or none, where the default gives none.'''
-
-[[parameter]]
 name = "string-surrogate-code-points"
 entry = "kk:t802-string-surrogate-characters"
 default = "scalar-values-only"

@@ -861,8 +861,9 @@ pub enum HookOutcome<'a> {
 ///   a negative value in an even degree and a degree of 0 or below are given no value,
 ///   kk:t819-float-root-off-domain, so they reach no class). No evaluator here gives a `\bottom`
 ///   of this class ([`Undefinedness::Undescribed`]); a served hook's carries it in its outcome.
-///   (`decodeBytes` of Bytes that encode no String is no class: those Bytes are the points of
-///   kk:t541-decodebytes-ill-formed and kk:t542-decodebytes-partial-code-unit, registry rows;
+///   (`decodeBytes` of Bytes that encode no String is no class: ill-formed whole code units are
+///   the point of kk:t541-decodebytes-ill-formed, a registry row, and a trailing partial code
+///   unit has no value in every model, kk:t542-decodebytes-partial-code-unit settled;
 ///   `String2Int` and `String2Base` of a text off the radix's syntax, and
 ///   `String2Base` and `Base2String` in a radix outside `2..36`, are no class: their sentences
 ///   state the domains, and off them there is no value in every model,
@@ -918,9 +919,10 @@ pub fn chosen_value(
         // No evaluator of this crate gives an undescribed `\bottom`, so a `\bottom` read here is
         // the application's value in every model: a served hook's undescribed `\bottom` carries
         // its class in its outcome (`Served`, above). (Moved: `decodeBytes` of Bytes that encode
-        // no String was the scoped site here; those Bytes are the points of
-        // kk:t541-decodebytes-ill-formed and kk:t542-decodebytes-partial-code-unit at every
-        // declaration, registry rows read at its evaluator; cause: DECPART. `String2Token` of a
+        // no String was the scoped site here; cause: DECPART. Ill-formed whole code units are
+        // the point of kk:t541-decodebytes-ill-formed at every declaration, a registry row read
+        // at its evaluator, and a trailing partial code unit has no value in every model,
+        // kk:t542-decodebytes-partial-code-unit, settled by Q55 (a2). `String2Token` of a
         // text naming no element of its sort is the open point string-to-token-no-element, and
         // `String2Int`, `String2Base` and `Base2String` off the domains their sentences state
         // have no value in every model, kk:t466-string-int-conversions-off-syntax and
@@ -2705,8 +2707,8 @@ fn evaluate_composed(
     // notes; so a run whose definedness check of such an application dropped its mark (a
     // `suspend`ed evaluation, `crate::path_facts`) changes under the seed without one. No
     // evaluator of this crate gives such a `\bottom` (moved: `decodeBytes` of Bytes that encode
-    // no String offered `""`; those Bytes are registry rows' points now, kk:t541 and kk:t542;
-    // cause: DECPART).
+    // no String offered `""`; cause: DECPART. Those Bytes are kk:t541's registry row's point
+    // now, or have no value in every model, kk:t542 settled).
     if result == BuiltinResult::Bottom(Undefinedness::Undescribed)
         && let Some(seed) = choice_sampling::seed()
         && let Some(value) = provided.as_ref().and_then(|provided| {
@@ -10973,8 +10975,9 @@ mod tests {
     /// (a served hook's carries its class, `bn128_values_are_determined_and_a_non_point_is_outside_domain`).
     /// The integer conversions' `\bottom` off their stated domains is determined. Moved:
     /// `decodeBytes` was the scoped site, its undescribed `\bottom` `outside-domain`; the Bytes
-    /// that encode no String are registry rows' points (kk:t541-decodebytes-ill-formed,
-    /// kk:t542-decodebytes-partial-code-unit), so it gives none (cause: DECPART).
+    /// that encode no String are a registry row's point (kk:t541-decodebytes-ill-formed) or
+    /// have no value in every model (kk:t542-decodebytes-partial-code-unit, settled), so it
+    /// gives none (cause: DECPART).
     #[test]
     fn an_evaluator_bottom_is_no_class() {
         let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);

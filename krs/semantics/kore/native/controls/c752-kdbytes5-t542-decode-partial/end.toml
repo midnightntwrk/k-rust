@@ -10,17 +10,19 @@ The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 go => c(slen(dec("UTF-16LE", i2b(1, 65, BE)))). The run starts at go.
 The values. i2b(1, 65, BE) is the one byte 41 (kk:t180-int2bytes-length (2)). "UTF-16LE" is a listed
 name (kk:t540-bytes-encoding-unlisted-name), whose code unit is two bytes: one byte is half a code
-unit, the serialization of no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)). That is
-t542's point, which the registry decides (decodebytes-partial-code-unit, default no-value, a departure
-from the text's rest; kore.k rule t542-decodebytes-partial-no-value): dec has no value, and neither has
-the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
-What this control tells. Under rest the application stays, lengthString's argument (t542-rest-taken
-answers KK-WAVE0-S2-HOOK-ARG).
-The strict end. go having no successor is kk:t03-applied-rule-blocks's point at its decided default
-applied-blocks; under undefined-rhs-does-not-block go is final, {go}. Both points move the end, so
-the strict end is open on kk:t03-applied-rule-blocks and kk:t542-decodebytes-partial-code-unit, and
-the default end {} follows from the registry's decided readings (rows decodebytes-partial-code-unit,
-no-value, and rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
+unit, the serialization of no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)), so of
+no String. kk:t542-decodebytes-partial-code-unit settles decodeBytes there in the text (a8's ruling
+Q55 (a2), 2026-12-11): the named encodings state decodeBytes' domain, these Bytes fall outside it, and
+14-15 give no value (its reason (4)). kore.k computes that value in every run (rule
+t542-decodebytes-partial-stated-no-value). So dec has no value, and neither has the right side. So go
+has no successor and the end is {} (kk:t06-final-configuration).
+What this control tells. A kore.k that leaves the application a residual or a value at these Bytes
+does not give {}. (Before POSTQ55 t542 was open, decided no-value against the text's rest, and the
+mutant t542-rest-taken answered KK-WAVE0-S2-HOOK-ARG here; it is retired with the reading.)
+The strict end. t542's point is settled, so only kk:t03-applied-rule-blocks's moves the end (under
+undefined-rhs-does-not-block go is final, {go}): the strict end is open on it. The default end {}
+follows from the registry's decided reading (row rule-blocks-with-undefined-result, applied-blocks,
+kcore/open-points.toml).
 The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1b).
 kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
 A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
@@ -32,14 +34,20 @@ The count's defaults (DEEPREVIEW K151, a8's joint-bearing ruling, 2026-12-11). U
 readings the rule's right side has no value, so the [default_end] {} holds no c term, and the count's
 readings leave it {}: an application at an argument with no value denotes nothing, whatever c's
 element count. The default end does not rest on functional-attribute-meaning or
-constructor-term-value-count, which leave its defaults. The count stays in the strict open set: under a
-reading named above at which the right side has a value, the step writes a c term into the final,
-and the count parts it there.
+constructor-term-value-count, which leave its defaults.
+The count, released (POSTQ55, a8's ruling Q55 (a2), 2026-12-11; as c201-strslice-t174-chr-no-value's,
+DEEPREVIEW K151; native/tools/countopen.ts, rule 1b), superseding the count's paragraphs above. The
+text's one rewrite axiom writes c at an argument that has no value under every reading, t542 being
+settled: no open point but t03 bears, so none gives it one, and an application at an argument with
+no value denotes nothing, whatever c's element count. t03's readings give {} or the start as
+written, and neither holds a term the step writes. So no assignment puts a c term in a final:
+kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone move
+the end under none, and the strict end is open on kk:t03-applied-rule-blocks alone.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t542-decodebytes-partial-code-unit"]
+open = "kk:t03-applied-rule-blocks"
 
 [default_end]
 finals = []
-defaults = { decodebytes-partial-code-unit = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

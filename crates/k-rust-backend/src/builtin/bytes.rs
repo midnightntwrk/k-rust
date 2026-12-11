@@ -264,26 +264,26 @@ fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
         "UTF-32BE" => (decode_utf32(&bytes, Endianness::Big), 4),
         _ => unreachable!("an unlisted encoding has no value above"),
     };
-    // The Bytes that encode no String at one of the five names are the two decided rows'
-    // points, whatever the application's declaration: Bytes of no whole number of E's code units
-    // serialize no code unit sequence (kk:t542-decodebytes-partial-code-unit (2)), and Bytes of
-    // whole code units that decode to no String are an ill-formed sequence
-    // (kk:t541-decodebytes-ill-formed (2)). The two exhaust the decoders' `None`: a UTF-8
-    // sequence is whole code units at every length, and the UTF-16 and UTF-32 decoders give
-    // `None` only at a trailing partial unit or at an ill-formed sequence of whole units. Both
-    // entries rule the point at `decodeBytes` as K declares it, `function` and not `total`
-    // (t541 (1), (4)): whether the application has a value there is the rows' question at a
-    // partial declaration as much as at one that claims one value. Each row's default
-    // `no-value` gives the application none: a default-mode run takes and records the row, a
-    // strict run stops at it; where the declaration claims one value the no value meets it and
-    // the run answers no model (ruling REACH, KCore via a8, 2026-12-05). The other readings
-    // (`maximal-subparts`, `rest`) krust computes nothing of.
+    // The Bytes that encode no String at one of the five names, whatever the application's
+    // declaration. Bytes of no whole number of E's code units serialize no code unit sequence,
+    // so they are the serialization of no String and fall outside the domain the named
+    // encodings state: no value in every model (kk:t542-decodebytes-partial-code-unit,
+    // settled; `Stated`, no reading). Bytes of whole code units that decode to no String are an
+    // ill-formed sequence (kk:t541-decodebytes-ill-formed (2)), the decided row's point. The two
+    // exhaust the decoders' `None`: a UTF-8 sequence is whole code units at every length, and
+    // the UTF-16 and UTF-32 decoders give `None` only at a trailing partial unit or at an
+    // ill-formed sequence of whole units. t541 rules its point at `decodeBytes` as K declares
+    // it, `function` and not `total` (t541 (1), (4)): whether the application has a value there
+    // is the row's question at a partial declaration as much as at one that claims one value.
+    // The row's default `no-value` gives the application none: a default-mode run takes and
+    // records the row, a strict run stops at it; where the declaration claims one value the no
+    // value meets it and the run answers no model (ruling REACH, KCore via a8, 2026-12-05). The
+    // other readings (`maximal-subparts`, `rest`) krust computes nothing of.
     let Some(decoded) = decoded else {
-        let point = if bytes.len() % code_unit != 0 {
-            OpenPoint::DECODEBYTES_PARTIAL_CODE_UNIT
-        } else {
-            OpenPoint::DECODEBYTES_ILL_FORMED_INPUT
-        };
+        if bytes.len() % code_unit != 0 {
+            return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+        }
+        let point = OpenPoint::DECODEBYTES_ILL_FORMED_INPUT;
         let reading = chosen_reading(point, false);
         return super::at_open_point(point, &[reading], &arguments[1], || {
             (reading? == crate::open_point::NO_VALUE).then_some(super::Stated::Answer(
@@ -2825,31 +2825,33 @@ mod tests {
         }
     }
 
-    /// An ill-formed sequence of whole code units is kk:t541-decodebytes-ill-formed's point, and
-    /// a trailing partial code unit kk:t542-decodebytes-partial-code-unit's, at this partial
-    /// declaration too: outside a run's reading scope the application is left unevaluated at
-    /// the point, taking no reading. (Moved: both were the scoped `\bottom`,
-    /// `Undefinedness::Undescribed`; cause: DECPART.)
+    /// An ill-formed sequence of whole code units is kk:t541-decodebytes-ill-formed's point at
+    /// this partial declaration too: outside a run's reading scope the application is left
+    /// unevaluated at the point, taking no reading. A trailing partial code unit is outside the
+    /// domain the named encodings state (kk:t542-decodebytes-partial-code-unit, settled): no
+    /// value in every model, read by no row. (Moved: both were the scoped `\bottom`,
+    /// `Undefinedness::Undescribed`, cause DECPART; the partial unit was then the row
+    /// decodebytes-partial-code-unit's point until Q55 (a2) settled it.)
     #[test]
     fn rejects_invalid_unicode_sequences() {
-        for (encoding, bytes, point) in [
-            (
-                "UTF-8",
-                &[0xff][..],
-                OpenPoint::DECODEBYTES_ILL_FORMED_INPUT,
+        assert!(
+            matches!(
+                decode_bytes(&[string_term("UTF-8"), bytes_term(&[0xff])]),
+                Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified { point: Some(at), .. }
+                )) if at == OpenPoint::DECODEBYTES_ILL_FORMED_INPUT
             ),
-            (
-                "UTF-16LE",
-                &[0x00][..],
-                OpenPoint::DECODEBYTES_PARTIAL_CODE_UNIT,
-            ),
+            "UTF-8"
+        );
+        for (encoding, bytes) in [
+            ("UTF-16LE", &[0x00][..]),
+            ("UTF-16BE", &[0x00, 0x41, 0x00][..]),
+            ("UTF-32LE", &[0x41, 0x00, 0x00, 0x00, 0x41][..]),
         ] {
             assert!(
                 matches!(
                     decode_bytes(&[string_term(encoding), bytes_term(bytes)]),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified { point: Some(at), .. }
-                    )) if at == point
+                    Ok(BuiltinResult::Bottom(Undefinedness::Stated))
                 ),
                 "{encoding}"
             );

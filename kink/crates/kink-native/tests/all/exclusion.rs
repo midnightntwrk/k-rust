@@ -706,6 +706,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // both land; no other arm changed. -> 6042a468 at DECPART (the arm removed at f9e2159dc5,
     // after DECPART b07d841e2a left it dead), the scoped decodeBytes arm gone,
     // its points the decided rows t541/t542 (K_RUST_DECODEBYTES_ROW_HOOKS); no other arm changed.
+    // -> 038187d4 at POSTQ55 (a8's ruling Q55 (a2) settles t542): only the comment before the
+    // `\bottom` arm changed, naming t542's partial code unit settled, no row; no arm changed.
     let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
         .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -713,7 +715,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "6042a468a489ed03ca1fc9f46ec51c92d1b226c215f6d490c8cbb3683a270866".to_owned()
+                "038187d4d261bc8ca7a629adfb44469837919ae890f802cd4595fbcc29d37795".to_owned()
             ),
             (
                 "BinaryOperation::of",
@@ -1357,7 +1359,9 @@ const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 /// point of the registry rows decodebytes-ill-formed-input
 /// (kk:t541-decodebytes-ill-formed) and decodebytes-partial-code-unit
 /// (kk:t542-decodebytes-partial-code-unit), decided `no-value`, which a strict run stops at and a
-/// default-mode run records (`implementation_chosen_hooks_are_k_rusts`).
+/// default-mode run records (`implementation_chosen_hooks_are_k_rusts`). Since POSTQ55 (a8's ruling
+/// Q55 (a2)) t542 is settled and its row gone: a trailing partial code unit is a stated `\bottom`,
+/// no class and no reading, so the hook is still off the classifier's set.
 const K_RUST_DECODEBYTES_ROW_HOOKS: [&str; 1] = ["BYTES.decodeBytes"];
 
 /// The hook k-rust rel22 (KCore's row float-nan-literal-identity, kk:t90-float-literal-forms,

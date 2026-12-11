@@ -363,7 +363,7 @@ t447-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t179-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t460-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t478-decided-no-value-unsorted-taken = ["hooks", "defaults"]
-t542-decided-no-value-unsorted-taken = ["hooks", "defaults"]
+t542-decodebytes-partial-stated-unread = ["hooks"]
 t532-quarter-turn-unnamed-taken = ["hooks", "defaults"]
 # H2NONE6: the collections' stated no value (hooks), t36's map concatenation first.
 t36-map-concat-stated-unread = ["hooks"]
@@ -725,7 +725,6 @@ t746-var-ceil-fails-taken = ["final"]
 t538-signed-taken = ["defaults"]
 t541-maximal-subparts-taken = ["defaults"]
 t541-rest-taken = ["defaults"]
-t542-rest-taken = ["defaults"]
 # KDBYTES6: decodeBytes' domain guard at UTF-8 and UTF-16, the recogniser of t539's quoted rows; each
 # mutant hands the host bytes outside the ruled domain, so `hooks`. Their classes: all three are
 # probes, no reading claimed. t539-utf8-non-shortest-taken (killed by c757) was classed a version
