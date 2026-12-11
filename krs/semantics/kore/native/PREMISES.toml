@@ -1522,7 +1522,7 @@ k224c-kept-sorts-unread = ["ml-meaning"]
 k224c-kept-read-aside = ["ml-meaning"]
 k224c-kept-component-unread = ["ml-meaning"]
 k224c-unwritable-items-unread = ["hooks"]
-# K224D (a8's ruling of 2026-12-12): a no-junk sentence listing F is set aside only where it lists every symbol of its sort; killed by c6288.
+# K224D (a8's rulings of 2026-12-12): a no-junk sentence, at any sort, is set aside only where it lists every source of its sort's elements; killed by c6290.
 k224d-kept-nojunk-whole-unread = ["ml-meaning"]
 t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
