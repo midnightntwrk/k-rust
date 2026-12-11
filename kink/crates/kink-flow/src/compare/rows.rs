@@ -6,6 +6,9 @@ use super::*;
 pub(super) enum Definition {
     Ends {
         ends: BTreeSet<Pattern>,
+        /// The observable ends (blanking only `unobservable` cells) used to judge declared ends
+        /// and refusal reasons without losing non-compared observable cells.
+        observable_ends: BTreeSet<Pattern>,
         /// The words of the ends, each once.
         words: BTreeSet<&'static str>,
         /// Whether every end is of a declared `refused` class (its summary's `declared`,
@@ -66,18 +69,32 @@ pub(super) fn definition_side(
     if class != ResultClass::Comparable.as_str() {
         return none(row.row["cause"].as_str().map(str::to_owned));
     }
-    let texts: Option<Vec<String>> = match (&row.test, &row.inputs) {
-        (Some(test), _) => runner
-            .run(test.clone())
-            .final_terms()
-            .map(|terms| terms.into_iter().map(str::to_owned).collect()),
-        (None, Some(inputs)) => current_record(manifest, execution, program, inputs, cache)
-            .and_then(|record| {
-                record_final_configuration(&record)
-                    .map(|terms| terms.into_iter().map(str::to_owned).collect())
-            }),
-        (None, None) => None,
-    };
+    let (texts, observable_texts): (Option<Vec<String>>, Option<Vec<String>>) =
+        match (&row.test, &row.inputs) {
+            (Some(test), _) => {
+                let result = runner.run(test.clone());
+                let texts = result
+                    .final_terms()
+                    .map(|terms| terms.into_iter().map(str::to_owned).collect());
+                let observable = result
+                    .observable_terms()
+                    .map(|terms| terms.into_iter().map(str::to_owned).collect());
+                (texts, observable)
+            }
+            (None, Some(inputs)) => {
+                match current_record(manifest, execution, program, inputs, cache) {
+                    Some(record) => {
+                        let texts = record_final_configuration(&record)
+                            .map(|terms| terms.into_iter().map(str::to_owned).collect());
+                        let observable = crate::results::record_observable_configuration(&record)
+                            .map(|terms| terms.into_iter().map(str::to_owned).collect());
+                        (texts, observable)
+                    }
+                    None => (None, None),
+                }
+            }
+            (None, None) => (None, None),
+        };
     let Some(texts) = texts else {
         return none(Some(
             "the baseline's record holds no ends this command can read".to_owned(),
@@ -92,6 +109,23 @@ pub(super) fn definition_side(
             Err(error) => return none(Some(format!("an end does not parse: {error}"))),
         }
     }
+    let observable_ends = match observable_texts {
+        Some(obs_texts) if obs_texts != texts => {
+            let mut parsed = BTreeSet::new();
+            for text in &obs_texts {
+                match parse_pattern(text) {
+                    Ok(end) => {
+                        parsed.insert(end);
+                    }
+                    Err(error) => {
+                        return none(Some(format!("an observable end does not parse: {error}")));
+                    }
+                }
+            }
+            parsed
+        }
+        _ => ends.clone(),
+    };
     // Each end's halt, in the order of the record's ends: under `[stop]`, `stop` where some path
     // reached the end at its last stop; without it every end is the run's own.
     let words = if manifest.stop.is_none() {
@@ -118,6 +152,7 @@ pub(super) fn definition_side(
     );
     Definition::Ends {
         ends,
+        observable_ends,
         words,
         refused,
     }

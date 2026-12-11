@@ -74,7 +74,9 @@ pub mod ends;
 use crate::admit::{AdmittedSpec, InputFiles};
 use crate::evidence::{DeclaredEnd, EndRenderer, Renderer};
 use crate::manifest::{CaseRoot, Program, RejectedStage, StopSection, WaiverOutcome};
-use crate::results::{ProgramResult, ResultClass, record_final_configuration};
+use crate::results::{
+    ProgramResult, ResultClass, record_final_configuration, record_observable_configuration,
+};
 use k_rust::kore::{ast::Pattern, parser::parse_pattern};
 use kink_corpus::admission::AdmissionRefusal;
 use serde_json::{Value, json};
@@ -95,6 +97,12 @@ pub struct ExpectationCheck<'a> {
     /// The cells the second slot leaves out, by K cell name (`ResultProjection::not_compared`),
     /// whose content the ends do not state.
     pub not_compared: &'a [String],
+    /// The baseline run's observable ends (blanking only `unobservable` cells, retaining
+    /// non-compared observable cells for declared-end classification).
+    pub observable_ends: &'a BTreeSet<Pattern>,
+    /// The cells omitted from `observable_ends` (`ResultProjection::observable_left_out`:
+    /// `unobservable` cells and any enclosing collection cell whose key is unobservable).
+    pub observable_left_out: &'a [String],
     /// The corpus's `[stop]`, its rules by exact K label, when it has one: each end is then an
     /// end of the system truncated at the stop, reached at a stop or where the run ended on its
     /// own, which the ends do not say.
@@ -167,6 +175,9 @@ pub struct Baseline<'a> {
     pub cause: Option<&'a str>,
     /// The run's ends as KORE text, as the result holds them; `None` when it holds none.
     pub ends: Option<Vec<&'a str>>,
+    /// The run's observable ends as KORE text (retaining non-compared observable cells for
+    /// declared-end classification); `None` when it holds none.
+    pub observable_ends: Option<Vec<&'a str>>,
 }
 
 impl<'a> Baseline<'a> {
@@ -177,6 +188,7 @@ impl<'a> Baseline<'a> {
             class: record["class"].as_str().unwrap_or("error"),
             cause: record["cause"].as_str(),
             ends: record_final_configuration(record),
+            observable_ends: record_observable_configuration(record),
         }
     }
 
@@ -187,6 +199,7 @@ impl<'a> Baseline<'a> {
             class: result.class.as_str(),
             cause: result.cause.as_deref(),
             ends: result.final_terms(),
+            observable_ends: result.observable_terms(),
         }
     }
 }
@@ -286,6 +299,7 @@ pub(crate) fn admit_expectation(
 /// canonical case root, or why it is unavailable, `not_compared` the cells the second slot
 /// leaves out and `stop` the manifest's `[stop]`; `level` says how a flow without a renderer
 /// reads them ([`Level`]).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn expectation_value(
     renderer: &Renderer,
     level: Level<'_>,
@@ -293,6 +307,7 @@ pub(crate) fn expectation_value(
     program: &Program,
     baseline: Result<Baseline<'_>, &str>,
     not_compared: &[String],
+    observable_left_out: &[String],
     stop: Option<&StopSection>,
 ) -> Option<Value> {
     expectation_checked(
@@ -302,6 +317,7 @@ pub(crate) fn expectation_value(
         program,
         baseline,
         not_compared,
+        observable_left_out,
         stop,
         true,
     )
@@ -320,6 +336,7 @@ pub(crate) fn ruling_verdict(
     program: &Program,
     ends: Baseline<'_>,
     not_compared: &[String],
+    observable_left_out: &[String],
     stop: Option<&StopSection>,
 ) -> Option<ExpectationVerdict> {
     let value = expectation_checked(
@@ -329,6 +346,7 @@ pub(crate) fn ruling_verdict(
         program,
         Ok(ends),
         not_compared,
+        observable_left_out,
         stop,
         false,
     )?;
@@ -350,6 +368,7 @@ fn expectation_checked(
     program: &Program,
     baseline: Result<Baseline<'_>, &str>,
     not_compared: &[String],
+    observable_left_out: &[String],
     stop: Option<&StopSection>,
     with_gap: bool,
 ) -> Option<Value> {
@@ -367,7 +386,9 @@ fn expectation_checked(
             expect,
             baseline,
             not_compared,
+            observable_left_out,
             stop,
+            with_gap,
         )
         .unwrap_or_else(CheckedExpectation::inconclusive),
     };
@@ -617,7 +638,9 @@ pub(crate) fn with_declared(
     if baseline.class != ResultClass::Comparable.as_str() {
         return;
     }
-    let (Some(texts), Some(summaries)) = (baseline.ends.as_ref(), row["ends"].as_array()) else {
+    let (Some(texts), Some(summaries)) =
+        (baseline.observable_ends.as_ref(), row["ends"].as_array())
+    else {
         return;
     };
     if texts.len() != summaries.len() {
@@ -738,7 +761,9 @@ fn check(
     expect: &Table,
     baseline: &Baseline<'_>,
     not_compared: &[String],
+    observable_left_out: &[String],
     stop: Option<&StopSection>,
+    with_gap: bool,
 ) -> Result<CheckedExpectation, String> {
     let class = baseline.class;
     if class == ResultClass::ComparablePrefix.as_str() {
@@ -758,20 +783,41 @@ fn check(
              compares"
         ));
     }
-    let listed = baseline
-        .ends
-        .as_ref()
-        .ok_or("the baseline's result holds no ends")?
-        .iter()
-        .map(|text| {
-            parse_pattern(text).map_err(|e| format!("an end of the baseline does not parse: {e}"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
     let Some(renderer) = renderer.get() else {
         let Level::Ends(Some((reader, spec))) = level else {
             return Err(
                 "no front end reads expectations, so admission refuses the case".to_owned(),
             );
+        };
+        // On a narrowed baseline row (`with_gap`), project each observable end in `row["ends"]`
+        // order so `difference.end` indexes `row["ends"]` 1-to-1 while still blanking every
+        // `not_compared` cell to `\top`. For mutant rulings (`!with_gap`), keep `baseline.ends`
+        // as projected under the caller's view.
+        let listed = if with_gap
+            && spec.result.state != spec.result.observable_state
+            && let Some(obs_texts) = &baseline.observable_ends
+        {
+            obs_texts
+                .iter()
+                .map(|text| {
+                    parse_pattern(text)
+                        .map(|end| crate::projected::project(&spec.result, &end))
+                        .map_err(|e| {
+                            format!("an observable end of the baseline does not parse: {e}")
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        } else {
+            baseline
+                .ends
+                .as_ref()
+                .ok_or("the baseline's result holds no ends")?
+                .iter()
+                .map(|text| {
+                    parse_pattern(text)
+                        .map_err(|e| format!("an end of the baseline does not parse: {e}"))
+                })
+                .collect::<Result<Vec<_>, _>>()?
         };
         let expectation = ends::read(expect, "expect").map_err(|refusal| refusal.detail)?;
         return reader
@@ -781,8 +827,27 @@ fn check(
             .and_then(|checked| checked)
             .map_err(|e| format!("the expectation cannot be checked: {e}"));
     };
+    let listed = baseline
+        .ends
+        .as_ref()
+        .ok_or("the baseline's result holds no ends")?
+        .iter()
+        .map(|text| {
+            parse_pattern(text).map_err(|e| format!("an end of the baseline does not parse: {e}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let renderer: &dyn EndRenderer = renderer;
     let ends = listed.into_iter().collect::<BTreeSet<_>>();
+    let observable_ends = match &baseline.observable_ends {
+        Some(texts) if baseline.observable_ends != baseline.ends => texts
+            .iter()
+            .map(|text| {
+                parse_pattern(text)
+                    .map_err(|e| format!("an observable end of the baseline does not parse: {e}"))
+            })
+            .collect::<Result<BTreeSet<_>, _>>()?,
+        _ => ends.clone(),
+    };
     let root = root?;
     renderer
         .check_expectation(ExpectationCheck {
@@ -790,6 +855,8 @@ fn check(
             files: &mut root.case_files(program),
             ends: &ends,
             not_compared,
+            observable_ends: &observable_ends,
+            observable_left_out,
             stop,
         })
         .map_err(|e| format!("the expectation cannot be checked: {e}"))
