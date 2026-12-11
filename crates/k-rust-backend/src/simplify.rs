@@ -5640,13 +5640,17 @@ fn defined_arm(
     // replaced one's atoms are decided here in turn.
     match crate::deferred::decide_defined(definition, term)? {
         Err(outcome) => Err(SimplificationError::from(outcome).into()),
-        Ok(DeferredDecision::Established) => Ok(Predicate::True),
+        Ok(DeferredDecision::Established) => {
+            establish_ground_defined(term);
+            Ok(Predicate::True)
+        }
         Ok(DeferredDecision::Refuted) => {
             crate::path_facts::note_short_circuit_reading(None, ReadingOutcome::Undefined, term);
             Ok(Predicate::False)
         }
         Ok(DeferredDecision::Open) => {
             if ground_value_defined(definition, term)? {
+                establish_ground_defined(term);
                 return Ok(Predicate::True);
             }
             crate::path_facts::note_short_circuit_reading_at(
@@ -5656,6 +5660,7 @@ fn defined_arm(
                 crate::path_facts::ReadingSite {
                     written: None,
                     open_atom: Some(term.clone()),
+                    rests_on: None,
                 },
             );
             Ok(predicate.clone())
@@ -5670,7 +5675,7 @@ fn defined_arm(
                 .into());
             }
             *remaining -= 1;
-            simplify_predicate_with_budget(
+            let decided = simplify_predicate_with_budget(
                 definition,
                 &conjunction,
                 assumptions,
@@ -5678,7 +5683,9 @@ fn defined_arm(
                 remaining,
                 active_conditions,
                 solver,
-            )
+            )?;
+            establish_by_replacement(term, &conjunction, &decided);
+            Ok(decided)
         }
         Ok(DeferredDecision::Stepped(atoms)) => {
             let conjunction = Predicate::And(atoms.into());
@@ -5703,7 +5710,9 @@ fn defined_arm(
             };
             if StepChain::is_open() {
                 // A link of an open chain: a spent budget gives the whole chain up.
-                return decide(remaining);
+                let decided = decide(remaining)?;
+                establish_by_replacement(term, &conjunction, &decided);
+                return Ok(decided);
             }
             let chain = StepChain::open(limit);
             let mut chain_remaining = *remaining;
@@ -5712,6 +5721,7 @@ fn defined_arm(
             match decided {
                 Ok(decided) => {
                     *remaining = chain_remaining;
+                    establish_by_replacement(term, &conjunction, &decided);
                     Ok(decided)
                 }
                 Err(Unwind::Fail(failure))
@@ -5725,6 +5735,7 @@ fn defined_arm(
                     // ground subject evaluates to a defined value ([`ground_value_defined`]).
                     *remaining = remaining.saturating_sub(1);
                     if ground_value_defined(definition, term)? {
+                        establish_ground_defined(term);
                         return Ok(Predicate::True);
                     }
                     crate::path_facts::note_short_circuit_reading(
@@ -5737,6 +5748,38 @@ fn defined_arm(
                 Err(unwind) => Err(unwind),
             }
         }
+    }
+}
+
+/// Record that the deferred atom `Defined(term)` was decided `\top` by steps that read no
+/// assumption (`crate::deferred::decide_defined`, [`ground_value_defined`]), where `term` is
+/// ground: its definedness is then the same on every path and valuation, so a short-circuit
+/// reading that rests on it alone is withdrawn (`crate::path_facts::establish_defined`). A
+/// decision through a replacement's or a step's atoms is recorded only where each of them was
+/// so recorded ([`establish_by_replacement`]): one made under the path's assumptions holds on
+/// that path only, and the record is the run's.
+fn establish_ground_defined(term: &Term) {
+    if term.attributes().variables.is_empty() {
+        crate::path_facts::establish_defined(term);
+    }
+}
+
+/// Where the deferred atom `Defined(term)` was replaced by the atoms `conjunction` conjoins (a
+/// fold or one equation step of `crate::deferred::decide_defined`, which reads no assumption),
+/// and those were `decided` `\top`: record the atom as decided with no assumption
+/// ([`establish_ground_defined`]) where each of them is a deferred atom so recorded, which
+/// shows `term` defined by assumption-free steps alone. An empty conjunction is such a case.
+fn establish_by_replacement(term: &Term, conjunction: &Predicate, decided: &Predicate) {
+    if *decided != Predicate::True || !crate::path_facts::is_open() {
+        return;
+    }
+    let Predicate::And(atoms) = conjunction else {
+        return;
+    };
+    if atoms.iter().all(|atom| {
+        matches!(atom, Predicate::Defined(subject) if crate::path_facts::is_established(subject))
+    }) {
+        establish_ground_defined(term);
     }
 }
 
@@ -10686,6 +10729,17 @@ fn simplify_children(
     }
 }
 
+/// The definedness atoms the result of one child leaves open (`simplify_child`), read by the
+/// arms that note a short-circuit reading of the child (`note_strict_connective_reading`).
+#[derive(Default)]
+struct ChildOpenAtoms {
+    /// The subject of the first `\ceil` or deferred `Defined` condition the result conjoins.
+    first: Cell<Option<Term>>,
+    /// The subjects of every condition the result conjoins, where each is a deferred `Defined`
+    /// atom; `None` where the result conjoins nothing or some other condition.
+    deferred: Cell<Option<Vec<Term>>>,
+}
+
 /// What the simplification of one child found of the child's definedness, as its result shows
 /// it (`simplify_child`): read by the arms whose operands a short-circuiting reading may skip
 /// (`note_short_circuit_reading`).
@@ -10720,12 +10774,13 @@ fn simplify_child(
     accumulated: &mut Accumulated,
     unchanged: &Cell<bool>,
     moved_console: &Cell<bool>,
-    definedness: Option<(&Cell<ChildDefinedness>, &Cell<Option<Term>>)>,
+    definedness: Option<(&Cell<ChildDefinedness>, &ChildOpenAtoms)>,
 ) -> SimplifyResult<Term> {
     moved_console.set(false);
-    let open_atom = definedness.map(|(_, open)| open);
-    if let Some(open) = open_atom {
-        open.set(None);
+    let open_atoms = definedness.map(|(_, open)| open);
+    if let Some(open) = open_atoms {
+        open.first.set(None);
+        open.deferred.set(None);
     }
     let definedness = |found: ChildDefinedness| {
         if let Some((cell, _)) = definedness {
@@ -10772,12 +10827,24 @@ fn simplify_child(
         },
     );
     // The first definedness atom the result leaves open, which a short-circuit reading of this
-    // child names (`crate::path_facts::ShortCircuitReading::open_atom`).
-    if let Some(open) = open_atom {
-        open.set(result.conjoined().find_map(|conjunct| match conjunct {
+    // child names (`crate::path_facts::ShortCircuitReading::open_atom`), and the subjects of its
+    // conditions where each is a deferred atom (`ShortCircuitReading::rests_on`).
+    if let Some(open) = open_atoms {
+        open.first.set(result.conjoined().find_map(|conjunct| match conjunct {
             Predicate::Ceil(subject) | Predicate::Defined(subject) => Some(subject.clone()),
             _ => None,
         }));
+        if !result.is_unconditional() && crate::path_facts::is_open() {
+            open.deferred.set(
+                result
+                    .conjoined()
+                    .map(|conjunct| match conjunct {
+                        Predicate::Defined(subject) => Some(subject.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+            );
+        }
     }
     let result = accumulated.absorb(result);
     if accumulated.undefined_term.is_none() {
@@ -10878,8 +10945,8 @@ fn simplify_other_children(
     // What the latest `child` call's result shows of that child's definedness (for the
     // short-circuit readings, `crate::path_facts::ShortCircuitReading`).
     let child_definedness = Cell::new(ChildDefinedness::Plain);
-    // The first definedness atom the latest `child` call's result leaves open.
-    let child_open_atom: Cell<Option<Term>> = Cell::new(None);
+    // The definedness atoms the latest `child` call's result leaves open.
+    let child_open_atoms = ChildOpenAtoms::default();
     let mut child = |term: &Term| {
         simplify_child(
             definition,
@@ -10893,7 +10960,7 @@ fn simplify_other_children(
             &mut accumulated,
             &children_unchanged,
             &child_moved_console,
-            Some((&child_definedness, &child_open_atom)),
+            Some((&child_definedness, &child_open_atoms)),
         )
     };
     let rebuilt = match term.kind() {
@@ -11027,6 +11094,7 @@ fn simplify_other_children(
                                 crate::path_facts::ReadingSite {
                                     written: None,
                                     open_atom: Some(open_atom),
+                                    rests_on: None,
                                 },
                             );
                         }
@@ -11056,7 +11124,8 @@ fn simplify_other_children(
             let left_definedness = child_definedness.get();
             let right = operand_of(&arguments[1], link, || child(&arguments[1]));
             let right_definedness = child_definedness.get();
-            let right_open_atom = child_open_atom.take();
+            let right_open_atom = child_open_atoms.first.take();
+            let right_deferred_atoms = child_open_atoms.deferred.take();
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
             // connective from the left operand alone.
@@ -11077,7 +11146,7 @@ fn simplify_other_children(
                     hook,
                     (&left, left_definedness),
                     (&right, right_definedness),
-                    (&arguments[1], right_open_atom),
+                    (&arguments[1], right_open_atom, right_deferred_atoms),
                     assumptions.predicates,
                 );
             }
@@ -11364,12 +11433,18 @@ fn operand_of<T>(operand: &Term, link: bool, simplify: impl FnOnce() -> T) -> T 
 /// reports, and fold hooks, which can mark the path, so a check made only to note a reading would
 /// change the run's outputs. An operand defined on every instance whose definedness only such a
 /// step shows (`X /Int 2` beside a symbolic left operand) is so listed `undecided`.
+///
+/// An `undecided` reading of an operand whose result conjoins deferred `Defined` atoms and
+/// nothing else rests on those atoms (`ShortCircuitReading::rests_on`): the predicate simplifier
+/// decides them later, where the result's conditions reach it, and a decision of `\top` with no
+/// assumption withdraws the reading there (`crate::path_facts::establish_defined`). Nothing is
+/// decided here.
 fn note_strict_connective_reading(
     definition: &BackendDefinition,
     hook: &str,
     (left, left_definedness): (&Term, ChildDefinedness),
     (right, right_definedness): (&Term, ChildDefinedness),
-    (written, open_atom): (&Term, Option<Term>),
+    (written, open_atom, deferred_atoms): (&Term, Option<Term>, Option<Vec<Term>>),
     known: &[Predicate],
 ) {
     if !crate::path_facts::is_open() {
@@ -11381,9 +11456,9 @@ fn note_strict_connective_reading(
     {
         return;
     }
-    let (outcome, open_atom) = match right_definedness {
-        ChildDefinedness::Bottom => (ReadingOutcome::Undefined, None),
-        ChildDefinedness::Conditioned => (ReadingOutcome::Undecided, open_atom),
+    let (outcome, open_atom, rests_on) = match right_definedness {
+        ChildDefinedness::Bottom => (ReadingOutcome::Undefined, None, None),
+        ChildDefinedness::Conditioned => (ReadingOutcome::Undecided, open_atom, deferred_atoms),
         ChildDefinedness::Plain => {
             if right.ceil_free() {
                 return;
@@ -11395,7 +11470,7 @@ fn note_strict_connective_reading(
                 },
                 Err(_) => None,
             };
-            (ReadingOutcome::Undecided, open)
+            (ReadingOutcome::Undecided, open, None)
         }
     };
     crate::path_facts::note_short_circuit_reading_at(
@@ -11405,6 +11480,7 @@ fn note_strict_connective_reading(
         crate::path_facts::ReadingSite {
             written: Some(written.clone()),
             open_atom,
+            rests_on,
         },
     );
 }
@@ -19957,5 +20033,110 @@ mod short_circuit_reading_tests {
             [reading(Some("BOOL.and"), ReadingOutcome::Undecided, "p")]
         );
         assert_eq!(normalized(&partial, &symbolic), []);
+    }
+
+    /// `g` is a function not declared `total` whose one equation gives `g(c) = true`, and none
+    /// applies at `d`; `h` is another, `h(c) = true`, and `k(c) = c`, so no equation of `h`
+    /// matches `h(k(c))` before `k(c)` has its value.
+    fn deferred_atom_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortNat{} []
+                symbol c{}() : SortNat{} [constructor{}(), functional{}()]
+                symbol d{}() : SortNat{} [constructor{}(), functional{}()]
+                symbol g{}(SortNat{}) : SortBool{} [function{}()]
+                symbol h{}(SortNat{}) : SortBool{} [function{}()]
+                symbol k{}(SortNat{}) : SortNat{} [function{}()]
+                hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.andThen")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortBool{}, R}(g{}(X0:SortNat{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("g-c")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortBool{}, R}(h{}(X0:SortNat{}), \and{SortBool{}}(\dv{SortBool{}}("true"), \top{SortBool{}}()))) [label{}("h-c")]
+                axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, c{}()), \top{R}())), \equals{SortNat{}, R}(k{}(X0:SortNat{}), \and{SortNat{}}(c{}(), \top{SortNat{}}()))) [label{}("k-c")]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// `B andBool (false andThenBool g(N))` under `notBool`, where its value is read: the
+    /// right operand is `false` conjoined with the deferred atom `Defined(g(N))` alone, so the
+    /// `andBool` notes an `undecided` reading resting on that atom
+    /// (`ShortCircuitReading::rests_on`), and the predicate simplifier decides the atom after, in
+    /// its next pass over the result.
+    /// - At `c`, the atom is decided `\top` with no assumption (one equation step, whose
+    ///   instance owes nothing): the operand is defined, and the reading is withdrawn. So is the
+    ///   reading on `Defined(h(k(c)))`, which those steps leave open and the evaluation of its
+    ///   ground subject decides.
+    /// - At `d`, no equation applies and the evaluation of `g(d)` gives no value: the atom stays
+    ///   open, and the reading stays, beside the atom's own.
+    /// - At `d` under the known fact `\not(Defined(g(d)))`, the atom is decided `\bottom`:
+    ///   the reading stays.
+    /// - At both, in one predicate, the one reading (the two notes are one entry) rests on an
+    ///   atom decided `\top` and on one left open: it stays.
+    #[test]
+    fn a_strict_connective_reading_on_a_deferred_atom_is_withdrawn_once_the_atom_is_decided_true()
+    {
+        let definition = deferred_atom_definition();
+        let read_at = |operand: &str| {
+            format!(
+                "notBool{{}}(andBool{{}}(B:SortBool{{}}, andThenBool{{}}({}, {operand})))",
+                boolean(false)
+            )
+        };
+        let read = |argument: &str| read_at(&format!("g{{}}({argument}{{}}())"));
+        let held = |source: &str| Predicate::Term(term(&definition, source));
+        let and_reading = (Some("BOOL.and".to_owned()), ReadingOutcome::Undecided, None);
+        let atom_reading = |outcome| (None, outcome, Some("g".to_owned()));
+        // One pass conjoins the atom to the simplified term; the next decides it, as a run's
+        // later simplification of the path's constraints does.
+        let under = |predicate: &Predicate, known: &[Predicate]| {
+            let pass = |predicate: &Predicate| {
+                simplify_predicate_with_solver(
+                    &definition,
+                    predicate,
+                    known,
+                    SimplificationOptions::default(),
+                    &NoSolver,
+                )
+                .map_err(stop::Stop::into_cause)
+                .expect("no stop is armed")
+                .expect("the simplification succeeds")
+            };
+            let mut decided = None;
+            let noted = readings(|| decided = Some(pass(&pass(predicate))));
+            (noted, decided.expect("the passes ran"))
+        };
+        assert_eq!(under(&held(&read("c")), &[]).0, []);
+        // Decided by the evaluation of the ground subject (`ground_value_defined`), the steps of
+        // `crate::deferred` leaving it open.
+        assert_eq!(
+            crate::deferred::decide_defined(&definition, &term(&definition, "h{}(k{}(c{}()))"))
+                .expect("the decision runs")
+                .map(|decision| matches!(decision, DeferredDecision::Open))
+                .ok(),
+            Some(true)
+        );
+        assert_eq!(under(&held(&read_at("h{}(k{}(c{}()))")), &[]).0, []);
+        assert_eq!(
+            under(&held(&read("d")), &[]).0,
+            [and_reading.clone(), atom_reading(ReadingOutcome::Undecided)]
+        );
+        let undefined_d = Predicate::Not(Arc::new(Predicate::Defined(term(
+            &definition,
+            "g{}(d{}())",
+        ))));
+        assert_eq!(
+            under(&held(&read("d")), std::slice::from_ref(&undefined_d)),
+            (vec![and_reading.clone()], Predicate::False)
+        );
+        let both = Predicate::And(vec![held(&read("c")), held(&read("d"))].into());
+        assert_eq!(
+            under(&both, &[]).0,
+            [and_reading, atom_reading(ReadingOutcome::Undecided)]
+        );
     }
 }
