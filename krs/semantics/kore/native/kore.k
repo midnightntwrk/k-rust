@@ -9107,6 +9107,18 @@ module KORE-NATIVE
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
+    requires notBool (pNoModelDropped in_keys(Sg) andBool Fs ==K .Set)
+  // No branch left holds a final and some branch was dropped as having no model (lane RESIDFIX,
+  // [t836-branch-no-model-dropped], below): whether the text has a model at all, the run has not
+  // shown (the branches left may each end nowhere). So no finals are claimed (an
+  // empty list states that no model's run ends) and no model is not either: the silent fact's answer.
+  // It may under-answer (precision, not soundness; DEEPREVIEW V-K227-FIX): where every leaf of the
+  // split tree was closed by a no model, the splits being exhaustive, the text has no model, and
+  // where the branches left end nowhere the end is done({}); telling these apart needs per-leaf
+  // bookkeeping kore.k does not keep. No program of the corpus reaches this rule (lane RESIDFIX2's
+  // whole-corpus run: every recorded nomodel end unchanged).
+  rule <k> explore(_, _, Sg, .List, _, Fs, _) => ended(stopEnd(silentAnswer())) ... </k>
+    requires pNoModelDropped in_keys(Sg) andBool Fs ==K .Set
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
@@ -9184,7 +9196,13 @@ module KORE-NATIVE
     requires reqStopsAt(Res,Lo) =/=K vals(.List)
   syntax KItem ::= reqStopped(EvRes, KItem) [symbol(reqStopped)]   // the answer, the state a fork runs from
   rule <k> reqStopped(evNeeds(Pm, Rds), St) => fork(Pm, Rds, St) ... </k>
-  rule <k> reqStopped(E, _) => ended(endOfEv(E)) ... </k> requires notBool isNeeds(E)
+  rule <k> reqStopped(E, K) => ended(endOfEv(reqBranchEv(E, K))) ... </k> requires notBool isNeeds(E) andBool notBool reqNoModel(E, K)
+  // A requires whose answer is a no model at a state under conditions: the branch is closed, as at
+  // [t836-branch-no-model-dropped] (below), and the states queued run on; an undetermined or
+  // unwritable answer there is the branch's, a ticket (reqBranchEv, branchEv).
+  rule [t836-branch-req-no-model-dropped]: <k> reqStopped(E, explore(Cx, Rs, Sg, ListItem(_) Q, Seen, Fs, FL))
+        => explore(Cx, Rs, Sg [ pNoModelDropped <- true ], Q, Seen, Fs, FL) ... </k>
+    requires condNoModel(Sg, E)
 
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) ==K noRhsSplit
@@ -9193,8 +9211,68 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, succs(Us), Q, Seen, Fs, FL)
         => rhsUndefAt(rhsSplitOf(Cx, Sg, T, Us), Cx, Rs, Sg, T, Res, I, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) =/=K noRhsSplit
-  rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
-    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer())
+  rule <k> stepAt(_, _, Sg, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(branchEv(Sg, E))) ... </k>
+    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer()) andBool notBool condNoModel(Sg, E)
+  // An end the evaluation reaches at a state under section 5b's conditions (lane RESIDFIX, DEEPREVIEW
+  // K227). The state's step is evaluated under its branch's predicates (5b's splits: a left side, a
+  // rule's requires, an equation's premise, a \ceil); what that evaluation finds holds of the text
+  // together with those predicates, not of the text. Each split is exhaustive (P and \not P), and the
+  // predicates of two splits need not be independent: two premises over one unnamed value against
+  // two apart literals or constructors exclude each other, so a branch may assume both, and the text
+  // with that branch's predicates has no model though the text has one.
+  //   - A no model there (evNoModel, evNoModelAt): no model of the text satisfies the branch's
+  //     predicates, so no model's run passes through the branch and it adds no final. The branch is
+  //     closed, and the run goes on with the states queued, the other branches among them; the end
+  //     is the finals of the branches left, each under its own predicates
+  //     ([t836-branch-no-model-dropped]). Where no branch left holds a final, the end is the silent
+  //     fact's answer (explore's end, above), not no model: that every branch has none is not what
+  //     the run shows.
+  //   - An undetermined or unwritable answer there (branchEv): it states the branch's models'
+  //     finals disagree, or a value of the branch has no symbol to write it; neither is the text's,
+  //     so the run ends at the silent fact's answer, a ticket ([t423-branch-fact-ticket];
+  //     native/controls/c6404-residfix-branch-unwritable, mutation t423-branch-fact-ticket-unread).
+  // At a state under no predicate (condsHeld false: a run with no split, or a state queued before
+  // the first) the end is the text's and ends the run, as before. The alternative, the branch's no
+  // model taken as the text's, is mutation t836-branch-no-model-ends-run (killed by the controls
+  // c6401 and c6403: two premises over unnamed values, both assumed held in one branch, where
+  // f's two equations tie; the text has models).
+  rule [t836-branch-no-model-dropped]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepStop(E), Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg [ pNoModelDropped <- true ], Q, Seen, Fs, FL) ... </k>
+    requires condNoModel(Sg, E)
+  syntax Param ::= "pNoModelDropped" [symbol(pNoModelDropped)]   // a branch under conditions was closed as having no model
+  syntax Bool ::= condNoModel(Map, EvRes)  [function, total, symbol(condNoModel)]
+                | isNoModelEv(EvRes)       [function, total, symbol(isNoModelEv)]
+                | isBranchFact(EvRes)      [function, total, symbol(isBranchFact)]
+                | condsHeld(CondSet)       [function, total, symbol(condsHeld)]
+                | reqNoModel(EvRes, KItem) [function, total, symbol(reqNoModel)]
+  syntax EvRes ::= branchEv(Map, EvRes)    [function, total, symbol(branchEv)]
+                 | reqBranchEv(EvRes, KItem) [function, total, symbol(reqBranchEv)]
+  rule condNoModel(Sg, E) => isNoModelEv(E) andBool condsHeld(condsOf(Sg))
+  // The invariant the drop rests on (DEEPREVIEW V-K227-FIX): every producer of evNoModel and
+  // evNoModelAt is a no-model derivation of the theory together with the state's predicates, never
+  // "kore.k cannot tell". Before RESIDFIX the id-less evNoModel ended a run as a ticket and claimed
+  // nothing; it now closes a branch and drops that branch's finals, so a producer that answered it
+  // for a fact kore.k does not compute would make the drop unsound. Its producers today, each a
+  // derivation by reading: agreed(jFails, _, false) (two written equalities at apart values);
+  // meetJd(jFails) (an empty member against a non-empty one at one number); emptyTieBy(false)
+  // (meetJd's, re-wrapped); twoValues(noWhy, apart) (two applying members at apart one-element
+  // values); settled's no value beside a one-value fact (written, t400's default, functional{}() or
+  // t465's function and total); and classesAt through evOfEnd(noModelEnd) (every live class ended
+  // no model, from the same producers). A new producer must keep the invariant.
+  rule isNoModelEv(evNoModel) => true
+  rule isNoModelEv(evNoModelAt(_)) => true
+  rule isNoModelEv(_) => false [owise]
+  rule isBranchFact(evStop(undetermined(_))) => true
+  rule isBranchFact(evStop(unwritable(_, _))) => true
+  rule isBranchFact(_) => false [owise]
+  rule [t423-branch-fact-ticket]: branchEv(Sg, E) => evStop(silentAnswer()) requires isBranchFact(E) andBool condsHeld(condsOf(Sg))
+  rule branchEv(_, E) => E [owise]
+  rule condsHeld(conds(_, Ps, Ns, _)) => Ps =/=K .List orBool Ns =/=K .List
+  rule condsHeld(_) => false [owise]
+  rule reqNoModel(E, explore(_, _, Sg, ListItem(_) _, _, _, _)) => condNoModel(Sg, E)
+  rule reqNoModel(_, _) => false [owise]
+  rule reqBranchEv(E, explore(_, _, Sg, _, _, _, _)) => branchEv(Sg, E)
+  rule reqBranchEv(E, _) => E [owise]
   // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
   // silentAnswer, section 12): the right side is evaluated once more with the drops marked
   // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
@@ -9896,8 +9974,11 @@ module KORE-NATIVE
   // ([t14-condreq-taken]), under \not{S}(P) apart ([t14-condreq-cut]); nothing is evaluated for
   // either. P is the axiom's own predicate, its sides in SCHEMA 2.3's order (E1; reqInst).
   // Several undecided verdicts where the number bears, each a ground left side split on as above
-  // ([t14-condnf-each]): each is a predicate that holds or not in each model, independently of the
-  // others, so the run splits on one and asks T again under the new condition, where the others
+  // ([t14-condnf-each]): each is a predicate that holds or not in each model (the predicates need
+  // not be independent: two may exclude each other, and a branch assuming both has no model, so it
+  // denotes nothing; each split is exhaustive, P or \not{S}(P), so the union of the branches'
+  // conditioned finals is the end, and nothing else a branch derives is lifted to the run:
+  // [t836-branch-no-model-dropped], DEEPREVIEW K227), so the run splits on one and asks T again under the new condition, where the others
   // are still undecided and split in turn (c26: m against g(f(c)), then g(b) against it). A left
   // side with T's head is split on as one with another head: T is at most one element and L is
   // ground, so the argument above does not read the heads.
@@ -10049,7 +10130,8 @@ module KORE-NATIVE
   // var-alone limit): each verdict's condition is nameable (W1's cut and W2's predicate, L's
   // variables bound by \exists, condBound), T is at most one element, and \exists X1 .. Xn. L
   // denotes the union of L's instances, so in each model T is within it or shares no element with
-  // it, independently of the other verdicts' predicates; the run splits on one and asks the state
+  // it (whatever the other verdicts' predicates: those may exclude it, and a branch assuming both
+  // denotes nothing, its own end closed or a ticket, [t836-branch-no-model-dropped]); the run splits on one and asks the state
   // again under the new condition, where the others are split in turn, and the end is one finals
   // list in every model (kk:t423-unstated-fact-conditional-end (5), (6)(ii), (7); ../SCHEMA.md
   // 2.3, CONDNF; native/controls/c1935-two-tickets-unsplit: g(b) and \exists X. h(X), four finals).
@@ -15709,6 +15791,32 @@ module KORE-NATIVE
   rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqOf(pj(Th2, looseJd(looseIn(Th2, varsOfL(Es, .List)), jFails))))   // false at a loose binding: EQONEWAY
     requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
      andBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+  // A premise equality against a literal where the state's predicates equate its other side with
+  // an apart literal (lane RESIDFIX): under a predicate \equals(A, L1), A denotes L1's one element,
+  // so \equals(A, L2) holds only where L2 denotes that element too, and two literals dvMatch reads
+  // apart are two elements (kk:t405-hook-attribute (D)). So the premise fails in every model of the
+  // branch, and the equation does not apply there; the branch is not split on it again, which would
+  // assume both literals at A (a branch with no model). A side is compared as a term (==K), each
+  // literal's sort being the equality's own. The alternative, the premise left to the split
+  // (mutation t423-premise-held-literal-apart-unread), splits on it under the predicate.
+  rule [t423-premise-held-literal-apart]: premCondAt(Cx, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqOf(pj(Th2, looseJd(looseIn(Th2, varsOfL(Es, .List)), jFails))))
+    requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+     andBool notBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+     andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))
+  syntax Bool ::= premApartIn(Facts, List, List)               [function, total, symbol(premApartIn)]
+                | eqApartIn(Facts, List, KorePattern)          [function, total, symbol(eqApartIn)]
+                | eqsApart(Facts, KorePattern, KorePattern)    [function, total, symbol(eqsApart)]
+                | litsApart(Facts, KorePattern, KorePattern)   [function, total, symbol(litsApart)]
+  rule premApartIn(Fa, Ps, ListItem(E:KorePattern) Es) => eqApartIn(Fa, Ps, E) orBool premApartIn(Fa, Ps, Es)
+  rule premApartIn(_, _, _) => false [owise]
+  rule eqApartIn(Fa, ListItem(P:KorePattern) Ps, E:KorePattern) => eqsApart(Fa, P, E) orBool eqApartIn(Fa, Ps, E)
+  rule eqApartIn(_, _, _) => false [owise]
+  rule eqsApart(Fa, \equals { S1:KoreSort , S:KoreSort } ( A:KorePattern , B:KorePattern ), \equals { S1 , S } ( C:KorePattern , D:KorePattern ))
+    => (A ==K C andBool litsApart(Fa, B, D)) orBool (B ==K D andBool litsApart(Fa, A, C))
+       orBool (A ==K D andBool litsApart(Fa, B, C)) orBool (B ==K C andBool litsApart(Fa, A, D))
+  rule eqsApart(_, _, _) => false [owise]
+  rule litsApart(Fa, \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString )) => dvMatch(Fa, \dv { S1 } ( L1 ), \dv { S2 } ( L2 )) ==K apart
+  rule litsApart(_, _, _) => false [owise]
   rule premCondAt(Cx, Sg, Stk, Th2, Es, _)
     => premProbe(((Sg [ pEqProbe ] orDefault false) ==K true andBool premGround(premReqs(Th2, Es))) andThenBool eachSilent(Cx, Sg, Stk, Th2, Es), Th2, Es) [owise]
   rule premProbe(true, Th2, Es) => premOpen(premReqs(Th2, Es))
@@ -19218,9 +19326,17 @@ module KORE-NATIVE
   // application is exactly one element of its sort that no sentence names: the unnamed value, as a
   // hook's hUnnamed is. In each model that element is the literal's or apart from it, and which,
   // no sentence states. So the verdict rests on which element the value is, as at a hook's unnamed
-  // value (rule [t423-unnamed-inspected-which]): silentAnswer, which section 5b splits on (the end
-  // conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end),
-  // where the literal is one kore.k reads (litWhy noWhy); a literal it does not read keeps
+  // value (rule [t423-unnamed-inspected-which]): silentAnswer, undecided, which claims nothing,
+  // where the literal is one kore.k reads (litWhy noWhy). What reads the silentAnswer (section 5b's splits) is sound on its own terms: a
+  // branch's no model, undetermined or unwritable end is never the run's
+  // ([t836-branch-no-model-dropped], lane RESIDFIX). The rule does not test that the application is
+  // unevaluated; it rests on an invariant of the evaluator (DEEPREVIEW K227): an application of such a
+  // symbol with a one-value fact enters a value only as unnamedValue (linkedBy, uncoveredBy and
+  // [t465-total-with-function], section 7), each reached only where no equation gives a value and no
+  // unread sentence applies the symbol, and a pattern side never holds one (lhsGate's ticketFnLhs, at a
+  // left side and an equation's argument patterns; \equals and \in premises and requires evaluate both
+  // sides first). A reader that put an unevaluated application of such a symbol into a value or a
+  // pattern would make this rule wrongly silent. A literal it does not read keeps
   // ticketDvMatch (native/controls/c5786-n1e-t444-unsigned-negative-length-bound). Two applications
   // read so are matched alike by headsAt and sameHead (section 4). No fact is read from the
   // symbol's name. Every other application is read by its head's value, as below.
@@ -19255,9 +19371,13 @@ module KORE-NATIVE
   //     conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end,
   //     ../SCHEMA.md 2.3, "A value the text names none of") and ==K reads as an unnamed value's
   //     (unnLeafAnswer, t296-keq-unnamed).
-  // Any other value (no unnamed one: a residual, an application kore.k does not compute) or literal (a
-  // literal kore.k does not compute, fSome, fMaybe, fOvf, a token, an escape) keeps ticketDvMatch:
-  // the value or the literal is not held, so no verdict is drawn.
+  // Any other value (no unnamed one: a residual, an application kore.k does not compute) or literal
+  // (one litWhy gives a Why: a literal kore.k does not compute, fMaybe, a token of a sort it gives no
+  // distinct elements, an escape) keeps ticketDvMatch: the value or the literal is not held, so no
+  // verdict is drawn. A literal of one element is held whatever its form: fOvf
+  // (t90-out-of-range-one-value), fSome under its range and format tickets, and a hookless token
+  // under t440's distinct-elements (dvLitTok(true, ..)) each have litWhy noWhy, so against an unnamed
+  // value they answer silentAnswer, as any literal kore.k reads (DEEPREVIEW K227).
   syntax Match ::= unnClassMatch(HVal, DvLit) [function, total, symbol(unnClassMatch)]
                  | unnWhich(Bool)             [function, total, symbol(unnWhich)]   // the verdict rests on which member an unnamed value is
   rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(N, M), dvLitFloat(D)) => unnNaNVs(N, M, D)

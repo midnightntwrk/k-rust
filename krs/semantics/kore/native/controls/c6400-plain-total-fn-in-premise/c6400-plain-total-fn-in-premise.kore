@@ -1,0 +1,24 @@
+[]
+module C6400-PLAIN-TOTAL-FN-IN-PREMISE
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // c2422's gt as a plain function and total symbol, no hook attribute and no equation
+  symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}()]
+  // f is a function of the text's own, with no hook
+  symbol Lblf{}(SortN{}) : SortN{} [function{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // f(X) = 1 where gt(X, 0) is true
+  axiom{R} \implies{R} (\equals{SortB{}, R} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true")), \equals{SortN{}, R} (Lblf{}(X:SortN{}), \dv{SortN{}}("1"))) []
+  // f(X) = 0 where gt(X, 0) is false
+  axiom{R} \implies{R} (\equals{SortB{}, R} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("false")), \equals{SortN{}, R} (Lblf{}(X:SortN{}), \dv{SortN{}}("0"))) []
+  // go steps to c(f(2)): both premises are read at the one unnamed value gt(2, 0)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblf{}(\dv{SortN{}}("2")))) []
+endmodule []
