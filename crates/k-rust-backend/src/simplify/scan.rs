@@ -1829,8 +1829,9 @@ fn scan_alternatives<A, T, N>(
         // combine, so a cancelled scan returns the stop, polled here before each attempt and once
         // after the last. The polls are not right after each attempt, where its outcome would be
         // live across them in every frame of a recursion through an equation's `requires`
-        // (`tests::recursion_stack`). An applied outcome is returned unpolled: a cancellation
-        // leaves the work it cuts undecided, so it never makes an equation apply.
+        // (`tests::recursion_stack`). An applied outcome is polled where it is returned: a
+        // cancelled collection match keeps the matches it found, which an equation may apply
+        // with where the whole set of matches would not let it.
         if crate::stop::check_cancelled() {
             return Err(cancelled());
         }
@@ -1849,6 +1850,9 @@ fn scan_alternatives<A, T, N>(
         match outcome {
             EquationAttempt::Applied(result) => {
                 diagnostics.commit();
+                if crate::stop::check_cancelled() {
+                    return Err(cancelled());
+                }
                 return Ok((Combined::Applied(result), held));
             }
             EquationAttempt::Indeterminate(reason) => {
