@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c6301-survkill-kdinjstep-frame-left-at-hooked-sort.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: SortKItem and SortN hooked INT.Int, SortT hooked LIST.List with its unit, element and concat
@@ -16,22 +15,28 @@
 #   axiom is written.
 #   The step. By kk:t02-step-successors (1) and (2) the rewrite holds at every valuation of X and F, so the
 #   start s steps to e(F) at every list F for which some X gives h(concat(elem(X), F)) = h(concat(elem(1),
-#   elem(2))) (k is one to one). The finals are therefore \exists X F. \and(e(F), \ceil(\and(k(h(concat(elem(X),
-#   F))), s))), the conditioned end of kk:t423-unstated-fact-conditional-end (5). Two models part it: M1,
-#   h one to one (Int and List as their hooks fix them, h any injection of lists into Int), gives
-#   {e(elem(2))}; M2, h constant, meets every sentence and gives e(F) for every list F. So no list of terms
-#   is the end in every model.
-#   The end. SCHEMA 2.3 has no end shape for a final bound by \exists, so the default-mode end is the
-#   missing one-way fact's interim ticket, KK-WAVE0-L3-UNSTATED, as at
-#   native/controls/c5520-kdinjstep-noninjective-lhs-step and c5521. The strict end is open on
-#   kk:t400-ctor-functional as at c5521: under its other readings the finals vary while no finals-form list
-#   tells the models apart. Any definite list of finals, {e(elem(2))} in particular, is false in M2.
+#   elem(2))) (k is one to one), and only there; at X = 1, F = elem(2) the left side is s itself, so s is
+#   final in no model. Every e-term is final (the one rule's left side is a k-term, and k-terms and e-terms
+#   are apart). Two models part the finals: M1, h one to one (Int and List as their hooks fix them, h any
+#   injection of lists into Int), gives {e(elem(2))}; M2, h constant, meets every sentence and gives e(F)
+#   for every list F. So no list of terms is the end in every model.
+#   The end (ENDFIX2). The one-value axioms of k, e and h are written (h's as its functional axiom), so no
+#   reading of kk:t400-ctor-functional opens a count (T400-END reversed, a8 2026-12-12), and
+#   kk:t397-functional-attribute-alone moves no end here; every term of the run has its value, so
+#   kk:t03-applied-rule-blocks's point is not met: no point bears. In every model the finals are the
+#   elements of \exists F. \and(e(F), \ceil(\exists X. \and(k(h(concat(elem(X), F))), s))), the conditioned end of
+#   kk:t423-unstated-fact-conditional-end (5), W2's predicate under the rule's variables: a final bound by
+#   \exists (../SCHEMA.md 2.3, the shape, a8 2026-12-12, ENDFIX), the union over the valuations of F and X,
+#   in M1 {e(elem(2))} and in M2 every e-term. X occurs only in the condition, not in the state, so its
+#   binder is written inside the \ceil, as W2 writes a closed state's predicate: the one spelling the shape
+#   admits (a8 2026-12-12, ENDFIX2: an outer binder binds only a variable the state reads). \exists F X.
+#   \and(e(F), \ceil(..)), which denotes the same, is refused (binderNotInState), and so is the binder
+#   around the \ceil operand (notCondition). The strict end is that one final, exact (read through the
+#   binding: shape, normal form, fixed point), and no [default_end] stands beside it. The earlier record was open on t400 with the interim ticket KK-WAVE0-L3-UNSTATED as its default end,
+#   for want of an end shape bound by \exists; a ticket is no end. Any definite list of finals,
+#   {e(elem(2))} in particular, is false in M2.
 #   What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
 #   as if h were one way, answers M1's finals alone (a T3 defect).
-#   The default end's defaults (Q23FIN, a8 2026-12-12). h's functional axiom is written, so h(L) is one
-#   element of N under every reading of kk:t397-functional-attribute-alone, which moves no end here; the
-#   [default_end] does not rest on functional-attribute-meaning, and its defaults no longer name it, as at
-#   c5521.
 
 [inputs]
 DEF = { "$file" = "c6301-survkill-kdinjstep-frame-left-at-hooked-sort.kore" }
@@ -40,4 +45,4 @@ MODULE = "N1C-KDINJSTEP-FRAME-LEFT-AT-HOOKED-SORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

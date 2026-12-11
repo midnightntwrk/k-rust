@@ -93,7 +93,8 @@ impl NativeKoreDefinition {
 /// `sort_json` (a KORE JSON v1 sort) that fails the shape of a final
 /// (`kore::end_form::end_shape_violation`), as the JSON object `{index, kind, operand, first,
 /// found, message}` (`kore::end_form::shape_violation_node`), or `null` where every final has the
-/// shape. Only the sorts a connective or predicate writes are compared; a term's own sort is
+/// shape. A final may stand under `\exists` binders at the end's sort, each binding a variable
+/// its state reads (a8, 2026-12-12, ENDFIX and ENDFIX2). Only the sorts a connective or predicate writes are compared; a term's own sort is
 /// `KoreDefinition.patternViolation`'s question. Throws where a document is no pattern, or
 /// `sort_json` no sort.
 #[napi]
