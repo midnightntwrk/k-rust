@@ -32,7 +32,7 @@ unwritable(SortL{}, t356 (1)) at mk(0, k(0)), and since lane K238 the run, which
 ends at the start as written (begun's zeroStepHeld). Before K238 kore.k answered that unwritable here,
 under a FLOW.toml expectation waiver; the mutation k238-zero-step-unwritable-kept restores it, and
 this control kills it. The mutation t356-list-make-in-range-ticket restores the ticket
-KK-WAVE0-S2-LIST-UNWRITTEN, which is no kill.
+KK-WAVE0-S2-LIST-UNWRITTEN, and this control kills it on an owed value (K238's measurement).
 '''
 
 [[end]]

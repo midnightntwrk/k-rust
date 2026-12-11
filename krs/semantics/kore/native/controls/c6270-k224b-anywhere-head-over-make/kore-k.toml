@@ -20,7 +20,9 @@
 #   What this control tells. An argument's unwritable end is kept only at a head with its one-value fact
 #   (kore.k section 7, keepsStop's oneValueWhy); r has none, so kore.k reads the stop (readStop) and
 #   answers the writer's unwritten ticket. The mutation k224b-kept-head-ctor-only restores the test of
-#   symKind alone, and this control kills it.
+#   symKind alone. Before lane K238 this control killed it (the mutant answered unwritable(SortL{}, ..));
+#   since K238 the run, which takes zero steps, ends at the start as written under the mutant too (begun's
+#   zeroStepHeld), so it kills it no longer; c6280 and the later K224 controls do.
 
 [inputs]
 DEF = { "$file" = "c6270-k224b-anywhere-head-over-make.kore" }
