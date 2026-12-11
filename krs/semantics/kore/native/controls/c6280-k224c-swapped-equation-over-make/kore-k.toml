@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6280-k224c-swapped-equation-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-D, measured): c6269's text with its equation
+#   written the other way round, \equals{SortT{}, R}(a(), c(X:SortL{})). The start is c(mk(0, k(0))),
+#   and no rewrite axiom is written.
+#   The value. mk(0, k(0)) is the empty list, one element of L in every model (kk:t356-list-off-range
+#   [ruling.kore] (1) at n = 0; k(0) is one element by k's written sentences). \equals is symmetric
+#   (introduction-to-matching-logic.tex:880-885), so the theory is c6269's: c(x) is a's element at every
+#   list x, one element of T by a's one-value sentence, in every model.
+#   The end. No rewrite axiom is written, so no state has a successor and Fin is {a}, written in the
+#   text's symbols. The end holds no element of L, so unwritable(SortL{}, kk:t356-list-off-range (1)),
+#   which main and K224B answer (cxEqualities holds the equation under a, its left operand's head, only),
+#   claims what no model has (OBLIGATIONS.md T3).
+#   What this control tells. keepsStop refuses a head that any sentence, read or not, applies other than
+#   a fact or a no-junk sentence listing it (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]),
+#   so c's stop is read (readStop) and kore.k answers the writer's unwritten ticket, a sound non-answer.
+#   The mutation k224c-kept-equated-either-side sets the constructor equations aside in that scan, and
+#   this control kills it. The value {a} is owed, under an expectation waiver in FLOW.toml.
+
+[inputs]
+DEF = { "$file" = "c6280-k224c-swapped-equation-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6280-K224C-SWAPPED-EQUATION-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

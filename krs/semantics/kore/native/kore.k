@@ -14458,11 +14458,11 @@ module KORE-NATIVE
   // give none, and then the end holds no value of the sort; and (c) no sentence of the text equates
   // F's application with another term: no equality (cxEqualities: an overload axiom or a written
   // constructor equation c(X) = a, where the end is a's element, holding no ε), no equation
-  // (cxEqs), no unit law (unitOf: c(V, e()) is V), and no sentence no reader takes that applies F or
-  // bears on its sort (ctorOffApplies at cxUnread, the test ctorUnreadBy gives F(Vs) its own element
-  // by; cxUnread alone is true at c5901's r and c3660's c, whose unread sentences ctorOffApplies
-  // finds bearing on no application of theirs), since
-  // kore.k cannot tell what such a sentence states of F(..). Then F(V1, .., ε, .., Vn) is one element whose argument is
+  // (cxEqs), no unit law (unitOf: c(V, e()) is V), and no sentence, read or not, that applies F or
+  // sits at F's sort or the stop's, or a sort above either, other than a fact or a no-junk sentence
+  // listing F (keptBears, K224C below: K224B's proxies missed c(X) = a written as a = c(X), and
+  // X = a at c's sort), since kore.k does not tell what such a sentence states of F(..).
+  // Then F(V1, .., ε, .., Vn) is one element whose argument is
   // ε in every model, and the claim stands one level up; by induction it stands at the top of the
   // state, where stateStop asks the same test of the top's head (finalTops). Anywhere else the
   // application's answer is the writer's unwritten ticket (readStop), as at a function's. The test
@@ -14485,8 +14485,77 @@ module KORE-NATIVE
   rule keptBy(false, X) => readStop(X)
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
-       andBool notBool ctorOffApplies(cxSens(Cx), cxFa(Cx), F, cxUnread(Cx, F))
+       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
+  // K224C (DEEPREVIEW V-K224B, K224B-D, K224B-E): the sentences that may equate F(V1, .., Vn) with
+  // another term. F(.., ε, ..) is the end's element in every model, and the end holds ε, only where
+  // no sentence of the text makes that element another term's: a written finals pattern then denotes
+  // it and the end is no longer unwritable (c(X) = a, written either way round, gives {a}; X = a at
+  // c's sort gives {a} too, though it applies no c). So F is refused wherever any sentence of the
+  // scope (cxSens: every stated sentence but a claim, the gate's unread ones and the read ones alike,
+  // whatever reader takes it, since a sentence holds in every model whether kore.k reads it or not)
+  // may equate two elements of a sort the claim rests on, unless its form states no such equation:
+  //   - the sorts (keptSorts): F's result sort S, where F(.., ε, ..) lies, and F's argument sorts,
+  //     among them the sort S0 where the argument ε lies (an equation there, nil() = range(el(k(0)),
+  //     1, 0), makes ε a written term's element and so the end F(.., nil(), ..)'s; a sibling's sort
+  //     is read too, which is more than the claim needs and refuses only); and each sort above
+  //     one of them in the closed written subsort
+  //     relation, since an injection at a written pair is one-to-one in every model
+  //     (kk:t399-inj-coherence-convention (1), (3)), so X = b at a sort U above S makes every element
+  //     of S one, and c(ε) the element c(el(k(0))) writes. A sort below S is no such sort: its
+  //     elements reach S only through an injection, and a sentence equating one with F(..) is at S.
+  //   - a sentence bears where it applies F (keptOne's Gs: an equation applying F on either side, an
+  //     overload axiom, an unread form), writes a sort variable (V: it is stated at every sort), or
+  //     holds one of those sorts among its factSorts (a term, variable or connective at the sort, or
+  //     a symbol declared at it, as rule [t423-condnf-unread] reads a sentence's sorts). Applying F
+  //     holds S among its factSorts already; Gs is read as well so that the test does not rest on it.
+  //   - set aside, by form: a fact factOf reads (F's or another symbol's one-value sentence, an
+  //     apartness \not(\and(G(..), H(..))), a one-way sentence, a one-value sentence at sort
+  //     arguments) and \top{R}(). Each holds in a model where distinct constructor terms denote
+  //     distinct elements: a one-value sentence states that an application is one element, an
+  //     apartness that two images are disjoint, a one-way sentence that equal values have equal
+  //     arguments; none states that two terms denote one element, so none equates F(.., ε, ..) with
+  //     a written term. And a no-junk sentence that lists F (njAt, njLists): every element of S is
+  //     some generator's value, and F(Vs) already is one (k-rust-a8's CTORPREM3 ruling, the same
+  //     argument ctorOffApplies reads); one that omits F, or sits elsewhere, is tested as any other.
+  //   - the gate-read forms (GATEREAD2, ovlInvRecord's) are in cxSens as read sentences and are
+  //     tested like the rest: an overload axiom applies F where F is of its family, and an injection
+  //     equation or an implied \next sentence at one of the sorts is refused though it may state
+  //     nothing (kore.k does not decide here that every model of the rest extends to it, which
+  //     GATEREAD2's argument gives only for the instance it names).
+  // This replaces K224B's two proxies, cxEqualities' left-head key (K224B-D) and ctorOffApplies'
+  // sentences applying F (K224B-E); cxEqs and cxEqualities are still read, as the facts kore.k holds.
+  // F is a declared symbol of no sort parameter (ev reaches an application with no sort argument
+  // only), so keptDecl reads its declaration.
+  syntax Bool ::= keptBears(List, KoreSymbolId, Set)                    [function, total, symbol(keptBears)]   // cxSens, F, the sorts
+                | keptOne(Bool, SenInfo, KoreSymbolId, Set)             [function, total, symbol(keptOne)]     // set aside by form, its info, F, the sorts
+                | keptForm(KorePattern, KoreSymbolId)                   [function, total, symbol(keptForm)]
+                | isTopSen(KorePattern)                                 [function, total, symbol(isTopSen)]
+  syntax Set  ::= keptSorts(Map, Map, KoreSymbolId)                     [function, total, symbol(keptSorts)]   // attributes, symbols, F
+                | keptDecl(Map, KItem)                                  [function, total, symbol(keptDecl)]
+                | keptCones(Map, List)                                  [function, total, symbol(keptCones)]
+                | keptCone(Map, KoreSort)                               [function, total, symbol(keptCone)]
+  rule keptBears(.List, _, _) => false
+  rule keptBears(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptOne(keptForm(P, F), I, F, Ts) orElseBool keptBears(L, F, Ts)
+  rule [k224c-kept-read-bears]: keptBears(ListItem(readSen(P:KorePattern, I:SenInfo)) L, F:KoreSymbolId, Ts)
+    => keptBears(L, F, Ts) orElseBool keptOne(keptForm(P, F), I, F, Ts)
+  rule keptBears(ListItem(_) L, F:KoreSymbolId, Ts) => keptBears(L, F, Ts) [owise]
+  rule [k224c-kept-fact-aside]: keptForm(P:KorePattern, F:KoreSymbolId)
+    => factOf(noFacts(), P) =/=K noFacts() orBool isTopSen(P) orBool (njAt(P) andBool njLists(P, F))
+  rule isTopSen(\top { _:KoreSort } ( )) => true
+  rule isTopSen(_) => false [owise]
+  rule keptOne(true, _, _, _) => false
+  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, _), F:KoreSymbolId, Ts:Set)
+    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)
+  rule keptOne(_, _, _, _) => true [owise]   // not reached: senInfoOf gives a senInfo
+  rule keptSorts(At, Sy, F:KoreSymbolId) => keptDecl(supersOf(writtenPairs(At), .Map), Sy:Map [ F ] orDefault F)
+  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => keptCones(M, sortList(As) ListItem(R))
+  rule keptDecl(_, _) => .Set [owise]   // not reached: F is declared with no sort parameter
+  rule keptCones(_, .List) => .Set
+  rule keptCones(M, ListItem(S:KoreSort) L) => keptCone(M, S) |Set keptCones(M, L)
+  rule keptCones(M, ListItem(_) L) => keptCones(M, L) [owise]
+  rule [k224c-kept-cone]: keptCone(M, S:KoreSort) => SetItem(S) |Set listSet(coneList(M, supersAt(M, S), SetItem(S)))
   rule plainUnit(U) => U ==K noUnit orBool U ==K unitVoid
   rule sibsHold(_, _, _, _, .KorePatterns) => true
   rule sibsHold(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sibHolds(Cx, Sg, ev(Cx, Sg, Stk, Th, P)) andBool sibsHold(Cx, Sg, Stk, Th, Ps)
@@ -25581,8 +25650,36 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => collRestBy(keptIn(Sg, itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs)), Cx, Sg, Stk, Th, F, L, Vs)
+    => collRestBy(keptIn(Sg, itemResids(Sg, Es) unknownResidsAll(Sg, Vs),
+                         unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesInAll(cxFa(Cx), Sg [ pBlocks <- true ], Vs)),
+                                  listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))), Cx, Sg, Stk, Th, F, L, Vs)
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  // K224C (DEEPREVIEW V-K224B, K224B-F): the base of the unwritable claim at a collection writer
+  // (LIST.range and the list hooks listVal answers, LIST.push, the total MAP and SET queries). An
+  // unwritable end claims that the writer's application is, in every model, one element of its sort
+  // that the text cannot write (../SCHEMA.md 2.3). The writer's value is computed from the items dec
+  // read and the other arguments, and an application to the empty set is empty (a symbol's
+  // interpretation is extended to sets pointwise; kk:t30-hooks-strict), so the application is one
+  // element in every model only where each item and argument is: where the walk a step makes of a
+  // state (stepValuesIn, section 5; itemsWhy, over each item, a Map's key and value, and each
+  // collection of a query) finds no missing fact. Where it finds one (an item k(D) at a held \dv D,
+  // kk:t405-hook-attribute (11): r(range(el(k(D)), 1, 0)) is empty where D is), the unwritable end is
+  // the missing fact's answer (whyAnswer), which claims nothing, as makeFacts answers at LIST.make. A
+  // marked residual is keptIn's (pBlocks read as applied-blocks, so the walk passes it), and a value
+  // of any other form passes unchanged: a written value holds its items or is read by its readers
+  // (K228's lane: a reader of the items that drops one, size or in, is not guarded here).
+  syntax Why ::= itemsWhy(Facts, Map, List) [function, total, symbol(itemsWhy)]
+               | dsWhy(Facts, Map, DecsV)   [function, total, symbol(dsWhy)]
+  syntax EvRes ::= unwrHeld(Why, EvRes)     [function, total, symbol(unwrHeld)]
+  rule itemsWhy(_, _, .List) => noWhy
+  rule itemsWhy(Fa, Sg, ListItem(P:KorePattern) L) => worse(stepValuesIn(Fa, Sg, P), itemsWhy(Fa, Sg, L))
+  rule itemsWhy(Fa, Sg, ListItem(pr(K:KorePattern, V:KorePattern)) L) => worse(worse(stepValuesIn(Fa, Sg, K), stepValuesIn(Fa, Sg, V)), itemsWhy(Fa, Sg, L))
+  rule itemsWhy(Fa, Sg, ListItem(M:List) L) => worse(itemsWhy(Fa, Sg, M), itemsWhy(Fa, Sg, L))
+  rule itemsWhy(Fa, Sg, ListItem(_) L) => itemsWhy(Fa, Sg, L) [owise]
+  rule dsWhy(Fa, Sg, dsItems(Ls)) => itemsWhy(Fa, Sg, Ls)
+  rule dsWhy(_, _, _) => noWhy [owise]
+  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy
+  rule unwrHeld(_, R) => R [owise]
   // A collection hook's application kept as a pattern (lane COLLRESID), the C1 hooks' counterpart of
   // hookRestBy's evHookRest and evHookHeld at H1's (section 9). Two markers, which a point rule of
   // the hooks below may answer and which never leave listBy and makeBy:
@@ -25807,10 +25904,11 @@ module KORE-NATIVE
   rule pushBy(_, _, _, _, _, _, decStop(E), argVals(_)) => E
   rule pushBy(_, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule pushBy(_, _, _, _, _, _, decItems(_), argStop(E)) => E
-  rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(_), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
+  rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),   // K224C: listBy's comment
+       unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
          pushOut(listSym(Cx, resultAt(cxSy(Cx), F), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), roleElem),
-                 V, standTerm(collList, Cx, Sg, Stk, Th, L)))
+                 V, standTerm(collList, Cx, Sg, Stk, Th, L))))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
     => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))
@@ -26105,7 +26203,8 @@ module KORE-NATIVE
                  | queryVal(String, Ctx, Facts, KoreSort, List)                          [function, total, symbol(queryVal)]
   rule queryAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule queryAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryDecs(H, Cx, Sg, F, decsOf(csigArgs(cSigOf(H)), Cx, Sg, Stk, Th, Ps))
-  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds) => keptIn(Sg, decsResids(Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
+  rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds)
+    => keptIn(Sg, decsResids(Sg, Ds), unwrHeld(dsWhy(cxFa(Cx), Sg [ pBlocks <- true ], decsJoin(Ds)), queryBy(H, Cx, F, decsJoin(Ds))))   // K224C: listBy's comment
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
   rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))

@@ -10819,7 +10819,7 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
 
 [[mutation]]
 id = "k224b-kept-head-equated"
-misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head], and ctorEqs; DEEPREVIEW V-K224, K224R-C): a constructor-like head's application holds its arguments' values even where a written equation equates it with another term, and an argument's stop passes the equation unapplied. Against the equation, which holds in every model: c(X) = a makes c(mk(0, k(0))) a's element, which holds no list, so unwritable(SortL{}, ..) claims what no model has. The two edits restore both layers: keepsStop no longer reads cxEqualities, and ctorEqs' [owise] passes the stop. Killed by native/controls/c6269-k224b-equated-head-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head], and ctorEqs; DEEPREVIEW V-K224, K224R-C): a constructor-like head's application holds its arguments' values even where a written equation equates it with another term, and an argument's stop passes the equation unapplied. Against the equation, which holds in every model: c(X) = a makes c(mk(0, k(0))) a's element, which holds no list, so unwritable(SortL{}, ..) claims what no model has. The edits restore every layer: keepsStop no longer reads cxEqualities, its scan (K224C, rule [k224c-kept-sort-bears]) sets the constructor equations aside, and ctorEqs' [owise] passes the stop. Killed by native/controls/c6269-k224b-equated-head-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
@@ -10828,6 +10828,14 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
   file = "kore.k"
   find = '''  rule ctorEqs(_, _, _, _, _, R) => readStop(R) [owise]'''
   replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, _), F:KoreSymbolId, Ts:Set)'''
+  replace = '''  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, C:Bool), F:KoreSymbolId, Ts:Set)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)'''
+  replace = '''    => notBool C andBool ((intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set))'''
 
 [[mutation]]
 id = "k224b-kept-siblings-unread"
@@ -10836,3 +10844,55 @@ misunderstanding = '''K224B (kore.k section 7, sibHolds, rule [k224b-kept-siblin
   file = "kore.k"
   find = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List'''
   replace = '''  rule [k224b-kept-siblings]: sibHolds(Cx, Sg, vals(ListItem(V:KorePattern))) => true orBool (stepValuesIn(cxFa(Cx), Sg, V) ==K noWhy andBool unknownResids(Sg, V) ==K .List)'''
+
+[[mutation]]
+id = "k224c-kept-equated-either-side"
+misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]; DEEPREVIEW V-K224B, K224B-D): a written constructor equation bears on a head only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit sets the constructor equations aside in keepsStop's scan, as K224B's proxies did. Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, _), F:KoreSymbolId, Ts:Set)'''
+  replace = '''  rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, C:Bool), F:KoreSymbolId, Ts:Set)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)'''
+  replace = '''    => notBool C andBool ((intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set))'''
+
+[[mutation]]
+id = "k224c-kept-sorts-unread"
+misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-sort-bears]; DEEPREVIEW V-K224B, K224B-E): only a sentence that applies a head can equate the head's application with another term. Against the sentence \equals(X:SortT{}, a()), which applies no c and holds at every valuation: every element of T is a's, so c(mk(0, k(0))) is a's element in every model. The edit drops the test of the sentence's sorts, keeping the test of the symbols it applies. Killed by native/controls/c6281-k224c-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)'''
+  replace = '''    => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (false andBool intersectSet(Ss, Ts) =/=K .Set)'''
+
+[[mutation]]
+id = "k224c-kept-read-aside"
+misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-read-bears]): a sentence kore.k reads (readAxiom, gateRead) states nothing of a head's application beyond what kore.k computes, so only the unread sentences bear on an unwritable end. Against the theory, every sentence of which holds in every model whether kore.k reads it or not: g() = a and X = g() are read equations, and they make every element of T a's, so c(mk(0, k(0))) is a's element. The edit skips the read sentences in keepsStop's scan. Killed by native/controls/c6283-k224c-read-sort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => keptBears(L, F, Ts) orElseBool keptOne(keptForm(P, F), I, F, Ts)'''
+  replace = '''    => keptBears(L, F, Ts) orElseBool (false andBool keptOne(keptForm(P, F), I, F, Ts))'''
+
+[[mutation]]
+id = "k224c-kept-arg-sorts-unread"
+misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-arg-sorts]): only a sentence at the head's result sort can make its application a written term's element. Against the argument: a sentence at the argument's sort can make the unwritten value itself a written term's (nil() = range(el(k(0)), 1, 0) makes nil() the empty list), and then r(nil()) writes the end r(mk(0, k(0))). The edit reads the result sort alone. Killed by native/controls/c6284-k224c-argument-sort-equated-under-head (end {r(nil())}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => keptCones(M, sortList(As) ListItem(R))'''
+  replace = '''  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptCones(M, ListItem(R))'''
+
+[[mutation]]
+id = "k224c-kept-cone-unread"
+misunderstanding = '''K224C (kore.k section 7, keptCone, rule [k224c-kept-cone]): a sentence at a sort above the head's says nothing of the head's application. Against kk:t399-inj-coherence-convention [ruling.kore] (1), (3): the injection at a written subsort pair is one-to-one in every model, so X = b at a sort U above T leaves T at most one element, and c(mk(0, k(0))) is a's element. The edit reads the head's own sorts alone. Killed by native/controls/c6285-k224c-supersort-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-kept-cone]: keptCone(M, S:KoreSort) => SetItem(S) |Set listSet(coneList(M, supersAt(M, S), SetItem(S)))'''
+  replace = '''  rule [k224c-kept-cone]: keptCone(_, S:KoreSort) => SetItem(S)'''
+
+[[mutation]]
+id = "k224c-unwritable-items-unread"
+misunderstanding = '''K224C (kore.k section 12, unwrHeld, rule [k224c-unwritable-items-hold]; DEEPREVIEW V-K224B, K224B-F): a collection writer's unwritable end holds whatever the items it was computed from denote. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): an item k(D) at a held \dv D (kk:t405-hook-attribute (11)) may denote nothing, and then range(el(k(D)), 1, 0) and the end denote nothing, which holds no value of L. The edit drops the items' facts. Killed by native/controls/c6282-k224c-range-held-element (end: the start as written; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy'''
+  replace = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy'''

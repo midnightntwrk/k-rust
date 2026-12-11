@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 648 (p3 334, ticket-value 314).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 652 (p3 334, ticket-value 318).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -597,6 +597,10 @@ programs = [
   { program = "native/controls/c61-c1-map-lookup-missing/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c62-c1-map-concat-shared/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c623-keqite-instance-two-params/kore-k.toml", why = "p3" },
+  { program = "native/controls/c6270-k224b-anywhere-head-over-make/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6281-k224c-sort-collapse-over-make/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6283-k224c-read-sort-collapse-over-make/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6285-k224c-supersort-collapse-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c63-c1-set-concat-common/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c6318-survkill-t836-set-concat-total-shared-t465/kore-k.toml", why = "p3" },
   { program = "native/controls/c640-ovl-not-meet-closed/kore-k.toml", why = "ticket-value" },

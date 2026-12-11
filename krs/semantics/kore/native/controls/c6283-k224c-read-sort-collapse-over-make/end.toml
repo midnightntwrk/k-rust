@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c6283-k224c-read-sort-collapse-over-make (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6283-K224C-READ-SORT-COLLAPSE-OVER-MAKE"
+argument = '''
+Lane K224C: K224B-E's collapse in a form kore.k reads. c6269's sorts and symbols, with g at () : T, a
+total function with its one-value sentence, and the equations \equals{SortT{}, R}(g(), a()) and
+\equals{SortT{}, R}(X:SortT{}, g()), each with a function's application on a side, so each is a read
+sentence (readAxiom). The start is c(mk(0, k(0))), and no rewrite axiom is written.
+The value. The second equation holds at every valuation, so every element of T is g's element, which
+is a's by the first: T is {a} in every model, and c(mk(0, k(0))), one element of T by c's one-value
+sentence, is a's element.
+The end. No rewrite axiom is written, so Fin is {a}. unwritable(SortL{}, kk:t356-list-off-range (1)),
+which main and K224B answer, claims what no model has (OBLIGATIONS.md T3).
+What this control tells. keepsStop's scan reads the read sentences as well as the unread ones (kore.k
+section 7, rule [k224c-kept-read-bears]): a sentence holds in every model whether kore.k reads it or
+not. The mutation k224c-kept-read-aside skips the read sentences, and this control kills it. The
+value {a} is owed, under an expectation waiver in FLOW.toml.
+'''
+
+[[end]]
+finals = ['''Lbla{}()''']

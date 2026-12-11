@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c6282-k224c-range-held-element (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6282-K224C-RANGE-HELD-ELEMENT"
+argument = '''
+Lane K224C (DEEPREVIEW V-K224B, counterexample K224B-F, measured here): c5901's text with mk replaced
+by rg at (L, N, N) : L, hooked LIST.range (c6264's declaration). The start is
+r(rg(el(k(\dv{SortN{}}("x"))), 1, 0)), and no rewrite axiom is written.
+The value. N is Int's domain by its sort hook, and "x" is no Int literal, so the \dv denotes what
+kk:t405-hook-attribute [ruling.kore] (11) leaves open: no convention states that it is one element,
+and in a model where it denotes the empty set, k(D), el(k(D)), rg(..) and r(..) are empty too (a
+symbol's interpretation is extended to sets pointwise; kk:t30-hooks-strict). Where D is one element,
+the start is r of the empty list (kk:t356-list-off-range [ruling.kore] (1)).
+The end. No rewrite axiom is written, so every state is final and Fin is the start's denotation in
+every model, the start as written (../SCHEMA.md 2.3, finals). unwritable(SortL{}, kk:t356-list-off-range
+(1)), which main and K224B answer, claims a value of L in the end in every model, which the model
+where D is empty does not have (OBLIGATIONS.md T3): the base of the claim fails, the writer's
+application being one element only where its items are.
+What this control tells. A collection writer's unwritable end is kept only where each item dec read
+and each other argument has its one-value and literal facts (kore.k section 12, unwrHeld, rule
+[k224c-unwritable-items-hold]); here the missing literal fact's answer, which claims nothing. The
+mutation k224c-unwritable-items-unread drops the test, and this control kills it. The end is owed,
+under an expectation waiver in FLOW.toml.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblrg{}(Lblel{}(Lblk{}(\dv{SortN{}}("x"))), \dv{SortN{}}("1"), \dv{SortN{}}("0")))''']
