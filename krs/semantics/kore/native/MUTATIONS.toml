@@ -10762,7 +10762,11 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
-  replace = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind orBool false andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+  replace = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind orBool (false andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
+  replace = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List)'''
 
 [[mutation]]
 id = "k224b-kept-head-equated"
