@@ -1,0 +1,21 @@
+[]
+module C5971-LATENT5B-NOJUNK-INJ-UNWRITTEN-DECIDES
+  sort SortS{} []
+  sort SortX{} []
+  sort SortQ{} []
+  // inj by its attribute, one value at every instance by functional{}(); no subsort{SortX{}, SortS{}}() is written
+  symbol inj{From, To}(From) : To [sortInjection{}(), functional{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblx0{}() : SortX{} []
+  symbol Lblt{}(SortS{}) : SortQ{} []
+  symbol Lblu{}() : SortQ{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortX{}, \equals{SortX{}, R} (Val:SortX{}, Lblx0{}())) []
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblt{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblu{}())) []
+  axiom{} \implies{SortQ{}} (\and{SortQ{}} (Lblt{}(X0:SortS{}), Lblt{}(Y0:SortS{})), Lblt{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) []
+  axiom{} \not{SortQ{}} (\and{SortQ{}} (Lblt{}(X0:SortS{}), Lblu{}())) []
+  // no junk at S: a is its only element
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) []
+  axiom{} \rewrites{SortQ{}} (Lblt{}(Lbla{}()), Lblu{}()) []
+endmodule []

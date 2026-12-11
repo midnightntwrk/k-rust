@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5974-latent5b-hook-commuted-add-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c3486-unnamed-total-int-literal's sorts and f2i: S plain, F and N by their
+#   sort hooks (FLOAT.Float, INT.Int), f2i : F -> N hooked FLOAT.float2int, function and total, with its
+#   written one-value axiom; plus : N N -> N hooked INT.add, function and total, with its written
+#   one-value axiom; go, done : S and k2 : N N -> S, each with its written one-value axiom, pairwise apart
+#   and k2 one-way by written sentences. The rewrite axioms go => k2(plus(f2i(NaN), 2), plus(2, f2i(NaN)))
+#   and k2(X, X) => done at S. The start is go.
+#   The theory under the decided defaults. f2i(NaN) is one integer, which the text does not name
+#   (kk:t296 (1), (3), as c3486 argues). N's carrier is the integers, and at every pair of integers the
+#   hook states INT.add's value, their sum (kk:t405-hook-attribute [ruling.kore] (2), (3)), so
+#   plus(f2i(NaN), 2) and plus(2, f2i(NaN)) are both the integer f2i(NaN) + 2 in every model. go steps to
+#   the one element k2(v, v), v that integer (kk:t02-step-successors), which is k2(X, X)'s instance at
+#   X = v, so it steps to done; done is apart from go and every k2-term, so it is final. The default end
+#   is {done}.
+#   The strict end. Under kk:t400-ctor-functional's at-least-one reading the written one-value sentences'
+#   at-most parts of the symbols t400 selects are errata, and done may denote two elements; the end
+#   differs between the readings, so the strict end is open on t400.
+#   Why it is a LATENT5B control. kore.k leaves plus(f2i(NaN), 2) and plus(2, f2i(NaN)) standing as
+#   unnamed values (rule [t296-add-one-unnamed]). Matching k2(X, X) against the state compares them: at
+#   the one hooked head plus the matcher descends to the arguments, f2i(NaN) against 2 and 2 against
+#   f2i(NaN), each undecided. Whether two applications of a hooked symbol at different arguments share an
+#   element is what the hook's equations state, which kore.k does not read here. Rule [t423-condnf-read]
+#   as kore.k at main fbeb2af8c8 writes it compares only the matcher's answers with the hooked symbols'
+#   apart and one-way facts supplied and without them, which this verdict reads neither of, so the split is
+#   taken and kore.k answers the conditioned list of two finals where the theory decides the fact
+#   (kink-flow --baselines-only, does-not-hold). With a hook's equations counted as sentences that bear
+#   on the fact wherever a hooked symbol lies in its closure (rule [latent5b-hook-equation-bears]), the
+#   split gate fails and kore.k keeps the ticket. The boundary checker judges this text unjudged, so the
+#   document records the end alone and the ticket does not meet it: the control tells the value apart,
+#   and the ticket is the gate's, not the end.
+
+[inputs]
+DEF = { "$file" = "c5974-latent5b-hook-commuted-add-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5974-LATENT5B-HOOK-COMMUTED-ADD-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

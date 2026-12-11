@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5970-latent5b-nojunk-joint-cut-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Plain sorts A, B, P and Q; Int and Bool by their sort hooks (INT.Int, BOOL.Bool). f : B -> A,
+#   g : A -> B, c, k : P, t : P -> Q and u : Q, with no attribute; d : A -> Int, e : B -> Int and
+#   pos : Int -> Bool carrying function{}(); +Int and >=Int by their hooks (INT.add, INT.ge), function and
+#   total. Each symbol of the text's own declares its one value by a written sentence; t is one-way, and
+#   t-terms and u are apart, each by a written sentence. Two no-junk sentences: \or{A}(\exists Y:B. f(Y),
+#   \bottom) and \or{B}(\exists X:A. g(X), \bottom). The equations d(f(Y)) = e(Y) +Int 1,
+#   e(g(X)) = d(X) +Int 1 and pos(N) = N >=Int 0, and the sentence "where c and k are apart,
+#   pos(d(X)) = true at every X of A". The rewrite axiom t(k) => u at Q; the start t(c).
+#   The theory under the decided defaults. Carriers are not empty (kk:t192-sort-no-constructor (1)); a
+#   written no-junk sentence states the one-step property (kk:t710-ctor-terms-finite (2), (5)): every
+#   element of A is f of an element of B, and every element of B is g of an element of A. Take any element
+#   a0 of A: a0 = f(b0), b0 = g(a1) with a1 in A, so d(a0) = e(b0) + 1 = d(a1) + 2; repeating, d(a_n) =
+#   d(a0) - 2n for a chain a0, a1, .. of A (the hooks' values, kk:t405-hook-attribute [ruling.kore] (2),
+#   (3)). So d takes negative values on A in every model. Where c and k were apart, the last sentence
+#   would make pos(d(x)) = true, d(x) >= 0, at every x of A: no model. So c and k are one element in every
+#   model (each one value). A model exists: A = {a_n}, B = {b_n} over the integers n, g(a_n) = b_n,
+#   f(b_n) = a_(n+1), d(a_n) = 2n, e(b_n) = 2n + 1, P = {c = k}, Q = {t(c), u} with t(c) and u apart.
+#   So the start t(c) is t(k), the rewrite axiom applies (kk:t02-step-successors), and u is final, apart
+#   from every t-term: the end is {u}. kore.k reads the theory under the default one-value of
+#   kk:t400-ctor-functional, which the written one-value sentences agree with.
+#   The strict end. Under kk:t400-ctor-functional's at-least-one reading the written one-value sentences'
+#   at-most parts of the symbols t400 selects are errata, and u may then denote two elements; the end
+#   differs between the readings, so the strict end is open on t400.
+#   Why it is a LATENT5B control. Each no-junk sentence alone is set aside by rule
+#   [t423-condnf-nojunk-generated] as kore.k at main fbeb2af8c8 writes it: f's base takes B and g's
+#   takes A, each a sort other than the sentence's own, and every other test holds. Each set-aside rests
+#   on cutting its sort to the generators' image in a model of the other sentences, whose argument sort
+#   keeps its carrier. Taken together the two cut A and B at once, and the generators' image built from
+#   nothing is empty: the two sentences together are what decides c = k. kore.k at main fbeb2af8c8 sets
+#   both aside, splits on whether t(c) meets t(k), and answers the conditioned list of two finals, a value
+#   the text's models refute (kink-flow --baselines-only, does-not-hold). With the base's argument sorts
+#   asked to be grounded over the sentences that may be set aside together (rule
+#   [latent5b-nojunk-base-grounded]), neither sentence is set aside, they bear, and kore.k keeps the
+#   ticket, an answer the boundary accepts outside it.
+
+[inputs]
+DEF = { "$file" = "c5970-latent5b-nojunk-joint-cut-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5970-LATENT5B-NOJUNK-JOINT-CUT-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblu\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

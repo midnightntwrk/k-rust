@@ -2761,6 +2761,26 @@ cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "Owed since K177 (a8, 2026-12-11): t02 [ruling.kore] (3) enters every rewrite axiom restricted by \\ceil of its right side, so a => \\and(b, @X) asks nothing where b /\\ @X is empty, and under t411's default model-condition every model steps each element of a to each element of b: the default end is the finals b (end.toml's argument; the [[p3]] record is kept under outside-step). kore.k does not compute a rewrite axiom whose right side has a free set variable (prepareAt's anySetVarRhs, TICKETS KK-SETVAR-RHS) and answers the ticket. A waived ticket still counts in N3 (DECISIONS, go-ahead accounting). The waiver closes when kore.k computes the successors at this form."
 
+# LATENT5C (2026-12-11; a8's corrected ruling in LATENT5B's second report): expectation waivers at the
+# ticket for the two unjudged LATENT5B controls. Unjudged, they count in no N3. Each records the sound
+# ticket, and kink counts a mutant whose ends do not meet the waived expectation as a kill
+# (kink/crates/kink-flow/README.md, "A waived program's kill").
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5971-latent5b-nojunk-inj-unwritten-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "K178 (2): the start t(inj{X, S}(x0)) against t(a), with S's no-junk sentence \\or{S}(a, \\bottom) unread and bearing, because the start applies inj{X, S} off the written subsort relation (rule latent5b-nojunk-inj-off-relation, njStepInjFree). The end is {u}: S is a's one element, and inj{X, S}(x0) is one element of S (end.toml's argument). kore.k does not compute it and keeps the unstated fact's ticket. The waiver closes when kore.k reads the no-junk sentence at the injected element and answers {u}. Mutation latent5b-nojunk-inj-off-relation-dropped sets the sentence aside and answers the conditioned list of two finals, which does not meet the waived expectation."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5974-latent5b-hook-commuted-add-decides/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "K186: k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) against k2(X, X), plus hooked INT.add at an unnamed argument. INT.add's equations make the two arguments one integer, so the end is {done} (end.toml's argument). kore.k does not read them at an unnamed argument, and the gate keeps the ticket where L or T holds a hooked application at an argument that is no value (rule latent5b-hook-equation-bears). The waiver closes when kore.k reads INT.add's equations at an unnamed argument and answers {done}. Mutation latent5b-hook-equation-unread splits on the meet and answers the conditioned list of two finals, which does not meet the waived expectation."
+
 # N3S4 (2026-12-10): c5771 and c5772 had expectation waivers here at KK-EQ-SILENT. kore.k now reads
 # the cycle at a ground term of one value as at a variable (rule t710-unnamed-value-acyclic, sameAt's
 # ground case), and both reach {other} (kink-flow run --baselines-only); the waivers are gone.
@@ -2784,3 +2804,11 @@ reason = "Owed since K177 (a8, 2026-12-11): t02 [ruling.kore] (3) enters every r
 # shape is native/controls/c5724-feed3-t526-int2mint-width-instance. No waiver: kore.k reads
 # MINT.integer at a width (section 11's msig row, rule t526-int-to-mint-residue) and reaches c5724's
 # end c(5p64) and c5725's c(44p8).
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c2136-t332fix-q-at-unnamed-int/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Named residual (a8, 2026-12-11), owed, counts in N3. K186's gate (rule latent5b-hook-equation-bears, route (b)) keeps the ticket where a read sentence of the fact's closure applies a hooked symbol at an argument no sentence names: here dblInt(I) = 2 *Int I. INT.mul's laws bear on the compared fact (g()'s evenness) but do not decide it, so the argued two finals stand and the ticket is sound but less decided. The gate over-approximates t332's overload preimage, which reads that equation at every injected literal. The waiver closes when route (b) is narrowed to equations whose hook laws can decide the compared fact (a t332-preimage-aware test)."
