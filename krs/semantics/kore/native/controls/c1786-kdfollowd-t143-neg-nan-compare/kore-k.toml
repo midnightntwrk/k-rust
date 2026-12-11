@@ -56,6 +56,7 @@
 #   {t397, t400, t493} alone.
 #   The [default_end] keeps float-neg-nan, on which it rests though the strict open set no longer names
 #   kk:t143-float-special-operands, as at c1333-float-minvalue-t525-p1x1.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 
 [inputs]
 DEF = { "$file" = "c1786-kdfollowd-t143-neg-nan-compare.kore" }

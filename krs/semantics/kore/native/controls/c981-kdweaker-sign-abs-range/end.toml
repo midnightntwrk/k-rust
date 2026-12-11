@@ -80,11 +80,12 @@ So kk:t143-float-special-operands and kk:t90-float-literal-forms moves the end u
 {t397, t400, t493} alone.
 The [default_end] keeps float-literal-above-range and float-abs-infinity, on which it rests though the strict open set no longer names
 kk:t143-float-special-operands and kk:t90-float-literal-forms, as at c1333-float-minvalue-t525-p1x1.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+finals = ['Lblc{}(Lblsign{}(Lblabs{}(\dv{SortF{}}("1.0e39f"))))']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortB{}}("false"))']
-defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }

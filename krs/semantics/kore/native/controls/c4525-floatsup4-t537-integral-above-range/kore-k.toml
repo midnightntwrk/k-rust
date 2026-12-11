@@ -52,6 +52,7 @@
 #   {t397, t400, t493} alone.
 #   The [default_end] keeps rat2float-above-range, on which it rests though the strict open set no longer names
 #   kk:t537-rat2float-nearest, as at c1333-float-minvalue-t525-p1x1.
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 
 [inputs]
 DEF = { "$file" = "c4525-floatsup4-t537-integral-above-range.kore" }

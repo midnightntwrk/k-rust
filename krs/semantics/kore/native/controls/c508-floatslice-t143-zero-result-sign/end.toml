@@ -61,11 +61,12 @@ So kk:t143-float-special-operands and kk:t290-float-literal-neg-zero moves the e
 {t397, t400, t493} alone.
 The [default_end] keeps float-zero-result-sign and float-zero-literal-sign, on which it rests though the strict open set no longer names
 kk:t143-float-special-operands and kk:t290-float-literal-neg-zero, as at c1333-float-minvalue-t525-p1x1.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+finals = ['Lblc{}(Lblsub{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("1.0")), Lbladd{}(\dv{SortF{}}("-0.0f"), \dv{SortF{}}("-0.0f")))']
 
 [default_end]
-defaults = { float-zero-result-sign = "per-case", float-zero-literal-sign = "written-sign", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-zero-result-sign = "per-case", float-zero-literal-sign = "written-sign" }
 finals =['Lblc{}(\dv{SortF{}}("0.0p53x11"), \dv{SortF{}}("-0.0p24x8"))']

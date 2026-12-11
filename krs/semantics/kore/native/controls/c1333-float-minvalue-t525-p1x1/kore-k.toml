@@ -77,6 +77,7 @@
 #   defaults), what kore.k answers, and what kills the min-point mutants; its defaults keep t525's
 #   parameters, on which it rests though the strict open set no longer names t525. Were the count settled,
 #   the strict end would be {c(mv(1, 1)), d}, exact, beside that default end (EXACT_STRICT_DEFAULT).
+#   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 
 [inputs]
 DEF = { "$file" = "c1333-float-minvalue-t525-p1x1.kore" }

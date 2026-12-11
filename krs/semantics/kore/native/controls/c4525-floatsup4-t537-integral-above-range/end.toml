@@ -52,11 +52,12 @@ So kk:t537-rat2float-nearest moves the end under no assignment and leaves the op
 {t397, t400, t493} alone.
 The [default_end] keeps rat2float-above-range, on which it rests though the strict open set no longer names
 kk:t537-rat2float-nearest, as at c1333-float-minvalue-t525-p1x1.
+The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12), so the strict end is the unnamed list above, exact (T400TAIL2), beside the [default_end] (EXACT_STRICT_DEFAULT), whose defaults keep the parameters it rests on and drop the count's.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+finals = ['Lblc{}(Lblceil{}(\dv{SortF{}}("3.5p11x2")), Lblfloor{}(\dv{SortF{}}("-3.5p11x2")))']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp11x2"), \dv{SortF{}}("-Infinityp11x2"))']
-defaults = { rat2float-above-range = "overflow-to-infinity", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rat2float-above-range = "overflow-to-infinity", float-infinity-token-order = "ends" }
