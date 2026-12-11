@@ -2707,9 +2707,17 @@ module KORE-NATIVE
   rule setVarRules(ListItem(X) Rs) => ListItem(X) setVarRules(Rs) [owise]
   // The default model-condition at the form read: the axiom is a rule of the step, its left side
   // P's set, the union over its set variable's valuations.
+  // The last conjunct below restates the first: where isSetVar(V) holds, freeSetVar of the left
+  // side \and{S}(P, V) is true on every term (varAt of an \and is notVar, so it is freeSetVar of P
+  // or of V, and of V it is isSetVar(V) with V's name outside the empty Set), so no result moves.
+  // It is the negation of [t411-model-condition-rhs]'s notBool freeSetVar(L, .Set) at this left
+  // side, so the pair of the two rules (a left side \and(P, @X) beside a right side \and(Q, @Y),
+  // each side holding the set variable the other rule's guard excludes) meets complementary
+  // literals and is refuted as written (lane CRITFIX).
   rule [t411-model-condition]: setVarRule(nrule(N:Num, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)) ), R:KorePattern))
     => ListItem(nrule(N, \and { S } ( `kore'Patterns`(P, `kore'Patterns`(\top { S } ( ), .KorePatterns)) ), R))
     requires isSetVar(V) andBool notBool freeSetVar(P, .Set) andBool notBool freeSetVar(R, .Set)
+             andBool freeSetVar(\and { S } ( `kore'Patterns`(P, `kore'Patterns`(V, .KorePatterns)) ), .Set)
   // The default model-condition where every free occurrence in L is under symbols and \and alone
   // and R holds none: each occurrence an element variable of its own (the comment above). The form
   // the rule above reads is left to it (besideOnly), which reads it as \and(P, \top), the same set.
