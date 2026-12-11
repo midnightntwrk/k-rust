@@ -47,7 +47,18 @@
 #   model (case (a)); the end above is taken under t396's default constructors-unless-equated as well.
 #   Two assignments differing at t396 alone (overload-equal-covered-only held) give different ends (no
 #   model; the finals e), so {t396} is a route of top rank beside {t407}, and the strict end is open on
-#   both (KCore's RANK rule). In default mode the end is the finals e.
+#   both (KCore's RANK rule). kk:t197-overload-ctor's point bears as well (K204): its reading distinct
+#   states the members apart at every argument, covered ones included, while "a KORE text that writes the
+#   overload axiom holds it" (t197 [ruling] (4) and its reading distinct). The text writes the overload
+#   axioms (.kore:27, :28), each equating a covered member's term with the more general member's at the
+#   same arguments, and L's and R's written one-value sentences (.kore:22, :23) give those terms an
+#   element: one set, an element, and no shared element, so under distinct the text has no model (the
+#   construct of kk:t836-written-facts-no-denotation's clause (f)). Under t197's overload-equal (its
+#   default, parameter overload-covered-arguments) and as-written the overload axioms are kept and the
+#   model above stands, with the finals e. Two assignments differing at t197 alone give different ends,
+#   so the strict end is open on t197 too, and the [default_end] records its reading (../SCHEMA.md 2.3,
+#   "Which end" and [ruling.kore.default_end]: every id of the open end whose entry has a [default] has
+#   its parameter there). In default mode the end is the finals e.
 #   What kore.k reaches. Since T396MEM (rule [t396-members-left-out]) apartWhy(L, e) is the unstated
 #   fact of a family decided not meet-closed (ovlFamOpen), and no other pair of valued symbols of S is
 #   apart, so kore.k's unit-law check finds no meeting and the run answers {e}. Before T396MEM, kore.k

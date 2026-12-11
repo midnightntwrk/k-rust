@@ -46,6 +46,14 @@ written sentence and t396's no junk with t710's generated (a = L(v, z), q = Q(z,
 a solution. Under as-written (the overload axiom alone) the same model stands. Under distinct the
 members are apart at every argument, against the written overload axiom at covered ones
 (Q(inj(v), x) and L(v, x) one element with a value): no model. So the strict end is open on t407.
+That no model at covered arguments is kk:t197-overload-ctor's point (K204): its reading distinct,
+which t407's distinct restates, states the members apart at every argument, while "a KORE text that
+writes the overload axiom holds it" (t197 [ruling] (4) and its reading distinct); the written
+overload axiom (.kore:23) makes Q(inj(K0), K1) and L(K0, K1) one set, and L's written one-value
+sentence (.kore:18) gives it an element. Under t197's overload-equal (its default, parameter
+overload-covered-arguments) and as-written the axiom is kept and the model above stands. Two
+assignments differing at t197 alone give different ends, so the strict end is open on t197 too, and
+the [default_end] records its reading (../SCHEMA.md 2.3, "Which end" and [ruling.kore.default_end]).
 It is open on t710 too: its one-step states no finiteness, and an element e = L(v, e), with T the
 terms built over z, inj(v) and e as above (Q and L at e giving fresh terms, Q(inj(v), x) the term
 L(v, x)), keeps every written sentence, overload-equal's statements and the no junk
@@ -70,8 +78,8 @@ end; the waiver is dropped. krust's OVLREC-4924 gives {other}.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
+open = ["kk:t197-overload-ctor", "kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
 
 [default_end]
 finals = ['Lblother{}()']
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
