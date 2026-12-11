@@ -2806,13 +2806,47 @@ reason = "K186: k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) against k2(X, X), plus 
 # MINT.integer at a width (section 11's msig row, rule t526-int-to-mint-residue) and reaches c5724's
 # end c(5p64) and c5725's c(44p8).
 
+# N3ZERO2 (2026-12-11): native/controls/c2136-t332fix-q-at-unnamed-int/kore-k.toml's expectation waiver
+# (ticket KK-WAVE0-L3-UNSTATED, LATENT5C's named residual) lapsed: its closing condition is met. The hook
+# gate's route (b) sets aside the one equation P(X) = c *Int X that section 3b's record reads whole, at
+# |c| >= 2, where P is applied by no sentence but its equation, an instance of the overload axiom at the
+# record's injection and sorts and a one-value sentence, by neither L nor T, and only where the fact is
+# a Q-pattern Q(V) against inj(a) alone (kore.k rules n3zero-ovl-equation-read, n3zero2-ovl-fact-shape,
+# n3zero2-ovl-axiom-instance, (b')); kore.k reaches the argued two finals. N3ZERO's first exemption,
+# without the shape guard, split at facts the record's sentences decide (V-N3ZERO-GATE, N3Z-A); the three
+# controls below hold the guards, each at the sound ticket under an expectation waiver.
+
 [[waiver]]
 check = "expectation"
-program = "native/controls/c2136-t332fix-q-at-unnamed-int/kore-k.toml"
+program = "native/controls/c6450-n3zero2-inj-against-unnamed-exp/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "N3ZERO2 (V-N3ZERO-GATE's N3Z-A), owed, counts in N3. run(inj(X)) against run(e()), e an unnamed total Exp: under t332's decided terms-only Exp's no-junk sentence and the overload axiom make every element of Exp an injected integer, so the fact is decided true and the default end is {done(0)}. Section 3b counts those sentences read though the matcher reads them only at injected literals, and section 5b's hook gate keeps the ticket at dblInt's equation (route (b)); (b') sets that equation aside only at a Q-pattern against inj(a) (rule n3zero2-ovl-fact-shape). The ticket is sound. The waiver closes when kore.k reads terms-only's consequence at a non-literal: an element of S2 meeting inj{S1, S2}(X) in every model where S2's no-junk sentence and the overload axiom are the record's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6453-n3zero2-divides-beside-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-EQ-SILENT"
+reason = "N3ZERO2 (V-N3ZERO-GATE's N3Z-B), owed, counts in N3. run2(dblExp(V), inj(1)) against run2(inj(g()), inj(g())): under terms-only the fact is that g() is even and is 1, false in every model, so the default end is {done(1)}. (b') sets dblInt's equation aside only where L and T agree but at one Q-pattern against inj(a) (rule n3zero2-ovl-fact-shape), and here they differ at inj(1) against inj(g()), so route (b) keeps the sound ticket. The waiver closes when kore.k reads the conjunction of a divisibility fact and a value of the same unnamed integer."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6451-n3zero2-overload-form-other-symbol/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Named residual (a8, 2026-12-11), owed, counts in N3. K186's gate (rule latent5b-hook-equation-bears, route (b)) keeps the ticket where a read sentence of the fact's closure applies a hooked symbol at an argument no sentence names: here dblInt(I) = 2 *Int I. INT.mul's laws bear on the compared fact (g()'s evenness) but do not decide it, so the argued two finals stand and the ticket is sound but less decided. The gate over-approximates t332's overload preimage, which reads that equation at every injected literal. The waiver closes when route (b) is narrowed to equations whose hook laws can decide the compared fact (a t332-preimage-aware test)."
+reason = "N3ZERO2, unjudged by native/BOUNDARY.toml (an evaluated fact unstated), so not owed and counted in no N3. c2136 with dblExp(w(K)) = w(dblInt(K)) and w(0) = inj(g()): dblExp(w(0)) = inj(g()) in every model, so run(dblExp(V)) meets run(inj(g())) and the end is {done(0)}. The axiom at w is no instance of the overload axiom, so (b') keeps route (b) at dblInt's equation (rule n3zero2-ovl-axiom-instance), and the ticket is sound. The waiver closes when kore.k finds the witness w(0) of a Q-pattern through a read sentence of another symbol."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6452-n3zero2-unit-factor/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "N3ZERO2 (N3ZERO's owed |c| = 1 control), owed, counts in N3. c2136 with dblInt(I) = 1 *Int I: dblExp(inj(g())) = inj(g()) in every model, so the end is {done(0)}. (b') sets dblInt's equation aside only at |c| >= 2, where the fact c | a is open; at |c| = 1 it is decided true, and route (b) keeps the sound ticket. The waiver closes when kore.k's matcher binds V = inj(c *Int a) at a Q-pattern against inj(a), a no literal, where |c| = 1 (section 3b's record, a non-literal argument)."
 
 # POSTDOC (a8, 2026-12-11): K201's and K203's precision waivers. `reaches` is the answer cell of each
 # program's kink-flow --baselines-only result record at the postdoc branch, printed by the binding
@@ -2949,3 +2983,78 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-L
 cites = "kk:t356-list-off-range"
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is the start as written: no rewrite axiom is written, and the sibling D = \\dv{SortN{}}(\"x\") may denote nothing, where r(mk(0, k(0)), D) does too (end.toml's argument). kore.k keeps the writer's unwritable end only beside siblings that are one element in every model (sibHolds), so it answers the writer's unwritten ticket. Closes when a state holding an unwritten value beside a held \\dv is written as the start (its unwritten value kept by its application)."
+# SURVKILL (2026-12-12; a8's corrected ruling: a waiver keeps mutation runs judgeable, and a waived ticket
+# at an owed program still counts in N3): expectation waivers at the ticket each new control answers
+# (kink-flow run --baselines-only at e92cab8d9e). kink counts a mutant whose ends do not meet the waived
+# expectation as a kill (kink/crates/kink-flow/README.md, "A waived program's kill").
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6309-survkill-t454-getmint-two-suffix-instance/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "DEEPREVIEW SURVIVORS t454-census-parted-width-unread: getMInt{SortW} at a SortW where MInt literals of two suffixes (8 and 16) sit. The point is unruled (t454 (6), t427 (4); a8's Q35 (c)), so the end is open (end.toml's argument), and kore.k answers the interim ticket Q35 (c) rules it to answer. An inside program's document states its open end exactly (SCHEMA 2.3's open row; expect.ts compares inside documents exactly), so the ticket is waived here rather than accepted by the end. Not owed (an open end), so not in N3. The waiver closes when the point is ruled or kore.k answers the open set. Mutation t454-census-parted-width-unread answers a reading-(a) value, which does not meet the waived expectation."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6310-survkill-t493-fn-anywhere-same-head/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
+cites = "kk:t493-injective-attribute-alone"
+ticket = "KK-WAVE0-S2-ATTR"
+reason = "DEEPREVIEW SURVIVORS t493-same-head-function-left-out: k carries anywhere{}() and function{}() and heads both sides of its own anywhere equation, so t493 (b) states no one way of k and the end is t423's conditioned list (end.toml's argument). kore.k answers KK-WAVE0-S2-ATTR (measured, kink-flow run --baselines-only at e92cab8d9e), not DEEPREVIEW's predicted conditioned list or KK-WAVE0-L3-UNSTATED: its attribute gate stops at the function-plus-anywhere declaration. a8 rules the text unjudged, and since K225 kompileBoundary says so (evaluated-fact-unstated, one-way, at k), so the program is not owed and the waived ticket counts in no N3. The waiver stays because expect.ts compares an unjudged program's document exactly, as inside (a --baselines-only run without it answers does-not-hold at K225), and it keeps the mutation's kill path (a waived program's kill), as at LATENT5C's unjudged controls. The waiver closes when kore.k reads a function-plus-anywhere declaration and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6311-survkill-t423-dv-function-value-other-spelling/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t405-hook-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t423-held-dv-spelling-read: the held \\dv \"7.0\" is one element by g's equation g() = \\dv(\"\\x37.0\") (decoded identity, t405 (11)) and g's written one-value sentence, so the end is {c(plus(1, 7.0))}. kore.k does not read g's equation as bounding the \\dv's count and keeps the unstated fact's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads a function's equation as the held \\dv's one value and answers the finals."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6312-survkill-t746-in-same-term-held-dv/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t746-definedness-equality-membership"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t746-in-same-term-existence-unread: \\in(D, D) at a held \\dv D is \\ceil(D) (t746 (1)), so the end is the conditioned list, ok under \\ceil(D) and go under its \\not. kore.k has no split on an \\in requires and keeps the ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k splits on the held \\dv's definedness and answers the list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6313-survkill-t405-no-width-non-function/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
+cites = "kk:t823-mint-no-width"
+ticket = "KK-WAVE0-S2-PARAM"
+reason = "DEEPREVIEW SURVIVORS t405-no-width-non-function-rest: Int2MInt{SortW} declared by its hook alone at a sort of no width; the end is undetermined (t423 (7); end.toml's argument). kore.k's parametric gate keeps KK-WAVE0-S2-PARAM at a declaration without function{}(). Not owed (undetermined is no finals end), so not in N3. The waiver closes when kore.k answers undetermined there."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6314-survkill-t11-negated-free-variable/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t11-eq-applies"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t11-negated-free-variable-bound: e1's premise \\not(\\in(X0, c(Y))) with Y free holds at c(a) by the witness Y = b (t750 (3), t11), so f(c(a)) = v and the end is {k(v)}. kore.k stops at the free variable under \\not. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k judges a negated premise's free variable existentially and answers {k(v)}."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6315-survkill-t141-thin-pair-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t141-float-thin-formats"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t141-thin-format-pair-matched: 0.0p1x8 and 1.0p1x8 are two values of one format (t141, settled; t726), so their k-terms are apart and the end is {k(0.0p1x8)}. kore.k does not compute thin-format values and leaves the pair undecided. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k decides thin-format literal pairs (queued: the decimal thin literal class)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6316-survkill-t30-make-resid-held/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the top-level shape: go => r(mk(0, f(c))), f(c) a residual of unknown definedness at a list sort with no unit hooked. The end is {r(mk(0, f(c)))}, the held term (a8, Q23). kore.k's keptStop answers the silent ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k holds the writer's application over the residual and answers the finals."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6317-survkill-t30-size-of-make-resid/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the nested witness: go => r(size(mk(0, f(c)))); the end is c790's form, r(0) under \\ceil(f(c)). kore.k's keptStop answers the silent ticket. It meets lane K224's fix (size over a writer that stops). A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads the size of makeList(0, v) through the residual and answers the conditioned finals."

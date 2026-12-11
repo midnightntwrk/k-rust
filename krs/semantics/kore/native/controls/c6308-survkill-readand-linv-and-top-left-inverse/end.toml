@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c6308-survkill-readand-linv-and-top-left-inverse (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane SURVKILL, DEEPREVIEW verify/SURVIVORS.toml row readand-sentence-equality-unread); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "SURV6-READAND-LINV-AND-TOP-INSIDE"
+argument = '''
+The text: native/controls/c5774-n1c-t407-least-member-vs-injection's, with a function f : Top -> Exp
+carrying function{}() alone and one sentence e, \and{R}(\equals{Exp, R}(f(top(K)), K), \top{R}()): f is
+top's left inverse, written as the left operand of a top-level \and whose other operand is \top. The
+start is c5774's, top(inj{Int, Exp}(one())).
+e. \top denotes the whole carrier, so \and(P, \top) states what P states: e states f(top(K)) = K at every
+K. That is satisfiable in every model of c5774's text, since top is one to one by its written
+injectivity sentence (f the inverse on top's image, anything elsewhere), and f is applied nowhere in
+the run. So e adds a symbol and a sentence that constrain nothing c5774's end rests on.
+The end. c5774's argument holds word for word: under kk:t407-overload-uncovered's decided reading
+overload-equal (the family {g, p} closes at Int), p's terms at uncovered arguments are apart from
+inj{S', Exp}(v), S' below Exp, so the rule top(p(X)) => fin does not apply at the start, and the start
+is final (kk:t06-final-configuration). The strict end is open on c5774's points,
+kk:t197-overload-ctor and kk:t407-overload-uncovered, and on the count's
+kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone.
+What this control tells. A reader that reads \and(\equals(..), \top) as other than the equation it
+states takes e for an unknown sentence over Exp and leaves the family unclean, answering
+KK-OVL-UNCOVERED where the owed end is c5774's.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['''Lbltop{}(inj{SortInt{}, SortExp{}}(Lblone{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

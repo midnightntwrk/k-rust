@@ -1,0 +1,30 @@
+[]
+module C-N1C-T493-ANYWHERE-TOP-FIRST
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // k: anywhere, functional and injective, no function{}() and no constructor{}(), as kompile declares an anywhere production
+  symbol Lblk{}(SortS{}) : SortS{} [anywhere{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortS{}, SortS{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortT{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblk{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblg{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbldone{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lble{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lble{}())) [constructor{}()]
+  axiom{} \implies{SortT{}}(\and{SortT{}}(Lblg{}(X0:SortS{}, X1:SortS{}), Lblg{}(Y0:SortS{}, Y1:SortS{})), Lblg{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}), \and{SortS{}}(X1:SortS{}, Y1:SortS{}))) [constructor{}()]
+  axiom{} \not{SortT{}}(\and{SortT{}}(Lbldone{}(), Lblg{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]
+  // no junk, k a disjunct of S's
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lble{}(), \exists{SortS{}}(X0:SortS{}, Lblk{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortT{}}(Lbldone{}(), \exists{SortT{}}(X0:SortS{}, \exists{SortT{}}(X1:SortS{}, Lblg{}(X0:SortS{}, X1:SortS{}))), \bottom{SortT{}}()) [constructor{}()]
+  // the one rewrite rule: g of one element twice steps to done
+  axiom{} \rewrites{SortT{}}(Lblg{}(X:SortS{}, X:SortS{}), Lbldone{}()) []
+  // k's one anywhere rule k(e) => k(e), its conclusion \and(\top, the equation): \top first, the equation second
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortS{}, R}(X0:SortS{}, Lble{}()), \top{R}())), \and{R}(\top{R}(), \equals{SortS{}, R}(Lblk{}(X0:SortS{}), \and{SortS{}}(Lblk{}(Lble{}()), \top{SortS{}}())))) [anywhere{}()]
+endmodule []

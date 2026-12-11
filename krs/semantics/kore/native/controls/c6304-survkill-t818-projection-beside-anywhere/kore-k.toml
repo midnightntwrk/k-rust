@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6304-survkill-t818-projection-beside-anywhere.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The base text is native/controls/c5787-anywhere2-t818-root-class-apart's: constructors a, b, c of S and
+#   st : S -> T, bad of T, with one-value, apartness and no-junk axioms; f : S -> S carrying anywhere{}()
+#   alone, its one value and one way written, S's no junk listing f; the rewrite st(a) => bad; f's anywhere
+#   rule f(a) => c in kompile's form (premise X0 in a, the axiom attribute anywhere{}()). The start is
+#   st(f(b)).
+#   This text adds a total function pr : S -> S (function{}(), total{}(), functional{}(), its functional
+#   axiom written) and its equation pr(X0) = K under the premise X0 in K, the form kompile writes for a
+#   projection, carrying no axiom attribute anywhere{}().
+#   f(b) against a. Under kk:t818-kore-anywhere-apart's decided reading congruence-apart ((5), (7)) the
+#   relation R is built through the side roots of the equations carrying the axiom attribute anywhere{}()
+#   only, and a function symbol is not among the scope's symbols ((7)). pr's equation is no anywhere
+#   equation, so R(f) = {f, c}, and a, outside it, is apart from every f-term. pr(K) = K relates no f-term to
+#   a; the default has a model (the terms modulo the anywhere congruence, pr the identity).
+#   The run. f(b) stands: every anywhere rule's premise fails at b (b is written apart from a and from c).
+#   st(a) => bad applies at st(f(b)) only where f(b) and a share an element, and they share none (above), so
+#   the start is final (kk:t06-final-configuration): {st(f(b))}. The strict end is open on t818 (its reading
+#   written-only leaves f(b) against a unstated, kk:t423-unstated-fact-conditional-end's conditioned list)
+#   and on kk:t400-ctor-functional's count of the final st-term, as at c5787.
+#   What this control tells. A reader that takes every equation's sides into the root classes, pr's
+#   included, withholds the pair (f, a) and leaves the owed apartness step untaken.
+
+[inputs]
+DEF = { "$file" = "c6304-survkill-t818-projection-beside-anywhere.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "SURV3-T818-PROJECTION-BESIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblst\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

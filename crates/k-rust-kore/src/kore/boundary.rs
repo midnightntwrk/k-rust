@@ -214,6 +214,19 @@
 //! contradiction with `function{}()` that a ground run reaches and answers (no model); it is not
 //! a fact left unstated, and it is not read statically.
 //!
+//! A function symbol of one argument or more that carries `anywhere{}()` (in
+//! kk:t493-injective-attribute-alone's scope ((9) Key) where it also carries `injective{}()`, in
+//! no entry's scope otherwise): a step that meets two of its applications the run leaves
+//! unevaluated (a variable met twice, say) relies on its one way: a
+//! written F3 sentence, or `injective{}()` under t493's default injectivity-unless-equated,
+//! except at pattern (b), where the symbol heads both sides of one of its anywhere equations (an
+//! equation on an axiom carrying the axiom attribute `anywhere{}()`) or the left side of one whose
+//! right side is a bare element variable: there the equation equates its terms and the attribute
+//! states nothing. No other default states it (kk:t801-injective-function-symbol (2) leaves
+//! anywhere symbols out, kk:t818-kore-anywhere-apart (7) function symbols). Unstated, it is
+//! [`Clause::EvaluatedFactUnstated`] (Unjudged): a missing fact of an evaluated symbol (K225,
+//! k-rust-a8, 2026-12-12).
+//!
 //! An anywhere symbol heading an anywhere equation is evaluated at the arguments that equation
 //! applies to, and there the step relies on the equation. At the arguments its equations leave,
 //! its application is a value and a step relies on its one value (F1 or `functional{}()`), its
@@ -997,6 +1010,16 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         .filter(|(hooked, attributes, _)| *hooked || has(attributes, FUNCTION))
         .map(|(_, _, name)| name)
         .collect();
+    // The function symbols that carry `anywhere{}()`. With `injective{}()` they are in
+    // kk:t493-injective-attribute-alone's scope ((9) Key), which states their one way except at
+    // rule 5's named patterns; without it they are in no entry's scope. No other entry states it
+    // (kk:t801-injective-function-symbol (2) leaves anywhere symbols out,
+    // kk:t818-kore-anywhere-apart (7) function symbols).
+    let function_anywhere: BTreeSet<&str> = symbols
+        .iter()
+        .filter(|declared| has(declared.attributes, ANYWHERE) && is_function(declared))
+        .map(|declared| declared.name)
+        .collect();
 
     // First pass over the axioms: claims, repairs, facts and overloads.
     let facts_reading = stated_facts_of(&declarations, scope.iter().copied());
@@ -1013,6 +1036,11 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     // The anywhere symbols a same-head anywhere equation repairs, and those an equation with a
     // `\top` premise evaluates at every argument.
     let mut same_head: BTreeSet<&str> = BTreeSet::new();
+    // The function+anywhere symbols at t493's pattern (b): each heads both sides of an anywhere
+    // equation (an equation on an axiom that carries the axiom attribute `anywhere{}()`, t493's
+    // own definition), or the left side of one whose right side is a bare element variable. The
+    // equation stays a function's equation, read in the second pass.
+    let mut function_same_head: BTreeSet<&str> = BTreeSet::new();
     let mut evaluated_everywhere: BTreeSet<&str> = BTreeSet::new();
     // The equations of evaluated symbols, as their head and right side, with their position.
     let mut evaluations: Vec<(&str, usize, &str, &Pattern)> = Vec::new();
@@ -1143,6 +1171,15 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     set_aside.insert(position);
                 }
             } else if !matches!(pattern.as_ref(), Pattern::Rewrites { .. }) {
+                if has(attributes, ANYWHERE) {
+                    for (left, right) in spine_equations(pattern) {
+                        if let Some(symbol) = head(left).filter(|h| function_anywhere.contains(h))
+                            && (head(right) == Some(symbol) || bare_variable(right))
+                        {
+                            function_same_head.insert(symbol);
+                        }
+                    }
+                }
                 // An anywhere equation evaluates its head, as a function's equation does.
                 let equations: Vec<(&Pattern, &Pattern)> = spine_equations(pattern)
                     .into_iter()
@@ -1980,6 +2017,35 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         }
         if !unapart.is_empty() {
             unstated(Fact::Apart, unapart);
+        }
+    }
+
+    // The one way of a function+anywhere symbol. It is evaluated, so its one way is a fact a
+    // step relies on only where the run leaves an application of it unevaluated and asks whether
+    // two of them share an element (a variable met twice, say): a missing fact of an evaluated
+    // symbol, [`Clause::EvaluatedFactUnstated`] (Unjudged), as at an evaluated anywhere symbol
+    // above. What states it: a written F3 sentence (also at a sort-parametric symbol), or
+    // `injective{}()` under kk:t493-injective-attribute-alone's default injectivity-unless-equated
+    // ((9) Key brings a symbol carrying it into that entry's scope), except at pattern (b), where the
+    // symbol's own anywhere equation equates its terms and the attribute states nothing. No other
+    // default reaches it: kk:t801-injective-function-symbol (2) leaves anywhere symbols out,
+    // kk:t818-kore-anywhere-apart (7) leaves function symbols out ("a function symbol is not
+    // among them"), so nothing here is credited to t818, and `constructor{}()` on a function
+    // symbol is not read as a constructor's.
+    for declared in symbols
+        .iter()
+        .filter(|declared| function_anywhere.contains(declared.name) && declared.arity > 0)
+    {
+        if !(facts.one_way(declared.name)
+            || parametric_one_ways.contains(declared.name)
+            || (has(declared.attributes, INJECTIVE) && !function_same_head.contains(declared.name)))
+        {
+            reading.unjudged.push(Reason {
+                module: declared.module.to_owned(),
+                sentence: Some(declared.sentence),
+                clause: Clause::EvaluatedFactUnstated(Fact::OneWay),
+                symbols: vec![declared.name.to_owned()],
+            });
         }
     }
 
