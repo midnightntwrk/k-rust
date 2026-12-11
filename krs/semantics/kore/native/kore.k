@@ -14697,7 +14697,7 @@ module KORE-NATIVE
                 | keptGrowTo(List, Set, Set)                            [function, total, symbol(keptGrowTo)]
                 | keptPass(List, Set)                                   [function, total, symbol(keptPass)]
                 | keptJoin(Set, Set)                                    [function, total, symbol(keptJoin)]
-  syntax List ::= symEdges(List)                                        [function, total, symbol(symEdges)]
+  syntax List ::= symEdges(Map, List)                                   [function, total, symbol(symEdges)]   // symbols, symIds (K224D: not values(Sy), whose Map k-rust leaves open)
                 | pairEdges(List)                                       [function, total, symbol(pairEdges)]
                 | senEdges(Map, List)                                   [function, total, symbol(senEdges)]
   rule keptBears(_, _, .List, _, _) => false
@@ -14751,7 +14751,7 @@ module KORE-NATIVE
   rule keptDeclOf(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true
   rule keptDeclOf(_) => false [owise]
   rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
-    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))
+    => keptGrow(symEdges(Sy, symIds(At)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))
   rule keptSeed(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As)) |Set SetItem(R)
   rule keptSeed(_) => .Set [owise]   // keptDeclared refuses such an F
   rule keptGrow(Es, S) => keptGrowTo(Es, S, keptPass(Es, S))
@@ -14762,9 +14762,9 @@ module KORE-NATIVE
   rule keptPass(ListItem(_) L, S) => keptPass(L, S) [owise]
   rule keptJoin(E, S) => S |Set E requires intersectSet(E, S) =/=K .Set
   rule keptJoin(_, S) => S [owise]
-  rule symEdges(.List) => .List
-  rule symEdges(ListItem(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) L) => ListItem(listSet(sortList(As)) |Set SetItem(R)) symEdges(L)
-  rule symEdges(ListItem(_) L) => symEdges(L) [owise]
+  rule symEdges(_, .List) => .List
+  rule symEdges(Sy, ListItem(G:KoreSymbolId) L) => ListItem(listSet(keptDeclListOf(Sy:Map [ G ] orDefault G))) symEdges(Sy, L)
+  rule symEdges(Sy, ListItem(_) L) => symEdges(Sy, L) [owise]
   rule pairEdges(.List) => .List
   rule pairEdges(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => ListItem(SetItem(A) SetItem(B)) pairEdges(L)
   rule pairEdges(ListItem(_) L) => pairEdges(L) [owise]

@@ -10891,7 +10891,7 @@ misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-compo
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
-    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))'''
+    => keptGrow(symEdges(Sy, symIds(At)) pairEdges(writtenPairs(At)) senEdges(Sy, Us), keptSeed(Sy:Map [ F ] orDefault F))'''
   replace = '''  rule [k224c-kept-component]: keptSorts(_, Sy, _, F:KoreSymbolId)
     => keptSeed(Sy:Map [ F ] orDefault F)'''
 
