@@ -13,11 +13,14 @@ rewrite g(X, X) => done. The start is g(k(a), k(b)).
 k(a) against k(b). Under kk:t818-kore-anywhere-apart's decided reading congruence-apart, terms are
 related only through chains of the anywhere equations' instances ((5), (7)); the one equation relates
 k(e) to k(e) and nothing else, so k(a) and k(b), whose arguments a and b are written apart, share no
-element. kk:t493-injective-attribute-alone's statement reads the same way: an anywhere equation is "an
-\and whose first operand is the \equals", and here the first operand is \top, so k is no same-head
-symbol of pattern (b) and injective{}() states its one way under injectivity-unless-equated. Either
-way k(a) and k(b) are apart. The premise X0 in e fails at a and at b (written apart), so neither term
-is rewritten by k's rule.
+element. kk:t493-injective-attribute-alone's statement as amended (k-rust-a8, 2026-12-12,
+T493PROBE) reads the \and as the set of its conjuncts, \top dropped, and an anywhere equation's \and
+as one of which some conjunct is the \equals: here the one conjunct is k(X0) = k(e), k heads both
+sides, so k is a same-head symbol of pattern (b) and injective{}() states nothing of k under
+injectivity-unless-equated. (Before the amendment the statement read only a first operand, \top here,
+and k kept its one way; the default end was the same, t818 parting k(a) and k(b) either way.) So
+t818 alone parts k(a) and k(b) under the default readings. The premise X0 in e fails at a and at b
+(written apart), so neither term is rewritten by k's rule.
 The run. g(X, X) needs one element at both places (kk:t17-nonlinear), so it does not meet
 g(k(a), k(b)), and the start is final (kk:t06-final-configuration): {g(k(a), k(b))}.
 The strict end. Only where neither t493 nor t818 states the apartness (attribute-only or
@@ -25,8 +28,10 @@ unique-output at t493 with written-only at t818) does the end become the conditi
 kk:t423-unstated-fact-conditional-end, so the strict end is open on both. Under those readings the rule
 writes the constructor constant done, so the strict end is also open on the count's ids
 (native/tools/countopen.ts, rule 1b).
-What this control tells. A reader that takes the \equals under a \top-first \and for an anywhere
-equation of k's own head withholds k's one way and leaves the owed step untaken.
+What this control tells. Since the amendment k's one way is withheld here, and t818's
+congruence-apart is what parts k(a) and k(b): a reader that drops t818's apartness where t493 states
+none leaves the owed final unreached. (It was written as the killer of a reader that took the \equals
+under a \top-first \and for an anywhere equation, which the amended statement now reads so.)
 '''
 
 [[end]]
