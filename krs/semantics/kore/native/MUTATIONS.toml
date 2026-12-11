@@ -1809,6 +1809,24 @@ misunderstanding = "a conjunction \\and{S}(\\top{S}(), t), \\top first, is not t
   replace = '''rule [readand-and-top-left]: andTop(\and { S:KoreSort } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => \and { S } ( `kore'Patterns`(\top { S } ( ), `kore'Patterns`(T, .KorePatterns)) )'''
 
 [[mutation]]
+id = "t407-ovl-gen-or-flat-only"
+misunderstanding = '''ACREAD2 (kore.k section 4b, rules [t407-ovl-gen-or] and [t407-ovl-inv-read-or]; V-K231 finding 3; K-DET): an overload family's no-junk sentence is read only in kompile's flat form \or(D1, D2, \bottom), \bottom third, so \or(\bottom, D1, D2) or \or(D1, \or(D2, \bottom)), the same union, leaves the family's generator flag false and its decision withheld (kore.k before ACREAD2). Against matching logic's \or, associative and commutative with unit \bottom: the texts state one theory (DECISIONS.md, K-DET). The edit puts the flat three-operand rule back at ovlGenOne. Killer: none measured; the reordered twin then reads less (the general path's ticket or split where the kompile order decides), so a value killer is owed. [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t407-ovl-gen-or]: ovlGenOne(\or { Y:KoreSort } ( Ps:KorePatterns ), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlGenTwo(Y, disjNoBot(\or { Y } ( Ps )), Q, I, S1, S2)'''
+  replace = '''  rule [t407-ovl-gen-or]: ovlGenOne(\or { Y:KoreSort } ( `kore'Patterns`(D1:KorePattern, `kore'Patterns`(D2:KorePattern, `kore'Patterns`(\bottom { Y2:KoreSort } ( ), .KorePatterns))) ), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Y ==K S2 andBool Y2 ==K S2 andBool ((genQ(D1, Q, S2) andBool genInj(D2, I, S1, S2)) orBool (genQ(D2, Q, S2) andBool genInj(D1, I, S1, S2)))'''
+
+[[mutation]]
+id = "readand-and-top-two-operands-only"
+misunderstanding = '''ACREAD2 (kore.k section "axiom kinds", rule [readand-and-top-conjunct]; V-K231 finding 6 (b); K-DET): andTop reads two-operand forms only, so \and(T, \top, \top) or \and(\top, \and(T, \top)) is not T where \and(T, \top) is (kore.k before ACREAD2). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the texts state one theory (DECISIONS.md, K-DET). The edit makes the rule apply nowhere. Killer: none measured; a reader of a side or conclusion through andTop then reads the flattened or nested twin as no equality or no head, which reads less (a ticket where the kompile order is decided), so a value killer is owed. [premise: defaults]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires oneConjOk(\and { S } ( Ps )) [priority(60)]'''
+  replace = '''    requires false andBool oneConjOk(\and { S } ( Ps )) [priority(60)]'''
+
+[[mutation]]
 id = "readand-equality-side-unread"
 misunderstanding = "an operand \\and{S}(g(T1..Tn), \\top{S}()) of an equality is no application of g, so the sentence holds no equality of g (kore.k before READAND, addEquality's [owise]; against matching logic's meaning: the conjunction denotes what g(T1..Tn) does, introduction-to-matching-logic.tex:732-736; k-rust-a8's principle of 2026-12-01). The edit makes addEquality's rule [readand-equality-side] hold nothing. native/controls/c4141-readand-hook-eq-right-and-top kills it by value: its sentence \\implies(\\top, \\equals(not(B), \\and(g(B), \\top))), not at BOOL.not, gives g(true) = not(true) = false in every model, the end {c(false, true)}; taken, g has no equality while readAxiom counts the sentence read, and g(true) is answered as kk:t13-fn-no-equation's residual, the final c(g(true), true)"
   [[mutation.edit]]
@@ -2720,15 +2738,15 @@ id = "t493-criterion-and-unread"
 misunderstanding = "equatedBy, the stated-equation reader of kk:t493-injective-attribute-alone's injectivity-unless-equated before rule 5 (since Q23 it feeds only the overload family test, ovlEqTag, not the facts), does not read the body's \\and around the \\equals: an axiom \\and(\\equals(A, B), E, ..), K's form of an equation with its ensures E, bare or under an \\implies premise, is taken to head no equation with A's head (against the reading's statement at ruling hash 73d462b0, e5's wording of k-rust-a8's ruling of 2026-12-01: an equation's body is \\equals(A, B) \"once read through a top-level \\forall prefix, an \\implies premise (\\implies(P, φ) read as φ) and an \\and whose first operand is the \\equals (\\and(\\equals(A, B), E), the form in which an equation's ensures clause E is written, read as \\equals(A, B))\"; an axiom states its body and a conjunction holds only where each operand does, so the sentence equates A with B whatever E is). The edits make rules [t493-unless-equated-and] and [t493-unless-equated-premise-and] mark nothing. Where E is \\top at the axiom's top the body is held bare at classify (eqBody, READAND), before the criterion reads it, so the edit does not reach that form: native/controls/c1339-worseev-t493-equated-and-form's p (\\and(\\equals(j(a), j(b)), \\top)) is held as \\equals(j(a), j(b)) and marks j under the mutant too; only readand-sentence-equality-unread (eqBody's edit) unreads it. The forms the edit reaches (another ensures, or the \\and under a premise or a \\forall prefix) are read by no value reader, or, the \\top form under a premise or a \\forall prefix, read since AUDIT4 as the equality it states (section 6, impBody), at a constructor-like k as a written constructor equation, where the split gate keeps the ticket as at c1750 (rule [t423-condnf-ctor-combined]), so on a text where such a sentence alone equates k's terms kore.k holds no equality of them and answers the missing fact's ticket, as at native/controls/c1751-kdt396-t493-and-equated and c1750-kdt396-t493-premise-equated (KK-WAVE0-L3-UNSTATED under FLOW expectation waivers until UNSTG3; since UNSTG2's ground congruence closure both reach their conditioned lists unwaived, at krs-coland3 77d168d87a by LAND3A's answer.ts --expect, and the mutant is not re-measured there), against the mutant's one-way value: a ticket against a value, no kill by meaning (READAND2, read, not run). Owed a value killer (READINGS-BASELINE.toml [code_mutant])"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ))
-    => equatedHead(A)'''
-  replace = '''rule [t493-unless-equated-and]: equatedBy(\and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _:KorePatterns) ))
+  find = '''rule [t493-unless-equated-and]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))'''
+  replace = '''rule [t493-unless-equated-and]: equatedBy(\and { S:KoreSort } ( Ps:KorePatterns ))
     => .Set'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
-    => equatedHead(A)'''
-  replace = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern ), _:KorePatterns) ) ))
+  find = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
+    => equatedEqs(eqConjs(\and { S } ( Ps )))'''
+  replace = '''rule [t493-unless-equated-premise-and]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \and { S:KoreSort } ( Ps:KorePatterns ) ))
     => .Set'''
 
 [[mutation]]
@@ -9472,10 +9490,20 @@ id = "hookkept-in-and-unread"
 misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\top, is not read by the BOOL hooks' valuations (hbPred), as before HOOKKEPT, though a conjunction denotes the intersection of its operands (introduction-to-matching-logic.tex:732-736): domains.md:1143 and 1148 (false andBool _ => false, false andThenBool _ => false), whose argument pattern kompile writes \\in(X0, \\and(\\dv false, _Gen0)), stay kept and the whole text answers KK-WHOLETEXT-HOOK-KEPT. The edit makes rule hookkept-in-and never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas; a ticket there was no kill, for the reason hookkept-library-lemma-kept gives, and it was recorded a survivor. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4600 is owed (OWED.toml), so c4600 kills it where its baseline gives {done} (not run since Q30; DEEPREVIEW K079)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires notBool hbTopP(B)'''
-  replace = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
-    requires false andBool notBool hbTopP(B)'''
+  find = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+  replace = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires false andBool `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+
+[[mutation]]
+id = "hookkept-in-and-operands-as-written"
+misunderstanding = '''ACREAD2 (kore.k section 17, rule [hookkept-in-and]; V-K231 finding 2; K-DET): the set of a premise conjunct \in(X, \and(..)) of two or more conjuncts other than \top is read by its operands as written, \top and nesting kept, so \in(X, \and(A, B, \top)) gives no value (\top read alone is no element) where \in(X, \and(A, B)), the same set, is decided (kore.k before ACREAD2 read two operands only and \and(\top, T) as no value; the rule's other half, one conjunct read as itself, is a second rule this edit leaves). Against matching logic's \and, associative and commutative with unit \top (introduction-to-matching-logic.tex:732-736): the texts state one theory (DECISIONS.md, K-DET). The edit folds over the written operands instead of conjNoTop. Killer: none measured; under the mutant the \top-padded twin reads less (no value where the other is decided), so a value killer is owed. [premise: hooks, ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => hbInAll(At, Sy, Rho, V, conjNoTop(\and { S } ( Ps )))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
+  replace = '''    => hbInAll(At, Sy, Rho, V, patList(Ps))
+    requires `sizeList`(conjNoTop(\and { S } ( Ps ))) >=Int 2'''
 
 [[mutation]]
 id = "hookkept-table-false-form"
@@ -10509,17 +10537,21 @@ misunderstanding = '''KRULES (kore.k section 3, rule [t493-same-head-forall]; DE
 
 [[mutation]]
 id = "t493-same-head-spine-read"
-misunderstanding = '''KRULES (kore.k section 3, sameHeadBy and rule [t493-same-head-first-operand]; DEEPREVIEW K128, K11-02 (3)): every operand of every \and and the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \and(E, \equals(k(a), k(b))) or \implies(P, \implies(Q, \equals(..))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise and an \and whose first operand is the \equals, nothing else. The edit reads a nested \implies again and every \and operand. Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
+misunderstanding = '''KRULES (kore.k section 3, sameHeadBy; DEEPREVIEW K128, K11-02 (3)): the conclusion of every nested \implies on an anywhere axiom's body is read as an anywhere equation, so \implies(P, \implies(Q, \equals(k(a), k(b)))) withholds k's one-way fact (kore.k before KRULES). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement, which reads one \implies premise, nothing nested. The edit reads a nested \implies again. Since T493PROBE (k-rust-a8, 2026-12-12) the statement reads every \equals conjunct of the \and, in any place, so this mutation's other edit before, every \and operand read, is no longer a misunderstanding of \and(E, \equals(..)) and is dropped (rule [t493-same-head-conjunct], the mutation t493-same-head-conjunct-first-only). Killer: none written; no control holds such a body at an injective anywhere symbol (KRULES; listed as missing). [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadEqn(At, Q)'''
   replace = '''  rule sameHeadBy(At, \implies { _:KoreSort } ( _:KorePattern , Q:KorePattern )) => sameHeadBy(At, Q)'''
+
+[[mutation]]
+id = "t493-same-head-conjunct-first-only"
+misunderstanding = '''ACREAD2 (kore.k section 3, rule [t493-same-head-conjunct]; K-DET): an anywhere equation's conclusion \and is read by its first operand only, so \implies(P, \and(\top, \equals(k(X0), k(b)))) is no anywhere equation while \implies(P, \and(\equals(k(X0), k(b)), \top)) is one, and k is a pattern (b) symbol in one text and not in the other (kore.k before ACREAD2). Against kk:t493-injective-attribute-alone's injectivity-unless-equated statement as amended (k-rust-a8, 2026-12-12, T493PROBE): an anywhere equation's \and is one "of which some conjunct is the \equals", read as the set of its conjuncts up to \and's associativity, commutativity and unit \top, since the two texts state one theory (DECISIONS.md, K-DET). The edit puts the first-operand rule back. Killer: none. native/controls/c6903-acread2-t493-premise-equation-second does not kill it (measured, ACREAD2, kink-flow run --only --full on c6902 and c6903: not-killed-on-selection): taken, k keeps its one way against the written k(a) = k(b), a theory with no model, but kore.k evaluates k(a) to k(b) by the equation and never asks k's one way, so it answers {done} either way, vacuous under the mutant's reading. A value killer needs a run that asks k's one way where the anywhere equation leaves k's terms values, or kore.k's no-model check of a written equation against injectivity to read the conclusion's \and by its conjuncts. [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
+  find = '''  rule [t493-same-head-conjunct]: sameHeadEqn(At, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => sameHeadEqs(At, eqConjs(\and { S } ( Ps )))'''
+  replace = '''  rule [t493-same-head-conjunct]: sameHeadEqn(At, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), _:KorePatterns) ))
     => sameHeadEq(At, spineHead(A), spineHead(B))'''
-  replace = '''  rule [t493-same-head-first-operand]: sameHeadEqn(At, \and { S:KoreSort } ( `kore'Patterns`(P:KorePattern, Ps:KorePatterns) ))
-    => sameHeadBy(At, P) |Set sameHeadBy(At, \and { S } ( Ps ))'''
 
 [[mutation]]
 id = "t407-cycle-member-on-cycle-parted"

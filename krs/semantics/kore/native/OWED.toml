@@ -685,6 +685,8 @@ programs = [
   "native/controls/c680-sortvar-rule-instance/kore-k.toml",
   "native/controls/c6803-acread-t31-ediv-min-lemmas-ac/kore-k.toml",
   "native/controls/c681-sortvar-rule-no-instance/kore-k.toml",
+  "native/controls/c6902-acread2-t493-premise-equation-first/kore-k.toml",
+  "native/controls/c6903-acread2-t493-premise-equation-second/kore-k.toml",
   "native/controls/c7-t425-disjoint/kore-k.toml",
   "native/controls/c704-rhs-bottom-inside/kore-k.toml",
   "native/controls/c705-lhs-top-step/kore-k.toml",

@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6902-acread2-t493-premise-equation-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6901-t493probe-anywhere-equation-first's, with \top in place of \ceil(a):
+#   k : S -> S carries anywhere{}(), functional{}() and injective{}() (neither function nor constructor),
+#   its functional axiom written, S's no junk listing k; a and b are constructors of S, written apart;
+#   g(X, X) => done. k's one anywhere sentence, with the axiom attribute anywhere{}() and no
+#   simplification attribute, is \implies(premise X0 in a, \and(\equals(k(X0), k(b)), \top)), the order
+#   kompile writes an anywhere rule's conclusion in. The start is g(k(a), k(b)).
+#   What the sentence states. An axiom holds at every valuation; at X0 := a the premise holds, so the
+#   conclusion does, and \and(φ, \top) holds exactly where φ does (\top is the whole carrier): k(a) =
+#   k(b). So in every model of the written sentences k(a) and k(b) are one element.
+#   k's injectivity. The sentence is an anywhere equation as kk:t493-injective-attribute-alone's
+#   statement defines one (an \and of which some conjunct is the \equals, under one \implies premise),
+#   k heads both sides (the right side read up to \and(_, \top)) and k carries anywhere{}(): rule 5's
+#   pattern (b). So under the default injectivity-unless-equated the attribute states nothing of k, and
+#   the sentences alone say which k-terms share an element. kk:t818-kore-anywhere-apart's
+#   congruence-apart relates k(a) to k(b) through this equation's instance, so it states no apartness of
+#   them either. The text has a model: the term algebra over a, b, g, done with k(a) and k(b) identified.
+#   The run. In every model k(a) and k(b) are one element v, so g(k(a), k(b)) is g(v, v), which g(X, X)
+#   meets (kk:t17-nonlinear), and the start steps to done; done is headed by a constructor no rule's left
+#   side meets, so it is final (kk:t06-final-configuration): {done}.
+#   The strict end. The list {done} holds in every model of the written sentences alone, so every reading
+#   of every point keeps it (a reading only narrows the models; under t493's injectivity-axiom the text
+#   has none, where any list holds vacuously). So the strict end is {done} too.
+#   Its twin. native/controls/c6903-acread2-t493-premise-equation-second writes the conclusion
+#   \and(\top, \equals(..)): the same set of conjuncts, so the same models and the same end. Before
+#   ACREAD2 kore.k's sameHeadEqn read the \equals as the \and's first operand only, so the twin's k was
+#   no pattern (b) symbol and its injectivity stood against the written k(a) = k(b).
+
+[inputs]
+DEF = { "$file" = "c6902-acread2-t493-premise-equation-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6902-ACREAD2-T493-PREMISE-EQUATION-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

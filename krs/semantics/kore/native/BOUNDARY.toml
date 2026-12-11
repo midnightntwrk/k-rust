@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1667; inside 962, outside 432, unjudged 273.
+# Programs: 1671; inside 964, outside 432, unjudged 275.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8672,6 +8672,28 @@ reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-way) at C69-D1-SET-AND-MAP#6: Lblr" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C69-D1-SET-AND-MAP#5: SortS{}, Lblgo, Lblr" },
 ]
+
+[[program]]
+id = "native/controls/c6900-t493probe-anywhere-equation-second"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (one-way) at C6900-T493PROBE-ANYWHERE-EQUATION-SECOND#4: Lblk" },
+]
+
+[[program]]
+id = "native/controls/c6901-t493probe-anywhere-equation-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (one-way) at C6901-T493PROBE-ANYWHERE-EQUATION-FIRST#4: Lblk" },
+]
+
+[[program]]
+id = "native/controls/c6902-acread2-t493-premise-equation-first"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6903-acread2-t493-premise-equation-second"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c7-t425-disjoint"
