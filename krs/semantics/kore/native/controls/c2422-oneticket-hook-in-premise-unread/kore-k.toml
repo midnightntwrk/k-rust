@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2422-oneticket-hook-in-premise-unread.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 # Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
@@ -16,16 +17,35 @@
 #   What gt is. t405's symbol convention applies to a symbol declared with hook{}("H"), keyed on the
 #   attribute's string (kk:t405-hook-attribute [ruling.kore] (1) and (2); native/HOOK-PLAN.md section 1,
 #   "The key is the attribute"). hook{}() holds no string, so it names no hook, and no convention of t405
-#   is keyed on gt. The text states nothing else of gt but its declaration (function{}() and total{}()
-#   are attributes the step reads only as such): no equation of gt is written. So the value of gt(2, 0),
-#   and with it which premise of f holds at f(2), is not what any entry rules; likewise at f(-1). go's
-#   successors c(f(2), f(-1)) are then not what any entry rules either.
-#   The end: unsupported("KK-WAVE0-S2-HOOK"), the ticket of a hooked symbol whose hook kore.k does not
-#   read. It is the ticket c34-h0b-hook-no-name answers for the same construct, plus declared with
-#   hook{}(), in a rewrite rule's right side: one construct answers one ticket wherever it stands, a
-#   ticket naming what is missing, not where it was met (k-rust-a8's ruling, 2026-11-30). Before
-#   KDONETICKET kore.k answered KK-EQ-S1 here, the equation slice's ticket, by the place the hook stood.
-#   No catalogue end is stated for this point, so the ticket stands until one is.
+#   is keyed on gt: which of true and false gt(2, 0) is, no entry rules. But gt carries function{}() and
+#   total{}(), and kk:t465-total-with-function (settled, form means; its widened class, "whatever else the
+#   declaration carries") gives it exactly one value at every argument; t405 reason (14) says the same of
+#   a hook no text describes, declared total. B's carrier is true and false, one element each and apart,
+#   and nothing else (kk:t405-hook-attribute [ruling.kore] (3)). So gt(2, 0) is exactly one of them in
+#   every model, and exactly one of f's two premises holds at 2: f(2) is \dv 1 or \dv 0, one element;
+#   likewise f(-1).
+#   The step. go is one element and the left side of the one rewrite axiom, so it steps to
+#   c(f(2), f(-1)) (kk:t02-step-successors). Under kk:t400-ctor-functional's one-value c's written
+#   one-value axiom makes that one element; it is apart from go, so no left side holds it, and it is final
+#   (kk:t06-final-configuration). Which elements f(2) and f(-1) are is not needed: the end holds the
+#   application as the step writes it, finals [c(f(2), f(-1))], which in every model denotes exactly the
+#   final states (residual applications are allowed in a finals list, ../SCHEMA.md 2.3). The list holds
+#   no \next, \rewrites or \mu.
+#   The strict end. c and go are symbol sentences with no attributes, so t400's test ((3)) selects them;
+#   under its at-least-one the at-most part of c's one-value axiom is set aside, and c-terms of several
+#   elements give different finals: the strict end is open on kk:t400-ctor-functional, and the default
+#   end is the finals list above.
+#   What kore.k answers. Since N3ZERO gt is read as a function the evaluation reads by its sentences
+#   (kore.k rule [n3zero-stringless-hook-total]); each premise gt(X, 0) = true and gt(X, 0) = false is a
+#   branch condition, and kore.k answers a conditioned list of nine finals: c(1, 1), c(1, 0), c(0, 1) and
+#   c(0, 0) under the four combinations of true and false, and five finals keeping f(2) or f(-1) under a
+#   condition that gt(X, 0) is neither true nor false (before N3ZERO, KK-WAVE0-S2-HOOK at gt). B's carrier
+#   and gt's totality make the five conditions hold in no model and the four others split the models, so
+#   the list denotes in every model exactly the final states the end above denotes: a less decided value
+#   equal by meaning, waived in FLOW.toml as a precision gap until K230 (kore.k drops premise branches that
+#   a hooked sort's carrier excludes; BOOL.Bool's {true, false} split is exhaustive). Before K212 this document argued the ticket KK-WAVE0-S2-HOOK, on the ground that
+#   function{}() and total{}() are attributes the step reads only as such; t465's widened class says
+#   otherwise (DEEPREVIEW K212, V-C066a-1).
 
 [inputs]
 DEF = { "$file" = "c2422-oneticket-hook-in-premise-unread.kore" }
@@ -34,4 +54,4 @@ MODULE = "C2422-ONETICKET-HOOK-IN-PREMISE-UNREAD"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }, { cells = { answer = "unsupported(_)" } }]
