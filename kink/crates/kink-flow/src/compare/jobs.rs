@@ -35,8 +35,10 @@
 //! burst of starts cannot overshoot; that may admit fewer runs than fit, never more. With no
 //! run of the pool in flight the next run starts whatever the memory, so every queued run is
 //! made. Admission is asked again only when a run is queued or one ends, never on a timer. The
-//! memory is the kernel's `MemAvailable` (`/proc/meminfo`); where it cannot be read (not Linux)
-//! the ceiling alone admits. Waiting for memory changes when a run starts, never what it
+//! memory is the kernel's `MemAvailable` (`/proc/meminfo` on Linux) or Mach `host_statistics64`
+//! (`(free - speculative) + external + purgeable` pages beside `hw.memsize`) on macOS; where it
+//! cannot be read (other hosts) the ceiling alone admits. Waiting for memory changes when a run
+//! starts, never what it
 //! answers, so the rows, the records and the lock are those of any N.
 
 use super::serve::{Servers, ask};
@@ -52,7 +54,7 @@ type RunAnswer = Result<Ran, Failure>;
 /// KiB in a MiB: `/proc/meminfo`'s `kB` is the kernel's KiB.
 pub(crate) const KIB_PER_MIB: u64 = 1024;
 
-/// The host's memory as admission reads it, in KiB: `MemAvailable` and `MemTotal`.
+/// The host's memory as admission reads it, in KiB: available and total physical memory.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Memory {
     pub(crate) available_kib: u64,
@@ -62,13 +64,203 @@ pub(crate) struct Memory {
 /// Where admission reads the host's memory: `None` where it cannot be read.
 pub(crate) type MemoryReader = fn() -> Option<Memory>;
 
-/// The host's memory, from `/proc/meminfo` (a kernel text file of `Name: value kB` lines);
-/// `None` where the file or either field is missing, as on a host that is not Linux.
+/// The host's memory: `/proc/meminfo` (`MemAvailable` and `MemTotal`) on Linux, or `sysctl`
+/// (`hw.memsize`) and Mach `host_statistics64(HOST_VM_INFO64)` on macOS; `None` where the host
+/// does not expose either.
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn host_memory() -> Option<Memory> {
     meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
 }
 
+/// The host's memory on macOS: `sysctlbyname("hw.memsize")` for total RAM and Mach
+/// `host_statistics64(HOST_VM_INFO64)` (scaled by `host_page_size`) for reclaimable + free RAM.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub(crate) fn host_memory() -> Option<Memory> {
+    use std::ffi::{c_char, c_int, c_void};
+
+    const KERN_SUCCESS: c_int = 0;
+    const HOST_VM_INFO64: c_int = 4;
+    /// MIG's `host_info64_t` upper bound (`256` `integer_t` words = 1024 bytes): passing the full
+    /// capacity keeps `host_statistics64` immune to `MIG_ARRAY_TOO_LARGE` when future macOS
+    /// releases append fields to `struct vm_statistics64`.
+    const HOST_INFO64_MAX_WORDS: usize = 256;
+    /// Stable REV1 prefix of `struct vm_statistics64` (through
+    /// `total_uncompressed_pages_in_compressor`): 152 bytes = 38 `integer_t` words.
+    const VM_STATISTICS64_REV1_WORDS: usize = 38;
+
+    #[repr(C)]
+    #[allow(dead_code)]
+    struct VmStatistics64Buffer {
+        free_count: u32,
+        active_count: u32,
+        inactive_count: u32,
+        wire_count: u32,
+        zero_fill_count: u64,
+        reactivations: u64,
+        pageins: u64,
+        pageouts: u64,
+        faults: u64,
+        cow_faults: u64,
+        lookups: u64,
+        hits: u64,
+        purges: u64,
+        purgeable_count: u32,
+        speculative_count: u32,
+        decompressions: u64,
+        compressions: u64,
+        swapins: u64,
+        swapouts: u64,
+        compressor_page_count: u32,
+        throttled_count: u32,
+        external_page_count: u32,
+        internal_page_count: u32,
+        total_uncompressed_pages_in_compressor: u64,
+        _tail: [i32; HOST_INFO64_MAX_WORDS - VM_STATISTICS64_REV1_WORDS],
+    }
+
+    const {
+        assert!(
+            std::mem::size_of::<VmStatistics64Buffer>()
+                == HOST_INFO64_MAX_WORDS * std::mem::size_of::<i32>()
+        );
+        assert!(std::mem::offset_of!(VmStatistics64Buffer, free_count) == 0);
+        assert!(std::mem::offset_of!(VmStatistics64Buffer, purgeable_count) == 88);
+        assert!(std::mem::offset_of!(VmStatistics64Buffer, speculative_count) == 92);
+        assert!(std::mem::offset_of!(VmStatistics64Buffer, external_page_count) == 136);
+        assert!(std::mem::offset_of!(VmStatistics64Buffer, internal_page_count) == 140);
+    }
+
+    unsafe extern "C" {
+        static mach_task_self_: u32;
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *const c_void,
+            newlen: usize,
+        ) -> c_int;
+        fn mach_host_self() -> u32;
+        fn mach_port_deallocate(task: u32, name: u32) -> c_int;
+        fn host_page_size(host: u32, out_page_size: *mut usize) -> c_int;
+        fn host_statistics64(
+            host_priv: u32,
+            flavor: c_int,
+            host_info_out: *mut i32,
+            host_info_out_cnt: *mut u32,
+        ) -> c_int;
+    }
+
+    struct HostPort(u32);
+    impl Drop for HostPort {
+        fn drop(&mut self) {
+            if self.0 != 0 {
+                // SAFETY: `self.0` is a send right returned by `mach_host_self()` and owned solely
+                // by this guard; `mach_task_self_` is libSystem's read-only task port global.
+                unsafe {
+                    mach_port_deallocate(mach_task_self_, self.0);
+                }
+            }
+        }
+    }
+
+    let mut total_bytes: u64 = 0;
+    let mut total_len = std::mem::size_of::<u64>();
+    // SAFETY: `oldp` points to `total_len` writable bytes of `total_bytes`, `name` is a static
+    // NUL-terminated C string, and `newp` is null with `newlen == 0` (read-only query).
+    let sysctl_ok = unsafe {
+        sysctlbyname(
+            c"hw.memsize".as_ptr(),
+            (&raw mut total_bytes).cast::<c_void>(),
+            &raw mut total_len,
+            std::ptr::null(),
+            0,
+        )
+    };
+    if sysctl_ok != 0 || total_len != std::mem::size_of::<u64>() {
+        return None;
+    }
+
+    // SAFETY: `mach_host_self()` takes no arguments and returns a Mach port send right (or 0 on
+    // failure), released unconditionally by `HostPort::drop`.
+    let host = HostPort(unsafe { mach_host_self() });
+    if host.0 == 0 {
+        return None;
+    }
+
+    let mut page_size_bytes: usize = 0;
+    // SAFETY: `host.0` is a valid host port and `page_size_bytes` is a valid writable `usize`.
+    // Using `host_page_size` instead of `sysconf(_SC_PAGESIZE)` returns the kernel VM page size
+    // that `host_statistics64` counts in (16 KiB on Apple Silicon even under Rosetta 2).
+    if unsafe { host_page_size(host.0, &raw mut page_size_bytes) } != KERN_SUCCESS {
+        return None;
+    }
+
+    let mut stats = std::mem::MaybeUninit::<VmStatistics64Buffer>::zeroed();
+    let mut count = u32::try_from(HOST_INFO64_MAX_WORDS).ok()?;
+    // SAFETY: `stats` is a zeroed, properly aligned buffer of `HOST_INFO64_MAX_WORDS` `i32` words
+    // and `count` names its exact word capacity.
+    let kr = unsafe {
+        host_statistics64(
+            host.0,
+            HOST_VM_INFO64,
+            stats.as_mut_ptr().cast::<i32>(),
+            &raw mut count,
+        )
+    };
+    if kr != KERN_SUCCESS || usize::try_from(count).ok()? < VM_STATISTICS64_REV1_WORDS {
+        return None;
+    }
+    // SAFETY: `stats` was zero-initialized and the kernel wrote at least the REV1 prefix.
+    let stats = unsafe { stats.assume_init() };
+    macos_memory_from_counts(
+        total_bytes,
+        u64::try_from(page_size_bytes).ok()?,
+        stats.free_count,
+        stats.speculative_count,
+        stats.external_page_count,
+        stats.purgeable_count,
+    )
+}
+
+/// Converts macOS `hw.memsize`, `host_page_size`, and `vm_statistics64` page counters into
+/// [`Memory`].
+///
+/// In XNU, `free_count` and `external_page_count` both include `speculative_count`, while
+/// `purgeable_count` is a disjoint subset of `internal_page_count`. `inactive_count` is
+/// deliberately excluded because it includes inactive anonymous heap (such as held definitions in
+/// `search::ahead`), which is not reclaimable without swap.
+#[cfg(any(target_os = "macos", test))]
+pub(super) fn macos_memory_from_counts(
+    total_bytes: u64,
+    page_size_bytes: u64,
+    free_pages: u32,
+    speculative_pages: u32,
+    external_pages: u32,
+    purgeable_pages: u32,
+) -> Option<Memory> {
+    if page_size_bytes == 0 || total_bytes < 1024 {
+        return None;
+    }
+    let total_kib = total_bytes / 1024;
+    let available_pages = u64::from(free_pages.saturating_sub(speculative_pages))
+        .saturating_add(u64::from(external_pages))
+        .saturating_add(u64::from(purgeable_pages));
+    let available_kib = u64::try_from(
+        u128::from(available_pages)
+            .saturating_mul(u128::from(page_size_bytes))
+            / 1024,
+    )
+    .unwrap_or(u64::MAX)
+    .min(total_kib);
+    Some(Memory {
+        available_kib,
+        total_kib,
+    })
+}
+
 /// `MemAvailable` and `MemTotal` of a `/proc/meminfo` text.
+#[cfg(any(not(target_os = "macos"), test))]
 pub(super) fn meminfo(text: &str) -> Option<Memory> {
     let field = |name: &str| {
         text.lines().find_map(|line| {
@@ -744,5 +936,89 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         // With N one there is no pool, and nothing else in flight: no permit is needed.
         assert!(Runs::new(None, None).permit(Some(600)).is_none());
+    }
+
+    #[test]
+    fn macos_memory_from_counts_handles_page_sizes_speculative_overlap_and_bounds() {
+        // 16 GiB total, Apple Silicon 16 KiB pages:
+        // free = 200_000 (includes 20_000 speculative), external = 300_000 (also includes 20_000
+        // speculative), purgeable = 50_000 => (200_000 - 20_000) + 300_000 + 50_000 = 530_000 pages
+        // = 8_480_000 KiB.
+        let total_bytes = 16 * 1024 * 1024 * 1024_u64;
+        let mem = macos_memory_from_counts(total_bytes, 16_384, 200_000, 20_000, 300_000, 50_000)
+            .unwrap();
+        assert_eq!(mem.total_kib, 16 * 1024 * 1024);
+        assert_eq!(mem.available_kib, 530_000 * 16);
+
+        // 8 GiB total, Intel x86_64 4 KiB pages.
+        let mem_4k = macos_memory_from_counts(
+            8 * 1024 * 1024 * 1024,
+            4_096,
+            100_000,
+            10_000,
+            200_000,
+            25_000,
+        )
+        .unwrap();
+        assert_eq!(mem_4k.total_kib, 8 * 1024 * 1024);
+        assert_eq!(mem_4k.available_kib, 315_000 * 4);
+
+        // Speculative exceeding free saturates without underflow; result is clamped to total_kib.
+        let clamped = macos_memory_from_counts(
+            1024 * 1024,
+            16_384,
+            10,
+            50,
+            1_000_000,
+            1_000_000,
+        )
+        .unwrap();
+        assert_eq!(clamped.total_kib, 1024);
+        assert_eq!(clamped.available_kib, 1024);
+
+        // Huge page counts with a large page size stay overflow-free and clamp to total_kib.
+        let huge = macos_memory_from_counts(
+            total_bytes,
+            65_536,
+            u32::MAX,
+            0,
+            u32::MAX,
+            u32::MAX,
+        )
+        .unwrap();
+        assert_eq!(huge.total_kib, 16 * 1024 * 1024);
+        assert_eq!(huge.available_kib, huge.total_kib);
+
+        // Invalid page size or sub-KiB total returns None.
+        assert_eq!(macos_memory_from_counts(total_bytes, 0, 10, 0, 10, 0), None);
+        assert_eq!(macos_memory_from_counts(512, 4_096, 10, 0, 10, 0), None);
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn host_memory_reads_positive_bounded_memory_and_admits_respects_reserve() {
+        let memory = host_memory().expect("host memory should be readable on Linux and macOS");
+        assert!(memory.total_kib > 0, "{memory:?}");
+        assert!(memory.available_kib > 0, "{memory:?}");
+        assert!(memory.available_kib <= memory.total_kib, "{memory:?}");
+        // Idle pool always admits; busy pool admits when reserve fits and rejects when reserve
+        // exceeds available memory.
+        assert!(admits(
+            Some(memory.available_kib),
+            memory.total_kib.saturating_add(1),
+            1024,
+            0,
+            0,
+            4,
+        ));
+        assert!(admits(Some(memory.available_kib), 0, 0, 0, 1, 4));
+        assert!(!admits(
+            Some(memory.available_kib),
+            memory.total_kib.saturating_add(1),
+            1024,
+            1024,
+            1,
+            4,
+        ));
     }
 }
