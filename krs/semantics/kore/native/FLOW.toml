@@ -3000,6 +3000,17 @@ cites = "kk:t30-hooks-strict"
 ticket = "KK-EQ-SILENT"
 reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the nested witness: go => r(size(mk(0, f(c)))); the end is c790's form, r(0) under \\ceil(f(c)). kore.k's keptStop answers the silent ticket. It meets lane K224's fix (size over a writer that stops). A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads the size of makeList(0, v) through the residual and answers the conditioned finals."
 
+# C11LAND (2026-12-11): c6500's default end is {d}; kore.k reaches the sound ticket KK-EQ-LINK, measured
+# by kink-flow run --baselines-only at the c11cell branch.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6500-c11land-t13-unwalked-link-two-keys/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-LINK\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-LINK"
+reason = "N3 debt (a8, 2026-12-11; its form accepted, its true value {d} recorded), C11LAND, owed. go => c(g(a)), c(X) => d, f(a) = h(a) and h(a) = g(a) with f's functional axiom written and g, h uncovered: g(a) is linked through h(a) to the covered f(a), so it is one element in every model and the end is {d}. The run applies g at a off the walk, and linkReach finds g in the covered f's closure through the bare right sides f -> h -> g, so kore.k answers the ticket rather than t13-rest's residual (rule t13-link-unwalked-ticket, DEEPREVIEW Q42 (b)). The ticket is sound. A waived ticket still counts in N3 (+1). The waiver closes when kore.k reads the equations backwards (Q42 (c)): g(a) one element where an equation whose bare right side matches g(a) applies at a left side linked to a covered one."
+
 # N3ZERO2 c34 (a8, 2026-12-11): K212 reads gt, hook{}() on a function{}() and total{}() symbol, as a
 # function, and c2422 answers a conditioned list equal by meaning to its default end: a precision
 # waiver. `reaches` is the answer cell of its kink-flow --baselines-only result record at the c34 branch,
