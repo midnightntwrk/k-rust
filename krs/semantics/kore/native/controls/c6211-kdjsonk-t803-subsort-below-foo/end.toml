@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c6211-kdjsonk-t803-subsort-below-foo (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file, from [default_end].
+module = "C6211-KDJSONK-T803-SUBSORT-BELOW-FOO"
+argument = '''
+The text: c1800-kdt803-json-subsort-null's, with one more sort: Bar, a sort of the text's own of
+tokens only (no constructor production), and a subsort production into Foo, syntax Foo ::= Bar (the
+written subsort axiom Bar < Foo, Foo's no-junk axiom widened to it). No written axiom puts Bar below
+JSON; the closed relation does, through Foo. The rules: go => c(j2s(null)) and c(X) => d, as at
+c1800.
+Whether the text is extended. kk:t803-json-sort-subsort-only (1): "'extended' is read on the written
+text: a production of result sort JSON beyond 21-27". The text's productions of result sort JSON are
+JSON-SYNTAX's and syntax JSON ::= Foo, Foo with a constructor of its own: t803's text (its subject
+and (1) put no condition on what else Foo holds). syntax Foo ::= Bar is of result sort Foo, no
+addition to JSON, and Bar brings no constructor anywhere, so none of t803 (4)'s readings answers
+differently for it. t803 (6)'s first clause, "A subsort production from a sort with no constructor
+production (Foo of tokens or functions only)", names as constructor-less the sort of syntax
+JSON ::= Foo; here that sort has a constructor. So the text stands where c1800's does: unextended
+under the decided own-sort-productions, extended under inherited-constructors, and t803's point is
+open between them.
+The end, as at c1800: under own-sort-productions 35-37 holds of every term of sort JSON, and
+JSON2String(null) is one string no sentence names (kk:t475-json-string-conversions), so c(j2s(null))
+steps to d: {d}. Under inherited-constructors no sentence states j2s(null)'s value, t13's point. So
+the strict end is open on t803 (and t13, t03, as at c1800); the registry decides
+json-subsort-extension at own-sort-productions, and the end is {d}, the [default_end] below.
+Before DEEPREVIEW K208 (R046b-02) kore.k answered the ticket KK-WAVE0-S2-JSON-ARG here: it tested
+every sort below JSON in the closed relation, so Bar, below JSON only through Foo, counted as an
+unruled subsort production into JSON. A ticket is never an end.
+What this control tells. A reader that reads "extended" on the closed relation rather than the
+written productions of result sort JSON gives the ticket (the mutation
+t803-closed-relation-extension-taken).
+The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes the c term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above; this supersedes any sentence above that calls the end settled or names a smaller open set.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t803-json-sort-subsort-only"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { json-subsort-extension = "own-sort-productions", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

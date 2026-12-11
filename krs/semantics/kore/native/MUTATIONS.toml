@@ -6218,6 +6218,38 @@ misunderstanding = "A Float literal of a format with a field of 1 is read as no 
   find = '''rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jNon requires'''
   replace = '''rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jOut requires'''
 
+[[mutation]]
+id = "t795-entry-alone-value-ranked-taken"
+misunderstanding = "An entry standing alone is read as leaving t795's class where its value is not ruled at its own level (an entry, an array holding one), so JSON2String at it answers the ticket KK-WAVE0-S2-JSON-ARG (against kk:t795-json2string-non-json-term (2), (4)(a): an entry alone is none of a JSON value's kinds, whatever its value; and (6): \"The entry's question at an entry is at an entry standing alone\", with no condition on its value; decided converted). The edit is at the labelled rule t795-json2string-entry-alone-whatever-value (kore.k section 11, JSONK, jsonEntryAlone). native/controls/c6208-kdjsonk-t795-entry-value-entry kills it: go => c(j2s(\"k\" : (\"j\" : 1))), its end {c(j2s(\"k\" : (\"j\" : 1)))}, finals at an owed program; taken, the ticket (a kill since a8's Q30). It is the one program that reaches the rule (DEEPREVIEW K208, R046b-05). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-entry-alone-whatever-value]: jsonEntryAlone(jOut) => jNon'''
+  replace = '''rule [t795-json2string-entry-alone-whatever-value]: jsonEntryAlone(jOut) => jOut'''
+
+[[mutation]]
+id = "t834-object-part-ranked-taken"
+misunderstanding = "An object one of whose own items is no entry is read as leaving t834's class where another of its parts is not ruled at its own level (an array holding an entry), so JSON2String at it answers the ticket KK-WAVE0-S2-JSON-ARG (against kk:t834-json2string-object-non-entry (5): \"an object any of whose items is no entry\" is in the class, whatever the item, and its converted consequence: a value \"at every object holding an item that is no entry\"; decided converted). The edit is at the labelled rule t834-json2string-object-non-entry-whole (kore.k section 11, JSONK, jsonObjAt). native/controls/c6209-kdjsonk-t834-object-array-item kills it: go => c(j2s({ [ \"k\" : true ] })), its end {c(j2s({ [ \"k\" : true ] }))}, finals at an owed program; taken, the ticket (a kill since a8's Q30). It is the one program that reaches the rule's jOut case (DEEPREVIEW K208, R046b-03). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t834-json2string-object-non-entry-whole]: jsonObjAt(true, C:JCls) => #if C ==K jOut #then jObjNon #else'''
+  replace = '''rule [t834-json2string-object-non-entry-whole]: jsonObjAt(true, C:JCls) => #if C ==K jOut #then jOut #else'''
+
+[[mutation]]
+id = "t475-ctor-text-subsort-ticket-taken"
+misunderstanding = "In a text that declares a constructor production of its own at JSON, JSONs or JSONKey, a subsort production kk:t803-json-sort-subsort-only (6) leaves unruled is read as bearing on JSON2String, so the ticket KK-WAVE0-S2-JSON-ARG (against kk:t475-json-string-conversions's statement, settled: \"Of a text that declares a constructor production of result sort JSON, JSONs or JSONKey ... this entry states nothing of either hook\", with no condition on the subsorts, so the application is kk:t468-rand-uuid-results's point, decided rest, whatever the subsort reads as). The edit is at the labelled rule t475-json2string-constructor-text-subsorts (kore.k section 11, JSONK, jsonArgs). native/controls/c6210-kdjsonk-t475-ctor-text-subsort kills it: a constructor key of JSONKey and a subsort Bar < JSONs, go => c(j2s(null)), its end {c(j2s(null))}, finals at an owed program; taken, the ticket (a kill since a8's Q30). It is the one program that reaches the rule with both a constructor and an unruled subsort (DEEPREVIEW K208, R046b-01). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''jsonExtSubs(Sy, At, Fu, attrIds(At)) andBool notBool jsonExtSyms(Sy, At, symIds(At)),'''
+  replace = '''jsonExtSubs(Sy, At, Fu, attrIds(At)),'''
+
+[[mutation]]
+id = "t803-closed-relation-extension-taken"
+misunderstanding = "Whether a text extends the JSON sort is read on the closed subsort relation, so a constructor-less sort below t803's sort Foo, below JSON only through Foo, counts as an unruled subsort production into JSON, and JSON2String answers the ticket KK-WAVE0-S2-JSON-ARG (against kk:t803-json-sort-subsort-only (1): \"'extended' is read on the written text: a production of result sort JSON beyond 21-27\"; syntax Foo ::= Bar is of result sort Foo; decided own-sort-productions). The edit is at the labelled rule t803-json-subsort-written (kore.k section 11, JSONK, jsonSubAt). native/controls/c6211-kdjsonk-t803-subsort-below-foo kills it: c1800's text with a token sort Bar < Foo, its end {d}, finals at an owed program; taken, the ticket (a kill since a8's Q30). It is the one program with a sort below JSON only through another (DEEPREVIEW K208, R046b-02). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''subPair(A, jsonSort(jsJ)) in writtenPairs(At), Sy, At, Fu, A)'''
+  replace = '''subBelow(A, jsonSort(jsJ)) in Fu, Sy, At, Fu, A)'''
+
 # --- JSONS2J's recogniser (kore.k section 11, kdjsonk, jsonValid): one mutant per grammar clause of
 # kk:t838-string2json-valid-text-grammar (settled), each a reader that accepts or refuses what t838's
 # clause decides the other way; each killed by value at one of c4170-c4179 (or c4104), where the String
