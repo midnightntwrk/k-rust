@@ -32,8 +32,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t725-float-exp-sin-cos-atan"]
+open = ["kk:t725-float-exp-sin-cos-atan"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("0.540302305868139765010482733487151563167572021484375p53x11"))']
-defaults = { float-exp-sin-cos-atan-rounding = "nearest-even", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-exp-sin-cos-atan-rounding = "nearest-even" }

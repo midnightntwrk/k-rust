@@ -830,7 +830,8 @@ misunderstanding = "An alias of $MODULE's scope whose right side is a string lit
 
 [[mutation]]
 id = "t751-alias-literals-keys-list-walk"
-misunderstanding = "the verdict on the aliases of $MODULE's scope whose right side is a string literal alone (aliasLiterals, t751 (5)) visits the alias map through keys_list(Ad), as if the order of a Map's keys_list were fixed and evaluated, against kk:t451-collection-member-order (K's text names no order of keys_list at a map of two or more keys, an open point every interpretation fixes its own way; k-rust-a8's PINQUAL2 ruling, 2026-12-02, and ALIASVALS ruling, 2026-12-04: kore.k must not depend on a Map's keys_list or values order or evaluation) and the KEYSORDER rule that no fold of kore.k's own reads keys_list (kore.k section 15: the aliases are visited in the text's order, keysAmong(symIds(At), Ad)). The verdict is order-free (a membership question: pass is &&C's unit and every other entry gives the one partial(kk:t751-string-literal-pattern)), so the edit changes no value where keys_list is evaluated in some order: krust evaluates it and cannot tell the two apart. Under an interpretation that leaves keys_list(Ad) unevaluated at two aliases or more (kink), aliasVerdict's litStands is undecided, and the run splits into a refused(kk:t751-string-literal-pattern) leaf beside the expected end, as kore.k's aliasLiterals(values(Ad)) did before ALIASVALS. A regression mutant, not a reading. The edit restores an order-dependent read at aliasRead. native/controls/c91-alias-applied is the expected killer under kink-flow: three aliases, none with a literal right side, the default end done({b}); taken, a refused leaf stands beside done({b}), a miss of that end. Measured once (ALIASVALS, kink-flow d3137a3b2b run --only this --full --program c91): the mutant's run returns two stuck leaves, the deepest at depth 36 (their answers not reported), against kore.k's one end done({b}) (baselines-only: holds); kink-flow judges it undecided-on-selection (exit-stop, whole-term: the mutant's run ended undecided), not killed, so no kill is recorded. Survivor, needs killer (precision-only: removal yields a ticket, never a wrong value; the refused leaf beside done({b}) is a refusal, never another value; k-rust-a8's Q1 of 2026-12-04): c91's coverage expectation protects the rule meanwhile, and the end-of-project pass decides retirement, with njcount-kept-dropped as precedent"
+expect = "survive"
+misunderstanding = "Caught by tools/keysorder.ts (N2o); no value can distinguish it, so expect = \"survive\" (k-rust-a8's ruling, 2026-12-11; C11FIN measured it: keysorder.ts over the mutant's kcompiled kore.k exits 1, its one violation the aliasRead rule applying MAP.keys_list, and 0 over kore.k's). The reading follows. The verdict on the aliases of $MODULE's scope whose right side is a string literal alone (aliasLiterals, t751 (5)) visits the alias map through keys_list(Ad), as if the order of a Map's keys_list were fixed and evaluated, against kk:t451-collection-member-order (K's text names no order of keys_list at a map of two or more keys, an open point every interpretation fixes its own way; k-rust-a8's PINQUAL2 ruling, 2026-12-02, and ALIASVALS ruling, 2026-12-04: kore.k must not depend on a Map's keys_list or values order or evaluation) and the KEYSORDER rule that no fold of kore.k's own reads keys_list (kore.k section 15: the aliases are visited in the text's order, keysAmong(symIds(At), Ad)). The verdict is order-free (a membership question: pass is &&C's unit and every other entry gives the one partial(kk:t751-string-literal-pattern)), so the edit changes no value where keys_list is evaluated in some order: krust evaluates it and cannot tell the two apart. Under an interpretation that leaves keys_list(Ad) unevaluated at two aliases or more (kink), aliasVerdict's litStands is undecided, and the run splits into a refused(kk:t751-string-literal-pattern) leaf beside the expected end, as kore.k's aliasLiterals(values(Ad)) did before ALIASVALS. A regression mutant, not a reading. The edit restores an order-dependent read at aliasRead. native/controls/c91-alias-applied is the expected killer under kink-flow: three aliases, none with a literal right side, the default end done({b}); taken, a refused leaf stands beside done({b}), a miss of that end. Measured once (ALIASVALS, kink-flow d3137a3b2b run --only this --full --program c91): the mutant's run returns two stuck leaves, the deepest at depth 36 (their answers not reported), against kore.k's one end done({b}) (baselines-only: holds); kink-flow judges it undecided-on-selection (exit-stop, whole-term: the mutant's run ended undecided), not killed, so no kill is recorded. No value can tell it (precision-only: removal yields a ticket, never a wrong value; the refused leaf beside done({b}) is a refusal, never another value; k-rust-a8's Q1 of 2026-12-04): where keys_list(Ad) is evaluated the edit changes nothing, and where it is not the mutant does not decide. c91's coverage expectation and keysorder.ts (run by check-documents.sh) protect the rule"
   [[mutation.edit]]
   file = "kore.k"
   find = "aliasLiterals(Ad, keysAmong(symIds(At), Ad))"
@@ -1187,11 +1188,20 @@ misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-cut-one-value]; 
 
 [[mutation]]
 id = "t13-link-unwalked-residual-taken"
-misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-unwalked-ticket]; DEEPREVIEW Q42 (b)): at [t13-rest], an application whose symbol is reached from a covered symbol through the heads of equations' bare right sides, a link the walk did not go along, keeps the residual of unknown definedness. Against Q42 (b): the application may be a member of t13's C linked to a covered one, which has exactly one value, and kore.k does not find the link (no backward matching), so it answers the ticket KK-EQ-LINK rather than a possibly wrong end. The edit keeps the residual. No value can tell it: where the residual is right it equals the baseline's value, and where it is wrong the baseline answers the ticket, an unsupported end; equivalent by value (a soundness gate, like KDRENAME4's ticket-only mutations). Killer: none counts (listed as missing).'''
+misunderstanding = '''KRULES2 (kore.k section 7, rule [t13-link-unwalked-ticket]; DEEPREVIEW Q42 (b)): at [t13-rest], an application whose symbol is reached from a covered symbol through the heads of equations' bare right sides, a link the walk did not go along, keeps the residual of unknown definedness. Against Q42 (b): the application may be a member of t13's C linked to a covered one, which has exactly one value, and kore.k does not find the link (no backward matching), so it answers the ticket KK-EQ-LINK rather than a possibly wrong end. The edit keeps the residual. No value can tell it: where the residual is right it equals the baseline's value, and where it is wrong the baseline answers the ticket, an unsupported end; equivalent by value (a soundness gate, like KDRENAME4's ticket-only mutations). C11LAND: native/controls/c6500-c11land-t13-unwalked-link-two-keys, an owed control whose expectation {d} FLOW.toml waives at KK-EQ-LINK (honest N3 debt, k-rust-a8's ruling of 2026-12-11), is no killer: taken, its end is d under \ceil(g(a)), equal by meaning to the ruled end {d} (g(a) is linked through h(a) to the covered f(a) and is one element in every model) where the baseline answers the ticket, so the mutant is equivalent there, not killed (k-rust-a8's ruling of 2026-12-11). kink-flow lists c6500 under killed_by (kink-flow c11cell run --only this --full --program c6500 --program c6501), a difference in writing only, as at one-value-sentence-unread's c3700. c6501, its sibling with no link to g, agrees. Survivor, needs killer (as at c3700): by value the edit stays as stated above.'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t13-link-unwalked-ticket]: linkRestBy(true, _) => evStop(unsupported(ticketLinkUnwalked()))'''
   replace = '''rule [t13-link-unwalked-ticket]: linkRestBy(true, E) => E'''
+
+[[mutation]]
+id = "c11which-roots-keys-list-taken"
+expect = "survive"
+misunderstanding = '''Caught by tools/keysorder.ts (N2o); no value can distinguish it, so expect = "survive" (k-rust-a8's ruling, 2026-12-11; C11FIN measured it: keysorder.ts over the mutant's kcompiled kore.k exits 1, its one violation the linkCx rule applying MAP.keys_list, and 0 over kore.k's). The reading follows. C11WHICH (kore.k section 7, linkCx): the roots of linkReach's closure are visited in the order of keys_list(E), the keys of the equation axioms' map. Against KEYSORDER2 (kore.k section 2, symIds): the order of a map's keys_list at two keys or more is kk:t451-collection-member-order's open point, which the backend leaves unevaluated, so the closure is never computed. The closure is a reachability set, the same whatever order its roots are visited in, and keysAmong(symIds(At), E) lists every key of E once. The edit is KRULES2's and C11FIX's reading, keys_list(E). The controls that reach it are native/controls/c6500-c11land-t13-unwalked-link-two-keys and c6501-c11land-t13-unlinked-two-keys-residual, each with E keyed by f and h and each reaching linkRest. Measured once (C11LAND, kink-flow c11cell run --only this --full --program c6500 --program c6501): at both the mutant's run is undecided-text (k-rust's watch refuses it at KK-KRUST-L3-NOJUNK-COVERAGE, no final state established), so kink-flow judges it undecided-on-selection, not killed: a non-answer is no kill. Where E has one key or none keys_list(E) is evaluated and the edit changes nothing. So no value tells it: at two keys or more the mutant never decides, and at one or none it equals kore.k (precision-only, as t751-alias-literals-keys-list-walk).'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''linkRoots(ectx(Fa, E, Q, U, Us, .Set), keysAmong(symIds(cxAt(ectx(Fa, E, Q, U, Us, .Set))), E))'''
+  replace = '''linkRoots(ectx(Fa, E, Q, U, Us, .Set), keys_list(E))'''
 
 [[mutation]]
 id = "t423-condnf-interim-taken"
@@ -1483,6 +1493,14 @@ misunderstanding = "t332's one equation P(X) = c *Int X is set aside from the ho
   file = "kore.k"
   find = "andBool ovlEqOnly(All, Q, P, I, S1, S2)\n       andBool ovlFaced(L, T, Q, I, S1, S2)"
   replace = "andBool (ovlEqOnly(All, Q, P, I, S1, S2) orBool true)\n       andBool ovlFaced(L, T, Q, I, S1, S2)"
+
+[[mutation]]
+id = "n3zero-stringless-hook-unread"
+misunderstanding = "a hook attribute that holds no string, hook{}(), on a symbol declared with function{}() and total{}() and no sort parameters, is taken to make the symbol a hook kore.k does not read, whose value no entry rules, as before N3ZERO, though t405's symbol convention is keyed on the attribute's string (kk:t405-hook-attribute [ruling.kore] (1), (2)), so the attribute names no hook and adds nothing, and kk:t465-total-with-function's widened class gives such a symbol exactly one value whatever else its declaration carries (t405 reason (14)); the symbol is a function the evaluation reads by its sentences (rule n3zero-stringless-hook-total, fnSym, kore.k section 7). The edit makes the test false. native/controls/c34-h0b-hook-no-name tells it apart: the argued default end is finals [c(plus(1, 35))], which kore.k reaches, and the mutant answers the gate's ticket KK-WAVE0-S2-HOOK at plus."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => symHasNamed(At, F, #token(\"hook\", \"KoreId\")) andBool hookNoString(attrsAt(At, F)) andBool totalFunction(Sy, At, F)"
+  replace = "    => false andBool symHasNamed(At, F, #token(\"hook\", \"KoreId\")) andBool hookNoString(attrsAt(At, F)) andBool totalFunction(Sy, At, F)"
 
 [[mutation]]
 id = "t423-condnf-nojunk-exists-inst-taken"
@@ -10100,7 +10118,7 @@ misunderstanding = "SETAUDIT (kore.k section 5b, rules [t423-condnf-split], [t14
 
 [[mutation]]
 id = "setaudit-condnf-final-concat"
-misunderstanding = "SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions is added to the finals by Set concatenation, as if it were apart from every final reached. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a rewrite rule (its right side of no value states that the configuration it rewrites from has no element): two states seen apart can have one final (condBody reads no state's answer, canonState writes one form of the term), and a term explored before the first split and explored once more under no condition reaches its final again, which condSeen's own account (the finals are the same Set) reads as a set. The edit restores the rule before SETAUDIT (Fs SetItem(..)). Survivor, needs killer (SETAUDIT, 2026-12-05): no known control reaches one final twice after a split; a killer is a text whose search reaches a final before its first split and again from a state the split queues. Not measured yet. [premise: ml-meaning]"
+misunderstanding = "SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions is added to the finals by Set concatenation, as if it were apart from every final reached. Against kk:t35-set-concat-overlap (a concatenation of two Sets that share an item has no value) and the matching-logic meaning of a rewrite rule (its right side of no value states that the configuration it rewrites from has no element): two states seen apart can have one final (condBody reads no state's answer, canonState writes one form of the term), and a term explored before the first split and explored once more under no condition reaches its final again, which condSeen's own account (the finals are the same Set) reads as a set. The edit restores the rule before SETAUDIT (Fs SetItem(..)). Killer: native/controls/c6702-corpusctl-final-again-after-split (fin reached before the first split and again, under no condition, from a state the split queues; end fin, c under P, d under \\not P): the baseline holds, the mutant's answer differs from the end. RESULT, CORPUSCTL (2026-12-12): killed by c6702. [premise: ml-meaning]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
@@ -10882,3 +10900,41 @@ misunderstanding = '''K224C (kore.k section 12, unwrHeld, rule [k224c-unwritable
   file = "kore.k"
   find = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy'''
   replace = '''  rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy'''
+
+[[mutation]]
+id = "t836-branch-no-model-ends-run"
+misunderstanding = '''RESIDFIX (kore.k section 5b, rules [t836-branch-no-model-dropped] and [t836-branch-req-no-model-dropped]; DEEPREVIEW K227): a no model the evaluation reaches at a state under section 5b's conditions is taken as the text's, and ends the whole run nomodel. Against the meaning of a split: the state is evaluated under its branch's predicates, so what the evaluation finds holds of the text together with them; two premises over one unnamed value against two apart values exclude each other, so a branch may assume both and have no model while the text has one (kk:t423-unstated-fact-conditional-end (5); kk:t836-written-facts-no-denotation needs the text's own facts). The edit deletes both drop rules and the condNoModel guards on the end rules. Killers: native/controls/c6401-residfix-branch-tie-dropped (gt(2, 0) = true and lt(2, 0) = true assumed together give f(2) the values 1 and 0) and native/controls/c6403-residfix-ctor-premises-exclusive (h(a) = a and h(a) = b, a and b apart): the mutant answers nomodel, a false no model, where each text has models and the end is three conditioned finals. [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires notBool isNeeds(E) andBool notBool reqNoModel(E, K)'''
+  replace = '''requires notBool isNeeds(E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  rule = "t836-branch-no-model-dropped"
+  find = '''requires condNoModel(Sg, E)'''
+  replace = '''requires false andBool condNoModel(Sg, E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  rule = "t836-branch-req-no-model-dropped"
+  find = '''requires condNoModel(Sg, E)'''
+  replace = '''requires false andBool condNoModel(Sg, E)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''E =/=K evStop(silentAnswer()) andBool notBool condNoModel(Sg, E)'''
+  replace = '''E =/=K evStop(silentAnswer())'''
+
+[[mutation]]
+id = "t423-premise-held-literal-apart-unread"
+misunderstanding = '''RESIDFIX (kore.k section 7, rule [t423-premise-held-literal-apart]): under a branch predicate \equals(A, L1), an equation premise \equals(A, L2), L2 a literal apart from L1, is left to section 5b's split rather than read as failing. Against the meaning of the predicate: A denotes L1's one element in every model of the branch, and two literals dvMatch reads apart are two elements (kk:t405-hook-attribute (D)), so the premise fails there, and the split's branch assuming both has no model. The edit makes the rule never apply. The mutant's end is equal to the baseline's in every model (the extra branch is closed by [t836-branch-no-model-dropped], and the surviving final carries the redundant \not of the excluded premise), so a kill is by the end's spelling, not by a value. Killer: native/controls/c6400-plain-total-fn-in-premise (f(2) at gt(2, 0) = true and gt(2, 0) = false), where c(1)'s final gains the conjunct \not(gt(2, 0) = false). [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''     andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))'''
+  replace = '''     andBool false andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))'''
+
+[[mutation]]
+id = "t423-branch-fact-ticket-unread"
+misunderstanding = '''RESIDFIX (kore.k section 5b, rule [t423-branch-fact-ticket]): an unwritable or undetermined answer the evaluation reaches at a state under section 5b's conditions is taken as the run's end. Against SCHEMA 2.3's end kinds: unwritable(S, E) states that the run reaches the value in every model, and undetermined that the text's models disagree with no list holding; a branch's answer is about the models of its predicates only, which need be neither all the text's models nor any. The edit makes the rule never apply. Killer: native/controls/c6404-residfix-branch-unwritable, as a waived program (kink-flow README.md, "A waived program's kill"; RESIDLAND). It reaches the rule (go => r({1, 2} minus {1, 2}) requires p(3) = true, go => d of 200, no symbol hooked SET.unit). Its end under the defaults is the conditioned list r(E) under p(3) = true, d under its \not, which no SCHEMA 2.3 end kind states exactly (K229); end.toml records it as a finals default end with r1's sdiff application unevaluated, and FLOW.toml waives the expectation at the ticket the baseline answers. The mutant's unwritable(SortT{}, t503), refuted by the models where p(3) is false (they reach d), does not meet that end, so the program kills it. [premise: silent]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''requires isBranchFact(E) andBool condsHeld(condsOf(Sg))'''
+  replace = '''requires false andBool isBranchFact(E) andBool condsHeld(condsOf(Sg))'''

@@ -45,7 +45,7 @@ and the count parts it there.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t447-replaceat-memset-negative-start", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t447-replaceat-memset-negative-start"]
 
 [default_end]
 finals = []

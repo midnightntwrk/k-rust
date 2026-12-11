@@ -26,8 +26,4 @@ one, so k(w) differs from k(v) in every model.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lblk{}(Lblv{}())']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

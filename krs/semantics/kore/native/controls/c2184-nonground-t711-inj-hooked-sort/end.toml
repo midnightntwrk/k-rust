@@ -60,10 +60,6 @@ for one element gives {found}, which the first denies.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
   '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',

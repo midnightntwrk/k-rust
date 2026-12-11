@@ -47,5 +47,8 @@ is not this end.
 '''
 
 [[end]]
-defaults = {int-pow-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
+open = ["kk:t03-applied-rule-blocks", "kk:t202-int-pow-negative"]
+
+[default_end]
 finals = []
+defaults = {int-pow-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}

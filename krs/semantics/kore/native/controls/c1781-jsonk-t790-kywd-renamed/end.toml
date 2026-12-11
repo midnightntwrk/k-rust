@@ -71,8 +71,8 @@ the applications, does: there the end under rest is d conditioned on their defin
 '''
 
 [[end]]
-open = ["kk:t790-hook-constant-recognition", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t790-hook-constant-recognition"]
 
 [default_end]
 finals = ['''Lblc{}(Lblj2s{}(LblJSONnull{}()), Lblj2s{}(LblJSONList{}(LblJSONs{}(inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")), LblJSONs{}(inj{SortString{}, SortJSON{}}(\dv{SortString{}}("a")), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}())))), Lblj2s{}(LblJSONObject{}(LblJSONs{}(LblJSONEntry{}(inj{SortString{}, SortJSONKey{}}(\dv{SortString{}}("k")), inj{SortBool{}, SortJSON{}}(\dv{SortBool{}}("true"))), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()))))''']
-defaults = { hook-constant-recognition = "by-id", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { hook-constant-recognition = "by-id" }

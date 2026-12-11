@@ -50,8 +50,4 @@ from "7" (t405 [ruling.kore] (3)); a kore.k that left the point open answers a t
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortT{}}("7"))']

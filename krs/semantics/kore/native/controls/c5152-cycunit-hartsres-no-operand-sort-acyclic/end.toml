@@ -37,8 +37,8 @@ shape, gives the conditioned list, a precision loss (krust's before HARTSRES).
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
 finals = ['Lblother{}()']
-defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+defaults = { constructor-terms-finite = "generated", constructor-attribute-meaning = "constructors-unless-equated" }

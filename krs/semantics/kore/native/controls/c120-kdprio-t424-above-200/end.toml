@@ -50,8 +50,8 @@ The strict block stated `defaults` beside its finals, the earlier shape (README.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t424-rewrite-owise-beside-another-priority", "kk:t493-injective-attribute-alone"]
+open = ["kk:t424-rewrite-owise-beside-another-priority"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { rule-owise-beside-priority = "priority-owise", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rule-owise-beside-priority = "priority-owise" }

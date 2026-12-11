@@ -4,21 +4,37 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-#   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   The one fact the shaped text adds of plus is the one value its own total{}() states (kompile's
-#   functional axiom); the point of the hook string stands as below (KSHAPE2).
+#   derivation below uses only the hand-written sentences and the functional axiom the shaped text writes.
 #   The text: c29-h0-int-add's, with plus declared as a hooked symbol at (N, N) : N whose one hook
-#   attribute is hook{}(), holding no string, and the rewrite axiom
-#   go => c(plus(\dv{N}("1"), \dv{N}("35"))).
+#   attribute is hook{}(), holding no string, beside function{}(), total{}() and functional{}(), and the
+#   rewrite axiom go => c(plus(\dv{N}("1"), \dv{N}("35"))).
 #   What plus is. t405's symbol convention applies to a symbol declared with hook{}("H"), keyed on the
 #   attribute's string (kk:t405-hook-attribute [ruling.kore] (1) and (2); native/HOOK-PLAN.md section
 #   1, "The key is the attribute"). hook{}() holds no string, so it names no hook, and no convention of
-#   t405 is keyed on plus. The text states nothing else of plus but its declaration (function{}() and
-#   total{}() are attributes the step reads only as such). So the value of plus(1, 35), and with it go's
-#   successors, is not what any entry rules.
-#   The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol whose hook kore.k
-#   does not read (native/HOOK-PLAN.md section 1, rule 1: decode by attribute; H0 reads INT.add alone).
-#   No catalogue end is stated for this point, so the ticket stands until one is.
+#   t405 is keyed on plus: its value at (1, 35) is not 36 by any entry. But plus carries function{}() and
+#   total{}(), and kk:t465-total-with-function (settled, form means; its widened class, "with
+#   functional{}() or other axioms present or not ... whatever else the declaration carries") gives such
+#   a symbol exactly one value at every argument; t405 reason (14) says the same of a hook no text
+#   describes, declared total ("only the declaration's other attributes constrain the application.
+#   Declared total, it has exactly one value, which no sentence names"). The written functional axiom
+#   states it too. So plus(1, 35) is exactly one element of N, which no sentence names (../SCHEMA.md 2.3,
+#   "A value the text names none of"; kk:t14-total-no-equation's shape).
+#   The step. go is one element (its one-value axiom) and the left side of the one rewrite axiom, so go
+#   steps to c(plus(1, 35)) (kk:t02-step-successors). Under kk:t400-ctor-functional's one-value c's
+#   written one-value axiom makes c(plus(1, 35)) one element; it is apart from go (the written \not of
+#   go and c), so no left side holds it, and it is final (kk:t06-final-configuration). Nothing inspects
+#   which element plus(1, 35) is, so the end holds the application as written: finals
+#   [c(plus(1, 35))], which in every model denotes exactly the final states. The list holds no \next,
+#   \rewrites or \mu.
+#   What this control tells. Before N3ZERO kore.k answered unsupported("KK-WAVE0-S2-HOOK") at plus, the
+#   gate's ticket of a hooked symbol whose hook it does not read; a stringless hook attribute on a
+#   function{}() and total{}() symbol declared without sort parameters is read since as naming no hook,
+#   the symbol a function the evaluation reads by its sentences (kore.k rule
+#   [n3zero-stringless-hook-total]), and the end is reached. Mutation n3zero-stringless-hook-unread
+#   (the attribute read as a hook kore.k does not read, as before) answers the ticket here.
+#   Before K212 this document argued the ticket, on the ground that function{}() and total{}() are
+#   attributes the step reads only as such; t465's widened class says otherwise (DEEPREVIEW K212,
+#   V-C066a-1).
 
 [inputs]
 DEF = { "$file" = "c34-h0b-hook-no-name.kore" }
@@ -27,4 +43,4 @@ MODULE = "C34-H0B-HOOK-NO-NAME"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"35\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

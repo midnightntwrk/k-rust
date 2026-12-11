@@ -104,6 +104,9 @@ t13-any-member-taken = ["defaults"]
 t13-link-walked-dropped-taken = ["silent"]
 t13-link-cut-dropped-taken = ["silent"]
 t13-link-unwalked-residual-taken = ["silent"]
+# C11LAND: linkReach's roots visited through keys_list(E), as t751-alias-literals-keys-list-walk visits
+# the alias map: the order of a Map's keys_list at two keys or more is never read (KEYSORDER2).
+c11which-roots-keys-list-taken = ["commute"]
 # KDCONDEND: the conditioned end of an undecided match (t13's residual, t14's unnamed value, t423's
 # apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
 t423-condnf-interim-taken = ["silent"]
@@ -162,6 +165,8 @@ n3zero2-ovl-axiom-any-symbol = ["ends"]
 n3zero2-ovl-unit-factor-taken = ["ends"]
 n3zero2-ovl-ns-dropped = ["ends"]
 n3zero2-ovl-eq-only-taken = ["ends"]
+# N3ZERO: a stringless hook attribute on a function and total symbol read as a hook kore.k does not read.
+n3zero-stringless-hook-unread = ["silent"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
@@ -1517,3 +1522,6 @@ k224c-kept-sorts-unread = ["ml-meaning"]
 k224c-kept-read-aside = ["ml-meaning"]
 k224c-kept-component-unread = ["ml-meaning"]
 k224c-unwritable-items-unread = ["hooks"]
+t836-branch-no-model-ends-run = ["silent", "ends"]
+t423-premise-held-literal-apart-unread = ["silent"]
+t423-branch-fact-ticket-unread = ["silent", "ends"]

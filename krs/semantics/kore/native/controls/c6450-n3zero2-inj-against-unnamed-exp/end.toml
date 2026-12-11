@@ -45,8 +45,8 @@ Under the registry's decided defaults the argument above holds, and its end is t
 '''
 
 [[end]]
-open = ["kk:t332-ovl-fun-lhs-int", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t332-ovl-fun-lhs-int"]
 
 [default_end]
 finals = ['Lbldone{}(\dv{SortInt{}}("0"))']
-defaults = { overloading-constructor-in-left-side = "terms-only", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { overloading-constructor-in-left-side = "terms-only" }

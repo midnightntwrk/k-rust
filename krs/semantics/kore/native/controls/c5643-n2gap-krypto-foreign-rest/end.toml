@@ -67,8 +67,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t468-rand-uuid-results", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t468-rand-uuid-results"]
 
 [default_end]
 finals = ['''Lblc{}(LblBlake2Compress{}(\dv{SortBytes{}}("abc")), LblBN128Add{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))), LblBN128AtePairing{}(Lbl'Stop'List{}(), Lbl'Stop'List{}()), LblisValidG2Point{}(Lblg2{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"), \dv{SortInt{}}("3"), \dv{SortInt{}}("4"))), LblBN128Mul{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), \dv{SortInt{}}("3")), LblisValidPoint{}(Lblg1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))), LblECDSAPubKey{}(\dv{SortBytes{}}("abc")), LblECDSARecover{}(\dv{SortBytes{}}("abc"), \dv{SortInt{}}("27"), \dv{SortBytes{}}("r"), \dv{SortBytes{}}("s")), LblKeccak256{}(\dv{SortBytes{}}("abc")), LblKeccak256raw{}(\dv{SortBytes{}}("abc")), LblRipEmd160{}(\dv{SortBytes{}}("abc")), LblSha256{}(\dv{SortBytes{}}("abc")), LblSha256raw{}(\dv{SortBytes{}}("abc")), LblverifyKZGProof{}(\dv{SortBytes{}}("a"), \dv{SortBytes{}}("b"), \dv{SortBytes{}}("c"), \dv{SortBytes{}}("d")))''']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

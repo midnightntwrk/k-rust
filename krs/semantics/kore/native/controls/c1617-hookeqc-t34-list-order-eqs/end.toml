@@ -61,10 +61,6 @@ gone; restoring the mutant is open (DEEPREVIEW C007-01). The control pins the si
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
 ]

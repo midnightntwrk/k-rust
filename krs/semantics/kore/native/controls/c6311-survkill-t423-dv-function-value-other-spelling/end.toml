@@ -25,8 +25,4 @@ unmentioned and answers undetermined, false by meaning: one finals list denotes 
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lblc{}(Lblplus{}(\dv{SortN{}}("1"), \dv{SortN{}}("7.0")))']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

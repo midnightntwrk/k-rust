@@ -42,8 +42,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t307-req-predicate-at-bool", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t307-req-predicate-at-bool"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { requires-predicate-at-bool = "can-evaluate-to-true", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { requires-predicate-at-bool = "can-evaluate-to-true" }

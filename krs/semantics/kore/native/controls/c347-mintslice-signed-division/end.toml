@@ -33,8 +33,4 @@ end is open on t400. Under one-value, the registry's decided default, the end is
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lblc{}(\dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("1p8"), \dv{SortM{SortEight{}}}("12p8"), \dv{SortM{SortEight{}}}("7p8"))''']

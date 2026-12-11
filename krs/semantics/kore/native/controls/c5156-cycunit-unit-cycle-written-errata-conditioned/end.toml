@@ -30,7 +30,7 @@ nomodel. The finals {found} are the default end; the conditioned list and a tick
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
 finals = ['Lblfound{}()']

@@ -54,8 +54,8 @@ end is the one above.
 '''
 
 [[end]]
-open = ["kk:t787-io-world-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t787-io-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lbltm{}()))']
-defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

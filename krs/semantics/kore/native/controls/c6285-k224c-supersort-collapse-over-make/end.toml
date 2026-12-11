@@ -4,7 +4,7 @@
 # it from this file.
 module = "C6285-K224C-SUPERSORT-COLLAPSE-OVER-MAKE"
 argument = '''
-Lane K224C: a collapse at a sort above the head's. c6269's sorts and symbols with a sort U above T,
+Lane K224C: a collapse at a sort above the head's. c6269's sorts and symbols (DEEPREVIEW V-K224C: r, its three sentences and the KItem no-junk sentence are left out, so that no sentence but the one this control is about refuses c), with a sort U above T,
 written by the subsort{SortT{}, SortU{}}() attribute on inj{T, U}'s one-value sentence, b at () : U
 with its one-value sentence, and \equals{SortU{}, R}(X:SortU{}, b()), which applies no c and holds no
 T. The start is c(mk(0, k(0))), and no rewrite axiom is written.
@@ -13,10 +13,11 @@ The value. Every element of U is b's. The injection at a written pair is one-to-
 c(mk(0, k(0))), each one element of T by its one-value sentence, are one element.
 The end. No rewrite axiom is written, so Fin is {a}. unwritable(SortL{}, kk:t356-list-off-range (1)),
 which main and K224B answer, claims what no model has (OBLIGATIONS.md T3).
-What this control tells. keepsStop refuses c: the subsort sentence of T < U is no fact form and sits
-at T, c's result sort, and X = b sits at U, above T in the closed written subsort relation (kore.k
-section 7, rule [k224c-kept-cone]). The mutation k224c-kept-sorts-unread drops the sort test, and
-this control kills it; dropping the cone alone changes nothing here (the subsort sentence refuses). The text is outside the boundary and RULED.toml rules its end
+What this control tells. keepsStop reads every sentence with a sort in the connected component of
+c's sorts in the sort graph (kore.k section 7, rule [k224c-kept-component]): the written pair T < U
+joins U to T, and X = b sits at U. The subsort sentence itself is factInst's one-value form and is
+set aside. The mutations k224c-kept-component-unread (c's own sorts alone) and k224c-kept-sorts-unread
+(no sort test) are killed by this control. The text is outside the boundary and RULED.toml rules its end
 ticket-value, so the sound ticket kore.k answers holds without a waiver.
 '''
 

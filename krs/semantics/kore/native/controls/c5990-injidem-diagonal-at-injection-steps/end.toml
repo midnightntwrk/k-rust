@@ -39,8 +39,4 @@ true in every model of the defaults (where c(L, L) = L, the predicate holds) but
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['Lbld{}()']
-defaults = { constructor-term-value-count = "one-value" }

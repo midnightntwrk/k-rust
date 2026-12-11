@@ -38,5 +38,8 @@ t425-priority-attribute-taken (the attribute's number at every N) gives e1 300 h
 '''
 
 [[end]]
-defaults = {equation-owise-beside-priority = "priority-owise"}
+open = "kk:t425-eq-owise-beside-another-priority"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = {equation-owise-beside-priority = "priority-owise"}

@@ -92,8 +92,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority", "kk:t493-injective-attribute-alone"]
+open = ["kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority"]
 
 [default_end]
 finals = ["Lblb{}()"]
-defaults = { rule-with-two-priorities = "priority-smaller", rule-owise-beside-priority = "priority-attribute", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { rule-with-two-priorities = "priority-smaller", rule-owise-beside-priority = "priority-attribute" }

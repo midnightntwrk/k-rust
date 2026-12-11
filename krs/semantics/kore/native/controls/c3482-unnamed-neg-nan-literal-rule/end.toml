@@ -52,10 +52,6 @@ kore.k is printed there), so it keeps its spelling.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = [
   '\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("NaN"))))',
   '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))), Lblc{}(\dv{SortF{}}("NaN")))))',

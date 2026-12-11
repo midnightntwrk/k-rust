@@ -1,0 +1,59 @@
+# The end the native kore.k must give the control c6501-c11land-t13-unlinked-two-keys-residual (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane C11LAND); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6501-C11LAND-T13-UNLINKED-TWO-KEYS-RESIDUAL"
+argument = '''
+The text: native/controls/c6500-c11land-t13-unwalked-link-two-keys's, with h's one equation h(X0) = a
+in place of h(X0) = g(X0). go, d, a and c(S) at SortS{}, constructors with kompile's marks and axioms
+(one value each, no confusion, c one-to-one, S's no junk); f, g and h functions of S, f with its
+functional axiom written, g and h with no one-value fact; f's one equation f(X0) = h(X0) and h's one
+equation h(X0) = a, each at X0 = a; g has no equation; the rewrite axioms go => c(g(a)) and
+c(X) => d. The start is go.
+At g(a). No equation of g exists, so no equation applies there: kk:t13-fn-no-equation's point; g
+carries function{}(), so g(a) denotes at most one element. No sentence links g(a) to another
+application: g is applied in go's rewrite axiom alone, and no equation's right side applies it
+(f's applies h, h's is the constructor a). So g(a) is a member of t13's C that no one-value fact
+covers and none links to a covered one: a model may give it one element and another none.
+Models exist of each: f(a) = h(a) = a in both, g(a) the element a in one and empty in the other.
+The steps, per interpretation. Where g(a) is one element v, c(g(a)) is the one element c(v), go's one
+successor; c(X) => d matches it at X := v, with no requires, so it steps to d; no left side holds d
+(d is apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals
+are {d}. Where g(a) is none, c(g(a)) is none too (an application whose argument denotes nothing
+denotes nothing, kk:t10-fn-innermost (2)), and whether go is final is kk:t03-applied-rule-blocks's
+point: under applied-blocks go's rule applies and gives no successor, go is no final configuration,
+and no state is final: {}; under undefined-rhs-does-not-block go is final: {go}.
+The strict end. Under t13's any-member the finals are {d}; under closure-none {}, or {go} under
+undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+2.3, "Where a point bears"): the end is open on kk:t03-applied-rule-blocks and kk:t13-fn-no-equation.
+The end under the registry's decided defaults, function-application-without-equation's rest and
+rule-blocks-with-undefined-result's applied-blocks (kcore/open-points.toml). Under rest each
+interpretation gives g(a) one element or none; under applied-blocks the finals are {d} where g(a) has
+a value and {} where it has none. So in every model the finals are exactly what d conjoined with the
+predicate \ceil(g(a)) denotes (introduction-to-matching-logic.tex:836-845). d does not hold g(a), so the
+condition is not absorbed (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
+\and{SortS{}}(Lbld{}(), \ceil{SortS{}, SortS{}}(Lblg{}(Lbla{}()))), one list in every model while what
+it denotes varies (kk:t423-unstated-fact-conditional-end (5)), as at
+native/controls/c2080-dropres-residual-dropped.
+What this control tells. It is c6500's sibling: the equation axioms are keyed by the same two symbols
+f and h, the covered f's closure through the bare right sides is {h}, nonempty, and g is outside it,
+so linkReach answers false and [t13-rest]'s residual stands (kore.k section 7, linkRest). A reader
+that found g linked here, a closure wider than the bare right sides' heads, answers c6500's ticket
+KK-EQ-LINK in place of this end; a reader that read the roots through keys_list(E), the order
+kk:t451-collection-member-order leaves open at two keys (mutation c11which-roots-keys-list-taken),
+does not evaluate the closure at all.
+The count (native/tools/countopen.ts, rule 1 and 1b).
+kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects d.
+A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+A rewrite axiom's right side writes the d term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them, beside the ids named above.
+Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortS{}, SortS{}}(Lblg{}(Lbla{}())))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

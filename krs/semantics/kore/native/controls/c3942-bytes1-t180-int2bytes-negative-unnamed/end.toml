@@ -53,8 +53,4 @@ answered KK-WAVE0-S2-BYTES-UNNAMED at a negative length.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lbld{}()']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

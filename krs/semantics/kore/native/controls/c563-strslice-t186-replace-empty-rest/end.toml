@@ -40,8 +40,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t186-replace-empty-needle", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t186-replace-empty-needle"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("xaxbx"), \dv{SortT{}}("x"))']
-defaults = { replace-empty-needle = "description", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { replace-empty-needle = "description" }

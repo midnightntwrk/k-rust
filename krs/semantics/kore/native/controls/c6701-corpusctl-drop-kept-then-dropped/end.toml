@@ -1,0 +1,63 @@
+# The ends the native kore.k must give the control c6701-corpusctl-drop-kept-then-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C6701-CORPUSCTL-DROP-KEPT-THEN-DROPPED"
+argument = '''
+The text: native/controls/c6700-corpusctl-drop-two-successors's, with one more unary constructor k
+and one more rewrite axiom, written first among the e-rules. At the one sort SortS{}, the constants
+a, b, c, d, g and h and the unary e and k, each with constructor{}() and functional{}(); f a
+function symbol with function{}() alone (no functional{}(), no total{}(), no one-value axiom); its
+one equation axiom, f(X0) = b where X0 is a; the rewrite axioms d => e(f(c)), e(X) => k(X),
+e(Y) => g and e(Z) => h, none with a priority attribute (each 50). The start is d.
+The symbols' facts, as at c2080 and c6700. functional{}() states one value of each constructor
+under kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}()
+makes the constructors of SortS pairwise apart and each one way under
+kk:t396-ctor-attribute-alone's decided default constructors-unless-equated, no sentence equating
+constructor terms; so d, g, h, every e-term and every k-term are pairwise apart.
+At f(c). The equation's premise fails at c (a and c are apart), so no equation applies there:
+kk:t13-fn-no-equation's point; f carries function{}(), so f(c) denotes at most one element.
+The steps, per interpretation. Where f(c) is one element v, e(f(c)) is the one element e(v), d's
+one successor. The three e-rules match e(v), with no requires, at one priority, so each applies
+(kk:t01-rule-applies) and none blocks another (kk:t04-rule-priority-owise): e(v) steps to k(v), to g
+and to h. No left side holds any of them (each is apart from d and from every e-term), so all three
+are final (kk:t06-final-configuration): the finals are {k(v), g, h}. Where f(c) is none, e(f(c)) is
+none too (kk:t10-fn-innermost (2)), and whether d is final is kk:t03-applied-rule-blocks's point:
+under applied-blocks d's rule applies and gives no successor, d is no final configuration: {}; under
+undefined-rhs-does-not-block d is final: {d}.
+The strict end. Under t13's any-member the finals are {k(f(c)), g, h} at f(c)'s one element; under
+closure-none {}, or {d} under undefined-rhs-does-not-block. Both points bear: the end is open on
+kk:t03-applied-rule-blocks and kk:t13-fn-no-equation.
+The end under the registry's decided defaults (function-application-without-equation's rest,
+rule-blocks-with-undefined-result's applied-blocks). Under rest f(c) is one element or none per
+interpretation; under applied-blocks the finals are {k(v), g, h} where f(c) is v and {} where it is
+none. So in every model the finals are what three patterns denote: k(f(c)), which denotes k(v) where
+f(c) is v and nothing where f(c) is none (a symbol applied to the empty set gives the empty set), so
+the condition \ceil(f(c)) is absorbed in it (../SCHEMA.md 2.3, CONDNF, absorption); and g and h, each
+conjoined with \ceil(f(c)), which neither holds (introduction-to-matching-logic.tex:836-845). The end
+is that list of three, one list in every model while what it denotes varies
+(kk:t423-unstated-fact-conditional-end (5)).
+The count (native/tools/countopen.ts, rule 1). kk:t400-ctor-functional's reader's test selects e, k,
+g and h, terms a rewrite axiom's right side writes. Under the readings of
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional that state no at-most bound, g may
+denote two elements and the step that writes it reaches one in one model and both in another, so no
+pattern list gives the finals in every model: the strict end is open on t397 and t400 too. Under the
+registry's decided defaults (functional-attribute-meaning = functional-axiom,
+constructor-term-value-count = one-value) the argument above holds, and its end is the
+[default_end] below.
+What this control tells (lane CORPUSCTL, CORPUSGAP's target (a)). The step from e(f(c)) has three
+successors, the first keeping the residual f(c) of unknown definedness the state holds and the other
+two dropping it. kore.k's residsKeptWhy walks past the keeping successor to the second (a walk of
+two), and rule t13-rest-dropped (section 5b) walks dropSorted and dropSuccs at three pattern items, one
+of which drops nothing (dropsAt gives no residual there, and dropSuccs writes it with no \ceil). A
+check that stopped at the first successor would read the step as keeping every residual and write
+g and h bare; a writer that put the \ceil on every successor would write k(f(c)) conditioned, which
+CONDNF absorbs, so only the bare g and h tell that one.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lblk{}(Lblf{}(Lblc{}()))', '\and{SortS{}}(Lblg{}(), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}())))', '\and{SortS{}}(Lblh{}(), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}())))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

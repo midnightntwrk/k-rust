@@ -47,10 +47,24 @@
 //!   equation is listed as the repair [`Repair::SameHeadAnywhereInjective`]. The other anywhere
 //!   equations keep the symbol's injectivity, with which they do not conflict;
 //! - overload axioms, `symbol-overload{}(f(), g())` on the overload equation kompile writes for
-//!   `f` and `g`: a written fact. Q21(a) found the written facts beside the 89 real overload
-//!   equations that cross sorts through `inj` to have a model, and nothing contradicts one
-//!   unless `f` and `g` are stated apart: then it is the contradiction
-//!   [`OVERLOAD_VS_NO_CONFUSION`] (Outside). An overload axiom of another pattern is unread.
+//!   `f` and `g` (up to an injective renaming of its element variables: the axiom holds at every
+//!   valuation, so their names are no part of it): a written fact. Q21(a) found the written facts
+//!   beside the 89 real overload equations that cross sorts through `inj` to have a model, and
+//!   nothing contradicts one unless `f` and `g` are stated apart: then it is the contradiction
+//!   [`OVERLOAD_VS_NO_CONFUSION`] (Outside);
+//! - `\top` overload axioms, `\top{S}() [symbol-overload{}(f{}(), g{}())]`, the axiom's one
+//!   overload attribute, naming two different symbols, each declared once in the scope by a
+//!   `symbol` sentence with no function, hook, injection, macro or alias mark, of one result sort:
+//!   `\top` holds at every valuation, so the sentence states nothing and contradicts nothing. Its
+//!   attribute names a family (kk:t407-overload-uncovered [ruling.kore] (2): the members are the
+//!   attribute's arguments whatever the axiom's pattern, and coverage is what its left side
+//!   writes, so a `\top` axiom covers no argument), and its members are out of the scope of
+//!   kk:t396-ctor-attribute-alone's and kk:t401-inj-ctor-distinct's facts ([ruling.kore] (4) of
+//!   each). No equation links the pair, so their facts are required (below).
+//!
+//! An overload axiom of another pattern or attribute form is unread (`overload`): an argument
+//! with a sort argument, a function or hooked member, members of two sorts, one symbol named
+//! twice, a second overload attribute, or an equation that is not kompile's.
 //!
 //! Every other axiom of the scope is unread ([`Clause::UnreadAxiom`]), among them the equations
 //! headed by a symbol marked neither function nor constructor (`unmarked-equation`: whether the
@@ -81,11 +95,24 @@
 //! terms is kk:t407-overload-uncovered's point, whose decided default the checker does not read:
 //! a member's one way that no written sentence (or `injective{}()`) states, where the member
 //! carries `constructor{}()`, and its apartness from a symbol where both carry it, are
-//! [`Clause::OverloadMemberFact`] (Unjudged). A member's fact that no attribute was read as
-//! stating stays [`Clause::UnstatedFact`] as at any symbol; whether t407's decided default
-//! states it there is a question for the owner (BOUNDALIAS2). Nor is a member's overload equation
-//! beside the attribute a contradiction: only a written F2 sentence makes it
-//! [`OVERLOAD_VS_NO_CONFUSION`].
+//! [`Clause::OverloadMemberFact`] (Unjudged). Nor is a member's overload equation beside the
+//! attribute a contradiction: only a written F2 sentence makes it [`OVERLOAD_VS_NO_CONFUSION`].
+//!
+//! At every member, t407's decided default (overload-equal at a family closed under meets,
+//! overload-equal-covered-only, which states nothing, otherwise) is the reading that may state the
+//! facts the constructor attribute does not, and its subject is the family's constructor
+//! productions whether or not they carry `constructor{}()`. Which pick it makes is not read here,
+//! so each fact overload-equal would state that no sentence writes is
+//! [`Clause::OverloadMemberFact`] (Unjudged), marked or not, never unstated (k-rust-a8,
+//! 2026-12-12, on K233): a member's one way, its being apart from another member of its family
+//! (the classes of the pairs the overload attributes name; a pair a written overload equation
+//! links is not required apart, a `\top` axiom's is), from a constructor of its sort outside every
+//! family that carries `constructor{}()`, and, at a member that only `\top` overload axioms name,
+//! from the injected elements of each subsort of a sort that is not `SortK`. A fact no reading of
+//! t407 states stays [`Clause::UnstatedFact`]: a member apart from an unmarked symbol that is no
+//! member, or from a member of another family where not both carry `constructor{}()`, or from an
+//! injection at `SortK`. A member is inside only where every fact a step relies on is written,
+//! which holds under every reading of t407.
 //!
 //! A fact neither written nor stated is [`Clause::UnstatedFact`] (Outside), unless an unread
 //! axiom of the scope applies the symbol: that axiom may state the fact in a form the checker
@@ -189,8 +216,9 @@
 //! axiom applies the symbol or the injection). A pair on a cycle is left to
 //! [`Clause::SubsortCycle`]. An overload's
 //! argument is linked to an injection by its written overload equation, which t401 (3) leaves
-//! unruled and Q21(a) found consistent, and is not required apart. A unit- or law-marked
-//! symbol is not, as above.
+//! unruled and Q21(a) found consistent, and is not required apart; a member only `\top` overload
+//! axioms name is linked to none, and its apartness is t407's point (above). A unit- or
+//! law-marked symbol is not, as above.
 //!
 //! Evaluated symbols. A function symbol (`function{}()`, or a hooked symbol) is evaluated by its
 //! equations or its hook, and a ground step relies on:
@@ -270,6 +298,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::alias_expansion::Stop;
 use super::ast::VariableKind;
 use super::ast::{Attributes, Definition, Module, Pattern, Sentence, Sort, Symbol};
+use super::canonical::renamed_by_first_occurrence;
 use super::errata::{Declarations, Erratum, HeldOpen, held_open, matching_with_stop};
 use super::form_rewrites::{OVERLOAD_VS_NO_CONFUSION, equated_sites, overload_equation_declared};
 use super::query::{applied_symbols, attribute, sentence_attributes};
@@ -354,7 +383,7 @@ pub enum Clause {
     /// one is named, then the construct.
     AliasExpansionUnread,
     /// Unjudged: an axiom of a form the checker does not read, named by `form`: `overload`
-    /// (not the overload equation kompile writes), `unmarked-equation`, `parametric-variant` (kk:t833's variant whose pattern no fact form reads), or the connective at the axiom's top (`or`,
+    /// (neither the overload equation kompile writes nor a `\top` overload axiom the checker reads), `unmarked-equation`, `parametric-variant` (kk:t833's variant whose pattern no fact form reads), or the connective at the axiom's top (`or`,
     /// `forall`, …), followed, where the axiom's spine reaches an `\equals`, by the connective
     /// of its left operand (`implies>equals(ceil)`, a function's domain axiom).
     UnreadAxiom { form: String },
@@ -938,6 +967,70 @@ fn overload_pair(attributes: &Attributes) -> Option<(&str, &str)> {
     }
 }
 
+/// What an overload axiom (an axiom carrying `symbol-overload{}()`) is read as.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum OverloadAxiom {
+    /// Kompile's overload equation `f(…) = g(…)`, up to the names of its variables: a written
+    /// fact linking the pair at the arguments its left side covers.
+    Equation,
+    /// `\top{S}()` naming one family of two constructor-like members: states nothing.
+    Top,
+    /// Another pattern or attribute form: not read.
+    Unread,
+}
+
+/// Whether an overload attribute, on a `\top` axiom, names one family the checker reads: the one
+/// overload attribute of its axiom, with two arguments `f{}()` and `g{}()` (no sort argument, no
+/// argument), `f` not `g`, each declared once in the scope by a `symbol` sentence, with no
+/// `function{}()`, hook, injection, macro or alias mark, of one result sort. Such a pair is
+/// kk:t407-overload-uncovered's subject: two constructor productions of one family
+/// ([ruling.kore] (2): the members are the attribute's arguments whatever the pattern applies,
+/// and coverage is what the axiom's left side writes, so a `\top` axiom covers nothing). Another
+/// form (an argument with a sort argument, a function member, members of two sorts) is left
+/// unread.
+fn top_overload_family(attributes: &Attributes, symbols: &[Declared<'_>]) -> bool {
+    let Some(Pattern::Application { arguments, .. }) = attribute(attributes, SYMBOL_OVERLOAD)
+    else {
+        return false;
+    };
+    let member = |argument: &Pattern| match argument {
+        Pattern::Application { symbol, arguments }
+            if symbol.sort_parameters.is_empty() && arguments.is_empty() =>
+        {
+            let mut declared = symbols
+                .iter()
+                .filter(|declared| declared.name == symbol.name);
+            match (declared.next(), declared.next()) {
+                (Some(declared), None)
+                    if !NOT_CONSTRUCTOR_MARKS
+                        .iter()
+                        .any(|mark| has(declared.attributes, mark)) =>
+                {
+                    Some(declared)
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    match arguments.as_slice() {
+        [f, g] => match (member(f), member(g)) {
+            (Some(f), Some(g)) => f.name != g.name && f.result_sort == g.result_sort,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The representative of `name`'s class in a union of overload pairs (`name` where it has none).
+fn family_root<'a>(family: &BTreeMap<&'a str, &'a str>, name: &'a str) -> &'a str {
+    let mut name = name;
+    while let Some(&up) = family.get(name).filter(|&&up| up != name) {
+        name = up;
+    }
+    name
+}
+
 /// A symbol declaration of the scope, as the requirements read it.
 struct Declared<'d> {
     module: &'d str,
@@ -1027,7 +1120,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     // [`stated_facts_of`] passes, read beside the others after the first pass.
     let mut variant_facts: Vec<StatedFact> = Vec::new();
     let mut set_aside: BTreeSet<(&str, usize)> = BTreeSet::new();
-    let mut overloads: Vec<(&str, usize, &str, &str, bool)> = Vec::new();
+    let mut overloads: Vec<(&str, usize, &str, &str, OverloadAxiom)> = Vec::new();
     let mut parametric_one_ways: BTreeSet<String> = BTreeSet::new();
     let mut no_junk: BTreeMap<&Sort, Vec<(&str, usize, NoJunk)>> = BTreeMap::new();
     let mut anywhere_evaluated: BTreeSet<&str> = BTreeSet::new();
@@ -1135,7 +1228,20 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .push((module.name.as_str(), index, stated));
                 set_aside.insert(position);
             } else if has(attributes, SYMBOL_OVERLOAD) {
-                let pair = overload_pair(attributes);
+                // One overload attribute: with two, the members of the second would go unrecorded.
+                let single = attributes
+                    .0
+                    .iter()
+                    .filter(|attribute| {
+                        matches!(attribute, Pattern::Application { symbol, .. }
+                            if symbol.name == SYMBOL_OVERLOAD)
+                    })
+                    .count()
+                    == 1;
+                let pair = overload_pair(attributes).filter(|_| single);
+                // Kompile's overload equation for `f` and `g`, up to an injective renaming of its
+                // element variables: the axiom holds at every valuation, so the names of its
+                // variables are no part of what it states.
                 let is_equation = pair.is_some_and(|(f, g)| {
                     let declared = |name: &str| {
                         declarations
@@ -1152,12 +1258,27 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                         |(parameters, equation)| {
                             matches!(sentence, Sentence::Axiom { parameters: written, .. }
                                 if *written == parameters)
-                                && **pattern == equation
+                                && renamed_by_first_occurrence(pattern, &BTreeSet::new())
+                                    == renamed_by_first_occurrence(&equation, &BTreeSet::new())
                         },
                     )
                 });
-                if let Some((f, g)) = pair {
-                    overloads.push((module.name.as_str(), index, f, g, is_equation));
+                // `\top{S}()` [symbol-overload{}(f{}(), g{}())]: the pattern states nothing, and the
+                // attribute names the family (kk:t407-overload-uncovered [ruling.kore] (2)).
+                let is_top = single
+                    && !is_equation
+                    && matches!(pattern.as_ref(), Pattern::Top { .. })
+                    && top_overload_family(attributes, &symbols)
+                    && pair.is_some_and(|(f, g)| !function.contains(f) && !function.contains(g));
+                let kind = if is_equation {
+                    OverloadAxiom::Equation
+                } else if is_top {
+                    OverloadAxiom::Top
+                } else {
+                    OverloadAxiom::Unread
+                };
+                if let Some((f, g)) = overload_pair(attributes) {
+                    overloads.push((module.name.as_str(), index, f, g, kind));
                 }
                 if is_equation {
                     for (left, right) in spine_equations(pattern) {
@@ -1166,8 +1287,8 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 }
                 // The overload equation kompile writes is a written fact (Q21(a): it has a model
                 // beside the written facts); a contradiction with an apart statement is checked
-                // below.
-                if is_equation {
+                // below. A `\top` overload axiom states nothing and contradicts nothing.
+                if is_equation || is_top {
                     set_aside.insert(position);
                 }
             } else if !matches!(pattern.as_ref(), Pattern::Rewrites { .. }) {
@@ -1231,8 +1352,12 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         all_facts.record(fact);
     }
     let facts: &StatedFacts = &all_facts;
+    // The pairs a written overload equation links: no step relies on their being apart at the
+    // arguments it covers (an unread overload axiom's pair alike, its verdict being Unjudged on
+    // the axiom). A `\top` overload axiom links no pair: it equates no terms.
     let overload_linked: BTreeSet<(&str, &str)> = overloads
         .iter()
+        .filter(|(_, _, _, _, kind)| *kind != OverloadAxiom::Top)
         .flat_map(|(_, _, f, g, _)| [(*f, *g), (*g, *f)])
         .collect();
 
@@ -1296,11 +1421,38 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         .iter()
         .flat_map(|(_, _, f, g, _)| [*f, *g])
         .collect();
+    // The members a written overload equation names (or an unread overload axiom, Unjudged).
+    let equation_members: BTreeSet<&str> = overloads
+        .iter()
+        .filter(|(_, _, _, _, kind)| *kind != OverloadAxiom::Top)
+        .flat_map(|(_, _, f, g, _)| [*f, *g])
+        .collect();
+    // At every member, kk:t407-overload-uncovered's decided default is the reading that may state
+    // the facts the constructor attribute does not (t396 [ruling.kore] (4)), of the member whether
+    // or not it carries `constructor{}()` (the entry's subject is a family's constructor
+    // productions, marked or not): overload-equal, the pick at a family closed under meets, states
+    // each member one way and apart, at the arguments no more specific overload covers, from the
+    // other members of its family and from the constructors of its sort outside every family
+    // (k-rust-a8, 2026-12-12, on K233's report). Which pick the default makes is not read here, so
+    // such a fact, unwritten, is an overload member fact, never unstated. The families: the
+    // classes of the pairs the overload attributes name.
+    let mut family: BTreeMap<&str, &str> = BTreeMap::new();
+    for &(_, _, f, g, _) in &overloads {
+        let (rf, rg) = (family_root(&family, f), family_root(&family, g));
+        family.entry(rf).or_insert(rf);
+        family.insert(rg, rf);
+    }
+    let family_of = |name: &str| family_root(&family, name).to_owned();
+    let same_family = |a: &str, b: &str| {
+        overload_arguments.contains(a)
+            && overload_arguments.contains(b)
+            && family_of(a) == family_of(b)
+    };
 
     // Overload equations beside a written statement that their symbols are apart. The
     // constructor attribute states no member apart, so only a written sentence does.
-    for &(module, index, f, g, is_equation) in &overloads {
-        if is_equation && facts.apart(f, g) {
+    for &(module, index, f, g, kind) in &overloads {
+        if kind == OverloadAxiom::Equation && facts.apart(f, g) {
             reading.outside.push(Reason {
                 module: module.to_owned(),
                 sentence: Some(index),
@@ -1594,7 +1746,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 || t396_reaches(declared)
                 || has(attributes, INJECTIVE))
         {
-            if member && has(attributes, CONSTRUCTOR) {
+            if member {
                 member_facts.push(member_reason(declared, Fact::OneWay, None));
             } else {
                 missing(declared, Fact::OneWay, Vec::new(), None);
@@ -1622,8 +1774,10 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .any(|symbol| symbol.name == name && has(symbol.attributes, CONSTRUCTOR))
             };
             if (member || overload_arguments.contains(other))
-                && has(attributes, CONSTRUCTOR)
-                && marked(other)
+                && ((has(attributes, CONSTRUCTOR) && marked(other))
+                    || same_family(declared.name, other)
+                    || (member && marked(other) && !overload_arguments.contains(other))
+                    || (!member && has(attributes, CONSTRUCTOR)))
             {
                 member_facts.push(member_reason(declared, Fact::Apart, Some(other)));
             } else {
@@ -1634,8 +1788,12 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
         // kk:t401-inj-ctor-distinct (1) within its scope (no `anywhere{}()`, no overload
         // argument, no unit or idem law, its sort not `SortK` and not below or equal to the
         // subsort); an overload argument is linked to an injection by its written overload
-        // equation, which t401 (3) leaves unruled and Q21(a) found consistent.
-        if overload_arguments.contains(declared.name) {
+        // equation, which t401 (3) leaves unruled and Q21(a) found consistent. A member that no
+        // written overload equation names (a `\top` overload axiom's) is linked to no injection:
+        // t401's scope leaves it out (its [ruling.kore] (4) reads the attribute's arguments
+        // alone), and what holds of it against an injection into its sort is
+        // kk:t407-overload-uncovered's point, whose decided default is not read here.
+        if equation_members.contains(declared.name) {
             continue;
         }
         let sort = declared.result_sort;
@@ -1644,7 +1802,14 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             if sub == sort || relation.holds(sort, sub) {
                 continue;
             }
-            if !has(attributes, ANYWHERE) && !is_sort_k(sort) {
+            if member && !is_sort_k(sort) {
+                // t407's overload-equal, the pick at a family closed under meets, states it at
+                // a sort that is not `SortK`; overload-equal-covered-only states nothing.
+                if !facts.apart(declared.name, injection_name) {
+                    let image = injection_at(injection_name, sub, sort);
+                    member_facts.push(member_reason(declared, Fact::Apart, Some(&image)));
+                }
+            } else if !member && !has(attributes, ANYWHERE) && !is_sort_k(sort) {
                 apart_by_t401 += 1;
             } else if !facts.apart(declared.name, injection_name) {
                 let image = injection_at(injection_name, sub, sort);

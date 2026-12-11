@@ -45,12 +45,7 @@ is the same in every control T400K3 opens on t400 at a final reached by a step.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lbld{}()']
-
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]
 finals = ['Lbld{}()']

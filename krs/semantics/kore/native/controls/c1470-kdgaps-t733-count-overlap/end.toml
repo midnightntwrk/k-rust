@@ -50,8 +50,8 @@ registry's decided default, the default end is {c(1, 2)}, above.
 '''
 
 [[end]]
-open = ["kk:t733-string-count-overlap", "kk:t400-ctor-functional"]
+open = ["kk:t733-string-count-overlap"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortN{}}("1"), \dv{SortN{}}("2"))']
-defaults = { string-count-overlapping-occurrences = "left-to-right", constructor-term-value-count = "one-value" }
+defaults = { string-count-overlapping-occurrences = "left-to-right" }

@@ -49,8 +49,8 @@ t427-no-value-taken and t427-rest-taken take the other readings there.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t427-mint-literal-width", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t427-mint-literal-width"]
 
 [default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom", mint-literal-out-of-range = "residue" }
+defaults = { mint-literal-out-of-range = "residue" }
 finals = ['''Lblc{}(\dv{SortMInt{Sort8{}}}("44p8"))''']

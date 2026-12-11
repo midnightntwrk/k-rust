@@ -4,7 +4,7 @@
 # it from this file.
 module = "C6283-K224C-READ-SORT-COLLAPSE-OVER-MAKE"
 argument = '''
-Lane K224C: K224B-E's collapse in a form kore.k reads. c6269's sorts and symbols, with g at () : T, a
+Lane K224C: K224B-E's collapse in a form kore.k reads. c6269's sorts and symbols (DEEPREVIEW V-K224C: r, its three sentences and the KItem no-junk sentence are left out, so that no sentence but the one this control is about refuses c), with g at () : T, a
 total function with its one-value sentence, and the equations \equals{SortT{}, R}(g(), a()) and
 \equals{SortT{}, R}(X:SortT{}, g()), each with a function's application on a side, so each is a read
 sentence (readAxiom). The start is c(mk(0, k(0))), and no rewrite axiom is written.

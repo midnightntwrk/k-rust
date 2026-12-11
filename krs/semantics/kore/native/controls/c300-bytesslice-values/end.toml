@@ -70,8 +70,4 @@ host, so it moved to c307-bytesslice-memset-host, and this slot to t478 (2), a r
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals =['Lblc{}(\dv{SortN{}}("2"), \dv{SortN{}}("65534"), \dv{SortN{}}("-257"), \dv{SortN{}}("254"), \dv{SortN{}}("65279"), \dv{SortN{}}("65031"), \dv{SortN{}}("510"), \dv{SortN{}}("16776704"), \dv{SortN{}}("458752"))']

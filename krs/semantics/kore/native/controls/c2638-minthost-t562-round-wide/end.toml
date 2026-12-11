@@ -54,8 +54,4 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
 finals = ['Lblc{}(\dv{SortM{Sort64{}}}("21p64"), \dv{SortM{Sort256{}}}("5p256"), \dv{SortM{Sort256{}}}("277p256"), \dv{SortM{Sort8{}}}("2p8"), \dv{SortM{Sort64{}}}("7p64"))']
-defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

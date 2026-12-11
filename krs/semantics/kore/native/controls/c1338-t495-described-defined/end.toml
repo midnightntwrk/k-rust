@@ -70,10 +70,10 @@ does not tell by-kywd from by-id (c797 and c798 do).
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
+open = ["kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
 
 [default_end]
 finals = [
   '''Lblc{}(\dv{SortB{}}("\x01\x01"))''',
 ]
-defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value" }
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

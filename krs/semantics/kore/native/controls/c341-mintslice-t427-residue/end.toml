@@ -35,8 +35,8 @@ shape).
 '''
 
 [[end]]
-open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+open = ["kk:t427-mint-literal-width"]
 
 [default_end]
 finals = ['''Lblb{}()''']
-defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }
+defaults = { mint-literal-out-of-range = "residue" }

@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6700-corpusctl-drop-two-successors.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2080-dropres-residual-dropped's, with one more constant h and one more
+#   rewrite axiom. At the one sort SortS{}, the constants a, b, c, d, g and h and the unary e, each with
+#   constructor{}() and functional{}(); f a function symbol with function{}() alone (no functional{}(),
+#   no total{}(), and no one-value axiom for f); its one equation axiom, f(X0) = b where X0 is a; the
+#   rewrite axioms d => e(f(c)), e(X) => g and e(Y) => h, none with a priority attribute (each 50). The
+#   start is d.
+#   The symbols' facts, as at c2080. functional{}() states one value of each constructor under
+#   kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}() makes the
+#   constructors of SortS pairwise apart under kk:t396-ctor-attribute-alone's decided default
+#   constructors-unless-equated, no sentence of the text equating constructor terms; so d, g, h and e(X)
+#   are pairwise apart at every X.
+#   At f(c). The equation's premise fails at c (a and c are apart), so no equation applies there:
+#   kk:t13-fn-no-equation's point; f carries function{}(), so f(c) denotes at most one element.
+#   The steps, per interpretation. Where f(c) is one element v, e(f(c)) is the one element e(v), d's
+#   one successor. Both e-rules match e(v), with no requires, at one priority, so each applies
+#   (kk:t01-rule-applies) and neither blocks the other (kk:t04-rule-priority-owise): e(v) steps to g and
+#   to h. No left side holds g or h (each is apart from d and from every e-term), so both are final
+#   (kk:t06-final-configuration): the finals are {g, h}. Where f(c) is none, e(f(c)) is none too (an
+#   application whose argument denotes nothing denotes nothing, kk:t10-fn-innermost (2)), and whether d
+#   is final is kk:t03-applied-rule-blocks's point: under applied-blocks d's rule applies and gives no
+#   successor, d is no final configuration, and no state is final: {}; under
+#   undefined-rhs-does-not-block d is final: {d}.
+#   The strict end. Under t13's any-member the finals are {g, h}; under closure-none {}, or {d} under
+#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears"): the end is open on kk:t03-applied-rule-blocks and kk:t13-fn-no-equation.
+#   The end under the registry's decided defaults, function-application-without-equation's rest and
+#   rule-blocks-with-undefined-result's applied-blocks. Under rest each interpretation gives f(c) one
+#   element or none; under applied-blocks the finals are {g, h} where f(c) has a value and {} where it
+#   has none. So in every model the finals are exactly what the two patterns g and h, each conjoined
+#   with the predicate \ceil(f(c)), denote (introduction-to-matching-logic.tex:836-845). Neither g nor h
+#   holds f(c), so the condition is absorbed by neither (../SCHEMA.md 2.3, CONDNF, absorption): the end
+#   is the list of two conditioned finals \and{SortS{}}(Lblg{}(), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}())))
+#   and \and{SortS{}}(Lblh{}(), \ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}()))), one list in every model while
+#   what it denotes varies (kk:t423-unstated-fact-conditional-end (5)).
+#   The count (native/tools/countopen.ts, rule 1). kk:t400-ctor-functional's reader's test selects e, g
+#   and h, terms a rewrite axiom's right side writes, as at c2080. Under the readings of
+#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional that state no at-most bound, g (or h)
+#   may denote two elements and the step that writes it reaches one in one model and both in another, so
+#   no pattern list gives the finals in every model: the strict end is open on t397 and t400 too. Under
+#   the registry's decided defaults (functional-attribute-meaning = functional-axiom,
+#   constructor-term-value-count = one-value) the argument above holds, and its end is the
+#   [default_end] below.
+#   What this control tells (lane CORPUSCTL, CORPUSGAP's target (a)). The step from e(f(c)) has two
+#   successors, each dropping the residual f(c) of unknown definedness the state holds, so kore.k's rule
+#   t13-rest-dropped (section 5b) walks dropSorted and dropSuccs at two items, each a pattern (no owise
+#   item), where every corpus program before it walked them at one; and the stepped rule's
+#   dropStated is decided at that step (residsKeptWhy is why(silentAnswer()), f's result sort is
+#   declared, so residSortedAll holds at each successor). A fold that wrote the \ceil on the first
+#   successor alone, or kept only one successor, parts from the two-final list.
+
+[inputs]
+DEF = { "$file" = "c6700-corpusctl-drop-two-successors.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6700-CORPUSCTL-DROP-TWO-SUCCESSORS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

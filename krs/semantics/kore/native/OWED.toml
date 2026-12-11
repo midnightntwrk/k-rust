@@ -1,8 +1,8 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 741.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 738.
 
-source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
+source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states unjudged (K233), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
   "native/controls/c10-t211-owise-premise/kore-k.toml",
   "native/controls/c100-kerr-t100-no-unit/kore-k.toml",
@@ -330,6 +330,7 @@ programs = [
   "native/controls/c326-floatslice-host-values/kore-k.toml",
   "native/controls/c327-floatslice-t142-int2float-inexact/kore-k.toml",
   "native/controls/c33-h0b-int-negative/kore-k.toml",
+  "native/controls/c34-h0b-hook-no-name/kore-k.toml",
   "native/controls/c3400-t821-values-differ/kore-k.toml",
   "native/controls/c3401-t821-zero-beside-number/kore-k.toml",
   "native/controls/c3402-t821-one-value/kore-k.toml",
@@ -635,17 +636,6 @@ programs = [
   "native/controls/c624-keqite-sentence-applies/kore-k.toml",
   "native/controls/c625-keq-k-sort-hook/kore-k.toml",
   "native/controls/c6260-latent6-simp-literal-axiom-claim/kore-k.toml",
-  "native/controls/c6261-k224-size-of-make-zero/kore-k.toml",
-  "native/controls/c6262-k224-function-of-make-zero/kore-k.toml",
-  "native/controls/c6263-k224-step-after-make-zero/kore-k.toml",
-  "native/controls/c6264-k224-size-of-range-empty/kore-k.toml",
-  "native/controls/c6265-k224-size-of-set-difference/kore-k.toml",
-  "native/controls/c6266-k224b-held-dv-make-zero/kore-k.toml",
-  "native/controls/c6267-k224b-held-dv-make-zero-written/kore-k.toml",
-  "native/controls/c6268-k224b-held-get-make-zero/kore-k.toml",
-  "native/controls/c6271-k224b-held-dv-sibling/kore-k.toml",
-  "native/controls/c6282-k224c-range-held-element/kore-k.toml",
-  "native/controls/c6284-k224c-argument-sort-equated-under-head/kore-k.toml",
   "native/controls/c6300-survkill-t13-link-cut-context-inside/kore-k.toml",
   "native/controls/c6302-survkill-t493-fn-anywhere-unmarked-equation/kore-k.toml",
   "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml",
@@ -661,12 +651,19 @@ programs = [
   "native/controls/c6316-survkill-t30-make-resid-held/kore-k.toml",
   "native/controls/c6317-survkill-t30-size-of-make-resid/kore-k.toml",
   "native/controls/c64-c1-map-lookup-disjoint/kore-k.toml",
+  "native/controls/c6404-residfix-branch-unwritable/kore-k.toml",
   "native/controls/c6450-n3zero2-inj-against-unnamed-exp/kore-k.toml",
   "native/controls/c6452-n3zero2-unit-factor/kore-k.toml",
   "native/controls/c6453-n3zero2-divides-beside-value/kore-k.toml",
   "native/controls/c65-c1-map-key-one-value/kore-k.toml",
+  "native/controls/c6500-c11land-t13-unwalked-link-two-keys/kore-k.toml",
+  "native/controls/c6501-c11land-t13-unlinked-two-keys-residual/kore-k.toml",
   "native/controls/c652-setvar-lhs-negative/kore-k.toml",
   "native/controls/c653-setvar-lhs-symbol-guard/kore-k.toml",
+  "native/controls/c6600-survctl-kdinjstep-empty-frame-conditioned/kore-k.toml",
+  "native/controls/c6700-corpusctl-drop-two-successors/kore-k.toml",
+  "native/controls/c6701-corpusctl-drop-kept-then-dropped/kore-k.toml",
+  "native/controls/c6702-corpusctl-final-again-after-split/kore-k.toml",
   "native/controls/c680-sortvar-rule-instance/kore-k.toml",
   "native/controls/c681-sortvar-rule-no-instance/kore-k.toml",
   "native/controls/c7-t425-disjoint/kore-k.toml",

@@ -56,11 +56,11 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t770-io-result-error-sorts"]
+open = ["kk:t770-io-result-error-sorts"]
 
 [default_end]
 finals = ['Lblc{}(Lblextra{}(), inj{SortIOError{}, SortIOFile{}}(LblEOF{}()))']
-defaults = { io-result-sort-membership = "inclusive", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { io-result-sort-membership = "inclusive" }
 
 # P3_READING (a8, 2026-12-10, on N1B2): under t770's exhaustive the text has no model, as this file's
 # argument ("Under exhaustive") shows: extra() would be an injected Int or IOError, which

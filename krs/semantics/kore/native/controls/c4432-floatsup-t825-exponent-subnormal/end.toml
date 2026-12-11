@@ -32,8 +32,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t728-float-exponent", "kk:t825-float-exponent-subnormal"]
+open = ["kk:t728-float-exponent", "kk:t825-float-exponent-subnormal"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortI{}}("-1022"))']
-defaults = { float-exponent-subnormal = "exponent-emin", float-exponent-value = "exponent", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-exponent-subnormal = "exponent-emin", float-exponent-value = "exponent" }

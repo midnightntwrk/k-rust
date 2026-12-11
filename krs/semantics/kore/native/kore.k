@@ -8562,7 +8562,7 @@ module KORE-NATIVE
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P)), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -9107,6 +9107,18 @@ module KORE-NATIVE
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
+    requires notBool (pNoModelDropped in_keys(Sg) andBool Fs ==K .Set)
+  // No branch left holds a final and some branch was dropped as having no model (lane RESIDFIX,
+  // [t836-branch-no-model-dropped], below): whether the text has a model at all, the run has not
+  // shown (the branches left may each end nowhere). So no finals are claimed (an
+  // empty list states that no model's run ends) and no model is not either: the silent fact's answer.
+  // It may under-answer (precision, not soundness; DEEPREVIEW V-K227-FIX): where every leaf of the
+  // split tree was closed by a no model, the splits being exhaustive, the text has no model, and
+  // where the branches left end nowhere the end is done({}); telling these apart needs per-leaf
+  // bookkeeping kore.k does not keep. No program of the corpus reaches this rule (lane RESIDFIX2's
+  // whole-corpus run: every recorded nomodel end unchanged).
+  rule <k> explore(_, _, Sg, .List, _, Fs, _) => ended(stopEnd(silentAnswer())) ... </k>
+    requires pNoModelDropped in_keys(Sg) andBool Fs ==K .Set
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
     requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
@@ -9184,7 +9196,13 @@ module KORE-NATIVE
     requires reqStopsAt(Res,Lo) =/=K vals(.List)
   syntax KItem ::= reqStopped(EvRes, KItem) [symbol(reqStopped)]   // the answer, the state a fork runs from
   rule <k> reqStopped(evNeeds(Pm, Rds), St) => fork(Pm, Rds, St) ... </k>
-  rule <k> reqStopped(E, _) => ended(endOfEv(E)) ... </k> requires notBool isNeeds(E)
+  rule <k> reqStopped(E, K) => ended(endOfEv(reqBranchEv(E, K))) ... </k> requires notBool isNeeds(E) andBool notBool reqNoModel(E, K)
+  // A requires whose answer is a no model at a state under conditions: the branch is closed, as at
+  // [t836-branch-no-model-dropped] (below), and the states queued run on; an undetermined or
+  // unwritable answer there is the branch's, a ticket (reqBranchEv, branchEv).
+  rule [t836-branch-req-no-model-dropped]: <k> reqStopped(E, explore(Cx, Rs, Sg, ListItem(_) Q, Seen, Fs, FL))
+        => explore(Cx, Rs, Sg [ pNoModelDropped <- true ], Q, Seen, Fs, FL) ... </k>
+    requires condNoModel(Sg, E)
 
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) ==K noRhsSplit
@@ -9193,8 +9211,8 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, succs(Us), Q, Seen, Fs, FL)
         => rhsUndefAt(rhsSplitOf(Cx, Sg, T, Us), Cx, Rs, Sg, T, Res, I, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) =/=K noRhsSplit
-  rule <k> stepAt(Cx, Rs, _, _, Res, I, stepStop(E), _, _, _, _) => ended(endOfEv(stateStop(Cx, Rs, rhsAt(Res, I), E))) ... </k>
-    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer())
+  rule <k> stepAt(Cx, Rs, Sg, _, Res, I, stepStop(E), _, _, _, _) => ended(endOfEv(branchEv(Sg, stateStop(Cx, Rs, rhsAt(Res, I), E)))) ... </k>
+    requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer()) andBool notBool condNoModel(Sg, E)
   // K224: an unwritable end at the start or a right side (stateStop). unwritable(S, E) claims a value
   // of S in the run's end (../SCHEMA.md 2.3; OBLIGATIONS.md T3), so it stands only where the state
   // that holds the value is final: where a rule may still apply to it, the end is that rule's and need
@@ -9229,6 +9247,66 @@ module KORE-NATIVE
   rule rhsAt(.List, _) => .List
   rule rhsAt(ListItem(res(J, matched(_), R:KorePattern)) Rs, I) => ListItem(R) rhsAt(Rs, I) requires J ==Int I
   rule rhsAt(ListItem(_) Rs, I) => rhsAt(Rs, I) [owise]
+  // An end the evaluation reaches at a state under section 5b's conditions (lane RESIDFIX, DEEPREVIEW
+  // K227). The state's step is evaluated under its branch's predicates (5b's splits: a left side, a
+  // rule's requires, an equation's premise, a \ceil); what that evaluation finds holds of the text
+  // together with those predicates, not of the text. Each split is exhaustive (P and \not P), and the
+  // predicates of two splits need not be independent: two premises over one unnamed value against
+  // two apart literals or constructors exclude each other, so a branch may assume both, and the text
+  // with that branch's predicates has no model though the text has one.
+  //   - A no model there (evNoModel, evNoModelAt): no model of the text satisfies the branch's
+  //     predicates, so no model's run passes through the branch and it adds no final. The branch is
+  //     closed, and the run goes on with the states queued, the other branches among them; the end
+  //     is the finals of the branches left, each under its own predicates
+  //     ([t836-branch-no-model-dropped]). Where no branch left holds a final, the end is the silent
+  //     fact's answer (explore's end, above), not no model: that every branch has none is not what
+  //     the run shows.
+  //   - An undetermined or unwritable answer there (branchEv): it states the branch's models'
+  //     finals disagree, or a value of the branch has no symbol to write it; neither is the text's,
+  //     so the run ends at the silent fact's answer, a ticket ([t423-branch-fact-ticket];
+  //     native/controls/c6404-residfix-branch-unwritable, mutation t423-branch-fact-ticket-unread).
+  // At a state under no predicate (condsHeld false: a run with no split, or a state queued before
+  // the first) the end is the text's and ends the run, as before. The alternative, the branch's no
+  // model taken as the text's, is mutation t836-branch-no-model-ends-run (killed by the controls
+  // c6401 and c6403: two premises over unnamed values, both assumed held in one branch, where
+  // f's two equations tie; the text has models).
+  rule [t836-branch-no-model-dropped]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepStop(E), Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg [ pNoModelDropped <- true ], Q, Seen, Fs, FL) ... </k>
+    requires condNoModel(Sg, E)
+  syntax Param ::= "pNoModelDropped" [symbol(pNoModelDropped)]   // a branch under conditions was closed as having no model
+  syntax Bool ::= condNoModel(Map, EvRes)  [function, total, symbol(condNoModel)]
+                | isNoModelEv(EvRes)       [function, total, symbol(isNoModelEv)]
+                | isBranchFact(EvRes)      [function, total, symbol(isBranchFact)]
+                | condsHeld(CondSet)       [function, total, symbol(condsHeld)]
+                | reqNoModel(EvRes, KItem) [function, total, symbol(reqNoModel)]
+  syntax EvRes ::= branchEv(Map, EvRes)    [function, total, symbol(branchEv)]
+                 | reqBranchEv(EvRes, KItem) [function, total, symbol(reqBranchEv)]
+  rule condNoModel(Sg, E) => isNoModelEv(E) andBool condsHeld(condsOf(Sg))
+  // The invariant the drop rests on (DEEPREVIEW V-K227-FIX): every producer of evNoModel and
+  // evNoModelAt is a no-model derivation of the theory together with the state's predicates, never
+  // "kore.k cannot tell". Before RESIDFIX the id-less evNoModel ended a run as a ticket and claimed
+  // nothing; it now closes a branch and drops that branch's finals, so a producer that answered it
+  // for a fact kore.k does not compute would make the drop unsound. Its producers today, each a
+  // derivation by reading: agreed(jFails, _, false) (two written equalities at apart values);
+  // meetJd(jFails) (an empty member against a non-empty one at one number); emptyTieBy(false)
+  // (meetJd's, re-wrapped); twoValues(noWhy, apart) (two applying members at apart one-element
+  // values); settled's no value beside a one-value fact (written, t400's default, functional{}() or
+  // t465's function and total); and classesAt through evOfEnd(noModelEnd) (every live class ended
+  // no model, from the same producers). A new producer must keep the invariant.
+  rule isNoModelEv(evNoModel) => true
+  rule isNoModelEv(evNoModelAt(_)) => true
+  rule isNoModelEv(_) => false [owise]
+  rule isBranchFact(evStop(undetermined(_))) => true
+  rule isBranchFact(evStop(unwritable(_, _))) => true
+  rule isBranchFact(_) => false [owise]
+  rule [t423-branch-fact-ticket]: branchEv(Sg, E) => evStop(silentAnswer()) requires isBranchFact(E) andBool condsHeld(condsOf(Sg))
+  rule branchEv(_, E) => E [owise]
+  rule condsHeld(conds(_, Ps, Ns, _)) => Ps =/=K .List orBool Ns =/=K .List
+  rule condsHeld(_) => false [owise]
+  rule reqNoModel(E, explore(_, _, Sg, ListItem(_) _, _, _, _)) => condNoModel(Sg, E)
+  rule reqNoModel(_, _) => false [owise]
+  rule reqBranchEv(E, explore(_, _, Sg, _, _, _, _)) => branchEv(Sg, E)
+  rule reqBranchEv(E, _) => E [owise]
   // A right side whose value a collection hook or KEQUAL.ite drops a residual from (keptOf's
   // silentAnswer, section 12): the right side is evaluated once more with the drops marked
   // (pDropMark, dropMark, section 12), and the step goes on under each dropped residual's \ceil
@@ -9930,8 +10008,11 @@ module KORE-NATIVE
   // ([t14-condreq-taken]), under \not{S}(P) apart ([t14-condreq-cut]); nothing is evaluated for
   // either. P is the axiom's own predicate, its sides in SCHEMA 2.3's order (E1; reqInst).
   // Several undecided verdicts where the number bears, each a ground left side split on as above
-  // ([t14-condnf-each]): each is a predicate that holds or not in each model, independently of the
-  // others, so the run splits on one and asks T again under the new condition, where the others
+  // ([t14-condnf-each]): each is a predicate that holds or not in each model (the predicates need
+  // not be independent: two may exclude each other, and a branch assuming both has no model, so it
+  // denotes nothing; each split is exhaustive, P or \not{S}(P), so the union of the branches'
+  // conditioned finals is the end, and nothing else a branch derives is lifted to the run:
+  // [t836-branch-no-model-dropped], DEEPREVIEW K227), so the run splits on one and asks T again under the new condition, where the others
   // are still undecided and split in turn (c26: m against g(f(c)), then g(b) against it). A left
   // side with T's head is split on as one with another head: T is at most one element and L is
   // ground, so the argument above does not read the heads.
@@ -10083,7 +10164,8 @@ module KORE-NATIVE
   // var-alone limit): each verdict's condition is nameable (W1's cut and W2's predicate, L's
   // variables bound by \exists, condBound), T is at most one element, and \exists X1 .. Xn. L
   // denotes the union of L's instances, so in each model T is within it or shares no element with
-  // it, independently of the other verdicts' predicates; the run splits on one and asks the state
+  // it (whatever the other verdicts' predicates: those may exclude it, and a branch assuming both
+  // denotes nothing, its own end closed or a ticket, [t836-branch-no-model-dropped]); the run splits on one and asks the state
   // again under the new condition, where the others are split in turn, and the end is one finals
   // list in every model (kk:t423-unstated-fact-conditional-end (5), (6)(ii), (7); ../SCHEMA.md
   // 2.3, CONDNF; native/controls/c1935-two-tickets-unsplit: g(b) and \exists X. h(X), four finals).
@@ -10310,8 +10392,8 @@ module KORE-NATIVE
                 | cplGroupOf(Facts, KoreSymbolId, KItem) [function, total, symbol(cplGroupOf)]   // the facts, F, F's entry in the symbols
                 | cplGroupsIn(Map)                   [function, total, symbol(cplGroupsIn)]  // attributes
   syntax Set ::= injCouple(List, Set)                [function, total, symbol(injCouple)]    // the groups, the sorts
-  rule cplCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us))
-    => ectx(facts(Fu, Di, In, At:Map [ cplKey <- cplGroups(facts(Fu, Di, In, At, Sy), symIds(At)) ], Sy), E, Q, U, Us)
+  rule cplCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L))
+    => ectx(facts(Fu, Di, In, At:Map [ cplKey <- cplGroups(facts(Fu, Di, In, At, Sy), symIds(At)) ], Sy), E, Q, U, Us, L)
   rule cplCx(Cx) => Cx [owise]
   rule cplGroupsIn(At) => listOr(At:Map [ cplKey ] orDefault .List, .List)   // .List at no entry
   rule cplGroups(_, .List) => .List
@@ -11384,7 +11466,7 @@ module KORE-NATIVE
   rule ccSensOf(.List) => .List
   rule ccSensOf(ListItem(unreadSen(_, P:KorePattern, _, senInfo(Gs, Ts, Es, V:Bool, true))) Us) => ListItem(readSen(P, senInfo(Gs, Ts, Es, V, true))) ccSensOf(Us)
   rule ccSensOf(ListItem(U) Us) => ListItem(U) ccSensOf(Us) [owise]
-  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us))
+  rule ccCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L)) => ectx(facts(Fu, Di, In, At, Sy), E, Q, U, ccSensOf(Us), L)
   rule ccCx(Cx) => Cx [owise]
   rule ccScanRel(Fa, Us, Sy, rel(Fs, Ss)) => ccScanOf(Fa, Us, Sy, Fs, Ss)
   rule ccScanRel(_, _, _, _) => ccScan(false, .List) [owise]
@@ -11777,8 +11859,8 @@ module KORE-NATIVE
   syntax Ctx ::= stepTermsCx(Ctx, List, KorePattern) [function, total, symbol(stepTermsCx)]   // the context, the axioms of the scope (Held items), the start
   syntax List ::= stepTermsOf(List) [function, total, symbol(stepTermsOf)]
                 | stepTermsIn(Map)  [function, total, symbol(stepTermsIn)]
-  rule stepTermsCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us), Hs, P:KorePattern)
-    => ectx(facts(Fu, Di, In, At:Map [ stepTermsKey <- ListItem(P) stepTermsOf(Hs) ], Sy), E, Q, U, Us)
+  rule stepTermsCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L), Hs, P:KorePattern)
+    => ectx(facts(Fu, Di, In, At:Map [ stepTermsKey <- ListItem(P) stepTermsOf(Hs) ], Sy), E, Q, U, Us, L)
   rule stepTermsCx(Cx, _, _) => Cx [owise]
   rule stepTermsOf(.List) => .List
   rule stepTermsOf(ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Hs) => ListItem(L) ListItem(R) stepTermsOf(Hs)
@@ -12485,7 +12567,7 @@ module KORE-NATIVE
   syntax Set ::= meetFacts(CondSet) [function, total, symbol(meetFacts)]
                | meetFactsIn(List)  [function, total, symbol(meetFactsIn)]
   rule cxUnder(Cx, Sg) => cxUnderBy(Cx, meetFacts(condsOf(Sg)))
-  rule cxUnderBy(ectx(facts(Fu, Di, In, At, Sy), M1, M2, S1, L1), Ms) => ectx(facts(Fu |Set Ms |Set SetItem(meetsHeld), Di, In, At, Sy), M1, M2, S1, L1)
+  rule cxUnderBy(ectx(facts(Fu, Di, In, At, Sy), M1, M2, S1, L1, L), Ms) => ectx(facts(Fu |Set Ms |Set SetItem(meetsHeld), Di, In, At, Sy), M1, M2, S1, L1, L)
     requires Ms =/=K .Set
   rule cxUnderBy(Cx, _) => Cx [owise]
   rule meetFacts(conds(_, Ps, _, _)) => meetFactsIn(Ps)
@@ -13953,7 +14035,7 @@ module KORE-NATIVE
   syntax Bool ::= freePrem(Facts, KorePattern, List, List, KorePattern) [function, total, symbol(freePrem)]   // facts, the sentence, its attributes, the axioms, the start
                 | freePremBy(Facts, KoreSymbolId, KorePattern, KorePattern, List, KorePattern) [function, total, symbol(freePremBy)]
   syntax Int ::= heldApplying(List, KoreSymbolId)            [function, total, symbol(heldApplying)]
-  rule freePremCx(ectx(Fa, E, Q, U, Us), Hs, P:KorePattern) => ectx(Fa, E, Q, U, freePremSens(Us, Fa, Hs, P))
+  rule freePremCx(ectx(Fa, E, Q, U, Us, L), Hs, P:KorePattern) => ectx(Fa, E, Q, U, freePremSens(Us, Fa, Hs, P), L)
   rule freePremCx(Cx, _, _) => Cx [owise]
   rule freePremSens(.List, _, _, _) => .List
   rule [t423-condnf-free-premise]: freePremSens(ListItem(unreadSen(_, P:KorePattern, As, I:SenInfo)) Us, Fa, Hs, T:KorePattern) => ListItem(readSen(P, I)) freePremSens(Us, Fa, Hs, T)
@@ -13981,8 +14063,9 @@ module KORE-NATIVE
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
-  // apply, and those sentences followed by the read ones (readSen items).
-  syntax Ctx ::= ectx(Facts, Map, Map, Set, List) [symbol(ectx)]
+  // apply, those sentences followed by the read ones (readSen items), and the names (symString) of
+  // the symbols linkReach reaches (section 7, linkCx; .Set until linkCx computes them).
+  syntax Ctx ::= ectx(Facts, Map, Map, Set, List, Set) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
                | ctxBy(List, Map, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms and the equalities as written
                | ctxWith(List, Map, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // the same, the kept equation axioms
@@ -14020,8 +14103,8 @@ module KORE-NATIVE
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
-  rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks)
-  rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List) [owise]   // not reached: senClass gives a cls
+  rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
+  rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -14029,25 +14112,50 @@ module KORE-NATIVE
                  | cxEqualities(Ctx, KoreSymbolId) [function, total, symbol(cxEqualities)]
   syntax Bool  ::= cxUnread(Ctx, KoreSymbolId)     [function, total, symbol(cxUnread)]
   syntax List  ::= cxSens(Ctx)                     [function, total, symbol(cxSens)]
-  rule cxFa(ectx(Fa, _, _, _, _)) => Fa
-  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _)) => At
-  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _)) => Sy
-  rule cxEqs(ectx(_, E, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
-  rule cxEqualities(ectx(_, _, Q, _, _), F:KoreSymbolId) => eqsAt(Q, F)
-  rule cxUnread(ectx(_, _, _, U, _), F:KoreSymbolId) => F in U
-  rule cxSens(ectx(_, _, _, _, Us)) => Us
+  rule cxFa(ectx(Fa, _, _, _, _, _)) => Fa
+  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => At
+  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _, _, _)) => Sy
+  rule cxEqs(ectx(_, E, _, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
+  rule cxEqualities(ectx(_, _, Q, _, _, _), F:KoreSymbolId) => eqsAt(Q, F)
+  rule cxUnread(ectx(_, _, _, U, _, _), F:KoreSymbolId) => F in U
+  rule cxSens(ectx(_, _, _, _, Us, _)) => Us
 
   // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
   // carrying function and no hook attribute. A term the step and the start read applies these and
   // the symbols ctorSym reads (section 2).
+  // Also (N3ZERO, DEEPREVIEW K212) a symbol whose every hook attribute holds no string, hook{}(),
+  // declared without sort parameters (the hooked-symbol keyword or not) and carrying function{}() and
+  // total{}() (stringlessTotal). t405's symbol convention is keyed on the attribute's string
+  // (kk:t405-hook-attribute [ruling.kore] (1), (2)); hook{}() holds none, so it names no hook and adds
+  // no sentence, and the keyword adds none either (t405 (1)'s bridge reads attributes, not keywords; the
+  // bridge of rule [t465-bridge-attributes-signature]). What constrains the application is then what
+  // constrains any function symbol's: the sentences of the text, read by its equations, and its
+  // attributes, among them kk:t465-total-with-function's one value (its widened class: "whatever else
+  // the declaration carries"; t405 reason (14): "Declared total, it has exactly one value, which no
+  // sentence names"). That is fnSym's reading, so the symbol is one (controls
+  // c34-h0b-hook-no-name, c2422-oneticket-hook-in-premise-unread). Not here, and still the gate's
+  // ticket: a function{}() symbol so hooked that is not total (whether it has a value is
+  // kk:t468-rand-uuid-results's point at a hook), hook{}("") (a string, foreignHook's), two hook
+  // attributes that differ, and the hooked-symbol keyword with no hook attribute.
+  // Alternative (MUTATIONS.toml): n3zero-stringless-hook-unread, the attribute read as a hook kore.k
+  // does not read, as before N3ZERO.
   syntax Bool ::= fnSym(Map, Map, KoreSymbolId)          [function, total, symbol(fnSym)]
                 | fnTerm(Map, Map, KorePattern, Bool)     [function, total, symbol(fnTerm)]   // variables allowed
                 | fnTerms(Map, Map, KorePatterns, Bool)   [function, total, symbol(fnTerms)]
   rule fnSym(Sy, At, F:KoreSymbolId)
-    => isPlainSym(Sy:Map [ F ] orDefault F)
-       andBool fnAttr(At, F)
-       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+    => (isPlainSym(Sy:Map [ F ] orDefault F)
+        andBool fnAttr(At, F)
+        andBool notBool symHasNamed(At, F, #token("hook", "KoreId")))
+       orBool stringlessTotal(Sy, At, F)
     requires F in_keys(Sy)
+  syntax Bool ::= stringlessTotal(Map, Map, KoreSymbolId) [function, total, symbol(stringlessTotal)]
+                | hookNoString(List)                    [function, total, symbol(hookNoString)]   // F's attributes
+  rule [n3zero-stringless-hook-total]: stringlessTotal(Sy, At, F:KoreSymbolId)
+    => symHasNamed(At, F, #token("hook", "KoreId")) andBool hookNoString(attrsAt(At, F)) andBool totalFunction(Sy, At, F)
+  rule hookNoString(.List) => true
+  rule hookNoString(ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L)
+    => (N =/=K #token("hook", "KoreId") orBool Ps ==K .KorePatterns) andBool hookNoString(L)
+  rule hookNoString(ListItem(_) L) => hookNoString(L) [owise]
   rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
   rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
@@ -15925,6 +16033,32 @@ module KORE-NATIVE
   rule premCondAt(_, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqOf(pj(Th2, looseJd(looseIn(Th2, varsOfL(Es, .List)), jFails))))   // false at a loose binding: EQONEWAY
     requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
      andBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+  // A premise equality against a literal where the state's predicates equate its other side with
+  // an apart literal (lane RESIDFIX): under a predicate \equals(A, L1), A denotes L1's one element,
+  // so \equals(A, L2) holds only where L2 denotes that element too, and two literals dvMatch reads
+  // apart are two elements (kk:t405-hook-attribute (D)). So the premise fails in every model of the
+  // branch, and the equation does not apply there; the branch is not split on it again, which would
+  // assume both literals at A (a branch with no model). A side is compared as a term (==K), each
+  // literal's sort being the equality's own. The alternative, the premise left to the split
+  // (mutation t423-premise-held-literal-apart-unread), splits on it under the predicate.
+  rule [t423-premise-held-literal-apart]: premCondAt(Cx, _, _, Th2, Es, conds(S:KoreSort, Ps, Ns, B:Answer)) => premKnown(eqOf(pj(Th2, looseJd(looseIn(Th2, varsOfL(Es, .List)), jFails))))
+    requires notBool premHoldsIn(conds(S, Ps, Ns, B), condPremAt(S, premReqs(Th2, Es)))
+     andBool notBool premFailsIn(conds(S, Ps, Ns, B), S, condPremAt(S, premReqs(Th2, Es)))
+     andBool premApartIn(cxFa(Cx), Ps, condPremAt(S, premReqs(Th2, Es)))
+  syntax Bool ::= premApartIn(Facts, List, List)               [function, total, symbol(premApartIn)]
+                | eqApartIn(Facts, List, KorePattern)          [function, total, symbol(eqApartIn)]
+                | eqsApart(Facts, KorePattern, KorePattern)    [function, total, symbol(eqsApart)]
+                | litsApart(Facts, KorePattern, KorePattern)   [function, total, symbol(litsApart)]
+  rule premApartIn(Fa, Ps, ListItem(E:KorePattern) Es) => eqApartIn(Fa, Ps, E) orBool premApartIn(Fa, Ps, Es)
+  rule premApartIn(_, _, _) => false [owise]
+  rule eqApartIn(Fa, ListItem(P:KorePattern) Ps, E:KorePattern) => eqsApart(Fa, P, E) orBool eqApartIn(Fa, Ps, E)
+  rule eqApartIn(_, _, _) => false [owise]
+  rule eqsApart(Fa, \equals { S1:KoreSort , S:KoreSort } ( A:KorePattern , B:KorePattern ), \equals { S1 , S } ( C:KorePattern , D:KorePattern ))
+    => (A ==K C andBool litsApart(Fa, B, D)) orBool (B ==K D andBool litsApart(Fa, A, C))
+       orBool (A ==K D andBool litsApart(Fa, B, C)) orBool (B ==K C andBool litsApart(Fa, A, D))
+  rule eqsApart(_, _, _) => false [owise]
+  rule litsApart(Fa, \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString )) => dvMatch(Fa, \dv { S1 } ( L1 ), \dv { S2 } ( L2 )) ==K apart
+  rule litsApart(_, _, _) => false [owise]
   rule premCondAt(Cx, Sg, Stk, Th2, Es, _)
     => premProbe(((Sg [ pEqProbe ] orDefault false) ==K true andBool premGround(premReqs(Th2, Es))) andThenBool eachSilent(Cx, Sg, Stk, Th2, Es), Th2, Es) [owise]
   rule premProbe(true, Th2, Es) => premOpen(premReqs(Th2, Es))
@@ -16184,21 +16318,66 @@ module KORE-NATIVE
   rule linkRest(_, _, E) => E [owise]
   rule [t13-link-unwalked-ticket]: linkRestBy(true, _) => evStop(unsupported(ticketLinkUnwalked()))
   rule linkRestBy(false, E) => E
+  // The closure reads the definition alone, never the arguments or the stack, so it is computed once
+  // per run and held as ectx's last argument (linkCx, C11FIX); linkReach tests membership. The held set
+  // is the closure computed at the call, since the closure reads only E (cxEqs and its keys), Sy and At
+  // (fnSym, oneValueWhy's guards) and Fu only as S in Fu for a symbol S (oneValueStated). linkCx
+  // computes it of the context groundChecked hands modelOf (after convCtx, freePremCx, cplCx and
+  // stepTermsCx, whose stepTermsKey entry of At is no symbol id, so fnSym and the guards read the same
+  // At), and the only Ctx rules applied to that context afterwards are cxUnderBy, which adds to Fu
+  // meetIs items and meetsHeld (no symbol, so no S in Fu changes), and ccCx, which changes the
+  // sentences (Us) only; no rule changes E, Sy or At after it. Every other context holds .Set:
+  // rmFactsCx's has no equation axioms, so its closure is empty, and ctxOf's one use is under linkCx.
+  // The roots are visited as keysAmong(symIds(At), E), every key of E once (KEYSORDER2), never through
+  // keys_list(E): the order of a map's keys_list at two keys or more is kk:t451's open point, which the
+  // backend leaves unevaluated, so the closure stayed an unevaluated term (C11WHICH: seen at
+  // c11-fn-no-equation's first linkRest call; the case ran to its poll bound).
+  // The closure is the same set whatever order its roots are visited in.
+  // keysAmong(symIds(At), E) holds every key of E (C11LAND), so no root is missed and the closure is
+  // not narrower than the one over all of E's keys (a narrower one would miss the ticket where a link
+  // stands). E's keys are among eqsOf's (ctxBy): plKeep, hbKeep, ccKeep, hlKeep and keqKeep each set
+  // or remove the entry of a key they visit, and add none. eqsOf keys an equation axiom by the head F
+  // of its \equals's first operand, an application in an axiom of the scope; validity's
+  // kk:t417-undeclared-use, decided before any step, requires a symbol or alias declaration of F in
+  // that scope (an alias's own right side is checked in its module's scope, which $MODULE's holds), and
+  // symIdsOf lists every symbol, hooked-symbol and alias name the scope's sentences declare. That List
+  // is the one withSymOrder keeps under symOrderKey at the read, and no other rule writes that key (the
+  // later writes of At, cplCx's, stepTermsCx's, the verdict's and theoryHeld's, are to other keys), so
+  // cxAt(Cx) here holds it. A symbol in symIds(At) that is no key of E is skipped, and as a root it
+  // would add nothing: its equations, cxEqs, are .List.
+  // The closure is held as the names of its symbols, Strings (symString, C11MAP), and linkReach asks
+  // whether symString(F) is one of them. The answer is the one F in C gave for the closure C of
+  // symbols: the closure is a set of names, and both it and linkClose's guard pair (G in Sn, notBool
+  // G in Sn) read membership as identity of names, two symbol ids being one element exactly when they
+  // are one token. symString is one-to-one on symbol names (token2string gives a token's text; a
+  // KoreId has no backslash and a KoreSlashId begins with one, as roleLeast's order reads), so
+  // symString(F) = symString(G) exactly when F and G are one name. Hence each linkClose step
+  // visits and adds the same symbols as before, the held set is the image of the old closure under
+  // symString, and symString(F) is in it exactly when F was in the old one. (Why a String: a symbol id
+  // is a token of a hookless sort, whose apartness from another token the backend reads pair by pair,
+  // so a membership test that fails compares F with every member; two Strings are apart by their
+  // texts, and a failing test is a search.)
   syntax Bool ::= linkReach(Ctx, KoreSymbolId) [function, total, symbol(linkReach)]
   syntax Set  ::= linkClose(Ctx, List, Set)    [function, total, symbol(linkClose)]   // to visit, seen
   syntax List ::= linkRoots(Ctx, List)         [function, total, symbol(linkRoots)]
                 | bareHeads(Ctx, List)         [function, total, symbol(bareHeads)]
                 | bareHeadOf(Ctx, KorePattern) [function, total, symbol(bareHeadOf)]
-  syntax Map  ::= cxEqMap(Ctx)                 [function, total, symbol(cxEqMap)]
-  rule cxEqMap(ectx(_, E, _, _, _)) => E
-  rule linkReach(Cx, F:KoreSymbolId) => F in linkClose(Cx, linkRoots(Cx, keys_list(cxEqMap(Cx))), .Set)
+  syntax Ctx  ::= linkCx(Ctx)                  [function, total, symbol(linkCx)]
+  syntax Set  ::= cxLinked(Ctx)                [function, total, symbol(cxLinked)]
+  syntax Ctx  ::= linkCxBy(Ctx, Set)           [function, total, symbol(linkCxBy)]
+  rule linkCx(ectx(Fa, E, Q, U, Us, _))
+    => linkCxBy(ectx(Fa, E, Q, U, Us, .Set), linkClose(ectx(Fa, E, Q, U, Us, .Set), linkRoots(ectx(Fa, E, Q, U, Us, .Set), keysAmong(symIds(cxAt(ectx(Fa, E, Q, U, Us, .Set))), E)), .Set))
+  rule linkCxBy(ectx(Fa, E, Q, U, Us, _), L:Set) => ectx(Fa, E, Q, U, Us, L) requires size(L) >=Int 0
+  rule linkCxBy(Cx, _) => Cx [owise]
+  rule cxLinked(ectx(_, _, _, _, _, L)) => L
+  rule linkReach(Cx, F:KoreSymbolId) => symString(F) in cxLinked(Cx)
   rule linkRoots(_, .List) => .List
   rule linkRoots(Cx, ListItem(S:KoreSymbolId) L)
     => #if fnSym(cxSy(Cx), cxAt(Cx), S) andBool oneValueWhy(cxFa(Cx), S) ==K noWhy #then bareHeads(Cx, cxEqs(Cx, S)) #else .List #fi linkRoots(Cx, L)
   rule linkRoots(Cx, ListItem(_) L) => linkRoots(Cx, L) [owise]
   rule linkClose(_, .List, Sn) => Sn
-  rule linkClose(Cx, ListItem(G) W, Sn) => linkClose(Cx, W, Sn) requires G in Sn
-  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W bareHeads(Cx, cxEqs(Cx, G)), Sn SetItem(G)) requires notBool G in Sn
+  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W, Sn) requires symString(G) in Sn
+  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W bareHeads(Cx, cxEqs(Cx, G)), Sn SetItem(symString(G))) requires notBool symString(G) in Sn
   rule linkClose(Cx, ListItem(_) W, Sn) => linkClose(Cx, W, Sn) [owise]
   rule bareHeads(_, .List) => .List
   rule bareHeads(Cx, ListItem(eqn(_, _, _, _, Q:KorePattern, _)) L) => bareHeadOf(Cx, bareRhs(Q)) bareHeads(Cx, L)
@@ -19389,9 +19568,17 @@ module KORE-NATIVE
   // application is exactly one element of its sort that no sentence names: the unnamed value, as a
   // hook's hUnnamed is. In each model that element is the literal's or apart from it, and which,
   // no sentence states. So the verdict rests on which element the value is, as at a hook's unnamed
-  // value (rule [t423-unnamed-inspected-which]): silentAnswer, which section 5b splits on (the end
-  // conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end),
-  // where the literal is one kore.k reads (litWhy noWhy); a literal it does not read keeps
+  // value (rule [t423-unnamed-inspected-which]): silentAnswer, undecided, which claims nothing,
+  // where the literal is one kore.k reads (litWhy noWhy). What reads the silentAnswer (section 5b's splits) is sound on its own terms: a
+  // branch's no model, undetermined or unwritable end is never the run's
+  // ([t836-branch-no-model-dropped], lane RESIDFIX). The rule does not test that the application is
+  // unevaluated; it rests on an invariant of the evaluator (DEEPREVIEW K227): an application of such a
+  // symbol with a one-value fact enters a value only as unnamedValue (linkedBy, uncoveredBy and
+  // [t465-total-with-function], section 7), each reached only where no equation gives a value and no
+  // unread sentence applies the symbol, and a pattern side never holds one (lhsGate's ticketFnLhs, at a
+  // left side and an equation's argument patterns; \equals and \in premises and requires evaluate both
+  // sides first). A reader that put an unevaluated application of such a symbol into a value or a
+  // pattern would make this rule wrongly silent. A literal it does not read keeps
   // ticketDvMatch (native/controls/c5786-n1e-t444-unsigned-negative-length-bound). Two applications
   // read so are matched alike by headsAt and sameHead (section 4). No fact is read from the
   // symbol's name. Every other application is read by its head's value, as below.
@@ -19426,9 +19613,13 @@ module KORE-NATIVE
   //     conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end,
   //     ../SCHEMA.md 2.3, "A value the text names none of") and ==K reads as an unnamed value's
   //     (unnLeafAnswer, t296-keq-unnamed).
-  // Any other value (no unnamed one: a residual, an application kore.k does not compute) or literal (a
-  // literal kore.k does not compute, fSome, fMaybe, fOvf, a token, an escape) keeps ticketDvMatch:
-  // the value or the literal is not held, so no verdict is drawn.
+  // Any other value (no unnamed one: a residual, an application kore.k does not compute) or literal
+  // (one litWhy gives a Why: a literal kore.k does not compute, fMaybe, a token of a sort it gives no
+  // distinct elements, an escape) keeps ticketDvMatch: the value or the literal is not held, so no
+  // verdict is drawn. A literal of one element is held whatever its form: fOvf
+  // (t90-out-of-range-one-value), fSome under its range and format tickets, and a hookless token
+  // under t440's distinct-elements (dvLitTok(true, ..)) each have litWhy noWhy, so against an unnamed
+  // value they answer silentAnswer, as any literal kore.k reads (DEEPREVIEW K227).
   syntax Match ::= unnClassMatch(HVal, DvLit) [function, total, symbol(unnClassMatch)]
                  | unnWhich(Bool)             [function, total, symbol(unnWhich)]   // the verdict rests on which member an unnamed value is
   rule [t143-unnamed-nan-class-apart]: unnClassMatch(hNaNAny(N, M), dvLitFloat(D)) => unnNaNVs(N, M, D)
@@ -20892,7 +21083,9 @@ module KORE-NATIVE
   // has the string itself: "" (no hook attribute, one that holds no string, or two that differ:
   // hookOf) names no hook at all, and a string with a backslash is not decoded here (section 10), so
   // the name its escapes write is not known and it keeps the gate's ticket, as every hook string with
-  // an escape does.
+  // an escape does. A hook attribute that holds no string names no hook either; on a function{}() and
+  // total{}() symbol without sort parameters it is read as no hook at all (fnSym, rule
+  // [n3zero-stringless-hook-total], section 7), not here.
   rule [t405-foreign-hook]: undClassBy(true) => undForeign
   rule undClassBy(false) => undNone
   syntax Bool ::= foreignHook(String) [function, total, symbol(foreignHook)]
@@ -25412,7 +25605,7 @@ module KORE-NATIVE
   rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
   rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
-  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set, .List)
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set, .List, .Set)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.
@@ -32628,7 +32821,7 @@ module KORE-NATIVE
   syntax Facts ::= injCxFacts(Ctx) [function, total, symbol(injCxFacts)]
   syntax List ::= injAll(Facts, KorePattern, List) [function, total, symbol(injAll)]
   syntax KorePattern ::= injOne(Facts, KorePattern, KorePattern) [function, total, symbol(injOne)]
-  rule injCxFacts(ectx(Fa, _, _, _, _)) => Fa
+  rule injCxFacts(ectx(Fa, _, _, _, _, _)) => Fa
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
     requires injApp(cxSy(Cx), cxAt(Cx), P)
   // KEQSLICE: KEQUAL.ite at a passing instance, wherever it stands, as every hook is applied since
@@ -33384,7 +33577,7 @@ module KORE-NATIVE
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
-  rule convCtx(ectx(Fa, E, Q, U, Us), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us)
+  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us, L)
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the

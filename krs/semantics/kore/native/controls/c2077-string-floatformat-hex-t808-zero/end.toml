@@ -43,8 +43,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t472-floatformat-mpfr-precision", "kk:t493-injective-attribute-alone"]
+open = ["kk:t472-floatformat-mpfr-precision"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("0x0p+0"), \dv{SortT{}}("-0X0P+0"))']
-defaults = { floatformat-negative-zero-sign = "negative-sign", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { floatformat-negative-zero-sign = "negative-sign" }

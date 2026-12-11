@@ -57,8 +57,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t142-float-inexact-rounding", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t03-applied-rule-blocks", "kk:t142-float-inexact-rounding"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("16777220.0p24x8"))']
-defaults = { float-inexact-conversion = "nearest-even", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-inexact-conversion = "nearest-even" }

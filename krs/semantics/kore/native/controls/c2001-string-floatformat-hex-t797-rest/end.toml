@@ -53,8 +53,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t797-floatformat-hex-binary"]
+open = ["kk:t797-floatformat-hex-binary"]
 
 [default_end]
 finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("16.0p53x11"), \dv{SortT{}}("%Ra")))']
-defaults = { floatformat-hex-leading-digit = "rest", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { floatformat-hex-leading-digit = "rest" }

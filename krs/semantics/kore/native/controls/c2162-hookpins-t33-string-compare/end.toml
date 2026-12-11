@@ -55,8 +55,4 @@ every two strings.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['''Lblc{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"))''']

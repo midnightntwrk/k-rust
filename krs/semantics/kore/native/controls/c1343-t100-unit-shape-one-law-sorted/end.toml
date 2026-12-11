@@ -38,8 +38,4 @@ unitOther), no value where the text fixes one: a precision gap, no wrong value.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 finals = ['\and{SortS{}}(Lblc{}(Lbla{}(), Lble{}()), \not{SortS{}}(Lblgo{}()))']
-defaults = { constructor-term-value-count = "one-value" }

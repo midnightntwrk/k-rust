@@ -60,8 +60,4 @@ change, not a value change.
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals = ['Lbld{}(Lblneg{}(\dv{SortF{}}("NaNp53x11")))']

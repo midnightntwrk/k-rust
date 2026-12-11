@@ -46,5 +46,8 @@ KK-WAVE0-S2-POWMOD-NEG), which is not this end.
 '''
 
 [[end]]
-defaults = {int-powmod-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
+open = ["kk:t03-applied-rule-blocks", "kk:t208-int-powmod-negative"]
+
+[default_end]
 finals = []
+defaults = {int-powmod-negative = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}

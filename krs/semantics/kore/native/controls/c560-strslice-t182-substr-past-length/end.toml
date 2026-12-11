@@ -40,8 +40,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t182-substr-past-length", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+open = ["kk:t182-substr-past-length"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("abc"), \dv{SortT{}}(""))']
-defaults = { substr-end-past-length = "characters-in-range", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { substr-end-past-length = "characters-in-range" }

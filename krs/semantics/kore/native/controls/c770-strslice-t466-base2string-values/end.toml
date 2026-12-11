@@ -54,8 +54,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t466-string-int-conversions-off-syntax", "kk:t493-injective-attribute-alone"]
+open = ["kk:t466-string-int-conversions-off-syntax"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("ff"), \dv{SortT{}}("a"), \dv{SortT{}}("-101"), \dv{SortT{}}("0"), \dv{SortT{}}("-12"), \dv{SortT{}}("0"))']
-defaults = { base2string-letter-case = "lowercase", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { base2string-letter-case = "lowercase" }

@@ -26,8 +26,8 @@ t427 and on t400, and {c(44p8)} is the default-mode end under both decided defau
 '''
 
 [[end]]
-open = ["kk:t427-mint-literal-width", "kk:t400-ctor-functional"]
+open = ["kk:t427-mint-literal-width"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortM{SortEight{}}}("44p8"))']
-defaults = { mint-literal-out-of-range = "residue", constructor-term-value-count = "one-value" }
+defaults = { mint-literal-out-of-range = "residue" }

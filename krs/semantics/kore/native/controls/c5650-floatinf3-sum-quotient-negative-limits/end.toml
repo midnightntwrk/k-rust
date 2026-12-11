@@ -43,8 +43,8 @@ Under the registry's decided defaults (functional-attribute-meaning = functional
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t849-float-arith-infinite-operand"]
+open = ["kk:t03-applied-rule-blocks", "kk:t144-float-comparisons", "kk:t849-float-arith-infinite-operand"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("-Infinityp53x11"), \dv{SortF{}}("-Infinityp53x11"))']
-defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-arith-infinite-operand = "infinity-limit", float-infinity-token-order = "ends" }

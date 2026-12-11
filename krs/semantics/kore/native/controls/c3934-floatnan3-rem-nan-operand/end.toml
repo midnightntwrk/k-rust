@@ -42,8 +42,8 @@ it parts the end under nan-operand-no-value.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t809-float-rem-special-operands"]
+open = ["kk:t03-applied-rule-blocks", "kk:t809-float-rem-special-operands"]
 
 [default_end]
 finals = ['Lblc{}(Lblrm{}(\dv{SortF{}}("NaNp53x11"), \dv{SortF{}}("3.0p53x11")))']
-defaults = { float-rem-nan-operand = "nan-operand-nan",functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { float-rem-nan-operand = "nan-operand-nan" }

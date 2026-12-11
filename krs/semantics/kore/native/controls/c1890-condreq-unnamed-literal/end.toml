@@ -61,10 +61,6 @@ literal with the ticket unsupported("KK-WAVE0-S2-DV-MATCH").
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = [
   '\and{SortS{}}(Lblno{}(\dv{SortN{}}("3")), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true"))))',
   '\and{SortS{}}(Lblyes{}(\dv{SortN{}}("3")), \equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true")))',

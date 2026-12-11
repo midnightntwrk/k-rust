@@ -29,8 +29,4 @@ itself). Under one-value, the registry's decided default, the end is {d}, the [d
 '''
 
 [[end]]
-open = "kk:t400-ctor-functional"
-
-[default_end]
-defaults = { constructor-term-value-count = "one-value" }
 finals =['''Lbld{}()''']

@@ -24,8 +24,8 @@ KK-OVL-UNCOVERED where the owed end is c5774's.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''Lbltop{}(inj{SortInt{}, SortExp{}}(Lblone{}()))''']
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

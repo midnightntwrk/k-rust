@@ -53,8 +53,4 @@ no longer the values, and SCHEMA 2.3 now has the form.
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblincl{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("5")))), Lblupd{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("5")))))''']
-
-[default_end]
 finals = ['''Lblr{}(\dv{SortB{}}("false"), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("5"))))''']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

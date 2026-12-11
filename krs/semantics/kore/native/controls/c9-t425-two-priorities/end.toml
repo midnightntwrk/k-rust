@@ -35,5 +35,8 @@ the end would be {c} (mutation t410-priority-larger-taken-equation).
 '''
 
 [[end]]
-defaults = {rule-with-two-priorities = "priority-smaller"}
+open = "kk:t410-two-priority-attributes"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = {rule-with-two-priorities = "priority-smaller"}

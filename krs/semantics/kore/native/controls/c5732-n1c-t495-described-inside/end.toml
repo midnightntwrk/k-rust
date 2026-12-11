@@ -66,8 +66,8 @@ tell by-kywd from by-id (c797 and c798 do).
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone", "kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
+open = ["kk:t495-bytes-foreign-enum-value", "kk:t790-hook-constant-recognition"]
 
 [default_end]
-defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }
 finals = ['''Lblc{}(\dv{SortB{}}("\x01\x01"))''']

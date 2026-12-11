@@ -45,8 +45,8 @@ one-value, the registry's decided default, the default end is the one above.
 '''
 
 [[end]]
-open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms", "kk:t400-ctor-functional"]
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
 
 [default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"))']
-defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity", constructor-term-value-count = "one-value" }
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }
