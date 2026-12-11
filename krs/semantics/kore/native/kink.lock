@@ -723,6 +723,22 @@ projections = [
   { name = "kore-text", status = "killed", killer = "native/controls/c112-judge-t100-a-alias/kore-k.toml" },
 ]
 
+# Spliced by hand (lane MUTADD, 2026-12-11), not written by `run --lock`: a run of `--only` never
+# writes the lock. Its verdict is that of `kink-flow run FLOW.toml MUTATIONS.toml --only
+# t770-exhaustive-cut-taken --full --program native/controls/c5902-krules-t770-unclosed-function-value/kore-k.toml
+# --poll-floor 2699454` (kink-flow of branch mutadd, a scratch cache): killed under `answer`;
+# `kore-text` was not judged on that one-program selection (the document's
+# `not-killed-on-selection`), written here `undecided`. The [[run.projection]] counts below do not
+# count it, and `run --locked` has not checked this row.
+[[run.mutation]]
+id = "t770-exhaustive-cut-taken"
+status = "killed"
+killer = "native/controls/c5902-krules-t770-unclosed-function-value/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "native/controls/c5902-krules-t770-unclosed-function-value/kore-k.toml" },
+  { name = "kore-text", status = "undecided" },
+]
+
 # Each [[run.projection]] counts the mutations above under one projection: `killed`, those
 # killed under it, and `survivors`, those that survived, timed out or are unknown under it.
 [[run.projection]]
