@@ -176,6 +176,23 @@ type Loaded = Option<Vec<Bool>>;
 /// script again: Z3 5.3.3 refuses a second `define-fun-rec` of a function its context already
 /// defines (`recursive function f already defined`), which would turn every retry of a script
 /// with a recursive definition into a rejected script.
+/// Wrapper transferring a live Z3 context handle to a cancellation callback.
+///
+/// SAFETY: Z3 documents `Z3_interrupt(Z3_context)` as thread-safe while the context is alive, and
+/// `stop::CancelHookGuard` synchronizes unregistration before the solver/context can be dropped.
+struct SendZ3Context(z3_sys::Z3_context);
+// SAFETY: Used solely to pass the raw handle into `z3_sys::Z3_interrupt` while the owning
+// `Solver` / `Context` outlives the registered `CancelHookGuard`.
+unsafe impl Send for SendZ3Context {}
+
+impl SendZ3Context {
+    fn interrupt(&self) {
+        // SAFETY: `Z3_interrupt` is thread-safe in the Z3 C API and the caller holds a live
+        // `CancelHookGuard` that drops before `Solver` / `Context`.
+        unsafe { z3_sys::Z3_interrupt(self.0) };
+    }
+}
+
 fn run_attempt(
     script: &str,
     loaded: &mut Loaded,
@@ -184,31 +201,40 @@ fn run_attempt(
     limit: AttemptLimit,
     observe: bool,
 ) -> Result<Attempted, RejectedScript> {
-    let solver = Solver::new();
-    solver.set_params(&parameters(limit));
-    let traced = trace::Attempt::begin(script, ladder, attempt, limit);
-    match loaded {
-        Some(assertions) => {
-            for assertion in assertions.iter() {
-                solver.assert(assertion);
-            }
-        }
-        None => {
-            if let Err(rejected) = load(&solver, script) {
-                if let Some(traced) = traced {
-                    traced.rejected(&rejected);
+    stop::in_phase(stop::StopPhase::Z3, || {
+        let solver = Solver::new();
+        solver.set_params(&parameters(limit));
+        let raw_ctx = SendZ3Context(solver.get_context().get_z3_context());
+        let _interrupt = stop::register_cancel_hook(Some(stop::StopPhase::Z3), move || {
+            raw_ctx.interrupt();
+        });
+        let traced = trace::Attempt::begin(script, ladder, attempt, limit);
+        match loaded {
+            Some(assertions) => {
+                for assertion in assertions.iter() {
+                    solver.assert(assertion);
                 }
-                return Err(rejected);
             }
-            *loaded = Some(solver.get_assertions());
+            None => {
+                if let Err(rejected) = load(&solver, script) {
+                    if !stop::request_cancelled()
+                        && let Some(traced) = traced
+                    {
+                        traced.rejected(&rejected);
+                    }
+                    return Err(rejected);
+                }
+                *loaded = Some(solver.get_assertions());
+            }
         }
-    }
-    let checked = measured_check(&solver, observe || traced.is_some());
-    let traced = traced.map(|traced| traced.finish(&solver, &checked));
-    Ok(Attempted {
-        solver,
-        checked,
-        _traced: traced,
+        let checked = measured_check(&solver, observe || traced.is_some());
+        drop(_interrupt);
+        let traced = traced.map(|traced| traced.finish(&solver, &checked));
+        Ok(Attempted {
+            solver,
+            checked,
+            _traced: traced,
+        })
     })
 }
 
@@ -968,6 +994,9 @@ impl Z3Solver {
         #[cfg(test)]
         self.uncached_solve_count.fetch_add(1, Ordering::Relaxed);
 
+        // The whole query is in the Z3 phase, its polls before an attempt's check registers its
+        // interrupt included: a cancellation that lands there was waiting on the solver too.
+        let _phase = stop::enter_phase(stop::StopPhase::Z3);
         on_own_context(|| {
             let ladder = self.ladder();
             let mut loaded = None;
@@ -976,8 +1005,18 @@ impl Z3Solver {
                 let limit = self.attempt_limit(&ladder, attempt);
                 let attempted =
                     match run_attempt(script, &mut loaded, &ladder, attempt, limit, false) {
-                        Ok(attempted) => attempted,
-                        Err(rejected) => return Ok(Err(Unanswered::Rejected(rejected))),
+                        Ok(attempted) => {
+                            if stop::request_cancelled() {
+                                stop::in_phase(stop::StopPhase::Z3, stop::check)?;
+                            }
+                            attempted
+                        }
+                        Err(rejected) => {
+                            if stop::request_cancelled() {
+                                stop::in_phase(stop::StopPhase::Z3, stop::check)?;
+                            }
+                            return Ok(Err(Unanswered::Rejected(rejected)));
+                        }
                     };
                 match attempted.checked.result {
                     SatResult::Sat => return Ok(Ok(Satisfiability::Sat)),
@@ -1042,8 +1081,18 @@ impl Z3Solver {
                 // then.
                 let attempted =
                     match run_attempt(query.base(), &mut loaded, &ladder, attempt, limit, false) {
-                        Ok(attempted) => attempted,
-                        Err(rejected) => return Ok(Err(Unanswered::Rejected(rejected))),
+                        Ok(attempted) => {
+                            if stop::request_cancelled() {
+                                stop::in_phase(stop::StopPhase::Z3, stop::check)?;
+                            }
+                            attempted
+                        }
+                        Err(rejected) => {
+                            if stop::request_cancelled() {
+                                stop::in_phase(stop::StopPhase::Z3, stop::check)?;
+                            }
+                            return Ok(Err(Unanswered::Rejected(rejected)));
+                        }
                     };
                 let solver = &attempted.solver;
                 match attempted.checked.result {
@@ -6786,5 +6835,65 @@ mod tests {
         })
         .join()
         .unwrap();
+    }
+
+    /// Cancelling the active `CancellationToken` interrupts an in-flight Z3 query via
+    /// `Z3_interrupt`, returns `StopCause::Cancelled` (never caching `Unknown`), and records
+    /// `StopPhase::Z3`.
+    #[test]
+    fn cancellation_interrupts_inflight_z3_check_promptly() {
+        // Pigeonhole principle PHP(12, 11): reliably takes many seconds in CDCL SAT under a large rlimit.
+        let mut script = String::new();
+        for p in 0..12 {
+            for h in 0..11 {
+                script.push_str(&format!("(declare-const x_{p}_{h} Bool)\n"));
+            }
+            script.push_str("(assert (or");
+            for h in 0..11 {
+                script.push_str(&format!(" x_{p}_{h}"));
+            }
+            script.push_str("))\n");
+        }
+        for h in 0..11 {
+            for p1 in 0..12 {
+                for p2 in (p1 + 1)..12 {
+                    script.push_str(&format!("(assert (not (and x_{p1}_{h} x_{p2}_{h})))\n"));
+                }
+            }
+        }
+        let solver = Z3Solver::with_options(
+            &definition(),
+            Z3Options {
+                budget: SmtBudget::Units(NonZeroU32::new(50_000_000).unwrap()),
+                retry_limit: 0,
+            },
+        )
+        .unwrap();
+        let token = stop::CancellationToken::new();
+        let cancel_token = token.clone();
+        let started = Instant::now();
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            cancel_token.cancel();
+        });
+        let outcome = token.scope(|| solver.solve(&script));
+        stopper.join().unwrap();
+        let elapsed = started.elapsed();
+        let stop = outcome.expect_err("in-flight Z3 check must be interrupted by cancellation");
+        assert_eq!(stop.into_cause(), stop::StopCause::Cancelled);
+        assert_eq!(token.stop_phase(), Some(stop::StopPhase::Z3));
+        assert!(
+            elapsed < Duration::from_secs(5),
+            "expected prompt Z3 interruption, took {elapsed:?}"
+        );
+        // Interrupted check must not poison the result cache.
+        assert!(
+            solver
+                .result_cache
+                .lock()
+                .unwrap()
+                .get(&script)
+                .is_none()
+        );
     }
 }

@@ -311,6 +311,7 @@ impl Adapter<'_> {
             // ([`Self::production`]).
             DefinitionProductionAttribute::Documentation { .. }
             | DefinitionProductionAttribute::Assumed { .. }
+            | DefinitionProductionAttribute::Underspecified { .. }
             | DefinitionProductionAttribute::End { .. } => {}
             DefinitionProductionAttribute::Function { .. } => {
                 attributes.insert("function", json!(""));
@@ -424,7 +425,6 @@ impl Adapter<'_> {
             }
             DefinitionProductionAttribute::Internal { .. }
             | DefinitionProductionAttribute::Program { .. }
-            | DefinitionProductionAttribute::Underspecified { .. }
             | DefinitionProductionAttribute::SkippedOperand { .. } => {
                 unreachable!("Definition IR validation rejects Semantic-only attributes")
             }

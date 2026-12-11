@@ -456,6 +456,7 @@ mod tests {
                 leaves: vec![leaf],
                 effects: Vec::new(),
                 timed_out: false,
+                timeout_phase: None,
                 stack_stops: 0,
                 modality: crate::execution::ResultModality::PathSet,
                 work: 0,

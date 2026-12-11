@@ -2708,6 +2708,7 @@ fn validate_production(
             | ProductionAttribute::Smtlib { .. }
             | ProductionAttribute::SmtHook { .. }
             | ProductionAttribute::Assumed { .. }
+            | ProductionAttribute::Underspecified { .. }
             | ProductionAttribute::RawHook { .. }
             | ProductionAttribute::ProjectHook { .. }
             | ProductionAttribute::End { .. } => {}
@@ -2720,7 +2721,6 @@ fn validate_production(
             }
             ProductionAttribute::Internal { .. }
             | ProductionAttribute::Program { .. }
-            | ProductionAttribute::Underspecified { .. }
             | ProductionAttribute::SkippedOperand { .. } => {
                 return Err(DefinitionValidationError::SemanticOnlyProductionAttribute(
                     sentence.symbol.id.clone(),

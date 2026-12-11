@@ -42,7 +42,10 @@ pub(crate) const LEAF_CELL_SORT: &str = "the sort of a leaf cell";
 pub(crate) const CELL_COLLECTION_SORT: &str = "the sort of a cell collection";
 
 pub use artifacts::*;
-pub use assumptions::{AssumedTotal, Totality, assumed_totals};
+pub use assumptions::{
+    AssumedTotal, Totality, UnderspecifiedFunction, assumed_totals, underspecified_functions,
+    underspecified_reason,
+};
 pub use coverage::coverage_warnings;
 pub use edit_origin::{
     AuthoredNodeRef, EditContainer, EditJudgement, InsertedNodeRef, JudgeError, KEdit,

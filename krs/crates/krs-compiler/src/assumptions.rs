@@ -132,12 +132,86 @@ pub struct AssumedTotal {
     /// declaration, which is the authored range of its production, where the definition records
     /// one.
     pub origin: Option<(String, u32, u32)>,
+    /// Whether the function is reachable from the active definition's executable roots (program
+    /// syntax, configuration initializers/defaults, rewrite rules, desugars, aliases, contexts,
+    /// and declared ends; conservatively `true` when the definition contains `k::raw_k!`).
+    pub reachable: bool,
+    /// Exact authored source range of the production's declaration (with verified `PackageId` and
+    /// content digest), when recorded.
+    source_range: Option<krs_ir::SourceRange>,
+}
+
+impl AssumedTotal {
+    /// Returns the exact authored [`krs_ir::SourceRange`] of this function's declaration, when
+    /// recorded, for digest-verified line lookup.
+    #[must_use]
+    pub const fn source_range(&self) -> Option<&krs_ir::SourceRange> {
+        self.source_range.as_ref()
+    }
+}
+
+/// One function explicitly marked `#[k::function(total, ..., underspecified = "reason")]` in a
+/// definition: a declared equation-coverage gap, kept distinct from [`AssumedTotal`] (an
+/// unchecked totality trust boundary).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnderspecifiedFunction {
+    /// The function's item path (`crate::...` or `<crate>::...`).
+    pub item: String,
+    /// The Cargo name of the package that declares the function.
+    pub package: String,
+    /// The modules below the package's root that hold the function.
+    pub module: Vec<String>,
+    /// The function's name.
+    pub name: String,
+    /// The Definition IR identity of the function's production (`symbols.json` `identity`).
+    pub production: String,
+    /// The function's K symbol.
+    pub label: String,
+    /// Why the function is intentionally underspecified, as written.
+    pub reason: String,
+    /// The package-relative file and byte range of the function's declaration, when recorded.
+    pub origin: Option<(String, u32, u32)>,
+    /// Whether the function is reachable from the active definition's executable roots.
+    pub reachable: bool,
+    /// Exact authored source range of the production's declaration, when recorded.
+    source_range: Option<krs_ir::SourceRange>,
+}
+
+impl UnderspecifiedFunction {
+    /// Returns the exact authored [`krs_ir::SourceRange`] of this function's declaration, when
+    /// recorded, for digest-verified line lookup.
+    #[must_use]
+    pub const fn source_range(&self) -> Option<&krs_ir::SourceRange> {
+        self.source_range.as_ref()
+    }
+}
+
+/// Returns the `underspecified = "reason"` string of `production`, or `None` when it is not an
+/// underspecified total function (`ir_validation` permits `underspecified` only on `total`
+/// functions).
+#[must_use]
+pub fn underspecified_reason(production: &ProductionSentence) -> Option<&str> {
+    let attributes = production.attributes();
+    let is_total_function = attributes
+        .iter()
+        .any(|attribute| matches!(attribute, ProductionAttribute::Function { .. }))
+        && attributes
+            .iter()
+            .any(|attribute| matches!(attribute, ProductionAttribute::Total { .. }));
+    if !is_total_function {
+        return None;
+    }
+    attributes.iter().find_map(|attribute| match attribute {
+        ProductionAttribute::Underspecified { reason, .. } => Some(reason.as_str()),
+        _ => None,
+    })
 }
 
 /// The functions whose totality `definition` takes on the author's word, ordered by declaring
 /// package, module, name and production identity.
 #[must_use]
 pub fn assumed_totals(definition: &DefinitionIr) -> Vec<AssumedTotal> {
+    let reachable = crate::emit::reachable_symbols(definition, true);
     let mut assumed = definition
         .modules()
         .iter()
@@ -157,6 +231,17 @@ pub fn assumed_totals(definition: &DefinitionIr) -> Vec<AssumedTotal> {
             } else {
                 definition.crate_name(item.package())
             };
+            let is_reachable = reachable
+                .as_ref()
+                .is_none_or(|symbols| symbols.contains(production.symbol().id()));
+            let source_range = production.origin().origin().exact_authored_range();
+            let origin = source_range.as_ref().map(|range| {
+                (
+                    range.file.package_relative_path().to_owned(),
+                    range.start_byte,
+                    range.end_byte,
+                )
+            });
             Some(AssumedTotal {
                 item: std::iter::once(root)
                     .chain(item.module_path().iter().cloned())
@@ -169,17 +254,9 @@ pub fn assumed_totals(definition: &DefinitionIr) -> Vec<AssumedTotal> {
                 production: production.symbol().id().as_str().to_owned(),
                 label: production.symbol().emitted_name().to_owned(),
                 reason,
-                origin: production
-                    .origin()
-                    .origin()
-                    .exact_authored_range()
-                    .map(|range| {
-                        (
-                            range.file.package_relative_path().to_owned(),
-                            range.start_byte,
-                            range.end_byte,
-                        )
-                    }),
+                origin,
+                reachable: is_reachable,
+                source_range,
             })
         })
         .collect::<Vec<_>>();
@@ -192,6 +269,67 @@ pub fn assumed_totals(definition: &DefinitionIr) -> Vec<AssumedTotal> {
         ))
     });
     assumed
+}
+
+/// The functions explicitly marked `underspecified = "reason"` in `definition`, ordered by
+/// declaring package, module, name and production identity.
+#[must_use]
+pub fn underspecified_functions(definition: &DefinitionIr) -> Vec<UnderspecifiedFunction> {
+    let reachable = crate::emit::reachable_symbols(definition, true);
+    let mut entries = definition
+        .modules()
+        .iter()
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
+        .filter_map(|sentence| {
+            let DefinitionSentence::Production(production) = sentence else {
+                return None;
+            };
+            let reason = underspecified_reason(production)?.to_owned();
+            let item = sentence.item()?;
+            let name = crate::coverage::display_name(item);
+            let root = if item.package().k_namespace() == definition.main_module().as_str() {
+                "crate".to_owned()
+            } else {
+                definition.crate_name(item.package())
+            };
+            let is_reachable = reachable
+                .as_ref()
+                .is_none_or(|symbols| symbols.contains(production.symbol().id()));
+            let source_range = production.origin().origin().exact_authored_range();
+            let origin = source_range.as_ref().map(|range| {
+                (
+                    range.file.package_relative_path().to_owned(),
+                    range.start_byte,
+                    range.end_byte,
+                )
+            });
+            Some(UnderspecifiedFunction {
+                item: std::iter::once(root)
+                    .chain(item.module_path().iter().cloned())
+                    .chain([name.clone()])
+                    .collect::<Vec<_>>()
+                    .join("::"),
+                package: item.package().cargo_name().to_owned(),
+                module: item.module_path().to_vec(),
+                name,
+                production: production.symbol().id().as_str().to_owned(),
+                label: production.symbol().emitted_name().to_owned(),
+                reason,
+                origin,
+                reachable: is_reachable,
+                source_range,
+            })
+        })
+        .collect::<Vec<_>>();
+    entries.sort_by(|left, right| {
+        (&left.package, &left.module, &left.name, &left.production).cmp(&(
+            &right.package,
+            &right.module,
+            &right.name,
+            &right.production,
+        ))
+    });
+    entries
 }
 
 #[cfg(test)]
@@ -341,5 +479,60 @@ mod tests {
         ] {
             assert!(serde_json::from_value::<Totality>(refused).is_err());
         }
+    }
+
+    #[test]
+    fn underspecified_reason_is_distinct_from_totality() {
+        let underspec = ProductionAttribute::Underspecified {
+            origin: origin("underspecified"),
+            reason: "only valid opcodes".to_owned(),
+        };
+        assert_eq!(underspecified_reason(&production(vec![])), None);
+        assert_eq!(underspecified_reason(&production(vec![function()])), None);
+        assert_eq!(
+            underspecified_reason(&production(vec![function(), total()])),
+            None
+        );
+        // `ProductionSentence::new` rejects `underspecified` unless `function` and `total` are
+        // both present.
+        for invalid in [vec![underspec.clone()], vec![function(), underspec.clone()]] {
+            assert!(
+                ProductionSentence::new(
+                    origin("production"),
+                    SymbolIdentity::new(
+                        SymbolId::new("production.f").unwrap(),
+                        "f",
+                        SymbolKind::Production,
+                    )
+                    .unwrap(),
+                    DefinitionSortRef::Builtin(krs_ir::BuiltinSort::Int),
+                    vec![ProductionItem::terminal(origin("terminal"), "f()").unwrap()],
+                    invalid,
+                )
+                .is_err()
+            );
+        }
+        let checked_underspec = production(vec![function(), total(), underspec.clone()]);
+        assert_eq!(Totality::of(&checked_underspec), Some(Totality::Checked));
+        assert_eq!(
+            underspecified_reason(&checked_underspec),
+            Some("only valid opcodes")
+        );
+        let assumed_and_underspec = production(vec![
+            function(),
+            total(),
+            assumed("precondition"),
+            underspec,
+        ]);
+        assert_eq!(
+            Totality::of(&assumed_and_underspec),
+            Some(Totality::Assumed {
+                reason: "precondition".to_owned()
+            })
+        );
+        assert_eq!(
+            underspecified_reason(&assumed_and_underspec),
+            Some("only valid opcodes")
+        );
     }
 }

@@ -25,8 +25,8 @@
 //! state the jobs path keeps. jemalloc, preloaded in place of glibc's allocator, held 1.82 GB
 //! resident at the same point.
 
-/// Return the heap's free pages to the kernel: glibc's `malloc_trim(0)`, which trims every
-/// arena's free memory. Nothing on targets without glibc, whose allocators are not measured here.
+/// Return the heap's free pages to the kernel: glibc's `malloc_trim(0)` on GNU Linux, or
+/// `malloc_zone_pressure_relief(NULL, 0)` on macOS. Nothing on other targets.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[allow(unsafe_code)]
 pub(crate) fn release_freed() {
@@ -42,8 +42,25 @@ pub(crate) fn release_freed() {
     }
 }
 
-/// See the glibc version: nothing to do on other targets.
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+/// Return the heap's free pages to the kernel on macOS via `malloc_zone_pressure_relief(NULL, 0)`,
+/// which relieves all default and custom malloc zones without a byte cap.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub(crate) fn release_freed() {
+    unsafe extern "C" {
+        /// macOS `<malloc/malloc.h>`: `size_t malloc_zone_pressure_relief(malloc_zone_t *zone, size_t goal)`.
+        fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+    }
+    // SAFETY: Passing a null zone instructs libmalloc to relieve pressure across all zones under
+    // its internal zone locks, which is sound alongside concurrent allocations; `goal == 0`
+    // requests releasing as many free pages as possible.
+    unsafe {
+        malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
+    }
+}
+
+/// See the glibc and macOS versions: nothing to do on other targets.
+#[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
 pub(crate) fn release_freed() {}
 
 #[cfg(test)]

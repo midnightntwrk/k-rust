@@ -2883,6 +2883,9 @@ fn apply_claim_noting_instance(
                                 &remainder,
                                 None,
                             );
+                            if crate::stop::check_cancelled() {
+                                crate::stop::check()?;
+                            }
                             match solutions.as_deref() {
                                 Some([]) => return Ok(ClaimApplication::NotApplicable),
                                 Some([collection]) => {

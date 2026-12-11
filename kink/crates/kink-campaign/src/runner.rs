@@ -564,6 +564,11 @@ pub struct RunNotes {
     /// `BackendError`, `BridgeFailure` or `SegmentRefused`). Diagnostic only — never enters any
     /// comparison, fold, status, score, digest or cache key. `None` for every other run.
     pub infrastructure_detail: Option<String>,
+    /// Coarse backend phase active when a run or post-run analysis timed out
+    /// ([`ExecutionFailureKind::TimeLimit`]), for example `"z3"`, `"matching"`, `"simplification"`,
+    /// `"rewriting"`, or `"mark-analysis"`. Diagnostic only — never enters any comparison, fold,
+    /// status, score, digest or cache key. `None` when not timed out or when unknown.
+    pub timeout_phase: Option<String>,
     /// What the run observed of its channels, under an observation declaration
     /// ([`RunOptions::observe`], [`crate::observation`]): a baseline's record, which every
     /// mutant's run of the test is compared with, or a mutant's comparison with it and, on the
@@ -3040,7 +3045,10 @@ pub fn run_mutant_alone(
             // The cell's run and its analyses end by its run's deadline, each analysis within its
             // work bound ([`cut_cell`]), as a pair's do ([`run_tests_sharing`]).
             let deadline = Instant::now() + campaign.budget.time;
-            let analysis = kink_native::execution::AnalysisScope::begin(deadline);
+            let analysis = kink_native::execution::AnalysisScope::begin_with_budget(
+                deadline,
+                campaign.budget.time,
+            );
             let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
@@ -3072,8 +3080,9 @@ pub fn run_mutant_alone(
                 &mut Vec::new(),
             );
             mutant.one_sided_ends = BTreeSet::new();
+            let cut_phase = analysis.cut_phase();
             if let Some(cut) = analysis.finish() {
-                cut_cell(&mut mutant, cut);
+                cut_cell(&mut mutant, cut, cut_phase);
             }
             mutant
         })
@@ -5551,7 +5560,10 @@ fn run_tests_sharing(
         // deadline, the cell's start plus the time budget, each analysis within its work bound
         // ([`cut_cell`]).
         let deadline = Instant::now() + campaign.budget.time;
-        let analysis = kink_native::execution::AnalysisScope::begin(deadline);
+        let analysis = kink_native::execution::AnalysisScope::begin_with_budget(
+                deadline,
+                campaign.budget.time,
+            );
         let (mut mutant, cache) = match &cached {
             Some(cached) => (
                 cached.evidence.clone(),
@@ -5637,7 +5649,7 @@ fn run_tests_sharing(
                             continue;
                         }
                         if let Some(cut) = analysis.cut() {
-                            cut_cell(&mut made, cut);
+                            cut_cell(&mut made, cut, analysis.cut_phase());
                             cache.one_sided.clear();
                         }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
@@ -5738,8 +5750,9 @@ fn run_tests_sharing(
             &mut mutant,
             &mut one_sided,
         );
+        let cut_phase = analysis.cut_phase();
         if let Some(cut) = analysis.finish() {
-            cut_cell(&mut mutant, cut);
+            cut_cell(&mut mutant, cut, cut_phase);
             one_sided.clear();
         }
         // CF-16: the kept one-sided terminals, for a reader of the kill (kink-flow `evidence`).
@@ -5817,7 +5830,11 @@ fn run_tests_sharing(
 /// [`ExecutionFailureKind::AnalysisBound`]. What the cut analyses answered is dropped with the
 /// ends and payloads they read, since an analysis a stop ended need not give its own answer; so
 /// the cell is never a kill or an agreement on it.
-fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCut) {
+fn cut_cell(
+    evidence: &mut TestEvidence,
+    cut: kink_native::execution::AnalysisCut,
+    cut_phase: Option<&str>,
+) {
     evidence.run = SideRun::Failed(match cut {
         kink_native::execution::AnalysisCut::Clock => ExecutionFailureKind::TimeLimit,
         kink_native::execution::AnalysisCut::Work => ExecutionFailureKind::AnalysisBound,
@@ -5839,6 +5856,9 @@ fn cut_cell(evidence: &mut TestEvidence, cut: kink_native::execution::AnalysisCu
     if decided_mark(&notes) {
         evidence.notes.observation = notes.observation;
         evidence.notes.outcome = notes.outcome;
+    }
+    if cut == kink_native::execution::AnalysisCut::Clock {
+        evidence.notes.timeout_phase = notes.timeout_phase.or_else(|| cut_phase.map(str::to_owned));
     }
 }
 
@@ -7428,7 +7448,8 @@ impl Runtime {
         // there kills, [`Runtime::scout`]), the last request then having no time left, the chain
         // went furthest at the previous request, and is that request stopped by the clock at its
         // end: timed out, keeping its marks as they were judged, each in its own scope (kink-native
-        // `AnalysisScope::for_mark`, which the deadline does not cut: the facts at a mark are
+        // `AnalysisScope::for_mark`, which carries its own shared wall-clock budget rather than
+        // inheriting the run's already-expired deadline: the facts at a mark are
         // known at its point, so a kill there holds whatever later ends the request), with no
         // later claim known, as a request that did not complete has none.
         let mut latches = 0;
@@ -7974,6 +7995,7 @@ impl Runtime {
                 incomplete_leaves: BTreeSet::new(),
                 stop_condition: None,
                 infrastructure_detail: None,
+                timeout_phase: None,
                 observation: None,
                 polls: Some(execution.polls()),
                 max_polls: executed.cache.max_polls,
@@ -8017,6 +8039,7 @@ impl Runtime {
                 SideRun::Failed(kind)
             }
             Ok(execution) if execution.timed_out() => {
+                notes.timeout_phase = execution.timeout_phase().map(str::to_owned);
                 SideRun::Failed(ExecutionFailureKind::TimeLimit)
             }
             // A path that ended at an arrival the stop's condition left undecided: whether that
@@ -8336,14 +8359,19 @@ impl Runtime {
         let mut judged = Vec::with_capacity(executed.marks.len());
         for mark in &executed.marks {
             // The mark's judgement is its own analysis (kink-native `AnalysisScope::for_mark`):
-            // bounded by the work bound alone, whatever the clock did to the request after the
-            // point. A cut of it, or of its leaves' feasibility, leaves the mark undecided:
-            // neither a kill nor a difference that ends anything.
+            // bounded by the work bound per mark and a shared wall-clock budget across marks,
+            // whatever the clock did to the request after the point. A cut of it, or of its
+            // leaves' feasibility, leaves the mark undecided: neither a kill nor a difference that
+            // ends anything. A clock cut also ends the cell as a timeout
+            // (`AnalysisScope::finish_mark`, [`cut_cell`]), so that no survivor rests on a mark
+            // the clock left undecided.
             let scope = kink_native::execution::AnalysisScope::for_mark();
             let (evidence, _) =
                 self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-            let cut =
-                mark.analysis_cut.is_some() || scope.and_then(|scope| scope.finish()).is_some();
+            let cut = mark.analysis_cut.is_some()
+                || scope
+                    .and_then(kink_native::execution::AnalysisScope::finish_mark)
+                    .is_some();
             let known = if cut {
                 Marked {
                     facts: None,
@@ -12440,6 +12468,7 @@ mod tests {
                 incomplete_leaves: _,
                 stop_condition: _,
                 infrastructure_detail: _,
+                timeout_phase: _,
                 observation: _,
                 polls: _,
                 max_polls: _,
@@ -12471,6 +12500,7 @@ mod tests {
                 "notes.infrastructure_detail",
                 x.infrastructure_detail == y.infrastructure_detail,
             );
+            field("notes.timeout_phase", x.timeout_phase == y.timeout_phase);
             field(
                 "notes.contradicted_claims",
                 x.contradicted_claims == y.contradicted_claims,
