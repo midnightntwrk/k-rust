@@ -42,10 +42,11 @@ default's end is g under \ceil(f(c)), any-member's {g}.
 The strict end. Since closure-none moves the end, the strict end is open on kk:t13-fn-no-equation,
 and the default end above follows from the registry's decided reading (row
 function-application-without-equation, rest, kcore/open-points.toml).
+Naming alone parts nothing (RECFIX, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; BLINDCMP b017), superseding "The strict end." above: kk:t13-fn-no-equation's readings at f(c) only give or withhold its value (closure-none none, any-member some, rest some-or-none); f carries no total{}() and no one-value sentence of it is written, so the none reading leaves the text a model, and none changes a sentence's form. No rewrite axiom is written, so no step drops or inspects the application (unlike c2080) and kk:t03-applied-rule-blocks's point is not met. The pattern f(c) carries its definedness pointwise, so the one list [f(c)] denotes the end in every model under every reading: nothing where f(c) has no value, its one element where it has one. The strict end is that list, exact (as at c1414). The [default_end] states that list too, under function-application-without-equation = rest, the decided reading and the unnamed one, which adds nothing to Th_∅. That reading is still a decision kore.k must compute, by not naming the value, so the [default_end] stays beside the exact strict end it agrees with, and the control is a witness of the point (Q23FIN, a8 2026-12-12). Q23SWEEP held this control because its run has no rewrite axiom.
 '''
 
 [[end]]
-open = "kk:t13-fn-no-equation"
+finals = ["Lblf{}(Lblc{}())"]
 
 [default_end]
 finals = ["Lblf{}(Lblc{}())"]
