@@ -2742,16 +2742,14 @@ cites = "kk:t451-collection-member-order"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770, where kore.k reaches its end since N3S7 (rule t451-nojunk-member-closed), the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6 on a scratch probe of c5770 with KItem's no-junk sentence dropped; kink-flow run --only on c5770 itself, N3S7: undecided-on-selection, short-circuit-reading). A ticket against a value, still no kill"
 
-# DEEPREVIEW K145 (2026-12-11, V-K48-1): native/controls/c5786-n1e-t444-unsigned-negative-length-bound's
-# end is the conditioned list (end.toml's argument), and kore.k, without N1E's name-keyed rules,
-# answers KK-WAVE0-S2-DV-MATCH there (kink-flow run --baselines-only): new N3 debt.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5786-n1e-t444-unsigned-negative-length-bound/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-DV-MATCH\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-S2-DV-MATCH"
-reason = "A hookless total function's application, one element no sentence names (Int2BytesNoLen(-1, BE, Unsigned): no hook, no equation), matched against a Bytes literal by a rule's left side: st(\\dv{B}(\"\")) => bad at the start st(Int2BytesNoLen(-1, BE, Unsigned)). Whether the value is the empty array no sentence states, so the end is t423's conditioned list (the start cut by st(\\dv{B}(\"\")), and bad under their meet; end.toml's argument). kore.k gives a hookless symbol's head no value (headHValAt's hNoRead), so the match keeps its ticket (unnClassMatch's unnWhich(false), ticketDvMatch) where a hooked total function's unnamed value (hUnnamed) is split on (c3486). The waiver closes when that value is read as unnamed too and section 5b splits on it. Until K145 kore.k read K's length sentence by the symbol's id and answered the start alone, a value no sentence of the text gives (mutation t107-name-keyed-length-bound-taken)."
+# c5786-n1e-t444-unsigned-negative-length-bound (st(\dv{B}("")) => bad at the start
+# st(Int2BytesNoLen(-1, BE, Unsigned)), Int2BytesNoLen hookless, total, with no equation; DEEPREVIEW
+# K145) had an expectation waiver here (ticket KK-WAVE0-S2-DV-MATCH). Since RESID kore.k reads an
+# application of a function symbol it evaluates, with no hook, whose one-value fact is given, against
+# a literal it reads as an unnamed value's match (rule [t14-unnamed-literal-which], dvAppMatch:
+# the application is one element no sentence names, the literal's or apart from it in each model),
+# which section 5b splits on (kk:t423-unstated-fact-conditional-end), and the control ends at its
+# [default_end], the conditioned list (kink-flow run --baselines-only, RESID).
 
 # c403-setvar-rhs-only (a => \and(b, @X), owed since K177) had an expectation waiver here (ticket
 # KK-SETVAR-RHS). Since RESID kore.k section 2a reads a right side \and{S}(Q, @X), with no free set

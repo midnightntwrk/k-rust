@@ -18730,10 +18730,26 @@ module KORE-NATIVE
     => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
     requires S1 ==K S2
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
   rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
-    => unnClassMatch(headHVal(facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps)), litOf(At, S, L))
+    => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
   rule dvMatch(_, _, _) => undecided(unsupported(ticketDvMatch())) [owise]
+  // An application of a function symbol the evaluation reads (unnamedSym: fnSym, carrying no hook)
+  // against a literal (lane RESID). A value holds such an application only where no equation names
+  // its element (section 7: unnamedValue, kk:t14-total-no-equation's shape, kk:t465-total-with-function;
+  // a residual otherwise), and where the symbol's one-value fact is given (oneValueWhy noWhy) the
+  // application is exactly one element of its sort that no sentence names: the unnamed value, as a
+  // hook's hUnnamed is. In each model that element is the literal's or apart from it, and which,
+  // no sentence states. So the verdict rests on which element the value is, as at a hook's unnamed
+  // value (rule [t423-unnamed-inspected-which]): silentAnswer, which section 5b splits on (the end
+  // conditioned on the step's left side meeting the state, kk:t423-unstated-fact-conditional-end),
+  // where the literal is one kore.k reads (litWhy noWhy); a literal it does not read keeps
+  // ticketDvMatch (native/controls/c5786-n1e-t444-unsigned-negative-length-bound). Two applications
+  // read so are matched alike by headsAt and sameHead (section 4). No fact is read from the
+  // symbol's name. Every other application is read by its head's value, as below.
+  syntax Match ::= dvAppMatch(Bool, Why, Facts, KorePattern, DvLit) [function, total, symbol(dvAppMatch)]   // unnamedSym, oneValueWhy, the facts, the application, the literal
+  rule [t14-unnamed-literal-which]: dvAppMatch(true, noWhy, _, _, X:DvLit) => unnWhich(litWhy(X) ==K noWhy)
+  rule dvAppMatch(_, _, Fa, P:KorePattern, X:DvLit) => unnClassMatch(headHVal(Fa, P), X) [owise]
   // An unnamed value against a literal, read by the data the value can be (lane UNNAMEDDATA; the
   // work ticket KK-UNNAMED-DATA, k-rust-a8's ruling of 2026-11-29 on KDUNNAMED's weaker ends). An
   // application whose head's value, as hookApp computes it (headHVal: never its spelling), is a NaN

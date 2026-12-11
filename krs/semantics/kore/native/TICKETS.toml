@@ -220,7 +220,7 @@ ticket = "KK-WAVE0-S2-DV-MATCH"
 family = "KK-WAVE0-S2"
 construct = "\\dv value matched"
 function = "ticketDvMatch"
-prose = "A match that reads a \\dv against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against a \\dv value, an application at a hooked sort there being kk:t103-ctor-hooked-sort's question, or since H3 a left side's or argument pattern's \\dv against an application value; or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts, a left side's since H3."
+prose = "A match that reads a \\dv against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against a \\dv value, an application at a hooked sort there being kk:t103-ctor-hooked-sort's question, or since H3 a left side's or argument pattern's \\dv against an application value; or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts, a left side's since H3. Since RESID an application of a function symbol the evaluation reads (fnSym: no hook) whose one-value fact is given, against a literal kore.k reads, answers it no more: a value holds such an application only where no equation names its element (kk:t14-total-no-equation's shape, kk:t465-total-with-function), so it is one element no sentence names, and the verdict rests on which element it is, silentAnswer, which section 5b splits on (rule t14-unnamed-literal-which, dvAppMatch; native/controls/c5786-n1e-t444-unsigned-negative-length-bound, which reached it from DEEPREVIEW K145 until RESID). No control reaches it now."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-SUBST-UNREAD"
