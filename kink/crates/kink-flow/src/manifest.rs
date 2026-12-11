@@ -202,6 +202,9 @@ pub struct FlowManifest {
     /// against its list ([`crate::mutation::MutationList::check_waivers`]); they are in no digest,
     /// key or lock.
     pub mutation_waivers: Vec<MutationWaiver>,
+    /// `[[same_theory]]`: the invariance pairs ([`crate::invariance`]), in the order written. No
+    /// run of one program reads them, so they are in no digest, key or lock.
+    pub same_theory: Vec<crate::invariance::SameTheory>,
     /// `[[end]]`: the ends a K flow's definition declares, each by a K function the definition
     /// defines ([`EndDeclaration`]), in the order written; empty when the manifest declares none.
     /// Admission resolves them against the definition (stage `ends`), and refuses them in a flow
@@ -1588,6 +1591,9 @@ pub struct ManifestFile {
     pub checks: Vec<CheckSection>,
     /// `[[waiver]] check = "mutation"`, as [`FlowManifest::mutation_waivers`].
     pub mutation_waivers: Vec<MutationWaiver>,
+    /// `[[same_theory]]`: the invariance pairs ([`crate::invariance`]), in the order written. No
+    /// run of one program reads them, so they are in no digest, key or lock.
+    pub same_theory: Vec<crate::invariance::SameTheory>,
     /// `[[end]]`, as [`FlowManifest::ends`].
     pub ends: Vec<EndDeclaration>,
     /// `[[patterns]]`, as [`FlowManifest::patterns`].
@@ -1739,6 +1745,7 @@ impl ManifestFile {
                 "citations",
                 "owed",
                 "ruled",
+                "same_theory",
             ],
         )?;
         let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
@@ -1879,6 +1886,11 @@ impl ManifestFile {
             )?;
         }
         projection::domains_hold(&projections, &programs)?;
+        let same_theory = top
+            .get("same_theory")
+            .map(|value| crate::invariance::pairs(value, &programs))
+            .transpose()?
+            .unwrap_or_default();
         projection::run_domains_hold(&projections, run_projections.as_deref(), &programs)?;
         let owed = top
             .get("owed")
@@ -1926,6 +1938,7 @@ impl ManifestFile {
             implementations,
             checks,
             mutation_waivers,
+            same_theory,
             ends,
             patterns,
             mutation_lists,
@@ -1998,6 +2011,7 @@ impl ManifestFile {
             implementations: self.implementations,
             checks: self.checks,
             mutation_waivers: self.mutation_waivers,
+            same_theory: self.same_theory,
             patterns: self.patterns,
             mutation_lists: self.mutation_lists,
             hook_modules: self.hook_modules,
@@ -2866,7 +2880,11 @@ pub(crate) fn unknown_key(known: &[&str]) -> String {
     format!("unknown key; the table takes {known}")
 }
 
-fn known_keys(table: &Table, prefix: &str, known: &[&str]) -> Result<(), ManifestError> {
+pub(crate) fn known_keys(
+    table: &Table,
+    prefix: &str,
+    known: &[&str],
+) -> Result<(), ManifestError> {
     match table.keys().find(|key| !known.contains(&key.as_str())) {
         Some(key) => Err(ManifestError::new(
             join(prefix, key),

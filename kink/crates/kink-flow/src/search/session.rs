@@ -524,8 +524,10 @@ pub(crate) fn run_session(
         front.progress,
         jobs.as_ref(),
         // `--baselines-only`: nothing after the rows asks for a baseline run, so no live run is
-        // kept past its row, and the command's memory stays flat in the number of programs.
-        if baselines_only {
+        // kept past its row, and the command's memory stays flat in the number of programs;
+        // but the invariance pairs (`[[same_theory]]`) read their members' ends after the rows,
+        // so a flow that declares one keeps them.
+        if baselines_only && manifest.same_theory.is_empty() {
             crate::results::StoredRuns::Dropped
         } else {
             crate::results::StoredRuns::Searched
@@ -558,6 +560,23 @@ pub(crate) fn run_session(
         Err(reason) => (None, Some(reason)),
     };
     let ends = ends_store(manifest, &spec, &cache, tier1.as_ref());
+    // The invariance pairs at the baseline (`crate::invariance`): a pair that differs is a
+    // finding of the document; one that agrees judges every mutant row.
+    let same_theory = crate::invariance::baseline_of_rows(
+        manifest,
+        &spec,
+        &update.rows,
+        update.execution,
+        &cache,
+        &|row: &crate::results::ProgramRow| {
+            row.test.as_ref().and_then(|test| {
+                runner
+                    .run(test.clone())
+                    .final_terms()
+                    .map(|terms| terms.into_iter().map(str::to_owned).collect())
+            })
+        },
+    );
     let mut program_rows = crate::results::data_marked(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
@@ -599,6 +618,7 @@ pub(crate) fn run_session(
                 ..Accounting::NONE
             },
         );
+        crate::invariance::annotate_document(&mut document, &same_theory);
         // The lock's expectation rows are compared under `--locked`, and nothing else of it; it
         // is never written, since no mutation list was judged.
         document["lock"] = match &lock {
@@ -709,6 +729,7 @@ pub(crate) fn run_session(
         inputs: &mut inputs,
         runner: &runner,
         rows: &update.rows,
+        same_theory,
         tests: vec![None; candidates.len()],
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
@@ -1364,6 +1385,7 @@ pub(crate) fn run_session(
             ruled: ruled_value.clone(),
         },
     ));
+    crate::invariance::annotate_document(&mut document, &search.same_theory);
     // FB45-KINK: the work budget the verdicts were decided under (`[budget] work_factor`), which
     // the verdicts rendering and so the lock name, and the floor of its bound of polls, the
     // corpus's largest baseline polls.
@@ -1814,6 +1836,7 @@ pub(crate) fn search_derived(
         manifest,
         inputs,
         runner,
+        same_theory: Vec::new(),
         rows: &update.rows,
         tests: vec![None; candidates.len()],
         starts: kink_campaign::MutantStarts::new(),

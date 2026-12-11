@@ -699,7 +699,126 @@ impl Search<'_, '_> {
         let error = self.project_listed(&mut projected, &listed, row, mutation, generation, input);
         projected.listed = listed;
         self.projected = Some(projected);
+        self.judge_same_theory(row, input);
         error
+    }
+
+    /// The row judged by the invariance pairs that agree at the baseline
+    /// ([`crate::invariance::judge_row`]): each pair member's answer under the mutant, from the
+    /// row's executed program (its live run's ends, or the ends store for a cached one; a pruned
+    /// program has the baseline's ends); a member the row did not execute, or whose ends are not
+    /// every end of its run, is undecided.
+    fn judge_same_theory(&self, row: &mut Value, input: &ProjectionInput<'_, '_>) {
+        if self.same_theory.is_empty() {
+            return;
+        }
+        let Some(projection) = crate::invariance::pair_projection(self.manifest, self.spec) else {
+            return;
+        };
+        let same_theory = &self.same_theory;
+        crate::invariance::judge_row(row, same_theory, |id| {
+            self.mutant_answer(projection, id, input)
+        });
+    }
+
+    /// Program `id`'s answer under the row's mutant ([`Search::judge_same_theory`]).
+    fn mutant_answer(
+        &self,
+        projection: &crate::ResultProjection,
+        id: &str,
+        input: &ProjectionInput<'_, '_>,
+    ) -> crate::invariance::Answer {
+        use crate::invariance::Answer;
+        let Some((c, source)) = input
+            .executed
+            .iter()
+            .find(|(c, _)| self.candidates[*c].id == id)
+        else {
+            // A program of an earlier slice of the row's call (or of no call): its ends as the
+            // ends store holds them, where its run left a record of them.
+            let Some(c) = self.candidates.iter().position(|candidate| candidate.id == id) else {
+                return Answer::Undecided("the program is no candidate of the run".to_owned());
+            };
+            return match self.stored_ends(input.identity, c) {
+                EndsAt::Record(ends) => self.answer_of_mutant_ends(projection, &ends),
+                EndsAt::Unusable(why) => Answer::Undecided(why),
+                EndsAt::Missing => Answer::Undecided(
+                    "the mutant's run of the program left no ends record (a failed, cut or \
+                     unjudged run, or no run)"
+                        .to_owned(),
+                ),
+            };
+        };
+        let ends = match source {
+            // A pruned program's mutant ends are its baseline's (the record proved the agreement).
+            Executed::Pruned => {
+                return self
+                    .same_theory
+                    .iter()
+                    .find_map(|base| {
+                        if base.pair.program == id {
+                            Some(base.answers[0].clone())
+                        } else if base.pair.same_theory_as == id {
+                            Some(base.answers[1].clone())
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or_else(|| Answer::Undecided("no baseline answer".to_owned()));
+            }
+            Executed::Live(run @ TestRun::Compared(_), Some(evidence)) => {
+                match MutantEnds::of_request(id, run, evidence) {
+                    Some(ends) => ends,
+                    None => {
+                        return Answer::Undecided(
+                            "the mutant's run gave no ends to read".to_owned(),
+                        );
+                    }
+                }
+            }
+            Executed::Live(TestRun::Failed(kind), evidence) => {
+                return Answer::Undecided(failed_projection_reason(*kind, *evidence));
+            }
+            Executed::Live(..) => {
+                return Answer::Undecided("the mutant's run gave no ends to read".to_owned());
+            }
+            Executed::Cached(_) => match self.stored_ends(input.identity, *c) {
+                EndsAt::Record(ends) => ends,
+                EndsAt::Unusable(why) => return Answer::Undecided(why),
+                EndsAt::Missing => {
+                    return Answer::Undecided(
+                        "the mutant's cached run has no ends record".to_owned(),
+                    );
+                }
+            },
+        };
+        self.answer_of_mutant_ends(projection, &ends)
+    }
+
+    /// A program's answer from the mutant's ends record: undecided where it is not every end.
+    fn answer_of_mutant_ends(
+        &self,
+        projection: &crate::ResultProjection,
+        ends: &MutantEnds,
+    ) -> crate::invariance::Answer {
+        use crate::invariance::Answer;
+        if !ends.complete {
+            return Answer::Undecided(
+                "the mutant's run is not complete (a bound cut a path, a leaf is undecided or an \
+                 end has a variable)"
+                    .to_owned(),
+            );
+        }
+        match ends.patterns() {
+            Ok(patterns) => {
+                let projected = patterns
+                    .iter()
+                    .map(|end| crate::projected::project(&self.spec.result, end))
+                    .collect::<Vec<_>>();
+                crate::invariance::answer_of_ends(self.manifest, self.spec, projection, &projected)
+            }
+            Err(why) => Answer::Undecided(why),
+        }
     }
 
     /// [`Search::project_row`] with the listed projections taken out of `projected`.
