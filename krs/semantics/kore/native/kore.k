@@ -13792,8 +13792,8 @@ module KORE-NATIVE
 
   // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
   // each function symbol's equation axioms, its equalities, the symbols sentences not read
-  // apply, those sentences followed by the read ones (readSen items), and the symbols linkReach
-  // reaches (section 7, linkCx; .Set until linkCx computes them).
+  // apply, those sentences followed by the read ones (readSen items), and the names (symString) of
+  // the symbols linkReach reaches (section 7, linkCx; .Set until linkCx computes them).
   syntax Ctx ::= ectx(Facts, Map, Map, Set, List, Set) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
                | ctxBy(List, Map, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms and the equalities as written
@@ -15823,6 +15823,18 @@ module KORE-NATIVE
   // meetIs items and meetsHeld (no symbol, so no S in Fu changes), and ccCx, which changes the
   // sentences (Us) only; no rule changes E, Sy or At after it. Every other context holds .Set:
   // rmFactsCx's has no equation axioms, so its closure is empty, and ctxOf's one use is under linkCx.
+  // The closure is held as the names of its symbols, Strings (symString, C11MAP), and linkReach asks
+  // whether symString(F) is one of them. The answer is the one F in C gave for the closure C of
+  // symbols: the closure is a set of names, and both it and linkClose's guard pair (G in Sn, notBool
+  // G in Sn) read membership as identity of names, two symbol ids being one element exactly when they
+  // are one token. symString is one-to-one on symbol names (token2string gives a token's text; a
+  // KoreId has no backslash and a KoreSlashId begins with one, as roleLeast's order reads), so
+  // symString(F) = symString(G) exactly when F and G are one name. Hence each linkClose step
+  // visits and adds the same symbols as before, the held set is the image of the old closure under
+  // symString, and symString(F) is in it exactly when F was in the old one. (Why a String: a symbol id
+  // is a token of a hookless sort, whose apartness from another token the backend reads pair by pair,
+  // so a membership test that fails compares F with every member; two Strings are apart by their
+  // texts, and a failing test is a search.)
   syntax Bool ::= linkReach(Ctx, KoreSymbolId) [function, total, symbol(linkReach)]
   syntax Set  ::= linkClose(Ctx, List, Set)    [function, total, symbol(linkClose)]   // to visit, seen
   syntax List ::= linkRoots(Ctx, List)         [function, total, symbol(linkRoots)]
@@ -15836,14 +15848,14 @@ module KORE-NATIVE
   rule linkCxBy(ectx(Fa, E, Q, U, Us, _), L:Set) => ectx(Fa, E, Q, U, Us, L) requires size(L) >=Int 0
   rule linkCxBy(Cx, _) => Cx [owise]
   rule cxLinked(ectx(_, _, _, _, _, L)) => L
-  rule linkReach(Cx, F:KoreSymbolId) => F in cxLinked(Cx)
+  rule linkReach(Cx, F:KoreSymbolId) => symString(F) in cxLinked(Cx)
   rule linkRoots(_, .List) => .List
   rule linkRoots(Cx, ListItem(S:KoreSymbolId) L)
     => #if fnSym(cxSy(Cx), cxAt(Cx), S) andBool oneValueWhy(cxFa(Cx), S) ==K noWhy #then bareHeads(Cx, cxEqs(Cx, S)) #else .List #fi linkRoots(Cx, L)
   rule linkRoots(Cx, ListItem(_) L) => linkRoots(Cx, L) [owise]
   rule linkClose(_, .List, Sn) => Sn
-  rule linkClose(Cx, ListItem(G) W, Sn) => linkClose(Cx, W, Sn) requires G in Sn
-  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W bareHeads(Cx, cxEqs(Cx, G)), Sn SetItem(G)) requires notBool G in Sn
+  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W, Sn) requires symString(G) in Sn
+  rule linkClose(Cx, ListItem(G:KoreSymbolId) W, Sn) => linkClose(Cx, W bareHeads(Cx, cxEqs(Cx, G)), Sn SetItem(symString(G))) requires notBool symString(G) in Sn
   rule linkClose(Cx, ListItem(_) W, Sn) => linkClose(Cx, W, Sn) [owise]
   rule bareHeads(_, .List) => .List
   rule bareHeads(Cx, ListItem(eqn(_, _, _, _, Q:KorePattern, _)) L) => bareHeadOf(Cx, bareRhs(Q)) bareHeads(Cx, L)
