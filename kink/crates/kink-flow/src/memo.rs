@@ -106,7 +106,7 @@
 
 use crate::{
     manifest::Budget,
-    mutation::{EditAction, EditSpec, EditedKind, EditedRule, Mutation},
+    mutation::{EditAction, EditSpec, EditedKind, EditedRule, InsertSpec, Mutation},
 };
 use kink_corpus::{LoadedSource, Store};
 use kink_native::DeclarationCensus;
@@ -297,15 +297,23 @@ impl Facts {
 }
 
 /// Every input of a mutation that resolution reads (module docs): its edits in order, each with
-/// every field. The id only names the row, the misunderstanding is prose resolution never
-/// reads, and the expectation is checked against the row's status after the search.
+/// every field, then its declared insertions in order, each `{"insert": {file, module, text}}`.
+/// The id only names the row, the misunderstanding is prose resolution never reads, and the
+/// expectation is checked against the row's status after the search. A mutation without
+/// insertions has no insertion entry, so its entry, and every key and identity built from it, is
+/// as before insertions existed (`tests/all/mutation_identity.rs` pins them).
 pub fn mutation_entry(mutation: &Mutation) -> Value {
     let Mutation {
         id: _,
         misunderstanding: _,
         expect: _,
         edits,
+        insertions,
     } = mutation;
+    let inserted = insertions.iter().map(|insert| {
+        let InsertSpec { file, module, text } = insert;
+        json!({"insert": {"file": file, "module": module, "text": text}})
+    });
     Value::Array(
         edits
             .iter()
@@ -336,6 +344,7 @@ pub fn mutation_entry(mutation: &Mutation) -> Value {
                 }
                 entry
             })
+            .chain(inserted)
             .collect(),
     )
 }

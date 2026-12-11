@@ -6772,6 +6772,73 @@ misunderstanding = "kk:t716-rangemap-choice-which-key's reading value-order is t
 # unreached (the binding's reachability over kore.k: no step of a run produces its symbols) and P3CUT2
 # deleted it, so the find text no longer occurs in kore.k.
 
+# t770-exhaustive-cut-taken takes exhaustive where it moves an end of a text with models under both
+# readings. inclusive adds no sentence to Th_∅ (n1/INERT.toml, default-adds-nothing), so kore.k has
+# no rule for a `-taken` edit to flip: the mutation declares the sentences exhaustive adds
+# ([[mutation.insert]], kink-flow README "Declared insertions"; lane MUTADD, from KRULES2's draft,
+# its functions written without `total`, a claim no mutant backs, and its no-hole marker the
+# existing noSplit).
+[[mutation]]
+id = "t770-exhaustive-cut-taken"
+misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken where the registry decides inclusive (parameter io-result-sort-membership): domains.md:2505-2506's either-or sentence is read as exhausting the carriers, so every IOInt is an injected Int or an injected IOError and every IOString an injected String or an injected IOError. kore.k's default adds no sentence for t770, so the mutation inserts the cut exhaustive makes at a split, a rule at priority 40 beside t423-condnf-split: where a condition the state already cuts is the other injection of the pair (IOInt's Int and IOError, IOString's String and IOError) at the same position of the split's left side (ioHole, ioExhCut), the cut side has no model under exhaustive, and the split takes the left side alone. native/controls/c5902-krules-t770-unclosed-function-value kills it: st(f()) with f : -> IOInt total and unclosed, and rules at its two injections; under inclusive the four conditioned finals, the last st(f()) where f()'s value is neither; under exhaustive {a} (its end.toml's argument). kink-flow of branch mutadd killed it there under the answer projection (`run --only --full --program`, MUTADD, 2026-12-11): the mutant's end differs from the default end; that it meets {a} exactly, the argued exhaustive end, was not checked"
+  [[mutation.insert]]
+  file = "kore.k"
+  module = "KORE-NATIVE"
+  text = '''
+  // noSplit marks "no one hole" in ioHole's result: a value that is neither a KorePattern nor
+  // KorePatterns, so ioExhAt's and ioHoleHere's pattern rules do not apply to it.
+  syntax Bool ::= ioExhCut(Facts, CondSet, KorePattern, KorePattern) [function, symbol(ioExhCut)]
+                | ioExhIn(Facts, List, KorePattern, KorePattern)     [function, symbol(ioExhIn)]
+                | ioExhAt(Facts, KItem, KorePattern)                 [function, symbol(ioExhAt)]
+                | ioExhSorts(KoreSort, KoreSort, KoreSort)           [function, symbol(ioExhSorts)]
+                | ioInjAt(Facts, KoreSymbolId)                       [function, symbol(ioInjAt)]
+                | ioMatched(Match)                                   [function, symbol(ioMatched)]
+  syntax KItem ::= ioHole(Facts, KorePattern, KorePattern)                 [function, symbol(ioHole)]
+                 | ioHoleArgs(Facts, KorePatterns, KorePatterns)           [function, symbol(ioHoleArgs)]
+                 | ioHoleApp(KoreSymbolId, KoreSorts, KItem)               [function, symbol(ioHoleApp)]
+                 | ioHoleNext(Facts, KorePattern, KorePattern, KorePatterns, KorePatterns) [function, symbol(ioHoleNext)]
+                 | ioHoleHere(KItem, KorePattern, KorePatterns, KorePatterns) [function, symbol(ioHoleHere)]
+                 | ioHoleCons(KorePattern, KItem)                          [function, symbol(ioHoleCons)]
+  rule ioExhCut(Fa, conds(_, _, Ns, _), L:KorePattern, T:KorePattern) => ioExhIn(Fa, Ns, L, T)
+  rule ioExhCut(_, _, _, _) => false [owise]
+  rule ioExhIn(_, .List, _, _) => false
+  rule ioExhIn(Fa, ListItem(L2:KorePattern) Ns, L:KorePattern, T:KorePattern) => ioExhAt(Fa, ioHole(Fa, L2, L), T) orBool ioExhIn(Fa, Ns, L, T)
+  rule ioExhIn(Fa, ListItem(_) Ns, L:KorePattern, T:KorePattern) => ioExhIn(Fa, Ns, L, T) [owise]
+  rule ioExhAt(Fa, H:KorePattern, T:KorePattern) => ioMatched(match(Fa, H, T))
+  rule ioExhAt(_, _, _) => false [owise]
+  rule ioMatched(matched(_)) => true
+  rule ioMatched(_) => false [owise]
+  rule ioExhSorts(A:KoreSort, B:KoreSort, `kore'Sort'App`(#token("SortIOInt", "KoreId"), .KoreSorts))
+    => (A ==K `kore'Sort'App`(#token("SortInt", "KoreId"), .KoreSorts) andBool B ==K `kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts))
+       orBool (B ==K `kore'Sort'App`(#token("SortInt", "KoreId"), .KoreSorts) andBool A ==K `kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts))
+  rule ioExhSorts(A:KoreSort, B:KoreSort, `kore'Sort'App`(#token("SortIOString", "KoreId"), .KoreSorts))
+    => (A ==K `kore'Sort'App`(#token("SortString", "KoreId"), .KoreSorts) andBool B ==K `kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts))
+       orBool (B ==K `kore'Sort'App`(#token("SortString", "KoreId"), .KoreSorts) andBool A ==K `kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts))
+  rule ioExhSorts(_, _, _) => false [owise]
+  rule ioInjAt(facts(_, _, _, At, Sy), G:KoreSymbolId) => injSym(Sy, At, G)
+  rule ioInjAt(_, _) => false [owise]
+  rule ioHole(Fa, `kore'App`(G1:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(R:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(_:KoreId, A), .KorePatterns)),
+                  `kore'App`(G2:KoreSymbolId, `kore'Sorts`(B:KoreSort, `kore'Sorts`(R, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(_:KoreId, B), .KorePatterns)))
+    => `kore'ElemVar`(#token("VarIoExh", "KoreId"), R)
+    requires ioInjAt(Fa, G1) andBool ioInjAt(Fa, G2) andBool ioExhSorts(A, B, R) [priority(40)]
+  rule ioHole(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Qs:KorePatterns)) => ioHoleApp(F, Ss, ioHoleArgs(Fa, Ps, Qs))
+  rule ioHole(_, _, _) => noSplit [owise]
+  rule ioHoleApp(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => `kore'App`(F, Ss, Ps)
+  rule ioHoleApp(_, _, _) => noSplit [owise]
+  rule ioHoleArgs(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)) => ioHoleNext(Fa, P, Q, Ps, Qs)
+  rule ioHoleArgs(_, _, _) => noSplit [owise]
+  rule ioHoleNext(Fa, P:KorePattern, Q:KorePattern, Ps:KorePatterns, Qs:KorePatterns) => ioHoleCons(P, ioHoleArgs(Fa, Ps, Qs)) requires P ==K Q
+  rule ioHoleNext(Fa, P:KorePattern, Q:KorePattern, Ps:KorePatterns, Qs:KorePatterns) => ioHoleHere(ioHole(Fa, P, Q), P, Ps, Qs) [owise]
+  rule ioHoleHere(H:KorePattern, _, Ps:KorePatterns, Qs:KorePatterns) => `kore'Patterns`(H, Ps) requires Ps ==K Qs
+  rule ioHoleHere(_, _, _, _) => noSplit [owise]
+  rule ioHoleCons(P:KorePattern, Ps:KorePatterns) => `kore'Patterns`(P, Ps)
+  rule ioHoleCons(_, _) => noSplit [owise]
+  rule <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, unseen(ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condTake(condsOf(Sg), S, L, T, A))), Fs, FL) ... </k>
+    requires ioExhCut(cxFa(Cx), condsOf(Sg), L, T) [priority(40)]
+'''
+
 [[mutation]]
 id = "t356-make-rest-taken"
 misunderstanding = "kk:t356-list-off-range's reading rest is taken at makeList's point: K's text states no value of LIST.make at a negative length, each interpretation giving its own list or none, so the application stays, a residual of unknown definedness (evCollRest, kore.k section 12, collRestOf at makeBy; lane COLLRESID; before it, the hook ticket KK-WAVE0-S2-HOOK) (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-make-off-range (kore.k section 12, makeOut). native/controls/c1020-listoff-t356-make kills it by value (makeList(-1, k(0)): done of the empty set under the default; taken, the one final q(mk(-1, k(0)), nil, nil, k(0), 0), the residual held) (COLLRESID, krust 48414cea98 krun of a scratch kcompile carrying every LIST rest-taken edit; answer.ts --expect)"

@@ -2072,6 +2072,32 @@ The rule judges the row's own status, which in a flow that declares projections 
 
 **A waiver that rests on a waived expectation.** A waived program kills only as "A waived program's kill" says: where its baseline is off the waiver's `reaches` it kills nothing, and where it is at it, a mutant whose ends meet the ruling is a candidate fix, never a kill, so a case whose expectation the flow waives may not kill the mutant its run would distinguish, and the survival may be accepted for that reason alone. Where the waived program does kill the mutant (its baseline at the waiver's `reaches`, the mutant's ends off the ruling), the row is `killed`, and the mutation waiver lapses as for any kill: it accepts nothing, so drop it. Such a waiver must not outlive the expectation waiver it rests on: once the expectation is restored and the mutant still survives, the mutation waiver would otherwise stay `waived`, silently, though its ground is gone. So a mutation waiver may name those programs, `while_waived = ["<program>", ...]`, and on a `survived` row it stays `waived` only while every program it names still has a `[[waiver]] check = "expectation"` in the same flow (whatever its `reaches`), matched by program id as the expectation waiver writes it. Where one has none, the waiver has lapsed: the row's implied expectation does not hold (the survivor is listed in both `unaccounted` and `lapsed`), its `waiver` carries `lapse: {reason: "expectation-restored", programs}` naming each program without one, the stderr line says so, and `run` exits 1. Its author kills the mutant with the case now that it counts, or, if it still survives for another reason, waives it afresh with a new reason. A program id that names no program, a typo, has no expectation waiver either, so it lapses on the first run, loudly. The rule is stateless: it is read against the flow's own expectation waivers on every run, and recorded nowhere. Every other status is judged as without the key: a kill, or a proof, makes the waiver lapse as it always does, with no `lapse`. `ticket` is never read for it.
 
+#### Declared insertions
+
+A mutation may add sentences, declared in its row, where the misunderstanding it writes is no edit of an existing rule (a reading whose default adds no sentence, so there is no rule to flip):
+
+```toml
+[[mutation]]
+id = "add-doubles-left"
+misunderstanding = "addition doubles its left operand"
+
+  [[mutation.insert]]
+  file = "calc.k"            # optional when one source file declares the module
+  module = "CALC"            # written just before this module's `endmodule`
+  text = """
+  syntax Int ::= twice(Int) [function, symbol(twice)]
+  rule twice(I:Int) => I *Int 2
+  rule I1:Int + I2:Int => twice(I1) +Int I2 [priority(10)]
+"""
+```
+
+A mutation may have insertions and no `[[mutation.edit]]`, or both (rule edits only: insertions beside a grammar edit are `insertion-refused`).
+The structure check becomes: every sentence of the specification is untouched, replaced one-for-one or deleted, plus exactly the declared insertions, each new, with the program parser unchanged.
+The sentences of the edited load whose span lies in a declared text are the insertions; every other sentence must pair with the specification's as without insertions, so an extra sentence no insertion declares stays `structure-changed`.
+An insertion is `insertion-refused` in the syntax module or a module it imports, when it loads to no sentence or into another module, or when an inserted sentence carries a rule label or a unique id (write inserted rules unlabelled); an inserted sentence equal, up to positions, to one of the specification's or another inserted one, or a production declaring a `symbol` or `klabel` the specification declares, is `insertion-not-new`.
+Each inserted sentence is an `InsertSentence` of the mutation's patch, so the mutation's digest, its memo key and the list identity cover the insertions; a mutation without insertions keeps the identity it had before they existed (`tests/all/mutation_identity.rs`).
+An inserted function is read by the claim analysis as adding no value to any sort (kink-patch `fresh_function`), provided it is fresh and carries no claim: write inserted productions without `total` or `functional`, which no mutant backs (a claim the patch writes leaves the mutant `unknown`, `unsupported-claims`).
+
 #### A mutation pending on a ticket
 
 A mutant k-rust's consistency check cannot decide is `not-admitted` with reason `consistency-open`: two of its function's equations apply at one instance and the check neither shows that they agree there nor that they differ, so the mutant may have no model and no run of it would mean anything. The row has no answer, 3, whose meaning is "retry with more budget or another approach" ("Exit status"). Where the author knows that no retry helps until the check itself can decide such a pair, the mutation says so and names the work:
