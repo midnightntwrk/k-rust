@@ -1,0 +1,31 @@
+[]
+module C6702-CORPUSCTL-FINAL-AGAIN-AFTER-SPLIT
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblj{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblm{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblz{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblfin{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // p is a total function with one value at every argument and no equation
+  symbol Lblp{}(SortN{}) : SortB{} [function{}(), total{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblp{}(K0:SortN{}))) [functional{}()]
+  // go steps to a and to b; a steps to fin
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbla{}()) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblb{}()) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblfin{}()) []
+  // b steps to j, m and z; j and z step to fin
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lblj{}()) []
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lblm{}()) []
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lblz{}()) []
+  axiom{} \rewrites{SortS{}} (Lblj{}(), Lblfin{}()) []
+  axiom{} \rewrites{SortS{}} (Lblz{}(), Lblfin{}()) []
+  // m steps to c where p(3) = true, else to d
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblm{}(), \equals{SortB{}, SortS{}} (Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true"))), Lblc{}()) []
+  axiom{} \rewrites{SortS{}} (Lblm{}(), Lbld{}()) [priority{}("200")]
+endmodule []

@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1657; inside 930, outside 449, unjudged 278.
+# Programs: 1660; inside 933, outside 449, unjudged 278.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8805,6 +8805,18 @@ reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C67-D1-SET-ORDER#5: Lblr" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C67-D1-SET-ORDER#4: SortS{}, Lblgo, Lblr" },
 ]
+
+[[program]]
+id = "native/controls/c6700-corpusctl-drop-two-successors"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6701-corpusctl-drop-kept-then-dropped"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6702-corpusctl-final-again-after-split"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c68-d1-map-order"
