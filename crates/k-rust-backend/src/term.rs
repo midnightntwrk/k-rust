@@ -8542,8 +8542,12 @@ impl Term {
     }
 }
 
+/// The mixed member set the set-side tests of `matching::collections` share.
 #[cfg(test)]
-pub(crate) mod tests {
+pub(crate) use tests::apartness_members;
+
+#[cfg(test)]
+mod tests {
     use std::collections::BTreeMap;
 
     use super::*;

@@ -4637,10 +4637,10 @@ mod tests {
 
     /// A set side's tree answers from its summary as its elements do: on every selection of up
     /// to four members of a mix of reading-free literals and other terms
-    /// (`term::tests::apartness_members`), with and without a rest.
+    /// (`term::apartness_members`), with and without a rest.
     #[test]
     fn a_set_side_tree_may_repeat_as_its_elements_do() {
-        let members = crate::term::tests::apartness_members();
+        let members = crate::term::apartness_members();
         let concat = Name::from("concat");
         let rest = Term::int(7);
         let count = members.len();
