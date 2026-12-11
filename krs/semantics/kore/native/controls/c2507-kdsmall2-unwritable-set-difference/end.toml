@@ -21,13 +21,13 @@ start denotes it in every model: r and k are constructors, and el, cat and sdiff
 these arguments by their hooks, so the start is one element, r of the empty set. The start as written
 is therefore the end, exact, and no reading of any entry parts it.
 Why not unwritable. The text hooks no symbol SET.unit, so the empty set has no writing by a unit
-(kk:t34-collection-values [ruling.kore] (2); kk:t794-collection-sort-keys). But the end needs none:
-sdiff({1, 2}, {1, 2}) is a term of the text's own symbols, and it denotes that value. ../SCHEMA.md
-2.3's unwritable end states that no term of the text's symbols denotes the value reached, which is
-false here, so the earlier end unwritable(SortT{}, t503) was false.
+(kk:t34-collection-values [ruling.kore] (2); kk:t794-collection-sort-keys). That matters only to a
+run that steps to the value: here the run takes zero steps, so the state reached is the start's, and
+the start as written is the exact end (Q62 (a)). The earlier record, unwritable(SortT{}, t503), named
+the evaluated value rather than the held start.
 What this control tells. kore.k's answer here was written to be unwritable(SortT{}, t503), which is not
-the held start. The control is not owed, so no waiver stands; the difference is kore.k's to close
-(Q62 (a)'s fix, a later lane).
+the held start. The control is owed; FLOW.toml waives its expectation at that answer as N3 debt until
+kore.k answers the held start (Q62 (a)'s fix, a later lane).
 '''
 
 [[end]]
