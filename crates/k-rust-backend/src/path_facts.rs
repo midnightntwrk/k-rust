@@ -804,8 +804,10 @@ pub enum ReadingOutcome {
 /// `true`, and of `impliesBool` after `false`. Both readings evaluate the deciding operand, so
 /// they differ at an application only where the skipped operand is undefined; an evaluation
 /// notes the reading at every place where k-rust decides such an operand's definedness and does
-/// not find it defined (`note_short_circuit_reading`). The record's guarantee is stated in
-/// docs/compatibility.md, "Short-circuit readings".
+/// not find it defined (`note_short_circuit_reading`), and withdraws one that rests on deferred
+/// atoms alone once they are decided defined with no assumption ([`Self::rests_on`],
+/// [`establish_defined`]). The record's guarantee is stated in docs/compatibility.md,
+/// "Short-circuit readings".
 ///
 /// Two readings are one record when they agree on every field but `operand`, an example of the
 /// operand, so the record is bounded by the operators, heads and rules of the definition, not by
@@ -836,6 +838,15 @@ pub struct ShortCircuitReading {
     /// of its walk that the path does not state. `None` for an `undefined` reading, and where
     /// the open condition is no definedness atom. An example: not part of the record's identity.
     pub open_atom: Option<Term>,
+    /// The subjects of the deferred `Defined` atoms that alone made an `undecided` reading of a
+    /// strict connective's operand: every condition the operand's result conjoins, where each is
+    /// such an atom; `None` where the reading rests on anything else (a `\ceil`, another
+    /// condition, a partial application left as written, an undefined operand). Such a reading is
+    /// withdrawn from the run record once each of these atoms is decided `\top` with no
+    /// assumption ([`establish_defined`]): the operand is then defined, so the connective's value
+    /// does not depend on whether a reading skips it. An example, as `open_atom` is: not part of
+    /// the record's identity.
+    pub rests_on: Option<Arc<[Term]>>,
     /// The rewrite rule whose work used the definedness: its attempt or its successor's
     /// normalization ([`observed_by`]), and, for an evaluation a memo served, the rule whose work
     /// it was served to ([`replay`]). `None` for work outside every rule's scope (an initial
@@ -1035,6 +1046,13 @@ struct State {
     sequence: u64,
     /// Each distinct fact noted, with the sequence number of its latest note.
     stamps: Vec<(PathFact, u64)>,
+    /// The subjects of deferred `Defined` atoms decided `\top` with no assumption
+    /// ([`establish_defined`]), cleared once nothing is open, so that no later run, perhaps of
+    /// another definition, reads them.
+    established: Vec<Term>,
+    /// What each short-circuit reading the open record received rests on ([`Support`]), one
+    /// entry per reading as the record counts readings (every field but the examples).
+    supports: Vec<(ShortCircuitReading, Support)>,
     /// The index in `stamps` of the fact noted last, tried before the scan: work notes one
     /// reading many times in a row. Never stale in effect: `stamps` holds each fact once, so
     /// the entry there, if equal to the fact noted, is that fact's entry, whatever was cleared
@@ -1080,6 +1098,17 @@ impl State {
     /// run, which only the run record receives, so that the caller can report the stray note once
     /// the state is no longer borrowed.
     fn note(&mut self, fact: PathFact) -> Option<PathFact> {
+        // A reading resting only on atoms already decided `\top` with no assumption is no
+        // reading: the operand is defined wherever the note was made (a memo replaying it
+        // included).
+        if let PathFact::ShortCircuitReading(reading) = &fact
+            && reading
+                .rests_on
+                .as_deref()
+                .is_some_and(|atoms| atoms.iter().all(|atom| self.established.contains(atom)))
+        {
+            return None;
+        }
         self.sequence += 1;
         let sequence = self.sequence;
         let last = self.last_stamped;
@@ -1112,6 +1141,11 @@ impl State {
         if self.aside || (self.suspended && fact.suspends()) {
             return None;
         }
+        if let PathFact::ShortCircuitReading(reading) = &fact
+            && self.run.is_some()
+        {
+            self.support(reading);
+        }
         let on_paths = fact.on_paths();
         let stray = (on_paths && self.run.is_some() && self.sinks.is_empty()).then(|| fact.clone());
         // The run's last fact first: a fact noted again right after itself needs no scan.
@@ -1125,6 +1159,61 @@ impl State {
             sink.facts.shared.insert(fact);
         }
         stray
+    }
+
+    /// Record what `reading`, noted to the open record, rests on: its atoms where it rests on
+    /// deferred atoms alone, so that it is withdrawn once all of them are decided (and every
+    /// other note of the same reading's too), and pinned otherwise, never to be withdrawn.
+    fn support(&mut self, reading: &ShortCircuitReading) {
+        let index = match self.supports.iter().position(|(kept, _)| kept == reading) {
+            Some(index) => index,
+            None => {
+                self.supports
+                    .push((reading.clone(), Support::Atoms(Vec::new())));
+                self.supports.len() - 1
+            }
+        };
+        let support = &mut self.supports[index].1;
+        match (&mut *support, &reading.rests_on) {
+            (Support::Pinned, _) => {}
+            (Support::Atoms(_), None) => *support = Support::Pinned,
+            (Support::Atoms(sets), Some(atoms)) => {
+                if !sets.contains(atoms) {
+                    sets.push(atoms.clone());
+                }
+            }
+        }
+    }
+
+    /// Record that `subject`'s deferred atom was decided `\top` with no assumption, and withdraw
+    /// from the open record every reading whose every note rests on atoms so decided.
+    fn establish(&mut self, subject: &Term) {
+        if self.established.contains(subject) {
+            return;
+        }
+        self.established.push(subject.clone());
+        let established = &self.established;
+        let mut withdrawn = Vec::new();
+        self.supports.retain(|(reading, support)| match support {
+            Support::Atoms(sets)
+                if !sets.is_empty()
+                    && sets
+                        .iter()
+                        .all(|atoms| atoms.iter().all(|atom| established.contains(atom))) =>
+            {
+                withdrawn.push(reading.clone());
+                false
+            }
+            _ => true,
+        });
+        if let Some(run) = &mut self.run
+            && !withdrawn.is_empty()
+        {
+            run.retain(|fact| {
+                !matches!(fact, PathFact::ShortCircuitReading(reading)
+                    if withdrawn.contains(reading))
+            });
+        }
     }
 
     fn close(&mut self) -> Sink {
@@ -1175,7 +1264,12 @@ thread_local! {
 fn with_state<T>(action: impl FnOnce(&mut State) -> T) -> T {
     STATE.with_borrow_mut(|state| {
         let result = action(state);
-        OPEN.set(state.is_open());
+        let open = state.is_open();
+        if !open {
+            state.established.clear();
+            state.supports.clear();
+        }
+        OPEN.set(open);
         result
     })
 }
@@ -1487,6 +1581,37 @@ pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, 
     });
 }
 
+/// What the short-circuit readings the open record received under one identity rest on
+/// ([`State::support`]).
+#[derive(Debug)]
+enum Support {
+    /// Some note rested on something other than deferred atoms: the reading stays.
+    Pinned,
+    /// Every note rested on deferred atoms alone: one set of subjects per distinct note.
+    Atoms(Vec<Arc<[Term]>>),
+}
+
+/// Record that the deferred atom `Defined(subject)` was decided `\top` with no assumption (by
+/// steps that read no path condition and no known fact), so that `subject` is defined on every
+/// path and under every valuation of the run, and withdraw from the open run record every
+/// short-circuit reading that rests on such atoms alone ([`ShortCircuitReading::rests_on`]):
+/// once the operand is shown defined, the connective's value is the same whether a reading
+/// skips it or not. A reading noted again later on such atoms alone is not recorded. A reading
+/// also noted on anything else, or on an atom left open or refuted, stays. Only the record still
+/// open is changed: what a closed record or a mark already handed on keeps it.
+pub(crate) fn establish_defined(subject: &Term) {
+    if !OPEN.get() {
+        return;
+    }
+    with_state(|state| state.establish(subject));
+}
+
+/// Whether the deferred atom `Defined(subject)` was decided `\top` with no assumption in the
+/// work still open ([`establish_defined`]).
+pub(crate) fn is_established(subject: &Term) -> bool {
+    OPEN.get() && STATE.with_borrow(|state| state.established.contains(subject))
+}
+
 /// Note that an evaluation used the strict definedness of `operand`, an operand of an
 /// application of `operator` (`None` for a deferred atom's subject) that a short-circuiting
 /// reading skips, and found it `outcome` ([`ShortCircuitReading`]): observed by the innermost
@@ -1506,6 +1631,8 @@ pub(crate) fn note_short_circuit_reading(
 pub(crate) struct ReadingSite {
     pub(crate) written: Option<Term>,
     pub(crate) open_atom: Option<Term>,
+    /// [`ShortCircuitReading::rests_on`].
+    pub(crate) rests_on: Option<Vec<Term>>,
 }
 
 /// [`note_short_circuit_reading`] with its [`ReadingSite`].
@@ -1518,7 +1645,11 @@ pub(crate) fn note_short_circuit_reading_at(
     if !OPEN.get() {
         return;
     }
-    let ReadingSite { written, open_atom } = site;
+    let ReadingSite {
+        written,
+        open_atom,
+        rests_on,
+    } = site;
     let written = written.filter(|written| written != operand);
     let head = match operand.kind() {
         crate::term::TermKind::Application { symbol, .. } => Some(symbol.name.clone()),
@@ -1533,6 +1664,7 @@ pub(crate) fn note_short_circuit_reading_at(
             operand: operand.clone(),
             written,
             open_atom,
+            rests_on: rests_on.map(Arc::from),
             rule,
             observed_in: ObservedIn::Run,
         },
@@ -1811,8 +1943,9 @@ pub(crate) fn run_left_hook_unsupported(load: &[PathFact]) -> bool {
 
 /// The facts the open run record holds ([`run`]): every distinct fact the run noted so far
 /// outside a suspension, in first-observed order, as `run` would return them had the run ended
-/// now; empty where no record is open. The record only grows, each fact appended once when it is
-/// first noted, so what this returns is the first entries of what `run` returns.
+/// now; empty where no record is open. The record grows, each fact appended once when it is
+/// first noted, so what this returns is the first entries of what `run` returns, except a
+/// short-circuit reading withdrawn later ([`establish_defined`]), which this may still list.
 pub(crate) fn run_so_far() -> Vec<PathFact> {
     STATE.with_borrow(|state| state.run.clone().unwrap_or_default())
 }
