@@ -295,6 +295,20 @@ program = "native/controls/c6803-acread-t31-ediv-min-lemmas-ac/kore-k.toml"
 same_theory_as = "native/controls/c4608-hookkept-t31-ediv-min-lemmas/kore-k.toml"
 relation = "reorder"
 
+# Lanes T493PROBE and ACREAD2's twins (METAGATE-LAND): each text is its twin's with the two operands
+# of one anywhere sentence's conclusion \and swapped. Read through k-rust-napi: the twins' sentences
+# are koreSentencesEqual one by one but that one, which, printed by printKoreSentence, differs only
+# in that order; their starts are one file's bytes.
+[[same_theory]]
+program = "native/controls/c6900-t493probe-anywhere-equation-second/kore-k.toml"
+same_theory_as = "native/controls/c6901-t493probe-anywhere-equation-first/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c6903-acread2-t493-premise-equation-second/kore-k.toml"
+same_theory_as = "native/controls/c6902-acread2-t493-premise-equation-first/kore-k.toml"
+relation = "reorder"
+
 
 # A start that is no valid pattern (t463's document) is refused by kore.k since L2, and a request
 # that names no module of a valid text (t462, c82) since INTEG-E, so both waivers are gone.
