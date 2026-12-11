@@ -8438,11 +8438,11 @@ module KORE-NATIVE
   rule <k> ngChecked(true, S:KoreSort, P:KorePattern) => groundChecked(true, S, P) </k>
   rule <k> ngChecked(false, _, P:KorePattern) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
        <answer> _ => unsupported(gateTicket(rhsGate(Sy, At, P, false))) </answer>
-  // A ground start reads the text's context (ctxOf, convCtx, freePremCx, cplCx), then modelOf: the rules
+  // A ground start reads the text's context (ctxOf, convCtx, freePremCx, cplCx, stepTermsCx), then modelOf: the rules
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -10164,14 +10164,32 @@ module KORE-NATIVE
   rule cplGroups(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
     => cplGroupOf(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F) cplGroups(facts(Fu, Di, In, At, Sy), L)
   rule cplGroups(Fa, ListItem(_) L) => cplGroups(Fa, L) [owise]
-  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false))
-    => ListItem(SetItem(R) |Set listSet(sortList(As)))
+  // The declaration's keyword and sort parameters are no condition of the group (LATENT5B, K185): the
+  // two facts are what make F an injection, and both are asked below whatever the declaration says
+  // (a hooked-symbol sentence carrying constructor{}() and functional{}() has them by
+  // kk:t396-ctor-attribute-alone's and kk:t397-functional-attribute-alone's defaults, the keyword
+  // stating no fact and removing none). A sort-parametric F gives one symbol per instance, each with
+  // the declaration's attributes (t396 (4)); at a sort written with a sort variable the instance may
+  // be any sort, so that place of the group is everySort (collArgsList, as for a collection's element
+  // written with a variable), and injCouple joins a group holding everySort wherever the set holds a
+  // sort: w{X} : X -> W injects every sort's carrier into W's
+  // (native/controls/c5972-latent5b-couple-parametric-bound-decides; the hooked-symbol keyword,
+  // native/controls/c5973-latent5b-couple-hooked-bound-decides). Alternatives (MUTATIONS.toml):
+  // latent5b-couple-symbol-keyword-only, the group formed only at a symbol-keyword declaration, and
+  // latent5b-couple-every-sort-dropped, a group holding everySort joined only where it shares a sort
+  // with the set, each as before LATENT5B.
+  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))
+    => ListItem(collArgsList(sortList(As) ListItem(R)))
     requires As =/=K .KoreSorts andThenBool notBool F in Fu andThenBool notBool F in In
              andThenBool oneWayWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
              andThenBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
   rule cplGroupOf(_, _, _) => .List [owise]
   rule injCouple(.List, _) => .Set
-  rule injCouple(ListItem(G:Set) Gs, Ss) => #if intersectSet(G, Ss) =/=K .Set #then G #else .Set #fi |Set injCouple(Gs, Ss)
+  rule injCouple(ListItem(G:Set) Gs, Ss) => #if intersectSet(G, Ss) =/=K .Set orBool injEvery(G, Ss) #then G #else .Set #fi |Set injCouple(Gs, Ss)
+  // A group holding everySort (a sort-parametric symbol's place written with a sort variable) meets
+  // every non-empty set, as coupleOne's collection does.
+  syntax Bool ::= injEvery(Set, Set) [function, total, symbol(injEvery)]
+  rule [latent5b-couple-every-sort]: injEvery(G, Ss) => everySort() in G andBool Ss =/=K .Set
   rule injCouple(ListItem(_) Gs, Ss) => injCouple(Gs, Ss) [owise]
   // The collection sorts: each name with attributes (attrIds: every sort and symbol the scope
   // declares) that a collection hook names (njCollHooked, the hooks njCollHook lists).
@@ -10777,9 +10795,65 @@ module KORE-NATIVE
   // asked for the same cut until P3CUT4 (COLAND3).
   rule [t423-condnf-nojunk-generated]: njKeep(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) Us, As:List, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
     => njKeep(Us, As, facts(Fu, Di, In, At, Sy), rel(Fs, Ss))
-    requires njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
-             andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
-             andBool njReadsAt(Fu, At, Sy, P, As)
+    requires (njAt(P) andBool elemMeets(I, Fs, Ss) andBool intersectSet(njSortOf(P), Ss) =/=K .Set
+              andBool njBase(facts(Fu, Di, In, At, Sy), P) andBool njOnlyGens(facts(Fu, Di, In, At, Sy), P)
+              andBool njReadsAt(Fu, At, Sy, P, As))
+             andThenBool njGrounded(facts(Fu, Di, In, At, Sy), P, As, rel(Fs, Ss))
+  // The base above shows that S keeps an element where S's carrier alone is cut: its argument sorts
+  // keep M's carriers, non-empty (kk:t192-sort-no-constructor (1)). The gate sets aside every no-junk
+  // sentence this rule and the next one pass, so the carriers are cut together (the substructure the
+  // uncut carriers generate under the generators), and a base whose argument sort another set-aside
+  // cuts may build nothing there (LATENT5B, K178 (1)): with \or{A}(\exists Y:B. f(Y), \bottom) and
+  // \or{B}(\exists X:A. g(X), \bottom) each base takes the other's sort, the joint cut empties both,
+  // and the two sentences together decide what neither decides alone (t710 (2), (5): each states the
+  // one-step property, and together they leave A and B only infinite descending chains;
+  // native/controls/c5970-latent5b-nojunk-joint-cut-decides, where d falling by 2 along a chain
+  // decides c = k). So S must be grounded (njGround): a sort of a no-junk sentence of the List that
+  // meets the closure, has a base, and whose base's argument sorts are each uncut or grounded, the
+  // least fixed point from the uncut sorts. A sort is uncut where no unread no-junk sentence of the
+  // List that meets the closure is written at it with S plain (finPlainSort, which both set-aside
+  // rules ask; a no-junk sentence apart from the closure is set aside by
+  // [t423-condnf-nojunk-apart], whose argument keeps that sort's carrier a model's, non-empty). A
+  // set-aside of the next rule has a base at hooked sorts alone (njMcFixed), never cut, so its sort
+  // is grounded wherever it is cut. A grounded sort has an element in the joint cut: its base's value
+  // at elements of uncut or earlier grounded sorts is a generator's value, which the cut keeps. The
+  // test over-approximates the cut (every such sentence taken as set aside), so it may keep a sentence
+  // that could be set aside, never the converse. Alternative (MUTATIONS.toml
+  // latent5b-nojunk-base-grounded-dropped): any base, as before LATENT5B.
+  syntax Bool ::= njGrounded(Facts, KorePattern, List, Rel)     [function, total, symbol(njGrounded)]   // facts, the sentence, the gate's List, the closure
+                | njBaseG(Facts, KoreSort, KorePatterns, Set, Set) [function, total, symbol(njBaseG)]   // .., S, the disjuncts, the cut sorts, the grounded ones
+                | njArgsG(KorePattern, Set, Set)                [function, total, symbol(njArgsG)]       // a disjunct, ..
+                | njArgsGAll(KorePatterns, Set, Set)            [function, total, symbol(njArgsGAll)]
+  syntax Set ::= njCutSorts(List, Map, Set, Set)                [function, total, symbol(njCutSorts)]    // the List, attributes, the closure's symbols, its sorts
+               | njCutOf(Map, Set)                              [function, total, symbol(njCutOf)]
+               | njGround(Facts, List, Set, Set)                [function, total, symbol(njGround)]      // facts, the List, the cut sorts, the grounded ones
+               | njGroundNext(Facts, List, Set, Set, Set)       [function, total, symbol(njGroundNext)]
+               | njGroundStep(Facts, List, Set, Set)            [function, total, symbol(njGroundStep)]
+  rule [latent5b-nojunk-base-grounded]: njGrounded(facts(Fu, Di, In, At, Sy), P:KorePattern, As:List, rel(Fs, Ss))
+    => njSortOf(P) <=Set njGround(facts(Fu, Di, In, At, Sy), As, njCutSorts(As, At, Fs, Ss), .Set)
+  rule njGrounded(_, _, _, _) => false [owise]   // not reached: the caller passes facts and a rel
+  rule njCutSorts(.List, _, _, _) => .Set
+  rule njCutSorts(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, At, Fs, Ss)
+    => #if njAt(P) andThenBool elemMeets(I, Fs, Ss) #then njCutOf(At, njSortOf(P)) #else .Set #fi |Set njCutSorts(L, At, Fs, Ss)
+  rule njCutSorts(ListItem(_) L, At, Fs, Ss) => njCutSorts(L, At, Fs, Ss) [owise]
+  rule njCutOf(At, SetItem(S:KoreSort)) => #if finPlainSort(At, S) #then SetItem(S) #else .Set #fi
+  rule njCutOf(_, _) => .Set [owise]
+  rule njGround(Fa, As, C, G) => njGroundNext(Fa, As, C, G, G |Set njGroundStep(Fa, As, C, G))
+  rule njGroundNext(Fa, As, C, G, G2) => #if G2 <=Set G #then G #else njGround(Fa, As, C, G2) #fi
+  rule njGroundStep(_, .List, _, _) => .Set
+  rule njGroundStep(Fa, ListItem(unreadSen(_, \or { S:KoreSort } ( Ds:KorePatterns ), _, _)) L, C, G)
+    => #if S in C andThenBool notBool S in G andThenBool njBaseG(Fa, S, Ds, C, G) #then SetItem(S) #else .Set #fi |Set njGroundStep(Fa, L, C, G)
+  rule njGroundStep(Fa, ListItem(_) L, C, G) => njGroundStep(Fa, L, C, G) [owise]
+  rule njBaseG(_, _, .KorePatterns, _, _) => false
+  rule njBaseG(Fa, S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns), C, G)
+    => (njBaseOne(Fa, S, D) andThenBool njArgsG(D, C, G)) orBool njBaseG(Fa, S, Ds, C, G)
+  rule njBaseG(_, _, _, _, _) => false [owise]
+  rule njArgsG(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern ), C, G) => njArgsG(D, C, G)
+  rule njArgsG(`kore'App`(_:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), C, G) => njArgsGAll(Xs, C, G)
+  rule njArgsG(_, _, _) => false [owise]
+  rule njArgsGAll(.KorePatterns, _, _) => true
+  rule njArgsGAll(`kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns), C, G) => (notBool T in C orBool T in G) andBool njArgsGAll(Xs, C, G)
+  rule njArgsGAll(_, _, _) => false [owise]
   syntax Set ::= njSortOf(KorePattern) [function, total, symbol(njSortOf)]
   rule njSortOf(\or { S:KoreSort } ( _:KorePatterns )) => SetItem(S)
   rule njSortOf(_) => .Set [owise]
@@ -10830,8 +10904,9 @@ module KORE-NATIVE
   // under the text's symbols): every element of S there is a generator's value or a member of a
   // collection whose items came before it, so a generator's value, and S's part is not empty
   // whatever else is cut. That every other cut sort keeps an element there is the other rules'
-  // bases' to show (a base of the rule above may take a sort another sentence cuts); this rule
-  // does not show it. At c5770 S's own no-junk sentence \or{S}(\exists X0. t(X0), u, \bottom) is
+  // bases' to show: the rule above asks its sort to be grounded over the sentences that may be cut
+  // together ([latent5b-nojunk-base-grounded]), where this rule's sort counts as grounded by its
+  // fixed base. At c5770 S's own no-junk sentence \or{S}(\exists X0. t(X0), u, \bottom) is
   // set aside by the rule above with the nullary base u, and the joint cut keeps it: S's carrier
   // becomes t(C) and u.
   // The rule takes only the sentences the rule above does not (its three tests read again, the
@@ -10866,6 +10941,7 @@ module KORE-NATIVE
        andBool njMcBelow(Fu, S, njGens(Ds), pairLows(writtenPairs(At), .Set), injSymsIn(At, symIds(At)))
        andBool njMcNoOther(At, Sy, S, njGens(Ds), symIds(At))
        andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+       andBool njStepInjFree(At, Sy, S, njGens(Ds))
   rule njMcClosed(_, _) => false [owise]
   rule njMcBase(_, _, .KorePatterns) => false
   rule njMcBase(facts(Fu, Di, In, At, Sy), S:KoreSort, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
@@ -11293,7 +11369,37 @@ module KORE-NATIVE
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
     => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
        andBool njCollClosed(Fu, At, Sy, S, symIds(At))
+       andBool njStepInjFree(At, Sy, S, njGens(Ds))
   rule njOnlyGens(_, _) => false [owise]
+  // No injection into S at the steps (LATENT5B, K178 (2)). njNoOther passes every symbol carrying
+  // sortInjection{}(): its declared result is a parameter, and an injected element is left to the
+  // written subsort relation (sortHasBelow here, njMcBelow at the next rule). That relation is only
+  // the written pairs closed (kk:t399-inj-coherence-convention [ruling.kore] (3), (4): the convention
+  // adds nothing off the chains), and inj{X, S} applied where X is not below S is a symbol at S all the
+  // same, whose value at x need not be a generator's: cut S's carrier to C and its value changes, and
+  // with it the value of every term that applies it. The read sentences are walked for such an
+  // application already (njInjIntoA, njMcInjInto), and an unread sentence that applies it is written
+  // at S, a sort of the closure, so it bears by itself; the start and the rewrite axioms' sides are
+  // neither, and they are what the split's terms are built from (native/controls/
+  // c5971-latent5b-nojunk-inj-unwritten-decides: the start t(inj{X, S}(x0)) beside \or{S}(a, \bottom),
+  // where inj's functional{}() makes inj{X, S}(x0) one element of S, so a, and the end {u}). So the
+  // start and every rewrite axiom's two sides (stepTermsIn, kept by stepTermsCx once per run) must
+  // apply no symbol whose declared result is a parameter at an instance that is or may be S, unless
+  // the sentence lists that instance as a generator (njMcInjInto's walk). Alternative (MUTATIONS.toml
+  // latent5b-nojunk-inj-off-relation-dropped): the step terms not walked, as before LATENT5B.
+  syntax Bool ::= njStepInjFree(Map, Map, KoreSort, Set) [function, total, symbol(njStepInjFree)]   // attributes, symbols, S, the generators
+  rule [latent5b-nojunk-inj-off-relation]: njStepInjFree(At, Sy, S:KoreSort, Gs:Set) => notBool njMcInjAll(Sy, S, Gs, stepTermsIn(At))
+  syntax KItem ::= "stepTermsKey" [symbol(stepTermsKey)]
+  syntax Ctx ::= stepTermsCx(Ctx, List, KorePattern) [function, total, symbol(stepTermsCx)]   // the context, the axioms of the scope (Held items), the start
+  syntax List ::= stepTermsOf(List) [function, total, symbol(stepTermsOf)]
+                | stepTermsIn(Map)  [function, total, symbol(stepTermsIn)]
+  rule stepTermsCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us), Hs, P:KorePattern)
+    => ectx(facts(Fu, Di, In, At:Map [ stepTermsKey <- ListItem(P) stepTermsOf(Hs) ], Sy), E, Q, U, Us)
+  rule stepTermsCx(Cx, _, _) => Cx [owise]
+  rule stepTermsOf(.List) => .List
+  rule stepTermsOf(ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) Hs) => ListItem(L) ListItem(R) stepTermsOf(Hs)
+  rule stepTermsOf(ListItem(_) Hs) => stepTermsOf(Hs) [owise]
+  rule stepTermsIn(At) => listOr(At:Map [ stepTermsKey ] orDefault .List, .List)   // .List at no entry
   // The collections over S stay closed (LISTHOLE, from WJLIST2's finding, 2026-12-03). The set-aside
   // argument restricts S's carrier to C, the generators' image, and keeps "every sentence not at S"
   // because every other carrier is kept. That holds of a plain sort, whose carrier no other sort's

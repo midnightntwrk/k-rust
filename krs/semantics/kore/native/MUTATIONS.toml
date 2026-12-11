@@ -1348,10 +1348,42 @@ id = "sentclass-attr-injection-uncoupled"
 misunderstanding = "the split gate's closure (rule t423-condnf-closure, kore.k section 5b) is taken to grow only through sentences and collection sorts, as if a symbol whose one way and one value are held by its attributes alone (kk:t396-ctor-attribute-alone's constructors-unless-equated, kk:t400-ctor-functional's one-value) left its argument sorts' carriers free of its result sort's. Such a symbol injects its arguments' carriers into its result's in every model of the text under those defaults, so a sentence at the result sort can decide whether two arguments are one element, with no sentence applying the symbol. The edit makes rule sentclass-attr-injection-couples list no group: kore.k before SENTCLASS. native/controls/c5960-sentclass-attr-inj-bound-decides tells it apart: w : E -> W carries constructor{}() alone and \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket (W in the closure through E, the sentence at W bearing), and the mutant splits on whether st(b) meets st(a) and answers the conditioned list of two finals, measured at main 65e2bd504e (kink-flow --baselines-only, does-not-hold against the control's document): a value the document refutes (KILLDOC: c5960 is a ruled ticket-value program)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false))
-    => ListItem(SetItem(R) |Set listSet(sortList(As)))'''
-  replace = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, As:KoreSorts, _:KoreSort, false))
+  find = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))
+    => ListItem(collArgsList(sortList(As) ListItem(R)))'''
+  replace = '''  rule [sentclass-attr-injection-couples]: cplGroupOf(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(_:KoreSortVars, As:KoreSorts, _:KoreSort, _:Bool))
     => .List'''
+
+[[mutation]]
+id = "latent5b-couple-symbol-keyword-only"
+misunderstanding = "a symbol's coupling group (rule sentclass-attr-injection-couples, kore.k section 5b) is taken to need the symbol keyword, as if a declaration written with hooked-symbol lost the one way and one value its attributes state. The keyword states no fact and removes none: hooked-symbol w : E -> W carrying constructor{}() and functional{}() has kk:t396-ctor-attribute-alone's one way and kk:t397-functional-attribute-alone's one value under their defaults, so w injects E's carrier into W's. The edit asks the declaration's flag to be false (the symbol keyword), kore.k before LATENT5B. native/controls/c5973-latent5b-couple-hooked-bound-decides tells it apart: \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket (W in the closure through E, the sentence at W bearing), and the mutant sets the sentence at W aside, splits on whether st(b) meets st(a) and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes (c5973 is a ruled ticket-value program)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, _:Bool))"
+  replace = "sym(_:KoreSortVars, As:KoreSorts, R:KoreSort, false))"
+
+[[mutation]]
+id = "latent5b-couple-every-sort-dropped"
+misunderstanding = "a coupling group holding everySort (a sort-parametric symbol's place written with a sort variable, rule sentclass-attr-injection-couples, kore.k section 5b) is taken to join the gate's closure only where it shares a named sort with it, as if w{X} : X -> W coupled W with no sort the closure names. One symbol per instance carries the declaration's attributes (kk:t396-ctor-attribute-alone (4)), so w{E} is one way and one valued under t396's and kk:t400-ctor-functional's defaults at every sort E, and injects E's carrier into W's. The edit makes injEvery false (rule latent5b-couple-every-sort), so such a group joins only through W, kore.k's reading where the parametric group was formed but intersected alone. native/controls/c5972-latent5b-couple-parametric-bound-decides tells it apart: \\forall X Y:W. X = Y bounds W, so a = b at E and the argued end is {done}; kore.k keeps the ticket, and the mutant leaves W out of the closure {T, E}, sets the sentence at W aside, and answers the conditioned list of two finals (as main fbeb2af8c8's kore.k does, kink-flow --baselines-only, does-not-hold): a value the document refutes (c5972 is a ruled ticket-value program)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "injEvery(G, Ss) => everySort() in G andBool Ss =/=K .Set"
+  replace = "injEvery(G, Ss) => false andBool everySort() in G andBool Ss =/=K .Set"
+
+[[mutation]]
+id = "latent5b-nojunk-base-grounded-dropped"
+misunderstanding = "a no-junk sentence's base (rule t423-condnf-nojunk-generated, kore.k section 5b) is taken to keep its sort non-empty whatever other set-asides cut, as if the gate set aside one sentence at a time. The gate sets aside every sentence the rule passes, the carriers are cut together, and a base whose argument sort another set-aside cuts may build nothing: with \\or{A}(\\exists Y:B. f(Y), \\bottom) and \\or{B}(\\exists X:A. g(X), \\bottom) the two sentences together state (kk:t710-ctor-terms-finite (2), (5)) that A and B hold only infinite descending chains, which neither states alone. The edit makes rule latent5b-nojunk-base-grounded hold of every sentence, kore.k before LATENT5B. native/controls/c5970-latent5b-nojunk-joint-cut-decides tells it apart: d falls by 2 along every chain, so the sentence asking d >= 0 where c and k are apart decides c = k, and the argued end is {u}; kore.k keeps the ticket (neither sentence grounded, both bearing), and the mutant sets both aside, splits on whether t(c) meets t(k), and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes (c5970 is a ruled ticket-value program)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> njSortOf(P) <=Set njGround("
+  replace = "=> njSortOf(P) <=Set njSortOf(P) |Set njGround("
+
+[[mutation]]
+id = "latent5b-nojunk-inj-off-relation-dropped"
+misunderstanding = "the no-junk set-asides (rules t423-condnf-nojunk-generated and t451-nojunk-member-closed, kore.k section 5b) are taken to see every injection into S that could build an element no generator builds by walking the read sentences alone, as if the start and the rewrite axioms applied no symbol at S. inj{X, S} applied off the written subsort relation (kk:t399-inj-coherence-convention [ruling.kore] (3), (4): the convention adds nothing off the chains) is a symbol at S whose value need not be a generator's, so the cut of S's carrier to the generators' image changes the value of every term that applies it. The edit makes rule latent5b-nojunk-inj-off-relation hold whatever the start and the rewrite axioms apply, kore.k before LATENT5B. native/controls/c5971-latent5b-nojunk-inj-unwritten-decides tells it apart: inj's functional{}() makes inj{X, S}(x0) one element of S, which \\or{S}(a, \\bottom) makes a, so the start t(inj{X, S}(x0)) steps to u and the argued end is {u}; kore.k keeps the ticket, and the mutant sets S's sentence aside, splits on whether the start meets t(a), and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> notBool njMcInjAll(Sy, S, Gs, stepTermsIn(At))"
+  replace = "=> true orBool njMcInjAll(Sy, S, Gs, stepTermsIn(At))"
 
 # t423-condnf-nojunk-base-dropped is retired (P3CUT4, 2026-12-10). Its edit dropped one of the three tests rule
 # [t423-condnf-nojunk-apart] asked beside elemMeets (njBase, njOnlyGens, njReadsAt) before it set

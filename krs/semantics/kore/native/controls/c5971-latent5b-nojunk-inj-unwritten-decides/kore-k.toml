@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5971-latent5b-nojunk-inj-unwritten-decides.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Plain sorts S, X and Q; a : S, x0 : X, t : S -> Q and u : Q, with no attribute, each with its
+#   written one-value sentence; t one-way and t-terms apart from u, by written sentences; inj{From, To} :
+#   From -> To declared with sortInjection{}() and functional{}(); no subsort{X, S}() attribute; the
+#   no-junk sentence \or{S}(a, \bottom{S}()); the rewrite axiom t(a) => u at Q. The start is
+#   t(inj{X, S}(x0)).
+#   The theory under the decided defaults. inj carries functional{}(), so each of its terms has exactly one
+#   value at every argument (kk:t397-functional-attribute-alone's default functional-axiom), at the instance
+#   inj{X, S} too: inj{X, S}(x0) is one element of S. The convention of kk:t399-inj-coherence-convention
+#   adds nothing at a pair off the written subsort relation ([ruling.kore] (3), (4)), so nothing else is
+#   stated of it. S's written no-junk sentence states that every element of S is a
+#   (kk:t710-ctor-terms-finite (2), (5)), and a is one element, so S has exactly one element, and
+#   inj{X, S}(x0) is a. The start is t(a), the rewrite axiom applies (kk:t02-step-successors), and u is
+#   final, apart from every t-term. A model: S = {a}, X = {x0}, Q = {t(a), u}. The default end is {u}.
+#   The strict end. Without t397's functional-axiom inj{X, S}(x0) may denote no element: then the start
+#   denotes nothing and the end is {} (kk:t07-undefined-initial-term); the end differs between the readings,
+#   so the strict end is open on t397, and on kk:t400-ctor-functional, whose at-least-one reading leaves u
+#   two elements.
+#   Why it is a LATENT5B control. Rule [t423-condnf-nojunk-generated] as kore.k at main fbeb2af8c8 writes
+#   it sets S's no-junk sentence aside by cutting S's carrier to the generators' image, {a}, in a model of
+#   the other sentences. Its test that every symbol at S is a generator (njNoOther) passes every symbol
+#   carrying sortInjection{}(), and its walk for injections into S reads the read sentences only. Here
+#   the start applies inj{X, S}, whose value need not lie in that image: the cut changes the start's value,
+#   and the no-junk sentence is what decides the fact. kore.k at main fbeb2af8c8 sets it aside, splits on
+#   whether t(inj{X, S}(x0)) meets t(a), and answers the conditioned list of two finals, a value the
+#   text's models refute (kink-flow --baselines-only, does-not-hold). With an injection at a pair off the
+#   written subsort relation's closure counted as a symbol at S that is no generator, unless the sentence
+#   lists that instance (rule [latent5b-nojunk-inj-off-relation]), the sentence bears and kore.k keeps the
+#   ticket. The boundary checker judges this text unjudged (no-junk-unstated at X), so the document
+#   records the end alone and the ticket does not meet it: the control tells the value apart, and the
+#   ticket is the gate's, not the end.
+
+[inputs]
+DEF = { "$file" = "c5971-latent5b-nojunk-inj-unwritten-decides.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5971-LATENT5B-NOJUNK-INJ-UNWRITTEN-DECIDES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblu\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
