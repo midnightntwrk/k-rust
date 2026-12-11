@@ -43,6 +43,7 @@
 #   decision.
 #   The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 #   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+#   Naming alone parts nothing (RECFIX, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; the twin of c1331, BLINDCMP b015), superseding the open strict end above: kk:t442-float-nonpositive-format-field's readings at mv(53, -1) only give or withhold its value (no-value none, some-value some, rest and the zero-field readings some-or-none); mv carries no total{}() and no one-value sentence of it is written, so the none reading leaves the text a model, and none changes a sentence's form. The two rules are of one priority, so kk:t03-applied-rule-blocks's question does not arise. A final holding an application carries its definedness pointwise, so the list [c(mv(53, -1)), d] denotes the end in every model under every reading: {d} where mv(53, -1) has no value, {c of its value, d} where it has one. The strict end is that list, exact, the two rules' right sides printed through the binding; the [default_end] {d} under the decided no-value stands beside it and differs from it by meaning (EXACT_STRICT_DEFAULT). Q23SWEEP held this control because its run has two rewrite axioms.
 
 [inputs]
 DEF = { "$file" = "c1330-float-minvalue-t442-negative-field.kore" }

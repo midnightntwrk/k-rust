@@ -64,10 +64,28 @@ sortInjection{}() symbols reaches rmChMatch's entries: which of the two labels h
 on any text it reads, and where the text declares no Int sort no bound is an Int key (t806's
 decNone) and no M binds a key. This control guards the end under several injections: c5010's
 plain final t(ch(M)), the choice matcher's apart, is a value this text does not support.
+
+The count (RECFIX2, a8 2026-12-12; countopen.ts rule 1 over every control; BLIND-2: the T400 criterion
+applies to unowed controls too), superseding "The end is strict." above. t and u carry constructor{}(),
+functional{}() and injective{}(), and no one-value sentence of either is written (read through the
+binding: statedFactAxioms gives neither a fact). So "r's left side t(inj{Str,KItem}("x")) is one
+element" and the final u being one element rest on the count: their at most one element is stated by
+kk:t400-ctor-functional's one-value, by kk:t397-functional-attribute-alone's functional-axiom and by
+kk:t493-injective-attribute-alone's unique-output (both symbols in its scope, reason (9)), and by no
+other reading. Under at-least-one, stated-laws-only and any other reading of t493 together, u may
+denote two elements v1 and v2, and where r applies its step reaches v1 alone in one model and both in
+another, while the second list above denotes {v1, v2} in both: no list gives the finals in every model
+(a8's t400 parting test 3(a)), as at native/controls/c4943-ovlfix-unstated-general-least-applies. So
+t397, t400 and t493 part the end, and the strict end is open on them. The two patterns above are the
+end under the count's decided defaults, the [default_end], moved verbatim.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
 finals = [
   '''\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), \not{SortS{}}(Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x")))))''',
   '''\and{SortS{}}(Lblu{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblt{}(Lblch{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))), Lblt{}(inj{SortStr{}, SortKItem{}}(\dv{SortStr{}}("x"))))))''',
 ]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
