@@ -19,7 +19,9 @@
 #   What this control tells. A collection writer's unwritable end is kept only where each item dec read
 #   and each other argument has its one-value and literal facts (kore.k section 12, unwrHeld, rule
 #   [k224c-unwritable-items-hold]); here the missing literal fact's answer, which claims nothing. The
-#   mutation k224c-unwritable-items-unread drops the test, and this control kills it. The end is owed,
+#   mutation k224c-unwritable-items-unread drops the test. Before lane K238 this control killed it (the
+#   mutant answered unwritable(SortL{}, ..)); since K238 the run, which takes zero steps, ends at the start
+#   as written under the mutant (begun's zeroStepHeld), this end, so it kills it no longer. The end is owed,
 #   under an expectation waiver in FLOW.toml.
 
 [inputs]

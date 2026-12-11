@@ -37,10 +37,11 @@ the zero guard and asks the host (mutation t523-zero-called) writes the host's z
 states.
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+kk:t290-float-literal-neg-zero at the operands' own literals does not bear (RECFIX2, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; ENDFIX's ruling that t290 is naming-only at every control; as at native/controls/c2518-floatzero-t814-zero-beside-number and native/controls/c2519-floatzero-t814-one-zero-twice), superseding "The strict end." above. Under every reading of t290, max(-0.0, 0.0) is one datum of the two its operands' literals name (kk:t814-float-max-min-zero (4), (5)), the text naming none, so the application with its literals as written denotes that datum pointwise. Its readings only say which datum each zero literal names; none leaves the text without a model or changes a sentence's form. So the list that writes the step's applications as the rule writes them, with the operands' own literals, holds in every model of every reading of t290. The strict end is that list, exact: the rule's right side, read from the parsed rewrite axiom and printed through the binding. The [default_end] beside it spells the end under t290's decided written-sign in kore.k's spelling of the data, and differs from it by meaning (EXACT_STRICT_DEFAULT).
 '''
 
 [[end]]
-open = ["kk:t290-float-literal-neg-zero"]
+finals = ['Lblc{}(Lblmax{}(\dv{SortF{}}("-0.0"), \dv{SortF{}}("0.0")))']
 
 [default_end]
 defaults = { float-zero-literal-sign = "written-sign" }

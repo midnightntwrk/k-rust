@@ -1184,6 +1184,9 @@ struct Search<'a, 's> {
     /// The command's campaign calls, through its one baseline session.
     runner: &'a BaselineRunner<'a>,
     rows: &'a [ProgramRow],
+    /// The invariance pairs' baseline verdicts ([`crate::invariance`]), which judge each mutant
+    /// row after its projections ([`Search::project_row`]).
+    same_theory: Vec<crate::invariance::BaselinePair>,
     candidates: Vec<Candidate<'a>>,
     /// The first candidate that is a waived program ([`Search::waived_kill`]): the candidates
     /// before it are the counting programs, the possible killers O; those from it on are

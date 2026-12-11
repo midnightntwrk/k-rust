@@ -21,7 +21,9 @@
 #   What this control tells. An argument's unwritable end is kept only where each sibling is one element
 #   in every model (kore.k section 7, keptArgs and sibHolds); D has no literal fact, so kore.k reads the
 #   stop and answers the writer's unwritten ticket. The mutation k224b-kept-siblings-unread drops the
-#   siblings' test, and this control kills it. The value is owed, under an expectation waiver in
+#   siblings' test. Before lane K238 this control killed it (the mutant answered unwritable(SortL{}, ..));
+#   since K238 the run, which takes zero steps, ends at the start as written under the mutant (begun's
+#   zeroStepHeld), this end, so it kills it no longer. The value is owed, under an expectation waiver in
 #   FLOW.toml.
 
 [inputs]

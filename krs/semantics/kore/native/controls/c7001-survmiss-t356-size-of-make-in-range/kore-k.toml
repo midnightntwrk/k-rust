@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7001-survmiss-t356-size-of-make-in-range.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c7000-survmiss-t356-make-in-range-after-step's, with r replaced by q of S
+#   over N (constructor{}(), functional{}(), injective{}(), its one-value, no-confusion and no-junk
+#   sentences), size declared with hook{}("LIST.size") at (SortL{}) : SortN{}, function{}(),
+#   functional{}() and total{}(), with its one-value sentence written, and the one rewrite axiom
+#   go => q(size(mk(2, k(0)))), no priority attribute. The start is go. No symbol of the text is hooked
+#   LIST.unit or LIST.concat.
+#   The symbols' facts. go, q, k and size each have their one-value sentence written, so each
+#   application of them is exactly one element in every model (a8's T400-END ruling of 2026-12-12); the
+#   written no-confusion sentences make go apart from every q-term and q and k injective.
+#   The value of mk(2, k(0)). k(0) is one element. kk:t356-list-off-range (1), its makeList bullet,
+#   states makeList(n, v) at n >= 0 under every reading of its open points ((3) and (6) open only
+#   n < 0): the list of n elements each v, here the list of two items k(0), k(0), one element of L in
+#   every model (kk:t405-hook-attribute [ruling.kore] (2) adds it at mk's sorts).
+#   The value of size(..). LIST.size of a list is its number of items (K's domains.md, size; the hook
+#   convention adds it at size's sorts, t405 (2)), here 2, the Int literal \dv{SortN{}}("2"), in every
+#   model; size's one value is written besides.
+#   The steps. go's rule applies at go (kk:t01-rule-applies); its right side q(2) is one element in
+#   every model, so kk:t03-applied-rule-blocks does not bear; q(2) is go's one successor. No left side
+#   holds a q-term, so q(2) is final (kk:t06-final-configuration): in every model the finals are
+#   exactly {q(2)}, written with the text's symbols, a strict finals end.
+#   What this control tells (lane SURVMISS). The list mk(2, k(0)) has no writing in the text's symbols,
+#   but it is no final: size reads it, and the final q(2) is written. kore.k's unwrAt at
+#   [t356-list-make-in-range-unwritable] gives the unwritable stop only where the writer's value is the
+#   final (K224); here the size of the stated value is read. A reader that left LIST.make's value at
+#   the writer's ticket KK-WAVE0-S2-LIST-UNWRITTEN (t356-list-make-in-range-ticket's edit) has no value
+#   for size to read.
+
+[inputs]
+DEF = { "$file" = "c7001-survmiss-t356-size-of-make-in-range.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7001-SURVMISS-T356-SIZE-OF-MAKE-IN-RANGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

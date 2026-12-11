@@ -31,10 +31,11 @@ the sign at floatFormat by its own rule, not through signFloat, so t90's negativ
 at signFloat do not reach this control.)
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+Naming alone parts nothing (RECFIX, a8 2026-12-12; DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; BLINDCMP b064), superseding the open strict end above: the readings of kk:t90-float-literal-forms's point nan-literal-sign, one-positive-nan and rest, are both some and only say which sign the NaN each literal names has; neither leaves the text without a model or changes a sentence's form. Under each, each application of ff is one element, the string kk:t472-floatformat-mpfr-precision (4)(d) states for that NaN's sign, so the list that writes the step's applications as the rule writes them, with the literals themselves (a NaN literal's spellings of one format being one element under every reading, ../SCHEMA.md 2.3 "A final's spelling"), denotes the end in every model of both readings. The strict end is that list, exact: the rule's right side, printed through the binding. The [default_end] beside it spells the strings under the decided one-positive-nan and differs from it by meaning (EXACT_STRICT_DEFAULT). Q23SWEEP left t90 out wholesale as a spelling question (Q10); at nan-literal-sign one reading leaves the sign unnamed, so Q23 (a), not Q10, governs.
 '''
 
 [[end]]
-open = ["kk:t90-float-literal-forms"]
+finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("NaN"), \dv{SortT{}}("%Rf")), Lblff{}(\dv{SortF{}}("NaNf"), \dv{SortT{}}("%RE")))']
 
 [default_end]
 finals = ['Lblc{}(\dv{SortT{}}("nan"), \dv{SortT{}}("NAN"))']
