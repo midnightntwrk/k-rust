@@ -3049,3 +3049,11 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "N3 debt (lane SURVCTL), the mutation kdinjstep-frames-off-path: k(h(ListItem(X) F)) => e(F) reads the frame F below h, which no fact makes one to one, and e(ListItem(Y) G) => d folds every non-empty frame into d, so the end is one conditioned list in every model, d and e(unit) under \\ceil(\\and(s, \\exists X. k(h(elem(X))))) (end.toml's argument; t423 (5), W2). kore.k's oneBind gives the missing one-way fact's ticket at the frame and, the left side's variable F being read by the right side, section 5b does not split (measured, kink-flow run --baselines-only). A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k splits a step whose left side binds a frame below a symbol with no one-way fact into the instances its right side folds, and answers the conditioned finals."
 
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6901-t493probe-anywhere-equation-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t493-injective-attribute-alone"
+ticket = "KK-EQ-OFF-FORM"
+reason = "Lane T493PROBE (V-K231 finding 6): k's one anywhere sentence \\implies(X0 in a, \\and(\\equals(k(X0), k(b)), \\ceil(a))) states k(a) = k(b) in every model, so the end is {done} (end.toml's argument). kore.k's equation reader takes no anywhere conclusion \\and(\\equals, E) with E not \\top, so the sentence is one no reader takes and the application of k answers the unread-sentence ticket (cxUnread; measured, kink-flow run --baselines-only at b39e9207c2), as its twin c6900 (equation second) does. kompileBoundary leaves the text unjudged (evaluated-fact-unstated, one-way, at k), so the program is not owed and the waived ticket counts in no N3. The waiver stays because expect.ts compares an unjudged program's document exactly, as at c6310. It closes when kore.k reads an anywhere conclusion whose \\and's first operand is the \\equals and answers {done}."
