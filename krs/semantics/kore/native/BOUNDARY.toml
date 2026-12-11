@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1630; inside 908, outside 446, unjudged 276.
+# Programs: 1634; inside 911, outside 446, unjudged 277.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8615,6 +8615,25 @@ reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at C63-C1-SET-CONCAT-COMMON#3: Lblc" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C63-C1-SET-CONCAT-COMMON#3: SortS{}, Lblc" },
 ]
+
+[[program]]
+id = "native/controls/c6311-n3zero2-inj-against-unnamed-exp"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6312-n3zero2-overload-form-other-symbol"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 1, first = "evaluated-fact-unstated (apart) at C6312-N3ZERO2-OVERLOAD-FORM-OTHER-SYMBOL#4: LbldblExp, inj{SortInt{}, SortExp{}}" },
+]
+
+[[program]]
+id = "native/controls/c6313-n3zero2-unit-factor"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6314-n3zero2-divides-beside-value"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c64-c1-map-lookup-disjoint"

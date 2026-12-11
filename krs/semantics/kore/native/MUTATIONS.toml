@@ -1432,8 +1432,40 @@ id = "latent5b-hook-equation-unread"
 misunderstanding = "a hook's equations (kk:t405-hook-attribute [ruling.kore] (2)) are taken to bear on no split's fact (rule latent5b-hook-equation-bears, kore.k section 5b), as if kore.k's computation of ground applications read all they state. A fact the split is asked of is one that computation left open, and the hook's equations are sentences of the theory: INT.add's make plus(u, 2) and plus(2, u) one element at every integer u. The edit makes the hook test false (since LATENT5C it asks for a hooked application at an argument that is no value, in L or T or in a read sentence of the closure, not for any hooked symbol of the closure), kore.k before LATENT5B. native/controls/c5974-latent5b-hook-commuted-add-decides tells it apart: the start k2(plus(f2i(NaN), 2), plus(2, f2i(NaN))) meets k2(X, X) in every model, so the argued end is {done}; kore.k keeps the ticket, and the mutant splits on the meet and answers the conditioned list of two finals (main fbeb2af8c8's kore.k, kink-flow --baselines-only, does-not-hold): a value the document refutes."
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R)"
-  replace = "=> false andBool (hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R))"
+  find = "=> hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T)\n       orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R, ovlEqSet(Cx, cxSens(Cx), cxSens(Cx), L, T))"
+  replace = "=> false andBool (hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T)\n       orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R, ovlEqSet(Cx, cxSens(Cx), cxSens(Cx), L, T)))"
+
+[[mutation]]
+id = "n3zero-ovl-equation-bears-taken"
+misunderstanding = "the one equation P(X) = c *Int X of kk:t332-ovl-fun-lhs-int's narrow case, which section 3b's record reads whole, is taken to bear on a split's fact through INT.mul's laws as any read sentence of the closure that applies a hook at a variable does (rule latent5b-hook-equation-bears (b)), as at LATENT5C, though at a Q-pattern Q(V) against inj(a) alone, a no literal, the laws reach the fact only as Q(inj(i)) = inj(c * i): the record's own reading, which leaves the fact as c dividing a's value, and for |c| >= 2 take no side on it (rules n3zero-ovl-equation-read and n3zero2-ovl-fact-shape, kore.k section 5b (b')). The edit sets no equation aside. native/controls/c2136-t332fix-q-at-unnamed-int tells it apart: the argued end is the two finals conditioned on g()'s evenness; kore.k gives them, and the mutant keeps the ticket KK-WAVE0-L3-UNSTATED, LATENT5C's answer there."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "andBool notBool hookOneValue(P) andBool notBool ovlEqOf(P, Ex) andBool hookOpen(At, Sy, P))"
+  replace = "andBool notBool hookOneValue(P) andBool notBool ovlEqOf(P, .Set) andBool hookOpen(At, Sy, P))"
+
+[[mutation]]
+id = "n3zero2-ovl-shape-unread"
+misunderstanding = "the one equation P(X) = c *Int X of t332's narrow case is set aside from the hook gate's route (b) at every fact of the closure, not only at a Q-pattern Q(V) against inj(a) alone, as N3ZERO's first exemption did, as if the record's sentences, which section 3b counts read, took no side at a non-literal anywhere; S2's no-junk sentence and the overload axiom decide facts there under terms-only, and no other test of the gate asks them (V-N3ZERO-GATE). The edit makes the shape test (rule n3zero2-ovl-fact-shape) true. native/controls/c6311-n3zero2-inj-against-unnamed-exp tells it apart: run(inj(X)) meets run(e()) of an unnamed e() : Exp in every model under terms-only, so the default end is {done(0)}; kore.k keeps the ticket (waived), and the mutant splits on the meet, the two conditioned finals, which the ruling refutes. native/controls/c6314-n3zero2-divides-beside-value tells it apart too: g() even and 1 at once is false in every model, the default end {done(1)}, and the mutant splits there as well."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => ovlFace(L, T, Q, I, S1, S2) ==Int 1 andBool size(ovlVarOccs(L)) ==Int size(patVars(L, .List))"
+  replace = "    => true"
+
+[[mutation]]
+id = "n3zero2-ovl-axiom-any-symbol"
+misunderstanding = "a read sentence Q(w(K)) = w(P(K)) of the overload axiom's form at another symbol w (or at inj at other sorts) is taken as an instance of the overload axiom the record was made from, as N3ZERO's ovlEqAxiom did, though it is a sentence of its own through which INT.mul's laws reach facts at w-terms (V-N3ZERO-GATE's ovlEqAxiom clause; rule n3zero2-ovl-axiom-instance). The edit accepts any symbol and sorts of that form. native/controls/c6312-n3zero2-overload-form-other-symbol tells it apart: with w(0) = inj(g()) the axiom at w states dblExp(w(0)) = inj(g()), so the default end is {done(0)}; kore.k keeps the ticket (waived), and the mutant splits on g()'s evenness, which the ruling refutes."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => Q2 ==K Q andBool P2 ==K P andBool I2 ==K I andBool I3 ==K I\n       andBool Is ==K `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts)) andBool Js ==K `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts)) andBool K ==K K2"
+  replace = "    => Q2 ==K Q andBool P2 ==K P andBool I2 ==K I3\n       andBool Is ==K Js andBool K ==K K2"
+
+[[mutation]]
+id = "n3zero2-ovl-unit-factor-taken"
+misunderstanding = "t332's one equation P(X) = c *Int X is set aside from the hook gate's route (b) at |c| = 1 too, as if P's laws took no side on c dividing a non-literal's value there; at |c| = 1 every integer is a multiple of c, so the laws decide the fact true in every model though the matcher leaves it open (rule n3zero-ovl-equation-read's |c| >= 2). The edit admits |c| >= 1. native/controls/c6313-n3zero2-unit-factor tells it apart: dblExp(inj(g())) = inj(g()) at c = 1, so the default end is {done(0)}; kore.k keeps the ticket (waived), and the mutant splits on the meet, which the ruling refutes."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "andBool ovlInvDecides(cxFa(Cx), invHit(Q, I, S1, S2, C, true)) andBool absInt(C) >=Int 2"
+  replace = "andBool ovlInvDecides(cxFa(Cx), invHit(Q, I, S1, S2, C, true)) andBool absInt(C) >=Int 1"
 
 [[mutation]]
 id = "t423-condnf-nojunk-exists-inst-taken"
