@@ -1136,7 +1136,7 @@ Every kompiled start and rule side applies `inj{S, SortKItem{}}`, so before PARA
 | `c445-inj-ctor-cycle` | A < B, B < M, M < A written; inj{A,B}(a) => c; start c | `unsupported("KK-WAVE0-L3-UNSTATED")`: B <= A in the closure |
 | `c446-inj-ctor-overload` | c, e of one signature named by `\top{R}() [symbol-overload{}(c, e)]`; inj(a) => e; start c | {c} in default mode: c out of t401's scope, apart from inj(a) by t407's overload-equal at a closed family (K175; the strict end open on t400, t407) |
 | `c447-inj-ctor-idem` | c : T, T -> T with `idem{}()`; inj(a) => d; start c(d, d) | the conditioned list strict (c out of scope); [c(d, d)] in default mode: t406 (5)'s idem law under t400's one-value (K201) |
-| `c5990-injidem-diagonal-at-injection-steps` | c447's text; start c(inj(a), inj(a)) | the conditioned list strict; [d] in default mode: the idem law gives inj(a), r steps it to d (K201) |
+| `c5990-injidem-diagonal-at-injection-steps` | c447's text; start c(inj(a), inj(a)) | strict open on t400 (d's at-most part an erratum under at-least-one); [d] in default mode: the idem law gives inj(a), r steps it to d (K201) |
 | `c448-inj-ctor-chain` | A < B, B < M written, A < M not; inj{A,M}(a) => c; start c | {c}: A < M in the closure only |
 
 ## Next

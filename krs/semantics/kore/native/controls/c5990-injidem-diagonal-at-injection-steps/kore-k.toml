@@ -21,24 +21,22 @@
 #   is L's one element: r applies there and steps it to d's one element. d is apart from L, so no rule
 #   applies to it, and d is final (kk:t06-final-configuration). The finals are [d], with no condition: the
 #   [default_end] below.
-#   The strict end. With t400's point left open, under at-least-one the at-most part of a's sentence is
-#   set aside, so a may be two elements, a = {1, 2}, and c's terms have at least one element at every
-#   argument. c(inj(1), inj(1)) = inj(1) and c(inj(2), inj(2)) = inj(2) by the law, both in L, but
-#   c(inj(1), inj(2)) is some element the theory does not place: in L or not (kk:t423-unstated-fact-
-#   conditional-end (6)(ii)'s kind, whose end (5) is one conditioned list). An element of c(L, L) outside
-#   L is final (no rule applies outside L): c(L, L) cut by L, W1 of ../SCHEMA.md 2.3. An element in L
-#   steps to d's, which is final as above. Such an element exists in every model of either reading: t400's
-#   two readings each give c(x, x) a value at an element x of L (one-value; at-least-one, "at arguments
-#   that each have a value has at least one value"), and the law makes it x. So W2's predicate, \ceil of
-#   the meet of c(L, L) and L, holds in every model, and d is final with no condition. Under one-value the
-#   first final denotes nothing (c(L, L) = L) and the second d. So the strict end is this exact conditioned
-#   list, which holds under both readings, and the default end [d] is more decided
-#   (EXACT_STRICT_DEFAULT): it does not hold under at-least-one where c(inj(1), inj(2)) lies outside L.
+#   The strict end. t400 parts it. Under at-least-one the at-most parts of a's and d's written
+#   sentences are errata (t400 [ruling.kore] (1)), so a and d may each be two elements, and c's terms have
+#   at least one element at every argument ("at arguments that each have a value has at least one
+#   value"). r's right side writes d: where d = {1, 2}, an element of L steps to 1 alone in one model and
+#   to both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END), and unlike c447, whose start
+#   c(d, d) already holds 1 and 2 as finals, c(L, L) holds neither, so the finals differ between models
+#   that every pattern without \next or \rewrites denotes alike. c(inj(1), inj(2)) may also lie in L or
+#   outside it. No pattern list gives the finals in every model, so the strict end is open on
+#   kk:t400-ctor-functional. t397 and t493 do not bear: neither c nor d carries functional{}() or
+#   injective{}(). Under one-value the end is the [default_end] [d].
 #   What this control tells. A reader that puts c in t401's scope (the mutant t401-idem-unit-in-scope,
 #   which takes t400's reader's test for t401's) states c(L, L) apart from L, so r applies nowhere and its
 #   answer is {c(L, L)}: under one-value that denotes L's element, not d's, a wrong value. kore.k's
-#   answer here is measured, not argued: the strict list with d under W2's predicate (true in every model),
-#   less decided than [d], a precision gap under a FLOW.toml expectation waiver (POSTDOC2).
+#   answer here is measured, not argued: the conditioned list [c(L, L) cut by L, d under W2's predicate],
+#   true in every model of the defaults (where c(L, L) = L, the predicate holds) but less decided than
+#   [d], a precision gap under a FLOW.toml expectation waiver (POSTDOC2).
 
 [inputs]
 DEF = { "$file" = "c5990-injidem-diagonal-at-injection-steps.kore" }
