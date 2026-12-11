@@ -24,10 +24,15 @@
 // definition whose source (the located sentence's `location.source`, from kompile's Source attribute)
 // is native/kore.k or native/kore-syntax.k, walked as typed
 // KORE JSON (its `App` nodes' symbol names). An axiom that applies one of those symbols anywhere (left
-// side, right side, requires) is a violation, named with its source location and label. The library's
-// own axioms (domains.md) are not kore.k's and are not read. Nothing here reads K or KORE text.
+// side, right side, requires) is a violation, named with its source location and label. So is an axiom
+// that folds a Map, Set or RangeMap by its left side: a concatenation of the collection with an element
+// operand (an item and a rest) in a pattern it matches against (a rewrite axiom's source; an
+// equation's left side and the patterns its premise's \in conjuncts bind), since which item such a
+// match takes first is the same open order (a8, 2026-12-11; ported from lane CORPUSGAP's static audit,
+// measure/data/corpusgap/collaudit.mjs). The library's own axioms (domains.md) are not kore.k's and are
+// not read. Nothing here reads K or KORE text.
 //
-// Exit 0 when no kore.k axiom applies such a symbol, 1 when one does (each named on stdout), 2 on a
+// Exit 0 when no kore.k axiom does either, 1 when one does (each named on stdout), 2 on a
 // usage error or a definition that declares none of the hooks (a definition read wrong).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -35,6 +40,10 @@ import { createRequire } from "node:module";
 const OPEN_ORDER_HOOKS = [
   "MAP.keys_list", "MAP.values", "SET.set2list", "MAP.choice", "SET.choice",
   "RANGEMAP.keys_list", "RANGEMAP.values", "RANGEMAP.choice",
+];
+// The unordered collections, each concatenation hook with its element hook.
+const UNORDERED_COLLECTIONS: [string, string][] = [
+  ["MAP.concat", "MAP.element"], ["SET.concat", "SET.element"], ["RANGEMAP.concat", "RANGEMAP.element"],
 ];
 const KORE_K_SOURCES = ["native/kore.k", "native/kore-syntax.k"];
 
@@ -59,25 +68,49 @@ for (const h of OPEN_ORDER_HOOKS) {
   }
 }
 if (hookOf.size === 0) usage("the definition declares no symbol with an open-order hook (not kore.k's kcompile?)");
+// The unordered collections' concatenation and element symbols, for the fold shape below.
+const concatOf = new Map<string, string>(), elementOf = new Map<string, string>();
+for (const [c, e] of UNORDERED_COLLECTIONS) {
+  for (const s of definition.sentences({ hook: c })) if (s.sentence.tag === "Symbol") concatOf.set(s.sentence.name, c);
+  for (const s of definition.sentences({ hook: e })) if (s.sentence.tag === "Symbol") elementOf.set(s.sentence.name, e);
+}
 
 // An attribute's string argument, where the attribute is an application of that name to one string.
-type Node = { tag?: string; name?: string; args?: unknown[]; value?: string; [k: string]: unknown };
+type Node = { tag?: string; name?: string; args?: Node[]; value?: string; [k: string]: unknown };
 function attrString(attrs: Node[] | undefined, name: string): string | null {
   for (const a of attrs ?? []) {
     if (a.tag === "App" && a.name === name && a.args?.length === 1) {
-      const v = a.args[0] as Node;
+      const v = a.args[0];
       if (v.tag === "String" && typeof v.value === "string") return v.value;
     }
   }
   return null;
 }
-// Every App node's symbol name under a typed KORE JSON value.
-function applied(node: unknown, out: Set<string>): void {
-  if (Array.isArray(node)) { for (const n of node) applied(n, out); return; }
+// Every App node under a typed KORE JSON value (attributes left out).
+function apps(node: unknown, out: Node[]): void {
+  if (Array.isArray(node)) { for (const n of node) apps(n, out); return; }
   if (node === null || typeof node !== "object") return;
   const n = node as Node;
-  if (n.tag === "App" && typeof n.name === "string") out.add(n.name);
-  for (const [k, v] of Object.entries(n)) if (k !== "attributes") applied(v, out);
+  if (n.tag === "App" && typeof n.name === "string") out.push(n);
+  for (const [k, v] of Object.entries(n)) if (k !== "attributes") apps(v, out);
+}
+// The patterns an axiom matches against (its left sides): a rewrite axiom's source, the first
+// conjunct where the source is a conjunction; an equation's \equals's first operand, with the second
+// operand of each \in conjunct of its premise (a kompiled equation binds its arguments there).
+function leftSides(ax: Node): Node[] {
+  const out: Node[] = [];
+  const conds = (p: Node): void => {
+    if (p.tag === "And") for (const q of (p.patterns as Node[])) conds(q);
+    else if (p.tag === "In") out.push(p.second as Node);
+  };
+  if (ax.tag === "Rewrites") {
+    const src = ax.source as Node;
+    out.push(src.tag === "And" ? (src.patterns as Node[])[0] : src);
+  } else if (ax.tag === "Implies" && (ax.second as Node).tag === "Equals") {
+    conds(ax.first as Node);
+    out.push((ax.second as Node).first as Node);
+  }
+  return out;
 }
 
 let read = 0, violations = 0;
@@ -87,15 +120,23 @@ for (const s of definition.sentences({})) {
   const source = loc?.source;
   if (source === undefined || !KORE_K_SOURCES.some((k) => source.endsWith(k))) continue;
   read++;
-  const names = new Set<string>();
-  applied(s.sentence.pattern, names);
-  for (const n of names) {
+  const where = `${source}:${loc?.startLine}:${loc?.startColumn} (label ${s.label ?? attrString(s.sentence.attributes, "label") ?? "-"})`;
+  const all: Node[] = [];
+  apps(s.sentence.pattern, all);
+  for (const n of new Set(all.map((a) => a.name as string))) {
     const h = hookOf.get(n);
     if (h === undefined) continue;
     violations++;
-    const label = s.label ?? attrString(s.sentence.attributes, "label") ?? "-";
-    console.log(`violation: ${source}:${loc?.startLine}:${loc?.startColumn} (label ${label}) applies ${h} (symbol ${n})`);
+    console.log(`violation: ${where} applies ${h} (symbol ${n})`);
+  }
+  const left: Node[] = [];
+  apps(leftSides(s.sentence.pattern as Node), left);
+  for (const a of left) {
+    const c = concatOf.get(a.name as string);
+    if (c === undefined || !(a.args ?? []).some((x) => x.tag === "App" && elementOf.has(x.name as string))) continue;
+    violations++;
+    console.log(`violation: ${where} folds by its left side: ${c} with an element operand (symbol ${a.name})`);
   }
 }
-console.log(`keysorder.ts: ${read} axioms of kore.k read, ${hookOf.size} open-order symbols (${OPEN_ORDER_HOOKS.length} hooks), ${violations} violations`);
+console.log(`keysorder.ts: ${read} axioms of kore.k read, ${hookOf.size} open-order symbols (${OPEN_ORDER_HOOKS.length} hooks), ${concatOf.size} unordered concatenations, ${violations} violations`);
 process.exit(violations === 0 ? 0 : 1);
