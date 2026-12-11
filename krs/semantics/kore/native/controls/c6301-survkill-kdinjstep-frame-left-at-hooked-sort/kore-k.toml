@@ -28,6 +28,10 @@
 #   tells the models apart. Any definite list of finals, {e(elem(2))} in particular, is false in M2.
 #   What this control tells. A matcher that binds the frame F below h, a symbol no fact makes one to one,
 #   as if h were one way, answers M1's finals alone (a T3 defect).
+#   The default end's defaults (Q23FIN, a8 2026-12-12). h's functional axiom is written, so h(L) is one
+#   element of N under every reading of kk:t397-functional-attribute-alone, which moves no end here; the
+#   [default_end] does not rest on functional-attribute-meaning, and its defaults no longer name it, as at
+#   c5521.
 
 [inputs]
 DEF = { "$file" = "c6301-survkill-kdinjstep-frame-left-at-hooked-sort.kore" }

@@ -31,7 +31,8 @@
 //     with its reason; the KORE-level entry's claims join the point's reach (README.md, ibid.).
 // No KORE or K is read, printed or compared: ends are classified by their TOML keys (that an exact strict
 // end and the [default_end] beside it differ by meaning is native/tools/expect.ts's check through the
-// binding, EXACT_STRICT_DEFAULT, which refuses the form where they agree), kore.k's answer
+// binding, EXACT_STRICT_DEFAULT, which refuses the form where they agree; that a naming-only point
+// parts no strict end is read from its entry's readings, `namingOnly` below), kore.k's answer
 // by the run document's `facts.kind`, and ids are compared whole. A point's id and a reading id are
 // composed from the registry row's fields (`kk:` + entry [+ `/` + point] + `#` + reading), never cut
 // out of an id.
@@ -47,7 +48,7 @@ const NATIVE = join(PACKAGE, 'native')
 const CHECKOUT = dirname(dirname(dirname(PACKAGE)))
 
 type RegRow = { name: string; entry: string; point?: string; default?: string; policy?: string; picks?: string[]; status: string; kind?: string }
-type Reading = { name: string; points?: string[]; same_as?: string }
+type Reading = { name: string; points?: string[]; same_as?: string; value?: Json }
 type EntryToml = {
   reading?: Reading[]
   ruling?: { status?: string; kore?: { end?: Obj; default_end?: Obj } }
@@ -239,9 +240,42 @@ function reachOf(listed: Map<string, string>): { reach: (entries: string[]) => R
 // Witnesses: programs whose default end rests on the point's decided reading and differs by meaning
 // from their strict end (DEEPREVIEW Q23 (a), a8 2026-12-11): a strict open set that names the point's
 // entry, or an exact strict finals end beside the [default_end] (EXACT_STRICT_DEFAULT: expect.ts admits
-// that form only where the two differ by meaning through the binding).
+// that form where the two differ by meaning through the binding, or, agreeing, where every parameter
+// the defaults record is a naming-only point's at its unnamed decided reading: Q23FIN, below).
 
-type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; form: StrictForm; how: 'defaults' | 'readings' }
+type Witness = { program: string; document: string; boundary: string; verdict: string; argued: string | null; run: string; strict: string[]; form: StrictForm | 'naming'; how: 'defaults' | 'readings' }
+
+// Naming alone parts nothing (DEEPREVIEW Q23 (a), ../SCHEMA.md 2.3; Q23SWEEP, a8 2026-12-12). A point
+// whose every reading only names the value of an application, or says it has none (value some, none or
+// some-or-none), one of them the unnamed reading (the value left unnamed), parts no strict end: the
+// list holding the application as the step writes it holds in every model of every reading. Its
+// decided default still spells the default end (the value named, against the unnamed list), so a
+// control whose [default_end] names the point's parameter beside a strict open set that does not name
+// the entry is consistent, and a witness of the point: kore.k's run checks the decided reading (a8,
+// 2026-12-12, "Q23 (a) and N1"). That holds where the decided reading is the unnamed one too (a8,
+// 2026-12-12, Q23FIN): kore.k must still compute that decision, and not name the value. t290 and t90 are left out (their finals are a spelling question, Q10),
+// and t207 (hook-carries leaves the text without a model). Whether a control's strict end may leave the
+// entry out (one rule from the start, a none reading only at a symbol with no value fixed) is that
+// control's argument, checked where its strict end was written (Q23SWEEP); this reads the point alone.
+export const UNNAMED_READINGS = new Set(['rest', 'unnamed', 'unnamed-or-none', 'uncovered-rest'])
+const NAMING_VALUES = new Set(['some', 'none', 'some-or-none'])
+const NOT_NAMING_ONLY = new Set(['kk:t290-float-literal-neg-zero', 'kk:t90-float-literal-forms', 'kk:t207-hook-result-sort'])
+export const namingOnly = (p: Point, entries: Map<string, EntryToml>): boolean => {
+  if (p.parameter === null || NOT_NAMING_ONLY.has(p.entry)) return false
+  const rs = (entries.get(p.entry)?.reading ?? []).filter(r => p.point === null || r.points === undefined || r.points.includes(p.point))
+  const valueOf = (r: Reading): Json | undefined => (isObj(r.value) ? (p.point === null ? undefined : r.value[p.point]) : r.value)
+  return rs.length > 0 && rs.some(r => UNNAMED_READINGS.has(r.name))
+    && rs.every(r => { const v = valueOf(r); return typeof v === 'string' && NAMING_VALUES.has(v) })
+}
+
+/** The parameters of the decided naming-only points whose decided reading is the unnamed one, each
+ *  with that reading (Q23FIN, a8 2026-12-12). A control's [default_end] whose `defaults` records only
+ *  such parameters, each at its decided reading, may agree by meaning with an exact strict end
+ *  (native/tools/expect.ts, EXACT_STRICT_DEFAULT): its default end spells the unnamed list, which is
+ *  the strict end's, and kore.k's run checks that it computes the decision without naming the value. */
+export const unnamedNamingParameters = (points: Point[], entries: Map<string, EntryToml>): Map<string, string> =>
+  new Map(points.filter(p => p.status === 'decided' && p.parameter !== null && p.decision !== null
+    && UNNAMED_READINGS.has(p.decision) && namingOnly(p, entries)).map(p => [p.parameter!, p.decision!]))
 
 const strictBlock = (end: Json | undefined): Obj | undefined => {
   const blocks = (Array.isArray(end) ? end : [end]).filter(isObj)
@@ -250,8 +284,9 @@ const strictBlock = (end: Json | undefined): Obj | undefined => {
 const idsOf = (v: Json | undefined): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 /** How a program's strict end stands beside its default end: `open`, a strict open set (`strict` its ids);
- *  `exact`, an exact strict `finals` end beside a [default_end] that differs from it by meaning
- *  (EXACT_STRICT_DEFAULT; `strict` is empty). */
+ *  `exact`, an exact strict `finals` end beside a [default_end] that differs from it by meaning, or
+ *  agrees with it where its defaults are naming-only points' unnamed decisions alone
+ *  (EXACT_STRICT_DEFAULT, Q23FIN; `strict` is empty). */
 type StrictForm = 'open' | 'exact'
 type StrictOpen = { program: string; document: string; form: StrictForm; strict: string[]; defaults: string[]; readings: string[]; defaultKind: string | null
   /** An entry's `[ruling.kore.default_end] readings` table (SCHEMA.md 2.3: `{ <parameter> = "<reading>", ... }`),
@@ -372,14 +407,28 @@ function main(): void {
   // exact form, whose two ends differ by meaning (EXACT_STRICT_DEFAULT), the difference resting on the
   // decisions its `defaults` names (the clause below).
   const differsAt = (p: Point, s: StrictOpen) => s.form === 'exact' || entriesOf(p).some(e => s.strict.includes(e))
+  // A naming-only point's parameter in a control's [default_end] beside a strict open set that does not
+  // name the entry (namingOnly above): the default end differs from the strict end by its spelling of
+  // the value the decided reading names.
+  const naming = new Set(points.filter(p => namingOnly(p, entries)).map(p => p.id))
+  // Where the decided reading is the unnamed one, the default end spells the unnamed list, the strict
+  // end's own, and is still a witness: kore.k's run checks that it computes the decision without
+  // naming the value (Q23FIN, a8 2026-12-12; Q23SWEEP2 had counted it consistent but no witness).
+  const namesBeside = (p: Point, s: StrictOpen) => s.form === 'open' && naming.has(p.id) && p.parameter !== null && s.defaults.includes(p.parameter)
+  // An exact strict end beside a [default_end] that agrees with it by meaning (expect.ts admits that
+  // only where every parameter its defaults records is such a point's, at its unnamed decided
+  // reading): its witnesses are of form naming.
+  const unnamedNaming = new Set(unnamedNamingParameters(points, entries).keys())
+  const exactNaming = (p: Point, s: StrictOpen) => s.form === 'exact' && p.parameter !== null && unnamedNaming.has(p.parameter) && s.defaults.every(d => unnamedNaming.has(d))
   for (const p of points) {
     const ws: Witness[] = []
     for (const s of strictOpen) {
-      if (!differsAt(p, s)) continue
+      const form = exactNaming(p, s) ? 'naming' : differsAt(p, s) ? s.form : namesBeside(p, s) ? 'naming' : null
+      if (form === null) continue
       const how = p.parameter !== null && s.defaults.includes(p.parameter) ? 'defaults'
         : restsByReadings(p, s) ? 'readings' : null
       if (how === null) continue
-      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, form: s.form, how })
+      ws.push({ program: s.program, document: s.document, boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document), strict: s.strict, form, how })
     }
     witnessesOf.set(p.id, ws)
   }
@@ -456,7 +505,7 @@ function main(): void {
     // is no sentence for a rule to take: decided, and the kill of another reading, suffice.
     if (decided && taken === null && !p3Only && !addsNothing) unmet.push('decided, but neither DEFAULTS.toml nor DEFAULTS-EXEMPT.toml names its parameter')
     if (killOwed.has(p.id)) unmet.push(killOwed.get(p.id)!)
-    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose default end rests on the decision and differs by meaning from its strict end (a strict open set naming the entry, or an exact strict end)' : 'no witness inside the boundary whose decided default end (finals or refused) kore.k meets')
+    if (needsWitness && good.length === 0) unmet.push(ws.length === 0 ? 'no program whose default end rests on the decision and differs by meaning from its strict end (a strict open set naming the entry, an exact strict end, or a naming-only point\'s parameter in a control\'s [default_end])' : 'no witness inside the boundary whose decided default end (finals or refused) kore.k meets')
     const fired = good.map(w => firedAt(p, w))
     return {
       id: p.id, entry: p.entry, point: p.point, parameter: p.parameter, status: p.status, decision: p.decision, aliases: p.aliases,
@@ -473,17 +522,18 @@ function main(): void {
       witnessExamples: good.slice(0, 3).map(w => w.program),
       // Counting witnesses by the strict end's form: a point met only through exact strict ends
       // (EXACT_STRICT_DEFAULT) is listed apart in the report.
-      witnessedByForm: { open: good.filter(w => w.form === 'open').length, exact: good.filter(w => w.form === 'exact').length },
+      witnessedByForm: { open: good.filter(w => w.form === 'open').length, exact: good.filter(w => w.form === 'exact').length, naming: good.filter(w => w.form === 'naming').length },
+      witnessesAnywhereNaming: ws.filter(w => w.form === 'naming').length,
       undeterminedOnly: needsWitness && good.length === 0 && ws.some(w => w.boundary === 'inside' && w.verdict === 'holds' && w.argued === 'undetermined' && w.run === 'undetermined'),
       // Where a witness is owed and none counts: every program whose strict open set names the point or
       // whose default end rests on its decision, with the clauses it fails (none: it is a witness that
       // does not count, by its boundary, its run or its argued kind).
       ...(needsWitness && good.length === 0 ? { near: strictOpen.flatMap(s => {
-        const names = differsAt(p, s)
+        const names = differsAt(p, s) || namesBeside(p, s)
         const rests = (p.parameter !== null && s.defaults.includes(p.parameter)) || restsByReadings(p, s)
         if (!names && !rests) return []
         const w = { boundary: boundary.get(s.program) ?? 'no-row', verdict: verdictOf(s.document), argued: s.defaultKind, run: kindsOf(s.document) }
-        const fails = [...(names ? [] : ['strict open set lacks the entry, and the strict end is not exact']), ...(rests ? [] : ['default end does not rest on the decision']),
+        const fails = [...(names ? [] : ['strict open set lacks the entry, the strict end is not exact, and the point is not naming-only']), ...(rests ? [] : ['default end does not rest on the decision']),
           ...(w.boundary === 'inside' ? [] : [`boundary ${w.boundary}`]), ...(w.argued !== null && DECIDED_ENDS.includes(w.argued) ? [] : [`argued ${w.argued ?? 'none'}`]),
           ...(w.run === w.argued ? [] : [`run ${w.run}`]), ...(w.verdict === 'holds' ? [] : [`verdict ${w.verdict}`])]
         return [{ program: s.program, form: s.form, fails }]
@@ -514,7 +564,8 @@ function main(): void {
   const strictNotOpen: Obj[] = []
   for (const s of strictOpen) {
     if (s.form === 'exact') continue
-    const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !entriesOf(p).some(e => s.strict.includes(e)) })
+    // A naming-only point's parameter beside a strict set that does not name it is consistent (namingOnly).
+    const missing = s.defaults.filter(d => { const p = byParameter.get(d); return p !== undefined && !entriesOf(p).some(e => s.strict.includes(e)) && !naming.has(p.id) })
     if (missing.length > 0) defaultsNotInStrict.push({ program: s.program, boundary: boundary.get(s.program) ?? 'no-row', parameters: missing, strict: s.strict })
     const unknownParams = s.defaults.filter(d => !byParameter.has(d))
     const notOpen = s.strict.filter(i => !openEntries.has(i))
@@ -566,7 +617,7 @@ function main(): void {
     definition: {
       openPoint: 'a registry row of kcore/open-points.toml, or a point of an unsettled entry with readings and no row; an unsettled entry whose readings all alias (same_as) one row\'s point states that point and is no point of its own',
       denominator: 'open points whose entry claims a construct some inside reference output uses (claims-inside), plus those whose entry claims no construct (unmapped: reach unknown, counted); an entry n1/NO-CONSTRUCT.toml lists is out of it (no-construct: no construct of a kompiled text carries its point, for the reason the table states)',
-      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it; a point INERT.toml lists p3-only is no choice of kore.k\'s and needs neither taken nor witnessed; a point it lists default-adds-nothing needs neither, and instead kink.lock\'s record of the mutation the row names, taking another reading, killed at the program the row names, whose strict end names the entry) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and differs by meaning from its strict end (its strict open set names the entry, or its strict end is exact finals beside the default end, which expect.ts admits only where the two differ by meaning: DEEPREVIEW Q23 (a)), and whose default document holds, at a decided end kore.k computes (finals or refused); a point n1/INERT.toml lists (no reading moves an end on any text inside the boundary, argued per point) owes no witness and is counted met, apart as inert',
+      met: 'decided (registry row decided) and taken (DEFAULTS.toml cites its parameter, or DEFAULTS-EXEMPT.toml exempts it; a point INERT.toml lists p3-only is no choice of kore.k\'s and needs neither taken nor witnessed; a point it lists default-adds-nothing needs neither, and instead kink.lock\'s record of the mutation the row names, taking another reading, killed at the program the row names, whose strict end names the entry) and, where DEFAULTS.toml cites it, witnessed: a program inside the boundary whose default end rests on the decision (defaults names the parameter, or readings a decided reading id) and differs by meaning from its strict end (its strict open set names the entry, or its strict end is exact finals beside the default end, which expect.ts admits only where the two differ by meaning: DEEPREVIEW Q23 (a); or the point is naming-only, every reading only naming the value or saying there is none, one of them unnamed, and a control\'s [default_end] names its parameter beside a strict open set that does not name the entry, or beside an exact strict end it agrees with where every parameter it records is such a point\'s at its unnamed decided reading: a8 2026-12-12, "Q23 (a) and N1", Q23FIN), and whose default document holds, at a decided end kore.k computes (finals or refused); a point n1/INERT.toml lists (no reading moves an end on any text inside the boundary, argued per point) owes no witness and is counted met, apart as inert',
     },
     openPoints: {
       total: rows.length, byStatus: Object.fromEntries([...new Set(rows.map(r => r.status))].map(s => [s, rows.filter(r => r.status === s).length])),
@@ -574,6 +625,8 @@ function main(): void {
     },
     byReach,
     n1: { ...n1, unmet: n1.points - n1.met },
+    metOnlyByNaming: rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact === 0 && (r.witnessedByForm as { naming: number }).naming > 0).map(r => ({ id: r.id, parameter: r.parameter, witnesses: r.witnessExamples as Json })) as unknown as Json,
+    namingOnlyPoints: [...naming].sort(),
     metOnlyByExact: rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact > 0).map(r => ({ id: r.id, parameter: r.parameter, witnesses: r.witnessExamples as Json })) as unknown as Json,
     unmet: den.filter(r => !r.met).map(r => ({ id: r.id, parameter: r.parameter, reach: r.reach, unmet: r.unmet, witnessesBy: r.witnessesBy as Json })) as unknown as Json,
     unmetOutsideDenominator: rows.filter(r => !r.inDenominator && !r.met).map(r => ({ id: r.id, reach: r.reach, unmet: r.unmet })) as unknown as Json,
@@ -601,6 +654,7 @@ function main(): void {
     ...den.filter(r => !r.met).map(r => `  ${r.id}${r.parameter === null ? '' : ` (${r.parameter})`} [${r.reach}]: ${r.unmet.join('; ')}`
       + (r.witnessesAnywhere > 0 ? ` (witnesses elsewhere: ${Object.entries(r.witnessesBy as Obj).map(([k, v]) => `${k} ${String(v)}`).join(', ')})` : '')),
     `exact strict ends beside a default end (EXACT_STRICT_DEFAULT): ${exactPrograms.length} programs; points met only through them: ${rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact > 0).map(r => r.id).join(', ') || 'none'}`,
+    `naming-only points (Q23 (a)): ${naming.size}; programs witnessing them through a control's [default_end] beside a strict set that does not name the entry: ${new Set(rows.flatMap(r => (witnessesOf.get(r.id) ?? []).filter(w => w.form === 'naming').map(w => w.program))).size}; points met only through them: ${rows.filter(r => r.met && (r.witnessedByForm as { open: number }).open === 0 && (r.witnessedByForm as { exact: number }).exact === 0 && (r.witnessedByForm as { naming: number }).naming > 0).map(r => r.id).join(', ') || 'none'}`,
     `strict ends: ${strictRows.length} programs state a strict open end, ${strictRows.filter(x => x.hasDefaultEnd).length} with a default end; no-hypothesis runs: ` + Object.entries(tally(x => x.run)).map(([k, v]) => `${k} ${v}`).join(', ') + `; open answers anywhere in the run: ${openAnswers.length}`,
     `undetermined: ${den.filter(r => r.undeterminedOnly === true).length} unmet points whose only inside holding program argues an undetermined end${den.some(r => r.undeterminedOnly === true) ? ` (${den.filter(r => r.undeterminedOnly === true).map(r => r.id).join(', ')})` : ''}`,
     `consistency: ${defaultsNotInStrict.length} programs whose default end rests on a parameter whose entry the strict open set does not name; ${strictNotOpen.length} with a strict id or a defaults key that is no open point`,
