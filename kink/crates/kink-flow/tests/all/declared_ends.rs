@@ -1795,11 +1795,18 @@ endmodule
     );
 }
 
-/// R19 (kc3) where the definition's reason reads a cell the corpus's ends leave out (`seen`, which
-/// no projection compares): the reason is not decided at the end, so an answer's reason is
-/// read (no `malformed`) and decides nothing: the view is `not-compared` (`undecided`), its
-/// detail naming the reason's evaluation, never `different`. Under the class rule the end's class
-/// is itself undecided there.
+/// R19 (kc3) where the definition's reason reads a cell the corpus's ends leave out (`seen`,
+/// `unobservable`): the reason is not decided at the end, so an answer's reason is read (no
+/// `malformed`) and decides nothing: the view is `not-compared` (`undecided`), its detail naming
+/// the reason's evaluation, never `different`. Under the class rule the end's class is itself
+/// undecided there.
+///
+/// A cell no projection compares is not left out of the ends a declared end is read on: an end's
+/// class and reason are the definition's, functions of its observable cells, and an `accepts`
+/// view compares the reason, not the cell. With `seen` observable but compared by no projection,
+/// the reason is decided (`"seen 7"`), and the same answer (`"seen 8"`) is `different`, naming
+/// both reasons, as it would be under a flow that also compared `seen`: what the other
+/// projections compare does not change this view's verdict.
 #[test]
 fn a_reason_the_ends_leave_undecided_decides_nothing() {
     const SEEN_K: &str = r#"
@@ -1823,26 +1830,31 @@ module SEEN
   rule why(<T> _:KCell _:OutCell <seen> I </seen> </T>) => "seen " +String Int2String(I)
 endmodule
 "#;
-    let dir = scratch("k-reasons-left-out");
-    write(&dir.join("seen.k"), SEEN_K);
-    write(
-        &dir.join("impl.sh"),
-        "cat > /dev/null; printf '%s\\n' '{\"end\": \"rejected\", \"readings\": [], \"refused\": {\"end\": \
-         \"failed\", \"reason\": \"\\\"seen 8\\\"\"}}'\n",
-    );
-    write(
-        &dir.join("FLOW.toml"),
-        &format!(
-            "[spec]\nentry = \"seen.k\"\nmain_module = \"SEEN\"\nsyntax_module = \
-             \"SEEN-SYNTAX\"\n\n[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \
-             \"why\"\n\n[[projection]]\nname = \"outs\"\ncompare = [\"k\", \"out\"]\n\n{}\
-             [[implementation]]\nname = \"left\"\ngiven = \
-             \"inputs\"\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind = \
-             \"accepts\", required = true }}]\n",
-            program("fail", "fail 4")
-        ),
-    );
-    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    let flow = |name: &str, definition: &str| {
+        let dir = scratch(name);
+        write(&dir.join("seen.k"), definition);
+        write(
+            &dir.join("impl.sh"),
+            "cat > /dev/null; printf '%s\\n' '{\"end\": \"rejected\", \"readings\": [], \"refused\": {\"end\": \
+             \"failed\", \"reason\": \"\\\"seen 8\\\"\"}}'\n",
+        );
+        write(
+            &dir.join("FLOW.toml"),
+            &format!(
+                "[spec]\nentry = \"seen.k\"\nmain_module = \"SEEN\"\nsyntax_module = \
+                 \"SEEN-SYNTAX\"\n\n[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \
+                 \"why\"\n\n[[projection]]\nname = \"outs\"\ncompare = [\"k\", \"out\"]\n\n{}\
+                 [[implementation]]\nname = \"left\"\ngiven = \
+                 \"inputs\"\ncommand = [\"sh\", \"impl.sh\"]\nviews = [{{ name = \"accepts\", kind = \
+                 \"accepts\", required = true }}]\n",
+                program("fail", "fail 4")
+            ),
+        );
+        command(&dir, "compare", CommandFiles::default(), &[])
+    };
+
+    let unobservable = SEEN_K.replace("<seen> 7 </seen>", "<seen unobservable=\"\"> 7 </seen>");
+    let (document, status) = flow("k-reasons-left-out", &unobservable);
     assert!(document["refusal"].is_null(), "{document:#}");
     let row = compare_row(&document, "left", "fail");
     assert!(row["failure"].is_null(), "{row:#}");
@@ -1857,6 +1869,22 @@ endmodule
         "{row:#}"
     );
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+
+    let (document, status) = flow("k-reasons-uncompared", SEEN_K);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let row = compare_row(&document, "left", "fail");
+    assert!(row["failure"].is_null(), "{row:#}");
+    let entry = &row["views"][0];
+    assert_eq!(entry["verdict"], "different", "{row:#}");
+    assert_eq!(
+        json!([
+            entry["difference"]["definition"]["reason"],
+            entry["difference"]["implementation"]["reason"]
+        ]),
+        json!(["\"seen 7\"", "\"seen 8\""]),
+        "{row:#}"
+    );
+    assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
 /// A declared end's function is evaluated under the decided readings, as the definition's run
