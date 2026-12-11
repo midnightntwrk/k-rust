@@ -14,31 +14,41 @@ unit law kk:t100-ctor-unit [ruling.kore] (2) adds, so it is stated neither one w
 (11)); check, found and other are constructors (check one way, found and other apart from check's terms).
 r2 matches the start at every valuation; r1 holds the start's element exactly where some x has check(x,
 x) = check(y, c(y, z)), so (check one way) where c(y, z) = y. That holds at z = e in every model (the
-unit law), and at other z in some models and not in others: in the model T = {e} at every z, and in the
-model of the terms of e and c modulo the law (c's other terms apart) at no z other than e. No sentence
-decides it, generated included (kk:t710-ctor-terms-finite gives acyclicity only at a family's
-constructors with their no confusion, (1), and c has none stated). So the end is the conditioned list
-(../SCHEMA.md 2.3, W2 and W1): found under the predicate that the start meets \exists X. check(X, X),
-other under its \not, the same list in every model, read at each valuation of Y and Z. This is the
-[default_end] below.
+unit law). It holds at every z as well under the defaults (K201): constructors-unless-equated states
+no junk at T, every element built by e or c, a unit cell's terms included (t396's reading: "Everywhere
+it states no junk, every element of the sort built by one of the symbols that carry it, unit cells,
+law cells and symbols that head an equation included"), and kk:t710-ctor-terms-finite's default
+generated reads that no junk as finite generation (its [ruling.kore] (4): "the decided defaults
+included"), so every element of T is the value of a finite term over e and c. e is one element e0
+(its written one-value sentence; under t400's at-least-one the unit law forces it too, as at c5150),
+and c(e0, e0) is e0 by the unit law, so by induction on the term T is {e0} in every model of the
+defaults. At every valuation the start is check(e0, e0), r1 (priority 40) applies at X = e0, r2 is
+tried only where r1 does not apply, and found is final (no rewrite axiom applies to it;
+kk:t06-final-configuration). The [default_end] below is the finals {found}. The earlier argument,
+which read generated as acyclicity only, missed its finiteness; its own second model, the terms of e
+and c modulo the law, is {e0} too. The conditioned list (found under the predicate that the start
+meets \exists X. check(X, X), other under its \not) is true in these models, but it is less decided
+than {found} (../SCHEMA.md 2.3, "Which list an assignment gives"). The route uses no count that
+differs between t400's readings, so the [default_end] records no t400 reading (DEFREC).
 The strict end. Under t396's constructors-for-sort and no-confusion c(e, e) = e against c's stated no
 confusion with e: no model, nomodel("kk:t100-ctor-unit") (t100 [ruling.kore] (5); c5150). Under
 kk:t400-ctor-functional's at-least-one the at-most part of c's written one-value sentence is an erratum,
 and a model with c(y0, z0) = {y0, w} at some z0 other than e keeps the law and every other sentence;
 at that valuation the start is check(y0, y0) and check(y0, w), the finals {found, other}, while the list
-denotes {found}: t400 parts the end (c2090's argument). t710 does not: the list holds under one-step and
-generated alike. So the strict end is open on t396 and t400.
+denotes {found}: t400 parts the end (c2090's argument), under t710's one-step. t710 parts it too: under
+one-step no finiteness is stated, and T = {e, a} with c(a, a) = a, the unit law and the one-step no
+junk is a model where the valuation (y, z) = (e, a) gives other and (a, e) found, so the conditioned
+list is the end there, against {found} under generated. So the strict end is open on t396, t400 and
+t710, and the [default_end] records t396's and t710's readings.
 What this control tells. A cycle reader that takes c for an acyclic constructor of T's family (kore.k
 section 4b, [t710-generated-acyclic], through cycFam) refutes Y = c(Y, Z) and gives {other}: a wrong
-value, false at z = e in every model. The conditioned list is the end; a ticket is a precision gap.
+value, false at z = e in every model. kore.k answers the conditioned list (measured at cb6762b437),
+true in every model of the defaults but less decided than {found}: a precision gap, no wrong value.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-finals = [
-  '\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))',
-  '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{}, Z:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))',
-]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

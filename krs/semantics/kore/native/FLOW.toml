@@ -2274,9 +2274,12 @@ reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at
 # CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
 # CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on
-# cycles), the answer cell printed by the binding (answer.ts's reader). c5150, c5151, c5155 and c5156
-# answer their ends ({found}, {found}, the conditioned list twice) and need no waiver: no cycle through a
-# unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
+# cycles), the answer cell printed by the binding (answer.ts's reader). c5150 and c5151 answer their ends
+# ({found} twice) and need no waiver: no cycle through a unit constructor is refuted, by the attribute
+# route (c5155) or with the t100 (4) errata written (c5156). K201 (post-campaign): c5155's and c5156's
+# default end is {found} (t710's generated reads t396's no junk at the unit cell as finite generation,
+# so T is e's one element); kore.k answers the conditioned list, true in every model of the defaults
+# but less decided, a precision gap that needs an expectation waiver (a8's to write; none here).
 # Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
 # precision, not wrong values. UNITSPLIT (2026-12-11, a8's ruling on Q4): c5152 and c5153 are of
 # kk:t100-ctor-unit [ruling.kore] (2) (i)'s shape, where the attribute states nothing (unitVoid), and
