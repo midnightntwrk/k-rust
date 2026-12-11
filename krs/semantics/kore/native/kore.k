@@ -15823,6 +15823,11 @@ module KORE-NATIVE
   // meetIs items and meetsHeld (no symbol, so no S in Fu changes), and ccCx, which changes the
   // sentences (Us) only; no rule changes E, Sy or At after it. Every other context holds .Set:
   // rmFactsCx's has no equation axioms, so its closure is empty, and ctxOf's one use is under linkCx.
+  // The roots are visited as keysAmong(symIds(At), E), every key of E once (KEYSORDER2), never through
+  // keys_list(E): the order of a map's keys_list at two keys or more is kk:t451's open point, which the
+  // backend leaves unevaluated, so the closure stayed an unevaluated term (C11WHICH: seen at
+  // c11-fn-no-equation's first linkRest call; the case ran to its poll bound).
+  // The closure is the same set whatever order its roots are visited in.
   // The closure is held as the names of its symbols, Strings (symString, C11MAP), and linkReach asks
   // whether symString(F) is one of them. The answer is the one F in C gave for the closure C of
   // symbols: the closure is a set of names, and both it and linkClose's guard pair (G in Sn, notBool
@@ -15844,7 +15849,7 @@ module KORE-NATIVE
   syntax Set  ::= cxLinked(Ctx)                [function, total, symbol(cxLinked)]
   syntax Ctx  ::= linkCxBy(Ctx, Set)           [function, total, symbol(linkCxBy)]
   rule linkCx(ectx(Fa, E, Q, U, Us, _))
-    => linkCxBy(ectx(Fa, E, Q, U, Us, .Set), linkClose(ectx(Fa, E, Q, U, Us, .Set), linkRoots(ectx(Fa, E, Q, U, Us, .Set), keys_list(E)), .Set))
+    => linkCxBy(ectx(Fa, E, Q, U, Us, .Set), linkClose(ectx(Fa, E, Q, U, Us, .Set), linkRoots(ectx(Fa, E, Q, U, Us, .Set), keysAmong(symIds(cxAt(ectx(Fa, E, Q, U, Us, .Set))), E)), .Set))
   rule linkCxBy(ectx(Fa, E, Q, U, Us, _), L:Set) => ectx(Fa, E, Q, U, Us, L) requires size(L) >=Int 0
   rule linkCxBy(Cx, _) => Cx [owise]
   rule cxLinked(ectx(_, _, _, _, _, L)) => L
