@@ -994,6 +994,9 @@ impl Z3Solver {
         #[cfg(test)]
         self.uncached_solve_count.fetch_add(1, Ordering::Relaxed);
 
+        // The whole query is in the Z3 phase, its polls before an attempt's check registers its
+        // interrupt included: a cancellation that lands there was waiting on the solver too.
+        let _phase = stop::enter_phase(stop::StopPhase::Z3);
         on_own_context(|| {
             let ladder = self.ladder();
             let mut loaded = None;
