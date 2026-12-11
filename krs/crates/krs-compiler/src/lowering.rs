@@ -4650,14 +4650,14 @@ fn lower_authored_production_attributes(
         .iter()
         .enumerate()
         // `internal` and `program` select the module a production is placed
-        // in, and `underspecified` and `skipped_operand` silence KRS lints; none is a K
-        // attribute.
+        // in, and `skipped_operand` silences KRS lints; none is a K attribute.
+        // `assumed` and `underspecified` are kept on Definition IR for audit
+        // reports and sidecars and stripped during K emission.
         .filter(|(_, attribute)| {
             !matches!(
                 attribute,
                 ProductionAttribute::Internal { .. }
                     | ProductionAttribute::Program { .. }
-                    | ProductionAttribute::Underspecified { .. }
                     | ProductionAttribute::SkippedOperand { .. }
             )
         })
@@ -4793,15 +4793,20 @@ fn lower_authored_production_attributes(
                     origin,
                     values: values.clone(),
                 },
-                // No K attribute, and kept: the reports of a proof list the functions whose
-                // totality is the author's word.
+                // No K attribute, and kept: the reports of a proof or audit list the functions
+                // whose totality is the author's word or whose equations are intentionally partial.
                 ProductionAttribute::Assumed { reason, .. } => ProductionAttribute::Assumed {
                     origin,
                     reason: reason.clone(),
                 },
+                ProductionAttribute::Underspecified { reason, .. } => {
+                    ProductionAttribute::Underspecified {
+                        origin,
+                        reason: reason.clone(),
+                    }
+                }
                 ProductionAttribute::Internal { .. }
                 | ProductionAttribute::Program { .. }
-                | ProductionAttribute::Underspecified { .. }
                 | ProductionAttribute::SkippedOperand { .. } => {
                     unreachable!("KRS-only attributes are filtered above")
                 }

@@ -811,3 +811,130 @@ fn symbols_json_states_each_functions_totality_and_the_definition_lists_the_assu
     "#]]
     .assert_debug_eq(&listed);
 }
+
+/// `krs check` surfaces reachable `assumed` and `underspecified` functions (with Rust item,
+/// `file:line`, and reason) on stdout without emitting extra warnings, while excluding unreachable
+/// functions from the active-definition summary; `symbols.json` records `underspecified` apart
+/// from `totality`.
+#[test]
+fn krs_check_surfaces_reachable_assumptions_and_excludes_unreachable() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let functions = r#"
+#[k::function(total, internal, assumed = "reachable assumed reason")]
+pub fn ReachableAssumed(memory: k::Term<Map<Int, Int>>) -> k::Term<Int> {
+    memory[9]
+}
+
+#[k::function(total, internal, assumed = "unreachable assumed reason")]
+pub fn UnreachableAssumed(memory: k::Term<Map<Int, Int>>) -> k::Term<Int> {
+    memory[9]
+}
+
+#[k::function(total, internal, underspecified = "reachable underspecified reason")]
+pub fn ReachableUnderspec(x: k::Term<Int>) -> k::Term<Int>;
+
+k::equations! {
+    for ReachableUnderspec;
+    #[k::requires(x > 0)]
+    pos: x => x;
+}
+
+#[k::function(total, internal, underspecified = "unreachable underspecified reason")]
+pub fn UnreachableUnderspec(x: k::Term<Int>) -> k::Term<Int>;
+
+k::equations! {
+    for UnreachableUnderspec;
+    #[k::requires(x > 0)]
+    unreach_pos: x => x;
+}
+"#;
+    let manifest = package(
+        temporary.path(),
+        "audit",
+        functions,
+        "ReachableAssumed(m) + ReachableUnderspec(1)",
+    );
+    let (success, stdout, stderr) = krs(target.path(), &manifest, "check", &[]);
+    assert!(success, "{stdout}\n{stderr}");
+    assert!(stderr.trim().is_empty(), "expected zero warnings: {stderr}");
+    assert!(
+        stdout.contains("Assumed totals (1):")
+            && stdout.contains("crate::ReachableAssumed (src/lib.rs:")
+            && stdout.contains("reachable assumed reason"),
+        "{stdout}"
+    );
+    assert!(
+        !stdout.contains("UnreachableAssumed") && !stdout.contains("unreachable assumed reason"),
+        "unreachable assumed function must be excluded from krs check summary: {stdout}"
+    );
+    assert!(
+        stdout.contains("Underspecified functions (1):")
+            && stdout.contains("crate::ReachableUnderspec (src/lib.rs:")
+            && stdout.contains("reachable underspecified reason"),
+        "{stdout}"
+    );
+    assert!(
+        !stdout.contains("UnreachableUnderspec")
+            && !stdout.contains("unreachable underspecified reason"),
+        "unreachable underspecified function must be excluded from krs check summary: {stdout}"
+    );
+
+    // `emit-k --ir`: `definition.k` strips `underspecified`, `symbols.json` records it, and
+    // `assumed_totals`/`underspecified_functions` expose exact `reachable` booleans.
+    let output = temporary.path().join("emitted");
+    let (success, _, stderr) = krs(
+        target.path(),
+        &manifest,
+        "emit-k",
+        &["--ir", "--output", output.to_str().unwrap()],
+    );
+    assert!(success, "{stderr}");
+    let k_source = fs::read_to_string(output.join("definition.k")).unwrap();
+    assert!(!k_source.contains("underspecified"), "{k_source}");
+    assert!(
+        !k_source.contains("assumed(")
+            && !k_source.contains("reachable assumed reason")
+            && !k_source.contains("unreachable assumed reason"),
+        "{k_source}"
+    );
+    let map: krs_compiler::SymbolMap =
+        krs_ir::json::from_slice(&fs::read(output.join("symbols.json")).unwrap()).unwrap();
+    let underspec_row = map
+        .entries()
+        .iter()
+        .find(|row| row.emitted_name() == "reachableUnderspec")
+        .expect("reachableUnderspec row");
+    assert_eq!(
+        underspec_row.underspecified(),
+        Some("reachable underspecified reason")
+    );
+    let definition: krs_ir_levels::DefinitionIr =
+        krs_ir::json::from_slice(&fs::read(output.join("definition-ir.json")).unwrap()).unwrap();
+    let assumed = krs_compiler::assumed_totals(&definition);
+    assert!(
+        assumed
+            .iter()
+            .any(|e| e.item == "crate::ReachableAssumed" && e.reachable),
+        "{assumed:#?}"
+    );
+    assert!(
+        assumed
+            .iter()
+            .any(|e| e.item == "crate::UnreachableAssumed" && !e.reachable),
+        "{assumed:#?}"
+    );
+    let underspec = krs_compiler::underspecified_functions(&definition);
+    assert!(
+        underspec
+            .iter()
+            .any(|e| e.item == "crate::ReachableUnderspec" && e.reachable),
+        "{underspec:#?}"
+    );
+    assert!(
+        underspec
+            .iter()
+            .any(|e| e.item == "crate::UnreachableUnderspec" && !e.reachable),
+        "{underspec:#?}"
+    );
+}

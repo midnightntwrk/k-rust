@@ -202,13 +202,14 @@ fn emit_production(
                 .filter(|attribute| !matches!(attribute, ProductionAttribute::ListCons { .. })),
         );
     for attribute in attributes {
-        // None is a K attribute: documentation is a comment, `assumed` is KRS's record of a
-        // totality it did not check, and the mark of a declared end's function is written as
-        // the function's configuration argument.
+        // None is a K attribute: documentation is a comment, `assumed` and `underspecified` are
+        // KRS's records of unchecked trust boundaries / declared equation gaps, and the mark of a
+        // declared end's function is written as the function's configuration argument.
         if matches!(
             attribute,
             ProductionAttribute::Documentation { .. }
                 | ProductionAttribute::Assumed { .. }
+                | ProductionAttribute::Underspecified { .. }
                 | ProductionAttribute::End { .. }
         ) {
             continue;
@@ -366,6 +367,7 @@ fn emit_production_attribute(
         // the function's configuration argument for it and skips it here.
         ProductionAttribute::Documentation { .. }
         | ProductionAttribute::Assumed { .. }
+        | ProductionAttribute::Underspecified { .. }
         | ProductionAttribute::End { .. } => {}
         ProductionAttribute::Function { .. } => writer.push("function"),
         ProductionAttribute::Total { .. } => writer.push("total"),
@@ -490,11 +492,10 @@ fn emit_production_attribute(
         }
         ProductionAttribute::Internal { .. }
         | ProductionAttribute::Program { .. }
-        | ProductionAttribute::Underspecified { .. }
         | ProductionAttribute::SkippedOperand { .. } => {
             return Err(EmitError::UnsupportedShape {
                 node: "production attribute",
-                detail: "`internal`, `program`, `underspecified`, and `skipped_operand` are consumed by lowering"
+                detail: "`internal`, `program`, and `skipped_operand` are consumed by lowering"
                     .to_owned(),
             });
         }

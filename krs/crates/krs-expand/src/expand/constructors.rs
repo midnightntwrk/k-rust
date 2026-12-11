@@ -1481,7 +1481,7 @@ fn constructor_grammar(
             smt,
         );
     }
-    // `underspecified` is KRS-only; lowering drops it before K.
+    // `underspecified` is no K attribute; the Definition IR keeps it for the reports and sidecars.
     if let Some(underspecified) = function
         .map(|function| underspecified_wire(ledger, function))
         .transpose()?
