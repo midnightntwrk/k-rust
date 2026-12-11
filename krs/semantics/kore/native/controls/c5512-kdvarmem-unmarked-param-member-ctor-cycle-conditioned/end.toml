@@ -47,11 +47,8 @@ of 8d3598d59a, krust 75ce2b3a34), a value the default theory does not give. Sinc
 answers KK-OVL-MEMBER-PARAMETRIC-UNREAD before any step (ovlMemberParametric, rule
 [t396-member-parametric-unread]), not the list (a precision waiver in FLOW.toml). Killer of the
 mutation t396-member-parametric-unread-dropped, beside c5510.
+Exact strict end (Q23SWEEP2, a8 2026-12-12, from BLIND-2's post_note). Every reading of kk:t396-ctor-attribute-alone keeps found, other and check apart (constructors of P, no sentence against it), and no symbol here carries unit{}() or a law attribute, so no t396 reading leaves the text without a model. kk:t710-ctor-terms-finite and, through it, kk:t407-overload-uncovered can at most decide the one predicate Y = c(Y): under a reading where c has no fixed point the found branch denotes nothing and the other branch exactly other, which is what the conditioned list denotes in every such model. So none of t396, t407 and t710 parts the end: the conditioned list holds in every model of every reading (../SCHEMA.md 2.3, "Naming alone parts nothing"). The strict end is that list, exact: the former [default_end]'s two conditioned finals moved verbatim; the [default_end] goes, since it would state the same end (EXACT_STRICT_DEFAULT). What the paragraphs above say of an open strict end on t396, t407 and t710 is superseded.
 '''
 
 [[end]]
-open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
-
-[default_end]
 finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal-covered-only" }

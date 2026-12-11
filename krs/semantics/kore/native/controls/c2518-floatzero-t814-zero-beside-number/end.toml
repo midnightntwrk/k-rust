@@ -30,10 +30,11 @@ strict end is open on kk:t290-float-literal-neg-zero, and {c(1.0, 0.0, -0.0, -1.
 default end, under t290's decided written-sign (row float-zero-literal-sign).
 The count is fixed by the written one-value sentence (T400-END reversed, a8 2026-12-12).
 Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below; the default end does not move.
+kk:t290-float-literal-neg-zero at a min/max operand's own literal does not bear (a8, 2026-12-12, from BLIND-2). Each final max or min gives here is the operand itself (t814 (3)), the datum that operand's own literal names under every reading of t290, so the list that writes the step's applications as the rule writes them, with the operands' own literals, holds in every model of every reading. The strict end is that list, exact: the rule's right side as written, printed through the binding. The [default_end] beside it spells the end under t290's decided written-sign, with the binary64 zeros' literals (EXACT_STRICT_DEFAULT). What the paragraph "The strict end." above says of an open strict end on t290 is superseded.
 '''
 
 [[end]]
-open = ["kk:t290-float-literal-neg-zero"]
+finals = ['Lblc{}(Lblmax{}(\dv{SortF{}}("0.0"), \dv{SortF{}}("1.0")), Lblmin{}(\dv{SortF{}}("0.0"), \dv{SortF{}}("1.0")), Lblmax{}(\dv{SortF{}}("-1.0"), \dv{SortF{}}("-0.0")), Lblmin{}(\dv{SortF{}}("-0.0"), \dv{SortF{}}("-1.0")))']
 
 [default_end]
 defaults = { float-zero-literal-sign = "written-sign" }
