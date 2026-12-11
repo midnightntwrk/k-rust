@@ -225,6 +225,9 @@ fn note_tie(
     let Some(position) = group.iter().position(|rule| Arc::ptr_eq(rule, applied)) else {
         return Ok(());
     };
+    // The conjuncts the applied equation's instance held, which a sibling's own `requires` is
+    // compared with (`super::refuted_by_a_conjunct`).
+    let applied_held = super::AppliedHeld::applied(term, applied);
     for other in &group[position + 1..] {
         if !other.attributes.executable
             || !other.computed_attributes.open_literals.is_empty()
@@ -240,7 +243,7 @@ fn note_tie(
         // A sibling's attempt that did not apply here before, under the same inputs, is not made
         // again ([`SiblingMemo`]).
         let replay = sibling_replay();
-        let key = SiblingKey::new(definition, term, other, untried, set_aside);
+        let key = SiblingKey::new(definition, term, other, &applied_held, untried, set_aside);
         let kept = key.as_ref().and_then(SiblingMemo::kept);
         let checked = match kept {
             Some(kept) if replay != SiblingReplay::Verify => {
@@ -261,7 +264,11 @@ fn note_tie(
                     // The sibling's own `requires` may be refuted by one of its conjuncts alone
                     // (`super::refuted_by_a_conjunct`): this check reads only whether it applies.
                     let outcome = {
-                        let _sibling = super::TieSibling::enter(&other.attributes.unique_id, term);
+                        let _sibling = super::TieSibling::enter(
+                            &other.attributes.unique_id,
+                            term,
+                            applied_held.clone(),
+                        );
                         attempt(other)
                     };
                     let non_refuted = !matches!(
@@ -728,6 +735,9 @@ struct SiblingKey {
     application: Term,
     /// The equation, by its allocation, which the key holds, so that no other equation takes it.
     sibling: RuleAt,
+    /// The held conjuncts of the equation that applied, which the sibling's own `requires` is
+    /// compared with (`super::refuted_by_a_conjunct`).
+    applied_held: super::HeldConjuncts,
     known: Box<[Predicate]>,
     max_iterations: usize,
     keep_partial: bool,
@@ -750,6 +760,7 @@ impl SiblingKey {
         definition: &BackendDefinition,
         application: &Term,
         sibling: &Arc<RewriteRule>,
+        applied_held: &super::HeldConjuncts,
         untried: &UntriedGuards<'_>,
         set_aside: SetAsideRequires,
     ) -> Option<Self> {
@@ -768,6 +779,7 @@ impl SiblingKey {
             definition: std::ptr::from_ref(definition).addr(),
             application: application.clone(),
             sibling: RuleAt(Arc::clone(sibling)),
+            applied_held: applied_held.clone(),
             known: untried.known_predicates.into(),
             max_iterations: untried.options.max_iterations,
             keep_partial: untried.options.budget == super::BudgetPolicy::KeepPartial,
@@ -1117,8 +1129,20 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 return Ok(EquationAttempt::NotApplicable(failed));
             }
             applied_instance.set(0);
+            // Where the tie check may follow the application ([`note_tie`]), the conjuncts its
+            // instance held are collected ([`super::AppliedHeld`]).
+            let held = if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+                && crate::path_facts::checking_claims()
+            {
+                super::AppliedHeld::enter_before_tie(term, groups[position].1, rule)
+            } else {
+                None
+            };
             match attempt(rule, set_aside, &applied_instance) {
                 Ok(EquationAttempt::Applied(result)) => {
+                    if let Some(held) = held {
+                        held.finish_applied(term, rule);
+                    }
                     Ok(EquationAttempt::Applied((result, Arc::clone(rule))))
                 }
                 Ok(EquationAttempt::NotApplicable(failed)) => {
@@ -2348,6 +2372,8 @@ module MAIN
     [function{{}}(), total{{}}(), hook{{}}("BOOL.or"), smt-hook{{}}("or")]
   hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
     [function{{}}(), total{{}}(), hook{{}}("BOOL.and"), smt-hook{{}}("and")]
+  hooked-symbol notBool{{}}(SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.not"), smt-hook{{}}("not")]
 {first}{second}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
 endmodule []
 "#,
@@ -2375,6 +2401,19 @@ endmodule []
         (result, super::SIBLING_ATTEMPTS.get() - before)
     }
 
+    /// [`one_tie`] with the work of `super::refuted_by_a_conjunct` in it: the conjuncts decided
+    /// alone, and the `requires` the applied equation's held conjuncts refuted.
+    fn one_tie_prechecks(
+        first: (&str, &str, i64),
+        sibling: (&str, &str, i64),
+    ) -> (crate::rewrite::ExecutionResult, (usize, usize)) {
+        let before = super::super::TIE_PRECHECKS.get();
+        let (result, attempts) = one_tie(first, sibling);
+        assert_eq!(attempts, 1, "the tie check tries the sibling once");
+        let after = super::super::TIE_PRECHECKS.get();
+        (result, (after.0 - before.0, after.1 - before.1))
+    }
+
     /// `orBool(X ==Int 0, 1 /Int X >Int 0)` at X = 0: `true`, where the skipped right operand is
     /// `\bottom` strictly, so deciding it takes a short-circuit reading (as in
     /// [`a_sibling_that_did_not_apply_is_not_tried_again`]): a conjunct whose evaluation shows.
@@ -2397,11 +2436,15 @@ endmodule []
         let first_false = format!(
             r#"andBool{{}}(neInt{{}}(X:SortInt{{}}, \dv{{SortInt{{}}}}("0")), {READS_AT_ZERO})"#
         );
-        let (result, attempts) = one_tie(
+        let (result, work) = one_tie_prechecks(
             (r#"\dv{SortInt{}}("0")"#, r#"\dv{SortBool{}}("true")"#, 0),
             ("X:SortInt{}", &first_false, 1),
         );
-        assert_eq!(attempts, 1, "the tie check tries the sibling once");
+        assert_eq!(
+            work,
+            (1, 0),
+            "one conjunct decided alone refutes the sibling"
+        );
         assert!(result.contradicted_claims.is_empty());
         assert!(
             result.short_circuit_readings.is_empty(),
@@ -2472,6 +2515,55 @@ endmodule []
         assert_eq!(attempts, 1);
         assert_eq!(result.contradicted_claims.len(), 1);
         assert!(result.contradicted_claims[0].equation_tie().is_some());
+    }
+
+    /// KPERF option 1', the shape of kore.k's `prepareAt`: the equation that applied at g(0)
+    /// requires `A andBool notBool B` and its sibling `A andBool B`, A = X =/=Int 5 and
+    /// B = X ==Int 1. The applied instance held `notBool B`, so the sibling's conjunct B is
+    /// `false` there, and the sibling is refuted with no conjunct of it decided, A's work not
+    /// done again. So the other way round: the applied equation held B, and the sibling's
+    /// `notBool B` is `false`. Either way no tie is recorded, nor any reading taken.
+    #[test]
+    fn a_tie_sibling_whose_conjunct_the_applied_equation_negated_is_refuted_undecided() {
+        let a = r#"neInt{}(X:SortInt{}, \dv{SortInt{}}("5"))"#;
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let not = |operand: &str| format!("notBool{{}}({operand})");
+        for b in [
+            r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("1"))"#,
+            r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#,
+        ] {
+            // `notBool B` held where B is X ==Int 1, B where it is X ==Int 0.
+            let (applied, sibling) = if b.contains(r#"("1")"#) {
+                (and(a, &not(b)), and(a, b))
+            } else {
+                (and(a, b), and(a, &not(b)))
+            };
+            let (result, work) =
+                one_tie_prechecks(("X:SortInt{}", &applied, 0), ("X:SortInt{}", &sibling, 1));
+            assert_eq!(
+                work,
+                (0, 1),
+                "{sibling}: refuted by the applied equation alone"
+            );
+            assert!(result.contradicted_claims.is_empty());
+            assert!(result.short_circuit_readings.is_empty());
+        }
+        // Control: a sibling `A andBool X =/=Int 0`, whose `false` conjunct the applied equation
+        // did not hold negated, is decided conjunct by conjunct, A then the refuting one.
+        let (result, work) = one_tie_prechecks(
+            (
+                "X:SortInt{}",
+                &and(a, &not(r#"eqInt{}(X:SortInt{}, \dv{SortInt{}}("1"))"#)),
+                0,
+            ),
+            (
+                "X:SortInt{}",
+                &and(a, r#"neInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#),
+                1,
+            ),
+        );
+        assert_eq!(work, (2, 0));
+        assert!(result.contradicted_claims.is_empty());
     }
 
     /// The run `d => e1(g(0)) => e2(g(0)) => e3(g(0))` with its coverage collected, where g has
@@ -2975,8 +3067,15 @@ endmodule []
             active_conditions: &active,
         };
         let key = || {
-            SiblingKey::new(&definition, &term, rule, &untried, SetAsideRequires::Decide)
-                .expect("a run record is open")
+            SiblingKey::new(
+                &definition,
+                &term,
+                rule,
+                &None,
+                &untried,
+                SetAsideRequires::Decide,
+            )
+            .expect("a run record is open")
         };
         let (keys, _) = crate::path_facts::run(|| {
             let proof = with_evaluation(EvaluationMode::Proof, key);
