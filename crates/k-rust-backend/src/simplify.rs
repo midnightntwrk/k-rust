@@ -2735,6 +2735,391 @@ pub(crate) enum RuleCondition {
     Indeterminate(ConditionIndeterminacy),
 }
 
+thread_local! {
+    /// The equation a tie check is trying as a sibling ([`TieSibling`]) and the application it
+    /// is tried at, until its own `requires` there is first decided, with the held conjuncts of
+    /// the equation that applied ([`AppliedHeld`]).
+    static TIE_SIBLING: std::cell::RefCell<Option<TieMark>> =
+        const { std::cell::RefCell::new(None) };
+    /// The frames of [`AppliedHeld`], innermost last.
+    static APPLIED_HELD: std::cell::RefCell<Vec<HeldFrame>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The held conjuncts of the equation that last applied in a frame of [`AppliedHeld`], by
+    /// its allocation and the application it applied at.
+    static LAST_APPLIED_HELD: std::cell::RefCell<Option<AppliedAt>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The work of [`refuted_by_a_conjunct`] on this thread: the conjuncts decided alone, and
+    /// the `requires` refuted by the applied equation's held conjuncts.
+    pub(super) static TIE_PRECHECKS: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
+}
+
+/// An equation, by its allocation, the application it applied at, and the conjuncts its instance
+/// held there ([`AppliedHeld::finish_applied`]).
+type AppliedAt = (*const crate::rule::RewriteRule, Term, Arc<[Term]>);
+
+/// The ground top-level conjuncts of an applied equation's `requires` instance, which held where
+/// it applied ([`AppliedHeld`]), or `None` where they are not known.
+pub(super) type HeldConjuncts = Option<Arc<[Term]>>;
+
+/// The mark of a tie check's speculative attempt of a sibling equation (`scan::note_tie`): while
+/// it is open, the first `requires` of that equation [`evaluate_equation_condition`] decides at
+/// the tie's application, the sibling's own, may be refuted by one of its conjuncts
+/// ([`refuted_by_a_conjunct`]). Taken at that first decision, so no other evaluation of the
+/// equation (at another application, inside the sibling's right-hand side or later in the run)
+/// is touched; restored on every exit.
+pub(super) struct TieSibling(Option<TieMark>);
+
+/// The slot of [`TieSibling`].
+struct TieMark {
+    rule_id: Box<str>,
+    application: Term,
+    held: HeldConjuncts,
+    taken: bool,
+}
+
+impl TieSibling {
+    /// Open the mark of the sibling `rule_id`, tried at `application` beside an equation whose
+    /// instance held the conjuncts `held`.
+    pub(super) fn enter(rule_id: &str, application: &Term, held: HeldConjuncts) -> Self {
+        Self(TIE_SIBLING.with_borrow_mut(|slot| {
+            slot.replace(TieMark {
+                rule_id: rule_id.into(),
+                application: application.clone(),
+                held,
+                taken: false,
+            })
+        }))
+    }
+
+    /// Whether `rule_id`'s decision at `anchor` is the marked sibling's, not taken yet; the mark
+    /// is taken where it is. Out of line: only the flag is part of the decision's frame
+    /// (`tests::recursion_stack`).
+    #[inline(never)]
+    fn take(rule_id: &str, anchor: &Term) -> bool {
+        TIE_SIBLING.with_borrow_mut(|slot| match slot {
+            Some(mark)
+                if !mark.taken && &*mark.rule_id == rule_id && mark.application == *anchor =>
+            {
+                mark.taken = true;
+                true
+            }
+            _ => false,
+        })
+    }
+
+    /// The held conjuncts of the equation that applied beside the marked sibling.
+    fn applied_held() -> HeldConjuncts {
+        TIE_SIBLING.with_borrow(|slot| slot.as_ref().and_then(|mark| mark.held.clone()))
+    }
+}
+
+impl Drop for TieSibling {
+    fn drop(&mut self) {
+        let outer = self.0.take();
+        TIE_SIBLING.with_borrow_mut(|slot| *slot = outer);
+    }
+}
+
+/// A frame of [`AppliedHeld`].
+struct HeldFrame {
+    rule_id: Box<str>,
+    application: Term,
+    /// Whether a decision of the equation's `requires` that claimed the frame is under way: one
+    /// inside it (a recursion through the `requires`) is not the attempt's own.
+    busy: bool,
+    /// The attempt's own decisions that found the `requires` satisfied.
+    satisfied: u32,
+    /// The ground conjuncts of the instance of the decision under way, kept where it is
+    /// satisfied.
+    deciding: Vec<Term>,
+    held: Vec<Term>,
+}
+
+/// The collection of the ground top-level conjuncts of an equation's `requires` instance, around
+/// the scan's attempt of an equation whose tie check may follow (`scan::note_tie`): each held
+/// where the equation applied, as the `requires` `c1 andBool ... andBool cn` is `true` only where
+/// every `ci` is. Kept only where exactly one decision of the attempt's own found its `requires`
+/// satisfied, the instance that applied: two (of two matches) leave nothing known. A decision
+/// [`evaluate_equation_condition`] makes inside another of the same equation, or at another
+/// application, is not the attempt's own.
+pub(super) struct AppliedHeld(bool);
+
+impl AppliedHeld {
+    /// Open a frame for the attempt of `rule` at `application` where a tie check may follow its
+    /// application (`scan::note_tie`): a ground application, and a later equation in the
+    /// rule's `group`. Out of line: only the guard is part of the scan's frame
+    /// (`tests::recursion_stack`).
+    #[inline(never)]
+    pub(super) fn enter_before_tie(
+        application: &Term,
+        group: &[Arc<crate::rule::RewriteRule>],
+        rule: &Arc<crate::rule::RewriteRule>,
+    ) -> Option<Self> {
+        (application.attributes().variables.is_empty()
+            && group.last().is_some_and(|last| !Arc::ptr_eq(last, rule)))
+        .then(|| Self::enter(&rule.attributes.unique_id, application))
+    }
+
+    /// Close the frame of `rule`, which applied at `application`: its held conjuncts, if known,
+    /// are kept for [`Self::applied`].
+    #[inline(never)]
+    pub(super) fn finish_applied(self, application: &Term, rule: &Arc<crate::rule::RewriteRule>) {
+        let held = self.finish();
+        LAST_APPLIED_HELD.with_borrow_mut(|last| {
+            *last = held.map(|held| (Arc::as_ptr(rule), application.clone(), held));
+        });
+    }
+
+    /// The held conjuncts of `rule`'s application at `application`, where the last that applied
+    /// in a frame was that one ([`Self::finish_applied`]).
+    pub(super) fn applied(
+        application: &Term,
+        rule: &Arc<crate::rule::RewriteRule>,
+    ) -> HeldConjuncts {
+        LAST_APPLIED_HELD.with_borrow(|last| {
+            last.as_ref()
+                .filter(|(at, term, _)| std::ptr::eq(*at, Arc::as_ptr(rule)) && term == application)
+                .map(|(_, _, held)| Arc::clone(held))
+        })
+    }
+
+    /// Open a frame for the attempt of the equation `rule_id` at `application`.
+    fn enter(rule_id: &str, application: &Term) -> Self {
+        APPLIED_HELD.with_borrow_mut(|frames| {
+            frames.push(HeldFrame {
+                rule_id: rule_id.into(),
+                application: application.clone(),
+                busy: false,
+                satisfied: 0,
+                deciding: Vec::new(),
+                held: Vec::new(),
+            });
+        });
+        Self(true)
+    }
+
+    /// Close the frame: the conjuncts held by the attempt's one satisfied instance, if one.
+    fn finish(mut self) -> HeldConjuncts {
+        self.0 = false;
+        let frame = APPLIED_HELD.with_borrow_mut(Vec::pop)?;
+        (frame.satisfied == 1).then(|| frame.held.into())
+    }
+
+    /// Whether this decision of `rule_id`'s `requires` instance `predicates` at `anchor` is the
+    /// attempt's own: the innermost frame is the equation's at that application, and no decision
+    /// of it is under way. The frame
+    /// then holds the instance's ground conjuncts and is busy until [`Self::release`]. Out of
+    /// line: only a flag is part of the decision's frame (`tests::recursion_stack`).
+    #[inline(never)]
+    fn claim(
+        definition: &BackendDefinition,
+        rule_id: &str,
+        anchor: &Term,
+        predicates: &[Predicate],
+    ) -> bool {
+        let claimed = APPLIED_HELD.with_borrow_mut(|frames| match frames.last_mut() {
+            Some(frame)
+                if !frame.busy && &*frame.rule_id == rule_id && frame.application == *anchor =>
+            {
+                frame.busy = true;
+                true
+            }
+            _ => false,
+        });
+        if claimed {
+            let deciding = ground_conjuncts(definition, predicates);
+            APPLIED_HELD.with_borrow_mut(|frames| {
+                if let Some(frame) = frames.last_mut() {
+                    frame.deciding = deciding;
+                }
+            });
+        }
+        claimed
+    }
+
+    /// End the claimed decision, which found the `requires` `satisfied` or not.
+    #[inline(never)]
+    fn release(satisfied: bool) {
+        APPLIED_HELD.with_borrow_mut(|frames| {
+            if let Some(frame) = frames.last_mut() {
+                frame.busy = false;
+                let deciding = std::mem::take(&mut frame.deciding);
+                if satisfied {
+                    frame.satisfied += 1;
+                    frame.held = deciding;
+                }
+            }
+        });
+    }
+}
+
+impl Drop for AppliedHeld {
+    fn drop(&mut self) {
+        if self.0 {
+            APPLIED_HELD.with_borrow_mut(Vec::pop);
+        }
+    }
+}
+
+/// The ground terms among the top-level conjuncts of `predicates` ([`written_conjuncts`]).
+fn ground_conjuncts(definition: &BackendDefinition, predicates: &[Predicate]) -> Vec<Term> {
+    written_conjuncts(definition, predicates)
+        .into_iter()
+        .map(|(conjunct, _)| conjunct)
+        .filter(|conjunct| conjunct.attributes().variables.is_empty())
+        .collect()
+}
+
+/// Whether `term` is `notBool operand` (hook `BOOL.not`).
+fn is_negation_of(term: &Term, operand: &Term) -> bool {
+    matches!(
+        term.kind(),
+        TermKind::Application { symbol, arguments, .. }
+            if arguments.len() == 1
+                && symbol.attributes.hook.as_deref() == Some("BOOL.not")
+                && arguments[0] == *operand
+    )
+}
+
+/// Whether a tie check's sibling `requires` is refuted by one of its top-level conjuncts, decided
+/// alone in written order (KPERF, a8 2026-12-11).
+///
+/// The argument. A `requires` written `c1 andBool ... andBool cn` is the predicate
+/// `\equals(c1 andBool ... andBool cn, true)`. Where some `ci` is `false`, the conjunction is
+/// `false` or `\bottom` (BOOL's `andBool` is `false` wherever an operand is `false` and defined;
+/// an undefined operand leaves no element), and never `true`, so the predicate holds in no model
+/// and the sibling's instance does not apply, whatever the other conjuncts are. A tie check
+/// (`scan::note_tie`, kk:t836-written-facts-no-denotation (a)) reads only whether the sibling
+/// applied, with which value: a sibling refuted here states no value, as one refuted by the whole
+/// `requires` does, so no tie verdict changes. Each conjunct `ci` is decided as the whole
+/// `requires` is ([`decide_equation_condition`]): simplified under the same known predicates,
+/// binding definedness, options, solver and re-entry key `(rule_id, anchor)`
+/// ([`simplify_rule_predicates`]), then decided ([`decide_rule_condition`]), so a conjunct shown
+/// refuted is refuted under every assumption the whole decision makes.
+///
+/// What changes is only the work: the conjuncts after the first refuted one are not evaluated,
+/// nor are their readings taken or their facts noted. The readings taken are those of the
+/// conjuncts evaluated, the refuting one and the ones before it: a conservative over-report of
+/// the refutation's basis, which is the refuting conjunct's readings alone (a8's ruling (i),
+/// 2026-12-11; the interim it allows).
+///
+/// Nothing is decided early, and the whole `requires` is decided as before, where the `requires`
+/// has fewer than two top-level conjuncts (nothing to save), where a conjunct before a refuted
+/// one has a variable, or where a conjunct's simplification fails. A stop is returned.
+///
+/// Before any conjunct is decided, one is refuted by the equation that applied, with no
+/// evaluation ([`TieSibling::applied_held`], [`AppliedHeld`]): its instance held those ground
+/// conjuncts, each `true` there, as its `requires` `a1 andBool ... andBool am` is `true`
+/// only where every `ai` is. Where a ground conjunct `c` of the sibling has `notBool c` among
+/// them, `notBool c` is `true`, so `c` is defined (`notBool` is strict) and `false`; where `c` is
+/// `notBool a` with `a` among them, `c` is `notBool true`, `false`. Either way the sibling's
+/// `requires` has a `false` conjunct and is refuted, as above. The terms are compared after both
+/// instantiations, structurally, at the one ground application both equations matched. No
+/// reading is taken: the refutation rests on the applied equation's decision, whose readings the
+/// run took already (a8's ruling (i): option 1' adds none).
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn refuted_by_a_conjunct(
+    definition: &BackendDefinition,
+    rule: &RuleAttributes,
+    rule_variables: &BTreeSet<Variable>,
+    anchor: &Term,
+    requires: &crate::condition::InstantiatedCondition,
+    matched: &crate::condition::MatchedEquation,
+    known_predicates: &[Predicate],
+    options: SimplificationOptions,
+    active_conditions: &ActiveConditions,
+    solver: &dyn SmtSolver,
+) -> SimplifyResult<bool> {
+    let conjuncts = written_conjuncts(definition, requires.as_written());
+    if let Some(applied_held) = TieSibling::applied_held()
+        && conjuncts.iter().any(|(conjunct, _)| {
+            conjunct.attributes().variables.is_empty()
+                && applied_held
+                    .iter()
+                    .any(|held| is_negation_of(held, conjunct) || is_negation_of(conjunct, held))
+        })
+    {
+        #[cfg(test)]
+        TIE_PRECHECKS.with(|counts| counts.set((counts.get().0, counts.get().1 + 1)));
+        return Ok(true);
+    }
+    if conjuncts.len() < 2 {
+        return Ok(false);
+    }
+    let definedness_known = known_with_bindings(known_predicates, matched);
+    let definedness_known = definedness_known.as_deref().unwrap_or(known_predicates);
+    let rule_id = rule.unique_id.as_str();
+    for (conjunct, truth) in &conjuncts {
+        if !conjunct.attributes().variables.is_empty() {
+            return Ok(false);
+        }
+        let conjunct = Predicate::Equals(conjunct.clone(), truth.clone());
+        #[cfg(test)]
+        TIE_PRECHECKS.with(|counts| counts.set((counts.get().0 + 1, counts.get().1)));
+        let simplified = match simplify_rule_predicates(
+            definition,
+            (rule_id, anchor),
+            std::slice::from_ref(&conjunct),
+            definedness_known,
+            options,
+            active_conditions,
+            solver,
+        ) {
+            Ok(simplified) => simplified,
+            Err(Unwind::Stop(stop)) => return Err(Unwind::Stop(stop)),
+            Err(Unwind::Fail(_)) => return Ok(false),
+        };
+        match decide_rule_condition(rule, &simplified, rule_variables, known_predicates, solver) {
+            Ok(RuleCondition::Refuted) => return Ok(true),
+            Ok(_) => {}
+            Err(Unwind::Stop(stop)) => return Err(Unwind::Stop(stop)),
+            Err(Unwind::Fail(_)) => return Ok(false),
+        }
+    }
+    Ok(false)
+}
+
+/// The top-level conjuncts of a `requires` instance `predicates`, in written order: of each
+/// predicate `\equals(c, true)` (either side), the operands of `c`'s nested `andBool`s (hook
+/// `BOOL.and`), each with that `true`. Other predicates are left out.
+fn written_conjuncts(
+    definition: &BackendDefinition,
+    predicates: &[Predicate],
+) -> Vec<(Term, Term)> {
+    fn operands(term: &Term, truth: &Term, out: &mut Vec<(Term, Term)>) {
+        if let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+            && arguments.len() == 2
+            && symbol.attributes.hook.as_deref() == Some("BOOL.and")
+        {
+            operands(&arguments[0], truth, out);
+            operands(&arguments[1], truth, out);
+            return;
+        }
+        out.push((term.clone(), truth.clone()));
+    }
+    let mut conjuncts = Vec::new();
+    for predicate in predicates {
+        match predicate {
+            Predicate::Equals(left, right) if bool_value(definition, right) == Some(true) => {
+                operands(left, right, &mut conjuncts);
+            }
+            Predicate::Equals(left, right) if bool_value(definition, left) == Some(true) => {
+                operands(right, left, &mut conjuncts);
+            }
+            _ => {}
+        }
+    }
+    conjuncts
+}
+
 /// The verdict on an equation instance's `requires`.
 #[must_use]
 enum EquationCondition {
@@ -2808,6 +3193,13 @@ fn evaluate_equation_condition(
     } else {
         None
     };
+    // Taken before the memo is probed, so that the mark is spent on the sibling's own
+    // `requires` however its verdict is reached ([`TieSibling`]); and so the claim of an applied
+    // equation's frame ([`AppliedHeld`]).
+    let tie_sibling = anchor.is_some_and(|anchor| TieSibling::take(rule_id, anchor));
+    let held = anchor.is_some_and(|anchor| {
+        AppliedHeld::claim(definition, rule_id, anchor, requires.as_written())
+    });
     let scope = ConditionMemo::enter(solver);
     let solver = scope.solver();
     let pending = match condition_memo_probe(
@@ -2823,6 +3215,9 @@ fn evaluate_equation_condition(
         scope.nested,
     ) {
         ControlFlow::Break(outcome) => {
+            if held {
+                AppliedHeld::release(matches!(outcome, EquationCondition::Satisfied(_)));
+            }
             if guard.is_some() {
                 equation_guard_verdict(guard, Ok(&outcome));
             }
@@ -2830,6 +3225,10 @@ fn evaluate_equation_condition(
         }
         ControlFlow::Continue(pending) => pending,
     };
+    // A tie check's sibling's own verdict is not kept in the memo of verdicts: one refuted by a
+    // conjunct ([`refuted_by_a_conjunct`]) did less work than the whole `requires` takes, which
+    // a verdict served to work that is no tie attempt would replay.
+    let pending = pending.filter(|_| !tie_sibling);
     let collected = diagnostic::collecting();
     let facts_from = crate::path_facts::marker();
     let answered_from = crate::open_point::answered();
@@ -2848,6 +3247,7 @@ fn evaluate_equation_condition(
         anchor,
         requires,
         matched,
+        tie_sibling,
         known_predicates,
         options,
         active_conditions,
@@ -2868,6 +3268,9 @@ fn evaluate_equation_condition(
         collected,
         telemetry,
     );
+    if held {
+        AppliedHeld::release(matches!(decided, Ok(EquationCondition::Satisfied(_))));
+    }
     if guard.is_some() {
         equation_guard_verdict(guard, decided.as_ref());
     }
@@ -3908,12 +4311,30 @@ fn decide_equation_condition(
     anchor: Option<&Term>,
     requires: crate::condition::InstantiatedCondition,
     matched: crate::condition::MatchedEquation,
+    tie_sibling: bool,
     known_predicates: &[Predicate],
     options: SimplificationOptions,
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
+    if let Some(anchor) = anchor
+        && tie_sibling
+        && refuted_by_a_conjunct(
+            definition,
+            rule,
+            rule_variables,
+            anchor,
+            &requires,
+            &matched,
+            known_predicates,
+            options,
+            active_conditions,
+            solver,
+        )?
+    {
+        return Ok(EquationCondition::Refuted);
+    }
     let definedness_known = known_with_bindings(known_predicates, &matched);
     let definedness_known = definedness_known.as_deref().unwrap_or(known_predicates);
     let predicates = if let Some(anchor) = anchor {
