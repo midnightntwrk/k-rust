@@ -72,8 +72,14 @@ no junk (t710 (5)), the finals k(b) stand under it as under one-step. So t396's 
 (stated-laws-only against constructors-unless-equated, both under generated: the finals k(b), no
 model), and t710's too (one-step against generated, both under constructors-unless-equated). In
 default mode (constructors-unless-equated, generated) the theory has no model: the [default_end]
-below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement meets the
-non-empty carrier (until P3CUT2, 2026-12-10, kore.k's rule t710-generated-no-base decided it before
+below is nomodel({kk:t396-ctor-attribute-alone, kk:t710-ctor-terms-finite}). Both entries are
+named: the one route to it uses t396's no junk, which constructors-unless-equated states, and t710's
+generated reading of it, and neither gives the no model alone (t710 [ruling.kore] (3): finiteness is
+stated only by t396's reading "together with" t710's generated); t396's readings part that no junk
+(stated-laws-only states none), so t396 is named beside t710 in the default end, its reading
+recorded among the defaults, with the strict end open on it (../SCHEMA.md 2.3, the nomodel row, "as
+each entry named rules"; kk:t836-written-facts-no-denotation's naming line by role; K097, which
+corrects the earlier set {t710}) (until P3CUT2, 2026-12-10, kore.k's rule t710-generated-no-base decided it before
 any step; P3CUT2 deleted it with the whole-text no-model checks, kore.k decides no model existence,
 and the end is P3's, held by the [[p3]] record below, RULED.toml p3). That route, the
 only one to no model under the default assignment, holds under every reading of t400 and uses no
@@ -118,13 +124,13 @@ under every reading, so they are no models, and the two-element model t400 neede
 open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 
 [default_end]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
 
 # P3 record (native/tools/expect.ts's rule P3_RECORD; tracker 2.1, 3.11 Q13): the claim that the text's
 # theory has no model under the default run, kept apart from the end kore.k must answer. Its evidence is
 # this file's argument (CONTROLS_ARGUE_THEIR_END).
 [[p3]]
-nomodel = ["kk:t710-ctor-terms-finite"]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
 under = "default"
 evidence = "argued"
