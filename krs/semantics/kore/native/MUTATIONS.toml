@@ -6199,8 +6199,16 @@ id = "t803-string2json-subsort-only-aside-taken"
 misunderstanding = "String2JSON is read as set aside in kk:t803-json-sort-subsort-only's text, a subsort production Foo < JSON from a sort with a constructor of its own counted as an extension, so the ticket KK-WAVE0-S2-JSON-ARG (against a8's ruling of 2026-12-02: json.md's assumption stands in JSON2String's sentence, 35-37, and String2JSON's, 34-35, carries none, t803 (5); kk:t475-json-string-conversions (7) set both hooks aside only through it, so String2JSON answers as at an unextended text, t475 (2), (4), (6)). The edit is at the labelled rule t475-t803-string2json-subsort-only-unextended (kore.k section 11, JSONS2J, s2jAside). native/controls/c4275-kdjsonk-t803-subsort-only-string2json tells it apart only by a ticket ({c(s2j(\"[1,2]\")), d} against unsupported KK-WAVE0-S2-JSON-ARG), which a8's rule of 2026-12-01 counted no kill: owed a value killer (READINGS-BASELINE.toml [code_mutant]); the reading answers a ticket wherever it differs, so none is in sight. Since a8's Q30 (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill, and c4275 is owed (OWED.toml), so c4275 kills it where its baseline gives its end (not run since Q30; DEEPREVIEW K079)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false'''
-  replace = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => true'''
+  find = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true, _) => false'''
+  replace = '''rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true, _) => true'''
+
+[[mutation]]
+id = "t475-string2json-subsort-only-aside-taken"
+misunderstanding = "String2JSON is read as set aside in a text whose only addition to the JSON sort is a subsort production that is not kk:t803-json-sort-subsort-only's shape (a constructor-less or domain sort below JSON, any sort below JSONs, a non-String sort below JSONKey), the subsort counted as an extension, so the ticket KK-WAVE0-S2-JSON-ARG (against kk:t475-json-string-conversions's statement, settled: String2JSON's values are those of an unextended text \"also in a text whose only addition to the JSON sort is subsort productions\", its only set-aside a constructor production of result sort JSON, JSONs or JSONKey; t475 (7): String2JSON's sentence, json.md:34-35, carries no assumption, and a subsort production into JSONs or JSONKey is no constructor production). The edit is at the labelled rule t475-string2json-subsort-only-unextended (kore.k section 11, JSONS2J, s2jAside). native/controls/c6199-kdjsonk-t475-jsons-subsort-string2json kills it: its text's one addition is a subsort Bar < JSONs, and its end is {c(s2j(\"null\")), d}, finals at an owed program; taken, the ticket KK-WAVE0-S2-JSON-ARG (a kill since a8's Q30, 2026-12-09: a ticket on an owed program whose baseline gives the argued finals). It is the one program that reaches the rule's (false, false, true) (DEEPREVIEW K199, V-R043b-1's scan of FLOW and LEGACY-FLOW found none before it). [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t475-string2json-subsort-only-unextended]: s2jAside(false, false, true) => false'''
+  replace = '''rule [t475-string2json-subsort-only-unextended]: s2jAside(false, false, true) => true'''
 
 # --- JSONS2J's recogniser (kore.k section 11, kdjsonk, jsonValid): one mutant per grammar clause of
 # kk:t838-string2json-valid-text-grammar (settled), each a reader that accepts or refuses what t838's

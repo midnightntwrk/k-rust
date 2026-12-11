@@ -21139,7 +21139,7 @@ module KORE-NATIVE
   // ticket). A String, Int, Float or Bool is an injection of a
   // \dv of a sort declared with that domain's sort hook, below SortJSON{} in the closed subsort relation
   // (subBelow); a key one of a String \dv below SortJSONKey{}.
-  //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
+  //   The unextended sort (jsonExtSyms false, jsonExtSubs false): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
   // that ctorExcluded does not exclude (a constructor) other than JSON-SYNTAX's six, and no sort below
   // SortJSON{} other than the four domains' sorts and t803's sorts (a sort with a constructor of its
   // own, ctorSelected at that result sort, not above SortJSON{}: jsonOwnSort), none below
@@ -21223,8 +21223,7 @@ module KORE-NATIVE
   rule jsonCtorRes(C) => jsonSort(jsJs) requires C ==K jcCons orBool C ==K jcNil
   rule jsonCtorRes(C) => jsonSort(jsJ) requires notBool (C ==K jcCons orBool C ==K jcNil)
   // Whether the text's JSON sort has constructors or subsorts of its own (t475 (7)).
-  syntax Bool ::= jsonExtended(Facts)                [function, total, symbol(jsonExtended)]
-                | jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
+  syntax Bool ::= jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(KItem)                [function, total, symbol(jsonAtSort)]
                 | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
@@ -21233,7 +21232,6 @@ module KORE-NATIVE
                 | jsonSubAtBy(Bool, Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAtBy)]   // JSONs's or JSONKey's test, below JSON, ..
                 | jsonSubBadBy(Bool, Map, Map, Set, KoreSort) [function, total, symbol(jsonSubBadBy)]        // a domain's sort, ..
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
-                | jsonExtendedBy(Bool, Map, Map, Set)   [function, total, symbol(jsonExtendedBy)]   // the symbols' test, ..
                 | jsonExtSymsBy(Bool, Map, Map, List)   [function, total, symbol(jsonExtSymsBy)]    // the head's test, ..
                 | jsonExtSubsBy(Bool, Map, Map, Set, List) [function, total, symbol(jsonExtSubsBy)] // the head's test, ..
   // The walks below are disjunctive folds: they visit the names in the text's order (symIds and
@@ -21243,9 +21241,6 @@ module KORE-NATIVE
   // attribute maps, the facts) would leave its definedness an open condition of the run, a
   // short-circuit reading (ANDSC4, the file's header). A rule not taken discards nothing, and each
   // walk is total, so the value is the head's test orBool the rest's, as an orBool fold gives.
-  rule jsonExtended(facts(Fu:Set, _, _, At:Map, Sy:Map)) => jsonExtendedBy(jsonExtSyms(Sy, At, symIds(At)), Sy, At, Fu)
-  rule jsonExtendedBy(true, _, _, _) => true
-  rule jsonExtendedBy(false, Sy:Map, At:Map, Fu:Set) => jsonExtSubs(Sy, At, Fu, attrIds(At))
   rule jsonExtSyms(_, _, .List) => false
   rule jsonExtSyms(Sy:Map, At:Map, ListItem(F:KoreSymbolId) L:List) => jsonExtSymsBy(jsonExtSym(Sy, At, F), Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
@@ -21488,19 +21483,25 @@ module KORE-NATIVE
   // and so whether it is written in valid JSON, no sentence names), and a \dv with no literal is held;
   // an argument with no value leaves none (hookApp at argNone); a sentence of the text that applies the
   // symbol is hookBy's (HOOKEQP3: the hook's value where it decides one, else eqTicket).
-  //   A text whose JSON sort has constructors or subsorts of its own (jsonExtended): t475 (7) sets both
-  // hooks aside there and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A subsort from a
-  // sort with a constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn, which
-  // jsonExtended does not count) is read as an unextended text (a8's ruling of 2026-12-02, rule
-  // [t475-t803-string2json-subsort-only-unextended]): the assumption "the user has not extended the
-  // syntax of the JSON sort" stands in JSON2String's sentence (json.md:35-37), and String2JSON's
-  // (json.md:34-35) carries none (t803 (5)); t475 (7) set both hooks aside only through that assumption,
-  // so whether a subsort production counts as an extension cannot change String2JSON's answer: t475's
-  // value at a String written in valid JSON, none at any other. A text that adds a constructor
-  // production of result sort JSON stays unruled (jsonExtended, the ticket). Controls:
+  //   A text that declares a constructor production of its own of result sort JSON, JSONs or JSONKey
+  // (jsonExtSyms): t475's statement states nothing of either hook there (json.md:35-36's assumption set
+  // aside, t475 (7), Q33) and t838 (12) rules nothing, so the ticket KK-WAVE0-S2-JSON-ARG. A text whose
+  // only addition to the JSON sort is subsort productions is read as an unextended text: t475's
+  // statement gives String2JSON "these" values "also in a text whose only addition to the JSON sort is
+  // subsort productions", its only set-aside a constructor production of result sort JSON, JSONs or
+  // JSONKey. Its ground, t475 (7): the assumption "the user has not extended the syntax of the JSON
+  // sort" stands in JSON2String's sentence (json.md:35-37), String2JSON's (json.md:34-35) carries none
+  // (t803 (5)), and that ground does not turn on the subsort's kind. So a subsort from a sort with a
+  // constructor of its own (kk:t803-json-sort-subsort-only's text, jsonSubOwn; a8's ruling of
+  // 2026-12-02, rule [t475-t803-string2json-subsort-only-unextended]) and every other subsort into JSON,
+  // JSONs or JSONKey (jsonExtSubs: a constructor-less or domain sort below JSON, any sort below JSONs,
+  // a non-String sort below JSONKey; t475 (7) names the subsort into JSONs or JSONKey as no constructor
+  // production; rule [t475-string2json-subsort-only-unextended], DEEPREVIEW K199) give t475's value at a
+  // String written in valid JSON, none at any other. Controls:
   // c1304-depart-t475-string2json-invalid, c1320-sort-json-conversions, c1321-json-string-conversions,
   // c4100 to c4105 (kdjson1), c4170 to c4179 (kdjsonk, one or two per grammar clause),
-  // c4275-kdjsonk-t803-subsort-only-string2json (t803's text).
+  // c4275-kdjsonk-t803-subsort-only-string2json (t803's text), c6199-kdjsonk-t475-jsons-subsort-string2json
+  // (a subsort into JSONs).
   syntax Bool ::= s2jHook(String)                [function, total, symbol(s2jHook)]
                 | s2jSym(Map, Map, KoreSymbolId) [function, total, symbol(s2jSym)]
                 | s2jDecl(Map, KItem)          [function, total, symbol(s2jDecl)]
@@ -21515,13 +21516,16 @@ module KORE-NATIVE
   syntax HArgs ::= hargsS2j(Bool)               [symbol(hargsS2j)]   // the one argument a String literal; whether it is written in valid JSON
                  | s2jArgs(Facts, KorePatterns) [function, total, symbol(s2jArgs)]
                  | s2jArgsBy(Bool, HArgs)       [function, total, symbol(s2jArgsBy)]   // String2JSON set aside in the text; the argument read
-  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns) => s2jArgsBy(s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))), argsOf(At, Sy, Vs))
-  // Whether String2JSON is set aside: the text's JSON sort extended (jsonExtended), and t803's
-  // subsort-only text (jsonSubOwn).
-  syntax Bool ::= s2jAside(Bool, Bool) [function, total, symbol(s2jAside)]
-  rule s2jAside(true, _) => true   // jsonExtended: a constructor of its own at JSON, JSONs or JSONKey (t475 (7), Q33), or a subsort t803 (6) leaves unruled
-  rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true) => false   // t475 (7), t803 (5); a8 2026-12-02
-  rule s2jAside(false, false) => false
+  rule s2jArgs(facts(Fu, Di, In, At, Sy), Vs:KorePatterns)
+    => s2jArgsBy(s2jAside(jsonExtSyms(Sy, At, symIds(At)), jsonSubOwn(facts(Fu, Di, In, At, Sy)), jsonExtSubs(Sy, At, Fu, attrIds(At))), argsOf(At, Sy, Vs))
+  // Whether String2JSON is set aside: a constructor production of the text's own at JSON, JSONs or
+  // JSONKey (jsonExtSyms); else t803's subsort-only text (jsonSubOwn); else another subsort into JSON,
+  // JSONs or JSONKey (jsonExtSubs). Only the first sets it aside.
+  syntax Bool ::= s2jAside(Bool, Bool, Bool) [function, total, symbol(s2jAside)]
+  rule s2jAside(true, _, _) => true   // jsonExtSyms: a constructor of its own at JSON, JSONs or JSONKey (t475's statement and (7), Q33)
+  rule [t475-t803-string2json-subsort-only-unextended]: s2jAside(false, true, _) => false   // t475 (7), t803 (5); a8 2026-12-02
+  rule [t475-string2json-subsort-only-unextended]: s2jAside(false, false, true) => false   // t475's statement and (7); K199
+  rule s2jAside(false, false, false) => false
   rule s2jArgsBy(true, _) => hargsStop(unsupported(ticketJsonArg()))
   rule s2jArgsBy(false, hargs(ListItem(hStr(T)))) => hargsS2j(jsonValid(T))
   rule s2jArgsBy(false, A:HArgs) => A [owise]   // no \dv (argTicket), no literal (litTicket), held

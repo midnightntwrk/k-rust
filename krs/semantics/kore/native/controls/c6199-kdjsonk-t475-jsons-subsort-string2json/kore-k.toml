@@ -1,0 +1,61 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6199-kdjsonk-t475-jsons-subsort-string2json.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4275-kdjsonk-t803-subsort-only-string2json's (the JSON sorts' constructors' axioms and go's,
+#   d's and c's: apart, one-to-one, no junk; s2j with hook{}("JSON.string2json") at (String) : JSON,
+#   function and not total, as json.md:45 declares String2JSON), with its sort Foo and its subsort axiom
+#   Foo < JSON replaced by a sort Bar of the text's own with one constructor bar() (syntax Bar ::= bar())
+#   and one subsort axiom Bar < JSONs (syntax JSONs ::= Bar), the text's only addition to the JSON sort's
+#   syntax; inj{Bar, JSONs} is in JSONs's no-junk axiom, and Bar has its own. JSONs is of "the syntax of
+#   the JSON sort" (kk:t475-json-string-conversions (7)). s2j gains no one-value axiom, so the added axioms
+#   state nothing of s2j(S). The text's three rewrite axioms are of one priority, none with a requires:
+#   (1) go => c(s2j(N)), N the String null; (2) go => c(s2j(T)), T the String NaN; (3) go => d. bar() is
+#   applied nowhere.
+#   The reading of String2JSON in this text. t475's statement (settled) gives String2JSON's values at
+#   "null", "" and "NaN" and says "String2JSON's values are these also in a text whose only addition to
+#   the JSON sort is subsort productions"; its only set-aside is "a text that declares a constructor
+#   production of result sort JSON, JSONs or JSONKey". t475 (7) grounds it: String2JSON's sentence
+#   (json.md:34-35) carries no assumption, the assumption of json.md:35-37 being JSON2String's, and "A
+#   subsort production into JSONs or JSONKey is no such production and stays
+#   kk:t803-json-sort-subsort-only (6)'s, not ruled". The point that stays t803 (6)'s is JSON2String's:
+#   t803 (5) says "String2JSON is not ruled here ... whether that reaches String2JSON at such a text is
+#   that entry's scope, not this one's", that entry being t475, and t803 (6) lists syntax JSONs ::= Foo
+#   among what t803 does not rule. So String2JSON here is t475's statement's, in either case of what
+#   the subsort production is: JSONs being of "the syntax of the JSON sort" (t475 (7)), syntax JSONs ::=
+#   Bar is an addition to the JSON sort that is a subsort production, and the text's only one, so "these
+#   also in a text whose only addition to the JSON sort is subsort productions" covers it; were it no
+#   addition to the JSON sort, the text would add nothing to it, and the statement's values at an
+#   unextended text hold. In neither case is it a constructor production of result sort JSON, JSONs or
+#   JSONKey, the one set-aside. JSONs's no-junk axiom with inj{Bar, JSONs} in it is that production's
+#   consequence, no constructor. JSON2String is applied nowhere, so t803's points are not read.
+#   The values. t475 (4) settles "null" written in valid JSON (a value alone is a JSON text, null one of
+#   the literal names) and "NaN" not (no literal name of either list, and excluded as a number), for the
+#   versions it reads. So s2j(N) is one term no sentence names (t475 (2), (4)), and c of it one element;
+#   s2j(T) denotes nothing (t475 (6)), c of it nothing (kk:t10-fn-innermost (2)), and (2) gives go no
+#   successor (kk:t03-applied-rule-blocks (2)).
+#   The strict end. go's successors are c(s2j(N)) and d (kk:t02-step-successors), each a constructor term
+#   no left side matches, final (kk:t06-final-configuration). The end is {c(s2j(N)), d}, settled.
+#   What this control tells (DEEPREVIEW K199). A reader that sets String2JSON aside at every subsort that is
+#   not t803's shape (kore.k's s2jAside taking jsonExtended before K199, and the mutation
+#   t475-string2json-subsort-only-aside-taken) answers the ticket KK-WAVE0-S2-JSON-ARG; since a8's Q30
+#   (2026-12-09) a ticket on an owed program whose baseline gives the argued finals is a kill. A reader
+#   that ignores the domain gives s2j(T) a value.
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects c and d.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the c and d terms of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them; this supersedes any sentence above that calls the end settled or names a smaller open set.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c6199-kdjsonk-t475-jsons-subsort-string2json.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6199-KDJSONK-T475-JSONS-SUBSORT-STRING2JSON"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"null\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

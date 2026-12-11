@@ -820,6 +820,7 @@ t475-string2json-every-string-invalid-taken = ["hooks"]
 # a8 2026-12-02: String2JSON in t803's subsort-only text read as at an unextended text; the ticket
 # reading's mutant (owed a value killer, READINGS-BASELINE.toml [code_mutant]).
 t803-string2json-subsort-only-aside-taken = ["hooks"]
+t475-string2json-subsort-only-aside-taken = ["hooks"]
 t838-2-one-value-prefix-taken = ["hooks"]
 t838-3-nbsp-whitespace-taken = ["hooks"]
 t838-4-bom-whitespace-taken = ["hooks"]
