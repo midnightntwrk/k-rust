@@ -5363,8 +5363,11 @@ module KORE-NATIVE
   // ticket, the sentences counted read. At an argument whose value the text leaves unnamed, as
   // inj(g()) of a total g no equation names (control c2136-t332fix-q-at-unnamed-int), the sentences
   // bear without deciding the fact (they make it g()'s evenness) and the split is right; since LATENT5C
-  // the hook gate keeps the ticket there all the same (rule [latent5b-hook-equation-bears] (b): dblInt's
-  // equation, a read sentence of the closure, applies INT.mul at a variable). A term whose
+  // the hook gate sets dblInt's equation aside there (rule [n3zero-ovl-equation-read], the hook gate's
+  // (b'), N3ZERO; from LATENT5C until then it kept the ticket on that equation's account), and only at
+  // that shape, a Q-pattern Q(V) against inj(a) alone (rule [n3zero2-ovl-fact-shape], N3ZERO2): at
+  // another the two sentences may decide the fact (run(inj(X)) against an unnamed e() : Exp, true under
+  // terms-only, control c6450-n3zero2-inj-against-unnamed-exp), and the gate keeps the ticket. A term whose
   // value they decide and that is no literal, as inj(2 *Int g()), was not seen to reach the match:
   // INT.mul at a non-literal operand answers KK-WAVE0-S2-HOOK-ARG first (T332FIX, 2026-11-30).
   syntax Set ::= ovlInvSens(List, List, Facts, Map, Map) [function, total, symbol(ovlInvSens)]   // to read, the stated sentences, the recorded facts, equations, equalities
@@ -11470,16 +11473,85 @@ module KORE-NATIVE
   // applies h at an argument that is no value bears, unless it is a one-value sentence
   // \exists V. V = h(..), which states that h's application denotes one element, which the
   // evaluation reads (unnTotal), and relates it to no other term. The closure's read sentences
-  // apply only symbols of the closure, so one that applies none is not in it. This takes c2136's
-  // dblInt(I) = 2 *Int I (native/controls/c2136-t332fix-q-at-unnamed-int), where INT.mul's
-  // equations bear on the fact without deciding it (it is g()'s evenness): the ticket is kept
-  // there, at an over-approximation of section 3b's overload preimage, which reads that equation at
-  // every injected literal.
+  // apply only symbols of the closure, so one that applies none is not in it.
+  // (b') Set aside from (b) (N3ZERO, LATENT5C's closing condition at c2136): the one equation
+  // P(X) = c *Int X of t332's narrow case, where section 3b's record reads it whole (rules
+  // [t332-overload-preimage], [t332-terms-only]; ovlInvRecord). What INT.mul's laws state through it
+  // is P(i) = c * i at every integer i (kk:t237-hook-eq-owed; kk:t405-hook-attribute (A), (D)), and
+  // nothing else: it applies P at its variable alone and no other sentence states P's value (the
+  // record holds only where P has that one equation and no equality). Those values reach a term of
+  // the closure only through an application of P, and where every read sentence that applies P is
+  // that equation, the overload axiom the record was made from (or an instance of it), or a one-value
+  // sentence, and L and T apply no P, they reach it only as t332 (1)'s restriction with P's value
+  // put in: Q(inj(i)) = inj(c * i) at every integer i, Q's image on the injected integers being the
+  // injected multiples of c. The record reads exactly that at every injected literal n (c divides n
+  // or not, the preimage inj(n / c) or none), where the matcher decides. At an argument a that is no
+  // literal, the general rule's fact, whether T is within \exists V. L, is what the record's own
+  // sentences make it, and those are counted read (section 3b, ovlInvSens) though the matcher reads
+  // them at injected literals only, so no other test of this gate asks them: S2's no-junk sentence
+  // and the overload axiom decide facts at non-literals too. Under the decided terms-only every
+  // element of S2 is an injected integer, so run(inj(X)) meets run(e()) of an unnamed e() : S2 in
+  // every model, a fact the theory decides, where a split is no end (t423 (6)(ii); ../SCHEMA.md 2.3,
+  // W1). So the equation is set aside only at the one shape the argument covers (ovlFaced): L holds
+  // each of its variables once, and L and T agree everywhere (the same symbols at the same sorts,
+  // or the same subterm) but at one position where L holds Q(V), V an element variable, and T
+  // holds inj{S1, S2}(a), and at positions where L holds a variable; a is an application with no
+  // variable that applies neither Q nor inj{S1, S2}, and T applies neither anywhere else. There
+  // the fact is \exists V. Q(V) = inj(a) alone: every other position is an identical subterm, or a
+  // variable of L, held once, which every element meets. That reduction uses the no-confusion of each
+  // head on the path from L's root to the face: f(.., Q(V), ..) = f(.., inj(a), ..) gives
+  // Q(V) = inj(a) only where f is one way. A head of L is a constructor (the rules' forms gate,
+  // lhsGate); where one is not one way the fact is c | a or a collision of that head, which only that
+  // head's own sentences can decide, and the gate asks them (an equality of a constructor is counted
+  // unread, [t423-condnf-ctor-combined], and bears through unreadBearsOn). Under terms-only V is inj(i) at some
+  // integer i, and Q(inj(i)) = inj(c * i), so the fact is that c divides a's value. P's laws alone
+  // take no side on it, since for |c| >= 2 the integers hold multiples of c (0) and integers that
+  // are none (1), and a model of the rest is one at either. The record's sentences state no more of
+  // a: they apply Q, inj{S1, S2} and P alone, and a applies none of them. They do state something of
+  // each S2-sorted subterm of a (S2's no-junk sentence makes an unnamed e() : S2 in h(e()) an
+  // injected integer), but that reaches c | a only through a sentence relating a's value to the
+  // subterm's, and none reaches the split: an equation or equality of a symbol of a that gives a's
+  // value from the subterm inspects it when T is evaluated, and the evaluation stops at the unnamed
+  // value (KK-EQ-SILENT; h(inj(X)) = 0 against h(e()), V-N3ZERO2's run N3Z2-C), and any other sentence
+  // relating them applies a symbol of a, so it is unread or a constructor equation, which
+  // unreadBearsOn asks. A sentence deciding a's
+  // value modulo c applies a symbol of a, so it is none of the record's sentences, and it is asked
+  // as at every split of the general rule (unread: unreadBearsOn; a hook applied at no value: (a),
+  // or (b) at that sentence). So the split's two
+  // conditions, \ceil(T and \exists V. L) and its \not, are what the record's sentences leave open,
+  // and the finals list drops nothing they state (native/controls/c2136-t332fix-q-at-unnamed-int,
+  // g()'s evenness). Off that shape (b) keeps the ticket at P's equation exactly as before N3ZERO:
+  // the overload axiom applies P, so wherever the record's sentences are in the fact's closure P's
+  // equation is too (rule [t423-condnf-closure]), and route (b) holds the facts they decide, as at
+  // native/controls/c6450-n3zero2-inj-against-unnamed-exp (N3Z-A, run(inj(X)) against run(e()),
+  // default end {done(0)}) and c6453-n3zero2-divides-beside-value (N3Z-B, run2(dblExp(V), inj(1))
+  // against run2(inj(g()), inj(g())): g() even and 1 at once, default end {done(1)}). The other route, counting the record's no-junk sentence and overload
+  // axiom unread at a fact the matcher leaves to the general rule, is not taken: an unread sentence
+  // that applies a symbol of L or T bears (rule [t423-condnf-unread]), and at c2136 both apply Q and
+  // inj{S1, S2}, so it gives the ticket at the fact they leave open too, and setting them aside there
+  // needs this very argument at this very shape. Three tests beside the shape keep (b) where the
+  // argument fails: |c| = 1, where every integer is a multiple of c and the laws decide the fact
+  // (true in every model) though the matcher leaves it open (native/controls/c6452-n3zero2-unit-factor,
+  // default end {done(0)}); P in L or T, as at run(inj(dblInt(g()))), where INT.mul's laws equate
+  // the argument with 2 *Int g(), a multiple of 2; and a read sentence other than those listed that
+  // applies P, or that applies Q but is none of the record's sentences (the overload axiom at Q,
+  // inj{S1, S2} and P or an instance of it, S2's no-junk sentence it reads, a one-value sentence) and
+  // applies a symbol other than Q, as Q(inj(g())) = inj(4), which with the laws states
+  // 2 *Int g() = 4, or Q(w(K)) = w(P(K)) at another symbol w, which with w(0) = inj(g()) states
+  // Q(inj(g())) = inj(g()) (native/controls/c6451-n3zero2-overload-form-other-symbol, default end
+  // {done(0)}). A sentence that applies Q alone (Q's no-confusion) names no integer, so what it
+  // states of Q at inj(u) it states at every u. The record is decided (ovlInvDecides: G true, Q and
+  // inj one way), as section 3b reads it.
+  // Alternatives (MUTATIONS.toml): n3zero-ovl-equation-bears-taken, no equation set aside (LATENT5C's
+  // reading); n3zero2-ovl-shape-unread, the equation set aside at every shape (N3ZERO's reading);
+  // n3zero2-ovl-axiom-any-symbol, the overload axiom's form accepted at any symbol and sorts;
+  // n3zero2-ovl-unit-factor-taken, |c| = 1 taken with the others; n3zero2-ovl-ns-dropped, P in L or
+  // T taken too; n3zero2-ovl-eq-only-taken, any other read sentence applying Q or P taken too.
   // splitRead's supplied facts (rule [t423-condnf-read]) test the one-way and apart facts a hook may
   // hold, not its values, so neither test covers the other. Alternative (MUTATIONS.toml):
   // latent5b-hook-equation-unread, the hook's equations counted as no sentence, as before LATENT5B.
   syntax Bool ::= hookBears(Ctx, Rel, KorePattern, KorePattern)   [function, total, symbol(hookBears)]   // the context, the closure, L, T
-                | hookReadOpen(Map, Map, List, Rel)          [function, total, symbol(hookReadOpen)]  // attributes, symbols, cxSens, the closure
+                | hookReadOpen(Map, Map, List, Rel, Set)     [function, total, symbol(hookReadOpen)]  // attributes, symbols, cxSens, the closure, (b')'s P
                 | hookOneValue(KorePattern)                  [function, total, symbol(hookOneValue)]
                 | hookOpen(Map, Map, KorePattern)            [function, total, symbol(hookOpen)]    // attributes, symbols, a pattern
                 | hookOpenL(Map, Map, List)                  [function, total, symbol(hookOpenL)]
@@ -11488,12 +11560,95 @@ module KORE-NATIVE
                 | hookCollOwn(Map, Map, KoreSymbolId)        [function, total, symbol(hookCollOwn)]
                 | hookSortAt(Map, KoreSort)                  [function, total, symbol(hookSortAt)]
   rule [latent5b-hook-equation-bears]: hookBears(Cx, R:Rel, L:KorePattern, T:KorePattern)
-    => hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T) orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R)
-  rule hookReadOpen(_, _, .List, _) => false
-  rule hookReadOpen(At, Sy, ListItem(readSen(P:KorePattern, senInfo(Gs:Set, _, _, _, _))) Ss, rel(Fs:Set, Ts:Set))
-    => (intersectSet(Gs, Fs) =/=K .Set andBool notBool hookOneValue(P) andBool hookOpen(At, Sy, P))
-       orBool hookReadOpen(At, Sy, Ss, rel(Fs, Ts))
-  rule hookReadOpen(At, Sy, ListItem(_) Ss, R:Rel) => hookReadOpen(At, Sy, Ss, R) [owise]
+    => hookOpen(cxAt(Cx), cxSy(Cx), L) orElseBool hookOpen(cxAt(Cx), cxSy(Cx), T)
+       orElseBool hookReadOpen(cxAt(Cx), cxSy(Cx), cxSens(Cx), R, ovlEqSet(Cx, cxSens(Cx), cxSens(Cx), L, T))
+  rule hookReadOpen(_, _, .List, _, _) => false
+  rule hookReadOpen(At, Sy, ListItem(readSen(P:KorePattern, senInfo(Gs:Set, _, _, _, _))) Ss, rel(Fs:Set, Ts:Set), Ex:Set)
+    => (intersectSet(Gs, Fs) =/=K .Set andBool notBool hookOneValue(P) andBool notBool ovlEqOf(P, Ex) andBool hookOpen(At, Sy, P))
+       orBool hookReadOpen(At, Sy, Ss, rel(Fs, Ts), Ex)
+  rule hookReadOpen(At, Sy, ListItem(_) Ss, R:Rel, Ex:Set) => hookReadOpen(At, Sy, Ss, R, Ex) [owise]
+  // (b'): the P of each overload axiom of the read sentences whose record sets P's equation aside.
+  syntax Set ::= ovlEqSet(Ctx, List, List, KorePattern, KorePattern) [function, total, symbol(ovlEqSet)]   // the context, to read, cxSens, L, T
+  syntax Bool ::= ovlEqFree(Ctx, InvHit, KorePattern, KorePattern, List, KorePattern, KorePattern) [function, total, symbol(ovlEqFree)]   // .., the record, the axiom's sides, cxSens, L, T
+                | ovlEqOnly(List, KoreSymbolId, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlEqOnly)]   // cxSens, Q, P, inj, S1, S2
+                | ovlEqKept(KorePattern, Set, KoreSymbolId, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlEqKept)]
+                | ovlEqAxiom(KorePattern, KoreSymbolId, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlEqAxiom)]   // an instance of the overload axiom of Q, P, inj{S1, S2}
+                | ovlEqOf(KorePattern, Set)                 [function, total, symbol(ovlEqOf)]   // an equation axiom of a symbol of the Set
+                | ovlFaced(KorePattern, KorePattern, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlFaced)]   // L, T, Q, inj, S1, S2: the shape (b') covers
+                | ovlFaceArg(KorePattern, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlFaceArg)]   // a, Q, inj
+                | ovlNone(KorePattern, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlNone)]   // applies neither Q nor inj
+  syntax Int ::= ovlFace(KorePattern, KorePattern, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlFace)]   // L's and T's subterms, ..: the faces, -1 off the shape
+               | ovlFaceAll(KorePatterns, KorePatterns, KoreSymbolId, KoreSymbolId, KoreSort, KoreSort) [function, total, symbol(ovlFaceAll)]
+               | ovlFaceAdd(Int, Int)                        [function, total, symbol(ovlFaceAdd)]
+  syntax List ::= ovlVarOccs(KorePattern)                    [function, total, symbol(ovlVarOccs)]   // the variables, each occurrence
+                | ovlVarOccsAll(List)                        [function, total, symbol(ovlVarOccsAll)]
+  rule ovlEqSet(_, .List, _, _, _) => .Set
+  rule ovlEqSet(Cx, ListItem(readSen(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) , B:KorePattern ), _)) Ls, All, L:KorePattern, T:KorePattern)
+    => #if ovlEqFree(Cx, ovlInvAt(cxAt(Cx), Q), `kore'App`(Q, .KoreSorts, As), B, All, L, T) #then SetItem(ovlEqP(B)) #else .Set #fi |Set ovlEqSet(Cx, Ls, All, L, T)
+  rule ovlEqSet(Cx, ListItem(_) Ls, All, L:KorePattern, T:KorePattern) => ovlEqSet(Cx, Ls, All, L, T) [owise]
+  syntax KItem ::= ovlEqP(KorePattern) [function, total, symbol(ovlEqP)]   // P of the right side inj(P(K))
+  rule ovlEqP(`kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => P
+  rule ovlEqP(B:KorePattern) => B [owise]
+  rule [n3zero-ovl-equation-read]: ovlEqFree(Cx, invHit(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, C:Int, true),
+             `kore'App`(Q2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
+             `kore'App`(I3:KoreSymbolId, `kore'Sorts`(U1:KoreSort, `kore'Sorts`(U2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)),
+             All:List, L:KorePattern, T:KorePattern)
+    => Q ==K Q2 andBool I ==K I2 andBool I ==K I3 andBool S1 ==K T1 andBool S2 ==K T2 andBool S1 ==K U1 andBool S2 ==K U2 andBool K ==K K2
+       andBool ovlInvDecides(cxFa(Cx), invHit(Q, I, S1, S2, C, true)) andBool absInt(C) >=Int 2
+       andBool notBool P in (symsList(L) symsList(T)) andBool ovlEqOnly(All, Q, P, I, S1, S2)
+       andBool ovlFaced(L, T, Q, I, S1, S2)
+  rule ovlEqFree(_, _, _, _, _, _, _) => false [owise]
+  // The shape (b') covers (the comment above): one face Q(V) against inj{S1, S2}(a), L and T
+  // agreeing elsewhere up to L's variables, and L linear.
+  rule [n3zero2-ovl-fact-shape]: ovlFaced(L:KorePattern, T:KorePattern, Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlFace(L, T, Q, I, S1, S2) ==Int 1 andBool size(ovlVarOccs(L)) ==Int size(patVars(L, .List))
+  rule ovlFace(`kore'App`(Q2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)),
+               `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(A:KorePattern, .KorePatterns)),
+               Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => #if ovlFaceArg(A, Q, I) #then 1 #else -1 #fi
+    requires Q2 ==K Q andBool I2 ==K I andBool T1 ==K S1 andBool T2 ==K S2
+  rule ovlFace(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Rs:KorePatterns),
+               Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlFaceAll(Ps, Rs, Q, I, S1, S2)
+    requires F ==K G andBool Fs ==K Gs andBool F =/=K Q andBool F =/=K I
+  rule ovlFace(`kore'ElemVar`(_:KoreId, _:KoreSort), R:KorePattern, Q:KoreSymbolId, I:KoreSymbolId, _, _)
+    => #if ovlNone(R, Q, I) #then 0 #else -1 #fi
+  rule ovlFace(P:KorePattern, R:KorePattern, Q:KoreSymbolId, I:KoreSymbolId, _, _)
+    => #if P ==K R andBool ovlNone(R, Q, I) #then 0 #else -1 #fi [owise]
+  rule ovlFaceAll(.KorePatterns, .KorePatterns, _, _, _, _) => 0
+  rule ovlFaceAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(R:KorePattern, Rs:KorePatterns), Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlFaceAdd(ovlFace(P, R, Q, I, S1, S2), ovlFaceAll(Ps, Rs, Q, I, S1, S2))
+  rule ovlFaceAll(_, _, _, _, _, _) => -1 [owise]
+  rule ovlFaceAdd(A:Int, B:Int) => #if A <Int 0 orBool B <Int 0 #then -1 #else A +Int B #fi
+  rule ovlFaceArg(`kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ps:KorePatterns), Q:KoreSymbolId, I:KoreSymbolId)
+    => ovlNone(`kore'App`(F, Fs, Ps), Q, I) andBool patVars(`kore'App`(F, Fs, Ps), .List) ==K .List
+  rule ovlFaceArg(_, _, _) => false [owise]
+  rule ovlNone(P:KorePattern, Q:KoreSymbolId, I:KoreSymbolId) => notBool (Q in symsList(P) orBool I in symsList(P))
+  rule ovlVarOccs(`kore'ElemVar`(X:KoreId, S:KoreSort)) => ListItem(`kore'ElemVar`(X, S))
+  rule ovlVarOccs(`kore'SetVar`(X:KoreSetVarId, S:KoreSort)) => ListItem(`kore'SetVar`(X, S))
+  rule ovlVarOccs(P:KorePattern) => ovlVarOccsAll(subPatterns(P)) [owise]
+  rule ovlVarOccsAll(.List) => .List
+  rule ovlVarOccsAll(ListItem(P:KorePattern) Ps) => ovlVarOccs(P) ovlVarOccsAll(Ps)
+  rule ovlVarOccsAll(ListItem(_) Ps) => ovlVarOccsAll(Ps) [owise]
+  rule ovlEqOnly(.List, _, _, _, _, _) => true
+  rule ovlEqOnly(ListItem(readSen(S:KorePattern, senInfo(Gs:Set, _, _, _, _))) Ls, Q:KoreSymbolId, P:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => ovlEqKept(S, Gs, Q, P, I, S1, S2) andBool ovlEqOnly(Ls, Q, P, I, S1, S2)
+  rule ovlEqOnly(ListItem(_) Ls, Q:KoreSymbolId, P:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => ovlEqOnly(Ls, Q, P, I, S1, S2) [owise]
+  rule ovlEqKept(S:KorePattern, Gs:Set, Q:KoreSymbolId, P:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => notBool (Q in Gs orBool P in Gs) orBool hookOneValue(S) orBool ovlEqAxiom(S, Q, P, I, S1, S2) orBool ovlEqOf(S, SetItem(P))
+       orBool (notBool P in Gs andBool (Gs <=Set SetItem(Q) orBool ovlGenOne(S, Q, I, S1, S2)))
+  // An instance of the overload axiom the record was made from: Q(inj{S1, S2}(K)) = inj{S1, S2}(P(K)),
+  // at the record's own injection and sorts. The same form at another symbol w, Q(w(K)) = w(P(K)),
+  // is a sentence of its own, through which INT.mul's laws reach facts at w-terms (control
+  // c6451-n3zero2-overload-form-other-symbol), so it keeps (b).
+  rule [n3zero2-ovl-axiom-instance]: ovlEqAxiom(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I2:KoreSymbolId, Is:KoreSorts, `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)) ,
+                    `kore'App`(I3:KoreSymbolId, Js:KoreSorts, `kore'Patterns`(`kore'App`(P2:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)) ),
+                    Q:KoreSymbolId, P:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => Q2 ==K Q andBool P2 ==K P andBool I2 ==K I andBool I3 ==K I
+       andBool Is ==K `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts)) andBool Js ==K `kore'Sorts`(S1, `kore'Sorts`(S2, .KoreSorts)) andBool K ==K K2
+  rule ovlEqAxiom(_, _, _, _, _, _) => false [owise]
+  rule ovlEqOf(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns) , _:KorePattern ) ), Ex:Set) => F in Ex
+  rule ovlEqOf(_, _) => false [owise]
   rule hookOneValue(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
                       \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V2:KoreId, S2:KoreSort) , `kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns) ) ))
     => V ==K V2 andBool S ==K S2
