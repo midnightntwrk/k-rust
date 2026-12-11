@@ -603,9 +603,16 @@ fn assert_left_open_at_heating(
     assert_eq!(delta.get(Counter::SmtQueries), 0);
 }
 
-/// With the rigid `anywhereHead` the heating pattern is refuted against `programHead` without
-/// symbolic recovery and the program rule applies. Re-expected for the fixture's plain head: see
+/// With the rigid `anywhereHead` the heating pattern meets `programHead` without symbolic
+/// recovery or SMT work. Re-expected for the fixture's plain head: see
 /// [`assert_left_open_at_heating`].
+///
+/// Moved: the pattern was refuted against `programHead` and the program rule applied, to
+/// `done()` (cause: RIGIDROUTE part 1, f5b15bf0db; ruling a8). A constructor against an
+/// `anywhere{}()` head that no equation applies at is not refuted by `constructor{}()` alone
+/// (kk:t396): the hand-written `anywhereHead`'s apartness from `programHead` is unstated
+/// (KK-KRUST-L3-UNSTATED-APARTNESS), so the step is withheld at the heating rule on the state
+/// it started from.
 #[test]
 fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     const INITIAL: &str = "state{}(programHead{}(value{}()))";
@@ -613,11 +620,20 @@ fn ground_anywhere_heating_does_not_enter_symbolic_recovery() {
     let (result, delta) = execute_one_step(&definition, INITIAL);
     eprintln!("ground anywhere heating: {:?}", nonzero(&delta));
     assert_eq!(result.leaves.len(), 1, "{result:#?}");
+    assert!(
+        matches!(
+            &result.leaves[0].halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::UnstatedFact { rule_id, .. })
+                if rule_id == "heat"
+        ),
+        "{:?}",
+        result.leaves[0].halt_reason
+    );
     assert_eq!(
         result.leaves[0].pattern.term,
-        pattern(&definition, "done{}()").term
+        pattern(&definition, INITIAL).term
     );
-    assert_eq!(delta.get(Counter::RewriteRulesApplied), 1);
+    assert_eq!(delta.get(Counter::RewriteRulesApplied), 0);
     assert_eq!(delta.get(Counter::RewriteIndeterminateRecoveries), 0);
     assert_eq!(delta.get(Counter::SmtQueries), 0);
 
