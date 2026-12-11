@@ -92,27 +92,37 @@
 //!
 //! At an overload member (a symbol an overload attribute names), `constructor{}()` states
 //! neither its one way nor its apartness (t396's [ruling.kore] (4)), and what holds of a family's
-//! terms is kk:t407-overload-uncovered's point, whose decided default the checker does not read:
-//! a member's one way that no written sentence (or `injective{}()`) states, where the member
-//! carries `constructor{}()`, and its apartness from a symbol where both carry it, are
-//! [`Clause::OverloadMemberFact`] (Unjudged). Nor is a member's overload equation beside the
-//! attribute a contradiction: only a written F2 sentence makes it [`OVERLOAD_VS_NO_CONFUSION`].
+//! terms is kk:t407-overload-uncovered's point (below). Nor is a member's overload equation beside
+//! the attribute a contradiction: only a written F2 sentence makes it [`OVERLOAD_VS_NO_CONFUSION`].
 //!
 //! At every member, t407's decided default (overload-equal at a family closed under meets,
 //! overload-equal-covered-only, which states nothing, otherwise) is the reading that may state the
 //! facts the constructor attribute does not, and its subject is the family's constructor
-//! productions whether or not they carry `constructor{}()`. Which pick it makes is not read here,
-//! so each fact overload-equal would state that no sentence writes is
-//! [`Clause::OverloadMemberFact`] (Unjudged), marked or not, never unstated (k-rust-a8,
-//! 2026-12-12, on K233): a member's one way, its being apart from another member of its family
-//! (the classes of the pairs the overload attributes name; a pair a written overload equation
-//! links is not required apart, a `\top` axiom's is), from a constructor of its sort outside every
-//! family that carries `constructor{}()`, and, at a member that only `\top` overload axioms name,
-//! from the injected elements of each subsort of a sort that is not `SortK`. A fact no reading of
+//! productions whether or not they carry `constructor{}()`. The facts overload-equal would state
+//! that no sentence writes are, marked or not: a member's one way, its being apart from another
+//! member of its family (the classes of the pairs the overload attributes name; a pair a written
+//! overload equation links is not required apart, a `\top` axiom's is), from a constructor of its
+//! sort outside every family that carries `constructor{}()` and not `anywhere{}()`
+//! (kk:t228-ctor-distinct (4)'s scope), and, at a member that only `\top` overload
+//! axioms name, from the injected elements of each subsort of a sort that is not `SortK`.
+//!
+//! The checker reads the pick by the policy's closure test on sorts (`meet_closed`): at a
+//! family it reads as closed under meets, overload-equal is the pick, and each such fact is
+//! stated by an attribute under its decided default, the boundary's own inside condition
+//! (k-rust-a8, 2026-12-12, on K233; counted in [`BoundaryReading::stated_by_t407`]). At a family
+//! the test reads as not closed, or where the entry leaves open a point the test turns on (two
+//! incomparable argument sorts with a common lower sort, members of two arities, two members at
+//! one tuple below a third), or where the family is not wholly read (an unread overload axiom
+//! names it, or a member is no constructor-like symbol declared once without sort parameters,
+//! or carries a law or unit, or is at a sort on a cycle, or heads an operand of a written
+//! equation other than the overload equations, which may disagree with overload-equal's facts and
+//! is not read against them), each such fact is
+//! [`Clause::OverloadMemberFact`] (Unjudged), never unstated: the decided default may state it.
+//! A member of one family apart from a member of another is also an overload member fact where
+//! both carry `constructor{}()`: overload-equal does not name that pair. A fact no reading of
 //! t407 states stays [`Clause::UnstatedFact`]: a member apart from an unmarked symbol that is no
 //! member, or from a member of another family where not both carry `constructor{}()`, or from an
-//! injection at `SortK`. A member is inside only where every fact a step relies on is written,
-//! which holds under every reading of t407.
+//! injection at `SortK`.
 //!
 //! A fact neither written nor stated is [`Clause::UnstatedFact`] (Outside), unless an unread
 //! axiom of the scope applies the symbol: that axiom may state the fact in a form the checker
@@ -407,7 +417,8 @@ pub enum Clause {
     /// Unjudged: a fact of an overload member (a symbol an overload attribute names) that no
     /// written sentence states, nor `injective{}()` for its one way. kk:t396-ctor-attribute-alone
     /// states no member's no confusion; kk:t407-overload-uncovered's decided default may state it
-    /// at the arguments no more specific member covers, which the checker does not read. The
+    /// at the arguments no more specific member covers, at a family the checker does not read as
+    /// closed under meets (or across two families). The
     /// reason's symbols are the member and, for [`Fact::Apart`], the symbol it is not seen apart
     /// from.
     OverloadMemberFact(Fact),
@@ -605,6 +616,12 @@ pub struct BoundaryReading {
     /// The pairs of a constructor-like symbol and a subsort of its sort that
     /// kk:t401-inj-ctor-distinct (1) alone states apart.
     pub apart_by_t401: usize,
+    /// The overload members' facts that kk:t407-overload-uncovered's decided default alone
+    /// states, at the families its closure test reads as closed under meets (overload-equal):
+    /// a member's one way, its being apart from another member of its family or from a
+    /// constructor outside every family, and, at a member no written overload equation names, from
+    /// an injected subsort's elements.
+    pub stated_by_t407: usize,
     /// The facts of evaluated anywhere symbols that kk:t818-kore-anywhere-apart's decided
     /// default (congruence-apart) alone states.
     pub t818: T818Counts,
@@ -1029,6 +1046,111 @@ fn family_root<'a>(family: &BTreeMap<&'a str, &'a str>, name: &'a str) -> &'a st
         name = up;
     }
     name
+}
+
+/// The meet of two sorts in the written subsort relation, as kk:t407-overload-uncovered's
+/// closure test reads it ([`meet_closed`]).
+enum SortMeet<'s> {
+    /// The two sorts are one, or one is below the other: the lower.
+    Sort(&'s Sort),
+    /// The two are incomparable and have no common lower sort: no element is injected from both
+    /// (kk:t401-inj-ctor-distinct (2), two injections apart where their subsorts have no common
+    /// lower sort), so no argument is at both.
+    Empty,
+    /// The two are incomparable with a common lower sort: the entry does not say what the meet
+    /// of such sorts is, and whether their elements meet outside the lower sorts' images is
+    /// kk:t831-inj-ctor-common-lower (2)'s unruled point.
+    Open,
+}
+
+fn sort_meet<'s>(relation: &SubsortRelation<'_>, a: &'s Sort, b: &'s Sort) -> SortMeet<'s> {
+    if a == b || relation.holds(a, b) {
+        SortMeet::Sort(a)
+    } else if relation.holds(b, a) {
+        SortMeet::Sort(b)
+    } else if relation.below(a).any(|lower| relation.holds(lower, b)) {
+        SortMeet::Open
+    } else {
+        SortMeet::Empty
+    }
+}
+
+/// Whether kk:t407-overload-uncovered's decided default (registry row
+/// overload-uncovered-arguments, policy meet-closed-family) reads the family of `members`, each a
+/// member's result sort and argument sorts, as closed under meets, its pick then overload-equal;
+/// `false` where the family is not closed (the pick overload-equal-covered-only, which states
+/// nothing) and where the entry leaves open a point the test turns on.
+///
+/// The test reads sorts alone (the entry's [default] reason). A production is a more specific
+/// overload of another where its sort tuple, result and arguments, is below the other's
+/// ([ruling] (1)), and in a family closed under meets every term at arguments no more specific
+/// overload covers has one most specific production, which overload-equal's distinctness rests
+/// on (the [default] reason, against Q(Exp, Exp) beside L(Int, Exp) and R(Exp, Int) with no
+/// production at (Int, Int)). So for every two members the meet of their sort tuples, taken at
+/// each position, must be the tuple of a member: at a position where one sort is below or equal
+/// to the other, the lower. Where the two are incomparable with no common lower sort at some
+/// position, nothing is at both (kk:t401-inj-ctor-distinct (2)), and the pair needs no member.
+/// Left open, and so not read as closed:
+///
+/// - two incomparable sorts with a common lower sort at a position ([`SortMeet::Open`]);
+/// - members of different arities;
+/// - two members at one tuple with a member strictly above that tuple: by the restriction the
+///   upper member's term at an argument of the lower tuple is the term of each, so neither is
+///   the one most specific production there, and overload-equal's distinctness of the two
+///   would misdescribe the family, as at the [default] reason's example.
+///
+/// Two members at one tuple with nothing above it are closed at their one tuple (K175: neither is
+/// a more specific overload of the other, `below` being strict, so every argument of each is
+/// uncovered).
+fn meet_closed(relation: &SubsortRelation<'_>, members: &[(&Sort, &[Sort])]) -> bool {
+    let tuples: Vec<Vec<&Sort>> = members
+        .iter()
+        .map(|(result, arguments)| std::iter::once(*result).chain(arguments.iter()).collect())
+        .collect();
+    let below_or_equal = |lower: &[&Sort], upper: &[&Sort]| {
+        lower
+            .iter()
+            .zip(upper)
+            .all(|(l, u)| l == u || relation.holds(l, u))
+    };
+    for (i, p) in tuples.iter().enumerate() {
+        for q in &tuples[i + 1..] {
+            if p.len() != q.len() {
+                return false;
+            }
+            if p == q {
+                if tuples
+                    .iter()
+                    .any(|upper| upper != p && below_or_equal(p, upper))
+                {
+                    return false;
+                }
+                continue;
+            }
+            let meets: Vec<SortMeet<'_>> = p
+                .iter()
+                .zip(q)
+                .map(|(a, b)| sort_meet(relation, a, b))
+                .collect();
+            if meets.iter().any(|meet| matches!(meet, SortMeet::Empty)) {
+                continue;
+            }
+            let Some(meet) = meets
+                .iter()
+                .map(|meet| match meet {
+                    SortMeet::Sort(sort) => Some(*sort),
+                    _ => None,
+                })
+                .collect::<Option<Vec<&Sort>>>()
+            else {
+                return false;
+            };
+            if !tuples.contains(&meet) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// A symbol declaration of the scope, as the requirements read it.
@@ -1534,6 +1656,24 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             symbols: vec![site.symbol.to_owned()],
         });
     }
+    // The overload members a written equation of the theory equates with another pattern, beside
+    // the overload equations kompile writes (set aside, read as facts): where t407's
+    // overload-equal states a member's facts, such an equation may disagree with them, which is
+    // not read here, so the member's family is not read as closed (below).
+    let equated_members: BTreeSet<&str> = equated_sites(
+        scope.iter().copied(),
+        |name| overload_arguments.contains(name),
+        |name| {
+            function_heads.contains(name)
+                || (anywhere_evaluated.contains(name) && !equated_marked.contains(name))
+        },
+        |module, index| {
+            set_aside.contains(&(module, index)) || unread_positions.contains(&(module, index))
+        },
+    )
+    .into_iter()
+    .map(|site| site.symbol)
+    .collect();
 
     // The injection and its subsort relation (kk:t399-inj-coherence-convention [ruling.kore]
     // (4)): the pairs the `subsort{A, B}()` attributes of the scope's axioms name, closed under
@@ -1656,6 +1796,63 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     && sort_is_hooked(&hooked_sorts, declared.result_sort))
         })
         .collect();
+    // The families kk:t407-overload-uncovered's decided default reads as closed under meets
+    // ([`meet_closed`]), where its pick is overload-equal and the facts it states of a member are
+    // stated. The test is read only where every axiom naming the family is read and every member
+    // is a constructor-like symbol declared once with no sort parameter, carrying no law or unit
+    // (the entry's subject is a family of constructor productions; a law or unit equates its
+    // terms otherwise), at sorts on no cycle of the relation, and no member is equated by a
+    // written equation other than its overload equations; elsewhere the family is not read
+    // as closed, and its members' facts stay overload member facts.
+    let unread_families: BTreeSet<String> = overloads
+        .iter()
+        .filter(|(_, _, _, _, kind)| *kind == OverloadAxiom::Unread)
+        .map(|(_, _, f, _, _)| family_of(f))
+        .collect();
+    let mut families: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for &member in &overload_arguments {
+        families.entry(family_of(member)).or_default().push(member);
+    }
+    let closed_families: BTreeSet<String> = families
+        .into_iter()
+        .filter(|(root, members)| {
+            if unread_families.contains(root)
+                || members
+                    .iter()
+                    .any(|member| equated_members.contains(member))
+            {
+                return false;
+            }
+            let sorts: Option<Vec<(&Sort, &[Sort])>> = members
+                .iter()
+                .map(|member| {
+                    let declared = constructor_like
+                        .iter()
+                        .find(|declared| declared.name == *member)?;
+                    if LAW_MARKS
+                        .iter()
+                        .chain(&[UNIT])
+                        .any(|mark| has(declared.attributes, mark))
+                    {
+                        return None;
+                    }
+                    let ((symbol, result, _), arguments) =
+                        declarations.sole_with_arguments(member)?;
+                    (symbol.sort_parameters.is_empty()
+                        && std::iter::once(result)
+                            .chain(arguments)
+                            .all(|sort| !relation.holds(sort, sort)))
+                    .then_some((result, arguments))
+                })
+                .collect();
+            sorts.is_some_and(|sorts| meet_closed(&relation, &sorts))
+        })
+        .map(|(root, _)| root)
+        .collect();
+    let closed = |name: &str| {
+        overload_arguments.contains(name) && closed_families.contains(&family_of(name))
+    };
+    let mut stated_by_t407 = 0;
     // `others` are named in the reason. An unread axiom applying the symbol, one of the others
     // or `extra` (the injection, whose image a reason names printed at its sorts) downgrades it.
     let mut missing =
@@ -1738,7 +1935,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             continue;
         }
         // One way. At an overload member, an unwritten fact is one kk:t407-overload-uncovered's
-        // decided default may state, which is not read here.
+        // decided default may state: overload-equal states it at a family closed under meets
+        // (#overload-equal: "In a family closed under meets this makes each member injective at
+        // every argument"); elsewhere the pick states nothing, or the test is not read.
         let member = overload_arguments.contains(declared.name);
         if declared.arity > 0
             && !(facts.one_way(declared.name)
@@ -1746,7 +1945,9 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                 || t396_reaches(declared)
                 || has(attributes, INJECTIVE))
         {
-            if member {
+            if member && closed(declared.name) {
+                stated_by_t407 += 1;
+            } else if member {
                 member_facts.push(member_reason(declared, Fact::OneWay, None));
             } else {
                 missing(declared, Fact::OneWay, Vec::new(), None);
@@ -1773,7 +1974,27 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
                     .iter()
                     .any(|symbol| symbol.name == name && has(symbol.attributes, CONSTRUCTOR))
             };
-            if (member || overload_arguments.contains(other))
+            // At a family closed under meets, overload-equal states a member apart, at the
+            // arguments no more specific overload covers, from another member of its family (a
+            // pair a written overload equation links is not required apart, above) and from a
+            // constructor of its sort outside every family in kk:t228-ctor-distinct's scope. A
+            // member of another family is neither: that pair stays an overload member fact. t228's
+            // scope ((4)) is read as a symbol marked `constructor{}()` with no `anywhere{}()` (a
+            // law or unit marked one has no apartness required here).
+            let in_t228 = |name: &str| {
+                !overload_arguments.contains(name)
+                    && constructor_like.iter().any(|symbol| {
+                        symbol.name == name
+                            && has(symbol.attributes, CONSTRUCTOR)
+                            && !has(symbol.attributes, ANYWHERE)
+                    })
+            };
+            let stated_by_family = (same_family(declared.name, other) && closed(declared.name))
+                || (member && closed(declared.name) && in_t228(other))
+                || (in_t228(declared.name) && closed(other));
+            if stated_by_family {
+                stated_by_t407 += 1;
+            } else if (member || overload_arguments.contains(other))
                 && ((has(attributes, CONSTRUCTOR) && marked(other))
                     || same_family(declared.name, other)
                     || (member && marked(other) && !overload_arguments.contains(other))
@@ -1804,8 +2025,11 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
             }
             if member && !is_sort_k(sort) {
                 // t407's overload-equal, the pick at a family closed under meets, states it at
-                // a sort that is not `SortK`; overload-equal-covered-only states nothing.
-                if !facts.apart(declared.name, injection_name) {
+                // a sort that is not `SortK` (every argument of a member no written overload
+                // equation names being uncovered); overload-equal-covered-only states nothing.
+                if closed(declared.name) {
+                    stated_by_t407 += 1;
+                } else if !facts.apart(declared.name, injection_name) {
                     let image = injection_at(injection_name, sub, sort);
                     member_facts.push(member_reason(declared, Fact::Apart, Some(&image)));
                 }
@@ -1826,6 +2050,7 @@ pub fn boundary_reading(definition: &Definition, main_module: &str) -> BoundaryR
     reading.unjudged.extend(instances);
     reading.unjudged.extend(member_facts);
     reading.apart_by_t401 = apart_by_t401;
+    reading.stated_by_t407 = stated_by_t407;
 
     // No junk, for each sort of a constructor-like symbol.
     let mut sorts: Vec<&Sort> = Vec::new();
