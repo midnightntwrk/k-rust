@@ -165,6 +165,8 @@ n3zero2-ovl-axiom-any-symbol = ["ends"]
 n3zero2-ovl-unit-factor-taken = ["ends"]
 n3zero2-ovl-ns-dropped = ["ends"]
 n3zero2-ovl-eq-only-taken = ["ends"]
+# N3ZERO: a stringless hook attribute on a function and total symbol read as a hook kore.k does not read.
+n3zero-stringless-hook-unread = ["silent"]
 # CONDNFGAPS (b): a one-value sentence at sort arguments counted among the forms the establishment
 # covers (before P3CUT4 also the read-forms test of rule t423-condnf-nojunk-apart dropped).
 t423-condnf-nojunk-exists-inst-taken = ["ends"]
