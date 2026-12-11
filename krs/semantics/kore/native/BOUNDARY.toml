@@ -8605,6 +8605,10 @@ id = "native/controls/c625-keq-k-sort-hook"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c6260-latent6-simp-literal-axiom-claim"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c63-c1-set-concat-common"
 verdict = "outside"
 reasons = [

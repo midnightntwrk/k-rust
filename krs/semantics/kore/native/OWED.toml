@@ -634,6 +634,7 @@ programs = [
   "native/controls/c622-keqite-cond-undefined/kore-k.toml",
   "native/controls/c624-keqite-sentence-applies/kore-k.toml",
   "native/controls/c625-keq-k-sort-hook/kore-k.toml",
+  "native/controls/c6260-latent6-simp-literal-axiom-claim/kore-k.toml",
   "native/controls/c64-c1-map-lookup-disjoint/kore-k.toml",
   "native/controls/c65-c1-map-key-one-value/kore-k.toml",
   "native/controls/c652-setvar-lhs-negative/kore-k.toml",

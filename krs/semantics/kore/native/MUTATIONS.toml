@@ -504,8 +504,16 @@ id = "t751-literal-axiom-left-out-taken"
 misunderstanding = "kk:t751-string-literal-pattern (3) is not taken: an axiom of $MODULE's scope whose whole pattern is a string literal is left out of the theory, and the module's theory is read from its other sentences (against (3)-(4): the literal is no pattern of matching logic at any sort, so a theory holding it as an axiom is no theory, and the axiom is not left out with the other sentences read, as kk:t412-ill-sorted-application (2) rules; (7): the request is refused naming the entry). The edit is rule [t751-literal-axiom] (ASSOCSTR), which no longer marks the axiom. native/controls/c1044-gram-string-literal-alone (the end {go}, go having no rule) and c3504-assocstr-literal-axiom-imported (the literal in an imported module: {done}) kill it, a final against refused kk:t751-string-literal-pattern"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)'''
-  replace = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString _:KoreAttrs) L) => literalAxioms(L)'''
+  find = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString `kore'Attrs`(As:KoreAppList)) L) => partial(stringLiteralPattern()) &&C literalAxioms(L)'''
+  replace = '''rule [t751-literal-axiom]: literalAxioms(ListItem(axiom { _:KoreSortVars } _:KoreString `kore'Attrs`(As:KoreAppList)) L) => literalAxioms(L)'''
+
+[[mutation]]
+id = "t751-literal-claim-refused-taken"
+misunderstanding = "kk:t217-simp-ens and kk:t840-axiom-denotes-empty-set (4) are not taken at a literal: an axiom of $MODULE's scope whose whole pattern is a string literal and which carries simplification{}() is read as a sentence of the theory, and the request is refused naming kk:t751-string-literal-pattern (against t217 [ruling] (4) and t840 (4): a simplification axiom is a claim and no sentence of the theory; t751 (5): a claim is no axiom of its module's theory, so (3) does not reach it). The edit is rule [t751-literal-axiom] (LATENT6, DEEPREVIEW K216), whose simplification test is dropped. native/controls/c6260-latent6-simp-literal-axiom-claim (the literal claim in an imported module: {done}, c3503's end) kills it, refused kk:t751-string-literal-pattern against the final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires notBool hasNamed(attrList(As), #token("simplification", "KoreId"))'''
+  replace = '''    requires hasNamed(attrList(As), #token("simplification", "KoreId")) orBool true'''
 
 [[mutation]]
 id = "t751-literal-axiom-invalid-taken"
