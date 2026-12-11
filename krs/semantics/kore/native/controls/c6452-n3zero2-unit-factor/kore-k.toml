@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6452-n3zero2-unit-factor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c2136-t332fix-q-at-unnamed-int's (kk:t332-ovl-fun-lhs-int's narrow case with a total g at
+#   () : Int that no equation names, its one-value fact written; the rewrite axioms (1) run(dblExp(V)) =>
+#   done(0) and (2) run(W) => done(1) with owise{}(); start T = run(inj{Int, Exp}(g()))), with dblInt's
+#   equation dblInt(I) = 1 *Int I in place of 2 *Int I: the narrow case at c = 1.
+#   The step. By the overload axiom and dblInt's equation (kk:t11-eq-applies; kk:t237-hook-eq-owed),
+#   dblExp(inj(g())) = inj(dblInt(g())) = inj(1 *Int g()) = inj(g()) in every model, so T is
+#   run(dblExp(inj(g()))), within \exists V. run(dblExp(V)) at V = inj(g()). No reading of
+#   kk:t332-ovl-fun-lhs-int enters: the witness is an injected integer under either. (1) applies at T in every
+#   model (kk:t02-step-successors; (2) is tried only where (1) does not, kk:t04-rule-priority-owise), and T
+#   steps to done(0), apart from every run-term, so it is final (kk:t06-final-configuration). The fact is
+#   decided, so no split is the end (kk:t423-unstated-fact-conditional-end (6)(ii)): the end is the bare
+#   finals [done(0)]. At c = -1 the same holds (V = inj(-1 *Int g())), and at |c| >= 2 the fact is c's
+#   dividing g(), which the text leaves open (c2136).
+#   What kore.k answers. The match is the general rule's (inj(g()) is no injected literal), and section 5b's
+#   hook gate keeps the ticket on dblInt's equation (route (b)): (b') sets it aside only at |c| >= 2. The
+#   ticket is sound and owed (an expectation waiver in FLOW.toml): kore.k does not compute the witness at a
+#   non-literal argument. A reader that set the equation aside at c = 1 too (the mutation
+#   n3zero2-ovl-unit-factor-taken) splits on a fact the text decides.
+#   The count (STRICTSWEEP, 2026-12-11; DEEPREVIEW K021, the class a8 sent to one sweep; native/tools/countopen.ts, rule 1).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects done.
+#   A term of such a symbol at arguments of one element each has at least one element under every reading (t400 reason (2)); at most one is stated by kk:t400-ctor-functional's one-value (whether or not the one-value axiom is written: under at-least-one its at-most part is an erratum, its [ruling.kore] (1)); kk:t397-functional-attribute-alone's functional-axiom, where the symbol carries functional{}(); kk:t493-injective-attribute-alone's unique-output, where it carries injective{}() (in t493's scope by its (9): no function{}(), no anywhere{}()); no other reading of the three states it.
+#   A rewrite axiom's right side writes the done term of the end above, at the top or through constructors, collections and injections, not as the value of a function{}() symbol's equation (which that attribute's convention bounds to one element).
+#   Under the other readings of the three together the term may denote two elements v1 and v2, and the step that writes it reaches v1 alone in one model and both in another (a8's t400 parting test 3(a), 2026-11-30; T400-END, b21213e468), so no pattern list gives the finals in every model.
+#   So each of kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone parts the end, and the strict end is open on them.
+#   Under the registry's decided defaults the argument above holds, and its end is the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c6452-n3zero2-unit-factor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6313-N3ZERO2-UNIT-FACTOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

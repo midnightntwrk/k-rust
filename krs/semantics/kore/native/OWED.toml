@@ -1,8 +1,8 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 728.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 730.
 
-source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
+source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
   "native/controls/c10-t211-owise-premise/kore-k.toml",
   "native/controls/c100-kerr-t100-no-unit/kore-k.toml",
@@ -643,7 +643,6 @@ programs = [
   "native/controls/c6306-survkill-t818-partner-declaration-anywhere/kore-k.toml",
   "native/controls/c6307-survkill-t34-hook-sibling-set-order/kore-k.toml",
   "native/controls/c6308-survkill-readand-linv-and-top-left-inverse/kore-k.toml",
-  "native/controls/c6310-survkill-t493-fn-anywhere-same-head/kore-k.toml",
   "native/controls/c6311-survkill-t423-dv-function-value-other-spelling/kore-k.toml",
   "native/controls/c6312-survkill-t746-in-same-term-held-dv/kore-k.toml",
   "native/controls/c6314-survkill-t11-negated-free-variable/kore-k.toml",
@@ -651,6 +650,9 @@ programs = [
   "native/controls/c6316-survkill-t30-make-resid-held/kore-k.toml",
   "native/controls/c6317-survkill-t30-size-of-make-resid/kore-k.toml",
   "native/controls/c64-c1-map-lookup-disjoint/kore-k.toml",
+  "native/controls/c6450-n3zero2-inj-against-unnamed-exp/kore-k.toml",
+  "native/controls/c6452-n3zero2-unit-factor/kore-k.toml",
+  "native/controls/c6453-n3zero2-divides-beside-value/kore-k.toml",
   "native/controls/c65-c1-map-key-one-value/kore-k.toml",
   "native/controls/c652-setvar-lhs-negative/kore-k.toml",
   "native/controls/c653-setvar-lhs-symbol-guard/kore-k.toml",
