@@ -10830,8 +10830,8 @@ misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]
   replace = '''  rule ctorEqs(_, _, _, _, _, R) => R [owise]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F))'''
-  replace = '''       andBool notBool (false andBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F)))'''
+  find = '''       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
+  replace = '''       andBool notBool (false andBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
 
 [[mutation]]
 id = "k224b-kept-siblings-unread"
@@ -10843,11 +10843,11 @@ misunderstanding = '''K224B (kore.k section 7, sibHolds, rule [k224b-kept-siblin
 
 [[mutation]]
 id = "k224c-kept-equated-either-side"
-misunderstanding = '''K224C (kore.k section 7, keepsStop, rule [k224b-kept-head], keptBears; DEEPREVIEW V-K224B, K224B-D): a sentence applying a head bears on its application only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit drops keepsStop's scan (keptBears), leaving the head-keyed tables cxEqs and cxEqualities, as K224B did; a narrower edit is not killed: the swapped equation applies c and sits at T, and a's attribute-less one-value sentence at T bears too, so each of the scan's two tests refuses c alone. Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+misunderstanding = '''K224C (kore.k section 7, keepsStop, rule [k224b-kept-head], keptBears; DEEPREVIEW V-K224B, K224B-D): a sentence applying a head bears on its application only where kore.k holds it under that head (cxEqualities, keyed by the left operand's head), so a = c(X) leaves c's application free to hold its argument. Against the symmetry of \equals (introduction-to-matching-logic.tex:880-885): a = c(X) states c(X) = a, and c(mk(0, k(0))) is a's element in every model, which holds no list. The edit drops keepsStop's scan (keptBears), leaving the head-keyed tables cxEqs and cxEqualities, as K224B did; a narrower edit is not killed: the swapped equation applies c (Gs) and sits at T (the sort test), so each of the scan's two tests refuses c alone (61495aff9c's message named a's one-value sentence as a refuser; that sentence is factOf's one-value form and is set aside). Killed by native/controls/c6280-k224c-swapped-equation-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F))'''
-  replace = '''       andBool notBool (false andBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F)))'''
+  find = '''       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))'''
+  replace = '''       andBool notBool (false andBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F)))'''
 
 [[mutation]]
 id = "k224c-kept-sorts-unread"
@@ -10866,12 +10866,14 @@ misunderstanding = '''K224C (kore.k section 7, keptBears, rule [k224c-kept-read-
   replace = '''    => keptBears(L, F, Ts) orElseBool (false andBool keptOne(keptForm(P, F), I, F, Ts))'''
 
 [[mutation]]
-id = "k224c-kept-arg-sorts-unread"
-misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-arg-sorts]): only a sentence at the head's result sort can make its application a written term's element. Against the argument: a sentence at the argument's sort can make the unwritten value itself a written term's (nil() = range(el(k(0)), 1, 0) makes nil() the empty list), and then r(nil()) writes the end r(mk(0, k(0))). The edit reads the result sort alone. Killed by native/controls/c6284-k224c-argument-sort-equated-under-head (end {r(nil())}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
+id = "k224c-kept-component-unread"
+misunderstanding = '''K224C (kore.k section 7, keptSorts, rule [k224c-kept-component]; DEEPREVIEW V-K224C, K224C-A): a sentence can make F(.., eps, ..) a written term's element only where it sits at one of F's own sorts, so the sentences at F's argument and result sorts are the ones to test. Against the facts read together: h at T -> Q, one-valued and one-way, and X = q at Q make h(c(eps)) = h(a) = q, so c(eps) = a, though X = q holds no sort of c. A sentence touches F's terms wherever a chain of symbols joins its sorts to F's, so the test reads the connected component of F's sorts in the sort graph. The edit reads F's own sorts alone. Killed by native/controls/c6286-k224c-projection-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))) and native/controls/c6285-k224c-supersort-collapse-over-make.'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => keptCones(M, sortList(As) ListItem(R))'''
-  replace = '''  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptCones(M, ListItem(R))'''
+  find = '''  rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
+    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Us), keptSeed(Sy:Map [ F ] orDefault F))'''
+  replace = '''  rule [k224c-kept-component]: keptSorts(_, Sy, _, F:KoreSymbolId)
+    => keptSeed(Sy:Map [ F ] orDefault F)'''
 
 [[mutation]]
 id = "k224c-unwritable-items-unread"

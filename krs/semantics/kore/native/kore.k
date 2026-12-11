@@ -14459,16 +14459,19 @@ module KORE-NATIVE
   // F's application with another term: no equality (cxEqualities: an overload axiom or a written
   // constructor equation c(X) = a, where the end is a's element, holding no ε), no equation
   // (cxEqs), no unit law (unitOf: c(V, e()) is V), and no sentence, read or not, that applies F or
-  // sits at F's sort or the stop's, or a sort above either, other than a fact or a no-junk sentence
+  // holds a sort of the sort graph's component of F's sorts, other than a fact or a no-junk sentence
   // listing F (keptBears, K224C below: K224B's proxies missed c(X) = a written as a = c(X), and
-  // X = a at c's sort), since kore.k does not tell what such a sentence states of F(..).
+  // X = a at c's sort; K224C's first version missed X = q at h's sort Q), since kore.k does not
+  // tell what such a sentence states of F(..).
   // Then F(V1, .., ε, .., Vn) is one element whose argument is
   // ε in every model, and the claim stands one level up; by induction it stands at the top of the
   // state, where stateStop asks the same test of the top's head (finalTops). Anywhere else the
   // application's answer is the writer's unwritten ticket (readStop), as at a function's. The test
   // is read only where an argument's answer is unwritable (keptArgs), so a constructor's application
-  // with every argument a value is evaluated as before; the siblings are evaluated again there
-  // (consArg keeps no sibling's value beside a stop), a cost met at an unwritable end alone.
+  // with every argument a value is evaluated as before. The siblings are evaluated again there
+  // (consArg keeps no sibling's value beside a stop), the stopped one included. So a chain of d kept
+  // heads over the writer evaluates its arguments about 2^d times. That cost is met at an
+  // unwritable end alone.
   syntax EvArgs ::= keptArgs(EvArgs, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(keptArgs)]
   syntax EvRes  ::= keptBy(Bool, EvRes)                                         [function, total, symbol(keptBy)]
   syntax Bool   ::= keepsStop(Ctx, KoreSymbolId)                                [function, total, symbol(keepsStop)]
@@ -14485,56 +14488,67 @@ module KORE-NATIVE
   rule keptBy(false, X) => readStop(X)
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
-       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), F))
+       andBool keptDeclared(cxSy(Cx), F)
+       andBool notBool keptBears(cxSens(Cx), F, keptSorts(cxAt(Cx), cxSy(Cx), cxSens(Cx), F))
        andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List
-  // K224C (DEEPREVIEW V-K224B, K224B-D, K224B-E): the sentences that may equate F(V1, .., Vn) with
-  // another term. F(.., ε, ..) is the end's element in every model, and the end holds ε, only where
-  // no sentence of the text makes that element another term's: a written finals pattern then denotes
-  // it and the end is no longer unwritable (c(X) = a, written either way round, gives {a}; X = a at
-  // c's sort gives {a} too, though it applies no c). So F is refused wherever any sentence of the
-  // scope (cxSens: every stated sentence but a claim, the gate's unread ones and the read ones alike,
-  // whatever reader takes it, since a sentence holds in every model whether kore.k reads it or not)
-  // may equate two elements of a sort the claim rests on, unless its form states no such equation:
-  //   - the sorts (keptSorts): F's result sort S, where F(.., ε, ..) lies, and F's argument sorts,
-  //     among them the sort S0 where the argument ε lies (an equation there, nil() = range(el(k(0)),
-  //     1, 0), makes ε a written term's element and so the end F(.., nil(), ..)'s; a sibling's sort
-  //     is read too, which is more than the claim needs and refuses only); and each sort above
-  //     one of them in the closed written subsort
-  //     relation, since an injection at a written pair is one-to-one in every model
-  //     (kk:t399-inj-coherence-convention (1), (3)), so X = b at a sort U above S makes every element
-  //     of S one, and c(ε) the element c(el(k(0))) writes. A sort below S is no such sort: its
-  //     elements reach S only through an injection, and a sentence equating one with F(..) is at S.
-  //   - a sentence bears where it applies F (keptOne's Gs: an equation applying F on either side, an
-  //     overload axiom, an unread form), writes a sort variable (V: it is stated at every sort), or
-  //     holds one of those sorts among its factSorts (a term, variable or connective at the sort, or
-  //     a symbol declared at it, as rule [t423-condnf-unread] reads a sentence's sorts). Applying F
-  //     holds S among its factSorts already; Gs is read as well so that the test does not rest on it.
-  //   - set aside, by form: a fact factOf reads (F's or another symbol's one-value sentence, an
-  //     apartness \not(\and(G(..), H(..))), a one-way sentence, a one-value sentence at sort
-  //     arguments) and \top{R}(). Each holds in a model where distinct constructor terms denote
-  //     distinct elements: a one-value sentence states that an application is one element, an
-  //     apartness that two images are disjoint, a one-way sentence that equal values have equal
-  //     arguments; none states that two terms denote one element, so none equates F(.., ε, ..) with
-  //     a written term. And a no-junk sentence that lists F (njAt, njLists): every element of S is
-  //     some generator's value, and F(Vs) already is one (k-rust-a8's CTORPREM3 ruling, the same
-  //     argument ctorOffApplies reads); one that omits F, or sits elsewhere, is tested as any other.
-  //   - the gate-read forms (GATEREAD2, ovlInvRecord's) are in cxSens as read sentences and are
-  //     tested like the rest: an overload axiom applies F where F is of its family, and an injection
-  //     equation or an implied \next sentence at one of the sorts is refused though it may state
-  //     nothing (kore.k does not decide here that every model of the rest extends to it, which
-  //     GATEREAD2's argument gives only for the instance it names).
+  // K224C (DEEPREVIEW V-K224B, V-K224C; k-rust-a8's ruling of 2026-12-12): the sentences that may
+  // make F(V1, .., ε, .., Vn) another term's element. The end holds ε only where no model makes
+  // F(.., ε, ..) the element of a term the text writes. A written finals pattern then denotes it, and
+  // the end is no longer unwritable. Examples:
+  //   - c(X) = a, written either way round, gives {a};
+  //   - X = a at c's sort gives {a};
+  //   - X = q at Q, beside h : T -> Q one-valued and one-way, gives h(c(ε)) = h(a), so c(ε) = a
+  //     (K224C-A).
+  // A per-sentence reading does not suffice: sentences that each state no equation can force one
+  // together. So the test is a model construction over the sort graph.
+  //   - The set-aside class, by form (keptForm). Set aside are factOf's facts and \top{R}():
+  //       - a one-value sentence of a symbol (also at sort arguments);
+  //       - an apartness \not(\and(G(..), H(..)));
+  //       - a one-way sentence.
+  //     Also set aside is a no-junk sentence that lists F (njAt, njLists; k-rust-a8's CTORPREM3
+  //     ruling). The facts hold together in the free term model: each symbol is interpreted as the
+  //     term constructor, one-valued and one-to-one, with distinct heads apart. There F(.., ε, ..) is
+  //     a term no other term equals.
+  //     A no-junk sentence listing F holds there where F and the listed generators are every symbol
+  //     of S. Where another symbol of S is not listed, that symbol's terms must be identified with
+  //     listed ones; this argument does not cover that case (reported to k-rust-a8, not decided here).
+  //   - The component (keptSorts). Take the undirected sort graph whose edges join:
+  //       - the argument sorts and result sort of every declared symbol of no sort parameter;
+  //       - every written subsort pair;
+  //       - the sorts every sentence of the scope holds among its factSorts. This takes in the
+  //         injections and parametric instances the text writes, and is more than the ruling's
+  //         edges, so it only refuses more.
+  //     C is the connected component of F's argument and result sorts. A sentence holds sorts of one
+  //     component only. One wholly outside C is about other sorts: a model of it beside the free
+  //     model on C is a model of both, and no symbol joins the two, so it leaves C's terms apart.
+  //     This subsumes the cone of written supersorts (kk:t399-inj-coherence-convention (1), (3)) and
+  //     every one-to-one symbol out of a kept sort (K224C-A).
+  //   - A sentence bears (keptOne) unless it is set aside by form, where any of these holds:
+  //       - it applies F (Gs; implied by the sort test, since factSorts holds F's declared sorts);
+  //       - it writes a sort variable (V: it is stated at every sort);
+  //       - it holds a sort of C among its factSorts.
+  // The scope is cxSens: every stated sentence but a claim, read or unread. A sentence holds in every
+  // model whether kore.k reads it or not. The gate-read forms (GATEREAD2, ovlInvRecord's) are tested
+  // like the rest.
   // This replaces K224B's two proxies, cxEqualities' left-head key (K224B-D) and ctorOffApplies'
-  // sentences applying F (K224B-E); cxEqs and cxEqualities are still read, as the facts kore.k holds.
-  // F is a declared symbol of no sort parameter (ev reaches an application with no sort argument
-  // only), so keptDecl reads its declaration.
-  syntax Bool ::= keptBears(List, KoreSymbolId, Set)                    [function, total, symbol(keptBears)]   // cxSens, F, the sorts
-                | keptOne(Bool, SenInfo, KoreSymbolId, Set)             [function, total, symbol(keptOne)]     // set aside by form, its info, F, the sorts
+  // sentences applying F (K224B-E). cxEqs and cxEqualities are still read, as the facts kore.k holds.
+  // F must be declared with no sort parameter (keptDeclared). ev reaches an application with no sort
+  // argument only, so any other F is refused, not passed.
+  syntax Bool ::= keptBears(List, KoreSymbolId, Set)                    [function, total, symbol(keptBears)]   // cxSens, F, the component
+                | keptOne(Bool, SenInfo, KoreSymbolId, Set)             [function, total, symbol(keptOne)]     // set aside by form, its info, F, the component
                 | keptForm(KorePattern, KoreSymbolId)                   [function, total, symbol(keptForm)]
                 | isTopSen(KorePattern)                                 [function, total, symbol(isTopSen)]
-  syntax Set  ::= keptSorts(Map, Map, KoreSymbolId)                     [function, total, symbol(keptSorts)]   // attributes, symbols, F
-                | keptDecl(Map, KItem)                                  [function, total, symbol(keptDecl)]
-                | keptCones(Map, List)                                  [function, total, symbol(keptCones)]
-                | keptCone(Map, KoreSort)                               [function, total, symbol(keptCone)]
+                | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
+                | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
+  syntax Set  ::= keptSorts(Map, Map, List, KoreSymbolId)               [function, total, symbol(keptSorts)]   // attributes, symbols, cxSens, F
+                | keptSeed(KItem)                                       [function, total, symbol(keptSeed)]
+                | keptGrow(List, Set)                                   [function, total, symbol(keptGrow)]
+                | keptGrowTo(List, Set, Set)                            [function, total, symbol(keptGrowTo)]
+                | keptPass(List, Set)                                   [function, total, symbol(keptPass)]
+                | keptJoin(Set, Set)                                    [function, total, symbol(keptJoin)]
+  syntax List ::= symEdges(List)                                        [function, total, symbol(symEdges)]
+                | pairEdges(List)                                       [function, total, symbol(pairEdges)]
+                | senEdges(List)                                        [function, total, symbol(senEdges)]
   rule keptBears(.List, _, _) => false
   rule keptBears(ListItem(unreadSen(_, P:KorePattern, _, I:SenInfo)) L, F:KoreSymbolId, Ts)
     => keptOne(keptForm(P, F), I, F, Ts) orElseBool keptBears(L, F, Ts)
@@ -14549,13 +14563,31 @@ module KORE-NATIVE
   rule [k224c-kept-sort-bears]: keptOne(false, senInfo(Gs:Set, Ss:Set, _, V:Bool, _), F:KoreSymbolId, Ts:Set)
     => (intersectSet(SetItem(F), Gs) =/=K .Set) orBool V orBool (intersectSet(Ss, Ts) =/=K .Set)
   rule keptOne(_, _, _, _) => true [owise]   // not reached: senInfoOf gives a senInfo
-  rule keptSorts(At, Sy, F:KoreSymbolId) => keptDecl(supersOf(writtenPairs(At), .Map), Sy:Map [ F ] orDefault F)
-  rule [k224c-kept-arg-sorts]: keptDecl(M, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => keptCones(M, sortList(As) ListItem(R))
-  rule keptDecl(_, _) => .Set [owise]   // not reached: F is declared with no sort parameter
-  rule keptCones(_, .List) => .Set
-  rule keptCones(M, ListItem(S:KoreSort) L) => keptCone(M, S) |Set keptCones(M, L)
-  rule keptCones(M, ListItem(_) L) => keptCones(M, L) [owise]
-  rule [k224c-kept-cone]: keptCone(M, S:KoreSort) => SetItem(S) |Set listSet(coneList(M, supersAt(M, S), SetItem(S)))
+  rule keptDeclared(Sy, F:KoreSymbolId) => keptDeclOf(Sy:Map [ F ] orDefault F)
+  rule keptDeclOf(sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true
+  rule keptDeclOf(_) => false [owise]
+  rule [k224c-kept-component]: keptSorts(At, Sy, Us, F:KoreSymbolId)
+    => keptGrow(symEdges(values(Sy)) pairEdges(writtenPairs(At)) senEdges(Us), keptSeed(Sy:Map [ F ] orDefault F))
+  rule keptSeed(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) => listSet(sortList(As)) |Set SetItem(R)
+  rule keptSeed(_) => .Set [owise]   // keptDeclared refuses such an F
+  rule keptGrow(Es, S) => keptGrowTo(Es, S, keptPass(Es, S))
+  rule keptGrowTo(_, S, S2) => S2 requires size(S2) ==Int size(S)
+  rule keptGrowTo(Es, _, S2) => keptGrow(Es, S2) [owise]
+  rule keptPass(.List, S) => S
+  rule keptPass(ListItem(E:Set) L, S) => keptPass(L, keptJoin(E, S))
+  rule keptPass(ListItem(_) L, S) => keptPass(L, S) [owise]
+  rule keptJoin(E, S) => S |Set E requires intersectSet(E, S) =/=K .Set
+  rule keptJoin(_, S) => S [owise]
+  rule symEdges(.List) => .List
+  rule symEdges(ListItem(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _)) L) => ListItem(listSet(sortList(As)) |Set SetItem(R)) symEdges(L)
+  rule symEdges(ListItem(_) L) => symEdges(L) [owise]
+  rule pairEdges(.List) => .List
+  rule pairEdges(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => ListItem(SetItem(A) SetItem(B)) pairEdges(L)
+  rule pairEdges(ListItem(_) L) => pairEdges(L) [owise]
+  rule senEdges(.List) => .List
+  rule senEdges(ListItem(unreadSen(_, _, _, senInfo(_, Ss:Set, _, _, _))) L) => ListItem(Ss) senEdges(L)
+  rule senEdges(ListItem(readSen(_, senInfo(_, Ss:Set, _, _, _))) L) => ListItem(Ss) senEdges(L)
+  rule senEdges(ListItem(_) L) => senEdges(L) [owise]
   rule plainUnit(U) => U ==K noUnit orBool U ==K unitVoid
   rule sibsHold(_, _, _, _, .KorePatterns) => true
   rule sibsHold(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sibHolds(Cx, Sg, ev(Cx, Sg, Stk, Th, P)) andBool sibsHold(Cx, Sg, Stk, Th, Ps)
@@ -25675,7 +25707,7 @@ module KORE-NATIVE
   rule itemsWhy(Fa, Sg, ListItem(P:KorePattern) L) => worse(stepValuesIn(Fa, Sg, P), itemsWhy(Fa, Sg, L))
   rule itemsWhy(Fa, Sg, ListItem(pr(K:KorePattern, V:KorePattern)) L) => worse(worse(stepValuesIn(Fa, Sg, K), stepValuesIn(Fa, Sg, V)), itemsWhy(Fa, Sg, L))
   rule itemsWhy(Fa, Sg, ListItem(M:List) L) => worse(itemsWhy(Fa, Sg, M), itemsWhy(Fa, Sg, L))
-  rule itemsWhy(Fa, Sg, ListItem(_) L) => itemsWhy(Fa, Sg, L) [owise]
+  rule itemsWhy(_, _, ListItem(_) _) => why(unsupported(ticketUnbuilt())) [owise]   // an item of no form above: not shown one element, so refused (none reaches it)
   rule dsWhy(Fa, Sg, dsItems(Ls)) => itemsWhy(Fa, Sg, Ls)
   rule dsWhy(_, _, _) => noWhy [owise]
   rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy
@@ -25905,10 +25937,11 @@ module KORE-NATIVE
   rule pushBy(_, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule pushBy(_, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),   // K224C: listBy's comment
+    => keptIn(Sg, itemResids(Sg, Es) unknownResids(Sg, V),   // K224C: listBy's comment (V-K224C, K224C-B: the marked residuals read as at listBy)
+       unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),
        unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
          pushOut(listSym(Cx, resultAt(cxSy(Cx), F), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), roleElem),
-                 V, standTerm(collList, Cx, Sg, Stk, Th, L))))
+                 V, standTerm(collList, Cx, Sg, Stk, Th, L)))))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
     => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))

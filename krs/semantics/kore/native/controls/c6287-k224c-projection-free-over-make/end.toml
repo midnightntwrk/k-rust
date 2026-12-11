@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c6287-k224c-projection-free-over-make (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C6287-K224C-PROJECTION-FREE-OVER-MAKE"
+argument = '''
+Lane K224C (DEEPREVIEW V-K224C, K224C-A's twin): c6286's text without \equals(X:SortQ{}, q()). The
+start is c(mk(0, k(0))), and no rewrite axiom is written.
+The value and the end. Every sentence of the text is a one-value or one-way fact. They hold together
+in the model whose T, Q and KItem are the free terms over c, a, h, q and k at the elements of L and N,
+where c(mk(0, k(0))) is c at the empty list, apart from a and from c at every list the signature
+writes. So Fin = {c(mk(0, k(0)))} holds the empty list, which only the start's mk(0, k(0)) writes, as
+in c5901: the end unwritable at sort SortL{} and t356's part (1) (../SCHEMA.md 2.3), on c5901's
+basis.
+What this control tells. The component test refuses no fact form: c, h and k's facts are set aside,
+and kore.k keeps unwritable without X = q.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }

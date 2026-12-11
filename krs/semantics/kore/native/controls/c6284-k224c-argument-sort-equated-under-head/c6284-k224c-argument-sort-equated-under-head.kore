@@ -15,7 +15,6 @@ module C6284-K224C-ARGUMENT-SORT-EQUATED-UNDER-HEAD
   axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
   axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
   axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
-  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
   axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortL{}, Lblr{}(X0:SortL{})), \bottom{SortS{}}()) [constructor{}()]
   axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
   axiom{R} \equals{SortL{}, R}(Lblnil{}(), Lblrg{}(Lblel{}(Y:SortKItem{}), \dv{SortN{}}("1"), \dv{SortN{}}("0"))) []
