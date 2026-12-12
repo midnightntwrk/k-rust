@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 2083; inside 1160, outside 562, unjudged 361.
+# Programs: 2090; inside 1162, outside 563, unjudged 365.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -11556,6 +11556,24 @@ id = "native/controls/c8665-burn-coll-name-other-sort"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c8666-burn-coll-membership-loop"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at LOOP#4: Lblk" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at LOOP#4: SortKItem{}, Lblk" },
+  { kind = "fact-in-unread-axiom", count = 7, first = "fact-in-unread-axiom (one-way) at LOOP#5: Lblr, LOOP#11" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (unmarked-equation) at LOOP#11" },
+]
+
+[[program]]
+id = "native/controls/c8667-burn-coll-membership-only"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 6, first = "fact-in-unread-axiom (apart) at OVERLAP#1: Lbla, Lblb, OVERLAP#10" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (in) at OVERLAP#10" },
+]
+
+[[program]]
 id = "native/controls/c870-cases2-t730-string-concat"
 verdict = "inside"
 
@@ -11564,11 +11582,41 @@ id = "native/controls/c871-cases2-t731-string-ne-le-gt-ge"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c8710-r10eq-priority-cover"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at COVER#6: SortP{}, Lblgo" },
+]
+
+[[program]]
+id = "native/controls/c8711-r10eq-comm-other-result"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c872-cases2-t732-string-count-replace"
 verdict = "inside"
 
 [[program]]
 id = "native/controls/c873-cases2-t721-bytes2int-nonempty"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8760-host-ite-empty-image"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at MAIN#6" },
+]
+
+[[program]]
+id = "native/controls/c8761-host-ite-other-image"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at OTHER#4" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at OTHER#6: lift, SortB{}, SortN{}" },
+]
+
+[[program]]
+id = "native/controls/c8762-host-ite-unknown-image"
 verdict = "inside"
 
 [[program]]
