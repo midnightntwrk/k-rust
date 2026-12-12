@@ -3278,6 +3278,14 @@ reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-06; Q65): Exp's no-junk \\or carries si
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7131-keeps3-nojunk-extra-generator-not-coverage/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS3 (V-KEEPS2 KEEPS2-07): c7126's text with Exp's no-junk \\or a genuine constructor{}() sentence again (c2137's) and e(Int) : Exp a constructor with an argument, so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is the conditioned list on whether some v has dblExp(v) = inj(3) (end.toml's argument). Main 4d05c742bb answered {done(1)}. ovlGensOnly now leaves the no-junk sentence unread as coverage wherever a declared symbol of Exp with an argument, other than dblExp and the injection, generates Exp, and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS3). kompileBoundary leaves the text unjudged (overload-member-fact), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t818-kore-anywhere-apart"

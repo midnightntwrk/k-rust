@@ -5344,7 +5344,7 @@ module KORE-NATIVE
                      | "noFactor"      [symbol(noFactor)]
   syntax Facts ::= ovlInvRecord(List, List, Facts, Map, Map) [function, total, symbol(ovlInvRecord)]   // to read, the stated sentences, the facts, equations, equalities
                  | ovlInvPut(Facts, InvHit)                  [function, total, symbol(ovlInvPut)]
-  syntax InvHit ::= ovlInvOf(List, Map, KorePattern, KorePattern, Map, Map) [function, total, symbol(ovlInvOf)]
+  syntax InvHit ::= ovlInvOf(List, Map, Map, KorePattern, KorePattern, Map, Map) [function, total, symbol(ovlInvOf)]   // St, At, Sy, ..
                   | ovlInvItem(KoreSymbolId, KoreSymbolId, KoreSort, KoreSort, InvFactor, Bool) [function, total, symbol(ovlInvItem)]
                   | ovlInvAt(Map, KoreSymbolId)               [function, total, symbol(ovlInvAt)]   // attributes, Q
                   | ovlInvIn(Map, KoreSymbolId)               [function, total, symbol(ovlInvIn)]   // ovlInvIdx's map, Q
@@ -5373,15 +5373,32 @@ module KORE-NATIVE
                 | genInj(KorePattern, KoreSymbolId, KoreSort, KoreSort)        [function, total, symbol(genInj)]
   rule ovlInvRecord(.List, _, Fa, _, _) => Fa
   rule ovlInvRecord(ListItem(stated(_, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), L)) Ls, St, facts(Fu, Di, In, At, Sy), E, Eq)
-    => ovlInvRecord(Ls, St, ovlInvPut(facts(Fu, Di, In, At, Sy), ovlInvOf(St, At, A, B, E, Eq)), E, Eq)
+    => ovlInvRecord(Ls, St, ovlInvPut(facts(Fu, Di, In, At, Sy), ovlInvOf(St, At, Sy, A, B, E, Eq)), E, Eq)
     requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
              andBool ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), L)
   rule ovlInvRecord(ListItem(_) Ls, St, Fa, E, Eq) => ovlInvRecord(Ls, St, Fa, E, Eq) [owise]
-  rule ovlInvOf(St, At, `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
+  rule ovlInvOf(St, At, Sy, `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
                  `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)), E, Eq)
-    => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)), ovlGenIn(St, Q, I, S1, S2))
+    => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)), ovlGenIn(St, Q, I, S1, S2) andBool ovlGensOnly(Sy, Q, I, S2, symIds(At)))
     requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
-  rule ovlInvOf(_, _, _, _, _, _) => noInvHit [owise]
+  rule ovlInvOf(_, _, _, _, _, _, _) => noInvHit [owise]
+  // KEEPS3 (V-KEEPS2 KEEPS2-07): the no-junk sentence covers S2 by the images of Q and inj{S1, S2};
+  // the induction of [t332-terms-only] (kk:t332-ovl-fun-lhs-int [default]) also needs every finite
+  // term of S2 to be built from Q, the injection and finitely many bases, so that an element outside
+  // the injected values is Q^n(c) of a constant c, whose predecessor chain is periodic and never
+  // reaches an injected value. A declared symbol of result S2 (or of a sort-parameter result) with an
+  // argument, other than Q and the injection, names infinitely many elements by finite terms, e(i),
+  // which can form an infinite chain of Q-predecessors ending at an odd injected value: a model where
+  // Q(V) = inj(3) has a solution (kk:t710-ctor-terms-finite; control c7131). There the record's G
+  // is false and the match is not made apart. (Open, reported to a8: an injection inj{S3, S2} from a
+  // third sort is exempted with the injection symbol here.)
+  syntax Bool ::= ovlGensOnly(Map, KoreSymbolId, KoreSymbolId, KoreSort, List) [function, total, symbol(ovlGensOnly)]
+                | ovlGenOk(KoreSymbolId, KoreSymbolId, KoreSort, KItem, KItem)  [function, total, symbol(ovlGenOk)]   // Q, I, S2, G, G's entry
+  rule ovlGensOnly(_, _, _, _, .List) => true
+  rule ovlGensOnly(Sy, Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, ListItem(G) L) => ovlGenOk(Q, I, S2, G, Sy:Map [ G ] orDefault G) andBool ovlGensOnly(Sy, Q, I, S2, L)
+  rule ovlGenOk(Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, G, sym(_, As:KoreSorts, Res:KoreSort, _))
+    => G ==K Q orBool G ==K I orBool As ==K .KoreSorts orBool (Res =/=K S2 andBool notBool isKoreId(Res))
+  rule ovlGenOk(_, _, _, _, _) => true [owise]
   rule ovlInvItem(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, someFactor(C), G) => invHit(Q, I, S1, S2, C, G)
   rule ovlInvItem(_, _, _, _, noFactor, _) => noInvHit
   // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
@@ -5473,7 +5490,7 @@ module KORE-NATIVE
     => #if ovlInvRead(Fa, St, E, Eq, P, L) #then SetItem(P) #else .Set #fi |Set ovlInvSens(Ls, St, Fa, E, Eq)
   rule ovlInvSens(ListItem(_) Ls, St, Fa, E, Eq) => ovlInvSens(Ls, St, Fa, E, Eq) [owise]
   rule ovlInvRead(facts(Fu, Di, In, At, Sy), St, E, Eq, \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , B:KorePattern ), L)
-    => ovlInvAt(At, Q) ==K ovlInvOf(St, At, `kore'App`(Q, .KoreSorts, Ts), B, E, Eq)
+    => ovlInvAt(At, Q) ==K ovlInvOf(St, At, Sy, `kore'App`(Q, .KoreSorts, Ts), B, E, Eq)
     requires ovlFnEqual() andBool notBool hasNamed(L, #token("simplification", "KoreId"))
              andBool ovlFnAxiom(Sy, At, \equals { S , R } ( `kore'App`(Q, .KoreSorts, Ts) , B ), L)
              andBool ovlInvDecides(facts(Fu, Di, In, At, Sy), ovlInvAt(At, Q))
