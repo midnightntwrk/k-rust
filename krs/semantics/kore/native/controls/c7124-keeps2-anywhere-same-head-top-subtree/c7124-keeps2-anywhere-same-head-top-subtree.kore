@@ -1,0 +1,18 @@
+[]
+module C7124-KEEPS2-ANYWHERE-SAME-HEAD-TOP-SUBTREE
+  sort SortA{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortA{} []
+  symbol Lbldone{}() : SortT{} []
+  symbol Lblk{}(SortA{}) : SortT{} [anywhere{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lblb{}())) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lbldone{}())) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblk{}(K0:SortA{}))) []
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortT{}}(\and{SortT{}}(Lbldone{}(), Lblk{}(X0:SortA{}))) []
+  // the right operand is k(b) beside an all-\top subtree: k(b) at every valuation
+  axiom{R} \equals{SortT{}, R}(Lblk{}(Lbla{}()), \and{SortT{}}(Lblk{}(Lblb{}()), \and{SortT{}}(\top{SortT{}}(), \top{SortT{}}()))) [anywhere{}()]
+  axiom{} \rewrites{SortT{}}(Lblk{}(Lbla{}()), Lbldone{}()) []
+endmodule []
