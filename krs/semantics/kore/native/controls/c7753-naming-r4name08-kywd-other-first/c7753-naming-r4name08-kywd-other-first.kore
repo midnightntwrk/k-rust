@@ -1,0 +1,8 @@
+[]
+module M
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort B{} [hook{}("BYTES.Bytes")]
+  sort SortEndianness{} []
+  symbol le{}() : SortEndianness{} [functional{}(),symbol'Kywd'{}("other"),symbol'Kywd'{}("littleEndianBytes")]
+  hooked-symbol f{}(I{},I{},SortEndianness{}) : B{} [function{}(),hook{}("BYTES.int2bytes")]
+endmodule []

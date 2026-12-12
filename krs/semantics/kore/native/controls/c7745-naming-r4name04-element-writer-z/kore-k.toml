@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7745-naming-r4name04-element-writer-z.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortKItem with the constant k; L hooked LIST.List; m : SortKItem -> L carrying hook LIST.element, and a second writer of one element (a in this text, z in its twin) carrying LIST.element and an unknown hook NOSUCH.hook; mk : Int, SortKItem -> L carrying LIST.make and get : L, Int -> SortKItem carrying LIST.get. No axiom. Start get(mk(1, k), 0).
+#   LIST.make(1, k) is the one-item list of k (kk:t356 (1)) and LIST.get at 0 is its first item (kk:t791), so the start denotes k. The second writer's unknown hook adds nothing to this value (DECISIONS K224E-B), and its name is no part of the theory: a one-to-one renaming of a symbol carries each model to a model (kk:t107-symbol-renaming (2); DECISIONS F2), and the renamed symbol occurs in neither the start nor the end. There is no rewrite, so the end is {k} (kk:t06-final-configuration (1)).
+#   What this pair tells (NAMING, R4-NAME-04): kore.k wrote LIST.make's value with the least-named candidate writer, so a, a writer of two hooks whose written term no collection reader reads back, was taken in one spelling (KK-WAVE0-S2-COLL-ARG) and m in the other (k). The writer is now chosen by kind first (one hook before several), then by name.
+
+[inputs]
+DEF = { "$file" = "c7745-naming-r4name04-element-writer-z.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

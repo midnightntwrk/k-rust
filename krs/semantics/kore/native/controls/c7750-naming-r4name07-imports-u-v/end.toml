@@ -1,0 +1,14 @@
+# The end the native kore.k must give the control c7750-naming-r4name07-imports-u-v (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING, from ASTRAVERIFY7's VERIFIED-7 probes); it has no catalogue entry, and it is the twin of
+# native/controls/c7751-naming-r4name07-imports-v-u, which states the same theory in another presentation (DECISIONS F2).
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: D declares S with a, b and k : S -> S (no attributes); U imports D and writes k(X) = a; V imports D and writes k(X) = b; M imports U and V (in this text U first, in its twin V first) and writes the rewrite a => a. Start a.
+A module's scope is transitive and order-free (kk:t415 (1)-(2)): both texts hold one set of sentences, and an import's place in the list is no part of the theory (DECISIONS F2, import order). a, b and k are one-value by kk:t400's default. The two equations give k(a) = a and k(a) = b, so a = b. The start is that element, and its only step is the a => a loop (kk:t02-rewrite-step), so no final configuration is reachable (kk:t06-final-configuration (1)): the end is {}.
+What this pair tells (NAMING, R4-NAME-07): kore.k read the scope's sentences in the order its breadth-first visit took the imports, so the two equations came in two orders, and the V-first twin answered KK-WAVE0-L3-UNSTATED where this one answered {}. The scope is now read in the order the text writes its modules.
+'''
+
+[[end]]
+finals = []

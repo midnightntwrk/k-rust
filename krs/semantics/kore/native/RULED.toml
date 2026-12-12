@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 708 (p3 349, ticket-value 359).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 715 (p3 349, ticket-value 366).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -636,6 +636,7 @@ programs = [
   { program = "native/controls/c7120-keeps2-parametric-instance-result-collapse-over-make/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7121-keeps2-twohook-unit-writes-empty/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7122-keeps2-push-empty-tail-writes-element/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7141-keeps4-nojunk-nullary-base-q-relational/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c72-nomodel-ids-differ/kore-k.toml", why = "p3" },
   { program = "native/controls/c73-nomodel-ids-differ-swapped/kore-k.toml", why = "p3" },
   { program = "native/controls/c7302-readord-nojunk-flat/kore-k.toml", why = "ticket-value" },
@@ -664,6 +665,10 @@ programs = [
   { program = "native/controls/c742-resid-kept-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c742-resid-kept-by-step/kore-k.t843-float-root-inexact.unnamed-or-none.toml", why = "ticket-value" },
   { program = "native/controls/c742-resid-kept-by-step/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7502-collwrite-t495-keyword-escaped/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7503-collwrite-t405-hook-name-escaped/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7512-collwrite2-t405-escaped-unit-hook-writer/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7513-collwrite2-t405-escaped-twohook-unit/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7601-endkind-und-setvar-injective-pair/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7603-endkind-und-held-dv-constant-head/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7607-endkind-unwr-source-held-dv/kore-k.toml", why = "ticket-value" },
@@ -674,6 +679,8 @@ programs = [
   { program = "native/controls/c7676-endkind2-ctor-eq-dropped-var-value/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7700-eqprio2-cc-duplicate-swapped-order/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7705-eqprio2-arg-empty-intersection/kore-k.toml", why = "p3" },
+  { program = "native/controls/c7742-naming-r4name03-premise-binder-y/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7743-naming-r4name03-premise-binder-shadows/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7790-eqprio3-arg-and-top-below-symbol/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7796-eqprio3-keq-empty-meet-nested/kore-k.toml", why = "p3" },
   { program = "native/controls/c7797-eqprio3-keq-empty-meet-flat/kore-k.toml", why = "p3" },

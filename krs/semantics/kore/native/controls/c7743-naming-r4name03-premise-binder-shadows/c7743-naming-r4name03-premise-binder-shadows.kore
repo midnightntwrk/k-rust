@@ -1,0 +1,9 @@
+[]
+module M
+  sort S{} []
+  hooked-sort N{} [hook{}("INT.Int")]
+  symbol c{}(N{}) : S{} [functional{}()]
+  symbol g{}(S{}) : N{} [function{}()]
+  axiom{R} \implies{R}(\forall{R}(X:N{},\not{R}(\ceil{N{},R}(X:N{}))),\equals{N{},R}(g{}(c{}(X:N{})),\dv{N{}}("1"))) []
+  axiom{R} \implies{R}(\top{R}(),\equals{N{},R}(g{}(W:S{}),\dv{N{}}("0"))) [owise{}()]
+endmodule []
