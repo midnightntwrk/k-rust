@@ -1,0 +1,16 @@
+[]
+module C7135-READORD3-CLAIM-SUBSORT-NO-LINK
+  sort SortS{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // inj{S, T} is single-valued: written
+  axiom{R} \exists{R} (V:SortT{}, \equals{SortT{}, R} (V:SortT{}, inj{SortS{}, SortT{}} (X:SortS{}))) []
+  // the subsort key S < T is carried by a claim alone (KEEPS2-08)
+  axiom{} \top{SortT{}}() [simplification{}(), subsort{SortS{}, SortT{}}()]
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), inj{SortS{}, SortT{}} (Lblb{}())) []
+endmodule []

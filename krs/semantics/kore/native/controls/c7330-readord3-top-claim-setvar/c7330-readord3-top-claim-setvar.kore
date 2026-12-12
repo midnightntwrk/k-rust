@@ -1,0 +1,13 @@
+[]
+module C7330-READORD3-TOP-CLAIM-SETVAR
+  sort SortS{} []
+  symbol Lblz{}() : SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}(SortS{}) : SortS{} []
+  // z denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
+  // r: a(@X) => b(@X), t411's form, the set variable @X free in both sides
+  axiom{} \rewrites{SortS{}} (Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{})) []
+  // READORD-07: the one added sentence, a claim of \top
+  axiom{} \top{SortS{}}() [simplification{}()]
+endmodule []

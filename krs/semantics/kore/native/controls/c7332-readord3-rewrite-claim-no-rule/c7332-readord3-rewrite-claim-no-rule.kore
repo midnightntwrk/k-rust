@@ -1,0 +1,8 @@
+[]
+module C7332-READORD3-REWRITE-CLAIM-NO-RULE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  // READORD-10: the one added sentence, a rewrite-shaped claim
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lbla{}()) [simplification{}()]
+endmodule []

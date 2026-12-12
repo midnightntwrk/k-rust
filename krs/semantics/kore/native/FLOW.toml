@@ -3486,6 +3486,17 @@ cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane READORD2 (READORD-01): c7324's text with each \\ceil's conjunction nested, one theory, so the end is c7324's, {} (end.toml's argument). Main before EQWIT and READORD answered {a}; kore.k now answers the missing witness's ticket, as at c7324 (measured, kink-flow run --baselines-only, READORD2). It closes as c7324's does."
 
+# READORD3 (lane of a8, review vkeeps2 KEEPS2-08; ruling Q72): a subsort key carried by a claim alone adds
+# no link, so inj{S, T} is an ordinary symbol and the end is inj(b) less inj(a) (end.toml's argument).
+# Main answered {inj(b)}, false where the two images are one (OBLIGATIONS.md T3).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7135-readord3-claim-subsort-no-link/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane READORD3 (KEEPS2-08): the end is \\and(inj(b), \\not(inj(a))), the images of a and b under inj being one element each and unrelated (end.toml's argument). The claim filter at theoryHeld leaves no subsort link, so kore.k no longer lifts a apart from b to their images and answers the missing fact's ticket (measured, kink-flow run --baselines-only, READORD3; main answered {inj(b)}). It closes when kore.k builds the conditioned end of an unstated apartness between two held applications."
+
 # CTLLAND (2026-12-12): Astra's controls whose baseline is a ticket where the argued end (re-derived by the
 # lane from the entries) is owed; each waived ticket is N3 debt, and the mutant is measured against it.
 
@@ -3660,3 +3671,24 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-E
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
+
+# NAMING (a8, 2026-12-12): expectation waivers at c7740 and c7741, one theory written two ways (F2, F4). Both now
+# answer the same sound ticket where main answered a final on c7741. The end is [] under Q71: each instance of P{R}
+# is below A and below B, so the start's two injections meet. kore.k does not yet match a schematic subsort pair at
+# an instance (R4-NAME-01-B, queued), so it answers the injection ticket. Measured with kink-flow run --baselines-only,
+# a whole-corpus run of naming-land 966059ccdf against main ed94b4d824 (1818 shared programs, 0 differ).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7740-naming-r4name01-axiom-sortvar-same/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "Lane NAMING (R4-NAME-01): the end is [] (end.toml's argument, Q71: a subsort attribute on an axiom{R} applies at each instance). kore.k reads a schematic subsort pair by its written sorts only, so the two injections' meet is not established and the injection ticket stands. It closes with R4-NAME-01-B (instance matching in subBelow, commonBelow and convWith)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7741-naming-r4name01-axiom-sortvar-renamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."

@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7331-readord3-dv-claim-second-equation.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane READORD3 (review vreadord READORD-09 B): a sort N with hook{}("INT.Int"), a constant c() : N with no
+#   attribute, the bare equality \dv{SortN{}}("5") = c(), and a second one, \dv{SortN{}}("7") = c(), marked
+#   simplification{}(). No rewrite axiom. Start c().
+#   The second equality is a claim, no sentence of the theory (kk:t217-simp-ens reason (4); ruling Q65). The
+#   literal 5 denotes the one integer 5 (kk:t405-hook-attribute (D)), and the first equality holds exactly
+#   where its operands denote one set (kk:t746-definedness-equality-membership (1)), so c() denotes {5} in
+#   every model. No rewrite axiom, so no step (kk:t02-step-successors [ruling.kore] (2)), and 5 is final
+#   (kk:t06-final-configuration). The end is {5}.
+#   What this control tells. The reader of a constant named by one \dv equation (dvNamedOf) counted the
+#   claim as a second mention of c and left the true equation unread, so kore.k answered KK-EQ-OFF-FORM.
+#   The claim filter at theoryHeld (theoryIn, READORD3) keeps it out of <stated>.
+
+[inputs]
+DEF = { "$file" = "c7331-readord3-dv-claim-second-equation.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7331-READORD3-DV-CLAIM-SECOND-EQUATION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\"))))" } }]
