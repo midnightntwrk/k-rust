@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8991-r11fix-anywhere-left.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R11FIX-01 with id on the left and no membership.
+#   The bare identity holds pointwise (kk:t12-eq-priority-owise), so id(r(l)) = u and id(a) = u force r(l) = a at every list.
+#   The function at either root prevents separation by kk:t818-kore-anywhere-apart (7).
+#   For example, take S = {A,D} with a = A, d = D, u and r constantly A, id the identity, finite lists over one item and just the loop at A.
+#   In every model the rule applies at every initial element and at every successor, since the empty list witnesses r(l) = a and the result contains that same element.
+#   There is no final (kk:t02-step-successors, kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8991-r11fix-anywhere-left.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "LOOP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

@@ -1,0 +1,12 @@
+[]
+module OTHER
+  sort SortS{} []
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-symbol pick{S}(SortB{}, S, S) : S [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  symbol lift{A,B}(A) : B [sortInjection{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblk{}(SortF{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lblk{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \rewrites{SortS{}}(Lblb{}(), Lblb{}()) []
+endmodule []

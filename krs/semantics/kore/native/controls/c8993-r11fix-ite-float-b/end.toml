@@ -1,0 +1,11 @@
+module = "OTHER"
+argument = '''
+K-DET, R11FIX-02. Both branches apply lift at the self pair to the same Float literal.
+Escaping a digit preserves the decoded string and the literal (kk:t405-hook-attribute (11), kk:t141-float-thin-formats).
+Write J for its image. The missing subsort fact allows an empty J (kk:t413-inj-no-subsort-pair (2)-(3)).
+If J is empty, strictness leaves the result empty. Otherwise the false conditional projects J times J onto all of J (kk:t30-hooks-strict, kk:t32-keq-ite).
+The written separation from b makes every element of k(J) final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblk{}(lift{SortF{},SortF{}}(\dv{SortF{}}("1.0p1x8")))']

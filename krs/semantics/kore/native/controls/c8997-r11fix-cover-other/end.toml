@@ -1,0 +1,10 @@
+module = "COVER"
+argument = '''
+T3, R11FIX-03 with a different input value and a written one-way sentence.
+At width eight 007P8 and 8p8 denote seven and eight (kk:t427-mint-literal-width (2)-(4)).
+The implication puts the intersection of the two go images inside go applied to the empty intersection of the inputs, which is empty by pointwise application.
+The only rule misses the entire start, so every initial element is final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblgo{}(\dv{SortM{SortEight{}}}("8p8"))']

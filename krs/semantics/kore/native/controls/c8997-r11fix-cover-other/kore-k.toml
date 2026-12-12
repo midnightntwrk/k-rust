@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8997-r11fix-cover-other.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R11FIX-03 with a different input value and a written one-way sentence.
+#   At width eight 007P8 and 8p8 denote seven and eight (kk:t427-mint-literal-width (2)-(4)).
+#   The implication puts the intersection of the two go images inside go applied to the empty intersection of the inputs, which is empty by pointwise application.
+#   The only rule misses the entire start, so every initial element is final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8997-r11fix-cover-other.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "COVER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
