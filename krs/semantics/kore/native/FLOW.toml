@@ -1803,27 +1803,8 @@ reason = "no unwaived killer by construction: the mutant splits exactly where ko
 # t177-get-empty-any-index), so c4900 reaches its default end {} (kink-flow baselines-only, n3s3), the
 # waiver is gone, and mutation bytesowise-get-owise-dropped is retired as unreachable.
 
-# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
-
-# BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
-
-# K233 (2026-12-12): c4901 and c4925 are unjudged again (overload-member-fact at members beside marked constructors of their sort; a8's ruling on K233's point 1), so their waivers at KK-OVL-UNCOVERED are restored.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4901-covctrl-t407-family-apart-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "K233 (k-rust-a8, 2026-12-12): the boundary checker now reads every overload member's unwritten fact that t407's overload-equal would state as overload-member-fact, so the program is unjudged, no longer outside, and its document no longer accepts unsupported(_). Its end is end.toml's [default_end]. The recorded end rests on t407's decided default; kore.k does not decide it here and answers the ticket KK-OVL-UNCOVERED (kink-flow run --baselines-only, K233), a refusal, never a different value. Unjudged, the program counts in no N3; the waiver records the sound ticket until kore.k reads the family's facts there."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "K233 (k-rust-a8, 2026-12-12): the boundary checker now reads every overload member's unwritten fact that t407's overload-equal would state as overload-member-fact, so the program is unjudged, no longer outside, and its document no longer accepts unsupported(_). Its end, the finals d, is end.toml's [default_end]. The recorded end rests on t407's decided default; kore.k does not decide it here and answers the ticket KK-OVL-UNCOVERED (kink-flow run --baselines-only, K233), a refusal, never a different value. Unjudged, the program counts in no N3; the waiver records the sound ticket until kore.k reads the family's facts there."
-
+# The common overload equations decide c4901's first step.
+# The meet at U makes c4925's family closed under meets.
 
 # OVLFIX3 (a8, 2026-12-04): main 67edc486f8 answered the value top(c()) here; measured at a938858bc3 (krust
 # 75ce2b3a34 desk-kc, answer.ts --expect).
@@ -1838,19 +1819,7 @@ reason = "K233 (k-rust-a8, 2026-12-12): the boundary checker now reads every ove
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-# OVLREC (e1's OVERREC fixtures, ends argued by hand; KCore's rulings of 2026-12-05): each answer below is
-# a ticket where the end (end.toml) is a value or a no model, never another value. Measured by krust
-# 75ce2b3a34 krun of kdhooknv 43fd9f24b1's kore.k (desk, nice 19) plus answer.ts --expect. Which
-# check leaves the text open is not traced here; each is a precision gap, closed forward by the reader
-# its ticket names.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4940-ovlfix-unstated-least-members-written/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t407's decided default states is stated by an attribute under its decided default): the boundary checker reads the policy meet-closed-family's closure test on sorts, finds the family closed under meets (the pick overload-equal), and counts the members' facts overload-equal states as stated, so the program is inside and owes its default end. KK-OVL-UNCOVERED (OVLREC): e1's unstated fixture, the meet-closed family g(Exp), p(Int), s(Key) with its two overload axioms and g, p and s written one way, r = top(p(X:Int)) => fin, the start top(s(key())). By meaning g's written one way and t401 (2) (Int and Key share no lower sort) put s(key) apart from every p-term by written sentences alone, so r does not apply and the default end is the finals top(s(key())) (end.toml); kore.k answers the t407 ticket instead: a ticket, no value A waived ticket still counts in N3 (DECISIONS, go-ahead accounting)."
-
+# The common general production separates the siblings at c4940 and c4949 under overload-equal.
 # P3CUT2 (2026-12-10, lane P3CUT2): native/controls/c4941-ovlfix-unstated-least-injection/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: since P3CUT kore.k reads no whole-text check (the projections decision: whether the text has a model is P3), and the run reaches the recorded end (kink holds; FLOW.toml baselines of P3CUT at e899f4e24c).
 
 # P3CUT2 (2026-12-10, lane P3CUT2): native/controls/c4942-ovlfix-unstated-general-outside/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: since P3CUT kore.k reads no whole-text check (the projections decision: whether the text has a model is P3), and the run reaches the recorded end (kink holds; FLOW.toml baselines of P3CUT at e899f4e24c).
@@ -1859,39 +1828,11 @@ reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t40
 
 # P3CUT2 (2026-12-10, lane P3CUT2): native/controls/c4944-ovlfix-unstated-outside-written/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: since P3CUT kore.k reads no whole-text check (the projections decision: whether the text has a model is P3), and the run reaches the recorded end (kink holds; FLOW.toml baselines of P3CUT at e899f4e24c).
 
-# OVLNOMEET (2026-12-09): c4945-c4947, the no-meet siblings (Int and Key meet at Low, no member there), ran to the
-# poll bound until ATTRLOOK (e6dab5d06e) made the family tests run only past their guards; they now complete, at the
-# tickets below (the same ends at a 10x bound on the main before ATTRLOOK, so exposed, not changed). Measured: kink
-# baselines at main 2eb8819041. Each end.toml re-checked by meaning against a base model of the text (Low = {l},
-# Int = {one, inj(l)}, Key = {key, inj(l)}, Exp free over g). All three texts are unjudged by the boundary checker
-# (unread-axiom:overload), so no value is owed and the Guard admits no kore.k rule aimed at them.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4945-ovlfix-nomeet-least-members-open/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (OVLNOMEET): the no-meet family (Int and Key meet at Low, no member) takes covered-only, so whether s(key) is some p(x) is unstated (a model where inj{Int,Exp}(one) and inj{Key,Exp}(key) are one element keeps every sentence) and the default end is the conditioned finals list (end.toml); kore.k reads p's pattern against s's term as two members no overload axiom links and answers the t407 ticket: a ticket, no value"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4946-ovlfix-nomeet-general-outside-open/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "KK-OVL-UNCOVERED (OVLNOMEET): (g, c) at a family whose meet closure kore.k does not decide (ovlMeet reads no greatest lower bound of the incomparable Int and Key), so ovlOutsideUndecided answers the ticket; by meaning covered-only leaves whether c is some g-term unstated (a model with c := g(done) keeps every sentence), and the default end is the conditioned finals list (end.toml): a ticket, no value"
-
+# At c4945 and c4946 Int and Key meet at Low, where no member stands.
+# The policy picks covered-only and the finals depend on the match.
 # P3CUT2 (2026-12-10, lane P3CUT2): native/controls/c4947-ovlfix-nomeet-general-least-applies/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: since P3CUT kore.k reads no whole-text check (the projections decision: whether the text has a model is P3), and the run reaches the recorded end (kink holds; FLOW.toml baselines of P3CUT at e899f4e24c).
 
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c4948-ovlfix-everyf2-general-least-nomodel/kore-k.toml's expectation waiver (ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4949-ovlfix-generalunstated-least-members/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t407's decided default states is stated by an attribute under its decided default): the boundary checker reads the policy meet-closed-family's closure test on sorts, finds the family closed under meets (the pick overload-equal), and counts the members' facts overload-equal states as stated, so the program is inside and owes its default end. KK-OVL-UNCOVERED (OVLREC): c4940's text without g's one way, r = top(p(X:Int)) => fin, the start top(s(key())). By meaning p and s are least members, every argument uncovered, and t407's overload-equal (meet-closed-family's pick) puts them apart, so r does not apply and the default end is the finals top(s(key())) (end.toml); kore.k answers the t407 ticket instead: a ticket, no value A waived ticket still counts in N3 (DECISIONS, go-ahead accounting)."
 
 # KRUSTPORT (2026-12-04): krust's measured wrong values (T406CONV-3, T406CONV-4, the constructor-law form)
 # ported as controls whose ends are nomodel; kore.k's whole-text injectivity check (kore.k section 5,
@@ -1933,16 +1874,7 @@ reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t40
 # at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c4997-ovlfix6-variable-side-equated-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 
-# OVLFIX7 (a8, 2026-12-04): main 4951553644 answered the conditioned finals list here (5b's split on the
-# unstated fact at the injection pair).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5020-ovlfix7-closed-unclean-injection-split/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t407's decided default states is stated by an attribute under its decided default): the boundary checker reads the policy meet-closed-family's closure test on sorts, finds the family closed under meets (the pick overload-equal), and counts the members' facts overload-equal states as stated, so the program is inside and owes its default end. KK-OVL-UNCOVERED (rule [t407-overload-equal-injection-unclean], apartTicket; OVLFIX7): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), a function f with the written f() = p(one()), r = top(p(X)) => fin, the start top(inj{Int,Exp}(one())). p occurs in f's equation, so the family is not clean and rule [t407-overload-equal-injection] does not read p apart from the injection; the family being closed (the pick overload-equal), the pair is not the unstated fact: the ticket. By meaning f's equation is conservative, the pick keeps a model, p is apart from the injection, and the default end is the start (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model (here: f occurs in no other sentence) A waived ticket still counts in N3 (DECISIONS, go-ahead accounting)."
-
+# At c5020, c5093 and c5261 t407 separates the least member from the injection directly.
 # OVLFIX7 (a8, 2026-12-04): main 4951553644 answered the start's finals here (the \and(V, \top) sides not read).
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5021-ovlfix7-and-top-variable-side-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 
@@ -1954,14 +1886,6 @@ reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t40
 
 # OVLFIX8V (2026-12-04): measured at kdovlfix8 f9103dcbf1, main merged (krust 75ce2b3a34 desk-kc of its
 # kore.k, answer.ts --expect); c5120 answers a ticket, no value, so item 1b's no-junk reading stands.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5093-ovlfix8-projection-initkcell-use-clean/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t407's decided default states is stated by an attribute under its decided default): the boundary checker reads the policy meet-closed-family's closure test on sorts, finds the family closed under meets (the pick overload-equal), and counts the members' facts overload-equal states as stated, so the program is inside and owes its default end. precision; KK-OVL-UNCOVERED (ovlLinvRecord's other-sentence test, then rule [t407-overload-equal-injection-unclean]; OVLFIX8): c5090's text with kompile's initializers in small, initK's equation applying projectExp on its right side. kore.k reads no equation as a use (linvUse is called by nothing: no reader of KCore's 2026-12-04 use ruling, conditions (i), (ii), (b) and (c), yet; TOPSIDEFIX-2), so that sentence counts against the left inverse, projectExp's variable side at Exp counts, the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning initK and initTop are defined by their one equation each and extend every model of the other sentences, narrowing nothing projectExp gives, so the projection is a left inverse, the family clean, and the default end is the start's finals (end.toml), the strict end open; a ticket where that value is, no value. Closed forward by a reader of the use ruling A waived ticket still counts in N3 (DECISIONS, go-ahead accounting)."
-
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5120-ovlfix8-nojunk-incomplete-member-unlisted-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
 
 # USEAUDIT (KCore's ruling of 2026-12-04 via a8: an equation's right side is a use only under (i), (ii),
@@ -2604,19 +2528,8 @@ reason = "precision; COVERAGE: c5220's text with h a function symbol (function{}
 # restriction \not A_p holding no \in at a member-reached position with a pattern that is no variable).
 # c5260: the owise sibling of f(p(X)) = c3, with the written claim c3 = f(inj{Int,Exp}(one())), a no model
 # under overload-equal; c5261: the contrast, the sibling's arguments a variable at Exp and a constant at a
-# sort no member reaches, the claim harmless, the default end the start. kore.k reads no use (TOPSIDEFIX-2's
-# exemption (2) exempts nothing), so both answer t407's ticket, never a value; kore.k is not changed.
-# `reaches` by krust 75ce2b3a34 krun of the kcompile of main's ovl code (OVLFIX8 and TOPSIDEFIX-3; nice 19,
-# desktop), the answer cell printed by the binding (answer.ts's reader).
+# sort no member reaches, the claim harmless, the default end the start.
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel/kore-k.toml's expectation waiver (ticket KK-OVL-UNCOVERED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5261-owiseuse-owise-sibling-unreached-sort-claim/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-UNCOVERED"
-reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t407's decided default states is stated by an attribute under its decided default): the boundary checker reads the policy meet-closed-family's closure test on sorts, finds the family closed under meets (the pick overload-equal), and counts the members' facts overload-equal states as stated, so the program is inside and owes its default end. precision; OWISEUSE, c5260's contrast: f : Exp, B -> P, e1 f(X0, X1) = c3 where X0 is in X:Exp and X1 in a (B a sort no member reaches), e2 the owise f(X0, X1) = d3, and the claim c3() = f(inj{Int,Exp}(one()), a()), which e1 already states. By meaning no sentence relates p's terms to the injection, so the default end is the start's finals top(inj{Int,Exp}(one())) (end.toml; strict open on t407, as at c5090). e2 passes the refined use test (its restriction's \\in at Exp has a variable pattern); the claim's side has a position at Exp, which kore.k's per-position reading (TOPSIDEFIX-3) counts (how the refined test reads the claim is not read here). kore.k answers KK-OVL-UNCOVERED, no value (inferred: e1, e2 and the claim each have a side position at Exp, rule [t407-overload-equal-clean-side-positions]; the firing rule is not traced). Closed forward by a reader that decides whether the written sentences leave overload-equal a model A waived ticket still counts in N3 (DECISIONS, go-ahead accounting)."
 
 # TIEPROBE (2026-12-05; probe A from KCore's free-generator ruling, probe B Klop's non-left-linear shape).
 # c5270-c5275: g1, g2 written apart, d() = g2() written, and a written sentence that makes g1() and d() meet with
@@ -2654,35 +2567,7 @@ reason = "Owed since K233B (k-rust-a8's ruling of 2026-12-12 on K233: a fact t40
 # assignment gives") it is the end, a value, and no ticket. c5235's end is now open on {t397, t400} (the count, as at
 # c5182) with that list as its [default_end] under their decided defaults.
 
-# PAIRPROBE (2026-12-05; the kore.k probe of krust's PAIRFRAME, 5959946b52): the overload member p against
-# itself at argument tuples that differ, the equality forced through the matcher at three positions. kore.k
-# asks p's one way at the same-head rule and finds none (rule [t396-members-left-out]; no T407SELF reading),
-# so it answers the unstated fact where the default end (overload-equal) is the start's finals: precision,
-# no wrong value. `reaches` by krust 75ce2b3a34 krun of main's kcompile (kore.k at 1735bc7efa; nice 19,
-# desktop), the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = '''done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("check","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("b","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'App`(#token("check","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("a","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("fin","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("check","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("a","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList))),`kore'Patterns`(`kore'App`(#token("check","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("b","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList))),`.List{"kore'Patterns"}`(.KList))))),`.List{"kore'Patterns"}`(.KList)))))))''' } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-MEMBER-SELF-UNREAD"
-reason = "precision; PAIRPROBE: r check(p(one, a)) => fin against the start check(p(one, b)), p the least member of the meet-closed family {g, p}, a and b written apart. Under the policy's pick overload-equal (T407SELF) p(one, a) and p(one, b) share no element, so the default end is the finals check(p(one, b)) (strict open on t407). kore.k's same-head rule finds p's argument pair (a, b) apart and asks p's one way (oneWayAt), which no fact gives a member, so it answers t423's conditioned list {check(p(one, b)) where it is not check(p(one, a)), fin where they meet}, true in every model on either side of the point, weaker than the default end. Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5306-pairprobe-member-self-nonlinear-rule/kore-k.toml"
-reaches = { ends = [{ cells = { answer = '''done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("chk","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("a","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("b","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`kore'App`(#token("chk","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`.List{"kore'Patterns"}`(.KList)))))),`.List{"kore'Patterns"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("fin","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'And`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'Patterns`(`kore'App`(#token("chk","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("a","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`kore'Patterns`(`kore'App`(#token("p","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'App`(#token("one","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`kore'Patterns`(`kore'App`(#token("b","KoreId"),`.List{"kore'Sorts"}`(.KList),`.List{"kore'Patterns"}`(.KList)),`.List{"kore'Patterns"}`(.KList)))),`.List{"kore'Patterns"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token("SortTop","KoreId"),`.List{"kore'Sorts"}`(.KList)),`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`kore'App`(#token("chk","KoreId"),`.List{"kore'Sorts"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token("VarAlpha0","KoreId"),`kore'Sort'App`(#token("SortExp","KoreId"),`.List{"kore'Sorts"}`(.KList))),`.List{"kore'Patterns"}`(.KList))))),`.List{"kore'Patterns"}`(.KList))))),`.List{"kore'Patterns"}`(.KList)))))))''' } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-MEMBER-SELF-UNREAD"
-reason = "precision; PAIRPROBE: r chk(X, X) => fin against the start chk(p(one, a), p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k compares the two subterms X binds (mergeSub, sameAt) by match, whose same-head rule finds no one way of the member p, and answers t423's conditioned list {the start where it meets no chk(X, X), fin where it does}, true in every model, weaker than the default end. Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5307-pairprobe-member-self-requires-equals/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t407-overload-uncovered"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
+# PAIRPROBE (c5305 to c5307). The least member's injectivity under overload-equal decides all three matches.
 
 # PROBEC3 (2026-12-05): kore.k's no-junk readers against kk:t396-ctor-attribute-alone (14)'s generator
 # set. Five wrong values, each waived under a NOT BUILT ticket of TICKETS.toml. `reaches` by krust
@@ -3371,62 +3256,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-03): axiom{Z} \\equals(\\dv{Z}(\"7.0\"), \\dv{Z}(\"1\")) pins the held \\dv at Z = N, so t423 (7)'s two models do not exist and the default end is {c(2)} (end.toml's argument). kore.k answered undetermined before KEEPS2; heldFree now reads the sentence at its sort instance (sameDv, sortInstOf) and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2). kompileBoundary leaves the text unjudged (unread-axiom), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k reads the pinned \\dv's value and answers {c(2)}."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7126-keeps2-simplification-nojunk-not-coverage/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-06; Q65): Exp's no-junk \\or carries simplification{}(), a claim, so the end is the conditioned list on whether some v has dblExp(v) = inj(3) (end.toml's argument). kore.k answered {done(1)} before KEEPS2; ovlGenIn now excludes claims and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2). kompileBoundary leaves the text unjudged (overload-member-fact, no-junk-unstated), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7131-keeps3-nojunk-extra-generator-not-coverage/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS3 (V-KEEPS2 KEEPS2-07): c7126's text with Exp's no-junk \\or a genuine constructor{}() sentence again (c2137's) and e(Int) : Exp a constructor with an argument, so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is the conditioned list on whether some v has dblExp(v) = inj(3) (end.toml's argument). Main 4d05c742bb answered {done(1)}. ovlGensOnly now leaves the no-junk sentence unread as coverage wherever a declared symbol of Exp with an argument, other than dblExp and the injection, generates Exp, and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS3). kompileBoundary leaves the text unjudged (overload-member-fact), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7140-keeps4-nojunk-third-subsort-injection-generator/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-01): c1940's text with a third sort Aux below Exp by a written subsort axiom, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (ovlLowsOnly: a written pair into Exp other than (Int, Exp)), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7860-keeps5-nojunk-rewrite-subsort-generator/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "KEEPS5 (R7B-01). The first rewrite axiom gives Aux below Exp under kk:t399-inj-coherence-convention (4). As in c7140, the Aux injection is a third generator, so the cover leaves the preimage of inj(3) undecided. Main bc4001fbb6 answered unconditional done(1). The corrected census leaves the match at the unstated fact's ticket. This closes when kore.k splits on the match and returns the two conditioned finals in end.toml."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7142-keeps4-nojunk-parametric-nullary-instances/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-04): c1940's text with seed{A}() : Exp, a constructor at each of infinitely many instances, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (ovlGensOnly: a nullary symbol of Exp), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7143-keeps4-nojunk-result-sort-application-instance/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-05): c1940's text with Exp written SortExp{SortInt{}} and extra{A}(Int) : SortExp{A}, a constructor of it at A = Int, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (finPlainSort: Exp has a sort argument), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7144-keeps4-nojunk-domain-values-generators/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-06): c1940's text with Exp hooked to STRING.String with hasDomainValues{}(), its literals, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (finPlainSort: Exp has a hook and domain values), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
 
 [[waiver]]
 check = "expectation"
