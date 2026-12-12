@@ -358,55 +358,6 @@ relation = "reorder"
 # its overload axiom writes and reaches the end {c}, measured by krust krun of this branch's kore.k
 # plus answer.ts --expect.
 
-# INJAPART (2026-12-02, a8; kk:t841-several-sort-injections (4) beside kk:t401-inj-ctor-distinct (1)):
-# c4137's end is t423's conditioned list by meaning; kore.k answers the unstated fact's ticket at a
-# ground left side against an injected term. `reaches` by krust krun of this branch's kore.k plus
-# answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4137-injapart-two-injections-ctor/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t841-several-sort-injections"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that d and inj2(a) share no element; the end is t423's conditioned list (the start cut by d, and c under their meet; end.toml's argument); kore.k's apartAt asks apartWhy there (rule t841-inj-ctor-apart-unstated), which finds no written sentence and answers KK-WAVE0-L3-UNSTATED without writing the split"
-
-# INJAPART (2026-12-02, a8's second ruling; kk:t841-several-sort-injections (4) beside
-# kk:t401-inj-ctor-distinct (2)): c4138's end is t423's conditioned list by meaning; kore.k answers
-# the unstated fact's ticket at two applications of one injection at different sorts. `reaches` by
-# krust krun of this branch's kore.k plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4138-injapart-two-injections-inj-inj/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t841-several-sort-injections"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
-
-# RMCHPROBE (2026-12-05; kk:t841-several-sort-injections (4) beside kk:t716-rangemap-choice-which-key
-# and kk:t806-rangemap-non-int-arguments): c5600, c5010's text with a second sortInjection{}() symbol,
-# has t423's conditioned list by meaning; kore.k holds both sides at rmKey before the choice matcher
-# (rmChRangeApart and its two labels are not read) and answers the unstated fact's ticket at the step.
-# `reaches` by krust 75ce2b3a34 krun of the eqoneway near def plus answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5600-rmchprobe-two-injections-choice-non-int/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t841-several-sort-injections"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the text declares inj and inj2 with sortInjection{}(), so whether M's bounds are the hook's Ints, and whether inj{Str,KItem}(\"x\") shares its element with the key ch(M) chooses, are unstated (t841 [ruling] (4), (8)); the end is t423's conditioned list (t(ch(M)) cut by r's left side, and u under their meet; end.toml's argument); kore.k's rmKey holds M's Int bounds (rule t841-range-key-int-unstated) and the String (rule t841-range-key-non-int-unstated), so rmChPair fails and the choice matcher is not taken, and the step answers KK-WAVE0-L3-UNSTATED without writing the split"
-
-# T841 (2026-12-04; kk:t841-several-sort-injections (4) beside kk:t399-inj-coherence-convention's
-# one way): c5060's end is t423's conditioned list by meaning; kore.k answers ticketInj where the one
-# way of inj{A,T} would decide the apart. `reaches` by krust krun of this branch's kore.k plus
-# answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5060-t841-one-way-two-injections/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
-cites = "kk:t841-several-sort-injections"
-ticket = "KK-WAVE0-S2-INJ"
-reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t399's one-way convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a1) and inj{A,T}(a2) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a1), and c under their meet; end.toml's argument); kore.k's oneWayAt reads no link at the written pair (rule t841-inj-link-unstated) and answers injUnread's KK-WAVE0-S2-INJ without writing the split"
-
 # WTINJ2 (2026-12-04; kk:t841-several-sort-injections (4) beside the whole-text no-junk check's
 # listed injection, OVLINJ): c5062's end is the value {done} by meaning, its no-junk sentence's
 # generator inj2 no free generator; kore.k's count does not let the apart non-generator c through and
@@ -2346,19 +2297,6 @@ mutation = "t90-uncomputed-literal-ticketed"
 cites = "kk:t141-float-thin-formats"
 reason = "undecided at c5666 by the work budget: the mutant's run passes 4 x the baseline's polls, its work_factor; with work_factor = 40 c5666 kills it (the format's ticket KK-WAVE0-S2-FLOAT-FORMAT against the owed {c(1.0p1x8)}). c5663 is undecided by a short-circuit reading. The corpus-wide campaign judges it; a kill makes this waiver lapse."
 
-# ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
-# _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
-# function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their
-# ends. `reaches` by krust 75ce2b3a34 krun of kore.k 3afd602eac's kcompile (njids/kc, nice 19, desktop),
-# the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5162-acprobe-comm-ctor-set-two-items-size-no-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at the constructor c of KItem: the law makes c(a, b) and c(b, a) one item, so the concatenation of two sets with an item in common has no value (kk:t35-set-concat-overlap, settled) and the default end is finals [] (strict open on t396, t397 and t400, KCore 2026-12-04). kore.k answers the unstated-fact ticket (no written sentence states whether the two items share an element): a ticket, neither size 1 nor size 2, no value. Closed forward by a reader that joins the two items through the law and gives the concatenation no value"
-
 # CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
 # CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on
@@ -2392,18 +2330,6 @@ reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5172-lawprobe-unit-lhs-function-eq-priority-value/kore-k.toml's expectation waiver (ticket KK-UNIT-MATCH) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-# P3CUT2 (2026-12-10, lane P3CUT2): since P3CUT kore.k reads no whole-text check, so c5173 and c5180 no longer end
-# in KK-WHOLETEXT-INJ-EQ-UNDECIDED: the run reaches the step's matcher, which answers a conditioned list,
-# argued true in every model below. `reaches` by kink-flow's baseline of P3CUT (e899f4e24c), the answer cell
-# printed by the binding.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5173-lawprobe-comm-attr-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-LAWPROBE-REWRITE-LHS"
-reason = "precision; LAWPROBE (3): comm{}() at c : S, S -> S (no constructor{}()), one-value sentences of a, b, done and every c-term (:10-:13), a and b written apart (:15), done written apart from every c-term (:16), the rewrite axiom r: c(a, b) => done (:18), the start c(b, a); end.toml's end is the finals {done}. Since P3CUT kore.k reaches the step's matcher and answers the conditioned list {c(b, a) and not c(a, b), done and ceil(c(a, b) and c(b, a))}: the matcher leaves c(a, b) against c(b, a) undecided. Why the list is true in every model M of the text: by :13 c(b, a) and c(a, b) each denote one element, and kk:t406-ctor-algebraic-attribute (5)'s law c(K1, K2) = c(K2, K1), a sentence of the theory at comm{}(), makes them one element w. So the first item denotes {w} minus {w}, the empty set; c(a, b) and c(b, a) denotes {w}, which is non-empty, so its ceil is the whole carrier and the second item denotes done's element d (:12). The list denotes {d}. Fin_M(c(b, a)) is {d} too: the start's element w is in r's left side c(a, b), so it steps to d, r being the only rewrite axiom, and d is final, in no c-term by :16 so in no left side (kk:t02-step-successors, kk:t06-final-configuration). So the list's denotation is Fin_M of the start in every model: no missing successor, no extra final, the decided value in a conditioned form. Closed forward by a step matcher that enumerates the law-equal variants of a configuration as lawApply does an equation's arguments"
-
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5174-lawprobe-comm-written-rewrite-lhs-step/kore-k.toml"
@@ -2414,58 +2340,9 @@ reason = "precision; LAWPROBE (3), the law written: c5173's text with c's commut
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-LAWPROBE-REWRITE-LHS"
-reason = "precision; LAWPROBE (3) under a wrapper: comm{}() at c : S, S -> S (no constructor{}()), the rewrite axiom check(c(a, b)) => found, a and b written apart, found written apart from every check-term, the start check(c(b, a)). t406 (5)'s law makes check(c(b, a)) and check(c(a, b)) one element, so the start steps to found: finals {found}. kore.k answers the conditioned list {check(c(b, a)) and not check(c(a, b)), found where check(c(a, b)) and check(c(b, a)) meet}: the step's matcher leaves c(a, b) against c(b, a) undecided, c being no constructor. The law makes the first item empty and the second's condition hold in every model, so the list is true in every model: no missing successor, a conditioned answer, no value decided. Closed forward by a step matcher that enumerates the law-equal variants of a configuration as lawApply does an equation's arguments"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5177-lawprobe-comm-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-LAWPROBE-REWRITE-LHS"
-reason = "precision; LAWPROBE (3) at K's _&_: c5176's text with c carrying comm{}(), constructor{}() and functional{}(). Strict open on t396 (no-confusion and constructors-for-sort state c injective, which the law contradicts: no model); under the default constructors-unless-equated c heads the law's equation (the label KORE-NATIVE.t406-conv-law-equated), its no confusion is withheld, and the start steps to found: default finals {found}. kore.k answers c5176's conditioned list: it does not read c's constructor{}() as injectivity past the law's label, so c(a, b) against c(b, a) stays undecided, and the list is true in every model of the default: no missing successor, no value decided. Closed forward with c5176's step matcher"
-
-# LAWPROBE2 (2026-12-04; a8): LAWPROBE's shapes with constructor{}() at the law symbol, where the matcher has
-# an apartness or one-way fact by which it could decide "no match" at a law-equal pair: V1 c5178 (c5170 + c a
-# constructor), V2 c5179 (c5175 + e, a and c constructors, c also carrying unit{}()), V3 c5180 (c5173 + c a
-# constructor). None decides a wrong value: three tickets, the same ones as their LAWPROBE originals, precision all.
-# Since P3CUT c5180 answers c5173's conditioned list, true in every model of the default (P3CUT2, below).
-# `reaches` by krust 75ce2b3a34 krun of main 3291d8dc65's kore.k kcompile (acfix2/kc, nice 19, desktop), the
-# answer cell printed by the binding (answer.ts's reader).
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-EQ-CYCLE) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5180-lawprobe2-comm-ctor-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-LAWPROBE-REWRITE-LHS"
-reason = "precision; LAWPROBE2 V3: c5173's text with c carrying comm{}() and constructor{}() (:8). The document is the default run (READINGS readings{}()), whose end is end.toml's default_end, the finals {done} under kk:t396-ctor-attribute-alone's default constructors-unless-equated. Since P3CUT kore.k reaches the step's matcher and answers c5173's conditioned list {c(b, a) and not c(a, b), done and ceil(c(a, b) and c(b, a))}. Why the list is true in every model M of the default: under constructors-unless-equated c heads the equation of kk:t406-ctor-algebraic-attribute (5)'s law c(K1, K2) = c(K2, K1), so the reading states no no-confusion of c, and the law is a sentence of the theory; by :13 c(b, a) and c(a, b) each denote one element, and the law makes them one element w. So the first item denotes {w} minus {w}, the empty set; c(a, b) and c(b, a) denotes {w}, non-empty, so its ceil is the whole carrier and the second item denotes done's element d (:12). The list denotes {d}. Fin_M(c(b, a)) is {d}: w is in r's left side c(a, b) (:18), the only rewrite axiom, so it steps to d, and d is final, in no c-term by :16 (kk:t02-step-successors, kk:t06-final-configuration). So the list's denotation is Fin_M of the start in every model of the default: no missing successor, no extra final, the decided value in a conditioned form. Closed forward by a step matcher that enumerates the law-equal variants of a configuration as lawApply does an equation's arguments"
-
-# LAWPROBE3 (2026-12-04; a8): the step's matcher at a rewrite axiom's left side meeting a term equal to it only by a
-# law, in c5177's wrapper form check(..), probed for a decided wrong value (a missing successor or a decided no
-# model). The comm shape first asked for (left side c(a, b), start c(b, a), c comm{}() and constructor{}()) is c5177,
-# which reaches the matcher and answers a conditioned list (re-measured here, unchanged), so (a) moves the mismatch
-# one constructor below c (c5181); (b) is the unit law (c5182). Both reach the matcher on the first try (a done(..)
-# answer, no ticket) and decide neither match nor no match: two conditioned lists true in every model of the
-# default, precision. The decided no-match path at a law-equal pair stays unobserved. Since N4C5182 (b) decides the
-# match by the unit law and c5182 holds at {found} (its waiver lifted, below); (a) is unchanged.
-# `reaches` by krust 75ce2b3a34 krun of the kcompile of a kore.k byte-identical to main 5d24c87f5a's (wvpair/kc,
-# nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5181-lawprobe3-comm-ctor-nested-rewrite-lhs-under-wrapper-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-LAWPROBE-REWRITE-LHS"
-reason = "precision; LAWPROBE3 (a): c5177's text with g : S -> S (constructor{}(), functional{}(), heading no equation) around c's arguments, the rewrite axiom check(c(g(a), g(b))) => found, the start check(c(g(b), g(a))); c carries comm{}(), constructor{}() and functional{}(). Strict open on t396 (no-confusion and constructors-for-sort state c and g injective, which t406 (5)'s law contradicts: no model); under the default constructors-unless-equated c heads the law's equation (the label KORE-NATIVE.t406-conv-law-equated) and its one way is withheld while g's is stated, and the law makes the start r's left side's set: default finals {found}. Measured: kore.k reaches the step's matcher (a done answer, no ticket) and answers the conditioned list {check(c(g(b), g(a))) and not check(c(g(a), g(b))), found where the two check-terms meet}. That it does not put g(a) apart from g(b) below c by g's one way alone is inferred from that answer; the section 5b rule that splits is not read here.The law makes the first item empty and the second's condition hold in every model of the default, so the list is true in every model: no missing successor, no decided no model, no value decided. Closed forward with c5176's step matcher"
 
 # N4C5182 (2026-12-10, lane N4C5182; DECISIONS.md 12-10 "Go-ahead accounting" 2): native/controls/c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step/kore-k.toml's
 # expectation waiver (ticket KK-LAWPROBE-REWRITE-LHS) is lifted. Verdict: the document is right and kore.k was short of
@@ -2505,14 +2382,7 @@ reason = "precision; LAWPROBE3 (a): c5177's text with g : S -> S (constructor{}(
 # 2026-12-04): expected nomodel {t401, t836}, c5183's end, and c5110's (its end now names t836 too). Expected, not
 # yet measured. c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step, c5183's text with idem{}() on g, ends
 # {found}. Measured at the kcompile of d5f3766554 (krust 75ce2b3a34): c5183 and c5110 equal their ends
-# (nomodel {t401, t836}); c5185 answers the unstated-fact ticket, waived below.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; LAWFIX1: c5183's text with idem{}() on g, so t401's scope test excludes g and the convention states nothing of g against inj; the written equation g(inj{B,T}(X), Y) = inj{B,T}(X) then has a model and makes the start r's left side's set: finals {found} under every reading (c5185's end). Measured (krust 75ce2b3a34 krun of the kcompile of d5f3766554): kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED: a ticket, no value, never the start's finals and no no model. Closed forward by a step matcher that reads the written equation at r's left side"
+# (nomodel {t401, t836}). The written projection now gives c5185 its end {found}.
 
 # LAWFIX2 (2026-12-04): c5184's waiver is gone; its default end is nomodel {t396, t836} (KCore 2026-12-04), now a
 # [[p3]] record, beside which kore.k's done({check(a())}) stands (P3_BESIDE; the whole-text check LAWFIX2 added,
@@ -3014,25 +2884,6 @@ cites = "kk:t100-ctor-unit"
 ticket = "KK-UNIT-SHAPE"
 reason = "precision; K203 (DEEPREVIEW V-C055a-1): c1343's end is the conditioned list [c(a(), e()) and not go()], which holds in every model on either side of kk:t100-ctor-unit (2)(ii)'s open right unit law (a under the law, c(a(), e())'s element in the term model, nothing where it is go's); strict open on t400. kore.k answers KK-UNIT-SHAPE (evUnit at unitOther), a ticket, no value. LATENTERR's K182 (unitSplit needs two different argument places) is merged (INTEGRATE) and does not compute this end: kink-flow run --baselines-only at the integrated tree still answers KK-UNIT-SHAPE here, so the waiver stays. Closed forward by an evUnit that conditions on the meet in place of stopping"
 
-# POSTDOC2 (a8, 2026-12-11): K201's c447 precision waivers. `reaches` is the answer cell of each
-# program's kink-flow --baselines-only result record at the postdoc branch, printed by the binding
-# (koreToKast, cells, printKast). c5990 is t401-idem-unit-in-scope's value killer by argument (not
-# run): the waiver says what its baseline is, and the mutant's {c(L, L)} meets neither it nor [d].
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c447-inj-ctor-idem/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-reason = "precision; K201 (DEEPREVIEW V-C059b-1): c447's default end is the finals [c(d, d)]. Under kk:t400-ctor-functional's decided one-value c(d, d) has a value, so kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s idem law gives c(d, d) = d, and kk:t401-inj-ctor-distinct (6) puts d apart from inj{S,T}(a): r applies nowhere. kore.k answers the strict conditioned list (c(d, d) cut by inj{S,T}(a), d under the meet's predicate), measured by kink-flow run --baselines-only at the postdoc branch: true in every model of the defaults but less decided than [c(d, d)], no wrong value. Closed forward by a reader of t406 (5)'s law at a one-valued diagonal"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5990-injidem-diagonal-at-injection-steps/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-reason = "precision; K201 (DEEPREVIEW V-C059b-1), c447's text at the start c(L, L), L = inj{S,T}(a): its default end is the finals [d]. Under kk:t400-ctor-functional's decided one-value c(L, L) has a value, so kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s idem law gives c(L, L) = L, r steps it to d, and d is apart from L (kk:t401-inj-ctor-distinct (6)), so final. kore.k answers the conditioned list (c(L, L) cut by L, d under the meet's predicate), measured by kink-flow run --baselines-only at the postdoc branch: true in every model of the defaults but less decided than [d], no wrong value. Closed forward by a reader of t406 (5)'s law at a one-valued diagonal"
-
 # K224 (DEEPREVIEW K224, a8's rulings to lane K224, 2026-12-11): expectation waivers at the writer's
 # unwritten ticket for the four controls whose end is a value kore.k does not compute once an inner
 # writer's unwritable end is read where its value leaves its own position (kore.k section 7, evArgs and
@@ -3436,36 +3287,6 @@ cites = "kk:t818-kore-anywhere-apart"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "Lane ACREAD2: under kk:t493 as amended (k-rust-a8, 2026-12-12, T493PROBE) the conclusion \\and(\\top, \\equals(k(X0), k(e))) is an anywhere equation of k's own head, so k is pattern (b) and injective{}() states no one way of k; kk:t818-kore-anywhere-apart's congruence-apart parts k(a) and k(b) (the one equation relates k(e) to k(e) alone), so the default end stays {g(k(a), k(b))} (end.toml's argument). Before ACREAD2 kore.k's sameHeadEqn read the \\equals as the first operand only, so it held k one way and answered the end through that injectivity; now it withholds it and does not read t818's class apartness of two applications of k, and asks the missing one-way fact (measured, kink-flow run --baselines-only, ACREAD2). A value before, a ticket now: kore.k reads less, and an owed inside program answers a ticket (N3). It closes when kore.k parts two applications of an anywhere symbol by t818's congruence classes."
 
-# EQWIT (astra REV4-03, a8's zoom-out ZOOM-02 and ZOOM-03; 2026-12-12): an \exists premise or
-# right-side predicate whose witness lies under a \not or an \or. Before EQWIT kore.k bound the
-# outer variable inside that subpattern and answered a wrong value (c6910 {0}, c6914 {}, c6915
-# {c()}). It now closes a scope's witness marks before judging such a conjunct (kore.k section 4,
-# wFreeze), so the variable names the witness kore.k lacks, which it does not range a carrier to
-# find: the ticket, sound, waived here at each value end its end.toml argues.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6910-eqwit-exists-not-outer-witness/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQWIT (astra REV4-03): \\exists Y. \\not(Y = X and X = X) holds at X = false (witness true), so the end is {1} (end.toml's argument). kore.k judges the \\not after the scope's binding pass with Y's mark closed, so Y has no value there and kore.k, which does not range BOOL.Bool's carrier for a witness, answers the ticket. Before EQWIT it bound Y = X inside the \\not and answered {0}, a wrong value."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6914-eqwit-rhs-exists-not-witness/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQWIT (zoom-out ZOOM-02): the right-side predicate \\exists Y. \\not(Y = X and \\top) holds at X = a (witness c, apart from a), so the end is {c()} (end.toml's argument). kore.k judges the \\not with Y's mark closed and answers the ticket; before EQWIT it bound Y = a inside the \\not and answered {}, a wrong value."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6915-eqwit-exists-or-witnesses-apart/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQWIT (zoom-out ZOOM-03): \\exists Y. (D(a) and D(c)) needs one y equal to both a and c, apart, so it fails and the end is {} (end.toml's argument). kore.k judges each \\or with Y's mark closed and answers the ticket; before EQWIT each \\or bound its own Y and the run answered {c()}, a wrong value."
-
 # EQWIT2 (astra EQWIT-01, -02, -03; 2026-12-12): a free element variable of an equation's premise
 # that a subpattern judged for its verdict alone (under \or, inside an \exists, a predicate guarding
 # a term) would bind. kore.k bound it there and dropped the value, answering wrong values ({e(1)}
@@ -3504,27 +3325,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-U
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "Lane EQWIT2 (astra EQWIT-03): at Y = c(b) the guard is empty and the premise holds, so the end is {k(v)} (end.toml's argument). The guard's \\exists is judged for its verdict alone, so Y is shut there and names the unbound variable, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and answered {k(w)}, a wrong value (measured, kink-flow run --baselines-only)."
-
-# READORD2 (lane of a8, review vreadord READORD-01): expectation waivers at the ticket kore.k answers at
-# c7324 and c7325, whose end is {} (end.toml's argument). READORD answered {a} at c7324, and main before
-# EQWIT and READORD at c7325, which no model gives (OBLIGATIONS.md T3). EQWIT's closed marks (wShut)
-# keep the enclosing \exists's variable unbound inside each \ceil, and its reading is
-# [exists-witness]'s ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7324-readord2-exists-two-ceils-flat/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane READORD2 (READORD-01): the end is {}, one witness for Y could equal both a and b only where a is b, and a is apart from b (end.toml's argument). The predicates under each \\ceil are judged for their verdict alone, the enclosing \\exists's variable closed (EQWIT, wShut), so kore.k answers the missing witness's ticket (measured, kink-flow run --baselines-only, READORD2 on main db423a5a8d). It closes when kore.k searches one witness for a binder over every conjunct it scopes, subpatterns included."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7325-readord2-exists-two-ceils-nested/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane READORD2 (READORD-01): c7324's text with each \\ceil's conjunction nested, one theory, so the end is c7324's, {} (end.toml's argument). Main before EQWIT and READORD answered {a}; kore.k now answers the missing witness's ticket, as at c7324 (measured, kink-flow run --baselines-only, READORD2). It closes as c7324's does."
 
 # READORD3 (lane of a8, review vkeeps2 KEEPS2-08; ruling Q72): a subsort key carried by a claim alone adds
 # no link, so inj{S, T} is an ordinary symbol and the end is inj(b) less inj(a) (end.toml's argument).
@@ -3714,8 +3514,7 @@ ticket = "KK-EQ-SILENT"
 reason = "Lane HOOKS4 (R4SB-4): the end is {} (end.toml's argument). Main before DEFDROP answered {7}; since DEFDROP the hit does not hold the default's held application, so the silent ticket (measured on trio-land and HOOKS4). It closes when string2base's stated no value at the empty string is read at a held radix, as [t177-get-empty-any-index] reads BYTES.get's (HOOKS4, c7715)."
 # EQPRIO2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c6907, c7706 (an equation axiom of
 # a sort-parametric hook instance, which kore.k does not index, now reads as unread rather than giving nomodel or a
-# value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
-# ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
+# value). Each ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
 # on main d766c3fdd6 merged with eqprio 7cd0e77ae6.
 [[waiver]]
 check = "expectation"
@@ -3732,30 +3531,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t454-sort-parametric-hook-signature"
 ticket = "KK-WAVE0-S2-HOOK-EQ"
 reason = "Lane EQPRIO2 (EQPRIO-01, hook-sentence reader): the end is [1] (end.toml's argument); kore.k answers the hook-equation ticket before and after EQPRIO2, as at c6907. It closes as c6907's does."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7703-eqprio2-two-stops-exists-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQPRIO2 (EQPRIO-06): the end is [9] (end.toml's argument). Of the two priority-40 premises' stops, the worse under the fixed ticket order is kept (worseEv), so this control and its twin c7704 answer the same missing-witness ticket. It closes when kore.k finds the witness Y := 1."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7704-eqprio2-two-stops-free-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQPRIO2 (EQPRIO-06): c7703's text with the two priority-40 axioms in the other order, one theory, so the end is c7703's, [9], and kore.k answers c7703's ticket. It closes as c7703's does."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7707-eqprio2-witness-under-negation-sibling/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
-reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
 
 # NAMING (a8, 2026-12-12): expectation waivers at c7740 and c7741, one theory written two ways (F2, F4). Both now
 # answer the same sound ticket where main answered a final on c7741. The end is [] under Q71: each instance of P{R}
@@ -3778,9 +3553,8 @@ cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."
 
-# NAMING3 (2026-12-12): expectation waivers at the round-7 controls whose end is [] and where kore.k now answers a
-# sound ticket (main answered a final no model gives at c7840 and c7842), and at the ground twins c7843 and c7845,
-# whose ticket main gave already. Measured with kink-flow run --baselines-only, branch naming3 against main bc4001fbb6.
+# NAMING3 (2026-12-12): expectation waivers at the round-7 controls still answering a sound ticket.
+# Measured with kink-flow run --baselines-only, branch naming3 against main bc4001fbb6.
 
 [[waiver]]
 check = "expectation"
@@ -3797,22 +3571,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-I
 cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "Lane NAMING3 (R7A-01): the equation twin of c7840, end {finish} under the defaults. Main and the branch answer the injection ticket: the equation f() = t_X(a) at every X is not read at an instance, so its value is not compared with t_S(a). Sound; the twin shows the equation entry gives no wrong value."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7842-naming3-r7a02-schema-reverse-edge/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane NAMING3 (R7A-02): the end is [] (end.toml's argument: the schema B < P{X} supplies B < P{B}, so the pair is cyclic and t401 parts nothing). injCtorApart now reads strictness as subAsk = no, and a schema may supply the reverse pair, so the injection against c asks apartWhy and the unstated fact's ticket stands; main answered {c}. As at the ground twin c7843."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7843-naming3-r7a02-ground-reverse-edge/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane NAMING3 (R7A-02): the ground twin of c7842, end []. Main and the branch answer the unstated fact's ticket: the singleton carrier B makes inj{P{B},B}(a) and c one element, which kore.k does not read from X:B = Y:B."
 
 [[waiver]]
 check = "expectation"
