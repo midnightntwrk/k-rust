@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c7146-keeps4-t407-complete-nojunk-narrows-nongenerator
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7146-KEEPS4-T407-COMPLETE-NOJUNK-NARROWS-NONGENERATOR"
+argument = '''
+Lane KEEPS4 (V-KEEPS3 KEEPS3-07, JUSTIFY): sorts A and E; a() : A carrying constructor{}() and
+functional{}(); g(E) : E and p(A) : E, both anywhere{}() and functional{}(), neither a constructor; j =
+inj{A, E} with its one-value sentence carrying subsort{A, E}(); h = inj{E, E} with a one-value sentence
+carrying no subsort attribute; the overload axiom g(j(X)) = p(X) [symbol-overload{}(g{}(), p{}())]; the
+sentence \not(h(Y) and j(X)); E's written no-junk \or of the images of g, p and j; a's one-value
+sentence; and the one rewrite axiom p(X:A) => j(a()). The start is j(a()).
+The end. The rewrite axiom's left side p(X) denotes p(x) at each element x of A; the start is j(a()).
+The family g, p is meet-closed with least member p, whose one argument sort A is uncovered by the
+overload (g covers inj{A, E}(X), p takes X), and kk:t407-overload-uncovered's default overload-equal
+keeps p's terms apart from j's along the written relation (its reason's distinctness of a member's
+terms from every other generator). So no state p(x) is j(a()), the axiom does not apply at the start,
+no other rewrite axiom exists, and j(a()) has no successor: it is final (kk:t02-step-successors,
+kk:t06-final-configuration). The [default_end] is {j(a())}.
+The strict end is open on kk:t407-overload-uncovered.
+What this control tells. The no-junk sentence is complete in kore.k's t407 reader's sense (every
+constructor, member and written lower pair listed) and that reader does not count it. It does narrow the
+models: a model where h names an element no disjunct holds (E two sequences x_n and y_n, h constantly y_0)
+satisfies every other sentence and not this one, which places h's values among g's. h is an injection off
+the written relation, an ordinary symbol (kk:t413-inj-no-subsort-pair (4)) and no generator
+(kk:t396-ctor-attribute-alone reason (14)), so the narrowing gives h's values and not a member's term, and
+the apartness of p's terms from j's stands. kore.k section 2's rationale beside
+[t407-overload-equal-clean-nojunk-complete] said the sentence narrowed no model; KEEPS4 restates it.
+Before and after KEEPS4 kore.k answers {j(a())} (measured, main ed94b4d824 and branch keeps4).
+'''
+
+[[end]]
+open = ["kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['inj{SortA{}, SortE{}}(a{}())']
+defaults = { overload-uncovered-arguments = "overload-equal" }
