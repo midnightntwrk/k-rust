@@ -30435,13 +30435,37 @@ module KORE-NATIVE
   // decided policy picks prose-form there, no value; kore.k carries no \dv that denotes nothing
   // (litWhy, dvValue and the match would each need one), so the ticket stands at a field of 0 alone.
   // (kk:t442-float-nonpositive-format-field rules the Int fields of four operations, not a suffix: its
-  // "Not ruled here".) The three cases are apart: both fields >= 2, a field 0, and the rest.
+  // "Not ruled here".) The three cases are apart: both fields >= 2 inside the host's box, a field 0,
+  // and the rest.
+  // The host's box (T2HALT, 2026-12-12): N <= 16384 and M <= 17. Every host call at a format is
+  // bounded in its fields, and a call past a bound does not reduce: it stays an unevaluated
+  // application, which no [owise] of kore.k's catches, and the run halts with no Answer (OBLIGATIONS
+  // T2). So the box is decided here, by integer constants alone (fEmax(M) is itself 2 ^Int (M - 1),
+  // a host call), before any call at the format, and a format outside it answers ticketFloatFormat,
+  // a limit of kore.k's host, as a field of 1 does. The bounds: (a) krust's maxValueFloat and
+  // minValueFloat, which the writer reads at every datum (fBeyond), are computed at M <= 21 alone;
+  // (b) krust rounds a rational into a format only where its exact text is estimated within 2^20
+  // bits, an estimate of about bits(q) + 3.33 (2N + |log2 q| + 2). A datum of (N, M) has |log2 q| <=
+  // emax + N and bits(q) <= emax + N; an exact sum, product or quotient of two data that passes the
+  // host's overflow and underflow cuts has |log2 q| <= emax + N and bits(q) <= 2 emax + 3N, so the
+  // estimate stays below 5.33 emax + 13N + 8, which at emax = 2^16 - 1 and N = 2^14 is about 562000,
+  // half of 2^20; (c) kore.k's own Int work at the format (fOverT's 2^(emax - N), fScale's steps)
+  // has about emax + N bits, far within the host's 2^24-bit Int results. The internal format of
+  // fDatum, (N, fWideM(N, M)), stays in the box: log2Int(16384) + 2 = 16 <= 17. Measured on main
+  // (T2HALT twins, kink-flow baselines): a zero ends at p2x17 to p2x20 and halts at p2x21 and p2x22
+  // (R4-ARITH-02); 1e39450p53x18 and 1e-39470p53x18 end, and 1e78900p53x19 and 1e-78920p53x19 halt
+  // on the host's refusal; 1.125p3x66 halts at depth 19 (R2C-01 B; fOverT asks 2 ^Int (2^65 - 4),
+  // past the host's Int bound, before any FLOAT call); 1.5p15000x11
+  // ends and 1.5p400000x11 passes the 10-minute bound. Past the box a literal is kept unread
+  // (fTkDat's fSome) and no host call is made. Controls c7650-c7656.
   syntax String ::= fFmtTk(Int, Int) [function, total, symbol(fFmtTk)]   // "" at a format kore.k calls the host at
                   | fSuf(Int, Int)   [function, total, symbol(fSuf)]     // the suffix kore.k writes
-  rule fFmtTk(N, M) => "" requires N >=Int 2 andBool M >=Int 2
+  syntax Bool ::= fHostBox(Int, Int) [function, total, symbol(fHostBox)]   // N, M: both fields >= 2, inside the host's box
+  rule fHostBox(N, M) => N >=Int 2 andBool M >=Int 2 andBool N <=Int 16384 andBool M <=Int 17
+  rule fFmtTk(N, M) => "" requires fHostBox(N, M)
   rule fFmtTk(N, M) => ticketFloatForm() requires N ==Int 0 orBool M ==Int 0
   rule fFmtTk(N, M) => ticketFloatFormat()
-    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool (N >=Int 2 andBool M >=Int 2)
+    requires N =/=Int 0 andBool M =/=Int 0 andBool notBool fHostBox(N, M)
   rule fSuf(N, M) => "p" +String Int2String(N) +String "x" +String Int2String(M)
   syntax FDat ::= fTkDat(String)                 [function, total, symbol(fTkDat)]
                 | fInfAt(String, Bool, Int, Int) [function, total, symbol(fInfAt)]   // the format's ticket, negative, N, M

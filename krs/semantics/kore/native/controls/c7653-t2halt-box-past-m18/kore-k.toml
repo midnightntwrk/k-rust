@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7653-t2halt-box-past-m18.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort F hooked FLOAT.Float, no symbol and no axiom; the start is the literal 1.5p53x18.
+#   The value. Both fields are positive and neither is 1 (kk:t141-float-thin-formats (1)-(2)); 1.5 is
+#   3 * 2^-1, of 2 significant bits, inside the range of p53x18, so it is a datum and the literal names
+#   it exactly (kk:t90-float-literal-forms (2)). Its written form is 1.5p53x18.
+#   The step. No axiom rewrites anything, so the start is final with no step
+#   (kk:t06-final-configuration (1)), and the end is {1.5p53x18}.
+#   What kore.k answers. p53x18 is one exponent bit past the host's box fFmtTk decides (M <= 17,
+#   T2HALT): at M = 19 the host already refuses data near either end of the range (measured). The
+#   literal is kept unread (KK-WAVE0-S2-FLOAT-FORMAT's fSome), no host call is made, and with no step
+#   the end is the start as written, which is this end. A step that needs the value answers the ticket.
+#   What this control tells. A halt, or a reader that rewrites the literal past the box.
+
+[inputs]
+DEF = { "$file" = "c7653-t2halt-box-past-m18.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-T2HALT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.5p53x18\\\"\",\"KoreString\"))))" } }]
