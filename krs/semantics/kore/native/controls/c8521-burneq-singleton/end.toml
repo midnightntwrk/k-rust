@@ -1,0 +1,12 @@
+module = "ONE"
+argument = '''
+As at c7845 the ground unit shape invokes kk:t100-ctor-unit (4), which removes the conflicting apartness sentence.
+Here the equality of distinct free variables has a variable result sort.
+It holds at every valuation, so T has exactly one element by kk:t750-element-variable.
+The written one-value sentences make both e and c(u,u) denote that element.
+Thus the rule always applies and its result is inhabited.
+No state is final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = []

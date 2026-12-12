@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8516-burneq-negative-witness.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   At c(b), choose Y = a. The two constants are apart and the c constructor is injective by the written sentences.
+#   The negative premise holds at this valuation, independently of its failure at Y = b (kk:t750-element-variable and kk:t11-eq-applies).
+#   The number 40 equation therefore gives v, excluding number 50.
+#   The only successor k(v) is apart from go and final by kk:t06-final-configuration.
+
+[inputs]
+DEF = { "$file" = "c8516-burneq-negative-witness.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "NEGATIVE-WITNESS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

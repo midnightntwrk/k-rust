@@ -1,0 +1,10 @@
+module = "ANYWHERE-EXTRA"
+argument = '''
+The second anywhere sentence equates k(a) and k(b) at X = a.
+The first relates k(e) only to itself and does not cancel that equality (kk:t818-kore-anywhere-apart).
+By the written one-value facts both arguments denote the same element, so the repeated variable matches (kk:t17-nonlinear).
+The sole result done is apart from g and final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

@@ -1,0 +1,10 @@
+module = "SHARED"
+argument = '''
+As at c6919, the first premise forces X = U = Y and Z = Y at a single valuation by kk:t750-element-variable (2)–(3) and kk:t746-definedness-equality-membership (1).
+Here both arguments of g are c(0), one element by the written axiom.
+Giving U and Y that element satisfies both disjunctions, so g returns 1 and the owise equation is excluded by kk:t11-eq-applies and kk:t12-eq-priority-owise.
+The sole rule takes go to e(1), which is apart from go and final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = ['Lble{}(\dv{SortN{}}("1"))']

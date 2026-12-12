@@ -1,0 +1,16 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8520-burneq-comm-result.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Here the commutative operation has a separate result sort U. Its written one-value sentence and commutativity (kk:t406-ctor-algebraic-attribute (5)) give the repeated variable the same element at both positions.
+#   There is no injective mark at k. The only rule takes the start to d, which the written apartness makes final by kk:t06-final-configuration.
+
+[inputs]
+DEF = { "$file" = "c8520-burneq-comm-result.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "COMM-RESULT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"d\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

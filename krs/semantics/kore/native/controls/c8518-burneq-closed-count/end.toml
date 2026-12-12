@@ -1,0 +1,9 @@
+module = "CLOSED-COUNT"
+argument = '''
+The unique equation of g is unconditional. Its written one-value fact therefore gives the same count to the domain value written in the result (kk:t11-eq-applies and kk:t405-hook-attribute (11)).
+The additional sentence is a simplification claim and adds no equality (kk:t217-simp-ens).
+The direct argument of c is thus a singleton. The only rule takes go to this c-term and the written apartness makes it final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("7.0"))']

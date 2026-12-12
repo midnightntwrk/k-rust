@@ -1,0 +1,10 @@
+module = "NEGATIVE-WITNESS"
+argument = '''
+At c(b), choose Y = a. The two constants are apart and the c constructor is injective by the written sentences.
+The negative premise holds at this valuation, independently of its failure at Y = b (kk:t750-element-variable and kk:t11-eq-applies).
+The number 40 equation therefore gives v, excluding number 50.
+The only successor k(v) is apart from go and final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = ['Lblk{}(Lblv{}())']

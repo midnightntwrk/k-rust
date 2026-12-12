@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8515-burneq-anywhere-extra.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The second anywhere sentence equates k(a) and k(b) at X = a.
+#   The first relates k(e) only to itself and does not cancel that equality (kk:t818-kore-anywhere-apart).
+#   By the written one-value facts both arguments denote the same element, so the repeated variable matches (kk:t17-nonlinear).
+#   The sole result done is apart from g and final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8515-burneq-anywhere-extra.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "ANYWHERE-EXTRA"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

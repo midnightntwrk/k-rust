@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8513-burneq-make-priority.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The added rule has number 10 and an unconditionally inhabited result.
+#   It excludes the number 50 rule even in a model where f(c) has an element (kk:t02-step-successors).
+#   The LIST.element hook writes the singleton list at a, and r of that list is one element apart from go by the written sentences.
+#   There is no rule at r, so this is precisely the final state (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8513-burneq-make-priority.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAKE-PRIORITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

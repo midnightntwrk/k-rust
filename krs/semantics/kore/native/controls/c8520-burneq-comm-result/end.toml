@@ -1,0 +1,8 @@
+module = "COMM-RESULT"
+argument = '''
+Here the commutative operation has a separate result sort U. Its written one-value sentence and commutativity (kk:t406-ctor-algebraic-attribute (5)) give the repeated variable the same element at both positions.
+There is no injective mark at k. The only rule takes the start to d, which the written apartness makes final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = ['d{}()']

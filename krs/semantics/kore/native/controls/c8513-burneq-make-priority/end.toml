@@ -1,0 +1,10 @@
+module = "MAKE-PRIORITY"
+argument = '''
+The added rule has number 10 and an unconditionally inhabited result.
+It excludes the number 50 rule even in a model where f(c) has an element (kk:t02-step-successors).
+The LIST.element hook writes the singleton list at a, and r of that list is one element apart from go by the written sentences.
+There is no rule at r, so this is precisely the final state (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblr{}(Lblel{}(Lbla{}()))']

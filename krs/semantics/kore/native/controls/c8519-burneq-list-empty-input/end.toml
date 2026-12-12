@@ -1,0 +1,13 @@
+module = "EMPTY-INPUT"
+argument = '''
+The new item is bottom. LIST.push therefore has no value by kk:t30-hooks-strict, even though nil is the unique empty list and the LIST.element hook is defined on every element.
+The right side is empty. Under applied-blocks the rule applies with no successor and go is no final.
+Under undefined-rhs-does-not-block no rule applies and go is final (kk:t03-applied-rule-blocks and kk:t06-final-configuration).
+'''
+
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
+finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

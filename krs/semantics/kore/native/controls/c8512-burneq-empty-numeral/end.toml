@@ -1,0 +1,10 @@
+module = "NUMERAL"
+argument = '''
+The radix has no stated integer value (kk:t405-hook-attribute (11)).
+At every integer radix either the radix is outside 2 to 36 (kk:t173-string2base-sign (3)) or the empty string has no digit (kk:t466-string-int-conversions-off-syntax (8)).
+The union of the results is empty even for a radix denoting several integers.
+Consequently there is no initial element and no final by kk:t07-undefined-initial-term.
+'''
+
+[[end]]
+finals = []

@@ -1,0 +1,6 @@
+[]
+module HELD-INT
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  hooked-sort N{} [hook{}("INT.Int")]
+  hooked-symbol choose{T}(B{}, T, T) : T [function{}(), total{}(), hook{}("KEQUAL.ite")]
+endmodule []

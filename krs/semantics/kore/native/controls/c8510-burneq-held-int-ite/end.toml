@@ -1,0 +1,12 @@
+module = "HELD-INT"
+argument = '''
+Unlike c7714, the first branch of the conditional is unused and its sort is Int.
+The string x names no integer (kk:t405-hook-attribute (11)).
+By kk:t30-hooks-strict the start is empty when that domain value is empty.
+Otherwise the false condition selects 8 by kk:t32-keq-ite.
+There is no rewrite axiom, so every initial element is final by kk:t06-final-configuration.
+The written start denotes exactly those finals in either case.
+'''
+
+[[end]]
+finals = ['choose{N{}}(\dv{B{}}("false"), \dv{N{}}("x"), \dv{N{}}("8"))']

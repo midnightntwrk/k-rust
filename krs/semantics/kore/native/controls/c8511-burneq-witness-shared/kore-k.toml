@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8511-burneq-witness-shared.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   As at c6919, the first premise forces X = U = Y and Z = Y at a single valuation by kk:t750-element-variable (2)–(3) and kk:t746-definedness-equality-membership (1).
+#   Here both arguments of g are c(0), one element by the written axiom.
+#   Giving U and Y that element satisfies both disjunctions, so g returns 1 and the owise equation is excluded by kk:t11-eq-applies and kk:t12-eq-priority-owise.
+#   The sole rule takes go to e(1), which is apart from go and final by kk:t06-final-configuration.
+
+[inputs]
+DEF = { "$file" = "c8511-burneq-witness-shared.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "SHARED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

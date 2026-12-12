@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8512-burneq-empty-numeral.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The radix has no stated integer value (kk:t405-hook-attribute (11)).
+#   At every integer radix either the radix is outside 2 to 36 (kk:t173-string2base-sign (3)) or the empty string has no digit (kk:t466-string-int-conversions-off-syntax (8)).
+#   The union of the results is empty even for a radix denoting several integers.
+#   Consequently there is no initial element and no final by kk:t07-undefined-initial-term.
+
+[inputs]
+DEF = { "$file" = "c8512-burneq-empty-numeral.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "NUMERAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

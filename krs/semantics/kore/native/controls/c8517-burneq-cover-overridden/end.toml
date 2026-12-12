@@ -1,0 +1,10 @@
+module = "COVER-OVERRIDDEN"
+argument = '''
+The added equation at priority 10 returns done at every argument.
+The two bottom equations cover the carrier but only apply at priority 50 and lose everywhere (kk:t12-eq-priority-owise).
+The written existential equalities make h and done singletons, so the sole rule takes go to done.
+Written apartness from go makes done final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

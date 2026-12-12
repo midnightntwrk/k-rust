@@ -1,0 +1,10 @@
+module = "IN-DECODED"
+argument = '''
+The operands spell one domain value D by kk:t405-hook-attribute (11).
+Their intersection is D itself, so membership is exactly its nonemptiness (kk:t746-definedness-equality-membership).
+Thus go reaches ok where D has an element and remains final elsewhere.
+The constructors are apart and the only left head is go, so ok is final by kk:t06-final-configuration.
+'''
+
+[[end]]
+finals = ['\and{SortS{}}(Lblok{}(), \ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0")))', '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0"))))']

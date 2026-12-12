@@ -362,14 +362,6 @@ relation = "reorder"
 # c4137's end is t423's conditioned list by meaning; kore.k answers the unstated fact's ticket at a
 # ground left side against an injected term. `reaches` by krust krun of this branch's kore.k plus
 # answer.ts.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1615-kdt493ctl-t491-idx-anywhere/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t491-anywhere-production-value"
-ticket = "KK-EQ-OFF-FORM"
-reason = "the step go() => done(idx(a, cons(inj(1), nil))) applies in every model and its right side is final, so the end is that finals (end.toml's argument; t491 [ruling.kore] (2)); beside the text's sentences no reader of kore.k takes, CTORPREM3's gate (k-rust-a8's ruling (1) of 2026-12-02) answers KK-EQ-OFF-FORM instead of the bare value, as main f18493b5e6 does; closed forward"
-
 # GATEJUDGE (2026-12-03) found t413 and t421 ticketed by CTORPREM3's gate; since GATEREAD2 kore.k reads
 # t413's injection equations (rules [gateread2-inj-eq-same] and [gateread2-inj-eq-basis]) and t421's
 # \next sentence where its rule implies it (rule [gateread2-next-implied]), and both reach their ends,
@@ -380,16 +372,6 @@ reason = "the step go() => done(idx(a, cons(inj(1), nil))) applies in every mode
 # its end, no value. `reaches` by the same krun, answer.ts --expect (GATEREAD3).
 # c4561: t413's remainder bears (a() = \bottom beside b's one-value sentence): no model, ticket.
 # P3_BESIDE (2026-12-10, tracker 2.1, lane P3HARNESS): native/controls/c4561-gateread2-t413-inj-arg-bottom-nomodel/kore-k.toml's expectation waiver (ticket KK-EQ-OFF-FORM) lapsed: its end is nomodel beside its [[p3]] record, so its document accepts the ticket kore.k reaches (expect.ts's rule P3_BESIDE), which the state view reports as information.
-
-# c4562: c4561 without a() = \bottom: the text has a model and the end is {a()}, but the remainder is
-# not discharged by a written basis and no whole-text check decides it: ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4562-gateread2-t413-inj-no-basis/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t413-inj-no-subsort-pair"
-ticket = "KK-EQ-OFF-FORM"
-reason = "no rewrite axiom is written, so the start a() is final and the end is {a()} in every model (end.toml's argument); the remainder of inj{A, B}(a()) = b(), b() non-empty implies a() non-empty, has no written existence basis of a to discharge it (k-rust-a8's GATEREAD ruling of 2026-12-04 on t413) and no whole-text check of kore.k decides it, so the sentence stays unread and CTORPREM3's gate answers KK-EQ-OFF-FORM at a(): a value-to-ticket point, no wrong value"
 
 # c4564 (Q empty by a written fact, c() = \bottom, beside a's written element) has no expectation
 # waiver since NEXTEMPTY: rule [gateread2-next-into-empty] (kore.k section 6 (4), a whole-text check)
@@ -1551,14 +1533,6 @@ reason = "precision; LAWPROBE (3), the law written: c5173's text with c's commut
 
 # BOUNDARY (2026-12-09, tracker 3.11 Q12): native/controls/c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel/kore-k.toml's expectation waiver (ticket KK-WAVE0-L3-UNSTATED) lapsed: the program is outside the boundary (native/BOUNDARY.toml), so its document accepts the unsupported or open answer kore.k reaches.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5223-coverage-nojunk-fn-empty-at-function-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t03-applied-rule-blocks"
-ticket = "KK-EQ-SILENT"
-reason = "precision; COVERAGE: c5220's text with h a function symbol (function{}(), no equation, its one-value sentence written), the form kompile gives a non-constructor, so c5220's constructor-premise gate does not stop at h(). f(h()) is empty in every model (the written no-junk covers h()'s element, f's equations give \\bottom at each case) and the default end is {} (open on t03; c5223's end). kore.k answers the silent ticket KK-EQ-SILENT, no value (inferred: h() is an unnamed value and f's equations are not decided at it; the firing rule is not traced). Closed forward by the no-junk cover reader of c5220's waiver at an unnamed argument"
-
 # OWISEUSE (2026-12-05; KCore's refinement of the use test's item (ii): an owise equation is a use only where
 # every smaller sibling's arguments are linear with a variable at every position a member reaches, its
 # restriction \not A_p holding no \in at a member-reached position with a pattern that is no variable).
@@ -1751,32 +1725,8 @@ reason = "the end is {r(0)}: the set {k(1), k(2)} minus itself is the empty set 
 # K224B (DEEPREVIEW V-K224, a8's rulings to lane K224B, 2026-12-11): expectation waivers at the tickets
 # kore.k answers at the controls of V-K224's counterexamples, each a value end kore.k does not compute.
 # At K224 each answered a value or unwritable(..) that some model of the text refutes (OBLIGATIONS.md
-# T3). Each counts in N3 (c6266 to c6268 and c6271 are owed; c6269 is unjudged); kink counts a mutant
+# T3). Of the remaining two, c6271 is owed and c6269 is unjudged. kink counts a mutant
 # whose ends do not meet the waived expectation as a kill.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6266-k224b-held-dv-make-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the end is the start as written: no rewrite axiom is written, and the held \\dv D = \\dv{SortN{}}(\"x\") may denote nothing, where mk(0, k(D)) and the start do too (end.toml's argument). kore.k reads the element's missing literal fact (makeArgsHold, makeFacts) and answers the missing fact's ticket. Closes when a LIST.make application whose element lacks its facts is held as written (as t815-hook-held holds an H1 hook at a held \\dv) and the hooks reading it hold their own application."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6267-k224b-held-dv-make-zero-written/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the end is the start as written, as at c6266, at a sort whose symbols write every list (end.toml's argument). kore.k's makeBy no longer writes mk(0, k(D)) as the empty list, which holds no D (makeFacts), and answers the missing fact's ticket. Closes as c6266's waiver does."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6268-k224b-held-get-make-zero/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the end is the start as written: the element get(el(k(0)), D) is held at an index no literal names and may denote nothing (end.toml's argument). kore.k reads get's missing one-value fact (makeArgsHold, makeFacts) and answers the missing fact's ticket. Closes as c6266's waiver does."
-
 [[waiver]]
 check = "expectation"
 program = "native/controls/c6269-k224b-equated-head-over-make/kore-k.toml"
@@ -1794,7 +1744,7 @@ ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is the start as written: no rewrite axiom is written, and the sibling D = \\dv{SortN{}}(\"x\") may denote nothing, where r(mk(0, k(0)), D) does too (end.toml's argument). kore.k keeps the writer's unwritable end only beside siblings that are one element in every model (sibHolds), so it answers the writer's unwritten ticket. Closes when a state holding an unwritten value beside a held \\dv is written as the start (its unwritten value kept by its application)."
 
 # K224C (DEEPREVIEW V-K224B, a8's brief to lane K224C, 2026-12-11): expectation waivers at the tickets
-# kore.k answers at the controls c6280, c6282 and c6284, each a value end kore.k does not compute
+# kore.k answers at the controls c6280 and c6284, each a value end kore.k does not compute
 # (c6281, c6283 and c6285 are outside the boundary, their ticket held by RULED.toml's ticket-value). At K224B each answered unwritable(..), which some or every model of the text
 # refutes (OBLIGATIONS.md T3). Each counts in N3 where owed; kink counts a mutant whose ends do not
 # meet the waived expectation as a kill.
@@ -1806,14 +1756,6 @@ cites = "kk:t356-list-off-range"
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 reason = "the end is {a}: a = c(X) states c(X) = a, so c(mk(0, k(0))) is a's element (end.toml's argument). keepsStop refuses c, which a sentence other than a fact applies (keptBears), and kore.k answers the writer's unwritten ticket. Closes when c's equation is matched at an unwritten list by its variable, whichever side it is written on."
 
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6282-k224c-range-held-element/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the end is the start as written: the held \\dv D = \\dv{SortN{}}(\"x\") may denote nothing, where range(el(k(D)), 1, 0) and the start do too (end.toml's argument). kore.k reads the item's missing literal fact at the writer (unwrHeld) and answers the missing fact's ticket. Closes when a collection writer's application whose items lack their facts is held as written."
 
 
 [[waiver]]
@@ -1921,22 +1863,6 @@ reason = "DEEPREVIEW SURVIVORS t493-same-head-function-left-out: k carries anywh
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6311-survkill-t423-dv-function-value-other-spelling/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t405-hook-attribute"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t423-held-dv-spelling-read: the held \\dv \"7.0\" is one element by g's equation g() = \\dv(\"\\x37.0\") (decoded identity, t405 (11)) and g's written one-value sentence, so the end is {c(plus(1, 7.0))}. kore.k does not read g's equation as bounding the \\dv's count and keeps the unstated fact's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads a function's equation as the held \\dv's one value and answers the finals."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6312-survkill-t746-in-same-term-held-dv/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t746-definedness-equality-membership"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t746-in-same-term-existence-unread: \\in(D, D) at a held \\dv D is \\ceil(D) (t746 (1)), so the end is the conditioned list, ok under \\ceil(D) and go under its \\not. kore.k has no split on an \\in requires and keeps the ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k splits on the held \\dv's definedness and answers the list."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c6313-survkill-t405-no-width-non-function/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-PARAM\\\"\",\"String\"))" } }] }
 cites = "kk:t823-mint-no-width"
@@ -1945,35 +1871,11 @@ reason = "DEEPREVIEW SURVIVORS t405-no-width-non-function-rest: Int2MInt{SortW} 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6314-survkill-t11-negated-free-variable/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t11-eq-applies"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t11-negated-free-variable-bound: e1's premise \\not(\\in(X0, c(Y))) with Y free holds at c(a) by the witness Y = b (t750 (3), t11), so f(c(a)) = v and the end is {k(v)}. kore.k stops at the free variable under \\not. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k judges a negated premise's free variable existentially and answers {k(v)}."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c6315-survkill-t141-thin-pair-apart/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
 cites = "kk:t141-float-thin-formats"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t141-thin-format-pair-matched: 0.0p1x8 and 1.0p1x8 are two values of one format (t141, settled; t726), so their k-terms are apart and the end is {k(0.0p1x8)}. kore.k does not compute thin-format values and leaves the pair undecided. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k decides thin-format literal pairs (queued: the decimal thin literal class)."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6316-survkill-t30-make-resid-held/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t30-hooks-strict"
-ticket = "KK-EQ-SILENT"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the top-level shape: go => r(mk(0, f(c))), f(c) a residual of unknown definedness at a list sort with no unit hooked. The end is {r(mk(0, f(c)))}, the held term (a8, Q23). kore.k's keptStop answers the silent ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k holds the writer's application over the residual and answers the finals."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6317-survkill-t30-size-of-make-resid/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t30-hooks-strict"
-ticket = "KK-EQ-SILENT"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t30-kept-unwritable-passed, the nested witness: go => r(size(mk(0, f(c)))); the end is c790's form, r(0) under \\ceil(f(c)). kore.k's keptStop answers the silent ticket. It meets lane K224's fix (size over a writer that stops). A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k reads the size of makeList(0, v) through the residual and answers the conditioned finals."
 
 # C11LAND (2026-12-11): c6500's default end is {d}; kore.k reaches the sound ticket KK-EQ-LINK, measured
 # by kink-flow run --baselines-only at the c11cell branch.
@@ -1998,89 +1900,11 @@ reaches = { ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kor
 cites = "kk:t405-hook-attribute"
 reason = "precision; K212 (N3ZERO2): c2422's default end is the finals [c(f(2), f(-1))]. kore.k answers a conditioned list of nine finals: each premise gt(2, 0) and gt(-1, 0) is split three ways, = true, = false and neither, giving c(1, 1), c(1, 0), c(0, 1) and c(0, 0) under the four combinations of true and false, and five finals keeping f(2) or f(-1) under a condition that gt(X, 0) is neither true nor false. B is hook{}(\"BOOL.Bool\"), whose carrier is true and false and nothing else (kk:t405-hook-attribute [ruling.kore] (3)), and gt is total (kk:t465-total-with-function), so the five neither conditions hold in no model and the four others split the models: in every model the list denotes exactly the final states c(f(2), f(-1)) denotes, a less decided value equal by meaning, no wrong value. Closes with K230: kore.k drops premise branches that a hooked sort's carrier excludes (BOOL.Bool's {true, false} split is exhaustive), the observation of K227's rule-3 minimal-list note at c6400."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6901-t493probe-anywhere-equation-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-EQ-OFF-FORM"
-reason = "Lane T493PROBE (V-K231 finding 6): k's one anywhere sentence \\implies(X0 in a, \\and(\\equals(k(X0), k(b)), \\ceil(a))) states k(a) = k(b) in every model, so the end is {done} (end.toml's argument). kore.k's equation reader takes no anywhere conclusion \\and(\\equals, E) with E not \\top, so the sentence is one no reader takes and the application of k answers the unread-sentence ticket (cxUnread; measured, kink-flow run --baselines-only at b39e9207c2), as its twin c6900 (equation second) does. kompileBoundary leaves the text unjudged (evaluated-fact-unstated, one-way, at k), so the program is not owed and the waived ticket counts in no N3. The waiver stays because expect.ts compares an unjudged program's document exactly, as at c6310. It closes when kore.k reads an anywhere conclusion \\and(\\equals, E) with E not \\top, in any operand order, and answers {done}."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6900-t493probe-anywhere-equation-second/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-EQ-OFF-FORM"
-reason = "Lane ACREAD2, c6901's twin under kk:t493 as amended (k-rust-a8, 2026-12-12, T493PROBE): k's one anywhere sentence \\implies(X0 in a, \\and(\\ceil(a), \\equals(k(X0), k(b)))) is an anywhere equation (some conjunct is the \\equals), k is pattern (b), and the end is {done}, c6901's (end.toml's argument; before the amendment the default end was nomodel and a P3 record stood). kore.k answers the unread-sentence ticket as at c6901 (measured, kink-flow run --baselines-only, ACREAD2): no equation reader takes the conclusion in either order. kompileBoundary leaves the text unjudged (evaluated-fact-unstated, one-way, at k), as at c6901, so the program is not owed. It closes with c6901's waiver."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7123-keeps2-push-empty-tail-unit-key-inside/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t564-list-push"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS2 (ASTRAVERIFY3 REV5-05): push(1, nil()) is ListItem(1), so the end is {q(el(1))} (end.toml's argument). kore.k answered unwritable(SortL{}, kk:t564-list-push) before KEEPS2 (a wrong answer inside the boundary); it now writes the one-item list by the element (rule [keeps2-push-empty-tail]) and the run answers the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2; el and nil carry function{}() alone). The program is inside and owed: the ticket counts in N3 (+1). It closes when kore.k answers {q(el(1))}."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t818-kore-anywhere-apart"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane ACREAD2: under kk:t493 as amended (k-rust-a8, 2026-12-12, T493PROBE) the conclusion \\and(\\top, \\equals(k(X0), k(e))) is an anywhere equation of k's own head, so k is pattern (b) and injective{}() states no one way of k; kk:t818-kore-anywhere-apart's congruence-apart parts k(a) and k(b) (the one equation relates k(e) to k(e) alone), so the default end stays {g(k(a), k(b))} (end.toml's argument). Before ACREAD2 kore.k's sameHeadEqn read the \\equals as the first operand only, so it held k one way and answered the end through that injectivity; now it withholds it and does not read t818's class apartness of two applications of k, and asks the missing one-way fact (measured, kink-flow run --baselines-only, ACREAD2). A value before, a ticket now: kore.k reads less, and an owed inside program answers a ticket (N3). It closes when kore.k parts two applications of an anywhere symbol by t818's congruence classes."
-
-# EQWIT (astra REV4-03, a8's zoom-out ZOOM-02 and ZOOM-03; 2026-12-12): an \exists premise or
-# right-side predicate whose witness lies under a \not or an \or. Before EQWIT kore.k bound the
-# outer variable inside that subpattern and answered a wrong value (c6910 {0}, c6914 {}, c6915
-# {c()}). It now closes a scope's witness marks before judging such a conjunct (kore.k section 4,
-# wFreeze), so the variable names the witness kore.k lacks, which it does not range a carrier to
-# find: the ticket, sound, waived here at each value end its end.toml argues.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6919-eqwit2-free-variable-two-disjunctions/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "Lane EQWIT2 (astra EQWIT-01): the two disjunctions need X = Y = Z at once, false at X = c(0), Z = c(5), so the end is {e(0)} (end.toml's argument). Each disjunct's conjunction is judged for its verdict alone, so U and Y are shut there and Y names the unbound variable. EQWIT bound Y apart in each disjunction and answered {e(1)}, a wrong value; main 5ac74ce822 answered this ticket (measured, kink-flow run --baselines-only)."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6920-eqwit2-free-variable-two-disjunctions-twin/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "Lane EQWIT2 (astra EQWIT-01): c6919 with the first inner conjunction swapped; the end is {e(0)} (end.toml's argument). kore.k answers c6919's ticket. Main 5ac74ce822 and EQWIT answered {e(1)}, a wrong value (measured, kink-flow run --baselines-only)."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6921-eqwit2-free-variable-across-merged-scope/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "Lane EQWIT2 (astra EQWIT-02): the \\or forces Z = Y, so the guarded Z is not empty and the comparison with bottom fails: the end is {e(0)} (end.toml's argument). H's scope and the \\or's conjunction are judged for their verdicts alone, so Y is shut there and names the unbound variable. EQWIT answered {e(1)}, a wrong value; main 5ac74ce822 answered {e(0)} by binding Y apart in each subpattern, the reasoning that answers c6922 wrong (measured, kink-flow run --baselines-only): a value lost, never a wrong one."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6922-eqwit2-guarded-singleton-equals-bottom/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-S2-UNBOUND-VAR"
-reason = "Lane EQWIT2 (astra EQWIT-03): at Y = c(b) the guard is empty and the premise holds, so the end is {k(v)} (end.toml's argument). The guard's \\exists is judged for its verdict alone, so Y is shut there and names the unbound variable, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and answered {k(w)}, a wrong value (measured, kink-flow run --baselines-only)."
-
 # READORD2 (lane of a8, review vreadord READORD-01): expectation waivers at the ticket kore.k answers at
 # c7324 and c7325, whose end is {} (end.toml's argument). READORD answered {a} at c7324, and main before
 # EQWIT and READORD at c7325, which no model gives (OBLIGATIONS.md T3). EQWIT's closed marks (wShut)
 # keep the enclosing \exists's variable unbound inside each \ceil, and its reading is
 # [exists-witness]'s ticket.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c8019-ctlland-t801-injective-word-taken/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t801-injective-function-symbol"
-ticket = "KK-EQ-SILENT"
-reason = "N3 debt (lane CTLLAND, 2026-12-12), Astra's control for the survivor t801-injective-word-taken: the end is open on t801, its default end at injectivity-unless-equated (k a law cell); kore.k stops at the silent comparison's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k answers the end."
-
 # ENDKIND (R3-REF-01). The guard withholds refused at c7605.
 [[waiver]]
 check = "expectation"
@@ -2134,26 +1958,8 @@ cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "Lane ENDKIND3 (Astra UND-01, ENDKIND's c7600): the end is b(\\top) less a(\\top) under the decided model-condition (end.toml's argument); the hook attribute fixes S to the two Booleans, so svPair's witness with new elements of S is not a model and the free set variable keeps its ticket. It closes when kore.k reads a t411 rule over a hooked carrier."
 
-# ENDKIND3 phase 2 (Astra ENDKIND2-02): c7682 is unjudged (BOUNDARY.toml); its end is [c(z())] and kore.k answers
-# the missing one-value fact's ticket where it answered [b] (manyAcc). Measured with kink-flow run --baselines-only.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7682-endkind3-eq-binding-premise/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t750-element-variable"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane ENDKIND3 (ENDKIND2-02): the end is [c(z())] (end.toml's argument); X = z() is judged at the binding z() whole, which may hold two elements, so kore.k answers the missing one-value fact's ticket. It closes when kore.k judges a premise at each element of a binding's value."
-
 # HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
 # tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7710-hooks4-length-mint-past-width-undeclared/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t296-total-silent-hook"
-ticket = "KK-EQ-SILENT"
-reason = "Lane HOOKS4 (R4SB-1): the end is the start as written (end.toml's argument). Before HOOKS4 kore.k answered {1}, an existence no sentence states (OBLIGATIONS T3); [t296-length-mint-unnamed] now gives hDeclSilent, the residual where no one-value fact is written, which the count does not hold: the silent ticket (measured, kink-flow run --baselines-only). It closes when a held residual inside a collection count is written as the start."
 
 [[waiver]]
 check = "expectation"
@@ -2162,14 +1968,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-R
 cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-RANGE-ARG"
 reason = "HOOKS5 (HOOKS4-01). The negative axiom makes the key empty, so the end is empty. Reading the edge as a one-value fact gave false. The ticket closes when the key reader derives absence from the negative axiom."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7821-hooks5-empty-set-member/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t30-hooks-strict"
-ticket = "KK-EQ-SILENT"
-reason = "HOOKS5 (HOOKS4-02). The empty Range image leaves SET.element empty and the start has no final. Stripping the injection gave size zero. The ticket closes when the member reader propagates the stated absence through removeAll."
 
 [[waiver]]
 check = "expectation"
@@ -2186,14 +1984,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-R
 cites = "kk:t413-inj-no-subsort-pair"
 ticket = "KK-WAVE0-S2-RANGE-ARG"
 reason = "Lane HOOKS4 (R4SB-3, DECISIONS F5): the end is the start as written (end.toml's argument). Before HOOKS4 rmSetRng stripped an injection no subsort writes and answered {0}; it now reads the member as a range only through injLink: the argument's ticket (measured). Unjudged (injection-off-relation), compared exactly. It closes when an off-relation member holds the removal as written, as an off-relation key holds its hook (c7712)."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7714-hooks4-ite-float-no-format-branch/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t90-float-literal-forms"
-ticket = "KK-EQ-SILENT"
-reason = "Lane HOOKS4 (R4-ARITH-01, DECISIONS F7): the end is the held start (end.toml's argument). Main before DEFDROP answered {0.0p2x8}; since DEFDROP the chosen branch does not hold the unconstrained \\dv of the branch not chosen, so the silent ticket (measured on trio-land a4d15750b9 and on HOOKS4). It closes when an ite whose branch not chosen is held is written as the start."
 
 [[waiver]]
 check = "expectation"
@@ -2219,13 +2009,6 @@ cites = "kk:t181-pad-at-least"
 ticket = "KK-WAVE0-S2-HOST-SIZE"
 reason = "Lane HOOKS4 (T2HALT's open route): c7716's case at BYTES.padRight to 10^12 bytes, which the host refuses past the process's memory allowance (end.toml's argument). It closes as c7716's does."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7720-hooks4-lookup-default-string2base-empty/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t466-string-int-conversions-off-syntax"
-ticket = "KK-EQ-SILENT"
-reason = "Lane HOOKS4 (R4SB-4): the end is {} (end.toml's argument). Main before DEFDROP answered {7}; since DEFDROP the hit does not hold the default's held application, so the silent ticket (measured on trio-land and HOOKS4). It closes when string2base's stated no value at the empty string is read at a held radix, as [t177-get-empty-any-index] reads BYTES.get's (HOOKS4, c7715)."
 # EQPRIO2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c6907, c7706 (an equation axiom of
 # a sort-parametric hook instance, which kore.k does not index, now reads as unread rather than giving nomodel or a
 # value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
@@ -2264,7 +2047,7 @@ ticket = "KK-WAVE0-S2-INJ"
 reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."
 
 # NAMING3 (2026-12-12): expectation waivers at the round-7 controls whose end is [] and where kore.k now answers a
-# sound ticket (main answered a final no model gives at c7840 and c7842), and at the ground twins c7843 and c7845,
+# sound ticket (main answered a final no model gives at c7840 and c7842), and at the ground twin c7843,
 # whose ticket main gave already. Measured with kink-flow run --baselines-only, branch naming3 against main bc4001fbb6.
 
 [[waiver]]
@@ -2282,14 +2065,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-I
 cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "Lane NAMING3 (R7A-01): the equation twin of c7840, end {finish} under the defaults. Main and the branch answer the injection ticket: the equation f() = t_X(a) at every X is not read at an instance, so its value is not compared with t_S(a). Sound; the twin shows the equation entry gives no wrong value."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7845-naming3-r7a03-ground-unit-places/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t100-ctor-unit"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane NAMING3 (R7A-03): the ground twin of c7844, end []. Main and the branch answer the unstated fact's ticket, the same answer c7844 now gives (c7844's own end accepts a ticket)."
 
 [[waiver]]
 check = "expectation"

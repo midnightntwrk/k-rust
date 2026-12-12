@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8518-burneq-closed-count.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The unique equation of g is unconditional. Its written one-value fact therefore gives the same count to the domain value written in the result (kk:t11-eq-applies and kk:t405-hook-attribute (11)).
+#   The additional sentence is a simplification claim and adds no equality (kk:t217-simp-ens).
+#   The direct argument of c is thus a singleton. The only rule takes go to this c-term and the written apartness makes it final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8518-burneq-closed-count.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CLOSED-COUNT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7.0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
