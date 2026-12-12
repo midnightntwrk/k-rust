@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8661-burn-coll-step-other-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The value of make at zero copies of k(1) exists by k's functional sentence and is the empty list (kk:t356-list-off-range (1)).
+#   At S the only rule that applies to the start is r(X) => a with X that list.
+#   The extra rule at the integer sort cannot step an S state (kk:t02-step-successors).
+#   The written one-value and apartness sentences give one successor a and rule out a further step (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8661-burn-coll-step-other-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

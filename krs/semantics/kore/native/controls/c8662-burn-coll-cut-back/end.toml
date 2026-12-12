@@ -1,0 +1,10 @@
+module = "CUT"
+argument = '''
+The written functional sentence gives k(0) one element.
+Cutting none at the front and one at the back removes the singleton's only item (kk:t356-list-off-range (1)).
+The indices are integers of I, but the length is zero at the result sort N of size (kk:t34-collection-values (3), kk:t405-hook-attribute (2)).
+Without a rewrite this gives the sole final r(0) (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblr{}(\dv{SortN{}}("0"))']

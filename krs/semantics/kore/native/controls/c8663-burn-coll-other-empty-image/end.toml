@@ -1,0 +1,13 @@
+module = "P"
+argument = '''
+The negative sentence is about the self instance of inj alone (kk:t413-inj-no-subsort-pair (2)).
+The injection from Bytes has its own one-value sentence.
+The apparent negation at this instance is a simplification claim (kk:t217-simp-ens), so it adds no fact.
+The string U+0100 is outside the Bytes literals (kk:t405-hook-attribute (12)).
+Where it denotes a byte sequence, the lookup on the empty map returns its injected default (kk:t806-rangemap-non-int-arguments (4)).
+Where it denotes nothing, strictness leaves the entire application empty (kk:t30-hooks-strict).
+No rewrite is present, so the start itself denotes the finals in every model (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblmk{}(\dv{SortN{}}("2"), Lbllod{}(Lblrunit{}(), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("\u0100")), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("\u0100"))))']

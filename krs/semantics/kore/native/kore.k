@@ -10004,7 +10004,8 @@ module KORE-NATIVE
   rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, startVals(P), P)) ... </k>
   rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
   rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
-  rule <k> begun(Cx, Rs, _, P:KorePattern, E) => ended(endOfEv(stateStop(Cx, Rs, ListItem(P), E))) ... </k>
+  rule <k> begun(Cx, Rs, Sg, P:KorePattern, E) => startStop(Cx, Rs, Sg, St, P, stateStop(Cx, Rs, ListItem(P), E)) ... </k>
+       <stated> St </stated>
     requires ((notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2)
      andBool notBool zeroStepHeld(Cx, Rs, P, E)
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
@@ -10076,6 +10077,155 @@ module KORE-NATIVE
   rule emptyUnaryAt(F:KoreSymbolId, Ss:KoreSorts, ListItem(\not { _:KoreSort } ( `kore'App`(F, Ss, `kore'Patterns`(_:KoreElemVar, .KorePatterns)) )) _) => true
   rule emptyUnaryAt(F:KoreSymbolId, Ss:KoreSorts, ListItem(_) St) => emptyUnaryAt(F, Ss, St) [owise]
   rule emptyUnaryAt(_, _, .List) => false
+
+  // A stopped collection at the start. Only a ground term of the expanded text can
+  // stand as its own final here. With no rewrite at this sort, Fin is exactly the
+  // denotation of that term (t06, Q62), including in models where it is empty or
+  // many-valued. In particular do not drop a held item (K228), distribute copies
+  // of a default, or project an off-relation injection through a range operation.
+  syntax KItem ::= startStop(Ctx, List, Map, List, KorePattern, EvRes) [function, total, symbol(startStop)]
+                 | collFinal(Ctx, Map, KorePattern) [function, total, symbol(collFinal)]
+  syntax Bool ::= hasListWriter(Map, KorePatterns) [function, total, symbol(hasListWriter)]
+  rule hasListWriter(At, `kore'Patterns`(`kore'App`(F:KoreSymbolId, _, As:KorePatterns), Ps:KorePatterns))
+    => hookIs(At, F, "LIST.make") orBool hookIs(At, F, "LIST.range") orBool hasListWriter(At, As) orBool hasListWriter(At, Ps)
+  rule hasListWriter(At, `kore'Patterns`(_, Ps:KorePatterns)) => hasListWriter(At, Ps) [owise]
+  rule hasListWriter(_, .KorePatterns) => false
+  rule startStop(Cx, .List, Sg, St, P:KorePattern, evStop(unsupported(T)))
+    => listStopped(Cx, Sg, T, P, listRead(Cx, St, P))
+    requires (T ==String ticketUnstated() orBool T ==String ticketListUnwritten())
+       andBool T =/=String ticketRangeArg()
+       andBool appTerm(P, false)
+       andBool hasListWriter(cxAt(Cx), `kore'Patterns`(P, .KorePatterns))
+  rule startStop(Cx, .List, Sg, St, P:KorePattern, evStop(unsupported(T)))
+    => rangeStopped(Cx, Sg, P, emptyArgument(St, `kore'Patterns`(P, .KorePatterns)))
+    requires T ==String ticketRangeArg() andBool appTerm(P, false)
+  // With exactly one rule r(X) => a, X an element variable, every element
+  // of r(empty) steps to a. The functional facts ensure both applications
+  // exist, and apartness excludes a further step (t02, t06). No competing
+  // rule, requirement, repeated variable or dependence of a on X is admitted.
+  rule startStop(Cx, ListItem(rl(_, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)),
+                                   `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))), Sg, _,
+                 `kore'App`(F, .KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)), evStop(unsupported(T)))
+    => collFinal(Cx, Sg, `kore'App`(G, .KoreSorts, .KorePatterns))
+    requires T ==String ticketListUnwritten() andBool appTerm(P, false) andBool listIsEmpty(Cx, P)
+       andBool rawFunctional(Cx, F) andBool rawFunctional(Cx, G)
+       andBool F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
+  rule startStop(_, _, _, _, _, E) => ended(endOfEv(E)) [owise]
+  rule collFinal(Cx, Sg, P:KorePattern) => explore(Cx, .List, Sg, .List, SetItem(P), SetItem(P), ListItem(P))
+
+  // A stated negation of F{Ss}(X) at every element X forces exactly
+  // this instance's image empty. Neither an edge nor its absence says
+  // this (t399, t413). The expanded ground term has only applications
+  // above the occurrence, so emptiness propagates to the root (t30).
+  // Without that proof the whole term still denotes Fin by zero steps.
+  syntax KItem ::= rangeStopped(Ctx, Map, KorePattern, Bool) [function, total, symbol(rangeStopped)]
+  rule rangeStopped(_, _, _, true) => ended(finalsEnd(.Set, .List))
+  rule rangeStopped(Cx, Sg, P:KorePattern, false) => collFinal(Cx, Sg, P)
+  syntax Bool ::= emptyArgument(List, KorePatterns) [function, total, symbol(emptyArgument)]
+                | emptyInstance(List, KoreSymbolId, KoreSorts) [function, total, symbol(emptyInstance)]
+  rule emptyArgument(_, .KorePatterns) => false
+  rule emptyArgument(St, `kore'Patterns`(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), Ps:KorePatterns))
+    => emptyInstance(St, F, Ss) orBool emptyArgument(St, As) orBool emptyArgument(St, Ps)
+  rule emptyArgument(St, `kore'Patterns`(_, Ps:KorePatterns)) => emptyArgument(St, Ps) [owise]
+  rule emptyInstance(.List, _, _) => false
+  rule emptyInstance(ListItem(stated(.KoreSortVars, \not { _:KoreSort } (
+         `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)) ), _)) _, F, Ss) => true
+  rule emptyInstance(ListItem(_) St, F:KoreSymbolId, Ss:KoreSorts) => emptyInstance(St, F, Ss) [owise]
+
+  // These are raw arguments, before dec has established any collection
+  // invariant. Use only element variables, Int literals (t405) and plain
+  // functional applications (t397). In particular a partial element or a
+  // held literal cannot supply the existence of a dropped item (K228).
+  syntax Bool ::= rawFunctional(Ctx, KoreSymbolId) [function, total, symbol(rawFunctional)]
+                | rawSingle(Ctx, KorePattern) [function, total, symbol(rawSingle)]
+                | rawSingles(Ctx, KorePatterns) [function, total, symbol(rawSingles)]
+                | listIsEmpty(Ctx, KorePattern) [function, total, symbol(listIsEmpty)]
+                | emptyListOp(Ctx, KoreSymbolId, String) [function, total, symbol(emptyListOp)]
+  rule rawFunctional(Cx, F:KoreSymbolId)
+    => symHas(cxAt(Cx), F, #token("functional", "KoreId")) andBool notBool symHasNamed(cxAt(Cx), F, #token("hook", "KoreId"))
+       andBool oneValueWhy(cxFa(Cx), F) ==K noWhy
+  rule rawSingle(_, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  syntax Bool ::= rawInt(DvLit) [function, total, symbol(rawInt)]
+  rule rawInt(dvLitInt(_)) => true
+  rule rawInt(_) => false [owise]
+  rule rawSingle(Cx, \dv { S:KoreSort } ( L:KoreString )) => rawInt(litOf(cxAt(Cx), S, L))
+  rule rawSingle(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => rawFunctional(Cx, F) andBool rawSingles(Cx, Ps)
+  rule rawSingle(_, _) => false [owise]
+  rule rawSingles(_, .KorePatterns) => true
+  rule rawSingles(Cx, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rawSingle(Cx, P) andBool rawSingles(Cx, Ps)
+  rule emptyListOp(Cx, F:KoreSymbolId, H)
+    => hookIs(cxAt(Cx), F, H) andBool c1Sig(cxSy(Cx), cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, cSigOf(H))
+  // t356 (1), t34. With the hook signatures checked, zero copies of
+  // an existing item, or a singleton cut by one in total, give precisely
+  // the empty sequence. No collection role is inferred from a name.
+  rule listIsEmpty(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => emptyListOp(Cx, F, "LIST.make") andBool litOf(cxAt(Cx), S, L) ==K dvLitInt(0) andBool rawSingle(Cx, V)
+  rule listIsEmpty(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts,
+             `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(V:KorePattern, .KorePatterns)),
+             `kore'Patterns`(\dv { S:KoreSort } ( A:KoreString ), `kore'Patterns`(\dv { R:KoreSort } ( B:KoreString ), .KorePatterns)))))
+    => emptyListOp(Cx, F, "LIST.range") andBool emptyListOp(Cx, G, "LIST.element") andBool rawSingle(Cx, V)
+       andBool ((litOf(cxAt(Cx), S, A) ==K dvLitInt(1) andBool litOf(cxAt(Cx), R, B) ==K dvLitInt(0))
+         orBool (litOf(cxAt(Cx), S, A) ==K dvLitInt(0) andBool litOf(cxAt(Cx), R, B) ==K dvLitInt(1)))
+  rule listIsEmpty(_, _) => false [owise]
+
+  // In a zero-step run replace an argument only by an equal pattern.
+  // Application extends pointwise to sets, so this also holds under partial
+  // heads. Where no replacement is proved keep the held term intact (t423).
+  syntax KItem ::= listStopped(Ctx, Map, String, KorePattern, KorePattern) [function, total, symbol(listStopped)]
+  rule listStopped(Cx, Sg, _, P:KorePattern, Q:KorePattern) => collFinal(Cx, Sg, Q)
+    requires P =/=K Q orBool heldSome(cxAt(Cx), P)
+  rule listStopped(_, _, T, _, _) => ended(stopEnd(unsupported(T))) [owise]
+  syntax KorePattern ::= listRead(Ctx, List, KorePattern) [function, total, symbol(listRead)]
+                       | listUse(Ctx, List, KoreSymbolId, KorePattern) [function, total, symbol(listUse)]
+                       | listUnique(Set, KorePattern) [function, total, symbol(listUnique)]
+  rule listRead(Cx, St, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)))
+    => listUse(Cx, St, F, P) requires listIsEmpty(Cx, P)
+  rule listRead(Cx, St, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)))
+    => `kore'App`(F, .KoreSorts, `kore'Patterns`(listRead(Cx, St, P), .KorePatterns)) requires notBool listIsEmpty(Cx, P)
+  rule listRead(_, _, P:KorePattern) => P [owise]
+  // t34 (3). The length of the proved empty list is zero in the
+  // declared Int result sort, which need not be the index sort.
+  rule listUse(Cx, _, F:KoreSymbolId, _) => intDv(resultIn(cxSy(Cx)::Map [ F ] orDefault F), 0)
+    requires emptyListOp(Cx, F, "LIST.size")
+  // The unique equation of a monomorphic function has no higher-ranked
+  // sibling (t12). Its premise must hold at every argument, and its
+  // result must be closed. A bare equality needs no rank in either order.
+  rule listUse(Cx, St, F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => listUnique(listEquation(eqsAt(cxEx(Cx), F)) |Set listEqualities(Cx, St, F, resultIn(cxSy(Cx)::Map [ G ] orDefault G)),
+                  `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'App`(G, .KoreSorts, Ps), .KorePatterns)))
+    requires notBool emptyListOp(Cx, F, "LIST.size")
+  rule listUse(_, _, F:KoreSymbolId, P:KorePattern) => `kore'App`(F, .KoreSorts, `kore'Patterns`(P, .KorePatterns)) [owise]
+  rule listUnique(SetItem(P:KorePattern), _) => P
+  rule listUnique(_, P:KorePattern) => P [owise]
+  syntax Set ::= listEquation(List) [function, total, symbol(listEquation)]
+               | listEqualities(Ctx, List, KoreSymbolId, KoreSort) [function, total, symbol(listEqualities)]
+               | listSide(Ctx, KoreSymbolId, KoreSort, KorePattern, KorePattern) [function, total, symbol(listSide)]
+               | listConstant(KorePattern) [function, total, symbol(listConstant)]
+  syntax Bool ::= listPremise(KorePattern) [function, total, symbol(listPremise)]
+  rule listEquation(ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns), P:KorePattern, Q:KorePattern, .List)))
+    => listConstant(andTop(Q)) requires listPremise(andTop(P))
+  rule listEquation(_) => .Set [owise]
+  rule listPremise(\top { _:KoreSort } ( )) => true
+  // Both variables can take the argument element, whether distinct or
+  // identical. There is no other premise or second argument to constrain them.
+  rule listPremise(\in { S:KoreSort , _:KoreSort } ( `kore'ElemVar`(_:KoreId, S) , `kore'ElemVar`(_:KoreId, S) )) => true
+  rule listPremise(_) => false [owise]
+  rule listConstant(\dv { S:KoreSort } ( L:KoreString )) => SetItem(\dv { S } ( L )) requires sortVarsOf(S) ==K .Set
+  rule listConstant(`kore'App`(A:KoreSymbolId, .KoreSorts, .KorePatterns)) => SetItem(`kore'App`(A, .KoreSorts, .KorePatterns))
+  rule listConstant(_) => .Set [owise]
+  rule listEqualities(_, .List, _, _) => .Set
+  rule listEqualities(Cx, ListItem(stated(_, \equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), .List)) St, F:KoreSymbolId, S:KoreSort)
+    => listSide(Cx, F, S, P, Q) |Set listSide(Cx, F, S, Q, P) |Set listEqualities(Cx, St, F, S)
+  rule listEqualities(Cx, ListItem(_) St, F:KoreSymbolId, S:KoreSort) => listEqualities(Cx, St, F, S) [owise]
+  // F(X) = Q holds at the empty list by universal closure.
+  rule listSide(_, F:KoreSymbolId, S:KoreSort, `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, S), .KorePatterns)), Q:KorePattern)
+    => listConstant(Q)
+  // A nullary name equated to a list empty at every valuation writes
+  // the argument only at that very sort. Test the signature as well as Q.
+  rule listSide(Cx, F:KoreSymbolId, S:KoreSort, `kore'App`(A:KoreSymbolId, .KoreSorts, .KorePatterns), Q:KorePattern)
+    => SetItem(`kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'App`(A, .KoreSorts, .KorePatterns), .KorePatterns)))
+    requires resultIn(cxSy(Cx)::Map [ A ] orDefault A) ==K S andBool listIsEmpty(Cx, Q)
+  rule listSide(_, _, _, _, _) => .Set [owise]
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), marksAll(Sg), FL)) </namesNoDatum>
@@ -10696,7 +10846,11 @@ module KORE-NATIVE
     => #if noEdges(theoryBodies(cxSens(Cx)), S) #then finalsEnd(.Set, .List)
        #else #if (domainSort(cxAt(Cx), S, "BOOL.Bool") andBool match(cxFa(Cx), T, U) ==K apart)
               orBool (fixedTerm(Cx, U) andBool fixedApart(Cx, T, U))
-             #then finalsEnd(SetItem(U), ListItem(U)) #else stopEnd(A) #fi #fi
+             #then finalsEnd(SetItem(U), ListItem(U)) #else namedResult(Cx, T, U, A) #fi #fi
+  // a8's merge of BURN-EQ and BURN-COLL (2026-12-12): both lanes showed independently that the held
+  // result U is the unique successor and final. BURN-EQ's test (fixedTerm, fixedApart) is asked first,
+  // and BURN-COLL's (namedResult) where it fails. Each concludes the same end {U} from its own checked
+  // premises, so their disjunction is sound if each is.
   // heldResult has one ground rule at its inhabited source under
   // applied-blocks. A singleton target apart from the only left head
   // is the unique successor and is final (t02, t06).
@@ -10727,6 +10881,44 @@ module KORE-NATIVE
        andBool notBool isNonExec(eqn(I, F, .KorePatterns, H, Q, As)) andBool notBool numOpen(eqn(I, F, .KorePatterns, H, Q, As))
        andBool conjNoTop(H) ==K .List andBool sameDecoded(P, andTop(Q))
   rule pinsValue(_, _, _, _) => false [owise]
+  // heldResult has a single ground rule T => U, reached at T. If the
+  // result is one element and the two images are apart, this is the
+  // unique successor and is final (t02, t06). Do not infer a number
+  // from the one-value fact of a domain value (t405 (11)).
+  syntax RunEnd ::= namedResult(Ctx, KorePattern, KorePattern, Answer) [function, total, symbol(namedResult)]
+  syntax Bool ::= namedSingle(Ctx, KorePattern) [function, total, symbol(namedSingle)]
+                | namedSingles(Ctx, KorePatterns) [function, total, symbol(namedSingles)]
+                | namesDv(Ctx, List, KoreSort, KoreString) [function, total, symbol(namesDv)]
+                | namesDvEq(List, KoreSort, KoreString) [function, total, symbol(namesDvEq)]
+                | namesDvAt(KorePattern, KoreSort, KoreString) [function, total, symbol(namesDvAt)]
+  rule namedResult(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), _)
+    => finalsEnd(SetItem(`kore'App`(G, .KoreSorts, Ps)), ListItem(`kore'App`(G, .KoreSorts, Ps)))
+    requires F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
+       andBool rawFunctional(Cx, F) andBool rawFunctional(Cx, G) andBool namedSingles(Cx, Ps)
+  rule namedResult(_, _, _, A) => stopEnd(A) [owise]
+  // A total function takes one element to one element at each tuple
+  // (t465). Check every argument, including each occurrence of a DV.
+  rule namedSingles(_, .KorePatterns) => true
+  rule namedSingles(Cx, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => namedSingle(Cx, P) andBool namedSingles(Cx, Ps)
+  rule namedSingle(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => (rawFunctional(Cx, F) orBool totalFunction(cxSy(Cx), cxAt(Cx), F)) andBool namedSingles(Cx, Ps)
+  rule namedSingle(Cx, \dv { S:KoreSort } ( L:KoreString ))
+    => rawInt(litOf(cxAt(Cx), S, L)) orBool namesDv(Cx, symIds(cxAt(Cx)), S, L)
+  rule namedSingle(_, _) => false [owise]
+  // Only a total nullary function's sole equation in the unsifted
+  // theory, with true premise and no restriction by a sibling (t12),
+  // transfers its one value to D. Require exact sort and successful
+  // decoding on both sides. A mention or another instance is insufficient.
+  rule namesDv(_, .List, _, _) => false
+  rule namesDv(Cx, ListItem(G:KoreSymbolId) Gs, S:KoreSort, L:KoreString)
+    => (totalFunction(cxSy(Cx), cxAt(Cx), G) andBool namesDvEq(eqsAt(cxEx(Cx), G), S, L)) orElseBool namesDv(Cx, Gs, S, L)
+  rule namesDv(Cx, ListItem(_) Gs, S:KoreSort, L:KoreString) => namesDv(Cx, Gs, S, L) [owise]
+  rule namesDvEq(ListItem(eqn(_, _, .KorePatterns, P:KorePattern, Q:KorePattern, .List)), S:KoreSort, L:KoreString)
+    => conjNoTop(P) ==K .List andBool namesDvAt(andTop(Q), S, L)
+  rule namesDvEq(_, _, _) => false [owise]
+  rule namesDvAt(\dv { S:KoreSort } ( M:KoreString ), S, L:KoreString)
+    => decodeLit(unquote(kstring(L))) =/=K decBad andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(M)))
+  rule namesDvAt(_, _, _) => false [owise]
   rule noEdges(ListItem(\not { S:KoreSort } ( \next { S } ( `kore'ElemVar`(_:KoreId, S) ) )) _, S) => true
   rule noEdges(ListItem(_) Ps, S:KoreSort) => noEdges(Ps, S) [owise]
   rule noEdges(.List, _) => false
