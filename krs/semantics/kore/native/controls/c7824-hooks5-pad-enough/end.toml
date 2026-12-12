@@ -1,0 +1,16 @@
+module = "C-HOOKS4"
+argument = '''
+HOOKS5, HOOKS4-07 (T2, T3). The input has three bytes and both requested lengths are nonnegative. The fill bytes are the two endpoints of the permitted interval.
+Under kk:t181-pad-at-least#fewest each operation adds max(0, requested length minus input length) bytes.
+The left pad asks for fewer bytes than are present and the right pad asks for exactly as many. Both add zero, so the result is the original byte string.
+This argument holds at every input length, including lengths past the growth guard. This small instance exercises both ways to return the input without materializing a large literal.
+There is no rewrite. By kk:t06-final-configuration (1) the start itself denotes the finals under every reading, including readings allowing longer paddings.
+The decided default names that result as the original byte string.
+'''
+
+[[end]]
+finals = ['padRight{}(padLeft{}(\dv{SortB{}}("abc"),\dv{SortN{}}("2"),\dv{SortN{}}("255")),\dv{SortN{}}("3"),\dv{SortN{}}("0"))']
+
+[default_end]
+finals = ['\dv{SortB{}}("abc")']
+defaults = { bytes-pad-added-length = "fewest" }

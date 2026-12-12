@@ -3625,6 +3625,30 @@ reason = "Lane HOOKS4 (R4SB-1): the end is the start as written (end.toml's argu
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7820-hooks5-empty-key/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "HOOKS5 (HOOKS4-01). The negative axiom makes the key empty, so the end is empty. Reading the edge as a one-value fact gave false. The ticket closes when the key reader derives absence from the negative axiom."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7821-hooks5-empty-set-member/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "HOOKS5 (HOOKS4-02). The empty Range image leaves SET.element empty and the start has no final. Stripping the injection gave size zero. The ticket closes when the member reader propagates the stated absence through removeAll."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7822-hooks5-empty-payload/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "HOOKS5 (HOOKS4-03). The self injection is stated empty, so the payload is absent and the end is empty. Counting the range by its bounds alone gave one. The ticket closes when the payload reader recognizes the negative axiom."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c7713-hooks4-rangemap-remove-all-off-relation/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
 cites = "kk:t413-inj-no-subsort-pair"

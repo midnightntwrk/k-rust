@@ -1,0 +1,13 @@
+module = "MAIN"
+argument = '''
+HOOKS5, HOOKS4-01 (T3). The negative axiom holds at every integer X, so inj{SortN,SortKItem}(X) is empty, in particular at zero.
+Its subsort attribute supplies the edge N < KItem. The injectivity convention of kk:t399-inj-coherence-convention [ruling.kore] (2)-(5) holds vacuously for the empty image and there is no triangle.
+For example take KItem nonempty, this instance of inj everywhere empty and Range the pairs of KItems.
+By kk:t735-rangemap-unit-in-keys-or-default (2)-(3) the empty map misses every actual key.
+Here there is no key to apply in_keys to, so the start denotes nothing by kk:t30-hooks-strict (1).
+There is no initial state and hence no final by kk:t07-undefined-initial-term (3).
+Reading through the edge alone gave false.
+'''
+
+[[end]]
+finals = []
