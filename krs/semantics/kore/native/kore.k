@@ -1446,8 +1446,9 @@ module KORE-NATIVE
   // (conjOf flattens every nested \and), so the walk ends.
   syntax KorePattern  ::= elemNorm(KorePattern)     [function, total, symbol(elemNorm)]
   syntax KorePatterns ::= elemNormAll(KorePatterns) [function, total, symbol(elemNormAll)]
-  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns )) => elemNorm(oneConj(\and { S } ( Ps ))) requires oneConjOk(\and { S } ( Ps ))
-  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns )) => \top { S } ( ) requires conjNoTop(\and { S } ( Ps )) ==K .List
+  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns ))
+    => #if oneConjOk(\and { S } ( Ps )) #then elemNorm(oneConj(\and { S } ( Ps )))
+       #else #if conjNoTop(\and { S } ( Ps )) ==K .List #then \top { S } ( ) #else \and { S } ( Ps ) #fi #fi
   rule elemNorm(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, elemNormAll(Ps))
   rule elemNorm(P:KorePattern) => P [owise]
   rule elemNormAll(.KorePatterns) => .KorePatterns
