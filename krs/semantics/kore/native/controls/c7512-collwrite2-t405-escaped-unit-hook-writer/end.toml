@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c7512-collwrite2-t405-escaped-unit-hook-writer (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7512-COLLWRITE2-T405-ESCAPED-UNIT-HOOK-WRITER"
+argument = '''
+Lane COLLWRITE2 (Astra VENDKIND-01, its counterexample): native/controls/c6287-k224c-projection-free-
+over-make's text with one more symbol, nil() : L carrying function{}() and hook{}("LIST.\x75nit"),
+applied nowhere. The one rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+nil's hook. An attribute's argument is a KORE string literal, whose escapes write characters
+(kore-syntax.md:31-77; kk:t405-hook-attribute (11)): \x75 is the code point 0x75, u, so the string is
+LIST.unit, the same hook as the plain spelling. nil() is declared at LIST.unit's library signature
+() : List, L being the sort of LIST.List's sort hook, so nil() is the empty list in every model
+(t405 [ruling.kore] (2); kk:t34-collection-values (3); kk:t794-collection-sort-keys (3): the role is
+the hook's).
+The value. mk(0, k(0)) is the empty list too (kk:t356-list-off-range [ruling.kore] (1)), so
+c(mk(0, k(0))) = c(nil()) in every model (c's one-value sentence).
+The end. go's rule applies at go, and d(c(mk(0, k(0)))) is its one successor, which d(c(nil()))
+writes; no rule applies there, since go is apart from every d-term (kk:t02-step-successors,
+kk:t06-final-configuration). So the end is {d(c(nil()))}. c6287's free model, with nil the empty list,
+is a model of the text. unwritable(SortL{}, kk:t356-list-off-range (1)) would claim that no term of
+the text writes the empty list, which nil() does (OBLIGATIONS.md T3).
+What this control tells. Every reader of a hook name reads the decoded string (attrText, kore.k
+section 10): hookCand, hookAttrIs, and so hookOf, hookIs and the hook index. On a reading of the
+spelling, nil has no role and kore.k answers unwritable here.
+'''
+
+[[end]]
+finals = ['Lbld{}(Lblc{}(Lblnil{}()))']
