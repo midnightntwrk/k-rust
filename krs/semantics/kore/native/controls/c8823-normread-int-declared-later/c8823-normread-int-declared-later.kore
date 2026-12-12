@@ -1,0 +1,5 @@
+[]
+module TOK
+  axiom{} \rewrites{SortT{}}(\dv{SortT{}}("007"), \dv{SortT{}}("8")) []
+  hooked-sort SortT{} [hook{}("INT.Int")]
+endmodule []

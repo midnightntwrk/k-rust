@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+Round 10, R10-HOST-02-B.
+At the INT.Int hook both 02 and 2 denote two (kk:t405, kk:t466).
+The three arguments denote singletons, so each intersects the corresponding argument of the rank 40 equation (kk:t746).
+Its premise holds everywhere, excluding the rank 50 equation everywhere (kk:t12).
+The surviving equation gives one, as does the true branch of the hook, and no rule steps (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

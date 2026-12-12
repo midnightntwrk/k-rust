@@ -1,0 +1,10 @@
+module = "TOK"
+argument = '''
+The declaration hooks SortT to INT.Int throughout the module, including in the preceding
+axiom. The literals 007 and 7 denote the same integer (kk:t405, kk:t466), so the start
+steps to 8 by the only rule (kk:t02). Eight differs from seven, hence that rule cannot
+step again and 8 alone is final (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortT{}}("8")']

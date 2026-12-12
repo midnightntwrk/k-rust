@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 10, R10-HOST-04-A.
+The claim supplies width marks 8 and 16 at Eight, with no assumption of equality (kk:t454, kk:t692).
+The existential equality, unchanged by intersection with top, states a unique result of round at this instance for each input (kk:t745, kk:t746).
+No concrete output width is needed. With no rewrite the start itself denotes all finals in every model (kk:t06).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblround{SortEight{}, Sort16{}}(\dv{SortM{Sort16{}}}("5p16")))']

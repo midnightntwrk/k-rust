@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8802-normread-coll-03-a.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 10, COLL-03-A.
+#   The bare equality identifies c(X) with a at every list X, since intersecting a with the whole carrier leaves a (kk:t745, kk:t746).
+#   The written existential equalities give each side one value.
+#   The constructor k at zero supplies at least one item (kk:t400). Making zero copies of any such item gives the same empty list (kk:t356).
+#   The start therefore denotes a and no rewrite is written (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c8802-normread-coll-03-a.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "BARE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

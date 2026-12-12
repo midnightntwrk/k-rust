@@ -1,0 +1,5 @@
+[]
+module TOK
+  sort SortT{} [hasDomainValues{}()]
+  axiom{} \rewrites{SortT{}}(\dv{SortT{}}("007"), \dv{SortT{}}("x")) []
+endmodule []

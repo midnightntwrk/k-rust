@@ -1,0 +1,11 @@
+module = "ZERO"
+argument = '''
+Round 10, COLL-06-A.
+The equation fixes f(X) at zero for every list X (kk:t11, kk:t12).
+The bare equality agrees, since both 0 and 00 denote that integer at the INT.Int hook (kk:t405, kk:t466).
+The constructor k at zero supplies at least one item (kk:t400). Making zero copies of any such item gives the same empty list (kk:t356).
+Thus the start denotes r(0) and there are no steps (kk:t06).
+'''
+
+[[end]]
+finals = ['Lblr{}(\dv{SortN{}}("0"))']
