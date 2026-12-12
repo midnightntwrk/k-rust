@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8950-unit-generated-ground.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T4. The total function f denotes one element of T by kk:t465-total-with-function.
+#   It adds no generator to the constructors e and c (kk:t396-ctor-attribute-alone (14)).
+#   Under constructors-unless-equated and kk:t710-ctor-terms-finite's generated, every element is built by finitely many applications of those two constructors.
+#   The unit laws of kk:t100-ctor-unit (2) force e to be nonempty and a singleton, since for any two elements x,y of e the nonempty c(x,y) must be both x and y.
+#   By induction, c(e,e) = e makes every finite term denote e.
+#   Thus check(f(),c(f(),f())) is on the diagonal and the priority 40 rewrite gives found alone, final by constructor distinctness (kk:t02-step-successors and kk:t06-final-configuration).
+#   Under one-step, T may instead be the nonnegative integers with e zero, c addition and f one.
+#   With check pairing and disjoint result tags the second rule then gives other.
+#   Without the constructor no junk, finite generation does not apply either.
+#   The unit law and no-confusion conflict under the readings giving c no confusion, as at c5155.
+#   All written one-value sentences hold under both readings of kk:t400-ctor-functional (1).
+
+[inputs]
+DEF = { "$file" = "c8950-unit-generated-ground.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "UNIT-GENERATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"found\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -1,0 +1,16 @@
+module = "LEFT-ONLY"
+argument = '''
+T3. Only c(e,X) = X is well sorted, hence kk:t100-ctor-unit (2)(ii) settles no law.
+Under kk:t396-ctor-attribute-alone rule 5 the unit cell has no implied apartness from a.
+With all the written upper bounds in force, check(c(e,a)) denotes one element.
+If check(a) holds it, it steps to found alone, final by the written exclusion.
+Otherwise the start alone is final (kk:t02-step-successors and kk:t06-final-configuration).
+Both possibilities occur with check tagging its argument, using respectively the left unit law and the free term model.
+By kk:t400-ctor-functional (1) every written one-value sentence holds under either reading.
+'''
+
+[[end]]
+finals = [
+  '\and{P{}}(check{}(c{}(e{}(), a{}())), \not{P{}}(check{}(a{}())))',
+  '\and{P{}}(found{}(), \ceil{P{}, P{}}(\and{P{}}(check{}(a{}()), check{}(c{}(e{}(), a{}())))))',
+]

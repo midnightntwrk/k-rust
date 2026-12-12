@@ -1,0 +1,12 @@
+module = "DIAGONAL"
+argument = '''
+T3. The equation compares c(X,X) with itself and therefore imposes no constraint on off-diagonal pairs.
+The distinct constructors a and b have disjoint images under every reading of kk:t396-ctor-attribute-alone.
+The written one-way axiom would put a common element of c(b,a) and c(a,b) in c of empty arguments.
+Thus no element of the start meets the only rewrite left side and all of it is final by kk:t06-final-configuration.
+Use three disjoint successor chains rooted at a, b and done as a model.
+The binary operation can inject the countable set of pairs into the tail of the first chain, giving a nonempty start distinct from done.
+'''
+
+[[end]]
+finals = ['c{}(b{}(), a{}())']

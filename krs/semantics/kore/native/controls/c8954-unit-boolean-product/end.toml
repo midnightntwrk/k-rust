@@ -1,0 +1,14 @@
+module = "BOOLEAN-PRODUCT"
+argument = '''
+T4. For each integer x, test(x) has exactly one value by kk:t465-total-with-function.
+It is either true or false by kk:t405-hook-attribute (3).
+Thus exactly one equation applies and f(x) is one integer, although neither integer is fixed across models (kk:t11-eq-applies).
+Take test arbitrary on the integers and let P consist of go and tagged pairs.
+The four choices for the two tests give four possible results across models.
+The written one-value sentences hold under both readings of kk:t400-ctor-functional (1).
+The only rewrite gives one pair in each model, final by the exclusion from go (kk:t06-final-configuration).
+The residual application names that pair without a product of premise splits.
+'''
+
+[[end]]
+finals = ['pair{}(f{}(\dv{N{}}("3")), f{}(\dv{N{}}("4")))']

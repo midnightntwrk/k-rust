@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8955-unit-boolean-decided.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3. As in c8954, test has exactly one Boolean value at each integer.
+#   Here its own equation fixes that value to false everywhere.
+#   Only the first f equation applies, so both applications equal 7 by kk:t11-eq-applies.
+#   With the one-value bounds the successor is the pair of sevens, final by the written exclusion (kk:t06-final-configuration).
+#   The one-value bounds are written, so they hold under both readings of kk:t400-ctor-functional (1).
+
+[inputs]
+DEF = { "$file" = "c8955-unit-boolean-decided.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "BOOLEAN-DECIDED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"pair\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"N\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"N\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

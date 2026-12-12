@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 944.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 948.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -927,6 +927,10 @@ programs = [
   "native/controls/c8819-normread-r10eq-04-b/kore-k.toml",
   "native/controls/c8822-normread-token-digits/kore-k.toml",
   "native/controls/c8823-normread-int-declared-later/kore-k.toml",
+  "native/controls/c8950-unit-generated-ground/kore-k.toml",
+  "native/controls/c8951-unit-extra-generator/kore-k.toml",
+  "native/controls/c8954-unit-boolean-product/kore-k.toml",
+  "native/controls/c8955-unit-boolean-decided/kore-k.toml",
   "native/controls/c9-t425-two-priorities/kore-k.toml",
   "native/controls/c901-cases3-t34-set-values/kore-k.toml",
   "native/controls/c902-cases3-t34-map-values/kore-k.toml",

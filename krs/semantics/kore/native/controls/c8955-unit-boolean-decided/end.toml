@@ -1,0 +1,11 @@
+module = "BOOLEAN-DECIDED"
+argument = '''
+T3. As in c8954, test has exactly one Boolean value at each integer.
+Here its own equation fixes that value to false everywhere.
+Only the first f equation applies, so both applications equal 7 by kk:t11-eq-applies.
+With the one-value bounds the successor is the pair of sevens, final by the written exclusion (kk:t06-final-configuration).
+The one-value bounds are written, so they hold under both readings of kk:t400-ctor-functional (1).
+'''
+
+[[end]]
+finals = ['pair{}(\dv{N{}}("7"), \dv{N{}}("7"))']

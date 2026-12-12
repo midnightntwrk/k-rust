@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8953-unit-diagonal-equality.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3. The equation compares c(X,X) with itself and therefore imposes no constraint on off-diagonal pairs.
+#   The distinct constructors a and b have disjoint images under every reading of kk:t396-ctor-attribute-alone.
+#   The written one-way axiom would put a common element of c(b,a) and c(a,b) in c of empty arguments.
+#   Thus no element of the start meets the only rewrite left side and all of it is final by kk:t06-final-configuration.
+#   Use three disjoint successor chains rooted at a, b and done as a model.
+#   The binary operation can inject the countable set of pairs into the tail of the first chain, giving a nonempty start distinct from done.
+
+[inputs]
+DEF = { "$file" = "c8953-unit-diagonal-equality.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "DIAGONAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"c\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"a\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
