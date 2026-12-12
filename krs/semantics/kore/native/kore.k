@@ -2294,7 +2294,8 @@ module KORE-NATIVE
   rule <k> theoryHeld(Ax) => normalTheory(canonAxioms(At, Ax)) </k>
        <attrs> At </attrs>
   rule <k> normalTheory(Ax) => stepFrom </k>
-       <rules> _ => rulesOf(Ax) </rules>
+       <sorts> So </sorts>
+       <rules> _ => finiteRules(rulesOf(Ax), So, At) </rules>
        <stated> _ => statedOf(Ax) </stated>
        <symbols> Sy </symbols>
        <attrs> At => theoryAttrs(statedOf(Ax), rulesOf(Ax), At, Sy) </attrs>
@@ -2969,10 +2970,8 @@ module KORE-NATIVE
   // requires that writes a variable of the same name (NAMING's place names make one axiom's first
   // variable and another's both SortVarBound0) reads two independent instances as one term, and
   // judges them equal by their spelling (sameTerms). Measured: c7840's finals {finish}, where every
-  // box state has a priority-50 successor and the end is []. No reader here reads the instances one
-  // by one, so prepare answers KK-WAVE0-S2-SORTVAR there, the ticket of the sort-variable rule
-  // (TICKETS.toml), before any rule of the step is read. No text of the corpus writes such a rule
-  // (measured by a binding scan of every program's text, NAMING3).
+  // box state has a priority-50 successor and the end is []. Where finiteRules below cannot
+  // enumerate the instances, prepare still answers KK-WAVE0-S2-SORTVAR before taking a step.
   // The test reads the held rules, not rulesAt's instances: a rule at T (its sort T, or T an instance
   // of it) keeps exactly the variables its sides write beyond its sort's, and only a rule whose list
   // holds a variable beyond its sort's can write one, so the sides are walked only there (cost: no
@@ -2990,6 +2989,43 @@ module KORE-NATIVE
   rule residSortVarBy(sortMatch(_), heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, _))
     => ((patSortVars(L) |Set patSortVars(R)) -Set sortVarsOf(S)) =/=K .Set
   rule residSortVarBy(_, _) => false [owise]
+
+  // t02 (2), Q71. With only nullary sort declarations, every ground sort is exactly
+  // one of those declarations. Enumerate a single operand parameter over that whole
+  // signature independently for each rewrite. Substitute once through BOTH sides,
+  // including repeated occurrences, and normalize again at the new sorts (NORMREAD).
+  // Keep the rule's priority on every instance. theoryAttrs still sees the original
+  // conventions once. If a sort constructor or a failed rebuild prevents a complete
+  // enumeration, keep the schema for the residual ticket above.
+  syntax List ::= finiteRules(List, Map, Map) [function, total, symbol(finiteRules)]
+                | finiteRule(Held, List, Map, Map) [function, total, symbol(finiteRule)]
+                | finiteAt(Held, List, Map) [function, total, symbol(finiteAt)]
+                | finiteBuilt(Held, Exp, Exp) [function, total, symbol(finiteBuilt)]
+  rule finiteRules(.List, _, _) => .List
+  rule finiteRules(ListItem(heldRule(`kore'SortVars`(V:KoreId, .KoreSortVars), S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, So, At)
+    => finiteRule(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), keysAmong(attrIds(At), So), So, At) finiteRules(Hs, So, At)
+    requires sortVarsOf(S) ==K .Set andThenBool V in (patSortVars(L) |Set patSortVars(R))
+  rule finiteRules(ListItem(H) Hs, So, At) => ListItem(H) finiteRules(Hs, So, At) [owise]
+  rule finiteRule(H, Ns, So, At) => finiteAt(H, Ns, At)
+    requires size(Ns) ==Int size(So) andBool Ns =/=K .List andBool allNullary(Ns, So)
+  rule finiteRule(H, _, _, _) => ListItem(H) [owise]
+  syntax Bool ::= allNullary(List, Map) [function, total, symbol(allNullary)]
+                | nullarySort(KItem) [function, total, symbol(nullarySort)]
+  rule allNullary(.List, _) => true
+  rule allNullary(ListItem(N:KoreId) Ns, So) => nullarySort(So:Map [ N ] orDefault N) andBool allNullary(Ns, So)
+  rule allNullary(_, _) => false [owise]
+  rule nullarySort(srt(.KoreSortVars, _)) => true
+  rule nullarySort(_) => false [owise]
+  rule finiteAt(_, .List, _) => .List
+  rule finiteAt(heldRule(`kore'SortVars`(V:KoreId, .KoreSortVars), S:KoreSort, L:KorePattern, R:KorePattern, As), ListItem(N:KoreId) Ns, At)
+    => finiteBuilt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As),
+                   canonPat(At, V |-> `kore'Sort'App`(N, .KoreSorts), L),
+                   canonPat(At, V |-> `kore'Sort'App`(N, .KoreSorts), R))
+       finiteAt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), Ns, At)
+  rule finiteAt(H, ListItem(_) _, _) => ListItem(H) [owise]
+  rule finiteBuilt(heldRule(_, S:KoreSort, _, _, As), expd(L:KorePattern), expd(R:KorePattern))
+    => ListItem(heldRule(.KoreSortVars, S, L, R, As))
+  rule finiteBuilt(H, _, _) => ListItem(H) [owise]
 
   syntax Bool ::= anyNum(List, Num)  [function, total, symbol(anyNum)]
                 | anySetVar(List)    [function, total, symbol(anySetVar)]
@@ -9494,7 +9530,7 @@ module KORE-NATIVE
   // (prepare).
   // The context also holds the closed subsort relation and the symbols an overload attribute names,
   // read from the attributes of every axiom of the scope, rules among them (section 18).
-  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(keptCx(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy), St Hs), St Hs, P)), Hs, P))), S, P) </k>
+  rule <k> groundChecked(true, S:KoreSort, P:KorePattern) => modelOf(keptCx(linkCx(stepTermsCx(cplCx(freePremCx(convCtx(ctxOf(St, At, Sy, S), St Hs), St Hs, P)), Hs, P))), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
@@ -16008,7 +16044,7 @@ module KORE-NATIVE
   // apply, those sentences followed by the read ones (readSen items), and the names (symString) of
   // the symbols linkReach reaches (section 7, linkCx; .Set until linkCx computes them).
   syntax Ctx ::= ectx(Facts, Map, Map, Set, List, Set) [symbol(ectx)]
-  syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
+  syntax Ctx ::= ctxOf(List, Map, Map, KoreSort) [function, total, symbol(ctxOf)]   // stated, attributes, symbols, start sort
                | ctxBy(List, Map, Map, Map, Map) [function, total, symbol(ctxBy)]   // stated, attributes, symbols, the equation axioms and the equalities as written
                | ctxWith(List, Map, Map, Map, Map, Map) [function, total, symbol(ctxWith)]   // the same, the kept equation axioms
                | ctxRead(List, Map, Map, Map, Map, Map, Facts) [function, total, symbol(ctxRead)]   // the same, the facts
@@ -16064,7 +16100,30 @@ module KORE-NATIVE
         andThenBool eqDecidedNum(numOf(As)) <Int eqDecidedNum(N)) orElseBool iteEarlier(L, A, N)
   rule iteEarlier(ListItem(_) L, A:KorePattern, N) => iteEarlier(L, A, N) [owise]
   rule iteEarlier(.List, _, _) => false
-  rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(iteLive(St, St, At, Sy), 0, Sy, At, .Map))
+  rule ctxOf(St, At, Sy, S:KoreSort) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(bareInstances(iteLive(St, St, At, Sy), S, At), 0, Sy, At, .Map))
+  // t746 (1), Q71. A bare equality of a monomorphic function constant with a
+  // closed family states equality of the entire value sets at EVERY instance.
+  // For evaluation take the instance at the start sort for each parameter.
+  // This works even for empty sets. It needs the fixed operand and unconditional
+  // equality. Neither a premise, membership nor a rewrite implies this identity.
+  // Only the evaluation index uses this representative. St retains the schema.
+  syntax List ::= bareInstances(List, KoreSort, Map) [function, total, symbol(bareInstances)]
+  rule bareInstances(.List, _, _) => .List
+  rule bareInstances(ListItem(stated(Vs:KoreSortVars, \equals { D:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), .List)) L, S:KoreSort, At)
+    => ListItem(stated(Vs, \equals { D , R } ( bareOperand(At, Vs, S, B, A) , bareOperand(At, Vs, S, A, B) ), .List)) bareInstances(L, S, At)
+    requires Vs =/=K .KoreSortVars andThenBool sortVarsOf(S) ==K .Set
+  rule bareInstances(ListItem(H) L, S:KoreSort, At) => ListItem(H) bareInstances(L, S, At) [owise]
+  syntax KorePattern ::= bareOperand(Map, KoreSortVars, KoreSort, KorePattern, KorePattern) [function, total, symbol(bareOperand)]
+                       | bareBuilt(Exp, KorePattern) [function, total, symbol(bareBuilt)]
+  rule bareOperand(At, Vs:KoreSortVars, S:KoreSort, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), Q:KorePattern)
+    => bareBuilt(canonPat(At, bareSorts(Vs, S), Q), Q)
+    requires fnAttr(At, F) andThenBool patSortVars(Q) =/=K .Set andThenBool freeVars(Q, .Set) ==K .Set
+  rule bareOperand(_, _, _, _, Q:KorePattern) => Q [owise]
+  rule bareBuilt(expd(Q:KorePattern), _) => Q
+  rule bareBuilt(_, Q:KorePattern) => Q [owise]
+  syntax Map ::= bareSorts(KoreSortVars, KoreSort) [function, total, symbol(bareSorts)]
+  rule bareSorts(.KoreSortVars, _) => .Map
+  rule bareSorts(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), S:KoreSort) => bareSorts(Vs, S) [ V <- S ]
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, t818Record(St, ovlInvRecord(St, St, ovlLinvRecordAll(St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq)))
@@ -19880,8 +19939,42 @@ module KORE-NATIVE
   rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))
     requires sameDecoded(V1, V2)
   rule inSetsAt(_, Fa, E1, E2) => inSets(Fa, E1, E2) [owise]
-  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
+  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), statedDifference(match(Fa, V1, V2), Fa, V1, V2))
     requires notBool sameDecoded(V1, V2)
+  // t746 (1). A stated negated equality holds at every valuation. Use it only
+  // when one substitution reproduces BOTH normalized operands, with the exact
+  // symbol instances and every repeated variable checked by substitution.
+  // fcPlain limits the comparison to ground application trees. termsValuesWhy
+  // above checks each node for one value, hence each substituted subterm denotes
+  // an element and the unequal sets are disjoint even for the membership caller.
+  syntax KItem ::= "differencesKey" [symbol(differencesKey)]
+  syntax List ::= differences(Map) [function, total, symbol(differences)]
+  rule differences(At) => listOr(At:Map [ differencesKey ] orDefault .List, .List)
+  syntax Jd ::= statedDifference(Match, Facts, KorePattern, KorePattern) [function, total, symbol(statedDifference)]
+  rule statedDifference(undecided(_), Fa, U:KorePattern, W:KorePattern) => jFails
+    requires differencesKey in_keys(cxAtOf(Fa)) andThenBool fcPlain(Fa, U) andThenBool fcPlain(Fa, W)
+     andThenBool differsAt(differences(cxAtOf(Fa)), U, W)
+  rule statedDifference(M, _, _, _) => sameOne(M) [owise]
+  syntax Bool ::= differsAt(List, KorePattern, KorePattern) [function, total, symbol(differsAt)]
+                | differenceInstance(Map, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(differenceInstance)]
+  rule differsAt(ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) L, U:KorePattern, W:KorePattern)
+    => differenceInstance(diffBindings(B, W, diffBindings(A, U, .Map)), A, B, U, W)
+       orElseBool differenceInstance(diffBindings(B, U, diffBindings(A, W, .Map)), A, B, W, U)
+       orElseBool differsAt(L, U, W)
+  rule differsAt(_, _, _) => false [owise]
+  rule differenceInstance(Th, A:KorePattern, B:KorePattern, U:KorePattern, W:KorePattern)
+    => sameDecoded(subst(Th, A), U) andBool sameDecoded(subst(Th, B), W)
+  // Propose bindings by position only. A conflict or a different head cannot
+  // pass the subsequent check against the two whole terms.
+  syntax Map ::= diffBindings(KorePattern, KorePattern, Map) [function, total, symbol(diffBindings)]
+               | diffArguments(KorePatterns, KorePatterns, Map) [function, total, symbol(diffArguments)]
+  rule diffBindings(`kore'ElemVar`(X:KoreId, S:KoreSort), P:KorePattern, Th) => Th:Map [ `kore'ElemVar`(X, S) <- P ]
+  rule diffBindings(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), `kore'App`(_:KoreSymbolId, _:KoreSorts, Qs:KorePatterns), Th)
+    => diffArguments(Ps, Qs, Th)
+  rule diffBindings(_, _, Th) => Th [owise]
+  rule diffArguments(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns), Th)
+    => diffArguments(Ps, Qs, diffBindings(P, Q, Th))
+  rule diffArguments(_, _, Th) => Th [owise]
   // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
   // verdict rests on the missing fact. gateJd(W, J): J where the terms are known to be one element
   // each, the missing fact's answer otherwise.
@@ -36545,6 +36638,11 @@ module KORE-NATIVE
     => facts(Fu, Di |Set SetItem(leftImage(G, I, Ss)), In, At, Sy)
     requires X =/=K Y andBool P ==K `kore'App`(I, Ss, `kore'Patterns`(`kore'ElemVar`(X, D), .KorePatterns))
      andBool injApp(Sy, At, P) andBool notBool sortsHoldVar(Ss)
+  // factsOf has already excluded claims. Store the predicate, never a pair
+  // of disjoint heads. The particular valuation is checked at statedDifference.
+  rule factInst(facts(Fu, Di, In, At, Sy), \not { R:KoreSort } ( \equals { D:KoreSort , R } ( A:KorePattern , B:KorePattern ) ))
+    => facts(Fu, Di, In, At:Map [ differencesKey <- ListItem(\equals { D , R } ( A , B )) differences(At) ], Sy)
+    requires (patSortVars(A) |Set patSortVars(B)) ==K .Set
   rule factInst(Fa, _) => Fa [owise]
   syntax Map  ::= schemaAt(Map, KoreSymbolId, KoreSorts) [function, total, symbol(schemaAt)]
   syntax List ::= schemasOf(Map, KoreSymbolId)           [function, total, symbol(schemasOf)]

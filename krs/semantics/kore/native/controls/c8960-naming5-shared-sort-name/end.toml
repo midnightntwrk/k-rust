@@ -1,0 +1,14 @@
+module = "M"
+argument = '''
+This is c7840 with the two axiom parameters both named D, the disequality reversed and the guard written with a nested conjunction and top.
+Each D is local to its own sentence (kk:t418, Q71).
+Write t_D for the composite from A through D back to A.
+At go every instance steps to box(t_D(a)) (kk:t02).
+At either box the other instance of the guard succeeds because the written disequality holds at Z = a (kk:t746).
+Thus priority 50 always blocks 60, and no final is reachable (kk:t06).
+A model takes A = {0,1}, a = 0, the free S constructors, and the maps into A constant 0 from A and constant 1 from S.
+The maps into S may be constant go since no subsort is stated (kk:t413).
+'''
+
+[[end]]
+finals = []
