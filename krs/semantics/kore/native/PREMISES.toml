@@ -1535,6 +1535,13 @@ k224f-kept-free-result-unread = ["hooks", "ml-meaning"]
 k224f-kept-free-hookof = ["hooks", "ml-meaning"]
 # K224G (a8's ruling of 2026-12-12 on V-K224F, K224F-A): constructor{}() at a keptFree symbol is set aside only where every declared symbol of its sort is keptFree and carries it, since t396's default states no junk; killed by c6299.
 k224g-kept-ctor-whole-unread = ["ml-meaning"]
+# KEEPS2 (ASTRAVERIFY3 REV2-01..06): an instance's sorts (c7120), a role writer by any known hook (c7121), push's empty tail (c7122, c7123), andTop at the anywhere exception (c7124), a \dv at a sentence's sort instance (c7125), claims excluded from coverage (c7126).
+keeps2-kept-instance-sorts-unread = ["ml-meaning"]
+keeps2-role-by-any-hook-unread = ["hooks", "collections"]
+keeps2-push-empty-tail-unread = ["hooks", "collections"]
+keeps2-spine-head-outer-tops-only = ["ml-meaning", "equations"]
+keeps2-dv-sort-instance-unread = ["silent", "ml-meaning"]
+keeps2-simplification-coverage-read = ["claims"]
 t836-branch-no-model-ends-run = ["silent", "ends"]
 t423-premise-held-literal-apart-unread = ["silent"]
 t423-branch-fact-ticket-unread = ["silent", "ends"]
