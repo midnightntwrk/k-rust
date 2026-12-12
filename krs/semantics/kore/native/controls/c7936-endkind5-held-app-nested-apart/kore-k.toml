@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7936-endkind5-held-app-nested-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET (R8A-06). The singleton intersection of l is l, so the sentence on W says exactly that l and r are apart (kk:t745-propositional-connectives-quantifiers (2), (3)(a)).
+#   Take W with two elements, l and r distinct singletons, in both of the following models.
+#   On S take go = {0} and d = {1, 2}.
+#   The written one-value and apart axioms hold. anywhere alone leaves d outside kk:t400-ctor-functional [ruling.kore] (3) and imposes no count (kk:t490-anywhere-symbol-attribute).
+#   Let 0 step only to 1 in one model and only to 2 in the other, with no further transitions.
+#   Each satisfies the only rule because its successor belongs to d (kk:t02-step-successors [ruling.kore] (2)-(3)).
+#   Neither successor is go, so their respective finals are {1} and {2} by kk:t06-final-configuration (1).
+#   All allowed finals patterns have identical interpretations in the two models under every reading, which gives kk:t423-unstated-fact-conditional-end (7)'s pair as at c135.
+
+[inputs]
+DEF = { "$file" = "c7936-endkind5-held-app-nested-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

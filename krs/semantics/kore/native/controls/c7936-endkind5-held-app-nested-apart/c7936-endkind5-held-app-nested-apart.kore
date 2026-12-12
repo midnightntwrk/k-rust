@@ -1,0 +1,13 @@
+[]
+module MAIN
+  sort SortS{} []
+  sort SortW{} []
+  symbol Lbll{}() : SortW{} []
+  symbol Lblr{}() : SortW{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbld{}() : SortS{} [anywhere{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortW{}}(\and{SortW{}}(\and{SortW{}}(Lbll{}()), Lblr{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
